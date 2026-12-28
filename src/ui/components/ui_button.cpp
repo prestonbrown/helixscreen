@@ -1392,7 +1392,12 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
                     // layout in ui_button_create().
                     // Clear any centering on the label (it was centered when text-only)
                     lv_obj_set_align(data->label, LV_ALIGN_DEFAULT);
-                    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                    // The XML's own main-axis placement, already applied, wins.
+                    const lv_flex_align_t main_place =
+                        lv_xml_get_value_of(attrs, "style_flex_main_place")
+                            ? lv_obj_get_style_flex_main_place(btn, LV_PART_MAIN)
+                            : LV_FLEX_ALIGN_CENTER;
+                    lv_obj_set_flex_align(btn, main_place, LV_FLEX_ALIGN_CENTER,
                                           LV_FLEX_ALIGN_CENTER);
 
                     if (data->icon_vertical) {
