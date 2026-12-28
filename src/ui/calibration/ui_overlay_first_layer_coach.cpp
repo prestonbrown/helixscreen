@@ -27,6 +27,7 @@
 #include "part_thumbnail.h"
 #include "preset_materials.h"
 #include "print_lifecycle_state.h"
+#include "print_start_watch.h"
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
@@ -518,6 +519,9 @@ void FirstLayerCoachOverlay::upload_test_file(const std::string& gcode, int star
 void FirstLayerCoachOverlay::start_uploaded_print() {
     helix::usage::count(helix::usage::Action::CoachRunStarted);
     auto on_failed = [this](const std::string& message) {
+        if (stage_ != STARTING) {
+            return; // the other report of one failed start
+        }
         stop_observing();
         session_.abandon();
         delete_test_file();
@@ -529,6 +533,8 @@ void FirstLayerCoachOverlay::start_uploaded_print() {
     auto* select_panel = get_print_select_panel(get_printer_state(), api_);
     if (auto* controller = select_panel ? select_panel->get_print_start_controller() : nullptr) {
         auto tok = object_lifetime_.token();
+        start_observer_ = helix::ui::watch_print_start(get_printer_state(), this,
+                                                       [on_failed]() { on_failed({}); });
         controller->initiate_reprint_with_routing(
             file, std::set<int>{0}, std::map<int, int>{{0, 0}}, []() {},
             [tok, on_failed]() {
@@ -595,6 +601,7 @@ void FirstLayerCoachOverlay::stop_observing() {
     if (subjects_initialized_) {
         lv_subject_set_int(&unconfirmed_, 0);
     }
+    start_observer_.reset();
     print_state_observer_.reset();
     offset_observer_.reset();
     if (api_ && !gcode_handler_.empty()) {
