@@ -7227,6 +7227,9 @@ translations:
   Upload: Uploaden
   'A debug bundle is already being sent.': 'Er wordt al een debugbundel verzonden.'
   'Wait {} seconds before sending another debug bundle.': 'Wacht {} seconden voordat je nog een debugbundel verzendt.'
+  'Your screen froze': 'Het scherm liep vast'
+  'Send a debug bundle to help find out why?': 'Een debugbundel verzenden om de oorzaak te helpen vinden?'
+  'Send': 'Verzenden'
   Upload Debug Bundle: Debugbundel uploaden
   Upload Failed: Uploaden mislukt
   Upload files from the slicer or app, and remove the command from the file.: Upload bestanden vanuit de slicer of app en verwijder het commando uit het bestand.

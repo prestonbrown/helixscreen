@@ -7107,6 +7107,9 @@ translations:
   Upload: Subir
   'A debug bundle is already being sent.': 'Ya se está enviando un paquete de diagnóstico.'
   'Wait {} seconds before sending another debug bundle.': 'Espera {} segundos antes de enviar otro paquete de diagnóstico.'
+  'Your screen froze': 'La pantalla se congeló'
+  'Send a debug bundle to help find out why?': '¿Enviar un paquete de diagnóstico para ayudar a encontrar la causa?'
+  'Send': 'Enviar'
   Upload Debug Bundle: Subir paquete de diagnóstico
   Upload Failed: Error al subir
   Upload files from the slicer or app, and remove the command from the file.: 'Sube los archivos desde el laminador o la app, y quita el comando del archivo.'

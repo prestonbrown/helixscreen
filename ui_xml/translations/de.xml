@@ -5185,8 +5185,10 @@
   <translation tag="Selector Speed" de="Selektorgeschwindigkeit"/>
   <translation tag="Selector not homed" de="Selektor nicht referenziert"/>
   <translation tag="Self-Test" de="Selbsttest"/>
+  <translation tag="Send" de="Senden"/>
   <translation tag="Send G-code and read the replies" de="G-Code senden und Antworten lesen"/>
   <translation tag="Send Report" de="Bericht senden"/>
+  <translation tag="Send a debug bundle to help find out why?" de="Ein Debug-Paket senden, um die Ursache zu finden?"/>
   <translation tag="Send any G-code command. This is full control of the printer: every macro, including ones that run shell commands, is reachable." de="Sendet beliebige G-code-Befehle. Das ist die volle Kontrolle über den Drucker: jedes Makro, auch solche, die Shell-Befehle ausführen, ist erreichbar."/>
   <translation tag="Send commands directly to printer" de="Befehle direkt an Drucker senden"/>
   <translation tag="Send this crash report to help improve HelixScreen." de="Senden Sie diesen Absturzbericht, um HelixScreen zu verbessern."/>
@@ -7176,6 +7178,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." de="Die Firmware Ihres Druckers verwaltet die Software von HelixScreen, daher muss das HelixPrint-Plugin von der Firmware bereitgestellt werden. Es kann nicht über diesen Bildschirm installiert werden."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." de="Die Firmware deines Druckers verwaltet seine Konfiguration, stelle diese Werte also dort ein."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." de="Im Druckerhandbuch stehen Teile und Schmiermittel für dieses Modell."/>
+  <translation tag="Your screen froze" de="Der Bildschirm ist eingefroren"/>
   <translation tag="Your start macro already sets a Z offset." de="Dein Startmakro setzt bereits einen Z-Versatz."/>
   <translation tag="Your tool map changes have not been applied." de="Deine Änderungen an der Werkzeugzuordnung wurden nicht angewendet."/>
   <translation tag="Your usual build plate is on" de="Deine übliche Druckplatte liegt auf"/>

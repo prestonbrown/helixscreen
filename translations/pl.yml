@@ -7215,6 +7215,9 @@ translations:
   Upload: Prześlij
   'A debug bundle is already being sent.': 'Pakiet diagnostyczny jest już wysyłany.'
   'Wait {} seconds before sending another debug bundle.': 'Odczekaj {} s przed wysłaniem kolejnego pakietu diagnostycznego.'
+  'Your screen froze': 'Ekran się zawiesił'
+  'Send a debug bundle to help find out why?': 'Wysłać pakiet diagnostyczny, aby pomóc znaleźć przyczynę?'
+  'Send': 'Wyślij'
   Upload Debug Bundle: Prześlij pakiet diagnostyczny
   Upload Failed: Przesyłanie nieudane
   Upload files from the slicer or app, and remove the command from the file.: Przesyłaj pliki ze slicera lub aplikacji i usuń to polecenie z pliku.

@@ -96,6 +96,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unistd.h>
 
 #include "hv/json.hpp"
 
@@ -612,12 +613,19 @@ std::string android_activity_state() {
     return state;
 }
 
+} // namespace
+#endif
+
+namespace {
+
 /// Lines of the log ring a freeze report keeps: the last minutes before the freeze.
 constexpr int kFreezeLogLines = 300;
 
-/// The report survives the force stop that ends a freeze; the log ring does not.
+/// The report survives the restart that ends a freeze; the log ring does not.
 void save_freeze(helix::freeze_report::Freeze freeze, bool loop_in_background) {
+#ifdef __ANDROID__
     freeze.host_state = android_activity_state();
+#endif
     if (loop_in_background) {
         freeze.host_state += " loop-thinks=background";
     }
@@ -626,7 +634,7 @@ void save_freeze(helix::freeze_report::Freeze freeze, bool loop_in_background) {
     }
     freeze.process_thread.wchan = helix::read_main_thread_wchan().value_or("");
     spdlog::error("[Freeze] {} for {}ms; {}", freeze.what, freeze.stalled_ms, freeze.host_state);
-    // Logged as well, so adb logcat shows the stack while the app is still stuck.
+    // Logged as well, so the live log shows the stack while the app is still stuck.
     for (size_t i = 0; i < freeze.stack.size(); ++i) {
         spdlog::error("[Freeze] #{} {}", i, freeze.stack[i]);
     }
@@ -636,6 +644,7 @@ void save_freeze(helix::freeze_report::Freeze freeze, bool loop_in_background) {
 
 } // namespace
 
+#ifdef __ANDROID__
 // The SDL software backend's frame counter; it declares it in no header.
 extern "C" uint32_t lv_sdl_sw_update_times(lv_display_t* display, uint64_t* upload_ns,
                                            uint64_t* copy_ns, uint64_t* present_ns);
@@ -718,20 +727,23 @@ void Application::report_main_loop_stall(uint32_t stalled_ms) {
     thread.state = loop_stat ? loop_stat->state : "";
     thread.wchan = helix::read_main_thread_wchan((task + "wchan").c_str()).value_or("");
 #else
+    const int tid = getpid(); // the loop runs on the process's first thread
     thread.wchan = helix::read_main_thread_wchan().value_or("");
 #endif
     // Warn, not debug: a debug bundle carries it and shows what the event says about the wait.
     spdlog::warn("[Application] main loop stalled {}ms: state={} wchan={}", stalled_ms,
                  thread.state.empty() ? "unknown" : thread.state,
                  thread.wchan.empty() ? "none" : thread.wchan);
-#ifdef __ANDROID__
     helix::freeze_report::Freeze freeze;
     freeze.what = "main loop stopped";
     freeze.stalled_ms = stalled_ms;
     freeze.loop_thread = {thread.state, thread.wchan};
+    // Saved before the stuck thread is signaled, and again with its stack.
+    save_freeze(freeze, app_backgrounded());
     freeze.stack = helix::freeze_report::capture_stack(tid);
-    save_freeze(std::move(freeze), app_backgrounded());
-#endif
+    if (!freeze.stack.empty()) {
+        save_freeze(std::move(freeze), app_backgrounded());
+    }
     TelemetryManager::instance().record_main_loop_hang(stalled_ms, memory, thread);
     crash_handler::breadcrumb::note("main_loop", "hang");
 }

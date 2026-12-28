@@ -103,6 +103,7 @@
 #include "ui_event_safety.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_filament_motion_glyph.h"
+#include "ui_freeze_question.h"
 #include "ui_gcode_viewer.h"
 #include "ui_gradient_canvas.h"
 #include "ui_guided_device_flow.h"
@@ -816,6 +817,8 @@ int Application::run(int argc, char** argv) {
                 }
             }
         }
+
+        helix::ui::freeze_question::start();
 
         // Register wizard completion callback for add-printer recovery
         set_wizard_completion_callback([this]() {

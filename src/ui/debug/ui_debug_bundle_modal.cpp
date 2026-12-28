@@ -45,13 +45,16 @@ bool DebugBundleModal::show_modal(lv_obj_t* parent) {
     return show(parent);
 }
 
-bool DebugBundleModal::show_owned() {
+bool DebugBundleModal::show_owned(bool send) {
     auto modal = std::make_unique<DebugBundleModal>();
     if (!modal->show_modal(lv_screen_active())) {
         // show_modal() already registered the XML-named subjects; the global
         // subject map must not outlive the instance the unique_ptr frees here.
         modal->deinit_subjects();
         return false;
+    }
+    if (send) {
+        modal->handle_upload();
     }
     lv_obj_t* backdrop = modal->backdrop();
     ModalStack::instance().assume_ownership(backdrop, std::move(modal));

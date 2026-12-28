@@ -7109,6 +7109,9 @@ translations:
   Upload: Téléverser
   'A debug bundle is already being sent.': 'Un bundle de débogage est déjà en cours d''envoi.'
   'Wait {} seconds before sending another debug bundle.': 'Attendez {} secondes avant d''envoyer un autre bundle de débogage.'
+  'Your screen froze': 'L''écran s''est figé'
+  'Send a debug bundle to help find out why?': 'Envoyer un bundle de débogage pour aider à trouver la cause ?'
+  'Send': 'Envoyer'
   Upload Debug Bundle: Téléverser le bundle de débogage
   Upload Failed: Téléversement échoué
   Upload files from the slicer or app, and remove the command from the file.: 'Envoyez les fichiers depuis le trancheur ou l''application, et retirez la commande du fichier.'

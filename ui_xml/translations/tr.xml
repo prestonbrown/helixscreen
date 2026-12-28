@@ -5185,8 +5185,10 @@
   <translation tag="Selector Speed" tr="Seçici hızı"/>
   <translation tag="Selector not homed" tr="Seçici referanslanmadı"/>
   <translation tag="Self-Test" tr="Öz test"/>
+  <translation tag="Send" tr="Gönder"/>
   <translation tag="Send G-code and read the replies" tr="G-code gönder ve yanıtları oku"/>
   <translation tag="Send Report" tr="Rapor gönder"/>
+  <translation tag="Send a debug bundle to help find out why?" tr="Nedenini bulmaya yardımcı olmak için tanılama paketi gönderilsin mi?"/>
   <translation tag="Send any G-code command. This is full control of the printer: every macro, including ones that run shell commands, is reachable." tr="Herhangi bir G-code komutu gönderin. Bu, yazıcı üzerinde tam denetim sağlar; kabuk komutları çalıştıranlar dâhil tüm makrolara erişilebilir."/>
   <translation tag="Send commands directly to printer" tr="Komutları doğrudan yazıcıya gönder"/>
   <translation tag="Send this crash report to help improve HelixScreen." tr="HelixScreen&apos;in geliştirilmesine yardımcı olmak için bu çökme raporunu gönderin."/>
@@ -7176,6 +7178,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." tr="HelixScreen yazılımını yazıcınızın firmware&apos;i yönettiği için HelixPrint eklentisinin firmware ile birlikte sağlanması gerekir. Bu ekrandan yüklenemez."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." tr="Yazıcı yapılandırmasını firmware yönetiyor; bu değerleri oradan ayarlayın."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." tr="Modelinize uygun parçalar ve yağlayıcı yazıcınızın kullanım kılavuzunda belirtilir."/>
+  <translation tag="Your screen froze" tr="Ekran dondu"/>
   <translation tag="Your start macro already sets a Z offset." tr="Başlangıç makronuz zaten bir Z ofseti ayarlıyor."/>
   <translation tag="Your tool map changes have not been applied." tr="Araç haritası değişiklikleriniz uygulanmadı."/>
   <translation tag="Your usual build plate is on" tr="Her zamanki baskı tablanız takılı"/>

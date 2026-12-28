@@ -7107,6 +7107,9 @@ translations:
   Upload: アップロード
   'A debug bundle is already being sent.': 'デバッグバンドルはすでに送信中です。'
   'Wait {} seconds before sending another debug bundle.': '次のデバッグバンドルを送信するまで{}秒お待ちください。'
+  'Your screen froze': '画面が固まりました'
+  'Send a debug bundle to help find out why?': '原因を調べるためにデバッグバンドルを送信しますか？'
+  'Send': '送信'
   Upload Debug Bundle: デバッグバンドルをアップロード
   Upload Failed: アップロード失敗
   Upload files from the slicer or app, and remove the command from the file.: 'スライサーまたはアプリからファイルをアップロードし、ファイルからそのコマンドを削除してください。'

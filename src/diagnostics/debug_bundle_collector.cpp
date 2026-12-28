@@ -250,8 +250,7 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             }
         }
 
-        // Where the UI was stuck the last time it froze on Android. Written by the
-        // frozen run, which could upload nothing itself.
+        // Where the UI was stuck the last time it froze, maybe right now.
         const std::string freeze = helix::freeze_report::load();
         if (!freeze.empty()) {
             bundle["freeze_report"] = sanitize_text_block(freeze);

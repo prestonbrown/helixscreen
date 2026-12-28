@@ -259,7 +259,16 @@ thread is stuck (`include/bundle_console_command.h`).
   (`include/system/bundle_send_limiter.h`). The upload gate and the redaction are the same as for
   **Upload Debug Bundle**. Every HelixScreen connected to the printer answers.
 
-Try it on the mock: `helix-screen ctl demo ui-hang` blocks the UI thread, with
+### After a Freeze
+
+A freeze sends nothing. The monitor thread saves `freeze_report.txt` ([LOGGING.md](LOGGING.md) has
+its contents) and an empty `freeze_report.unasked` beside it. The next start asks once, "Your screen
+froze. Send a debug bundle to help find out why?", with **Send** and **Not now**, and removes
+`freeze_report.unasked` before it does (`src/ui/debug/ui_freeze_question.cpp`). It waits for
+Klipper to be ready, no print, and no dialog, overlay, setup wizard or lock screen. A build that may
+not upload does not ask.
+
+Try both on the mock: `helix-screen ctl demo ui-hang` blocks the UI thread, with
 `HELIX_BUNDLE_WORKER_URL` pointed at a listener of your own and `HELIX_DIAGNOSTIC_UPLOADS=1`.
 
 ### Credentials in Debug Bundles

@@ -76,7 +76,9 @@ Do this before you restart anything: a restart ends the state we want to look at
 3. Wait up to two minutes for the line **Debug bundle sent. Share code:** and the code.
 4. Post the code with your report, on Discord or GitHub.
 
-It does not move or heat anything, and is fine during a print. The bundle holds what [Upload Debug Bundle](../guide/settings/help-about.md#what-a-debug-bundle-contains) sends with the Klipper and Moonraker logs switched on.
+If you had to restart instead: after a screen that was frozen for a minute or longer, HelixScreen asks once at the next start, **Your screen froze**. Tap **Send** and post the share code. Nothing is sent unless you do.
+
+The console command does not move or heat anything, and is fine during a print. The bundle holds what [Upload Debug Bundle](../guide/settings/help-about.md#what-a-debug-bundle-contains) sends with the Klipper and Moonraker logs switched on.
 
 | What you see | What to do |
 |---|---|

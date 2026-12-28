@@ -68,7 +68,7 @@ HelixScreen sends one bundle at a time and waits 3 minutes between two. When the
 - **Macro names**: the names of your G-code macros, not what they do.
 - **System details**: operating system, hardware, screen size, touch-screen details, Wi-Fi signal history, your update channel, and which filament system you have.
 - **Your note**: the text you typed in the note box, if any.
-- **Crash data**: the crash report, if HelixScreen crashed.
+- **Crash data**: the crash report, if HelixScreen crashed, and where it was stuck, if the screen froze.
 - **Crash history**: earlier crash reports and their GitHub issue numbers, so support can spot repeat problems.
 - **Printer events**: the same list as **Printer Events** in the notification history (shutdowns and their reasons, printer errors, pauses, how prints ended), so support sees what led up to the problem.
 - **Device ID**: a doubly scrambled ID used only to match up telemetry. It doesn't identify you.

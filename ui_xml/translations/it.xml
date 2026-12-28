@@ -5185,8 +5185,10 @@
   <translation tag="Selector Speed" it="Velocità del selettore"/>
   <translation tag="Selector not homed" it="Selettore senza homing"/>
   <translation tag="Self-Test" it="Auto-test"/>
+  <translation tag="Send" it="Invia"/>
   <translation tag="Send G-code and read the replies" it="Invia G-code e leggi le risposte"/>
   <translation tag="Send Report" it="Invia report"/>
+  <translation tag="Send a debug bundle to help find out why?" it="Inviare un bundle di debug per aiutare a trovare la causa?"/>
   <translation tag="Send any G-code command. This is full control of the printer: every macro, including ones that run shell commands, is reachable." it="Invia qualsiasi comando G-code. Questo è il controllo totale della stampante: ogni macro, incluse quelle che eseguono comandi shell, è raggiungibile."/>
   <translation tag="Send commands directly to printer" it="Invia comandi direttamente alla stampante"/>
   <translation tag="Send this crash report to help improve HelixScreen." it="Invia questo report di crash per migliorare HelixScreen."/>
@@ -7176,6 +7178,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." it="Il firmware della stampante gestisce il software di HelixScreen, quindi il plugin HelixPrint deve essere fornito dal firmware. Non può essere installato da questa schermata."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." it="Il firmware della stampante gestisce la sua configurazione, quindi imposta questi valori lì."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." it="Il manuale della stampante indica ricambi e lubrificante per il tuo modello."/>
+  <translation tag="Your screen froze" it="Lo schermo si è bloccato"/>
   <translation tag="Your start macro already sets a Z offset." it="La tua macro di avvio imposta già un offset Z."/>
   <translation tag="Your tool map changes have not been applied." it="Le modifiche alla mappa strumenti non sono state applicate."/>
   <translation tag="Your usual build plate is on" it="Il tuo piatto di stampa abituale è montato"/>

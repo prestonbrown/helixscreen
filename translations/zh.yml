@@ -7107,6 +7107,9 @@ translations:
   Upload: 上传
   'A debug bundle is already being sent.': '正在发送调试捆绑包。'
   'Wait {} seconds before sending another debug bundle.': '请等待 {} 秒后再发送下一个调试捆绑包。'
+  'Your screen froze': '屏幕卡住了'
+  'Send a debug bundle to help find out why?': '要发送调试捆绑包以帮助查找原因吗？'
+  'Send': '发送'
   Upload Debug Bundle: 上传调试捆绑包
   Upload Failed: 上传失败
   Upload files from the slicer or app, and remove the command from the file.: '请从切片软件或应用上传文件，并从文件中删除该命令。'

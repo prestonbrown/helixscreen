@@ -6987,6 +6987,9 @@ translations:
   "Upload": "Yükle"
   'A debug bundle is already being sent.': 'Bir tanılama paketi zaten gönderiliyor.'
   'Wait {} seconds before sending another debug bundle.': 'Başka bir tanılama paketi göndermeden önce {} saniye bekleyin.'
+  'Your screen froze': 'Ekran dondu'
+  'Send a debug bundle to help find out why?': 'Nedenini bulmaya yardımcı olmak için tanılama paketi gönderilsin mi?'
+  'Send': 'Gönder'
   "Upload Debug Bundle": "Tanılama Paketini Yükle"
   "Upload Failed": "Yükleme Başarısız"
   "Upload files from the slicer or app, and remove the command from the file.": "Dosyaları dilimleyiciden veya uygulamadan yükleyin ve ilgili komutu dosyadan kaldırın."

@@ -7107,6 +7107,9 @@ translations:
   Upload: Hochladen
   'A debug bundle is already being sent.': 'Ein Debug-Paket wird bereits gesendet.'
   'Wait {} seconds before sending another debug bundle.': 'Warten Sie {} Sekunden, bevor Sie ein weiteres Debug-Paket senden.'
+  'Your screen froze': 'Der Bildschirm ist eingefroren'
+  'Send a debug bundle to help find out why?': 'Ein Debug-Paket senden, um die Ursache zu finden?'
+  'Send': 'Senden'
   Upload Debug Bundle: Debug-Paket hochladen
   Upload Failed: Hochladen fehlgeschlagen
   Upload files from the slicer or app, and remove the command from the file.: 'Dateien aus dem Slicer oder der App hochladen und den Befehl aus der Datei entfernen.'

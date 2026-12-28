@@ -7107,6 +7107,9 @@ translations:
   Upload: Отправить
   'A debug bundle is already being sent.': 'Пакет диагностики уже отправляется.'
   'Wait {} seconds before sending another debug bundle.': 'Подождите {} с, прежде чем отправлять ещё один пакет диагностики.'
+  'Your screen froze': 'Экран завис'
+  'Send a debug bundle to help find out why?': 'Отправить пакет диагностики, чтобы помочь найти причину?'
+  'Send': 'Отправить'
   Upload Debug Bundle: Отправить пакет диагностики
   Upload Failed: Ошибка отправки
   Upload files from the slicer or app, and remove the command from the file.: 'Загружайте файлы из слайсера или приложения и удалите эту команду из файла.'
