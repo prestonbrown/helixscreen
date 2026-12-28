@@ -542,8 +542,9 @@ def render_commit_script(plan: ResumePlan, profile: Any,
     prime = ["G1 E%s F%d" % (_f(PRIME_E_MM), RETRACT_FEED)]
     if _primes_at_the_part(plan, profile):
         back = STANDBY_RETRACT_MM
-        if plan.state.retracted:
+        if plan.state.retracted and plan.method == "measured":
             # Klipper forgot the file's G10 with the power, so the one below retracts again.
+            # At a later layer's start the file's G10 had not run yet.
             back += (plan.snapshot.get("retraction") or {}).get("length") or 0.0
         prime = ["G1 E%s F%d" % (_f(back), RETRACT_FEED),
                  "G1 E%s F%d" % (_f(START_PRIME_E_MM), PURGE_FEED // 4)]

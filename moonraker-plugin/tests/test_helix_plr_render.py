@@ -360,9 +360,10 @@ def test_without_a_purge_line_only_a_nozzle_that_was_on_the_part_primes_there():
     # Cut after the file's G10: the G10 sent here must not retract a second time.
     state = resume_state()
     state.retracted = True
-    lines = flat(commit(1, "part_top", state=state,
-                        snapshot={**SNAPSHOT, "retraction": {"length": 4.0}}))
-    assert lines.index("G1 E5 F2100") < lines.index("G10")
+    for method, push in (("measured", "G1 E5 F2100"), ("layer_start", "G1 E1 F2100")):
+        lines = flat(commit(1, "part_top", state=state, method=method,
+                            snapshot={**SNAPSHOT, "retraction": {"length": 4.0}}))
+        assert lines.index(push) < lines.index("G10")
 
 
 def test_a_purge_macro_heats_at_the_park_position_too():
