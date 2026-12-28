@@ -23,9 +23,9 @@ and a merge, and `main` is what ships to the prerelease channels.
 
 ## Which way fixes flow
 
-**A 1.1 fix lands on `release/1.1` first and is cherry-picked up to `main`.** The
-1.1 line is what users are about to run, so its fixes are gated and tagged there;
-the port to `main` follows in a batch. Features and refactors go to `main` only.
+**A 1.1 fix lands on `main` first and is then ported to `release/1.1`.** Bugs users
+report or triage finds ship on both lines, because people on stable must keep getting fixes.
+Features and refactors go to `main` only.
 
 **Fix on `main`, cherry-pick down to `release/1.0`** when the 1.0 fleet needs it.
 Never a merge between lines in either direction: they have diverged by a release

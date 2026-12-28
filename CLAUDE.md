@@ -49,7 +49,7 @@ scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never En
 
 ## Verification Cadence: rigor once, at the finish
 
-**Every expensive check runs once per batch, at the finish, sized to what it touched**, when the code it judges has stopped changing: a slow verdict on code about to move again is thrown away. A landing is not that moment when more of the same work is coming; the end of the work is. Put this table in every agent brief, because agents default to over-verifying.
+**Every expensive check runs once per batch, at the finish, sized to what it touched**, when the code it judges has stopped changing: a slow verdict on code about to move again is thrown away. A landing is not that moment when more of the same work is coming; the end of the work is. Put this table in every agent brief.
 
 | When | Run | Not then |
 |---|---|---|
@@ -61,7 +61,7 @@ scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never En
 
 **Several changes or agents at once: one test plan, owned by one session** (helix-ops skill § "Several agents or sessions on one batch").
 
-**Main lands on a train:** cleared branches wait for the next batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Whoever lands closes what the landing completes**, with a "Landed on main in <sha>." comment. An issue in a 1.1.x milestone closes only once both main and `release/1.1` have it; until then it gets "Landed on main in <sha>; the 1.1 port is pending." A review follow-up is fixed in the same branch or dropped, never filed as a new issue. An issue whose code landed but whose device check is still owed closes too, with a note to reopen if the hardware disagrees. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms (the median of several runs on a quiet zeus) or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
+**Main lands on a train:** cleared branches wait for a batch (every 2-3 hours, one review and one gate for the batch), except a fix for a crash, a red main or a release blocker. **Whoever lands closes what the landing completes**, commenting "Landed on main in <sha>.". Fixes land on main first, then port to `release/1.1`; user and triage bugs ship on both. A 1.1.x-milestone issue closes once both have it; until then it gets "Landed on main in <sha>; the 1.1 port is pending." A review follow-up is fixed in the same branch or dropped, never filed as a new issue. An issue whose code landed but whose device check is still owed closes too, noting to reopen if hardware disagrees. **Network-facing work** (anything a browser, app or LAN host can call) gets a threat check before it is built: who may call it and how that is authenticated, origin and DNS-rebinding, size and depth limits, validation before anything is stored, and an exact revert. **A test case stays under 100 ms (the median of several runs on a quiet zeus) or is tagged `[slow]`**, and a flaky red is a bug with an owner (`tests/CLAUDE.md` § "Test isolation").
 
 ---
 
