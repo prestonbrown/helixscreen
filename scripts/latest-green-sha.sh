@@ -99,7 +99,11 @@ verdict() {
     [ -n "$runs" ] || { OTHER_BAD=1; printf "no CI runs"; return; }
     IFS=, read -ra req <<<"$REQUIRE"
     while IFS=$'\t' read -r name status conclusion id; do
-        [ "$name" = "$ADVISORY" ] && [[ ",$REQUIRE," != *",$ADVISORY,"* ]] && continue
+        if [ "$name" = "$ADVISORY" ] && [[ ",$REQUIRE," != *",$ADVISORY,"* ]]; then
+            [ "$conclusion" = failure ] &&
+                echo "note: $ADVISORY failed on ${1:0:10}; a release of it may lack the iOS build" >&2
+            continue
+        fi
         seen+="$name"$'\n'
         if [ "$status" != completed ]; then
             bad+="${bad:+, }$name $status"; OTHER_BAD=1

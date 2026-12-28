@@ -262,6 +262,7 @@ tests/python/test_flake_hunt.py	tooling
 tests/python/test_gen_layout_templates.py	tooling
 tests/python/test_generate_translations.py	tooling
 tests/python/test_gpu_lib_return_kinds.py	tooling
+tests/python/test_hotcode.py	tooling
 tests/python/test_implied_tags.py	tooling
 tests/python/test_import_orca_filaments.py	tooling
 tests/python/test_inline_text_extraction.py	tooling

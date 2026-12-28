@@ -50,7 +50,8 @@ All of these must pass. If ANY fails, STOP and tell the user why.
 commits CI ran on for the last 30 pushes to `$BRANCH`, newest first, and prints the first
 one still on `origin/$BRANCH` whose push-triggered runs have all completed as `success` or
 `skipped`, with `Build` and `Code Quality` (the two that run on every push) among them as
-`success`. A run still in progress, failed or cancelled disqualifies the commit. When the
+`success`. A run still in progress, failed or cancelled disqualifies the commit, except
+`Apple Builds` (macOS and iOS), which only prints a note when it failed. When the
 newest push has only cancelled runs, it exits 3 and prints `gh run rerun <id>` for each:
 rerun them and resolve again once they finish (`--walk-past-cancelled` takes an older
 commit instead); path-filtered workflows such as `XML Lint` count when they ran. `--require` changes

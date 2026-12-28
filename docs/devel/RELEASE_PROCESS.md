@@ -303,7 +303,7 @@ The workflow auto-generates basic release notes if no annotation is provided.
 
 ## Hotfix Releases
 
-A fix for an already-released line lands on that line's branch (`release/1.0`, `release/1.1`) and is cherry-picked to or from `main`, never merged between lines; see [BRANCHING.md](BRANCHING.md) for which way it flows. Then, on the release branch:
+A fix for an already-released line lands on `main` first and is cherry-picked to that line's branch (`release/1.0`, `release/1.1`), never merged between lines; see [BRANCHING.md](BRANCHING.md). Then, on the release branch:
 
 1. Verify the fix and check for regressions (`make land-gate`).
 2. Bump `VERSION.txt` and add the CHANGELOG entry in one `chore(release):` commit (Step 1).

@@ -76,6 +76,7 @@ from source_strip import blank_cxx
 FILE_CAP = 1500
 
 CEILING = "tests/ceiling.tsv"
+# plugin_feature_toggle_row, a plugin feature's on/off switch, is left out on purpose.
 SETTING_ROW = re.compile(r"<setting_(?:toggle|dropdown|slider)_row\b")
 XML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
