@@ -4,7 +4,6 @@
 #include "ams_backend_lane_status.h"
 
 #include "ams_fault_event.h"
-#include "color_utils.h"
 #include "filament_slot_override_store.h"
 #include "i_moonraker_api.h"
 #include "lane_source_store.h"
@@ -12,7 +11,6 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
-#include "spoolman_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -381,10 +379,8 @@ void AmsBackendLaneStatus::narrow_edit_to_echoes(ams::Observation& edit) const {
 }
 
 AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& info) {
-    // What the edit states beyond the link, which no command carries. A newly picked
-    // spool's own material, brand and color are the link, not the user's words.
-    const std::optional<SpoolIdentity> picked =
-        info.spoolman_id > 0 ? SpoolmanManager::find_identity(info.spoolman_id) : std::nullopt;
+    // What the edit states beyond the link, which no command carries. With a spool linked, its
+    // material, brand and color are that spool's own, which every picker saves in its record.
     bool dropped = false;
     std::string gcode;
     {
@@ -398,16 +394,9 @@ AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& i
                             system_info_.type_name));
         }
         const bool unlink = info.spoolman_id <= 0;
-        const auto typed = [&](bool moved, bool from_spool) {
-            return moved && (unlink || (picked && !from_spool));
-        };
-        uint32_t spool_rgb = 0;
-        const bool spool_color = picked && parse_hex_color(picked->color_hex.c_str(), spool_rgb);
-        dropped =
-            info.mapped_tool != slot->mapped_tool ||
-            typed(info.material != slot->material, picked && info.material == picked->material) ||
-            typed(info.brand != slot->brand, picked && info.brand == picked->vendor) ||
-            typed(info.color_rgb != slot->color_rgb, !spool_color || info.color_rgb == spool_rgb);
+        dropped = info.mapped_tool != slot->mapped_tool ||
+                  (unlink && (info.material != slot->material || info.brand != slot->brand ||
+                              info.color_rgb != slot->color_rgb));
         gcode = "SET_SPOOL_ID LANE=" + status_.lanes[static_cast<std::size_t>(slot_index)] +
                 " SPOOL_ID=" +
                 (info.spoolman_id > 0 ? std::to_string(info.spoolman_id) : std::string());
