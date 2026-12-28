@@ -98,6 +98,10 @@ struct BundleResult {
     std::string previous_code;
 };
 
+/// @p result as one plain English sentence, with the share code or why there is none:
+/// for the printer's console, Web Setup and the command line, which are not translated.
+std::string bundle_outcome_text(const BundleResult& result);
+
 /// One config file as the include walker sees it. `status` is the HTTP status
 /// (404 = a stale [include] of a deleted file, skipped silently).
 struct ConfigFetchResult {

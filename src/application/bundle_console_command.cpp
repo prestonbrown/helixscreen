@@ -156,34 +156,6 @@ void say_for_sure(Link& link, const std::string& text) {
     spdlog::warn("[BundleConsole] Klipper did not take the answer: {}", text);
 }
 
-std::string outcome_text(const BundleResult& result) {
-    if (result.success) {
-        return result.share_code.empty()
-                   ? std::string("Debug bundle sent, but the server gave no share code.")
-                   : fmt::format("Debug bundle sent. Share code: {}", result.share_code);
-    }
-    if (result.uploads_disabled) {
-        return "This build of HelixScreen does not send debug bundles.";
-    }
-    if (result.busy) {
-        return "A debug bundle is already being made. Wait for its share code.";
-    }
-    if (result.retry_after_s > 0) {
-        return result.previous_code.empty()
-                   ? fmt::format("The last try failed moments ago. Try again in {} seconds.",
-                                 result.retry_after_s)
-                   : fmt::format("A debug bundle was sent moments ago. Share code: {}. The next "
-                                 "one can be sent in {} seconds.",
-                                 result.previous_code, result.retry_after_s);
-    }
-    if (result.http_status > 0) {
-        return fmt::format("The debug bundle was not sent: the server answered HTTP {}.",
-                           result.http_status);
-    }
-    return "The debug bundle was not sent: no answer from crash.helixscreen.org. Check the "
-           "printer's internet connection.";
-}
-
 /// Runs @p work off the UI and WebSocket threads. The slow lane has one worker, which a
 /// long transfer can hold for an hour; a request from the console does not wait for it.
 void run_on_worker(std::function<void()> work) {
@@ -202,7 +174,7 @@ void on_request(const std::shared_ptr<Link>& link) {
             return;
         }
         link->refused_at_s.store(now);
-        run_on_worker([link, text = outcome_text(*refused)] { say(*link, text); });
+        run_on_worker([link, text = bundle_outcome_text(*refused)] { say(*link, text); });
         return;
     }
     spdlog::info("[BundleConsole] Debug bundle asked for in the printer's console");
@@ -211,8 +183,8 @@ void on_request(const std::shared_ptr<Link>& link) {
         BundleOptions options;
         options.include_klipper_logs = true;
         options.include_moonraker_logs = true;
-        say_for_sure(*link,
-                     outcome_text(DebugBundleCollector::upload_from_worker(options, ticket)));
+        say_for_sure(
+            *link, bundle_outcome_text(DebugBundleCollector::upload_from_worker(options, ticket)));
     });
 }
 

@@ -248,6 +248,11 @@ std::string FilesEndpoint::bundle_path() const {
 }
 
 void FilesEndpoint::forget() {
+    drop_bundle();
+    send_ = std::make_shared<Send>();
+}
+
+void FilesEndpoint::drop_bundle() {
     bundle_->generation++;
     bundle_->state = BundleState::Idle;
     bundle_->size = 0;
@@ -281,7 +286,50 @@ SetupReply FilesEndpoint::bundle_status() const {
     if (bundle_->state == BundleState::Failed) {
         j["error"] = bundle_->error;
     }
+    switch (send_->state) {
+    case SendState::Idle:
+        break;
+    case SendState::Sending:
+        j["send"] = {{"state", "sending"}};
+        break;
+    case SendState::Sent:
+        j["send"] = {{"state", "sent"}, {"share_code", send_->share_code}, {"text", send_->text}};
+        break;
+    case SendState::Failed:
+        j["send"] = {{"state", "failed"}, {"text", send_->text}};
+        break;
+    }
     return json_reply(200, j);
+}
+
+SetupReply FilesEndpoint::send_bundle() {
+    if (!env_.send_bundle) {
+        return {503, {}};
+    }
+    if (send_->state == SendState::Sending) {
+        return json_reply(409, {{"reason", "sending"}});
+    }
+    auto send = std::make_shared<Send>();
+    send->state = SendState::Sending;
+    auto refused = std::make_shared<BundleResult>();
+    env_.send_bundle([weak = std::weak_ptr<Send>(send), refused](const BundleResult& result) {
+        *refused = result;
+        if (auto done = weak.lock()) {
+            done->state = result.success ? SendState::Sent : SendState::Failed;
+            done->share_code = result.share_code;
+            done->text = bundle_outcome_text(result);
+        }
+    });
+    // Already answered: it was refused, and the last send's outcome stays on the page.
+    if (send->state == SendState::Failed) {
+        nlohmann::json j = {{"text", send->text}};
+        if (refused->retry_after_s > 0) {
+            j["retry_after"] = refused->retry_after_s;
+        }
+        return json_reply(refused->uploads_disabled ? 403 : refused->busy ? 409 : 429, j);
+    }
+    send_ = std::move(send);
+    return json_reply(202, {{"state", "sending"}});
 }
 
 SetupReply FilesEndpoint::start_bundle() {
@@ -302,7 +350,7 @@ SetupReply FilesEndpoint::start_bundle() {
     }
     started_any_ = true;
     last_start_ = now;
-    forget();
+    drop_bundle();
     bundle_->state = BundleState::Working;
     const uint64_t generation = bundle_->generation;
     auto build = env_.prepare_bundle();
@@ -380,6 +428,8 @@ SetupReply FilesEndpoint::handle(SetupRoute route, const std::string& /*body*/,
         return start_bundle();
     case SetupRoute::GetBundle:
         return bundle_status();
+    case SetupRoute::SendBundle:
+        return send_bundle();
     case SetupRoute::DownloadBundle: {
         if (bundle_->state != BundleState::Ready) {
             return json_reply(404, {{"reason", "no_bundle"}});
@@ -387,7 +437,7 @@ SetupReply FilesEndpoint::handle(SetupRoute route, const std::string& /*body*/,
         SetupReply r;
         r.download = FileDownload::open(bundle_path());
         if (!r.download) {
-            forget();
+            drop_bundle();
             return json_reply(404, {{"reason", "no_bundle"}});
         }
         r.content_type = "application/gzip";
@@ -411,11 +461,14 @@ FilesEndpoint::Env app_files_env() {
     env.log_file = [] { return logging::effective_log_file_path(); };
     env.redact_line = [](const std::string& line) { return helix::sanitize_value(line); };
     env.bundle_dir = get_user_config_dir() + "/web_setup";
-    env.prepare_bundle = []() -> std::function<std::vector<uint8_t>()> {
-        // What the touchscreen's bundle carries with "include logs" on.
-        BundleOptions options;
-        options.include_klipper_logs = true;
-        options.include_moonraker_logs = true;
+    // What the touchscreen's bundle carries with "include logs" on.
+    BundleOptions options;
+    options.include_klipper_logs = true;
+    options.include_moonraker_logs = true;
+    env.send_bundle = [options](std::function<void(const BundleResult&)> done) {
+        DebugBundleCollector::upload_async(options, std::move(done));
+    };
+    env.prepare_bundle = [options]() -> std::function<std::vector<uint8_t>()> {
         auto prepared = std::make_shared<DebugBundleCollector::PreparedBundle>(
             DebugBundleCollector::prepare(options));
         return [prepared] { return DebugBundleCollector::build_compressed(*prepared); };

@@ -513,7 +513,7 @@ SetupReply RemoteScreenService::answer_web_setup(SetupRoute route, const std::st
     }
     const bool files_route = route == SetupRoute::GetLog || route == SetupRoute::DownloadLog ||
                              route == SetupRoute::StartBundle || route == SetupRoute::GetBundle ||
-                             route == SetupRoute::DownloadBundle;
+                             route == SetupRoute::DownloadBundle || route == SetupRoute::SendBundle;
     if (files_route) {
         return web_files_ ? web_files_->handle(route, body, query) : SetupReply{503, {}};
     }

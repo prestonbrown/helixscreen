@@ -101,9 +101,21 @@
   // --- debug bundle --------------------------------------------------------------------
   var pollTimer = null;
 
+  function showSend(send) {
+    var st = send && send.state || "idle";
+    var text = "";
+    if (st === "sending") text = "Sending a bundle. This can take a minute or two.";
+    if (st === "sent" || st === "failed") text = send.text;
+    $("btnBundleSend").disabled = st === "sending";
+    $("bundleSendState").textContent = text;
+    $("bundleSendState").className = "dim" + (st === "failed" ? " bad" : "");
+    return st === "sending";
+  }
+
   function showBundle(j) {
     var st = j && j.state || "idle";
     var working = st === "working";
+    var sending = showSend(j && j.send);
     $("btnBundleMake").disabled = working;
     $("btnBundleGet").hidden = st !== "ready";
     var text = "";
@@ -116,7 +128,7 @@
     $("bundleState").textContent = text;
     $("bundleState").className = "dim" + (st === "failed" ? " bad" : "");
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-    if (working) pollTimer = setTimeout(bundleStatus, kBundlePollMs);
+    if (working || sending) pollTimer = setTimeout(bundleStatus, kBundlePollMs);
   }
 
   function bundleStatus() {
@@ -125,6 +137,22 @@
       if (!r.ok) return;
       return r.json().then(showBundle);
     }).catch(function () {});
+  }
+
+  function sendBundle() {
+    clearMsgs();
+    $("btnBundleSend").disabled = true;
+    request("api/bundle/send", {}).then(function (r) {
+      if (commonStatus(r)) { $("btnBundleSend").disabled = false; return; }
+      if (r.status === 202) return bundleStatus();
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        msg(j.text || "The printer answered " + r.status + ".", r.status === 429 ? "warn" : "err");
+        return bundleStatus();
+      });
+    }).catch(function () {
+      msg("Could not reach the printer.", "err");
+      $("btnBundleSend").disabled = false;
+    });
   }
 
   function makeBundle() {
@@ -615,6 +643,7 @@
   $("logLines").onchange = loadLog;
   $("btnLogDownload").onclick = function () { download("api/log/download", "helixscreen.log", this); };
   $("btnBundleMake").onclick = makeBundle;
+  $("btnBundleSend").onclick = sendBundle;
   $("btnBundleGet").onclick = function () { download("api/bundle/download", "helixscreen-bundle.json.gz", this); };
 
   // The pairing and PIN overlays belong to the layout tab's code; when they close on this

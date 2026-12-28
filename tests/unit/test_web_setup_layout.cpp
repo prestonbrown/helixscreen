@@ -390,6 +390,7 @@ TEST_CASE("web_setup http: the API needs a paired browser in both server modes",
     CHECK(raw_http(fx.server->port(), "GET", "/setup/api/layout").status == 401);
     CHECK(fx.post("/setup/api/layout").status == 401);
     CHECK(fx.post("/setup/api/layout/revert", "wrong").status == 401);
+    CHECK(fx.post("/setup/api/bundle/send", "wrong").status == 401);
     CHECK(fx.call_count() == 0);
 
     auto get = raw_http(fx.server->port(), "GET", "/setup/api/layout", {{kPairHeaderName, "tok"}});
@@ -423,6 +424,7 @@ TEST_CASE("web_setup http: state changes pass touch's cross-site rules, without 
     SetupServerFixture fx(true);
     CHECK(fx.post("/setup/api/layout", "tok", "http://evil.example").status == 403);
     CHECK(fx.post("/setup/api/layout", "tok", "", false).status == 403);
+    CHECK(fx.post("/setup/api/bundle/send", "tok", "http://evil.example").status == 403);
     CHECK(fx.call_count() == 0);
 
     CHECK(fx.post("/setup/api/layout", "tok").status == 200);

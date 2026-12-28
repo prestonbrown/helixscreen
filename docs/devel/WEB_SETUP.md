@@ -325,7 +325,8 @@ land in proxy logs.
 | `GET log?lines=N` | The newest N lines (1..2000, default 500), redacted, `text/plain` |
 | `GET log/download` | The log file (`logging::effective_log_file_path()`), redacted line by line, read up to its size when the download began; the in-memory ring where the device logs to the journal |
 | `POST bundle` | Starts a debug bundle: 202 `working`; 409 while one is being made |
-| `GET bundle` | `{"state":"idle"|"working"|"ready"|"failed","size","created","error"}` |
+| `GET bundle` | `{"state":"idle"|"working"|"ready"|"failed","size","created","error"}`, plus `"send":{"state":"sending"|"sent"|"failed","share_code","text"}` once one was sent |
+| `POST bundle/send` | Makes a bundle and uploads it: 202 `sending`; 409 while one is being sent, 429 with `retry_after` within 3 minutes of the last, 403 where uploads are off, each with `text` |
 | `GET bundle/download` | The last bundle, `application/gzip`; 404 when there is none |
 
 - Log lines go through `DebugBundleCollector::sanitize_value`, the redaction a bundle's
@@ -336,6 +337,10 @@ land in proxy logs.
   `<config dir>/web_setup/` (never `/tmp`) under a temp name and renamed when complete. It is
   deleted when the server stops or browsers are forgotten. A download to the owner's browser
   is not a diagnostic upload, so `diag::uploads_enabled()` does not gate it.
+- `bundle/send` is `DebugBundleCollector::upload_async`, gate, redaction and spacing
+  (`BundleSendLimiter`) included. It goes to the bundle server only and stores nothing on the printer.
+  Like every route it needs the UI thread; for a frozen screen there is the
+  [console command](CRASH_REPORTER.md#asking-for-a-bundle-from-the-console).
 
 ### Plugins
 

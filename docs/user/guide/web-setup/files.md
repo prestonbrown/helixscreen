@@ -65,7 +65,15 @@ The printer reads the whole picture before it keeps it, and an upload never repl
 
 ## Debug bundle
 
-The **Debug bundle** card makes the same bundle **Settings > Help & About** makes on the printer: HelixScreen's log, the Klipper and Moonraker logs, settings and system details, with secrets removed. Here it is saved to your computer instead of uploaded.
+The **Debug bundle** card makes the same bundle **Settings > Help & About** makes on the printer: HelixScreen's log, the Klipper and Moonraker logs, settings and system details, with secrets removed. 
+**To send it to the developers:**
+
+1. Press **Send bundle** and wait up to two minutes.
+2. Post the share code the page shows with your report, on Discord or GitHub.
+
+The page says how long to wait before the next one can be sent. If the screen is frozen, Web Setup can't make a bundle either: [send it from Mainsail or Fluidd](../../troubleshooting/display-touch.md#the-screen-is-frozen-or-black-send-a-debug-bundle-from-mainsail-or-fluidd).
+
+**To save it on your computer instead:**
 
 1. Press **Make bundle**. The page shows **Making the bundle. This takes up to a minute.**
 2. When it's ready, press **Download bundle**.

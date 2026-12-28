@@ -1081,6 +1081,34 @@ std::vector<uint8_t> DebugBundleCollector::build_compressed_timed(const Prepared
     return compressed;
 }
 
+std::string bundle_outcome_text(const BundleResult& result) {
+    if (result.success) {
+        return result.share_code.empty()
+                   ? std::string("Debug bundle sent, but the server gave no share code.")
+                   : fmt::format("Debug bundle sent. Share code: {}", result.share_code);
+    }
+    if (result.uploads_disabled) {
+        return "This build of HelixScreen does not send debug bundles.";
+    }
+    if (result.busy) {
+        return "A debug bundle is already being made. Wait for its share code.";
+    }
+    if (result.retry_after_s > 0) {
+        return result.previous_code.empty()
+                   ? fmt::format("The last try failed moments ago. Try again in {} seconds.",
+                                 result.retry_after_s)
+                   : fmt::format("A debug bundle was sent moments ago. Share code: {}. The next "
+                                 "one can be sent in {} seconds.",
+                                 result.previous_code, result.retry_after_s);
+    }
+    if (result.http_status > 0) {
+        return fmt::format("The debug bundle was not sent: the server answered HTTP {}.",
+                           result.http_status);
+    }
+    return "The debug bundle was not sent: no answer from crash.helixscreen.org. Check the "
+           "printer's internet connection.";
+}
+
 std::optional<BundleResult> DebugBundleCollector::refuse_send(uint64_t& ticket) {
     // The upload gate, before any collection or worker submission: a build that
     // may not ship diagnostics must not even assemble a bundle off-device

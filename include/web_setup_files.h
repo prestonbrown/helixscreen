@@ -15,6 +15,10 @@
 
 /// Web Setup's Files tab: HelixScreen's log and debug bundle
 /// (docs/devel/WEB_SETUP.md, "Log and debug bundle").
+namespace helix {
+struct BundleResult;
+}
+
 namespace helix::web_setup {
 
 /// `GET log?lines=N`: lines when none are asked for, and the most a request may ask for.
@@ -119,6 +123,9 @@ class FilesEndpoint {
         /// UI thread: reads what only the main thread may and hands back the work that
         /// makes the gzip bundle, which runs on a worker.
         std::function<std::function<std::vector<uint8_t>()>()> prepare_bundle;
+        /// UI thread: makes a bundle and sends it to the developers, then calls @p done on
+        /// the UI thread. A refusal calls it before this returns.
+        std::function<void(std::function<void(const BundleResult&)> done)> send_bundle;
         /// Runs work on the bundle worker (HttpExecutor::slow()).
         std::function<void(std::function<void()>)> run_slow;
         /// Runs work on the UI thread (ui::queue_update).
@@ -154,7 +161,16 @@ class FilesEndpoint {
         uint64_t generation = 0;
     };
 
+    enum class SendState { Idle, Sending, Sent, Failed };
+    struct Send {
+        SendState state = SendState::Idle;
+        std::string share_code;
+        std::string text; ///< The outcome in words
+    };
+
     SetupReply bundle_status() const;
+    SetupReply send_bundle();
+    void drop_bundle(); ///< Deletes the bundle and drops one being made
     SetupReply start_bundle();
     std::string bundle_path() const;
 
@@ -164,6 +180,8 @@ class FilesEndpoint {
     bool started_any_ = false;
     /// Shared with the build's completion, which holds it weakly.
     std::shared_ptr<Bundle> bundle_ = std::make_shared<Bundle>();
+    /// The last send. forget() replaces it, so an answer still on its way is dropped.
+    std::shared_ptr<Send> send_ = std::make_shared<Send>();
 };
 
 /// The endpoint's Env in the app: the log through DebugBundleCollector's redaction,

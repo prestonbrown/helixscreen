@@ -254,7 +254,8 @@ thread is stuck (`include/bundle_console_command.h`).
   `ui_perf` sections read `{"unavailable": "screen frozen for N s"}`
   (`src/diagnostics/debug_bundle_collector.cpp#upload_from_worker`). A UI thread stuck inside a log
   write, or holding a lock the WebSocket thread needs, blocks this way in as well.
-- **Limits**: one send at a time and 3 minutes between two, shared by every way of sending
+- **Limits**: one send at a time and 3 minutes between two, shared with the app's own
+  dialog and Web Setup's **Send bundle**
   (`include/system/bundle_send_limiter.h`). The upload gate and the redaction are the same as for
   **Upload Debug Bundle**. Every HelixScreen connected to the printer answers.
 
