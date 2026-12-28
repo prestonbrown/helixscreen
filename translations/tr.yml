@@ -2887,6 +2887,7 @@ translations:
   "Ignore the click that fires when you lift after scrolling": "Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"
   "Ignored: never warns": "Yok sayıldı: uyarı vermez"
   "Import failed: {}": "İçe aktarma başarısız: {}"
+  Immediately: Hemen
   "Imported {}": "{} içe aktarıldı"
   "Importing {}...": "{} içe aktarılıyor..."
   "In Progress": "Devam Ediyor"

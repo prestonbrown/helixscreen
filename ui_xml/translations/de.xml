@@ -2781,6 +2781,7 @@
   <translation tag="Ignore" de="Ignorieren"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" de="Klick ignorieren, der nach dem Scrollen beim Loslassen ausgelöst wird"/>
   <translation tag="Ignored: never warns" de="Ignoriert: warnt nie"/>
+  <translation tag="Immediately" de="Sofort"/>
   <translation tag="Import failed: {}" de="Import fehlgeschlagen: {}"/>
   <translation tag="Imported {}" de="{} importiert"/>
   <translation tag="Importing {}..." de="{} wird importiert..."/>

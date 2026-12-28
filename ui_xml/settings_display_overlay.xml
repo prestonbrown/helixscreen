@@ -95,8 +95,8 @@
         <setting_dropdown_row name="row_chamber_light_sleep_delay"
                               label="Light Off Delay" icon="clock"
                               description="How long after the screen sleeps the light goes off"
-                              options="1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
-                              options_tag="1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
+                              options="Immediately&#10;1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
+                              options_tag="Immediately&#10;1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
                               bind_selected="settings_chamber_light_sleep_delay"
                               callback="on_chamber_light_sleep_delay_changed">
           <bind_flag_if cond="settings_chamber_light_sleep eq 0 or led_controllable eq 0" flag="hidden"/>

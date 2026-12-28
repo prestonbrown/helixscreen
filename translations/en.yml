@@ -2911,6 +2911,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: Ignore the click that fires when you lift after scrolling
   'Ignored: never warns': 'Ignored: never warns'
   'Import failed: {}': 'Import failed: {}'
+  Immediately: Immediately
   Imported {}: Imported {}
   Importing {}...: Importing {}...
   In Progress: In Progress

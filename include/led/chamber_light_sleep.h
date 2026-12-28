@@ -11,9 +11,9 @@
 namespace helix::led {
 
 /// The delays the setting offers, in seconds, in dropdown order.
-inline constexpr int kChamberLightSleepDelaysSec[] = {60, 300, 600, 1800, 3600};
-inline constexpr int kChamberLightSleepDelayCount = 5;
-inline constexpr int kChamberLightSleepDefaultDelayIndex = 1;
+inline constexpr int kChamberLightSleepDelaysSec[] = {0, 60, 300, 600, 1800, 3600};
+inline constexpr int kChamberLightSleepDelayCount = 6;
+inline constexpr int kChamberLightSleepDefaultDelayIndex = 2;
 
 /// The delay for dropdown index @p index, held to the offered range.
 [[nodiscard]] int chamber_light_sleep_delay_sec(int index);

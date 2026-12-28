@@ -358,6 +358,17 @@ TEST_CASE("v35 moves only the old 20-minute display sleep to an hour",
     CHECK_FALSE(migrate(34, {{"display", json::object()}})["display"].contains("sleep_sec"));
 }
 
+// v38: the chamber light's delay list starts with "Immediately"
+
+TEST_CASE("v38 keeps the chamber light delay a user chose", "[config][migration]") {
+    const auto after = [](int from, json display) {
+        return migrate(from, {{"display", std::move(display)}})["display"];
+    };
+    CHECK(after(37, {{"chamber_light_sleep_delay", 4}})["chamber_light_sleep_delay"] == 5);
+    CHECK(after(37, {{"chamber_light_sleep_delay", 0}})["chamber_light_sleep_delay"] == 1);
+    CHECK_FALSE(after(37, json::object()).contains("chamber_light_sleep_delay"));
+}
+
 // v36: a printer whose preset was merged without its wizard completing records that preset as
 // applied
 

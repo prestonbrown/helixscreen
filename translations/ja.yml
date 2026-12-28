@@ -2922,6 +2922,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: スクロール後に指を離したときに発生するクリックを無視
   'Ignored: never warns': '無視：警告しません'
   'Import failed: {}': 'インポートに失敗しました: {}'
+  Immediately: すぐに
   Imported {}: '{} をインポートしました'
   Importing {}...: '{} をインポート中...'
   In Progress: 進行中

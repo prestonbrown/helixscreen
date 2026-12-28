@@ -2781,6 +2781,7 @@
   <translation tag="Ignore" ja="無視"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ja="スクロール後に指を離したときに発生するクリックを無視"/>
   <translation tag="Ignored: never warns" ja="無視：警告しません"/>
+  <translation tag="Immediately" ja="すぐに"/>
   <translation tag="Import failed: {}" ja="インポートに失敗しました: {}"/>
   <translation tag="Imported {}" ja="{} をインポートしました"/>
   <translation tag="Importing {}..." ja="{} をインポート中..."/>

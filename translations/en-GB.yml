@@ -2914,6 +2914,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: ''
   'Ignored: never warns': ''
   'Import failed: {}': ''
+  Immediately: ''
   Imported {}: ''
   Importing {}...: ''
   In Progress: ''

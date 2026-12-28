@@ -2906,6 +2906,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: '스크롤 후 손을 뗄 때 발생하는 클릭 입력 무시'
   'Ignored: never warns': '무시됨: 경고 표시 안 함'
   'Import failed: {}': '가져오기 실패: {}'
+  Immediately: 즉시
   Imported {}: '{} 가져옴'
   Importing {}...: '{} 가져오는 중...'
   In Progress: '진행 중'

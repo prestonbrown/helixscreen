@@ -2781,6 +2781,7 @@
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>
   <translation tag="Ignored: never warns" tr="Yok sayıldı: uyarı vermez"/>
+  <translation tag="Immediately" tr="Hemen"/>
   <translation tag="Import failed: {}" tr="İçe aktarma başarısız: {}"/>
   <translation tag="Imported {}" tr="{} içe aktarıldı"/>
   <translation tag="Importing {}..." tr="{} içe aktarılıyor..."/>

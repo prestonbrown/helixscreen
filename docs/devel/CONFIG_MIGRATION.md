@@ -35,7 +35,7 @@ Every config file has an integer `config_version` at the root level:
 The current version is defined in `config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 37;
+static constexpr int kCurrentConfigVersion = 38;
 static constexpr int kMinMigratableConfigVersion = 9;
 ```
 
@@ -115,6 +115,8 @@ Recent steps of the ladder (the doc comment on each `migrate_vN_to_vM` in
   `hardware/inventory` map: optional names read `ignored`, an expected filament system
   `acknowledged`, any other expected name `seen`, and names only the snapshot or the seen
   lists held `acknowledged`.
+- **v37 -> v38** moves a saved `display/chamber_light_sleep_delay` up one: the list it indexes
+  starts with "Immediately".
 
 Steps from v21 on have a dedicated test each, `tests/unit/test_config_migration_v<N>.cpp`
 (v23 is covered in `tests/unit/test_config.cpp`).
@@ -180,7 +182,7 @@ v17->v18 skips a version-0 document whose active printer has not completed the s
 In `include/config.h`:
 
 ```cpp
-static constexpr int kCurrentConfigVersion = 37;  // one above the current head
+static constexpr int kCurrentConfigVersion = 38;  // one above the current head
 ```
 
 ### Step 2: Write the migration function
@@ -188,8 +190,8 @@ static constexpr int kCurrentConfigVersion = 37;  // one above the current head
 In `src/settings/config_migrations.cpp`, add a static function in the anonymous namespace alongside the existing migrations:
 
 ```cpp
-/// Migration v36->v37: <description of what and why>
-static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/) {
+/// Migration v37->v38: <description of what and why>
+static void migrate_v37_to_v38(json& config, const std::string& /*config_path*/) {
     // Modify config in place; spdlog::info() what changed.
 }
 ```
@@ -199,8 +201,8 @@ static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/)
 ### Step 3: Add a row to `kMigrations`
 
 ```cpp
-    {36, migrate_v35_to_v36},
-    {37, migrate_v36_to_v37},  // <-- ADD THIS
+    {37, migrate_v36_to_v37},
+    {38, migrate_v37_to_v38},  // <-- ADD THIS
 ```
 
 A `static_assert` fails the build if the last row does not reach `kCurrentConfigVersion`.

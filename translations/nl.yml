@@ -2934,6 +2934,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: Negeer de klik die volgt als je na het scrollen loslaat
   'Ignored: never warns': 'Genegeerd: waarschuwt nooit'
   'Import failed: {}': 'Importeren mislukt: {}'
+  Immediately: Direct
   Imported {}: '{} geïmporteerd'
   Importing {}...: '{} importeren...'
   In Progress: Bezig

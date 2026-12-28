@@ -2939,6 +2939,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: Ignoruj kliknięcie po podniesieniu palca przy przewijaniu
   'Ignored: never warns': 'Zignorowano: nigdy nie ostrzega'
   'Import failed: {}': 'Import nieudany: {}'
+  Immediately: Natychmiast
   Imported {}: Zaimportowano {}
   Importing {}...: Importowanie {}...
   In Progress: W toku

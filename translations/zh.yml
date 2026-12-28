@@ -2922,6 +2922,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: 忽略滚动后抬起手指时触发的点击
   'Ignored: never warns': '已忽略：从不警告'
   'Import failed: {}': '导入失败: {}'
+  Immediately: 立即
   Imported {}: 已导入 {}
   Importing {}...: '正在导入 {}...'
   In Progress: 进行中

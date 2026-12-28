@@ -1561,6 +1561,19 @@ static void migrate_v36_to_v37(json& config, const std::string& /*config_path*/)
     });
 }
 
+/// v37 to v38: the chamber light's sleep delay is an index into a list that starts
+/// with "Immediately" (0) from this version on, so a saved index moves up one.
+static void migrate_v37_to_v38(json& config, const std::string& /*config_path*/) {
+    json* display = ju::find_object(config, "display");
+    if (display == nullptr) {
+        return;
+    }
+    const json* delay = ju::find_member(*display, "chamber_light_sleep_delay");
+    if (delay != nullptr && delay->is_number_integer()) {
+        (*display)["chamber_light_sleep_delay"] = delay->get<int>() + 1;
+    }
+}
+
 using MigrationFn = void (*)(json& config, const std::string& config_path);
 
 /// The ladder, oldest first. A row runs when the document's stamp is below
@@ -1578,7 +1591,7 @@ constexpr struct {
     {28, migrate_v27_to_v28}, {29, migrate_v28_to_v29}, {30, migrate_v29_to_v30},
     {31, migrate_v30_to_v31}, {32, migrate_v31_to_v32}, {33, migrate_v32_to_v33},
     {34, migrate_v33_to_v34}, {35, migrate_v34_to_v35}, {36, migrate_v35_to_v36},
-    {37, migrate_v36_to_v37},
+    {37, migrate_v36_to_v37}, {38, migrate_v37_to_v38},
 };
 
 static_assert(kMigrations[std::size(kMigrations) - 1].to_version == kCurrentConfigVersion,

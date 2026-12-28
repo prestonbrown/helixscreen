@@ -141,11 +141,11 @@ Whichever you choose, a print that starts while the screen is asleep, dimmed or 
 
 ## Light Off With Screen
 
-Turns the chamber light off a while after the screen sleeps, and back on when the screen wakes. **Off** by default.
+Turns the chamber light off after the screen sleeps, and back on when the screen wakes. **Off** by default.
 
 - It acts only on an idle printer, never during a print or another busy operation.
 - It only turns off a light that was on.
-- **Light Off Delay** sets how long after the screen sleeps the light goes off: 1, 5 (the default), 10 or 30 minutes, or an hour.
+- **Light Off Delay** sets how long after the screen sleeps the light goes off: immediately, after 1, 5 (the default), 10 or 30 minutes, or after an hour.
 - Both rows are hidden when the printer has no chamber light.
 
 ---

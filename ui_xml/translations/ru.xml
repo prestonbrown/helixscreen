@@ -2841,6 +2841,7 @@
   <translation tag="Ignore" ru="Игнорировать"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ru="Игнорировать клик, возникающий при отпускании после прокрутки"/>
   <translation tag="Ignored: never warns" ru="Игнорируется: без предупреждений"/>
+  <translation tag="Immediately" ru="Сразу"/>
   <translation tag="Import failed: {}" ru="Ошибка импорта: {}"/>
   <translation tag="Imported {}" ru="Импортировано {}"/>
   <translation tag="Importing {}..." ru="Импорт {}..."/>

@@ -2781,6 +2781,7 @@
   <translation tag="Ignore" ko="무시"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ko="스크롤 후 손을 뗄 때 발생하는 클릭 입력 무시"/>
   <translation tag="Ignored: never warns" ko="무시됨: 경고 표시 안 함"/>
+  <translation tag="Immediately" ko="즉시"/>
   <translation tag="Import failed: {}" ko="가져오기 실패: {}"/>
   <translation tag="Imported {}" ko="{} 가져옴"/>
   <translation tag="Importing {}..." ko="{} 가져오는 중..."/>

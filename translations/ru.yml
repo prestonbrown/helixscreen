@@ -2922,6 +2922,7 @@ translations:
   Ignore the click that fires when you lift after scrolling: Игнорировать клик, возникающий при отпускании после прокрутки
   'Ignored: never warns': 'Игнорируется: без предупреждений'
   'Import failed: {}': 'Ошибка импорта: {}'
+  Immediately: Сразу
   Imported {}: Импортировано {}
   Importing {}...: 'Импорт {}...'
   In Progress: В процессе

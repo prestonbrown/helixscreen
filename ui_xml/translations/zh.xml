@@ -2781,6 +2781,7 @@
   <translation tag="Ignore" zh="忽略"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" zh="忽略滚动后抬起手指时触发的点击"/>
   <translation tag="Ignored: never warns" zh="已忽略：从不警告"/>
+  <translation tag="Immediately" zh="立即"/>
   <translation tag="Import failed: {}" zh="导入失败: {}"/>
   <translation tag="Imported {}" zh="已导入 {}"/>
   <translation tag="Importing {}..." zh="正在导入 {}..."/>
