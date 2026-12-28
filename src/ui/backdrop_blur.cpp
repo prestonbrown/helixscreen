@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <optional>
 #include <vector>
 
 #ifdef ENABLE_GLES_3D
@@ -359,30 +360,9 @@ static bool init_gpu_blur(EGLDisplay current_display) {
     if (s_gpu.initialized)
         return true;
 
-    // Persistent crash-loop block: a prior session that hard-faulted inside the
-    // Mali/EGL init promoted /display/gpu_blur_blocked. Honor it before touching
-    // any DRM device and stay on the CPU blur path for the whole session.
-    if (Config::get_instance()->get<bool>("/display/gpu_blur_blocked", false)) {
-        spdlog::warn("[Backdrop Blur] GPU blur blocked by /display/gpu_blur_blocked (prior driver "
-                     "crash) — using CPU blur");
-        s_gpu.init_failed = true;
-        return false;
-    }
-
     // DRM device paths to try
     static constexpr const char* kDrmDevices[] = {"/dev/dri/renderD128", "/dev/dri/card1",
                                                   "/dev/dri/card0"};
-
-    // Crash-loop guard around the risky Mali/EGL init. A graceful failure (no
-    // usable GL device, EGL init error, shader/link failure) removes it on return
-    // and must not promote: the caller already sets init_failed and falls back to
-    // CPU blur this session. Only an in-driver SIGSEGV leaves it for the next launch.
-    const helix::ScopedGuardFile guard(helix::writable_path("gpu_blur_guard"));
-    if (guard.armed()) {
-        spdlog::debug("[Backdrop Blur] Armed GPU crash-loop guard: {}", guard.path());
-    } else {
-        spdlog::warn("[Backdrop Blur] Could not write GPU crash-loop guard: {}", guard.path());
-    }
 
     // An EGL screen already has the GPU driver loaded and a display up. Opening
     // a second device beside it loads the driver a second time, which faults
@@ -586,6 +566,25 @@ static void destroy_gpu_blur() {
 static bool gpu_blur(uint8_t* data, int width, int height) {
     if (s_gpu.init_failed)
         return false;
+
+    // A driver can fault while its library loads, in its init or in the first draw,
+    // so the block is read before the library is touched and the guard spans the
+    // whole first blur. A graceful failure removes the guard on return and the
+    // caller stays on the CPU; only a fault leaves it for the next launch, which
+    // promotes it to /display/gpu_blur_blocked.
+    std::optional<helix::ScopedGuardFile> guard;
+    if (!s_gpu.initialized) {
+        if (Config::get_instance()->get<bool>("/display/gpu_blur_blocked", false)) {
+            spdlog::warn("[Backdrop Blur] GPU blur blocked by /display/gpu_blur_blocked (prior "
+                         "driver crash) — using CPU blur");
+            s_gpu.init_failed = true;
+            return false;
+        }
+        guard.emplace(helix::writable_path("gpu_blur_guard"));
+        if (!guard->armed()) {
+            spdlog::warn("[Backdrop Blur] Could not write GPU crash-loop guard: {}", guard->path());
+        }
+    }
 
     // Nothing below may run without the GPU stack: every EGL, GBM and GL call
     // is a trampoline into a library this system may not have.

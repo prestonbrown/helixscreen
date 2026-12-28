@@ -212,8 +212,8 @@ void promote_surviving_gpu_guards() {
     }
 
     // Promote a surviving GPU blur crash-loop guard to a persistent block. The
-    // guard file only survives if the last session died inside the Mali/EGL blur
-    // init mid-setup (backdrop_blur.cpp clears it once the pipeline is up). Set
+    // guard file only survives if the last session died inside the GPU driver
+    // during the first blur (backdrop_blur.cpp clears it once that one is drawn). Set
     // /display/gpu_blur_blocked so the backdrop uses the pure-CPU blur path, then
     // remove the guard so a subsequent clean run can re-arm it.
     {
