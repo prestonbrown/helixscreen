@@ -418,7 +418,7 @@ switches on from the Klipper object list, and no other printer matches.
 | Swap commands | the M1D row in `src/printer/toolchanger_addon.cpp#providers` | `is_sovol_m1d()` + `toolchanger` + macro `_T_INNER` |
 | Each tool's heater and fan | the M1D row in `src/printer/tool_heaters.cpp#m1d_tool` | `is_sovol_m1d()`: `nozzle_changer` + `flexible_extruder` + `heater_generic Nozzle_1` |
 | Filament feeder | `lane_feed_object` / `read_lane_feed` of the same row | `auxiliary_feed` |
-| Printer model | `sovol_m1d` in `assets/config/printer_database.json` | `nozzle_changer`, `flexible_extruder` |
+| Printer model | `sovol_m1d` and `sovol_m1d_advanced` in `assets/config/printer_database.json` | `nozzle_changer`, `flexible_extruder`; `heater_generic chamber_temp` |
 
 - **Tools show as T0 to T6**, the names Sovol and its slicer profile use
   (`labeled_by_gcode` in the same row).
@@ -438,15 +438,19 @@ switches on from the Klipper object list, and no other printer matches.
 - **`HEATER=` takes the short name** (`heater_short_name()`: `Nozzle_3`), `TEMPERATURE_WAIT SENSOR=`
   the whole section name in quotes (`heat_wait_line()`).
 - **The active nozzle** is `toolhead.extruder`, except where that names the shared extruder: then
-  it is the heater in `flexible_extruder.bound_heater`. The binding is empty while one nozzle is
-  put down and the next picked up; the last one stands until then. When none was known, on
-  connecting with an empty carriage or coming from T0, `active_extruder_name()` is empty: "no
-  nozzle is mounted", and nothing that heats the active nozzle runs.
+  it is the heater in `flexible_extruder.bound_heater`. A frame with an empty binding leaves the
+  last nozzle standing. When none was known, on connecting with nothing bound,
+  `active_extruder_name()` is empty: "no nozzle is mounted", and nothing that heats the active
+  nozzle runs.
+- **A swap is not announced.** Sovol's macro moves the nozzles itself and calls `SELECT_TOOL` last,
+  so `toolchanger.status` stays `ready` throughout.
 - **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone and the
   tuner refuses them: a nozzle's status reports no value to read back, and a saved value would
   change all six.
-- **Extrusion minimum** is the higher `min_extrude_temp` of the nozzle's own section and
-  `[flexible_extruder]` (`extrusion_floor_c()`).
+- **Extrusion minimum** is never under 170 C: the stock config sets `min_extrude_temp: 0`, so the
+  row in `src/printer/tool_heaters.cpp` supplies the floor `extrusion_floor_c()` applies.
+- **The heated chamber** is `heater_generic chamber_temp`, on an optional board: the Essential has
+  neither it nor `M141`/`M191`. The database tells the two models apart by it.
 - **The feeder serves T1-T6**, one channel each, through `auxiliary_feed`. `nozzle_to_channel` says
   which channel feeds which nozzle and `switch_states` whether that channel has filament. The
   switches sit at the feeder, so a docked nozzle with an empty channel reads Empty, while the

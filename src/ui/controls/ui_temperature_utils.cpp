@@ -73,8 +73,9 @@ int extrusion_floor_c(const SafetyLimits& limits, const std::string& extruder) {
     // Klipper checks the heater's own minimum; a nozzle that shares a motor may state it in
     // either section, and the higher one is safe for both.
     const std::string motor = ToolState::instance().motor_for_nozzle(extruder);
-    return static_cast<int>(std::ceil(
+    const int configured = static_cast<int>(std::ceil(
         std::max(limits.min_extrude_temp_for(extruder), limits.min_extrude_temp_for(motor))));
+    return std::max(configured, ToolState::instance().min_extrude_floor_c());
 }
 
 int nozzle_max_temp_c(const SafetyLimits& limits, const std::string& extruder) {

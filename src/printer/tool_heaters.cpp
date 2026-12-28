@@ -25,6 +25,8 @@ struct Provider {
     const char* shared_extruder;
     /// The heater and fan of the tool with this number.
     ToolHeater (*tool)(int number);
+    /// Layout::min_extrude_c.
+    int min_extrude_c;
 };
 
 bool has_object(const PrinterDiscovery& hw, std::string_view name) {
@@ -44,8 +46,12 @@ ToolHeater m1d_tool(int number) {
     return {"heater_generic Nozzle_" + std::to_string(number), "fan_generic fan1", kM1dExtruder};
 }
 
+// Sovol's stock config sets min_extrude_temp 0, so Klipper itself would drive a cold nozzle.
+// Klipper's own default stands in.
+constexpr int kM1dMinExtrudeC = 170;
+
 const std::array<Provider, 1> kProviders = {{
-    {"Sovol M1D", is_sovol_m1d, kM1dExtruder, m1d_tool},
+    {"Sovol M1D", is_sovol_m1d, kM1dExtruder, m1d_tool, kM1dMinExtrudeC},
 }};
 
 const Provider* match(const PrinterDiscovery& hw) {
@@ -71,6 +77,7 @@ Layout resolve(const PrinterDiscovery& hw) {
     }
     Layout layout;
     layout.shared_extruder = provider->shared_extruder;
+    layout.min_extrude_c = provider->min_extrude_c;
     for (const std::string& name : hw.tool_names()) {
         const auto number = name.size() > 1 && name.front() == 'T'
                                 ? helix::text_io::parse_leading<int>(name.substr(1))

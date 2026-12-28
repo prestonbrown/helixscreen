@@ -9,6 +9,8 @@
  * or leaves the old one on the carriage.
  */
 
+#include "ui_temperature_utils.h"
+
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/toolchanger_test_access.h"
@@ -208,6 +210,11 @@ TEST_CASE("Shared extruder: every tool is a head of its own and preheats its own
     CHECK_FALSE(ts.head_number_for_nozzle("flexible_extruder").has_value());
     CHECK(ts.motor_for_nozzle("heater_generic Nozzle_3") == "flexible_extruder");
     CHECK(ts.motor_for_nozzle("extruder") == "extruder");
+    // The stock config allows cold extrusion; HelixScreen does not.
+    SafetyLimits stock;
+    stock.min_extrude_temp_celsius = 0.0;
+    CHECK(helix::ui::temperature::extrusion_floor_c(stock, "heater_generic Nozzle_3") == 170);
+    CHECK(helix::ui::temperature::extrusion_floor_c(stock) == 170);
     ts.deinit_subjects();
 }
 
