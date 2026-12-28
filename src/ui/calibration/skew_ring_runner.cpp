@@ -13,6 +13,7 @@
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "locale_formats.h"
+#include "moonraker_db_item.h"
 #include "pa_tower_start.h"
 #include "panel_widget_manager.h"
 #include "print_area.h"
@@ -311,6 +312,10 @@ void SkewRingRunner::load(IMoonrakerAPI& api) {
                             current_ = record_from_json(doc, "current");
                             last_ = record_from_json(doc, "last");
                             resume_print(doc);
+                            const json held = fields();
+                            for (const auto& [field, value] : held.items()) {
+                                known_[field] = value.dump();
+                            }
                             spdlog::debug("{} Loaded: current {}, last {}", kLogTag,
                                           current_.has_value(), last_.has_value());
                             publish();
@@ -320,26 +325,81 @@ void SkewRingRunner::load(IMoonrakerAPI& api) {
         });
 }
 
+json SkewRingRunner::fields() const {
+    return {{"current", record_to_json(current_)},
+            {"last", record_to_json(last_)},
+            {"printing", printing_
+                             ? json{{"ring_mm", printing_ring_}, {"material", printing_material_}}
+                             : json(nullptr)}};
+}
+
 void SkewRingRunner::store() {
     changed_ = true;
+    unsaved_ = true;
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
-        unsaved_ = true;
         return;
     }
-    const json doc = {
-        {"version", kStoreVersion},
-        {"current", record_to_json(current_)},
-        {"last", record_to_json(last_)},
-        {"printing", printing_ ? json{{"ring_mm", printing_ring_}, {"material", printing_material_}}
-                               : json(nullptr)}};
-    api->database_post_item(
-        kSkewRingDbNamespace, kSkewRingDbKey, doc,
-        lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
-        lifetime_.bg_cb("SkewRingRunner::store_failed", [this](const MoonrakerError& err) {
-            spdlog::warn("{} Could not store the readings: {}", kLogTag, err.message);
-            unsaved_ = true;
-        }));
+    read_item_for_update(*api, kSkewRingDbNamespace, kSkewRingDbKey,
+                         lifetime_.bg_cb("SkewRingRunner::store",
+                                         [this](const json& stored) { write_changed(stored); }),
+                         [](const MoonrakerError& err) {
+                             spdlog::warn(
+                                 "[SkewRing] Readings not stored, the record is unreadable: {}",
+                                 err.message);
+                         });
+}
+
+void SkewRingRunner::write_changed(const json& stored) {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        return;
+    }
+    const auto version =
+        stored.is_object() ? json_util::read_integer_field(stored, "version") : std::nullopt;
+    if (version && *version > kStoreVersion) {
+        spdlog::warn("{} The stored record is from a newer version; leaving it as it is", kLogTag);
+        unsaved_ = false;
+        return;
+    }
+    const auto post = [this, api](const std::string& key, const json& value,
+                                  std::vector<std::string> carried) {
+        api->database_post_item(
+            kSkewRingDbNamespace, key, value,
+            lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
+            lifetime_.bg_cb("SkewRingRunner::store_failed", [this, carried = std::move(carried)](
+                                                                const MoonrakerError& err) {
+                spdlog::warn("{} Could not store the readings: {}", kLogTag, err.message);
+                unsaved_ = true;
+                for (const auto& field : carried) {
+                    known_.erase(field);
+                }
+            }));
+    };
+    json now = fields();
+    // No record to set a field of: write it whole.
+    const bool whole = version != kStoreVersion;
+    std::vector<std::string> changed;
+    for (const auto& [field, value] : now.items()) {
+        const auto was = known_.find(field);
+        if (whole || was == known_.end() || was->second != value.dump()) {
+            changed.push_back(field);
+            known_[field] = value.dump();
+        }
+    }
+    if (changed.empty()) {
+        unsaved_ = false;
+        return;
+    }
+    if (whole) {
+        now["version"] = kStoreVersion;
+        post(kSkewRingDbKey, now, changed);
+        return;
+    }
+    // A dotted key sets one field of the record and leaves what other screens wrote.
+    for (const auto& field : changed) {
+        post(std::string(kSkewRingDbKey) + "." + field, now[field], {field});
+    }
 }
 
 // The printer
