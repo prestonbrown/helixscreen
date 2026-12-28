@@ -68,7 +68,7 @@
         </lv_obj>
       </lv_obj>
       <text_small width="100%"
-                  text="Right" long_mode="wrap" style_text_align="center" style_text_color="#success"
+                  text="Just right" long_mode="wrap" style_text_align="center" style_text_color="#success"
                   style_text_font="#font_body_bold"/>
       <text_small width="100%"
                   text="Flat, lines fused, smooth" long_mode="wrap" style_text_align="center"

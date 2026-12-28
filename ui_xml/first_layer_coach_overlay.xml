@@ -20,6 +20,13 @@
     <px name="flc_answer_h_medium" value="52"/>
     <px name="flc_answer_h_large" value="72"/>
     <px name="flc_answer_h_xlarge" value="80"/>
+    <!-- The same in portrait's two columns: room for a label on two lines. -->
+    <px name="flc_answer_half_h_micro" value="44"/>
+    <px name="flc_answer_half_h_tiny" value="48"/>
+    <px name="flc_answer_half_h_small" value="56"/>
+    <px name="flc_answer_half_h_medium" value="72"/>
+    <px name="flc_answer_half_h_large" value="88"/>
+    <px name="flc_answer_half_h_xlarge" value="96"/>
   </consts>
   <styles>
     <style name="stage" width="100%" height="0" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
@@ -27,11 +34,22 @@
     <style name="map_column_narrow" width="28%"/>
     <style name="side_column" width="0" height="100%" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
     <style name="plain_row" width="100%" height="content" pad_all="0" bg_opa="0" border_width="0"/>
-    <style name="answer" width="100%"/>
-    <!-- Portrait has no height for a column of four: two to a row. -->
-    <style name="answer_half" width="48%"/>
+    <style name="answer" width="100%" min_height="#flc_answer_h"/>
     <style name="answers_column" layout="flex" flex_flow="column"/>
-    <style name="answers_grid" layout="flex" flex_flow="row_wrap"/>
+    <!-- Portrait has no height for a column of four: two columns, the wider one for
+         the longer labels, and every answer the same height. 536870810 is
+         LV_GRID_CONTENT, which the XML parser takes only as a number. -->
+    <style name="answers_grid"
+           layout="grid" grid_column_dsc_array="fr(3) fr(2)" grid_row_dsc_array="536870810 536870810"/>
+    <style name="answer_half"
+           min_height="#flc_answer_half_h" pad_left="#space_xs" pad_right="#space_xs" text_font="#font_small"/>
+    <!-- Where each answer sits in that grid; the column ignores these. -->
+    <style name="cell_0" grid_cell_column_pos="0" grid_cell_row_pos="0" grid_cell_x_align="stretch"/>
+    <style name="cell_1" grid_cell_column_pos="1" grid_cell_row_pos="0" grid_cell_x_align="stretch"/>
+    <style name="cell_2" grid_cell_column_pos="0" grid_cell_row_pos="1" grid_cell_x_align="stretch"/>
+    <style name="cell_3" grid_cell_column_pos="1" grid_cell_row_pos="1" grid_cell_x_align="stretch"/>
+    <style name="facts_row" layout="flex" flex_flow="row_wrap"/>
+    <style name="facts_column" layout="flex" flex_flow="column"/>
   </styles>
   <view name="first_layer_coach_overlay" extends="overlay_panel" title="First-Layer Coach">
     <overlay_panel-actions>
@@ -57,9 +75,12 @@
           <style name="plain_row"/>
           <lv_label name="flc_offset_now"
                     bind_text="flc_offset_text" style_text_font="#font_display" style_text_color="#text"/>
-          <!-- One line where both fit, two where they do not. -->
-          <lv_obj flex_flow="row_wrap" style_pad_column="#space_md" style_pad_row="#space_sm" scrollable="false">
+          <!-- Portrait and the small sizes need the height: one line there where both
+               fit. Elsewhere each has its own. -->
+          <lv_obj style_pad_column="#space_md" style_pad_row="#space_sm" scrollable="false">
             <style name="plain_row"/>
+            <bind_style_if name="facts_row" cond="ui_is_portrait eq 1 or ui_breakpoint le 2"/>
+            <bind_style_if name="facts_column" cond="ui_is_portrait eq 0 and ui_breakpoint gt 2"/>
             <text_small name="flc_material"
                         width="content" style_max_width="100%" bind_text="flc_material_text"
                         style_text_color="#text_muted" long_mode="dots"/>
@@ -84,30 +105,30 @@
             <bind_style_if_eq name="answers_grid" subject="ui_is_portrait" ref_value="1"/>
             <choice_button name="flc_answer_0"
                            height="content" subject="flc_answer" value="0" callback="on_flc_answer" user_data="0"
-                           look="raised" variant="outline" text="About right" long_mode="wrap"
-                           style_min_height="#flc_answer_h">
+                           look="raised" variant="outline" text="About right" long_mode="wrap">
               <style name="answer"/>
+              <style name="cell_0"/>
               <bind_style_if_eq name="answer_half" subject="ui_is_portrait" ref_value="1"/>
             </choice_button>
             <choice_button name="flc_answer_1"
                            height="content" subject="flc_answer" value="1" callback="on_flc_answer" user_data="1"
-                           look="raised" variant="outline" text="Too high: lines not sticking" long_mode="wrap"
-                           style_min_height="#flc_answer_h">
+                           look="raised" variant="outline" text="Too high: lines not sticking" long_mode="wrap">
               <style name="answer"/>
+              <style name="cell_1"/>
               <bind_style_if_eq name="answer_half" subject="ui_is_portrait" ref_value="1"/>
             </choice_button>
             <choice_button name="flc_answer_2"
                            height="content" subject="flc_answer" value="2" callback="on_flc_answer" user_data="2"
-                           look="raised" variant="outline" text="Too low: scraped, see-through" long_mode="wrap"
-                           style_min_height="#flc_answer_h">
+                           look="raised" variant="outline" text="Too low: scraped, see-through" long_mode="wrap">
               <style name="answer"/>
+              <style name="cell_2"/>
               <bind_style_if_eq name="answer_half" subject="ui_is_portrait" ref_value="1"/>
             </choice_button>
             <choice_button name="flc_answer_3"
                            height="content" subject="flc_answer" value="3" callback="on_flc_answer" user_data="3"
-                           look="raised" variant="outline" text="Not sure" long_mode="wrap"
-                           style_min_height="#flc_answer_h">
+                           look="raised" variant="outline" text="Not sure" long_mode="wrap">
               <style name="answer"/>
+              <style name="cell_3"/>
               <bind_style_if_eq name="answer_half" subject="ui_is_portrait" ref_value="1"/>
             </choice_button>
           </lv_obj>

@@ -2921,6 +2921,7 @@
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ko="타워에서 저속과 고속이 전환되는 왼쪽 면을 확인하세요. 전환 구간이 가장 깔끔하게 출력된 높이를 기록하세요."/>
   <translation tag="Just now" ko="방금 전"/>
   <translation tag="Just queued" ko="방금 대기열에 추가됨"/>
+  <translation tag="Just right" ko="적정"/>
   <translation tag="K so far" ko="현재 K 값"/>
   <translation tag="KEYBOARD LAYOUT" ko="키보드 레이아웃"/>
   <translation tag="KLICKY CONTROLS" ko="Klicky 제어"/>
