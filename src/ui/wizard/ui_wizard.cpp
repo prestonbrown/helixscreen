@@ -611,6 +611,12 @@ void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
         }
     }
 
+    // A forced touch step is forced once: leaving it ends that, so the progress
+    // below and later wizards skip it as usual.
+    if (step != StepId::TouchCalibration && current_screen_step == StepId::TouchCalibration) {
+        force_touch_calibration_step(false);
+    }
+
     const int step_idx = static_cast<int>(step);
     // The setup funnel follows full runs; a targeted reconfiguration is not one.
     if (g_step_subset.empty()) {
@@ -920,6 +926,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
 // completion-mode specific and remain in ui_wizard_complete().
 static void dismiss_wizard_container() {
     ui_wizard_cleanup_current_screen();
+    force_touch_calibration_step(false);
 
     // Dismiss any on-screen keyboard left over from wizard text inputs
     // (prevents stale textarea focus from wizard_connection step)
@@ -1303,4 +1310,31 @@ static void on_next_clicked(lv_event_t* e) {
 
     schedule_navigate_to_step(*next);
     spdlog::debug("[Wizard] Next button clicked, step: {}", helix::wizard::to_string(*next));
+}
+
+// NAMESPACE_OK: joins this header's global ui_wizard_* free-function API
+bool ui_wizard_is_navigating() {
+    return navigating;
+}
+
+// NAMESPACE_OK: joins this header's global ui_wizard_* free-function API
+bool ui_wizard_request_step(helix::wizard::StepId step) {
+    if (navigating || !wizard_container) {
+        return false;
+    }
+    navigating = true;
+    schedule_navigate_to_step(step);
+    return true;
+}
+
+// NAMESPACE_OK: joins this header's global ui_wizard_* free-function API
+bool ui_wizard_cancel_session() {
+    auto cancel_cb = get_wizard_cancel_callback();
+    if (navigating || !cancel_cb) {
+        return false;
+    }
+    navigating = true;
+    cancel_cb();
+    navigating = false;
+    return true;
 }

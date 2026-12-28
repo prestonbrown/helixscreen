@@ -21,6 +21,7 @@
 #include "spool_save_queue.h"
 #include "system/crash_handler.h"
 #include "theme_manager.h"
+#include "touch_calibration_wrapper.h"
 #include "volume_key_reader.h"
 #include "wifi_link_monitor.h"
 
@@ -29,6 +30,7 @@
 using namespace helix;
 
 void Application::shutdown() {
+    helix::set_calibration_hold_handler(nullptr);
     // Guard against multiple calls (destructor + explicit shutdown)
     if (m_shutdown_complete) {
         return;

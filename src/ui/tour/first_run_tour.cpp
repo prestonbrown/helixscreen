@@ -241,13 +241,22 @@ void FirstRunTour::skip() {
     end_tour();
 }
 
+void FirstRunTour::abandon() {
+    if (!running_)
+        return;
+    spdlog::info("[FirstRunTour] Ended at step {}/{}, not completed", current_index_ + 1,
+                 steps_.size());
+    end_tour(/*completed=*/false);
+}
+
 void FirstRunTour::finish() {
     spdlog::debug("[FirstRunTour] Finished");
     end_tour();
 }
 
-void FirstRunTour::end_tour() {
-    mark_completed();
+void FirstRunTour::end_tour(bool completed) {
+    if (completed)
+        mark_completed();
     running_ = false;
     nav_observer_.reset();
     breakpoint_observer_.reset();

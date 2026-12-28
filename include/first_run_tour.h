@@ -62,6 +62,9 @@ class FirstRunTour {
     /// Skip button — marks completed and tears down overlay.
     void skip();
 
+    /// Tear the tour down without marking it completed, so it is offered again.
+    void abandon();
+
     bool is_running() const {
         return running_;
     }
@@ -70,7 +73,7 @@ class FirstRunTour {
     FirstRunTour() = default;
     void start_impl(int seen_version);
     void finish();
-    void end_tour();
+    void end_tour(bool completed = true);
     void render_current_step();
     void show_panel(TourPanel panel);
     void arm_panel_timer(lv_timer_cb_t callback);

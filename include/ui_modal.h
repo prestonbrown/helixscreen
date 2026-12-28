@@ -169,6 +169,16 @@ class Modal {
     static void hide(lv_obj_t* dialog, ModalCloseReason reason = ModalCloseReason::Programmatic);
 
     /**
+     * @brief Close every dialog on the stack, top first, as a system sweep
+     *
+     * ModalCloseReason::External: each caller hears a dismissal, and nothing is
+     * answered on the user's behalf.
+     *
+     * @return How many were closed
+     */
+    static int hide_all();
+
+    /**
      * @brief Let the navbar chrome stay in front of this modal's backdrop
      *
      * An open modal covers the navbar, E-stop included, so a tap meant for

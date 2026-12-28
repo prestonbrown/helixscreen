@@ -96,6 +96,13 @@ inline constexpr int kTransposedGuessCorroboration = 3;
 /// garbage coordinates (4095, large negatives) on panels whose range is right.
 inline constexpr int kRangeViolationCorroboration = 3;
 
+/// Called on the LVGL thread, from the read callback, when a press has been held
+/// still long enough (TouchHoldGesture). @p pressed is the widget under the
+/// finger, or null. Returns true to take the hold: the press is then ended, so
+/// that widget gets no click when the finger lifts. Nothing fires while a
+/// calibration capture is on screen. nullptr turns the gesture off.
+void set_calibration_hold_handler(std::function<bool(lv_obj_t* pressed)> handler);
+
 /// Read callback wrapper that applies affine touch calibration.
 /// Chains to original_read_cb first, then transforms coordinates.
 void calibrated_read_cb(lv_indev_t* indev, lv_indev_data_t* data);

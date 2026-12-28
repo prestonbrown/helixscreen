@@ -262,7 +262,9 @@ lv_obj_t* TouchCalibrationOverlay::create(lv_obj_t* parent) {
 
 // Show/Hide
 
-bool TouchCalibrationOverlay::show(lv_obj_t* parent_screen, CompletionCallback callback) {
+bool TouchCalibrationOverlay::show(lv_obj_t* parent_screen, CompletionCallback callback,
+                                   bool close_when_idle) {
+    close_when_idle_ = close_when_idle;
     completion_callback_ = std::move(callback);
     callback_invoked_ = false;
     return OverlayBase::show(parent_screen);
@@ -361,10 +363,22 @@ void TouchCalibrationOverlay::on_activate() {
     }
 
     update_crosshair_position();
+
+    if (close_when_idle_) {
+        idle_timer_.reset(lv_timer_create(
+            [](lv_timer_t* t) {
+                auto* self = static_cast<TouchCalibrationOverlay*>(lv_timer_get_user_data(t));
+                self->idle_timer_.reset();
+                spdlog::info("[{}] No point captured; closing", self->get_name());
+                self->abort_session(lv_tr("Calibration canceled."));
+            },
+            kIdleCloseMs, this));
+    }
 }
 
 void TouchCalibrationOverlay::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[{}] on_deactivating({})", get_name(), deactivate_reason_name(reason));
+    idle_timer_.reset();
 
     // Reparent the capture surface + Cancel chip back into the overlay subtree
     // BEFORE the slide-out, so a live full-screen touch target doesn't linger on
@@ -664,6 +678,9 @@ void TouchCalibrationOverlay::update_state_subject() {
         break;
     }
 
+    if (idle_timer_ && state_value != lv_subject_get_int(&state_subject_)) {
+        lv_timer_reset(idle_timer_.get());
+    }
     lv_subject_set_int(&state_subject_, state_value);
 }
 

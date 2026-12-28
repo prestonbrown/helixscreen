@@ -1160,6 +1160,23 @@ static const char* close_reason_name(ModalCloseReason reason) {
     return "unknown";
 }
 
+int Modal::hide_all() {
+    constexpr int kMaxModalDepth = 16; // a cap, in case something isn't draining
+    int closed = 0;
+    while (!ModalStack::instance().empty() && closed < kMaxModalDepth) {
+        lv_obj_t* top = Modal::get_top();
+        if (!top) {
+            break;
+        }
+        Modal::hide(top, ModalCloseReason::External);
+        ++closed;
+    }
+    if (closed == kMaxModalDepth && !ModalStack::instance().empty()) {
+        spdlog::warn("[Modal] Stack still non-empty after {} dismissals", kMaxModalDepth);
+    }
+    return closed;
+}
+
 void Modal::hide(lv_obj_t* dialog, ModalCloseReason reason) {
     if (!dialog) {
         spdlog::error("[Modal] hide() called with null dialog");

@@ -297,6 +297,10 @@ ToolOffsetCalibrationPanel& get_global_tool_offset_cal_panel() {
 }
 } // namespace helix::ui
 
+// ui_wizard_touch_calibration.cpp is not in the cut. ui_wizard.cpp ends a forced
+// touch step when the wizard leaves it; the firmware never forces one.
+void force_touch_calibration_step(bool) {}
+
 // src/platform/input/touch_calibration_wrapper.cpp is not in the cut. DisplayManager's
 // capture hook (display_manager.h, set_capture_active) still names its evdev range
 // latch, and DisplayManager's vtable references that override, so the symbol must exist.
