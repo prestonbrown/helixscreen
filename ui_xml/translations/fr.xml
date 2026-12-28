@@ -859,6 +859,7 @@
   <translation tag="Calibrate Anyway" fr="Calibrer quand même"/>
   <translation tag="Calibrate Bowden" fr="Calibrer le bowden"/>
   <translation tag="Calibrate Cutter" fr="Calibrer le coupeur"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." fr="Calibrez Eddy NG depuis la console : lancez PROBE_EDDY_NG_SETUP, puis SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" fr="Calibrer l&apos;encodeur"/>
   <translation tag="Calibrate Gates" fr="Calibrer les gates"/>
   <translation tag="Calibrate Gear" fr="Calibrer l&apos;engrenage"/>
@@ -872,6 +873,7 @@
   <translation tag="Calibrate again" fr="Recalibrer"/>
   <translation tag="Calibrate at" fr="Calibrer à"/>
   <translation tag="Calibrate bed" fr="Calibrer le plateau"/>
+  <translation tag="Calibrate from the console" fr="Calibrer depuis la console"/>
   <translation tag="Calibrate heater" fr="Calibrer le chauffage"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" fr="Calibrer l&apos;input shaping pour réduire les artefacts d&apos;ondulation"/>
   <translation tag="Calibrate now" fr="Calibrer maintenant"/>
@@ -1775,6 +1777,7 @@
   <translation tag="E-Stop (M112)" fr="Arrêt d&apos;urgence (M112)"/>
   <translation tag="E-Stop Confirmation" fr="Confirmation arrêt d&apos;urgence"/>
   <translation tag="EDDY CURRENT" fr="EDDY CURRENT"/>
+  <translation tag="EDDY NG" fr="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" fr="Erreur EEPROM sur l&apos;unité CFS"/>
   <translation tag="ELECTRICITY" fr="ÉLECTRICITÉ"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" fr="ÉLECTRONIQUE &amp; ACCESSOIRES"/>
@@ -7193,6 +7196,7 @@
   <translation tag="Z Probe" fr="Sonde Z"/>
   <translation tag="Z Range" fr="Plage Z"/>
   <translation tag="Z Tilt Adjust..." fr="Ajustement inclinaison Z..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." fr="Les réglages Z enregistrés pendant une impression s’appliquent quand Eddy NG palpe le plateau."/>
   <translation tag="Z axis" fr="Axe Z"/>
   <translation tag="Z can&apos;t jog below 0mm" fr="Z ne peut pas descendre sous 0mm"/>
   <translation tag="Z homed before X and Y" fr="Origine de Z avant X et Y"/>

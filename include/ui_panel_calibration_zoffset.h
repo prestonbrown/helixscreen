@@ -62,14 +62,15 @@ class ZOffsetCalibrationPanel : public OverlayBase {
      * @brief Calibration state machine states
      */
     enum class State {
-        IDLE,      ///< Ready to start, showing instructions
-        PROBING,   ///< PROBE_CALIBRATE running
-        ADJUSTING, ///< Interactive Z adjustment phase
-        SAVING,    ///< ACCEPT sent, waiting for SAVE_CONFIG
-        COMPLETE,  ///< Calibration finished successfully
-        ERROR,     ///< Error occurred
-        WARMING,   ///< Bed warming before calibration (6)
-        REVIEW     ///< The accepted result, with Save to Config / Keep for Now / Discard (7)
+        IDLE,        ///< Ready to start, showing instructions
+        PROBING,     ///< PROBE_CALIBRATE running
+        ADJUSTING,   ///< Interactive Z adjustment phase
+        SAVING,      ///< ACCEPT sent, waiting for SAVE_CONFIG
+        COMPLETE,    ///< Calibration finished successfully
+        ERROR,       ///< Error occurred
+        WARMING,     ///< Bed warming before calibration (6)
+        REVIEW,      ///< The accepted result, with Save to Config / Keep for Now / Discard (7)
+        CONSOLE_ONLY ///< No routine to run here: says what to run from the console (8)
     };
 
     ~ZOffsetCalibrationPanel() override;
@@ -256,6 +257,8 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// Fix the strategy for the run starting now. Released when the panel
     /// reaches IDLE, COMPLETE or ERROR.
     void latch_run_strategy();
+    /// Shows what to run instead when console_calibration_only() holds.
+    bool show_console_only_notice();
     void begin_probe_sequence(); ///< Start homing/probing (called after warming or directly)
     void adjust_z(float delta);
     void send_accept();

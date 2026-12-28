@@ -8,6 +8,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
+#include "ui_panel_console.h"
 #include "ui_temperature_utils.h"
 
 #include "ams_error.h"
@@ -144,6 +145,12 @@ void ZOffsetCalibrationPanel::init_subjects() {
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_result_discard(); }},
             {"on_zoffset_done_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_done_clicked(); }},
+            {"on_zoffset_console_clicked",
+             [](lv_event_t*) {
+#if HELIX_HAS_CONSOLE
+                 get_global_console_panel().show(lv_screen_active());
+#endif
+             }},
             {"on_zoffset_retry_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_retry_clicked(); }},
             {"on_zoffset_continue_clicked",
@@ -343,6 +350,11 @@ void ZOffsetCalibrationPanel::on_activate() {
         lv_subject_set_int(&z_microns_subject_, 0);
     }
 
+    // The paper test intro would promise a calibration this panel cannot run.
+    if (show_console_only_notice()) {
+        return;
+    }
+
     if (start_run) {
         spdlog::info("[ZOffsetCal] Guided run: starting without the intro");
         start_calibration();
@@ -429,7 +441,8 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     if (new_state == State::ADJUSTING && old_state != State::ADJUSTING) {
         begin_adjust_session(old_state == State::PROBING);
     }
-    if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR) {
+    if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR ||
+        new_state == State::CONSOLE_ONLY) {
         latched_strategy_.reset();
         // Every way a run ends lands here, and the panel can stay open afterwards.
         turn_off_bed_if_needed();
@@ -464,6 +477,7 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     case State::ERROR:
     case State::IDLE:
     case State::REVIEW:
+    case State::CONSOLE_ONLY:
         operation_guard_.end();
         end_saving_restart_watch();
         save_restart_latch_.reset(); // Leaving SAVING — a later save starts clean
@@ -570,7 +584,20 @@ static std::string per_head_refusal() {
                  "calibration instead.");
 }
 
+bool ZOffsetCalibrationPanel::show_console_only_notice() {
+    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+    if (!probe || !zoffset_cal::console_calibration_only(run_strategy(), probe->type)) {
+        return false;
+    }
+    set_state(State::CONSOLE_ONLY);
+    return true;
+}
+
 void ZOffsetCalibrationPanel::start_calibration() {
+    if (show_console_only_notice()) {
+        return;
+    }
+
     // The run's "Before you start" page already had the bed cleared, and the
     // mounted-tool question asks for a clear bed itself: one question either way.
     if (run_done_ || mounted_tool_question_due()) {

@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" es="Calibrar de todos modos"/>
   <translation tag="Calibrate Bowden" es="Calibrar el bowden"/>
   <translation tag="Calibrate Cutter" es="Calibrar cortador"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." es="Calibra Eddy NG desde la consola: ejecuta PROBE_EDDY_NG_SETUP y después SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" es="Calibrar el encoder"/>
   <translation tag="Calibrate Gates" es="Calibrar gates"/>
   <translation tag="Calibrate Gear" es="Calibrar el engranaje"/>
@@ -865,6 +866,7 @@
   <translation tag="Calibrate again" es="Calibrar de nuevo"/>
   <translation tag="Calibrate at" es="Calibrar a"/>
   <translation tag="Calibrate bed" es="Calibrar cama"/>
+  <translation tag="Calibrate from the console" es="Calibra desde la consola"/>
   <translation tag="Calibrate heater" es="Calibrar calentador"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" es="Calibrar input shaping para reducir artefactos de resonancia en impresiones"/>
   <translation tag="Calibrate now" es="Calibrar ahora"/>
@@ -1767,6 +1769,7 @@
   <translation tag="E-Stop (M112)" es="Parada de emergencia (M112)"/>
   <translation tag="E-Stop Confirmation" es="Confirmación de Parada de Emergencia"/>
   <translation tag="EDDY CURRENT" es="EDDY CURRENT"/>
+  <translation tag="EDDY NG" es="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" es="Error de EEPROM en la unidad CFS"/>
   <translation tag="ELECTRICITY" es="ELECTRICIDAD"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" es="ELECTRÓNICA Y ACCESORIOS"/>
@@ -7185,6 +7188,7 @@
   <translation tag="Z Probe" es="Sonda Z"/>
   <translation tag="Z Range" es="Rango Z"/>
   <translation tag="Z Tilt Adjust..." es="Ajuste de inclinación Z..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." es="Los ajustes de Z guardados durante una impresión se aplican cuando Eddy NG palpa la cama."/>
   <translation tag="Z axis" es="Eje Z"/>
   <translation tag="Z can&apos;t jog below 0mm" es="Z no puede moverse por debajo de 0mm"/>
   <translation tag="Z homed before X and Y" es="Z referenciado antes que X e Y"/>

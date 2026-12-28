@@ -28,6 +28,7 @@ enum class ProbeSensorType {
     PRTOUCH_V2 = 9,     ///< Creality prtouch_v2 pressure-based probe (K1/K1C/K1 Max)
     LOADCELL = 10,      ///< Load cell probe (e.g., FlashForge AD5M/AD5X)
     PRTOUCH_V3 = 11,    ///< Creality prtouch_v3 strain-gauge probe (K2 series, Hi)
+    EDDY_NG = 12,       ///< Eddy NG add-on ([probe_eddy_ng <name>])
 };
 
 /// @brief Configuration for a probe sensor
@@ -73,6 +74,7 @@ inline constexpr EnumName<ProbeSensorType> kProbeSensorTypes[] = {
     {ProbeSensorType::PRTOUCH_V2, "prtouch_v2", "Creality ProTouch"},
     {ProbeSensorType::LOADCELL, "loadcell", "Load Cell"},
     {ProbeSensorType::PRTOUCH_V3, "prtouch_v3", "Creality ProTouch"},
+    {ProbeSensorType::EDDY_NG, "eddy_ng", "Eddy NG"},
 };
 
 [[nodiscard]] inline std::string probe_role_to_string(ProbeSensorRole role) {

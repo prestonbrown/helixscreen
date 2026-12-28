@@ -102,7 +102,7 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
         return (in.has_probe || in.z_strategy == ZOffsetCalibrationStrategy::ENDSTOP) &&
                !(in.z_offset_reapplied_per_head &&
                  in.z_strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) &&
-               !in.probe_sets_nozzle_height &&
+               !in.probe_sets_nozzle_height && !in.z_offset_console_only &&
                !(in.has_tool_offset_cal && in.hide_manual_z_calibration);
     case StepKind::Heaters:
         return in.nozzle_tunable || (in.has_heated_bed && in.bed_tunable);

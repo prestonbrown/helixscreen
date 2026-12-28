@@ -916,6 +916,7 @@ translations:
   Calibrate Anyway: "それでもキャリブレート"
   Calibrate Bowden: 'ボーデンをキャリブレート'
   Calibrate Cutter: カッターをキャリブレート
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Eddy NGはコンソールでキャリブレーションします: PROBE_EDDY_NG_SETUPを実行してからSAVE_CONFIGを実行してください。'
   Calibrate Encoder: 'エンコーダーをキャリブレート'
   Calibrate Gates: 'ゲートをキャリブレート'
   Calibrate Gear: 'ギアをキャリブレート'
@@ -930,6 +931,7 @@ translations:
   Calibrate again: '再キャリブレーション'
   Calibrate at: キャリブレーション温度
   Calibrate bed: ベッドをキャリブレート
+  Calibrate from the console: 'コンソールでキャリブレーション'
   Calibrate heater: ヒーターを校正
   Calibrate input shaping to reduce ringing artifacts in prints: 入力シェーピングをキャリブレートして印刷のリンギングを軽減します
   Calibrate now: '今すぐキャリブレーション'
@@ -1898,6 +1900,7 @@ translations:
   E-Stop (M112): 緊急停止 (M112)
   E-Stop Confirmation: 緊急停止の確認
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: CFS ユニットの EEPROM エラー
   ELECTRICITY: "電気代"
   ELECTRONICS & ACCESSORIES: '電子機器とアクセサリー'
@@ -7394,6 +7397,7 @@ translations:
   Z Probe: Zプローブ
   Z Range: Z 範囲
   Z Tilt Adjust...: Zチルト調整中...
+  Z adjustments saved during a print are applied when Eddy NG taps.: '印刷中に保存したZ調整は、Eddy NGがタップするときに適用されます。'
   Z axis: "Z軸"
   Z can't jog below 0mm: Z軸は0mmより下にジョグできません
   Z homed before X and Y: 'XとYより先にZをホーミングしました'

@@ -57,6 +57,11 @@ struct CalibrationCommand {
     ReadingPoint point = ReadingPoint::Nozzle;
 };
 
+/// Whether the screen has no Z offset routine to run for this pairing, so the
+/// owner calibrates from the console and calibration_command() is empty.
+bool console_calibration_only(ZOffsetCalibrationStrategy strategy,
+                              sensors::ProbeSensorType probe_type);
+
 /**
  * @brief The calibrate command for @p strategy with the active probe
  *

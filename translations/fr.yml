@@ -953,6 +953,7 @@ translations:
   Calibrate Anyway: "Calibrer quand même"
   Calibrate Bowden: 'Calibrer le bowden'
   Calibrate Cutter: Calibrer le coupeur
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Calibrez Eddy NG depuis la console : lancez PROBE_EDDY_NG_SETUP, puis SAVE_CONFIG.'
   Calibrate Encoder: 'Calibrer l''encodeur'
   Calibrate Gates: 'Calibrer les gates'
   Calibrate Gear: 'Calibrer l''engrenage'
@@ -967,6 +968,7 @@ translations:
   Calibrate again: 'Recalibrer'
   Calibrate at: Calibrer à
   Calibrate bed: Calibrer le plateau
+  Calibrate from the console: 'Calibrer depuis la console'
   Calibrate heater: Calibrer le chauffage
   Calibrate input shaping to reduce ringing artifacts in prints: Calibrer l'input shaping pour réduire les artefacts d'ondulation
   Calibrate now: 'Calibrer maintenant'
@@ -1930,6 +1932,7 @@ translations:
   E-Stop (M112): Arrêt d'urgence (M112)
   E-Stop Confirmation: Confirmation arrêt d'urgence
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: Erreur EEPROM sur l'unité CFS
   ELECTRICITY: "ÉLECTRICITÉ"
   ELECTRONICS & ACCESSORIES: 'ÉLECTRONIQUE & ACCESSOIRES'
@@ -7394,6 +7397,7 @@ translations:
   Z Probe: Sonde Z
   Z Range: Plage Z
   Z Tilt Adjust...: Ajustement inclinaison Z...
+  Z adjustments saved during a print are applied when Eddy NG taps.: 'Les réglages Z enregistrés pendant une impression s’appliquent quand Eddy NG palpe le plateau.'
   Z axis: "Axe Z"
   Z can't jog below 0mm: Z ne peut pas descendre sous 0mm
   Z homed before X and Y: 'Origine de Z avant X et Y'

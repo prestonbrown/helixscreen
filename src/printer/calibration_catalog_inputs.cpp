@@ -86,6 +86,8 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     }
     const auto probe = z_probe_type();
     in.nozzle_contact_probe = sensors::probe_contacts_nozzle(probe);
+    in.z_offset_console_only = zoffset_cal::console_calibration_only(
+        zoffset_cal::run_strategy(in.z_strategy, probe), probe);
     const auto& hardware = state.get_discovery();
     in.probe_sets_nozzle_height =
         sensors::probe_sets_nozzle_height(probe) ||

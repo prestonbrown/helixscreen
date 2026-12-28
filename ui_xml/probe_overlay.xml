@@ -56,13 +56,15 @@
               height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
         <ui_button name="btn_probe_accuracy"
                    width="1" height="#button_height" flex_grow="1" variant="secondary" text="Accuracy" icon="target">
+          <bind_flag_if_eq subject="probe_accuracy_missing" flag="hidden" ref_value="1"/>
           <event_cb trigger="clicked" callback="on_probe_accuracy"/>
         </ui_button>
 
         <ui_button name="btn_zoffset"
                    width="1" height="#button_height" flex_grow="1" variant="secondary" text="Z-Offset" icon="z_closer">
           <!-- The same gate as the Advanced row and the Controls tile. -->
-          <bind_flag_if cond="z_offset_cal_refused eq 1 or (printer_has_tool_offset_cal eq 1 and hide_manual_z_calibration eq 1)"
+          <!-- Also hidden where the text above names a console command instead. -->
+          <bind_flag_if cond="z_offset_cal_refused eq 1 or probe_zoffset_console_only eq 1 or (printer_has_tool_offset_cal eq 1 and hide_manual_z_calibration eq 1)"
                         flag="hidden"/>
           <event_cb trigger="clicked" callback="on_zoffset_cal"/>
         </ui_button>

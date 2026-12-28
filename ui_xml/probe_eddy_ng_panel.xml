@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Eddy NG panel for the probe overlay: what to run from the console -->
+<component>
+  <view name="probe_eddy_ng_panel"
+        extends="lv_obj" width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
+        scrollable="false">
+
+    <setting_section_header title="EDDY NG" icon="sine_wave"/>
+
+    <text_small width="100%"
+                long_mode="wrap" text="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG."/>
+    <text_small width="100%"
+                long_mode="wrap" style_text_color="#text_muted"
+                text="Z adjustments saved during a print are applied when Eddy NG taps."/>
+  </view>
+</component>

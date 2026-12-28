@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" zh="仍然校准"/>
   <translation tag="Calibrate Bowden" zh="校准波顿管"/>
   <translation tag="Calibrate Cutter" zh="校准切刀"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." zh="请在控制台校准 Eddy NG：运行 PROBE_EDDY_NG_SETUP，然后运行 SAVE_CONFIG。"/>
   <translation tag="Calibrate Encoder" zh="校准编码器"/>
   <translation tag="Calibrate Gates" zh="校准通道"/>
   <translation tag="Calibrate Gear" zh="校准齿轮"/>
@@ -865,6 +866,7 @@
   <translation tag="Calibrate again" zh="重新校准"/>
   <translation tag="Calibrate at" zh="校准温度"/>
   <translation tag="Calibrate bed" zh="校准热床"/>
+  <translation tag="Calibrate from the console" zh="在控制台中校准"/>
   <translation tag="Calibrate heater" zh="校准加热器"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" zh="校准输入整形以减少打印中的振纹"/>
   <translation tag="Calibrate now" zh="立即校准"/>
@@ -1767,6 +1769,7 @@
   <translation tag="E-Stop (M112)" zh="急停 (M112)"/>
   <translation tag="E-Stop Confirmation" zh="急停确认"/>
   <translation tag="EDDY CURRENT" zh="EDDY CURRENT"/>
+  <translation tag="EDDY NG" zh="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" zh="CFS 单元 EEPROM 错误"/>
   <translation tag="ELECTRICITY" zh="电费"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" zh="电子设备与配件"/>
@@ -7185,6 +7188,7 @@
   <translation tag="Z Probe" zh="Z 探针"/>
   <translation tag="Z Range" zh="Z 范围"/>
   <translation tag="Z Tilt Adjust..." zh="正在调整Z倾斜..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." zh="打印过程中保存的 Z 调整会在 Eddy NG 触碰热床时生效。"/>
   <translation tag="Z axis" zh="Z 轴"/>
   <translation tag="Z can&apos;t jog below 0mm" zh="Z 轴无法点动到 0mm 以下"/>
   <translation tag="Z homed before X and Y" zh="Z 在 X 和 Y 之前归位"/>

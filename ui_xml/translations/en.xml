@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" en="Calibrate Anyway"/>
   <translation tag="Calibrate Bowden" en="Calibrate Bowden"/>
   <translation tag="Calibrate Cutter" en="Calibrate Cutter"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." en="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" en="Calibrate Encoder"/>
   <translation tag="Calibrate Gates" en="Calibrate Gates"/>
   <translation tag="Calibrate Gear" en="Calibrate Gear"/>
@@ -865,6 +866,7 @@
   <translation tag="Calibrate again" en="Calibrate again"/>
   <translation tag="Calibrate at" en="Calibrate at"/>
   <translation tag="Calibrate bed" en="Calibrate bed"/>
+  <translation tag="Calibrate from the console" en="Calibrate from the console"/>
   <translation tag="Calibrate heater" en="Calibrate heater"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" en="Calibrate input shaping to reduce ringing artifacts in prints"/>
   <translation tag="Calibrate now" en="Calibrate now"/>
@@ -1767,6 +1769,7 @@
   <translation tag="E-Stop (M112)" en="E-Stop (M112)"/>
   <translation tag="E-Stop Confirmation" en="E-Stop Confirmation"/>
   <translation tag="EDDY CURRENT" en="EDDY CURRENT"/>
+  <translation tag="EDDY NG" en="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" en="EEPROM error on CFS unit"/>
   <translation tag="ELECTRICITY" en="ELECTRICITY"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" en="ELECTRONICS &amp; ACCESSORIES"/>
@@ -7185,6 +7188,7 @@
   <translation tag="Z Probe" en="Z Probe"/>
   <translation tag="Z Range" en="Z Range"/>
   <translation tag="Z Tilt Adjust..." en="Z Tilt Adjust..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." en="Z adjustments saved during a print are applied when Eddy NG taps."/>
   <translation tag="Z axis" en="Z axis"/>
   <translation tag="Z can&apos;t jog below 0mm" en="Z can&apos;t jog below 0mm"/>
   <translation tag="Z homed before X and Y" en="Z homed before X and Y"/>

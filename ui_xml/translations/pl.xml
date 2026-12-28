@@ -903,6 +903,7 @@
   <translation tag="Calibrate Anyway" pl="Kalibruj mimo to"/>
   <translation tag="Calibrate Bowden" pl="Kalibruj Bowden"/>
   <translation tag="Calibrate Cutter" pl="Kalibruj obcinak"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." pl="Skalibruj Eddy NG z konsoli: uruchom PROBE_EDDY_NG_SETUP, a potem SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" pl="Kalibruj enkoder"/>
   <translation tag="Calibrate Gates" pl="Kalibruj gate&apos;y"/>
   <translation tag="Calibrate Gear" pl="Kalibruj koło"/>
@@ -916,6 +917,7 @@
   <translation tag="Calibrate again" pl="Skalibruj ponownie"/>
   <translation tag="Calibrate at" pl="Kalibruj w"/>
   <translation tag="Calibrate bed" pl="Kalibruj stół"/>
+  <translation tag="Calibrate from the console" pl="Skalibruj z konsoli"/>
   <translation tag="Calibrate heater" pl="Kalibruj grzałkę"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" pl="Skalibruj input shaping, aby ograniczyć ringing na wydrukach"/>
   <translation tag="Calibrate now" pl="Kalibruj teraz"/>
@@ -1824,6 +1826,7 @@
   <translation tag="E-Stop (M112)" pl="E-Stop (M112)"/>
   <translation tag="E-Stop Confirmation" pl="Potwierdzenie E-Stop"/>
   <translation tag="EDDY CURRENT" pl="PRĄDY WIROWE"/>
+  <translation tag="EDDY NG" pl="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" pl="Błąd EEPROM w jednostce CFS"/>
   <translation tag="ELECTRICITY" pl="ENERGIA"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" pl="ELEKTRONIKA I AKCESORIA"/>
@@ -7257,6 +7260,7 @@
   <translation tag="Z Probe" pl="Sonda Z"/>
   <translation tag="Z Range" pl="Zakres Z"/>
   <translation tag="Z Tilt Adjust..." pl="Z Tilt Adjust..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." pl="Korekty Z zapisane podczas wydruku działają, gdy Eddy NG dotyka stołu."/>
   <translation tag="Z axis" pl="Oś Z"/>
   <translation tag="Z can&apos;t jog below 0mm" pl="Z nie może zjechać poniżej 0mm"/>
   <translation tag="Z homed before X and Y" pl="Z zbazowano przed X i Y"/>

@@ -133,6 +133,8 @@ struct CatalogInputs {
     /// The firmware sets the nozzle height itself: probe_sets_nozzle_height(), or a
     /// probe set up to touch the bed (ProbeSensorManager::z_probe_sets_z_by_touch()).
     bool probe_sets_nozzle_height = false;
+    /// The Z offset is calibrated from the console only (console_calibration_only()).
+    bool z_offset_console_only = false;
     bool has_heated_bed = false;
     /// The firmware lets the heater be calibrated (PrinterDiscovery::pid_calibrate_allowed).
     bool nozzle_tunable = true;
