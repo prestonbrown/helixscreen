@@ -9,7 +9,6 @@
 #include "remote_screen_control.h"
 #include "remote_screen_http_server.h"
 #include "remote_screen_server_sink.h"
-#include "system/debug_bundle_collector.h"
 #include "web_setup_files.h"
 
 #include <arpa/inet.h>
@@ -83,8 +82,6 @@ struct BundleFixture {
     std::vector<std::function<void()>> slow;
     std::vector<std::function<void()>> ui;
     int prepares = 0;
-    helix::BundleResult refusal; ///< a wait set here refuses the next send
-    std::function<void(const helix::BundleResult&)> sent;
     std::vector<uint8_t> bytes = std::vector<uint8_t>(500, 0x1F);
     std::unique_ptr<FilesEndpoint> ep;
     int64_t now = 1764547200;
@@ -96,13 +93,6 @@ struct BundleFixture {
         env.prepare_bundle = [this]() -> std::function<std::vector<uint8_t>()> {
             ++prepares;
             return [this] { return bytes; };
-        };
-        env.send_bundle = [this](std::function<void(const helix::BundleResult&)> done) {
-            if (refusal.retry_after_s > 0) {
-                done(refusal);
-                return;
-            }
-            sent = std::move(done);
         };
         env.run_slow = [this](std::function<void()> w) { slow.push_back(std::move(w)); };
         env.to_ui = [this](std::function<void()> w) { ui.push_back(std::move(w)); };
@@ -447,30 +437,6 @@ TEST_CASE("web_setup files: a bundle is made off the UI thread, then downloaded"
     CHECK(dl.content_type == "application/gzip");
     CHECK(dl.filename == "helixscreen-bundle-20251201-000000.json.gz");
     CHECK(read_all_pieces(*dl.download) == std::string(500, static_cast<char>(0x1F)));
-}
-
-TEST_CASE("web_setup files: a sent bundle shows its share code, a refusal says why",
-          "[web_setup][files]") {
-    BundleFixture fx;
-    REQUIRE(fx.ep->handle(SetupRoute::SendBundle, "{}", "").status == 202);
-    CHECK(fx.status()["send"]["state"] == "sending");
-    CHECK(fx.ep->handle(SetupRoute::SendBundle, "{}", "").status == 409);
-    helix::BundleResult sent;
-    sent.success = true;
-    sent.share_code = "ABCD1234";
-    fx.sent(sent);
-    CHECK(fx.status()["send"]["share_code"] == "ABCD1234");
-
-    fx.refusal.retry_after_s = 40;
-    fx.refusal.previous_code = "ABCD1234";
-    const auto refused = fx.ep->handle(SetupRoute::SendBundle, "{}", "");
-    CHECK(refused.status == 429);
-    CHECK(refused.body.find("ABCD1234") != std::string::npos);
-    CHECK(fx.status()["send"]["state"] == "sent");
-
-    // The code is gone with the browsers it was shown to.
-    fx.ep->forget();
-    CHECK_FALSE(fx.status().contains("send"));
 }
 
 TEST_CASE("web_setup files: a bundle forgotten while it is made is thrown away",

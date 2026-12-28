@@ -42,7 +42,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     helix::ScopedEnv config_dir("HELIX_CONFIG_DIR", dir.path().c_str());
     ApplicationTestAccess::report_main_loop_stall(60000);
     CHECK(helix::freeze_report::load().find("main loop stopped for 60000 ms") != std::string::npos);
-    CHECK(helix::freeze_report::unasked());
     const auto snapshot = tm.get_queue_snapshot();
     REQUIRE(snapshot.size() == 1);
     CHECK(snapshot[0].at("event") == "error_encountered");

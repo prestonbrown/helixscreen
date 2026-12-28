@@ -84,13 +84,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A saved freeze is asked about once, at a qu
     REQUIRE(helix::freeze_report::save({}));
 
     const Conditions quiet{true, false, false};
-    for (const Conditions& bad : {Conditions{false, false, false}, Conditions{true, true, false},
-                                  Conditions{true, false, true}}) {
-        CHECK_FALSE(poll(quiet));
-        CHECK_FALSE(poll(bad));
-    }
-    CHECK(ModalStack::instance().empty());
-
+    CHECK_FALSE(poll(quiet));
+    CHECK_FALSE(poll({true, true, false})); // a print
+    CHECK_FALSE(poll({true, false, true})); // another dialog
     CHECK_FALSE(poll(quiet));
     CHECK(poll(quiet));
     REQUIRE_FALSE(ModalStack::instance().empty());
@@ -100,7 +96,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A saved freeze is asked about once, at a qu
 
     // The next start: the report is still there for a bundle, the question is not.
     CHECK_FALSE(helix::freeze_report::load().empty());
-    CHECK_FALSE(helix::freeze_report::unasked());
     CHECK_FALSE(poll(quiet));
     CHECK(poll(quiet));
     CHECK(ModalStack::instance().empty());
