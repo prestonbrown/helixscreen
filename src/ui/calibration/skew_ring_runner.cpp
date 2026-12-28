@@ -362,11 +362,17 @@ void SkewRingRunner::write_changed(IMoonrakerAPI& api, const json& stored) {
                                    std::vector<std::string> carried) {
         api.database_post_item(
             kSkewRingDbNamespace, key, value,
-            lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
+            lifetime_.bg_cb("SkewRingRunner::stored",
+                            [this, failures = write_failures_]() {
+                                if (failures == write_failures_) {
+                                    unsaved_ = false;
+                                }
+                            }),
             lifetime_.bg_cb("SkewRingRunner::store_failed", [this, carried = std::move(carried)](
                                                                 const MoonrakerError& err) {
                 spdlog::warn("{} Could not store the readings: {}", kLogTag, err.message);
                 unsaved_ = true;
+                ++write_failures_;
                 for (const auto& field : carried) {
                     known_.erase(field);
                 }

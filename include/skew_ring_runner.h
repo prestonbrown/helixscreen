@@ -247,6 +247,9 @@ class SkewRingRunner {
     bool changed_ = false;
     /// The database did not take the last write, so memory outranks what it holds.
     bool unsaved_ = false;
+    /// Failed field writes so far: a batch clears unsaved_ only when none failed since it
+    /// was sent.
+    uint64_t write_failures_ = 0;
     /// Each field as last read or written; one that differs from it gets written.
     std::map<std::string, std::string> known_{
         {"current", "null"}, {"last", "null"}, {"printing", "null"}};
