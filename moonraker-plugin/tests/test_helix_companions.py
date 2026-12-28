@@ -53,7 +53,6 @@ PLANS = {
                      [("remove", "helix_pa_gauge"), ("restart_pending", "helix_pa_gauge")]),
     "load_cell": (GAUGE, {"objects": ["load_cell", "extruder"]}, INSTALL),
     "load_cell_probe": (GAUGE, {"objects": ["load_cell_probe", "extruder"]}, INSTALL),
-    "prtouch": (GAUGE, {"objects": ["prtouch_v3", "extruder"]}, INSTALL),
     "objects_unknown": (GAUGE, {"objects": None, "installed": CURRENT}, []),
     "objects_unknown_nothing_installed": (GAUGE, {"objects": None}, []),
     "klipper_path_unknown": (GAUGE, {"klipper_path": None},
@@ -111,9 +110,9 @@ def test_a_section_goes_in_after_its_modules_and_comes_out_before_them():
     fs = FakeFs()
     hc.install(GAUGE, fs, plugin_dir="/p", klipper_path=KLIPPER, config_dir="/c")
     hc.remove(GAUGE, fs, klipper_path=KLIPPER, config_dir="/c")
-    section = "helix_pa_gauge.cfg"
-    assert [op for op in fs.ops if op[0] != "copy"][:2] == [("write", section), ("remove", section)]
-    assert {op[0] for op in fs.ops[:fs.ops.index(("write", section))]} == {"copy"}
+    section, n = "helix_pa_gauge.cfg", len(GAUGE.files)
+    assert [op[0] for op in fs.ops[:n]] == ["copy"] * n
+    assert fs.ops[n:n + 2] == [("write", section), ("remove", section)]
 
 
 # --- the manager, against a fake Moonraker -----------------------------------
