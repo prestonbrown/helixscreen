@@ -4029,6 +4029,7 @@
   <translation tag="PA" en="PA"/>
   <translation tag="PA Calibration" en="PA Calibration"/>
   <translation tag="PAUSED" en="PAUSED"/>
+  <translation tag="PAUSED PRINT MENU" en="PAUSED PRINT MENU"/>
   <translation tag="PC" en="PC"/>
   <translation tag="PETG" en="PETG"/>
   <translation tag="PID" en="PID"/>
@@ -4114,6 +4115,8 @@
   <translation tag="Pause, resume, or stop the print" en="Pause, resume, or stop the print"/>
   <translation tag="Paused" en="Paused"/>
   <translation tag="Paused (attention needed)" en="Paused (attention needed)"/>
+  <translation tag="Paused Menu Macro 1" en="Paused Menu Macro 1"/>
+  <translation tag="Paused Menu Macro 2" en="Paused Menu Macro 2"/>
   <translation tag="Paused by a command" en="Paused by a command"/>
   <translation tag="Paused by {}: {}" en="Paused by {}: {}"/>
   <translation tag="Pauses" en="Pauses"/>
@@ -5289,6 +5292,7 @@
   <translation tag="Show up/down buttons on long lists" en="Show up/down buttons on long lists"/>
   <translation tag="Show whatever curves you last had visible on the full graph." en="Show whatever curves you last had visible on the full graph."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." en="Showing the 50 newest files. See more in the printer&apos;s web UI."/>
+  <translation tag="Shown under More while a print is paused" en="Shown under More while a print is paused"/>
   <translation tag="Shown with the other sensors" en="Shown with the other sensors"/>
   <translation tag="Shows how far to turn each screw" en="Shows how far to turn each screw"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" en="Shows the new K next to the old one. You choose to save it"/>

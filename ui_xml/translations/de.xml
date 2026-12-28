@@ -4029,6 +4029,7 @@
   <translation tag="PA" de="PA"/>
   <translation tag="PA Calibration" de="PA-Kalibrierung"/>
   <translation tag="PAUSED" de="PAUSIERT"/>
+  <translation tag="PAUSED PRINT MENU" de="MENÜ BEI DRUCKPAUSE"/>
   <translation tag="PC" de="PC"/>
   <translation tag="PETG" de="PETG"/>
   <translation tag="PID" de="PID"/>
@@ -4114,6 +4115,8 @@
   <translation tag="Pause, resume, or stop the print" de="Druck pausieren, fortsetzen, stoppen"/>
   <translation tag="Paused" de="Pausiert"/>
   <translation tag="Paused (attention needed)" de="Pausiert (Aufmerksamkeit erforderlich)"/>
+  <translation tag="Paused Menu Macro 1" de="Pausenmenü-Makro 1"/>
+  <translation tag="Paused Menu Macro 2" de="Pausenmenü-Makro 2"/>
   <translation tag="Paused by a command" de="Durch einen Befehl pausiert"/>
   <translation tag="Paused by {}: {}" de="Pausiert durch {}: {}"/>
   <translation tag="Pauses" de="Pausen"/>
@@ -5289,6 +5292,7 @@
   <translation tag="Show up/down buttons on long lists" de="Hoch-/Runter-Schaltflächen bei langen Listen anzeigen"/>
   <translation tag="Show whatever curves you last had visible on the full graph." de="Zeigt die zuletzt im vollständigen Diagramm sichtbaren Kurven an."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." de="Es werden die 50 neuesten Dateien angezeigt. Mehr findest du in der Weboberfläche des Druckers."/>
+  <translation tag="Shown under More while a print is paused" de="Erscheint unter Mehr, während ein Druck pausiert ist"/>
   <translation tag="Shown with the other sensors" de="Wird bei den anderen Sensoren angezeigt"/>
   <translation tag="Shows how far to turn each screw" de="Zeigt, wie weit jede Schraube zu drehen ist"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" de="Zeigt den neuen K neben dem alten. Du entscheidest, ob er gespeichert wird"/>

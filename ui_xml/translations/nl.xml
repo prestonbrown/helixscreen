@@ -4029,6 +4029,7 @@
   <translation tag="PA" nl="PA"/>
   <translation tag="PA Calibration" nl="PA-kalibratie"/>
   <translation tag="PAUSED" nl="GEPAUZEERD"/>
+  <translation tag="PAUSED PRINT MENU" nl="MENU BIJ GEPAUZEERDE PRINT"/>
   <translation tag="PC" nl="PC"/>
   <translation tag="PETG" nl="PETG"/>
   <translation tag="PID" nl="PID"/>
@@ -4114,6 +4115,8 @@
   <translation tag="Pause, resume, or stop the print" nl="De print pauzeren, hervatten of stoppen"/>
   <translation tag="Paused" nl="Gepauzeerd"/>
   <translation tag="Paused (attention needed)" nl="Gepauzeerd (actie nodig)"/>
+  <translation tag="Paused Menu Macro 1" nl="Macro pauzemenu 1"/>
+  <translation tag="Paused Menu Macro 2" nl="Macro pauzemenu 2"/>
   <translation tag="Paused by a command" nl="Gepauzeerd door een commando"/>
   <translation tag="Paused by {}: {}" nl="Gepauzeerd door {}: {}"/>
   <translation tag="Pauses" nl="Pauzes"/>
@@ -5289,6 +5292,7 @@
   <translation tag="Show up/down buttons on long lists" nl="Omhoog/omlaag-knoppen tonen in lange lijsten"/>
   <translation tag="Show whatever curves you last had visible on the full graph." nl="Toon de curves die je het laatst zichtbaar had in de volledige grafiek."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." nl="De 50 nieuwste bestanden worden getoond. Meer in de webinterface van de printer."/>
+  <translation tag="Shown under More while a print is paused" nl="Verschijnt onder Meer terwijl een print gepauzeerd is"/>
   <translation tag="Shown with the other sensors" nl="Getoond bij de andere sensoren"/>
   <translation tag="Shows how far to turn each screw" nl="Laat zien hoe ver je elke schroef moet draaien"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" nl="Toont de nieuwe K naast de oude. Jij kiest of je hem opslaat"/>

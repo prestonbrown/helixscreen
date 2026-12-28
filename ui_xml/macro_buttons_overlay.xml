@@ -45,6 +45,22 @@
                               callback="on_quick_button_4_changed"/>
       </setting_group>
       <!-- ================================================================== -->
+      <!-- PAUSED PRINT MENU SECTION -->
+      <!-- ================================================================== -->
+      <setting_group name="group_paused_macros">
+        <setting_group_header title="PAUSED PRINT MENU"/>
+        <setting_dropdown_row name="row_paused_macro_1"
+                              label="Paused Menu Macro 1" icon="play_circle"
+                              description="Shown under More while a print is paused"
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_paused_options"
+                              bind_selected="macro_paused_1_selected" callback="on_paused_macro_1_changed"/>
+        <setting_dropdown_row name="row_paused_macro_2"
+                              label="Paused Menu Macro 2" icon="play_circle"
+                              description="Shown under More while a print is paused"
+                              dropdown_width="#macro_dropdown_width" bind_options="macro_paused_options"
+                              bind_selected="macro_paused_2_selected" callback="on_paused_macro_2_changed"/>
+      </setting_group>
+      <!-- ================================================================== -->
       <!-- STANDARD MACROS SECTION -->
       <!-- ================================================================== -->
       <setting_group name="group_standard_macros">

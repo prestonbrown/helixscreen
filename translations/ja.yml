@@ -4191,6 +4191,7 @@ translations:
   PA: PA
   PA Calibration: 'PAキャリブレーション'
   PAUSED: 一時停止
+  PAUSED PRINT MENU: '一時停止中のメニュー'
   PC: "PC"
   PETG: PETG
   PID: PID
@@ -4274,6 +4275,8 @@ translations:
   Pause, resume, or stop the print: 印刷の一時停止、再開、停止
   Paused: 一時停止
   Paused (attention needed): 一時停止（対応が必要）
+  Paused Menu Macro 1: '一時停止メニューのマクロ 1'
+  Paused Menu Macro 2: '一時停止メニューのマクロ 2'
   Paused by a command: コマンドで一時停止
   'Paused by {}: {}': '{}により一時停止: {}'
   Pauses: '一時停止回数'
@@ -5457,6 +5460,7 @@ translations:
   Show up/down buttons on long lists: 長いリストに上下ボタンを表示
   Show whatever curves you last had visible on the full graph.: フルグラフで最後に表示していた曲線を表示します。
   Showing the 50 newest files. See more in the printer's web UI.: '最新の50ファイルを表示しています。それ以外はプリンターのWeb画面で確認してください。'
+  Shown under More while a print is paused: '印刷の一時停止中に「その他」に表示されます'
   Shown with the other sensors: '他のセンサーとともに表示されます'
   Shows how far to turn each screw: '各ネジを回す量を表示'
   Shows the new K next to the old one. You choose to save it: 新しいKを以前の値と並べて表示します。保存するかはあなたが選びます

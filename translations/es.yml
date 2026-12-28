@@ -4191,6 +4191,7 @@ translations:
   PA: PA
   PA Calibration: 'Calibración PA'
   PAUSED: PAUSADO
+  PAUSED PRINT MENU: 'MENÚ DE IMPRESIÓN EN PAUSA'
   PC: "PC"
   PETG: PETG
   PID: PID
@@ -4274,6 +4275,8 @@ translations:
   Pause, resume, or stop the print: Pausar, reanudar o detener la impresión
   Paused: Pausado
   Paused (attention needed): Pausado (requiere atención)
+  Paused Menu Macro 1: 'Macro del menú de pausa 1'
+  Paused Menu Macro 2: 'Macro del menú de pausa 2'
   Paused by a command: Pausado por un comando
   'Paused by {}: {}': 'Pausado por {}: {}'
   Pauses: 'Pausas'
@@ -5457,6 +5460,7 @@ translations:
   Show up/down buttons on long lists: Mostrar botones arriba/abajo en listas largas
   Show whatever curves you last had visible on the full graph.: Mostrar las curvas que tenías visibles por última vez en el gráfico completo.
   Showing the 50 newest files. See more in the printer's web UI.: 'Se muestran los 50 archivos más recientes. Consulta el resto en la interfaz web de la impresora.'
+  Shown under More while a print is paused: 'Aparece en Más mientras la impresión está en pausa'
   Shown with the other sensors: 'Se muestra con los demás sensores'
   Shows how far to turn each screw: 'Indica cuánto girar cada tornillo'
   Shows the new K next to the old one. You choose to save it: Muestra el nuevo K junto al anterior. Tú decides si guardarlo

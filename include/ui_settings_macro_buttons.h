@@ -44,6 +44,8 @@ std::vector<std::string> sorted_printer_macros();
  * slots, the light) and `macro_quick_<n>_selected` each one's index. Per standard slot,
  * `macro_slot_<slot_name>_options` is its list (the automatic entry, then the printer's
  * macros) and `macro_slot_<slot_name>_selected` the index of its configured macro.
+ * `macro_paused_options` is the two paused-menu pickers' list and
+ * `macro_paused_<n>_selected` each one's index.
  * Created on first use: the overlays that bind them and Web Setup call this first.
  */
 void init_macro_choice_subjects();
@@ -67,6 +69,14 @@ void apply_standard_macro_pick(StandardMacroSlot slot, int index);
 
 /// Puts a setting back as it was saved; false when that is no longer possible.
 using MacroRestore = std::function<bool()>;
+
+/// What a paused-menu macro picker's change runs, on the screen and from a browser:
+/// index 0 clears picker @p i (0-1), index k stores the (k-1)th pickable macro, for
+/// the active printer. Then publishes.
+void apply_paused_macro_pick(size_t i, int index);
+
+/// The macro picked for paused-menu picker @p i: the restore stores it again.
+MacroRestore save_paused_macro(size_t i);
 
 /// The stored value of Quick Button @p button, or its absence: the restore writes the value
 /// back, or removes the key so the default (and the light's fill) applies again.

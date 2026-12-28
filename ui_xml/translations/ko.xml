@@ -4029,6 +4029,7 @@
   <translation tag="PA" ko="PA"/>
   <translation tag="PA Calibration" ko="PA 보정"/>
   <translation tag="PAUSED" ko="일시정지됨"/>
+  <translation tag="PAUSED PRINT MENU" ko="일시정지 메뉴"/>
   <translation tag="PC" ko="PC"/>
   <translation tag="PETG" ko="PETG"/>
   <translation tag="PID" ko="PID"/>
@@ -4114,6 +4115,8 @@
   <translation tag="Pause, resume, or stop the print" ko="출력 일시정지, 재개 또는 중지"/>
   <translation tag="Paused" ko="일시정지됨"/>
   <translation tag="Paused (attention needed)" ko="일시정지됨 (확인 필요)"/>
+  <translation tag="Paused Menu Macro 1" ko="일시정지 메뉴 매크로 1"/>
+  <translation tag="Paused Menu Macro 2" ko="일시정지 메뉴 매크로 2"/>
   <translation tag="Paused by a command" ko="명령에 의해 일시정지됨"/>
   <translation tag="Paused by {}: {}" ko="{}에 의해 일시정지됨: {}"/>
   <translation tag="Pauses" ko="일시정지 횟수"/>
@@ -5289,6 +5292,7 @@
   <translation tag="Show up/down buttons on long lists" ko="긴 목록에 위/아래 스크롤 버튼 표시"/>
   <translation tag="Show whatever curves you last had visible on the full graph." ko="전체 그래프에서 마지막으로 표시했던 곡선을 그대로 표시합니다."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." ko="최신 파일 50개만 표시됩니다. 더 많은 파일은 프린터 웹 UI에서 확인하세요."/>
+  <translation tag="Shown under More while a print is paused" ko="인쇄가 일시정지된 동안 더 보기에 표시됩니다"/>
   <translation tag="Shown with the other sensors" ko="다른 센서와 함께 표시됨"/>
   <translation tag="Shows how far to turn each screw" ko="각 나사를 얼마나 돌려야 하는지 표시합니다"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" ko="기존 K 값 옆에 새 K 값을 표시하며 저장 여부를 선택할 수 있습니다"/>

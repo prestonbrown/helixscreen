@@ -2,26 +2,108 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
+  <consts>
+    <px name="print_more_paused_col_w_micro" value="150"/>
+    <px name="print_more_paused_col_w_tiny" value="170"/>
+    <px name="print_more_paused_col_w_small" value="190"/>
+    <px name="print_more_paused_col_w_medium" value="220"/>
+    <px name="print_more_paused_col_w_large" value="260"/>
+    <!-- The least height of a row while the paused rows show. The two smallest
+         sizes take the full button height; above them the row's own applies. -->
+    <px name="print_more_paused_min_h_micro" value="26"/>
+    <px name="print_more_paused_min_h_tiny" value="44"/>
+    <px name="print_more_paused_min_h_small" value="0"/>
+    <px name="print_more_paused_min_h_medium" value="0"/>
+    <px name="print_more_paused_min_h_large" value="0"/>
+  </consts>
+  <styles>
+    <!-- A minimum, so it wins over each row's own shorter height. -->
+    <style name="paused_touch" min_height="#print_more_paused_min_h"/>
+  </styles>
   <!-- Print status "More": each row keeps the visibility rule its strip button had -->
   <view name="print_status_more_menu" extends="context_menu_backdrop">
     <context_menu_card title="More" pad_gap="#space_xs">
-      <ui_button name="btn_more_camera"
-                 height="#button_height_sm" icon="webcam" text="Camera" variant="ghost" style_flex_main_place="start">
-        <bind_flag_if_eq subject="print_status_camera_available" flag="hidden" ref_value="0"/>
-        <event_cb trigger="clicked" callback="print_status_more_camera_cb"/>
-      </ui_button>
-      <ui_button name="btn_more_timelapse"
-                 height="#button_height_sm" bind_icon="timelapse_button_icon" text="Timelapse" variant="ghost"
-                 style_flex_main_place="start">
-        <bind_flag_if_eq subject="timelapse_mid_print" flag="hidden" ref_value="0"/>
-        <event_cb trigger="clicked" callback="print_status_more_timelapse_cb"/>
-      </ui_button>
-      <ui_button name="btn_more_light"
-                 height="#button_height_sm" bind_icon="light_button_icon" text="Light" variant="ghost"
-                 style_flex_main_place="start">
-        <bind_flag_if_eq subject="led_controllable" flag="hidden" ref_value="0"/>
-        <event_cb trigger="clicked" callback="print_status_more_light_cb"/>
-      </ui_button>
+      <!-- Two columns where one list would not fit the screen
+           (ContextMenu::fit_card_to_screen()). -->
+      <lv_obj name="menu_columns"
+              width="content" height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+              style_border_width="0" flex_flow="column" scrollable="false">
+        <lv_obj name="col_media"
+                width="content" height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" scrollable="false">
+          <ui_button name="btn_more_camera"
+                     height="#button_height_sm" icon="webcam" text="Camera" variant="ghost"
+                     style_flex_main_place="start">
+            <bind_style_if_not_eq name="paused_touch" subject="print_more_paused_rows" ref_value="0"/>
+            <bind_flag_if_eq subject="print_status_camera_available" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="print_status_more_camera_cb"/>
+          </ui_button>
+          <ui_button name="btn_more_timelapse"
+                     height="#button_height_sm" bind_icon="timelapse_button_icon" text="Timelapse" variant="ghost"
+                     style_flex_main_place="start">
+            <bind_style_if_not_eq name="paused_touch" subject="print_more_paused_rows" ref_value="0"/>
+            <bind_flag_if_eq subject="timelapse_mid_print" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="print_status_more_timelapse_cb"/>
+          </ui_button>
+          <ui_button name="btn_more_light"
+                     height="#button_height_sm" bind_icon="light_button_icon" text="Light" variant="ghost"
+                     style_flex_main_place="start">
+            <bind_style_if_not_eq name="paused_touch" subject="print_more_paused_rows" ref_value="0"/>
+            <bind_flag_if_eq subject="led_controllable" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="print_status_more_light_cb"/>
+          </ui_button>
+        </lv_obj>
+        <!-- The rows a paused print adds. A fixed width, so a long macro name ends
+             in dots instead of widening the card. -->
+        <lv_obj name="col_paused"
+                width="#print_more_paused_col_w" height="content" style_pad_all="0" style_pad_gap="#space_xs"
+                style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">
+          <bind_flag_if_eq subject="print_more_paused_rows" flag="hidden" ref_value="0"/>
+          <ui_button name="btn_more_load"
+                     height="#button_height_sm" icon="arrow_down" text="Load Filament" long_mode="dots"
+                     label_align="start" variant="ghost" style_flex_main_place="start">
+            <style name="paused_touch"/>
+            <bind_flag_if_eq subject="print_more_load_shown" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="filament_change_needs_heat" state="disabled" ref_value="1"/>
+            <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="print_status_more_load_cb"/>
+          </ui_button>
+          <ui_button name="btn_more_unload"
+                     height="#button_height_sm" icon="tray_arrow_up" text="Unload Filament" long_mode="dots"
+                     label_align="start" variant="ghost" style_flex_main_place="start">
+            <style name="paused_touch"/>
+            <bind_flag_if_eq subject="print_more_unload_shown" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="filament_change_needs_heat" state="disabled" ref_value="1"/>
+            <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="print_status_more_unload_cb"/>
+          </ui_button>
+          <ui_button name="btn_more_purge"
+                     height="#button_height_sm" icon="water" text="Purge" long_mode="dots" label_align="start"
+                     variant="ghost" style_flex_main_place="start">
+            <style name="paused_touch"/>
+            <bind_flag_if_eq subject="print_more_purge_shown" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="filament_safety_warning_visible" state="disabled" ref_value="1"/>
+            <bind_state_if_eq subject="filament_operation_in_progress" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="print_status_more_purge_cb"/>
+          </ui_button>
+          <ui_button name="btn_more_macro_1"
+                     width="100%" height="#button_height_sm" icon="play_circle" text=" "
+                     bind_text="print_more_macro_1_name" long_mode="dots" label_align="start" variant="ghost"
+                     style_flex_main_place="start">
+            <style name="paused_touch"/>
+            <bind_flag_if_eq subject="print_more_macro_1_shown" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="print_status_more_macro_1_cb"/>
+          </ui_button>
+          <ui_button name="btn_more_macro_2"
+                     width="100%" height="#button_height_sm" icon="play_circle" text=" "
+                     bind_text="print_more_macro_2_name" long_mode="dots" label_align="start" variant="ghost"
+                     style_flex_main_place="start">
+            <style name="paused_touch"/>
+            <bind_flag_if_eq subject="print_more_macro_2_shown" flag="hidden" ref_value="0"/>
+            <event_cb trigger="clicked" callback="print_status_more_macro_2_cb"/>
+          </ui_button>
+        </lv_obj>
+      </lv_obj>
     </context_menu_card>
   </view>
 </component>

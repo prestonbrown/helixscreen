@@ -4089,6 +4089,7 @@
   <translation tag="PA" ru="PA"/>
   <translation tag="PA Calibration" ru="Калибровка PA"/>
   <translation tag="PAUSED" ru="ПАУЗА"/>
+  <translation tag="PAUSED PRINT MENU" ru="МЕНЮ ПРИ ПАУЗЕ"/>
   <translation tag="PC" ru="PC"/>
   <translation tag="PETG" ru="PETG"/>
   <translation tag="PID" ru="PID"/>
@@ -4174,6 +4175,8 @@
   <translation tag="Pause, resume, or stop the print" ru="Пауза, продолжение или остановка"/>
   <translation tag="Paused" ru="Приостановлено"/>
   <translation tag="Paused (attention needed)" ru="Приостановлено (требует внимания)"/>
+  <translation tag="Paused Menu Macro 1" ru="Макрос меню паузы 1"/>
+  <translation tag="Paused Menu Macro 2" ru="Макрос меню паузы 2"/>
   <translation tag="Paused by a command" ru="Приостановлено командой"/>
   <translation tag="Paused by {}: {}" ru="Приостановлено ({}): {}"/>
   <translation tag="Pauses" ru="Паузы"/>
@@ -5361,6 +5364,7 @@
   <translation tag="Show up/down buttons on long lists" ru="Показывать кнопки вверх/вниз в длинных списках"/>
   <translation tag="Show whatever curves you last had visible on the full graph." ru="Показывать те кривые, что были видны на полном графике в последний раз."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." ru="Показаны 50 последних файлов. Остальные - в веб-интерфейсе принтера."/>
+  <translation tag="Shown under More while a print is paused" ru="Показывается в меню «Ещё», пока печать на паузе"/>
   <translation tag="Shown with the other sensors" ru="Показывается вместе с другими датчиками"/>
   <translation tag="Shows how far to turn each screw" ru="Показывает, на сколько повернуть каждый винт"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" ru="Показывает новый K рядом со старым. Сохранять или нет, решаете вы"/>
