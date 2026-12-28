@@ -745,20 +745,6 @@ void FlipClockSim::set_backdrop(Rgb backdrop, std::optional<Rgb> seen_on) {
     card_bottom_ = dark_gray ? kCardBottomOnDark : kCardBottom;
 }
 
-Rgb FlipClockSim::face_pixel(size_t i, const FlipCard& card, int32_t x, int32_t y) const {
-    const FlipRowMetrics& row = layout_.row(i);
-    if (y >= row.split_top && y < row.split_bottom) {
-        return kBackground;
-    }
-    const Rgb base = y < row.split_top ? card_top_ : card_bottom_;
-    if (card.digit == '\0') {
-        return base;
-    }
-    const StrokeGlyphSet& glyphs = i < layout_.card_count ? glyphs_ : sub_glyphs_;
-    const uint8_t cov = glyphs.at(card.digit, x - row.pad_x, y - row.pad_y);
-    return cov == 0 ? base : blend_cov(base, ink_, cov);
-}
-
 void FlipClockSim::draw_colons(FrameTarget& frame) const {
     PixelWriter writer(frame);
     for (size_t c = 0; c < layout_.colon_count; c++) {

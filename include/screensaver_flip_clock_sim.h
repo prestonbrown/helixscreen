@@ -375,8 +375,6 @@ class FlipClockSim {
     /// on its own side of the middle, the whole card otherwise.
     DirtyRect changed_part(size_t i, const CardAnim& before) const;
     void draw_colons(FrameTarget& frame) const;
-    /// Card face pixel at card-local (x, y) for `card`, before the corner mask.
-    Rgb face_pixel(size_t i, const FlipCard& card, int32_t x, int32_t y) const;
     uint8_t corner_coverage(size_t i, int32_t x, int32_t y) const;
 
     size_t level_ = 0;

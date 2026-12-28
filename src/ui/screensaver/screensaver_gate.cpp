@@ -42,10 +42,13 @@ GateDecision decide_saver_level(double share, double budget, size_t level, size_
 }
 
 int saver_windows_to_act(GateDecision decision, bool printing) {
+    if (printing) {
+        return 1; // nothing is stored, and klippy is relieved at the first
+    }
     if (decision == GateDecision::TOO_HEAVY) {
         return kTooHeavyWindows;
     }
-    return decision == GateDecision::STEP_DOWN && !printing ? kStepDownWindows : 1;
+    return decision == GateDecision::STEP_DOWN ? kStepDownWindows : 1;
 }
 
 GateDecision decide_saver_level_up(size_t level, int comfortable_windows, size_t ceiling) {

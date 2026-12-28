@@ -264,7 +264,7 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   `kTooHeavyWindows` (3) in a row the saver is too heavy for the board, and its fallback takes
   over at once. The samples are the whole process's CPU, so a single window can hold a burst of
   other work (a thumbnail decode, an update check) that is not the saver's. While a print runs
-  a step down still takes one window: it is never stored, and klippy is relieved at the first
+  either verdict takes one window: neither is stored, and klippy is relieved at the first
   (`saver_windows_to_act`). Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
   of the budget counts toward a raise: after `kStepUpWindows` (3) such windows in a row
   (`SaverComfortStreak`), `decide_saver_level_up` raises one level, never into a rung that
@@ -286,7 +286,7 @@ its place: `kDefaultScreensaverType`, then the registry order, skipping every sa
 heavy for this board and version. `start()` resolves through it, so the idle timeout, the
 settings Test button and `HELIX_SCREENSAVER_NOW` all run the same fallback, and the gate starts
 it the moment a running saver is marked. A static black `SaverOverlay` with no frame timer is
-the last resort, when every saver is too heavy. The stored `/display/screensaver_type` is never
+the last resort, when every saver is too heavy: a build or color depth without the flip clock. The stored `/display/screensaver_type` is never
 rewritten, so a config moved to a faster board runs the saver it names.
 
 The settings dropdown (`row_screensaver` in `ui_xml/display_screensaver_row.xml`) binds

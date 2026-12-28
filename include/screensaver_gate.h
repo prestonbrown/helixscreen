@@ -66,7 +66,7 @@ enum class GateDecision {
 /// and one window can hold a burst of other work (a thumbnail decode, an update check).
 inline constexpr int kStepDownWindows = 2;
 
-/// Consecutive over-budget windows before a saver is judged too heavy.
+/// Consecutive over-budget windows before a saver is judged too heavy while idle.
 inline constexpr int kTooHeavyWindows = 3;
 
 /// How many over-budget windows in a row `decision` waits for. A step down while printing

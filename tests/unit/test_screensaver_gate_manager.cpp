@@ -241,8 +241,8 @@ void run_past_bottom(GateHarness& gate, helix::ui::SaverBase& saver) {
         CAPTURE(expected);
         REQUIRE(saver.level() == expected);
     }
-    // Three more windows over budget with nowhere left to step.
-    gate.run(16.25, 0.9);
+    // Over budget with nowhere left to step: one window while printing, three idle.
+    gate.run(gate.printing ? 5.5 : 16.25, 0.9);
 }
 
 /// Stores every registered saver except `except` as too heavy on this board and version.
