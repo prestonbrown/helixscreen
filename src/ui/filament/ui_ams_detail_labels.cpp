@@ -1412,46 +1412,43 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
 }
 
 namespace {
-/// Stands the lanes' remaining lines under their spools: level, or in as many stepped rows as
-/// keep lines that share a row from running together. @p bottom gets each shown line's lower edge
-/// on screen, INT32_MIN for a lane with none.
+/// Shows the lanes' remaining lines where they all fit side by side under their spools, and none
+/// where they would run together. @p bottom gets where a tube may start below each shown line,
+/// INT32_MIN for a lane with none.
 void place_remaining_lines(lv_obj_t* slot_grid, int n, int32_t* bottom) {
     lv_obj_t* line[kAmsDetailMaxSlots] = {};
-    lv_area_t a[kAmsDetailMaxSlots] = {};
-    lv_obj_update_layout(slot_grid);
-    const int32_t gap = theme_manager_get_spacing("space_xxs");
-    int rows = 1, prev = -1;
+    std::fill_n(bottom, n, INT32_MIN);
     for (int i = 0; i < n; ++i) {
-        bottom[i] = INT32_MIN;
         lv_obj_t* l = lv_obj_find_by_name(lv_obj_get_child(slot_grid, i), "lane_remaining");
-        if (!l || lv_obj_is_hidden(l))
+        if (!l || lv_label_get_text(l)[0] == '\0')
             continue;
         line[i] = l;
-        lv_obj_get_coords(l, &a[i]);
-        if (prev >= 0) {
-            // Lines `rows` lanes apart share a row, so that many pitches must hold one.
-            const int32_t pitch = std::max<int32_t>(
-                1, (a[i].x1 + a[i].x2 - a[prev].x1 - a[prev].x2) / 2 / (i - prev));
-            const int32_t need = (lv_area_get_width(&a[prev]) + lv_area_get_width(&a[i])) / 2 + gap;
-            rows = std::max(rows, static_cast<int>((need + pitch - 1) / pitch));
-        }
-        prev = i;
-    }
-    for (int i = 0; i < n; ++i) {
-        if (!line[i])
-            continue;
-        const int32_t drop = (i % rows) * lv_area_get_height(&a[i]);
-        // DECLARATIVE_OK: measured layout; the lines stagger where they would collide. A
-        // margin, so the row grows to hold the lower line.
-        lv_obj_set_style_margin_top(line[i], drop, LV_PART_MAIN);
+        // DECLARATIVE_OK: measured layout; a line left out before may fit now.
+        lv_obj_set_hidden(l, false);
     }
     lv_obj_update_layout(slot_grid);
+    const int32_t gap = theme_manager_get_spacing("space_xxs");
+    bool fit = true;
+    int32_t last_x2 = INT32_MIN / 2;
     for (int i = 0; i < n; ++i) {
         if (!line[i])
             continue;
-        lv_obj_get_coords(line[i], &a[i]);
-        bottom[i] = a[i].y2;
+        lv_area_t a;
+        lv_obj_get_coords(line[i], &a);
+        fit = fit && a.x1 >= last_x2 + gap;
+        last_x2 = a.x2;
+        bottom[i] = a.y2 + gap; // the tube's end cap reaches above its start
     }
+    if (fit)
+        return;
+    std::fill_n(bottom, n, INT32_MIN);
+    for (int i = 0; i < n; ++i) {
+        if (line[i]) {
+            // DECLARATIVE_OK: measured layout, as above.
+            lv_obj_set_hidden(line[i], true);
+        }
+    }
+    lv_obj_update_layout(slot_grid);
 }
 } // namespace
 

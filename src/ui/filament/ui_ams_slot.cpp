@@ -318,12 +318,12 @@ static void apply_lane_remaining(AmsSlotData* data, const char* text) {
     if (!data || !data->lane_remaining)
         return;
     const bool has = text && text[0] != '\0';
+    const bool had = lv_label_get_text(data->lane_remaining)[0] != '\0';
     // DECLARATIVE_OK: per-slot subject whose index arrives after view creation
     lv_label_set_text(data->lane_remaining, has ? text : "");
-    if (has)
-        lv_obj_set_hidden(data->lane_remaining, false);
-    else
-        lv_obj_set_hidden(data->lane_remaining, true);
+    // A new number alone leaves the line as the layout put it: it hides lines with no room.
+    if (has != had)
+        lv_obj_set_hidden(data->lane_remaining, !has);
 }
 
 /// The lane's own climate: humidity, or "--" while its sensor has none, and
