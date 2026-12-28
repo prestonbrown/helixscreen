@@ -36,7 +36,8 @@ function createMockBucket(objects: MockR2Object[]): R2Bucket {
   return {
     async list(options?: R2ListOptions) {
       const cursor = options?.cursor ? parseInt(options.cursor, 10) : 0;
-      const limit = options?.limit || 1000;
+      // R2 may answer with fewer objects than asked for.
+      const limit = Math.min(options?.limit || 1000, 3);
       const slice = objects.slice(cursor, cursor + limit);
       const nextCursor = cursor + limit;
       const truncated = nextCursor < objects.length;
@@ -147,17 +148,17 @@ describe("GET /v1/debug-bundle (list)", () => {
     }
   });
 
-  it("respects limit parameter", async () => {
+  it("cuts to the limit after every page, so a date filter keeps the newest", async () => {
     const env = createEnv([
-      mockBundle("BUND0001"),
-      mockBundle("BUND0002"),
-      mockBundle("BUND0003"),
-      mockBundle("BUND0004"),
-      mockBundle("BUND0005"),
+      mockBundle("BUND0001", { uploaded: "2026-02-21T10:00:00Z" }),
+      mockBundle("BUND0002", { uploaded: "2026-02-22T10:00:00Z" }),
+      mockBundle("BUND0003", { uploaded: "2026-02-23T10:00:00Z" }),
+      mockBundle("BUND0004", { uploaded: "2026-02-24T10:00:00Z" }),
+      mockBundle("BUND0005", { uploaded: "2026-02-25T10:00:00Z" }),
     ]);
-    const { body } = await fetchList(env, "?limit=2");
+    const { body } = await fetchList(env, "?limit=2&since=2026-02-20");
     const bundles = body.bundles as Array<Record<string, unknown>>;
-    expect(bundles).toHaveLength(2);
+    expect(bundles.map((b) => b.share_code)).toEqual(["BUND0005", "BUND0004"]);
     expect(body.truncated).toBe(true);
   });
 });

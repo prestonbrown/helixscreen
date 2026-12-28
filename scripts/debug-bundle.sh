@@ -85,7 +85,9 @@ fi
 # --- List mode ---
 if [[ "${1:-}" == "--list" ]]; then
     shift
-    LIST_SINCE=""
+    # Any date filter makes the server sort the whole store newest first; without
+    # one it answers a page in share-code order.
+    LIST_SINCE="2000-01-01"
     LIST_UNTIL=""
     LIST_MATCH=""
     LIST_LIMIT=""

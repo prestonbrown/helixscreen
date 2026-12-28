@@ -1080,7 +1080,8 @@ async function handleDebugBundleRetrieve(request: Request, env: Env, url: URL): 
  *   until  - ISO date (YYYY-MM-DD); only bundles uploaded on or before (inclusive)
  *   match  - Case-insensitive substring matched against version, printer_model,
  *            platform, klipper_version, and share_code
- *   cursor - R2 pagination token from a previous truncated response
+ *   cursor - R2 pagination token from a previous truncated response, for a
+ *            request without since, until or match; those read the whole bucket
  *
  * Returns { bundles: BundleListEntry[], truncated: boolean, cursor?: string }.
  * Bundles uploaded before custom metadata was added will have empty metadata fields.
@@ -1100,20 +1101,26 @@ async function handleDebugBundleList(request: Request, env: Env, url: URL): Prom
   const cursor = url.searchParams.get("cursor") || undefined;
 
   // --- List objects from R2 ---
-  // R2 list returns objects sorted by key. We fetch more than needed to allow
-  // for filtering, then trim to limit. Use a larger page size to reduce the
-  // chance of needing multiple R2 list calls.
-  const pageSize = match || since || until ? 500 : limit;
-  const listed = await env.DEBUG_BUNDLES.list({
-    limit: pageSize,
-    cursor,
-    include: ["httpMetadata", "customMetadata"],
-  });
+  // R2 lists by key, and a share code says nothing about age, so a filtered
+  // answer needs every page before it can be sorted and cut to the limit. An
+  // unfiltered request walks the bucket one page per cursor.
+  const filtered = Boolean(match || since || until);
+  const objects: R2Object[] = [];
+  let next = cursor;
+  do {
+    const page = await env.DEBUG_BUNDLES.list({
+      limit: filtered ? 1000 : limit,
+      cursor: next,
+      include: ["httpMetadata", "customMetadata"],
+    });
+    objects.push(...page.objects);
+    next = page.truncated ? page.cursor : undefined;
+  } while (filtered && next);
 
   // --- Build result array with filtering ---
   const bundles: BundleListEntry[] = [];
 
-  for (const obj of listed.objects) {
+  for (const obj of objects) {
     const custom = obj.customMetadata || {};
     const uploaded = custom.uploaded || obj.uploaded?.toISOString() || "";
 
@@ -1153,17 +1160,15 @@ async function handleDebugBundleList(request: Request, env: Env, url: URL): Prom
         user_note: custom.user_note || "",
       },
     });
-
-    if (bundles.length >= limit) break;
   }
 
   // Sort newest-first by uploaded timestamp
   bundles.sort((a, b) => b.uploaded.localeCompare(a.uploaded));
 
   return jsonResponse(200, {
-    bundles,
-    truncated: listed.truncated || bundles.length >= limit,
-    cursor: listed.truncated ? listed.cursor : undefined,
+    bundles: bundles.slice(0, limit),
+    truncated: Boolean(next) || bundles.length > limit,
+    cursor: next,
   });
 }
 
