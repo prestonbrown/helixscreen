@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" it="Calibra comunque"/>
   <translation tag="Calibrate Bowden" it="Calibra il bowden"/>
   <translation tag="Calibrate Cutter" it="Calibra taglierina"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." it="Calibra Eddy NG dalla console: esegui PROBE_EDDY_NG_SETUP, poi SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" it="Calibra l&apos;encoder"/>
   <translation tag="Calibrate Gates" it="Calibra le gate"/>
   <translation tag="Calibrate Gear" it="Calibra l&apos;ingranaggio"/>
@@ -1767,6 +1768,7 @@
   <translation tag="E-Stop (M112)" it="Arresto emergenza (M112)"/>
   <translation tag="E-Stop Confirmation" it="Conferma arresto emergenza"/>
   <translation tag="EDDY CURRENT" it="EDDY CURRENT"/>
+  <translation tag="EDDY NG" it="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" it="Errore EEPROM sull&apos;unità CFS"/>
   <translation tag="ELECTRICITY" it="ELETTRICITÀ"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" it="ELETTRONICA E ACCESSORI"/>
@@ -7181,6 +7183,7 @@
   <translation tag="Z Probe" it="Sonda Z"/>
   <translation tag="Z Range" it="Intervallo Z"/>
   <translation tag="Z Tilt Adjust..." it="Regolazione inclinazione Z..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." it="Le regolazioni Z salvate durante una stampa si applicano quando Eddy NG tocca il piano."/>
   <translation tag="Z axis" it="Asse Z"/>
   <translation tag="Z can&apos;t jog below 0mm" it="Z non può scendere sotto 0mm"/>
   <translation tag="Z homed before X and Y" it="Homing di Z prima di X e Y"/>

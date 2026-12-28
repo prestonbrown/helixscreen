@@ -70,6 +70,7 @@ HelixScreen looks at your printer and picks one of these. The screen you see is 
 | A **Cartographer** | `CARTOGRAPHER_SCAN_CALIBRATE` | The probe's own calibration |
 | A **Beacon** | `BEACON_CALIBRATE` | The probe's own calibration |
 | Another **eddy-current probe** (for example BTT Eddy) | `PROBE_EDDY_CURRENT_CALIBRATE` | The probe's own calibration |
+| **Eddy NG** as the Z probe | Nothing: run `PROBE_EDDY_NG_SETUP` from the console, then `SAVE_CONFIG` | Adjustments saved during a print go to Eddy NG's `tap_adjust_z` |
 | A Z endstop switch (Voron 2.4 style or an Ender with a mesh-only probe) | `Z_ENDSTOP_CALIBRATE` | The stepper's endstop position |
 | Firmware-managed (see below) | A manual "lower to Z 0.1 and adjust" routine | The offset, applied to the firmware, which stores it |
 

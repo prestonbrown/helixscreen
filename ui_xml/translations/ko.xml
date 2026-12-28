@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" ko="그래도 보정"/>
   <translation tag="Calibrate Bowden" ko="보우덴 보정"/>
   <translation tag="Calibrate Cutter" ko="커터 보정"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." ko="Eddy NG는 콘솔에서 보정하세요: PROBE_EDDY_NG_SETUP을 실행한 다음 SAVE_CONFIG를 실행하세요."/>
   <translation tag="Calibrate Encoder" ko="엔코더 보정"/>
   <translation tag="Calibrate Gates" ko="게이트 보정"/>
   <translation tag="Calibrate Gear" ko="기어 보정"/>
@@ -1767,6 +1768,7 @@
   <translation tag="E-Stop (M112)" ko="비상 정지 (M112)"/>
   <translation tag="E-Stop Confirmation" ko="비상 정지 확인"/>
   <translation tag="EDDY CURRENT" ko="와전류 (EDDY CURRENT)"/>
+  <translation tag="EDDY NG" ko="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" ko="CFS 유닛 EEPROM 오류"/>
   <translation tag="ELECTRICITY" ko="전기"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" ko="전자 장치 및 액세서리"/>
@@ -7181,6 +7183,7 @@
   <translation tag="Z Probe" ko="Z 프로브"/>
   <translation tag="Z Range" ko="Z축 범위"/>
   <translation tag="Z Tilt Adjust..." ko="Z-Tilt 조정..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." ko="출력 중 저장한 Z 조정값은 Eddy NG가 탭할 때 적용됩니다."/>
   <translation tag="Z axis" ko="Z축"/>
   <translation tag="Z can&apos;t jog below 0mm" ko="Z축은 0mm 아래로 조그 이동할 수 없습니다"/>
   <translation tag="Z homed before X and Y" ko="X 및 Y축보다 먼저 Z축 원점 복귀됨"/>

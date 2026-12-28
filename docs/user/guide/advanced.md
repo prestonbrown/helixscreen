@@ -225,7 +225,7 @@ Some macros place a row of **footer buttons** across the bottom of the dialog (o
 
 ## Probe Management
 
-View and control your Z probe. HelixScreen auto-detects your probe type (Cartographer, Beacon, BLTouch, BTT Eddy, Mellow Fly Eddy, Voron Tap, Klicky, or standard probe) and shows type-specific controls.
+View and control your Z probe. HelixScreen reads your probe type from the printer's configuration (Cartographer, Beacon, BLTouch, BTT Eddy, Mellow Fly Eddy, Eddy NG, Klicky, or standard probe) and shows type-specific controls. A Voron Tap is configured like any other probe, so it shows as a standard probe.
 
 1. Navigate to **Advanced > Probe Management** (only visible when a probe is detected)
 2. View probe type, Z-offset, and sensor readings (coil temperature for Cartographer, sensor temperature for Beacon)

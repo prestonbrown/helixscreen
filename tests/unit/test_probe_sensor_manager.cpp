@@ -170,6 +170,7 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[pro
          {{"probe_eddy_current btt", "btt", T::EDDY_CURRENT}},
          R::Z_PROBE},
         {{"cartographer"}, {{"cartographer", "cartographer", T::CARTOGRAPHER}}, R::Z_PROBE},
+        {{"probe_eddy_ng btt", "probe"}, {{"probe_eddy_ng btt", "btt", T::EDDY_NG}}, R::Z_PROBE},
         {{"beacon"}, {{"beacon", "beacon", T::BEACON}}, R::Z_PROBE},
         {{"bltouch", "smart_effector", "probe_eddy_current scanner"},
          {{"bltouch", "bltouch", T::BLTOUCH},

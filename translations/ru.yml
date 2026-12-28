@@ -916,6 +916,7 @@ translations:
   Calibrate Anyway: "Всё равно откалибровать"
   Calibrate Bowden: 'Калибровать боуден'
   Calibrate Cutter: Калибровать резак
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Откалибруйте Eddy NG из консоли: выполните PROBE_EDDY_NG_SETUP, затем SAVE_CONFIG.'
   Calibrate Encoder: 'Калибровать энкодер'
   Calibrate Gates: 'Калибровать шлюзы'
   Calibrate Gear: 'Калибровать шестерню'
@@ -1898,6 +1899,7 @@ translations:
   E-Stop (M112): Авар. стоп (M112)
   E-Stop Confirmation: Подтверждение аварийной остановки
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: Ошибка EEPROM в блоке CFS
   ELECTRICITY: "ЭЛЕКТРИЧЕСТВО"
   ELECTRONICS & ACCESSORIES: 'ЭЛЕКТРОНИКА И АКСЕССУАРЫ'
@@ -7390,6 +7392,7 @@ translations:
   Z Probe: Z-зонд
   Z Range: Диапазон Z
   Z Tilt Adjust...: Регулировка наклона Z...
+  Z adjustments saved during a print are applied when Eddy NG taps.: 'Поправки Z, сохранённые во время печати, применяются, когда Eddy NG касается стола.'
   Z axis: "Ось Z"
   Z can't jog below 0mm: Z нельзя опустить ниже 0mm
   Z homed before X and Y: 'Z запаркована раньше X и Y'

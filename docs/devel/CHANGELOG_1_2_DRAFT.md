@@ -110,6 +110,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Remote screen on 24-bit displays** (#2334), and the wake tap no longer clicks what is under it.
 - **Android** - Display Sleep works on tablets that stay awake, and a lost graphics context recovers (#2370).
 - **Probe after switching from a K2** to a printer HelixScreen cannot name.
+- **Eddy NG probes** (#2297) show as Eddy NG, and the screen names the console command that calibrates them instead of sending one that does not fit.
 - **Debug bundles** no longer stall on hosts with a huge system log.
 
 Every change, with the details, is in the 1.2.0-beta entries of the [changelog](https://github.com/prestonbrown/helixscreen/blob/main/CHANGELOG.md).

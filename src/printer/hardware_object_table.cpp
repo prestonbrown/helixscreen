@@ -121,6 +121,9 @@ constexpr Row kRows[] = {
      Scope::SectionOnly},
     {Match::Exact, "dockable_probe", ObjectKind::Probe, chip_of(ProbeSensorType::STANDARD),
      Scope::SectionOnly},
+    // Eddy NG registers Klipper's generic probe object too.
+    {Match::Prefix, "probe_eddy_ng ", ObjectKind::Probe, chip_of(ProbeSensorType::EDDY_NG),
+     Scope::Both},
     // Snapmaker U1: one eddy-current coil section per head, behind the generic
     // probe object. Its z_offset lives here; the probe object publishes none.
     {Match::Prefix, "inductance_coil ", ObjectKind::Probe, chip_of(ProbeSensorType::EDDY_CURRENT),

@@ -256,6 +256,8 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// Fix the strategy for the run starting now. Released when the panel
     /// reaches IDLE, COMPLETE or ERROR.
     void latch_run_strategy();
+    /// Shows what to run instead when console_calibration_only() holds.
+    bool show_console_only_notice();
     void begin_probe_sequence(); ///< Start homing/probing (called after warming or directly)
     void adjust_z(float delta);
     void send_accept();

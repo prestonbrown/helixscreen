@@ -56,6 +56,7 @@
               height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
         <ui_button name="btn_probe_accuracy"
                    width="1" height="#button_height" flex_grow="1" variant="secondary" text="Accuracy" icon="target">
+          <bind_flag_if_eq subject="probe_accuracy_missing" flag="hidden" ref_value="1"/>
           <event_cb trigger="clicked" callback="on_probe_accuracy"/>
         </ui_button>
 

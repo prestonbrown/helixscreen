@@ -18,6 +18,7 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "error_event.h"
+#include "gcode_help.h"
 #include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
@@ -279,6 +280,8 @@ void ProbeOverlay::init_subjects() {
     // Klicky detection subject
     UI_MANAGED_SUBJECT_INT(probe_is_klicky_, 0, "probe_is_klicky", subjects_);
 
+    UI_MANAGED_SUBJECT_INT(probe_accuracy_missing_, 0, "probe_accuracy_missing", subjects_);
+
     // Config display subjects
     UI_MANAGED_SUBJECT_INT(probe_config_loaded_, 0, "probe_config_loaded", subjects_);
     UI_MANAGED_SUBJECT_STRING(probe_cfg_x_offset_, probe_cfg_x_offset_buf_, "--",
@@ -402,6 +405,7 @@ void ProbeOverlay::update_display_subjects() {
         type_label = "Magnetic Dock Probe";
         break;
     case ProbeSensorType::EDDY_CURRENT:
+    case ProbeSensorType::EDDY_NG:
         type_label = "Eddy Current Probe";
         break;
     case ProbeSensorType::SMART_EFFECTOR:
@@ -434,6 +438,24 @@ void ProbeOverlay::update_display_subjects() {
 
     // Set Klicky detection flag for generic panel visibility binding
     lv_subject_set_int(&probe_is_klicky_, sensor.type == ProbeSensorType::KLICKY ? 1 : 0);
+
+    // Eddy NG has PROBE_ACCURACY only where the host ships Klipper's probe
+    // helper, so the command list decides whether the button shows.
+    lv_subject_set_int(&probe_accuracy_missing_, 0);
+    if (sensor.type == ProbeSensorType::EDDY_NG && api_) {
+        api_->get_client().send_jsonrpc(
+            "printer.gcode.help", json::object(),
+            lifetime_.bg_cb("ProbeOverlay::accuracy_command",
+                            [this](const json& response) {
+                                if (helix::gcode_help_lists(response, "PROBE_ACCURACY") == false) {
+                                    lv_subject_set_int(&probe_accuracy_missing_, 1);
+                                }
+                            }),
+            [](const MoonrakerError& err) {
+                spdlog::debug("[Probe] Could not list gcode commands: {}", err.message);
+            },
+            0, true);
+    }
 
     // Cartographer coil temperature (placeholder until live query)
     if (sensor.type == ProbeSensorType::CARTOGRAPHER) {
@@ -504,6 +526,9 @@ void ProbeOverlay::load_type_panel() {
         break;
     case ProbeSensorType::EDDY_CURRENT:
         component = "probe_eddy_panel";
+        break;
+    case ProbeSensorType::EDDY_NG:
+        component = "probe_eddy_ng_panel";
         break;
     default:
         component = "probe_generic_panel";

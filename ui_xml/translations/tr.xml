@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" tr="Yine de Kalibre Et"/>
   <translation tag="Calibrate Bowden" tr="Bowden&apos;ı Kalibre Et"/>
   <translation tag="Calibrate Cutter" tr="Kesiciyi Kalibre Et"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." tr="Eddy NG&apos;yi konsoldan kalibre edin: PROBE_EDDY_NG_SETUP, ardından SAVE_CONFIG komutunu çalıştırın."/>
   <translation tag="Calibrate Encoder" tr="Enkoderi Kalibre Et"/>
   <translation tag="Calibrate Gates" tr="Geçitleri Kalibre Et"/>
   <translation tag="Calibrate Gear" tr="Dişliyi Kalibre Et"/>
@@ -1767,6 +1768,7 @@
   <translation tag="E-Stop (M112)" tr="Acil Durdurma (M112)"/>
   <translation tag="E-Stop Confirmation" tr="Acil Durdurma Onayı"/>
   <translation tag="EDDY CURRENT" tr="GİRDAP AKIMI"/>
+  <translation tag="EDDY NG" tr="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" tr="CFS ünitesinde EEPROM hatası"/>
   <translation tag="ELECTRICITY" tr="ELEKTRİK"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" tr="ELEKTRONİK VE AKSESUARLAR"/>
@@ -7181,6 +7183,7 @@
   <translation tag="Z Probe" tr="Z Probu"/>
   <translation tag="Z Range" tr="Z Aralığı"/>
   <translation tag="Z Tilt Adjust..." tr="Z Eğim Ayarı..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." tr="Baskı sırasında kaydedilen Z ayarları, Eddy NG tablaya dokunduğunda uygulanır."/>
   <translation tag="Z axis" tr="Z ekseni"/>
   <translation tag="Z can&apos;t jog below 0mm" tr="Z 0 mm&apos;nin altına indirilemez"/>
   <translation tag="Z homed before X and Y" tr="X ve Y&apos;den önce Z referanslandı"/>

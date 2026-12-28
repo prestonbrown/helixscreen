@@ -916,6 +916,7 @@ translations:
   Calibrate Anyway: "Calibrar de todos modos"
   Calibrate Bowden: 'Calibrar el bowden'
   Calibrate Cutter: Calibrar cortador
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Calibra Eddy NG desde la consola: ejecuta PROBE_EDDY_NG_SETUP y después SAVE_CONFIG.'
   Calibrate Encoder: 'Calibrar el encoder'
   Calibrate Gates: 'Calibrar gates'
   Calibrate Gear: 'Calibrar el engranaje'
@@ -1898,6 +1899,7 @@ translations:
   E-Stop (M112): Parada de emergencia (M112)
   E-Stop Confirmation: Confirmación de Parada de Emergencia
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: Error de EEPROM en la unidad CFS
   ELECTRICITY: "ELECTRICIDAD"
   ELECTRONICS & ACCESSORIES: 'ELECTRÓNICA Y ACCESORIOS'
@@ -7390,6 +7392,7 @@ translations:
   Z Probe: Sonda Z
   Z Range: Rango Z
   Z Tilt Adjust...: Ajuste de inclinación Z...
+  Z adjustments saved during a print are applied when Eddy NG taps.: 'Los ajustes de Z guardados durante una impresión se aplican cuando Eddy NG palpa la cama.'
   Z axis: "Eje Z"
   Z can't jog below 0mm: Z no puede moverse por debajo de 0mm
   Z homed before X and Y: 'Z referenciado antes que X e Y'

@@ -359,6 +359,7 @@ TEST_CASE("Z-offset calibration command: strategy and probe pick the command and
     check(S::PROBE_CALIBRATE, ProbeSensorType::BEACON, "BEACON_CALIBRATE", ReadingPoint::Nozzle);
     check(S::PROBE_CALIBRATE, ProbeSensorType::EDDY_CURRENT,
           "PROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy", ReadingPoint::Nozzle, "btt_eddy");
+    check(S::PROBE_CALIBRATE, ProbeSensorType::EDDY_NG, "", ReadingPoint::Nozzle);
     check(S::ENDSTOP, ProbeSensorType::EDDY_CURRENT, "Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle);
     check(S::ENDSTOP, ProbeSensorType::BLTOUCH, "Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle);
     check(S::FIRMWARE_MANAGED, ProbeSensorType::STANDARD, "", ReadingPoint::Nozzle);

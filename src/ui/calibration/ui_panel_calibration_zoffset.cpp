@@ -343,6 +343,11 @@ void ZOffsetCalibrationPanel::on_activate() {
         lv_subject_set_int(&z_microns_subject_, 0);
     }
 
+    // The paper test intro would promise a calibration this panel cannot run.
+    if (show_console_only_notice()) {
+        return;
+    }
+
     if (start_run) {
         spdlog::info("[ZOffsetCal] Guided run: starting without the intro");
         start_calibration();
@@ -570,7 +575,22 @@ static std::string per_head_refusal() {
                  "calibration instead.");
 }
 
+bool ZOffsetCalibrationPanel::show_console_only_notice() {
+    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+    if (!probe || !zoffset_cal::console_calibration_only(run_strategy(), probe->type)) {
+        return false;
+    }
+    on_calibration_result(false,
+                          lv_tr("Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, "
+                                "then SAVE_CONFIG."));
+    return true;
+}
+
 void ZOffsetCalibrationPanel::start_calibration() {
+    if (show_console_only_notice()) {
+        return;
+    }
+
     // The run's "Before you start" page already had the bed cleared, and the
     // mounted-tool question asks for a clear bed itself: one question either way.
     if (run_done_ || mounted_tool_question_due()) {

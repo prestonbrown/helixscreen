@@ -852,6 +852,7 @@
   <translation tag="Calibrate Anyway" nl="Toch kalibreren"/>
   <translation tag="Calibrate Bowden" nl="Bowden kalibreren"/>
   <translation tag="Calibrate Cutter" nl="Snijder kalibreren"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." nl="Kalibreer Eddy NG via de console: voer PROBE_EDDY_NG_SETUP uit en daarna SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" nl="Encoder kalibreren"/>
   <translation tag="Calibrate Gates" nl="Gates kalibreren"/>
   <translation tag="Calibrate Gear" nl="Tandwiel kalibreren"/>
@@ -1767,6 +1768,7 @@
   <translation tag="E-Stop (M112)" nl="Noodstop (M112)"/>
   <translation tag="E-Stop Confirmation" nl="Noodstop bevestigen"/>
   <translation tag="EDDY CURRENT" nl="EDDY CURRENT"/>
+  <translation tag="EDDY NG" nl="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" nl="EEPROM-fout op CFS-unit"/>
   <translation tag="ELECTRICITY" nl="STROOM"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" nl="ELEKTRONICA &amp; ACCESSOIRES"/>
@@ -7181,6 +7183,7 @@
   <translation tag="Z Probe" nl="Z-probe"/>
   <translation tag="Z Range" nl="Z-bereik"/>
   <translation tag="Z Tilt Adjust..." nl="Z tilt afstellen..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." nl="Z-aanpassingen die tijdens een print worden opgeslagen, gelden wanneer Eddy NG het bed aantikt."/>
   <translation tag="Z axis" nl="Z-as"/>
   <translation tag="Z can&apos;t jog below 0mm" nl="Z kan niet onder 0mm verplaatsen"/>
   <translation tag="Z homed before X and Y" nl="Z gehomed vóór X en Y"/>

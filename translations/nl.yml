@@ -916,6 +916,7 @@ translations:
   Calibrate Anyway: Toch kalibreren
   Calibrate Bowden: Bowden kalibreren
   Calibrate Cutter: Snijder kalibreren
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Kalibreer Eddy NG via de console: voer PROBE_EDDY_NG_SETUP uit en daarna SAVE_CONFIG.'
   Calibrate Encoder: Encoder kalibreren
   Calibrate Gates: Gates kalibreren
   Calibrate Gear: Tandwiel kalibreren
@@ -1892,6 +1893,7 @@ translations:
   E-Stop (M112): Noodstop (M112)
   E-Stop Confirmation: Noodstop bevestigen
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: EEPROM-fout op CFS-unit
   ELECTRICITY: STROOM
   ELECTRONICS & ACCESSORIES: ELEKTRONICA & ACCESSOIRES
@@ -7519,6 +7521,7 @@ translations:
   Z Probe: Z-probe
   Z Range: Z-bereik
   Z Tilt Adjust...: Z tilt afstellen...
+  Z adjustments saved during a print are applied when Eddy NG taps.: 'Z-aanpassingen die tijdens een print worden opgeslagen, gelden wanneer Eddy NG het bed aantikt.'
   Z axis: Z-as
   Z can't jog below 0mm: Z kan niet onder 0mm verplaatsen
   Z homed before X and Y: Z gehomed vóór X en Y

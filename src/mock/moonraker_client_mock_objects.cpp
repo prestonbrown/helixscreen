@@ -321,6 +321,8 @@ json get_mock_probe_config(helix::mock::PrinterType type) {
         // Status reports z_offset: null for this one — the config is the only
         // place the persisted offset exists.
         cfg["probe"] = {{"z_offset", "-0.185"}, {"speed", "5"}};
+    } else if (probe_type == "eddy_ng") {
+        cfg["probe_eddy_ng btt_eddy"] = {{"x_offset", "0"}, {"y_offset", "25"}};
     } else if (probe_type == "load_cell_probe") {
         cfg["load_cell_probe"] = {{"z_offset", "0.000"}, {"speed", "5"}};
     } else {
@@ -381,6 +383,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             {"ABORT", "Abort manual Z probing tool"},
             {"TESTZ", "Move to new Z height"},
             {"PROBE_CALIBRATE", "Calibrate the probe's z_offset"},
+            {"PROBE_ACCURACY", "Probe Z-height accuracy at current XY position"},
             {"Z_OFFSET_APPLY_PROBE", "Adjust the probe's z_offset"},
             {"Z_ENDSTOP_CALIBRATE", "Calibrate a Z endstop"},
             {"Z_OFFSET_APPLY_ENDSTOP", "Adjust the z endstop_position"},
@@ -1610,6 +1613,9 @@ json mock_probe_status(helix::mock::PrinterType type) {
     } else if (probe_type == "loadcell") {
         // No z_offset on this probe: Klipper answers the requested key with null.
         st["probe"] = {{"last_z_result", 0.0}, {"z_offset", nullptr}};
+    } else if (probe_type == "eddy_ng") {
+        st["probe_eddy_ng btt_eddy"] = helper_status("probe_eddy_ng btt_eddy", 0.0);
+        st["probe"] = st["probe_eddy_ng btt_eddy"];
     } else if (probe_type == "load_cell_probe") {
         // Mainline [load_cell_probe] registers the probe alias too.
         st["load_cell_probe"] = helper_status("load_cell_probe", 0.0);

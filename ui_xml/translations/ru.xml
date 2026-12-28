@@ -903,6 +903,7 @@
   <translation tag="Calibrate Anyway" ru="Всё равно откалибровать"/>
   <translation tag="Calibrate Bowden" ru="Калибровать боуден"/>
   <translation tag="Calibrate Cutter" ru="Калибровать резак"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." ru="Откалибруйте Eddy NG из консоли: выполните PROBE_EDDY_NG_SETUP, затем SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" ru="Калибровать энкодер"/>
   <translation tag="Calibrate Gates" ru="Калибровать шлюзы"/>
   <translation tag="Calibrate Gear" ru="Калибровать шестерню"/>
@@ -1824,6 +1825,7 @@
   <translation tag="E-Stop (M112)" ru="Авар. стоп (M112)"/>
   <translation tag="E-Stop Confirmation" ru="Подтверждение аварийной остановки"/>
   <translation tag="EDDY CURRENT" ru="EDDY CURRENT"/>
+  <translation tag="EDDY NG" ru="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" ru="Ошибка EEPROM в блоке CFS"/>
   <translation tag="ELECTRICITY" ru="ЭЛЕКТРИЧЕСТВО"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" ru="ЭЛЕКТРОНИКА И АКСЕССУАРЫ"/>
@@ -7253,6 +7255,7 @@
   <translation tag="Z Probe" ru="Z-зонд"/>
   <translation tag="Z Range" ru="Диапазон Z"/>
   <translation tag="Z Tilt Adjust..." ru="Регулировка наклона Z..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." ru="Поправки Z, сохранённые во время печати, применяются, когда Eddy NG касается стола."/>
   <translation tag="Z axis" ru="Ось Z"/>
   <translation tag="Z can&apos;t jog below 0mm" ru="Z нельзя опустить ниже 0mm"/>
   <translation tag="Z homed before X and Y" ru="Z запаркована раньше X и Y"/>

@@ -282,16 +282,18 @@ View and control your Z probe from **Advanced > Probe Management**. HelixScreen 
 | **Cartographer** | Cartographer | Calibrate, Touch Cal, Scan Cal |
 | **Beacon** | Beacon | Calibrate, Auto-Calibrate |
 | **BTT Eddy / Mellow Fly Eddy** | Eddy Current | Calibrate, Drive Current Cal |
+| **Eddy NG** add-on | Eddy NG | None: the panel names the console command |
 | **BLTouch** | BLTouch | Deploy, Stow, Reset, Self-Test |
-| **Voron Tap** | Voron Tap | — |
 | **Klicky** | Klicky | Deploy, Dock |
-| **Standard probe** | Probe | — |
+| **Standard probe** (including Voron Tap) | Probe | — |
+
+A Voron Tap, on one toolhead or on a tool changer such as StealthChanger, is configured like any other probe, so HelixScreen cannot tell it apart. Calibrate it as a standard probe.
 
 **Universal actions** (all probe types):
 
 | Button | What It Does |
 |--------|--------------|
-| **Accuracy Test** | Runs `PROBE_ACCURACY` to check probe repeatability |
+| **Accuracy Test** | Runs `PROBE_ACCURACY` to check probe repeatability (not offered for Eddy NG where the printer lacks the command, as on Kalico) |
 | **Z-Offset Cal** | Opens the interactive Z-offset calibration panel |
 | **Bed Mesh** | Opens the bed mesh calibration panel |
 
