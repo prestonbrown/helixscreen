@@ -98,10 +98,12 @@ inline constexpr int kRangeViolationCorroboration = 3;
 
 /// Called on the LVGL thread, from the read callback, when a press has been held
 /// still long enough (TouchHoldGesture). @p pressed is the widget under the
-/// finger, or null. Returns true to take the hold: the press is then ended, so
+/// finger, or null, and @p press_start the lv_tick at which LVGL saw this press
+/// begin. Returns true to take the hold: the press is then ended, so
 /// that widget gets no click when the finger lifts. Nothing fires while a
 /// calibration capture is on screen. nullptr turns the gesture off.
-void set_calibration_hold_handler(std::function<bool(lv_obj_t* pressed)> handler);
+void set_calibration_hold_handler(
+    std::function<bool(lv_obj_t* pressed, uint32_t press_start)> handler);
 
 /// Read callback wrapper that applies affine touch calibration.
 /// Chains to original_read_cb first, then transforms coordinates.

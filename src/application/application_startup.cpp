@@ -308,14 +308,11 @@ bool is_estop_control(lv_obj_t* pressed) {
 /// Whether holding still on @p pressed means something of its own, so the hold to
 /// recalibrate leaves the press alone: a repeating jog, a keyboard or stepper that
 /// repeats, or a slider or arc (ending its press would send the value).
-bool widget_owns_hold(lv_obj_t* pressed) {
-    if (helix::HoldRepeatTimer::any_ticking()) {
-        return true;
-    }
+bool widget_owns_hold(lv_obj_t* pressed, uint32_t press_start) {
     if (!pressed) {
         return false;
     }
-    if (is_estop_control(pressed)) {
+    if (helix::HoldRepeatTimer::held_since(press_start) || is_estop_control(pressed)) {
         return true;
     }
     if (lv_obj_has_class(pressed, &lv_slider_class) || lv_obj_has_class(pressed, &lv_arc_class) ||
@@ -394,9 +391,9 @@ void Application::show_touch_calibration(bool close_when_idle) {
 }
 
 void Application::install_touch_hold_recalibrate() {
-    helix::set_calibration_hold_handler([this](lv_obj_t* pressed) {
+    helix::set_calibration_hold_handler([this](lv_obj_t* pressed, uint32_t press_start) {
         const HoldTarget target = touch_hold_target(m_screen != nullptr);
-        if (target == HoldTarget::Nothing || widget_owns_hold(pressed)) {
+        if (target == HoldTarget::Nothing || widget_owns_hold(pressed, press_start)) {
             return false;
         }
         spdlog::info("[Application] Screen held: opening touch calibration");

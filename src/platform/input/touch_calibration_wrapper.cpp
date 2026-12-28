@@ -152,7 +152,7 @@ Point calibrate_panel_point(const CalibrationContext& ctx, Point panel_point) {
 }
 
 // The hold-to-recalibrate gesture (set_calibration_hold_handler). LVGL thread only.
-std::function<bool(lv_obj_t*)> s_hold_handler;
+std::function<bool(lv_obj_t*, uint32_t)> s_hold_handler;
 TouchHoldGesture s_hold_gesture;
 
 /// Time this reading for the hold gesture. Runs ahead of LVGL's processing of it,
@@ -166,14 +166,15 @@ void track_calibration_hold(lv_indev_t* indev, const lv_indev_data_t* data,
     // capture_active is written on this thread too, so it is read without the lock.
     if (s_hold_gesture.feed(data->state == LV_INDEV_STATE_PRESSED, data->point.x, data->point.y,
                             lv_tick_get(), ctx.capture_active) &&
-        s_hold_handler(indev->pointer.act_obj)) {
+        s_hold_handler(indev->pointer.act_obj, indev->pr_timestamp)) {
         lv_indev_wait_release(indev);
     }
 }
 
 } // namespace
 
-void set_calibration_hold_handler(std::function<bool(lv_obj_t* pressed)> handler) {
+void set_calibration_hold_handler(
+    std::function<bool(lv_obj_t* pressed, uint32_t press_start)> handler) {
     s_hold_handler = std::move(handler);
     s_hold_gesture = TouchHoldGesture{};
 }
