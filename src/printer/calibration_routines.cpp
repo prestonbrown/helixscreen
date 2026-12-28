@@ -7,6 +7,7 @@
 #include "hardware_object_table.h"
 #include "json_utils.h"
 #include "printer_discovery.h"
+#include "tool_heaters.h"
 #include "translation_loader.h"
 
 #include <algorithm>
@@ -57,6 +58,22 @@ const std::array<RoutineInfo, kRoutineCount> kInfos{{
 }};
 // clang-format on
 
+/// Takes the place of the catalog's own input shaper step on a printer whose
+/// Provider::measures_shapers is set.
+constexpr RoutineInfo kShaperInfo{
+    "input_shaper",
+    TR_NOOP("Input shaper"),
+    TR_NOOP("Input shaping reduces vibration artifacts (ringing) in your prints."),
+    TR_NOOP("It saves the result and restarts Klipper when it finishes."),
+    {TR_NOOP("Homes the printer"), TR_NOOP("Shaking each axis through a frequency sweep"), nullptr,
+     nullptr},
+    Tier::Recommended,
+    5,
+    true,
+    false,
+    false,
+    kPrereqBedClear};
+
 bool has_object(const PrinterDiscovery& hw, std::string_view name) {
     const auto& objects = hw.printer_objects();
     return std::find(objects.begin(), objects.end(), name) != objects.end();
@@ -83,6 +100,8 @@ struct Provider {
     const char* name;
     bool (*detect)(const PrinterDiscovery& hw);
     std::vector<RoutineRow> rows;
+    /// See firmware_measures_shapers().
+    bool measures_shapers = false;
 };
 
 // Kalico port of the Creality K2 (Jacob10383/k2-plus-custom-firmware)
@@ -229,6 +248,30 @@ std::vector<RoutineVariant> kalico_k2_probe_scan_variants(const PrinterDiscovery
                             10 * kMinuteMs)}}};
 }
 
+// Sovol M1D (stock Macro.cfg, klippy/extras/resonance_tester.py)
+//
+// T0 and the docked nozzles ride separate X carriages, and [resonance_tester]
+// accel_chip names T0's sensor whichever carriage moves. _INPUT_SHAPER homes, then
+// mounts T0 and one docked nozzle in turn and runs SHAPER_CALIBRATE TOOL=T<n>
+// CHIPS="lis2dw <extruder>" for each. TOOL= picks the keys the result is staged
+// under: shaper_type_x for T0, shaper_type_x_flexible_extruder for T1-T6. Every tool
+// change re-applies the mounted carriage's keys from the config Klipper loaded, so a
+// result counts only after SAVE_CONFIG and its restart. INPUT_SHAPER is the same
+// macro with SAVE_CONFIG at its end; the save is an action here, so its restart is
+// told from an error.
+constexpr const char* kM1dShaperMacro = "_INPUT_SHAPER";
+
+bool m1d_has_shaper_macro(const PrinterDiscovery& hw) {
+    return hw.has_macro(kM1dShaperMacro);
+}
+
+std::vector<RoutineVariant> m1d_shaper_variants(const PrinterDiscovery&) {
+    return {{"",
+             {routine_gcode(kM1dShaperMacro, TR_NOOP("Shaking each axis through a frequency sweep"),
+                            15 * kMinuteMs),
+              routine_save_config(TR_NOOP("Saving config... Klipper will restart."))}}};
+}
+
 const std::vector<Provider>& providers() {
     static const std::vector<Provider> kProviders = {
         {"Kalico K2 port",
@@ -241,6 +284,10 @@ const std::vector<Provider>& providers() {
              {"probe_scan_calibration", kalico_k2_has_probe_scan_calibration,
               kalico_k2_probe_scan_variants},
          }},
+        {"Sovol M1D",
+         tool_heaters::is_sovol_m1d,
+         {{kShaperInfo.id, m1d_has_shaper_macro, m1d_shaper_variants}},
+         /*measures_shapers=*/true},
     };
     return kProviders;
 }
@@ -340,7 +387,12 @@ const RoutineInfo* routine_info(std::string_view id) {
             return &info;
         }
     }
-    return nullptr;
+    return id == kShaperInfo.id ? &kShaperInfo : nullptr;
+}
+
+bool firmware_measures_shapers(const PrinterDiscovery& hw) {
+    const Provider* provider = resolve(hw);
+    return provider && provider->measures_shapers;
 }
 
 std::vector<Routine> available_routines(const PrinterDiscovery& hw) {
@@ -349,7 +401,7 @@ std::vector<Routine> available_routines(const PrinterDiscovery& hw) {
     if (!provider) {
         return out;
     }
-    for (const auto& info : kInfos) {
+    const auto add = [&](const RoutineInfo& info) {
         for (const auto& row : provider->rows) {
             if (info.id != std::string_view(row.id) || !row.available(hw)) {
                 continue;
@@ -360,7 +412,11 @@ std::vector<Routine> available_routines(const PrinterDiscovery& hw) {
             }
             break;
         }
+    };
+    for (const auto& info : kInfos) {
+        add(info);
     }
+    add(kShaperInfo);
     return out;
 }
 

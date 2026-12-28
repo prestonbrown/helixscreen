@@ -104,6 +104,9 @@ struct CatalogInputs {
     bool has_probe = false;
     bool has_bed_mesh = false;
     bool has_accelerometer = false;
+    /// Only the firmware's own routine can measure this printer's input shapers
+    /// (firmware_measures_shapers()): the step runs it, or is absent without it.
+    bool firmware_measures_shapers = false;
     /// The firmware routines this printer offers (available_routine_ids()).
     std::vector<std::string> routines;
     bool has_pa_cal = false;
@@ -120,10 +123,9 @@ struct CatalogInputs {
     bool skew_ring_fits = false;
     /// The test cube fits the bed.
     bool test_cube_fits = false;
-    /// The firmware applies each head's own Z offset at pickup. Hides the Z
-    /// offset step only with the firmware_managed strategy, whose result is an
-    /// absolute SET_GCODE_OFFSET (PrinterProfileState::z_offset_cal_refused()).
-    bool z_offset_reapplied_per_head = false;
+    /// A Z offset calibrated by hand would not hold
+    /// (PrinterProfileState::z_offset_cal_refused()). Hides the Z offset step.
+    bool z_offset_cal_refused = false;
     /// The tool offset calibration also sets the reference tool's Z.
     bool hide_manual_z_calibration = false;
     /// Value-initialized: PROBE_CALIBRATE.

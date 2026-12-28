@@ -6446,17 +6446,21 @@
     },
     {
       "id": "sovol_m1d",
-      "name": "Sovol M1D",
+      "name": "Sovol M1D Essential",
+      "aliases": [
+        "Sovol M1D"
+      ],
       "manufacturer": "Sovol",
       "image": "sovol-m1d.png",
-      "image_variants": [
-        {
-          "when": {
-            "chamber_heater": true
-          },
-          "image": "sovol-m1d-enclosed.png"
-        }
-      ],
+      "preset": "sovol_m1d",
+      "enclosed": false,
+      "_calibration_comment": "Sovol's BED_MESH_CALIBRATE override drops its parameters, so the mesh always lands in default and the chosen profile is copied from there.",
+      "calibration": {
+        "bed_mesh_gcode": "BED_MESH_CALIBRATE PROFILE=default"
+      },
+      "_z_offset_comment": "START_PRINT touches the bed with the nozzle, sets the Z offset to 0 and rebuilds the probe's height map, so neither a paper test nor an adjustment outlives the next print start. Saving one would move the probe's trigger height instead.",
+      "z_offset_calibration_strategy": "firmware_managed",
+      "z_offset_persists": false,
       "heuristics": [
         {
           "type": "object_required",
@@ -6492,6 +6496,72 @@
           "pattern": "cartesian",
           "confidence": 30,
           "reason": "Cartesian kinematics with a second X carriage"
+        },
+        {
+          "type": "object_exclude",
+          "field": "printer_objects",
+          "pattern": "^heater_generic chamber_temp$",
+          "confidence": 0,
+          "reason": "The heated chamber is the Advanced's"
+        }
+      ]
+    },
+    {
+      "id": "sovol_m1d_advanced",
+      "name": "Sovol M1D Advanced",
+      "manufacturer": "Sovol",
+      "image": "sovol-m1d-enclosed.png",
+      "preset": "sovol_m1d_advanced",
+      "enclosed": true,
+      "_calibration_comment": "Sovol's BED_MESH_CALIBRATE override drops its parameters, so the mesh always lands in default and the chosen profile is copied from there.",
+      "calibration": {
+        "bed_mesh_gcode": "BED_MESH_CALIBRATE PROFILE=default"
+      },
+      "_z_offset_comment": "START_PRINT touches the bed with the nozzle, sets the Z offset to 0 and rebuilds the probe's height map, so neither a paper test nor an adjustment outlives the next print start. Saving one would move the probe's trigger height instead.",
+      "z_offset_calibration_strategy": "firmware_managed",
+      "z_offset_persists": false,
+      "heuristics": [
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^nozzle_changer$",
+          "confidence": 0,
+          "reason": "Every M1D has the nozzle changer; other Sovol machines do not"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^nozzle_changer$",
+          "confidence": 99,
+          "reason": "Nozzle changer (Sovol M1D signature)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^flexible_extruder$",
+          "confidence": 99,
+          "reason": "Extruder that borrows a docked nozzle's heater (Sovol M1D signature)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^auxiliary_feed$",
+          "confidence": 80,
+          "reason": "Sovol auxiliary filament feeder"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "confidence": 30,
+          "reason": "Cartesian kinematics with a second X carriage"
+        },
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^heater_generic chamber_temp$",
+          "confidence": 0,
+          "reason": "The Advanced heats its chamber; the board and its heater are optional"
         }
       ]
     },

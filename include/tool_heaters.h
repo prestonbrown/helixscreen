@@ -42,6 +42,9 @@ struct Layout {
     std::string shared_extruder;
     /// In the order of PrinterDiscovery::tool_names().
     std::vector<ToolHeater> tools;
+    /// Lowest nozzle temperature HelixScreen extrudes at here, whatever the config
+    /// allows. 0 leaves the config's min_extrude_temp alone to decide.
+    int min_extrude_c = 0;
 
     [[nodiscard]] bool empty() const {
         return tools.empty();

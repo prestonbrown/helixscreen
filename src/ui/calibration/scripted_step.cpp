@@ -102,6 +102,10 @@ void ScriptedStep::run_next() {
         report(lv_tr(a.phase));
         send(a);
         return;
+    case RoutineOp::SaveConfig:
+        report(lv_tr(a.phase));
+        save_config();
+        return;
     case RoutineOp::Prompt:
         report(lv_tr(a.text));
         ask_then_go_on(a);
@@ -126,6 +130,20 @@ void ScriptedStep::run_next() {
         });
         return;
     }
+}
+
+void ScriptedStep::save_config() {
+    auto tok = lifetime_.token();
+    save_.begin(
+        api_, lv_tr("Saving config... Klipper will restart."),
+        [this, tok]() { tok.defer("ScriptedStep::saved", [this]() { advance(); }); },
+        [this, tok](const std::string& why) {
+            tok.defer("ScriptedStep::save_failed", [this, why]() {
+                if (ctx_) {
+                    fail(lv_tr("The printer reported an error."), why);
+                }
+            });
+        });
 }
 
 void ScriptedStep::ask_then_go_on(const RoutineAction& a) {
@@ -363,6 +381,7 @@ void ScriptedStep::abort() {
     const bool restart = abort_restarts_firmware();
     lifetime_.invalidate();
     stop_listening();
+    save_.end();
     host_.cancel();
     gcode_in_flight_ = false;
     overdue_ = false;

@@ -63,6 +63,7 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.has_bed_mesh = has(Capability::HasBedMesh);
     in.has_accelerometer = has(Capability::HasAccelerometer);
     in.routines = available_routine_ids(state.get_discovery());
+    in.firmware_measures_shapers = firmware_measures_shapers(state.get_discovery());
     in.has_pa_cal = has(Capability::HasPaCal);
     in.has_tool_offset_cal = has(Capability::HasToolOffsetCal);
     in.has_screws_tilt = has(Capability::HasScrewsTilt);
@@ -78,7 +79,7 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.has_extruder_drive = state.get_discovery().extruder_drive(
                                 state.temperature_state().active_extruder_name()) != nullptr;
 #endif
-    in.z_offset_reapplied_per_head = profile.z_offset_reapplied_per_head();
+    in.z_offset_cal_refused = profile.z_offset_cal_refused();
     in.z_strategy = profile.z_offset_calibration_strategy();
     in.scanning_probe = z_probe_scans();
     if (IMoonrakerAPI* api = get_moonraker_api(); api && api->advanced().has_bed_mesh()) {

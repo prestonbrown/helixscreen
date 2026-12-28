@@ -1304,6 +1304,7 @@ class MoonrakerClientMock::Impl {
     [[nodiscard]] json m1d_config_sections(bool as_settings) const;
     /// The changer's state for those of @p objects that carry it.
     void append_m1d_status(json& status, const json& objects) const;
+    [[nodiscard]] json m1d_nozzle_changer_status() const;
     [[nodiscard]] static double m1d_tool_offset(int tool, helix::Axis axis);
 
     /// configfile sections a MedusaHC persona adds, as Klipper reports them in

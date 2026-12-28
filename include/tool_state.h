@@ -373,6 +373,11 @@ class ToolState {
     /// with one nozzle. nullopt where no tool holds it: never stand in another head.
     [[nodiscard]] std::optional<int> head_number_for_nozzle(const std::string& nozzle) const;
 
+    /// tool_heaters::Layout::min_extrude_c of the connected printer.
+    [[nodiscard]] int min_extrude_floor_c() const {
+        return min_extrude_floor_c_;
+    }
+
     /// ToolInfo::motor() of the tool that holds @p nozzle, else @p nozzle itself.
     [[nodiscard]] std::string motor_for_nozzle(const std::string& nozzle) const;
 
@@ -611,6 +616,7 @@ class ToolState {
     // klipper-toolchanger reports the mounted tool as toolchanger.tool_number,
     // -1 for an empty carriage, while toolhead.extruder keeps naming the last
     // extruder used. Set by init_tools() for a printer with a [toolchanger].
+    int min_extrude_floor_c_ = 0; ///< See min_extrude_floor_c()
     bool toolchanger_reports_mount_ = false;
 
     // klipper-toolchanger's number for each tool, by index (-1: unnumbered).

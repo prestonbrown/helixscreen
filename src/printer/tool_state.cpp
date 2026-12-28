@@ -134,6 +134,7 @@ void ToolState::deinit_subjects() {
 
     tools_.clear();
     head_tools_.clear();
+    min_extrude_floor_c_ = 0;
     heads_share_heater_ = false;
     tools_are_lanes_ = false;
     heads_cache_.reset();
@@ -183,6 +184,7 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
     toolchanger_reports_mount_ = false;
     tool_numbers_.clear();
     head_tools_.clear();
+    min_extrude_floor_c_ = 0;
 
     // init_tools enumerates tools from extruders/toolchanger — semantically
     // incompatible with an AMS-backend topology override. Drop any prior
@@ -247,6 +249,7 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
 
         const std::vector<std::string>& extruder_names = discovered_extruders_;
         const helix::tool_heaters::Layout own_heaters = helix::tool_heaters::resolve(hardware);
+        min_extrude_floor_c_ = own_heaters.min_extrude_c;
 
         for (int i = 0; i < static_cast<int>(tool_names.size()); ++i) {
             ToolInfo tool;

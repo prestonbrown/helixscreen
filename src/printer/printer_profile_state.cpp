@@ -171,6 +171,8 @@ bool PrinterProfileState::set_printer_type(const std::string& type, bool has_pro
     z_offset_tune_hint_value_ = new_hint;
     db_z_offset_persists_ = db_persists;
     db_tool_change_resets_z_offset_ = db_tool_change_resets;
+    db_firmware_drops_z_offset_ =
+        db_strategy == "firmware_managed" && !PrinterDetector::z_offset_persists(type);
     db_enclosed_ = PrinterDetector::is_enclosed(type);
     db_hides_dot_dirs_ = PrinterDetector::klipper_hides_dot_dirs(type);
     db_firmware_owns_error_heaters_ = PrinterDetector::firmware_owns_error_heaters(type);

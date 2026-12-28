@@ -23,7 +23,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "M1D mock is detected, and T<n> moves the acti
                  "[mock_m1d]") {
     helix::test::PersonaEnv env("m1d");
     MoonrakerClientMock client(helix::mock::PrinterType::SOVOL_M1D, 100.0);
-    CHECK(PrinterDetector::auto_detect(client.hardware()).type_name == "Sovol M1D");
+    CHECK(PrinterDetector::auto_detect(client.hardware()).type_name == "Sovol M1D Essential");
+    helix::test::PersonaEnv advanced_env("m1d_advanced");
+    MoonrakerClientMock advanced(helix::mock::PrinterType::SOVOL_M1D_ADVANCED, 100.0);
+    CHECK(PrinterDetector::auto_detect(advanced.hardware()).type_name == "Sovol M1D Advanced");
 
     helix::PrinterState& printer = get_printer_state();
     printer.init_subjects(false);

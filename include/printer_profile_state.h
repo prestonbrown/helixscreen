@@ -138,6 +138,7 @@ class PrinterProfileState {
         z_offset_save_enabled_ = true;
         db_z_offset_persists_ = true;
         db_tool_change_resets_z_offset_ = false;
+        db_firmware_drops_z_offset_ = false;
         z_position_endstop_numeric_ = false;
         kinematics_.clear();
         db_enclosed_ = false;
@@ -224,15 +225,16 @@ class PrinterProfileState {
      *
      * Only the firmware_managed strategy ends in an absolute SET_GCODE_OFFSET,
      * which would land on the mounted head where each pickup re-applies the
-     * head's own offset. probe_calibrate and endstop store their result in the
-     * probe's z_offset or the endstop position, which a pickup leaves alone (a
+     * head's own offset, and be gone at the next print where the database says
+     * the firmware drops it (`z_offset_persists: false`). probe_calibrate and endstop store their
+     * result in the probe's z_offset or the endstop position, which a pickup leaves alone (a
      * WonderMaker ZR, whose per-tool offsets are measured against T0's probe;
      * the panel's mounted-tool question covers which head the probe belongs to,
      * tool_offsets::probe_reference_tool()).
      * Published as `z_offset_cal_refused`.
      */
     bool z_offset_cal_refused() const {
-        return z_offset_reapplied_per_head() &&
+        return (z_offset_reapplied_per_head() || db_firmware_drops_z_offset_) &&
                z_offset_calibration_strategy_ == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
     }
 
@@ -349,6 +351,8 @@ class PrinterProfileState {
     bool z_offset_save_enabled_ = true;
     bool db_z_offset_persists_ = true;
     bool db_tool_change_resets_z_offset_ = false;
+    /// The database names the firmware as managing the offset and dropping it.
+    bool db_firmware_drops_z_offset_ = false;
     bool db_enclosed_ = false;
     bool db_hides_dot_dirs_ = false;
     bool db_firmware_owns_error_heaters_ = false;

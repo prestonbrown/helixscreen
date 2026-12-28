@@ -108,10 +108,10 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `belt_tension` | Belt tension | Recommended | the same |
 | `cutter` | Cutter position | Recommended | the same |
 | `probe_scan_calibration` | Probe scan calibration | Recommended | the same |
-| `z_offset` | Z offset | Recommended | a probe, the printer does not re-apply a Z offset per head, and the tool offset calibration does not already set the reference tool's Z |
+| `z_offset` | Z offset | Recommended | a probe, the offset would hold (`z_offset_cal_refused()`: not re-applied per head, not dropped by the firmware at the next print), and the tool offset calibration does not already set the reference tool's Z |
 | `heaters` | Heaters | Recommended | always |
 | `bed_mesh` | Bed mesh | Recommended | `HasBedMesh` |
-| `input_shaper` | Input shaper | Recommended | `HasAccelerometer` |
+| `input_shaper` | Input shaper | Recommended | `HasAccelerometer`; where `firmware_measures_shapers()`, the firmware offers the routine, and the step is a `StepKind::Firmware` one |
 | `pressure_advance` | Pressure advance | Optional | `HasPaCal` (a printer that measures pressure advance itself) |
 | `belt_compare` | Belt balance | Optional | an accelerometer and `SupportsBeltCompare` |
 | `bed_screws` | Bed screws | Optional | `HasScrewsTilt` |
@@ -119,7 +119,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `vertical_artifact` | Vertical artifact compensation | OnRequest | `HasStepperResonanceCal` |
 | `pa_tuning` | Pressure advance tuning | OnRequest | always |
 | `first_layer_coach` | First-layer coach | OnRequest | always; the screen refuses to start without a reported Z offset or `[respond]` |
-| `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` |
+| `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` (never with a `[dual_carriage]`) |
 | `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 | `rotation_distance` | Rotation distance | OnRequest | the config gives the active extruder a `rotation_distance` |
 | `skew_ring` | Skew and shrinkage | Optional | a shipped ring fits the bed (`skew_ring_fits`) |
@@ -225,8 +225,9 @@ runs any of it.
   `RoutineRow` per routine it runs. A row's `available` predicate reads only what the printer
   exposes (config sections, `gcode_macro` objects); its `variants` builds the ways the routine runs
   on this printer ("X belt", "Y belt"), each a list of `RoutineAction`s: `Gcode`,
-  `PositionedGcode`, `Prompt` (art, text, button) and `PowerCycle` (what the owner does, and
-  what the screen says once the printer is back). A `PositionedGcode` follows the firmware's
+  `PositionedGcode`, `Prompt` (art, text, button), `PowerCycle` (what the owner does, and
+  what the screen says once the printer is back) and `SaveConfig` (`SaveConfigWatch`: done once
+  Klipper is back from the restart). A `PositionedGcode` follows the firmware's
   own console reply (`firmware_reply_begins()`, Klipper's `// ` set aside): its `waits_reply`
   sends the command once more at once, since the owner positioned the machine beforehand; it is
   done only on its `done_reply`. Any `!!` line during a command, an unrelated reply or none
@@ -241,6 +242,12 @@ runs any of it.
 | | `belt_tension` | `BELT_TENSION`, or `BELT_TENSION AXES=X` / `AXES=Y` |
 | | `cutter` | `CALIBRATE_CUT_POS`; its bar follows the firmware's `Cut calibration: probing X=<x>` lines between `[box] pre_cut_cal_pos_x` and `check_cut_pos_x_min` (fallbacks -5.0 and -9.5), 100% on `Cut calibration complete` |
 | | `probe_scan_calibration` | mixed probe mode (`[prtouch]` and `[cartographer]`): `G28`, `PRTOUCH_SCAN_CALIBRATE` |
+| Sovol M1D | `input_shaper` | `_INPUT_SHAPER`, then `SaveConfig` |
+
+**The input shaper as a routine.** A provider with `measures_shapers` set has heads on separate
+carriages, each with its own accelerometer and saved shapers. The Input shaper panel's X/Y test and
+`[input_shaper]` save would mix them up, so `open_input_shaper_panel()` opens the routine there, the
+guided run leaves the step out, and without the routine there is no step.
 
 **Progress inside one command.** A `RoutineAction` may carry a `ProgressSource` (its console-line
 prefix, its done prefix, and the config keys holding the two ends of the range it counts across).
