@@ -352,14 +352,17 @@ void uncover_for_touch_calibration() {
 
 } // namespace
 
-void Application::show_touch_calibration() {
-    helix::ui::get_touch_calibration_overlay().show(m_screen, [this](bool success) {
-        if (success && m_config && m_config->get<bool>("/input/force_calibration", false)) {
-            m_config->set<bool>("/input/force_calibration", false);
-            m_config->save();
-            spdlog::info("[Application] Cleared force_calibration config flag after success");
-        }
-    });
+void Application::show_touch_calibration(bool close_when_idle) {
+    helix::ui::get_touch_calibration_overlay().show(
+        m_screen,
+        [this](bool success) {
+            if (success && m_config && m_config->get<bool>("/input/force_calibration", false)) {
+                m_config->set<bool>("/input/force_calibration", false);
+                m_config->save();
+                spdlog::info("[Application] Cleared force_calibration config flag after success");
+            }
+        },
+        close_when_idle);
 }
 
 void Application::install_touch_hold_recalibrate() {
@@ -376,7 +379,7 @@ void Application::install_touch_hold_recalibrate() {
             }
             uncover_for_touch_calibration();
             if (target == HoldTarget::Overlay) {
-                show_touch_calibration();
+                show_touch_calibration(/*close_when_idle=*/true);
             } else if (target == HoldTarget::WizardStep) {
                 // Shown even with a calibration saved; commits as at a first start.
                 if (ui_wizard_request_step(helix::wizard::StepId::TouchCalibration)) {
@@ -386,7 +389,7 @@ void Application::install_touch_hold_recalibrate() {
                 helix::ui::run_next_tick([this]() {
                     if (touch_hold_target(m_screen != nullptr) == HoldTarget::Overlay) {
                         uncover_for_touch_calibration();
-                        show_touch_calibration();
+                        show_touch_calibration(/*close_when_idle=*/true);
                     }
                 });
             }

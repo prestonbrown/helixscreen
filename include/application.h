@@ -114,7 +114,8 @@ class Application {
     bool init_translations();
     void apply_startup_cli_actions();
     /// Open the touch calibration overlay; accepting it clears force_calibration.
-    void show_touch_calibration();
+    /// @p close_when_idle: see TouchCalibrationOverlay::show().
+    void show_touch_calibration(bool close_when_idle = false);
     /// A finger held still anywhere opens touch calibration (TouchHoldGesture).
     void install_touch_hold_recalibrate();
     bool run_wizard();

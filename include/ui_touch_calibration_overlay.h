@@ -30,6 +30,7 @@
 
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
+#include "core/timer_guard.h"
 #include "overlay_base.h"
 #include "subject_managed_panel.h"
 #include "touch_calibration.h"
@@ -149,9 +150,12 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
      *
      * @param parent_screen Screen to build on
      * @param callback Invoked once on completion/cancel/skip
+     * @param close_when_idle For a session nobody may have asked for: close it,
+     *        keeping the old calibration, once kIdleCloseMs pass with no point
+     *        captured
      */
     using OverlayBase::show;
-    bool show(lv_obj_t* parent_screen, CompletionCallback callback);
+    bool show(lv_obj_t* parent_screen, CompletionCallback callback, bool close_when_idle = false);
 
     /**
      * @brief Hide overlay and return to previous screen
@@ -367,6 +371,12 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     /// a retry: a user who cannot reach Accept will never reach it on the next
     /// pass either. Abort instead so the screen is escapable.
     static constexpr int kMaxUnattendedVerifyRounds = 2;
+
+    static constexpr uint32_t kIdleCloseMs = 60000;
+
+    bool close_when_idle_ = false;
+    /// Armed while active; restarted each time the session moves to its next step.
+    helix::ui::LvglTimerGuard idle_timer_;
 
     /// Consecutive LV_EVENT_LONG_PRESSED_REPEAT ticks seen on the current press.
     int hold_repeat_count_ = 0;

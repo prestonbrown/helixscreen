@@ -67,7 +67,7 @@ You may need to recalibrate if:
 
 Sometimes you need to force calibration even when HelixScreen doesn't think it's needed, or when your screen is too broken to navigate the UI.
 
-**If taps land so far off that you cannot reach Settings, hold one finger still anywhere on the screen for 10 seconds** and calibration opens; if nothing happens, try another spot (sliders, dials, keyboards and jog buttons keep the press for themselves, and the lock screen ignores it).
+**If taps land so far off that you cannot reach Settings, hold one finger still anywhere on the screen for 10 seconds** and calibration opens (it closes again, keeping the old calibration, if 60 seconds pass without a point); if nothing happens, try another spot (sliders, dials, keyboards and jog buttons keep the press for themselves, and the lock screen ignores it).
 
 Otherwise, here are five other ways, from easiest to most drastic.
 
