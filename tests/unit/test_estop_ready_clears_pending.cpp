@@ -86,7 +86,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Klippy is back in its persistent fault; the STARTUP between was never
     // published. Klipper reports ERROR only from a failed startup, so the
     // restart is over and the dialog shows without waiting out the window.
-    state().set_klippy_state_sync(helix::KlippyState::ERROR);
+    state().apply_klippy_status(json{{"state", "error"}, {"state_message", "Config error"}});
     process_lvgl(20);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(Access::recovery_reason(estop) == RecoveryReason::ERROR);
@@ -227,7 +227,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // Inside a window, Klippy lands in ERROR and a shutdown event arrives after it.
     estop.suppress_recovery_dialog(1000);
-    state().set_klippy_state_sync(helix::KlippyState::ERROR);
+    state().apply_klippy_status(json{{"state", "error"}, {"state_message", "Config error"}});
     estop.show_recovery_for(RecoveryReason::SHUTDOWN);
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(Access::pending_recovery_reason(estop) == RecoveryReason::SHUTDOWN);

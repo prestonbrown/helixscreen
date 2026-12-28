@@ -681,8 +681,12 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      * start, so without this a printer faulted at connect reads as the SHUTDOWN
      * placeholder with no reason. The first request goes out immediately rather
      * than on the next health tick. Any thread.
+     *
+     * @param server_reports_error server.info already answered "error":
+     *        PrinterState takes ERROR at once, with no reason until printer.info
+     *        answers, and a poll that runs overdue raises no klippy_never_ready.
      */
-    void poll_klippy_state_until_settled();
+    void poll_klippy_state_until_settled(bool server_reports_error = false);
 
     /**
      * @brief Dispatch printer status to all registered notify callbacks
@@ -948,6 +952,9 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         std::atomic<bool> in_flight{false};
         /// Started by a discovery that deferred, rather than by Klippy going away.
         std::atomic<bool> for_discovery{false};
+        /// Moonraker named Klippy's state, so an unanswered poll is not a
+        /// Klipper that never came up.
+        std::atomic<bool> server_reports_error{false};
         /// That discovery can run now: the next health tick past rerun_not_before
         /// reruns it.
         std::atomic<bool> rediscover{false};

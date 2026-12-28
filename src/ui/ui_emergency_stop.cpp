@@ -197,6 +197,7 @@ void EmergencyStopOverlay::deinit_subjects() {
     // deinit_all() is about to free. Same reasoning as WiFiManager's
     // cancel_connect_timeout() and InputShaperPanel's cancel_analysis_display().
     cancel_recovery_recheck_timer();
+    cancel_klippy_reason_wait();
 
     // The latch and its retry budget describe the session being torn down.
     // suppress_recovery_until_ deliberately survives: a host change arms the
@@ -286,6 +287,13 @@ void EmergencyStopOverlay::create() {
     klippy_message_observer_ = observe<int>(
         printer_state_->network_state().get_klippy_state_message_seq_subject(), this,
         [](EmergencyStopOverlay* self, int /*seq*/) {
+            auto& network = self->printer_state_->network_state();
+            if (self->klippy_reason_owed_ && !network.get_klippy_fault_message().empty() &&
+                lv_subject_get_int(network.get_klippy_state_subject()) ==
+                    static_cast<int>(KlippyState::ERROR)) {
+                self->show_recovery_for(RecoveryReason::ERROR);
+                return;
+            }
             if (self->recovery_dialog_ && !helix::ui::fault_carrier_showing() &&
                 (self->recovery_reason_ == RecoveryReason::SHUTDOWN ||
                  self->recovery_reason_ == RecoveryReason::ERROR)) {
@@ -649,7 +657,7 @@ void EmergencyStopOverlay::show_recovery_for(RecoveryReason reason) {
                             [reason]() { (void)instance().show_recovery_for_main(reason); });
 }
 
-bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason) {
+bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason, bool may_wait_for_reason) {
     // The three guards below decline rather than judge: each names a state the
     // user is expected to leave, not a verdict that this shutdown is unreal.
     // They return false so a caller holding the only copy of the reason - the
@@ -675,6 +683,22 @@ bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason) {
         spdlog::debug("[KlipperRecovery] Ignoring {} - AbortManager handling recovery",
                       recovery_reason_str(reason));
         return false;
+    }
+
+    // An ERROR can be known before its reason (server.info names the state, only
+    // printer.info says why), so hold the dialog briefly rather than flash one
+    // with generic text. The reason arriving ends the hold.
+    if (reason == RecoveryReason::ERROR && !recovery_dialog_ && printer_state_ &&
+        printer_state_->network_state().get_klippy_fault_message().empty()) {
+        klippy_reason_owed_ = true;
+        if (may_wait_for_reason) {
+            if (!klippy_reason_wait_timer_) {
+                klippy_reason_wait_timer_ = lv_timer_create(
+                    &EmergencyStopOverlay::klippy_reason_wait_cb, kKlippyReasonWaitMs, nullptr);
+                lv_timer_set_repeat_count(klippy_reason_wait_timer_, 1);
+            }
+            return true;
+        }
     }
 
     // Moonraker stops Klipper along with a bound power device, so Klipper being
@@ -712,6 +736,14 @@ bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason) {
             helix::ui::queue_update("KlipperRecovery::update_dialog", []() {
                 EmergencyStopOverlay::instance().update_recovery_dialog_content();
             });
+        } else if (reason == RecoveryReason::ERROR && klippy_reason_owed_ &&
+                   recovery_reason_ == RecoveryReason::DISCONNECTED) {
+            // The connection dropped while the error waited for its reason.
+            klippy_reason_owed_ = false;
+            recovery_reason_ = RecoveryReason::ERROR;
+            helix::ui::queue_update("KlipperRecovery::update_dialog", []() {
+                EmergencyStopOverlay::instance().update_recovery_dialog_content();
+            });
         } else {
             spdlog::debug("[KlipperRecovery] Recovery dialog already visible, ignoring {}",
                           recovery_reason_str(reason));
@@ -721,6 +753,10 @@ bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason) {
         return true;
     }
 
+    // A lost connection says nothing about the error still waiting for its reason.
+    const bool reason_still_owed = klippy_reason_owed_ && reason == RecoveryReason::DISCONNECTED;
+    cancel_klippy_reason_wait();
+    klippy_reason_owed_ = reason_still_owed;
     recovery_reason_ = reason;
     // Whatever the latch was holding is now being shown.
     pending_recovery_reason_.store(static_cast<int>(RecoveryReason::NONE),
@@ -761,6 +797,31 @@ void EmergencyStopOverlay::surface_reported_klippy_fault() {
 
 EmergencyStopOverlay::~EmergencyStopOverlay() {
     cancel_recovery_recheck_timer();
+    cancel_klippy_reason_wait();
+}
+
+void EmergencyStopOverlay::cancel_klippy_reason_wait() {
+    klippy_reason_owed_ = false;
+    if (!klippy_reason_wait_timer_) {
+        return;
+    }
+    helix::ui::lv_timer_cancel_safe(klippy_reason_wait_timer_);
+    klippy_reason_wait_timer_ = nullptr;
+}
+
+void EmergencyStopOverlay::klippy_reason_wait_cb(lv_timer_t* /*timer*/) {
+    auto& inst = instance();
+    inst.klippy_reason_wait_timer_ = nullptr;
+    if (!inst.printer_state_ ||
+        lv_subject_get_int(inst.printer_state_->network_state().get_klippy_state_subject()) !=
+            static_cast<int>(KlippyState::ERROR)) {
+        return;
+    }
+    if (inst.is_expected_restart()) {
+        inst.show_recovery_for(RecoveryReason::ERROR);
+        return;
+    }
+    (void)inst.show_recovery_for_main(RecoveryReason::ERROR, /*may_wait_for_reason=*/false);
 }
 
 RecoveryReason EmergencyStopOverlay::reason_for_current_state(RecoveryReason latched) const {

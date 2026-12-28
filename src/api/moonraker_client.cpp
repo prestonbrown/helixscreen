@@ -170,15 +170,45 @@ void MoonrakerClient::start_klippy_state_poll() {
     klippy_state_poll_->generation.fetch_add(1);
     klippy_state_poll_->in_flight.store(false);
     klippy_state_poll_->for_discovery.store(false);
+    klippy_state_poll_->server_reports_error.store(false);
     klippy_state_poll_->rediscover.store(false);
     klippy_state_poll_->overdue.store(false);
     klippy_state_poll_->started_at.store(steady_ticks_now());
     spdlog::debug("[Moonraker Client] Polling printer.info until Klippy's state settles");
 }
 
-void MoonrakerClient::poll_klippy_state_until_settled() {
+namespace {
+/// Hand a Klippy state learned outside the subscription to PrinterState, on the
+/// main thread. Any thread.
+void queue_klippy_status(json webhooks) {
+    const uint64_t epoch = get_printer_state().network_state().klippy_epoch();
+    helix::ui::queue_update("MoonrakerClient::klippy_status", [webhooks = std::move(webhooks),
+                                                               epoch]() {
+        // A state from before the socket last closed describes a
+        // session that is gone.
+        if (get_printer_state().network_state().klippy_epoch() != epoch) {
+            return;
+        }
+        json status = webhooks;
+        if (!status.contains("state_message") &&
+            lv_subject_get_int(get_printer_state().network_state().get_klippy_state_subject()) !=
+                static_cast<int>(KlippyState::ERROR)) {
+            // The message still held describes an earlier fault, not this one.
+            status["state_message"] = "";
+        }
+        get_printer_state().apply_klippy_status(status, 0.0, false, epoch);
+    });
+}
+} // namespace
+
+void MoonrakerClient::poll_klippy_state_until_settled(bool server_reports_error) {
     start_klippy_state_poll();
     klippy_state_poll_->for_discovery.store(true);
+    if (server_reports_error) {
+        klippy_state_poll_->server_reports_error.store(true);
+        // No state_message: only printer.info knows the reason.
+        queue_klippy_status(json{{"state", "error"}});
+    }
     poll_klippy_state();
 }
 
@@ -232,7 +262,9 @@ void MoonrakerClient::poll_klippy_state() {
             if (!keep_asking) {
                 stop_klippy_state_poll("unsettled");
             }
-            emit_event(moonraker_event::klippy_never_ready());
+            if (!poll->server_reports_error.load()) {
+                emit_event(moonraker_event::klippy_never_ready());
+            }
         }
         if (!keep_asking || steady_ms_since(poll->asked_at.load()) < kKlippyStateSlowPollMs) {
             return;
@@ -271,16 +303,7 @@ void MoonrakerClient::poll_klippy_state() {
                 (*parsed == KlippyState::READY || *parsed == KlippyState::SHUTDOWN));
 
             spdlog::info("[Moonraker Client] Klippy state settled: '{}' ({})", state, message);
-            json webhooks = {{"state", state}, {"state_message", message}};
-            const uint64_t epoch = get_printer_state().network_state().klippy_epoch();
-            helix::ui::queue_update("MoonrakerClient::klippy_state_poll", [webhooks, epoch]() {
-                // A frame from before the socket last closed describes a session
-                // that is gone.
-                if (get_printer_state().network_state().klippy_epoch() != epoch) {
-                    return;
-                }
-                get_printer_state().apply_klippy_status(webhooks, 0.0, false, epoch);
-            });
+            queue_klippy_status(json{{"state", state}, {"state_message", message}});
         },
         [poll](const MoonrakerError& err) {
             poll->in_flight.store(false);

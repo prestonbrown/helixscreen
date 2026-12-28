@@ -16,6 +16,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/fake_connection_test.h"
+#include "../test_helpers/moonraker_client_test_access.h"
 #include "app_globals.h"
 #include "klippy_state.h"
 #include "moonraker_client_mock.h"
@@ -42,6 +43,23 @@ class GateClient : public MoonrakerClientMock {
     void discover_printer_real() {
         MoonrakerClient::discover_printer([] {}, [](const std::string&) {});
     }
+
+    RequestId
+    send_jsonrpc(const std::string& method, const json& params,
+                 helix::SharedCallback<void(const json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb,
+                 uint32_t timeout_ms = 0, bool silent = false,
+                 std::optional<rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (hold_printer_info && method == "printer.info") {
+            held = std::move(success_cb);
+            return 1;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
+    }
+
+    bool hold_printer_info = false;
+    helix::SharedCallback<void(const json&)> held;
 };
 
 KlippyState klippy_state(PrinterState& ps) {
@@ -139,6 +157,41 @@ TEST_CASE("Klipper config errors are told apart from other faults",
     CHECK_FALSE(is_klippy_config_error("MCU 'mcu' shutdown: Timer too close"));
     CHECK_FALSE(is_klippy_config_error("Shutdown due to M112 command"));
     CHECK_FALSE(is_klippy_config_error("mcu 'mcu': Unable to connect"));
+}
+
+TEST_CASE_METHOD(StartupFaultFixture,
+                 "a Klippy in error at connect shows as that while printer.info hangs",
+                 "[klippy_startup_fault][recovery][discovery][slow]") {
+    // An older fault's reason must not pass for this one's.
+    state().apply_klippy_status(json{{"state_message", "MCU 'mcu' shutdown: Timer too close"}});
+    state().network_state().reset_klippy_state_freshness();
+    GateClient client;
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::ERROR);
+    client.hold_printer_info = true;
+    int disconnects = 0;
+    client.register_event_handler([&](const MoonrakerEvent& evt) {
+        disconnects += evt.type == MoonrakerEventType::KLIPPY_DISCONNECTED;
+    });
+
+    client.discover_printer_real();
+    process_lvgl(100);
+    CHECK(klippy_state(state()) == KlippyState::ERROR);
+    CHECK(recovery_card() == nullptr); // waiting a moment for the reason
+
+    process_lvgl(2500);
+    REQUIRE(recovery_card() != nullptr);
+    CHECK(recovery_label("recovery_title") == lv_tr("Printer Error"));
+    CHECK(recovery_label("recovery_message").find("Timer too close") == std::string::npos);
+
+    MoonrakerClientTestAccess::age_klippy_state_poll(client, std::chrono::seconds(121));
+    MoonrakerClientTestAccess::health_tick(client);
+    process_lvgl(100);
+    CHECK(disconnects == 0);
+
+    REQUIRE(client.held);
+    client.held(json{{"result", {{"state", "error"}, {"state_message", kConfigError}}}});
+    process_lvgl(100);
+    CHECK(recovery_label("recovery_message").find("preload_length") != std::string::npos);
 }
 
 TEST_CASE_METHOD(StartupFaultFixture, "Nothing shows before Klippy reports a state",
