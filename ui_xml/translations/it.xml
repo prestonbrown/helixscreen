@@ -4028,6 +4028,7 @@
   <translation tag="PA" it="PA"/>
   <translation tag="PA Calibration" it="Calibrazione PA"/>
   <translation tag="PAUSED" it="IN PAUSA"/>
+  <translation tag="PAUSED PRINT MENU" it="MENU STAMPA IN PAUSA"/>
   <translation tag="PC" it="PC"/>
   <translation tag="PETG" it="PETG"/>
   <translation tag="PID" it="PID"/>
@@ -4113,6 +4114,8 @@
   <translation tag="Pause, resume, or stop the print" it="Pausa, riprendi o ferma la stampa"/>
   <translation tag="Paused" it="In pausa"/>
   <translation tag="Paused (attention needed)" it="In pausa (attenzione richiesta)"/>
+  <translation tag="Paused Menu Macro 1" it="Macro menu pausa 1"/>
+  <translation tag="Paused Menu Macro 2" it="Macro menu pausa 2"/>
   <translation tag="Paused by a command" it="In pausa da un comando"/>
   <translation tag="Paused by {}: {}" it="In pausa da {}: {}"/>
   <translation tag="Pauses" it="Pause"/>
@@ -5287,6 +5290,7 @@
   <translation tag="Show up/down buttons on long lists" it="Mostra i pulsanti su/giù negli elenchi lunghi"/>
   <translation tag="Show whatever curves you last had visible on the full graph." it="Mostra le curve che erano visibili l&apos;ultima volta sul grafico completo."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." it="Vengono mostrati i 50 file più recenti. Vedi gli altri nell&apos;interfaccia web della stampante."/>
+  <translation tag="Shown under More while a print is paused" it="Mostrata in Altro mentre una stampa è in pausa"/>
   <translation tag="Shown with the other sensors" it="Mostrato con gli altri sensori"/>
   <translation tag="Shows how far to turn each screw" it="Indica di quanto girare ogni vite"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" it="Mostra il nuovo K accanto al vecchio. Scegli tu se salvarlo"/>

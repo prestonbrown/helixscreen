@@ -4028,6 +4028,7 @@
   <translation tag="PA" tr="PA"/>
   <translation tag="PA Calibration" tr="PA Kalibrasyonu"/>
   <translation tag="PAUSED" tr="DURAKLATILDI"/>
+  <translation tag="PAUSED PRINT MENU" tr="DURAKLATILMIŞ BASKI MENÜSÜ"/>
   <translation tag="PC" tr="PC"/>
   <translation tag="PETG" tr="PETG"/>
   <translation tag="PID" tr="PID"/>
@@ -4113,6 +4114,8 @@
   <translation tag="Pause, resume, or stop the print" tr="Baskıyı duraklatın, sürdürün veya durdurun"/>
   <translation tag="Paused" tr="Duraklatıldı"/>
   <translation tag="Paused (attention needed)" tr="Duraklatıldı (müdahale gerekiyor)"/>
+  <translation tag="Paused Menu Macro 1" tr="Duraklatma menüsü makrosu 1"/>
+  <translation tag="Paused Menu Macro 2" tr="Duraklatma menüsü makrosu 2"/>
   <translation tag="Paused by a command" tr="Komutla duraklatıldı"/>
   <translation tag="Paused by {}: {}" tr="{} tarafından duraklatıldı: {}"/>
   <translation tag="Pauses" tr="Duraklatmalar"/>
@@ -5287,6 +5290,7 @@
   <translation tag="Show up/down buttons on long lists" tr="Uzun listelerde yukarı/aşağı düğmelerini göster"/>
   <translation tag="Show whatever curves you last had visible on the full graph." tr="Tam grafikte son görünür bıraktığınız eğrileri gösterir."/>
   <translation tag="Showing the 50 newest files. See more in the printer&apos;s web UI." tr="En yeni 50 dosya gösteriliyor. Diğerlerini yazıcının web arayüzünde görebilirsiniz."/>
+  <translation tag="Shown under More while a print is paused" tr="Baskı duraklatılmışken Daha Fazla altında gösterilir"/>
   <translation tag="Shown with the other sensors" tr="Diğer sensörlerle birlikte gösterilir"/>
   <translation tag="Shows how far to turn each screw" tr="Her vidanın ne kadar çevrileceğini gösterir"/>
   <translation tag="Shows the new K next to the old one. You choose to save it" tr="Yeni K değerini eskisinin yanında gösterir. Kaydetmeye siz karar verirsiniz."/>

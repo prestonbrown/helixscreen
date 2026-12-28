@@ -4190,6 +4190,7 @@ translations:
   PA: PA
   PA Calibration: 'Калибровка PA'
   PAUSED: ПАУЗА
+  PAUSED PRINT MENU: 'МЕНЮ ПРИ ПАУЗЕ'
   PC: "PC"
   PETG: PETG
   PID: PID
@@ -4273,6 +4274,8 @@ translations:
   Pause, resume, or stop the print: Пауза, продолжение или остановка
   Paused: Приостановлено
   Paused (attention needed): Приостановлено (требует внимания)
+  Paused Menu Macro 1: 'Макрос меню паузы 1'
+  Paused Menu Macro 2: 'Макрос меню паузы 2'
   Paused by a command: Приостановлено командой
   'Paused by {}: {}': 'Приостановлено ({}): {}'
   Pauses: 'Паузы'
@@ -5455,6 +5458,7 @@ translations:
   Show up/down buttons on long lists: Показывать кнопки вверх/вниз в длинных списках
   Show whatever curves you last had visible on the full graph.: Показывать те кривые, что были видны на полном графике в последний раз.
   Showing the 50 newest files. See more in the printer's web UI.: 'Показаны 50 последних файлов. Остальные - в веб-интерфейсе принтера.'
+  Shown under More while a print is paused: 'Показывается в меню «Ещё», пока печать на паузе'
   Shown with the other sensors: 'Показывается вместе с другими датчиками'
   Shows how far to turn each screw: 'Показывает, на сколько повернуть каждый винт'
   Shows the new K next to the old one. You choose to save it: Показывает новый K рядом со старым. Сохранять или нет, решаете вы

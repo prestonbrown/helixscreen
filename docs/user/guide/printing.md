@@ -277,7 +277,7 @@ Print Status shows a shortened job name: a slicer's trailing settings, such as `
 
 | Button | Action |
 |--------|--------|
-| **More** | Opens a small menu with **Camera**, **Timelapse** and **Light**. Each appears only when it applies (a webcam on a remote screen, timelapse support, a controllable light), and More is hidden when none do. The light can also be toggled from its chip on the printer picture. |
+| **More** | Opens a small menu with **Camera**, **Timelapse** and **Light**. Each appears only when it applies (a webcam on a remote screen, timelapse support, a controllable light), and More is hidden when none do. While a print is paused it holds more: see **More while paused** below. The light can also be toggled from its chip on the printer picture. |
 | **Pause** | Parks nozzle safely, pauses print |
 | **Resume** | Continues from paused state |
 | **Cancel** | Stops print (confirmation required). By default, waits for the printer's cancel routine to finish. If **Cancel Escalation** is enabled in **Settings > Safety & Alerts**, an emergency stop triggers automatically after the configured timeout. |
@@ -286,6 +286,13 @@ Print Status shows a shortened job name: a slicer's trailing settings, such as `
 **Files button.** While a print runs, a folder icon in the print screen's header opens the file list, so you can line up the next job without leaving the print view. A second print can never start while one runs; when your printer has a job queue, the button becomes **Add to Queue** instead (see [Queueing a Print](#queueing-a-print)).
 
 **Camera button.** If HelixScreen runs on a separate screen or device from the printer (see [Camera](camera.md)) and the printer has a webcam, **More** holds a **Camera** item that opens the full-screen webcam view. On the printer's own screen it stays hidden - you can already see the print.
+
+**More while paused.** While a print is paused, **More** also holds:
+
+- **Load Filament**, **Unload Filament** and **Purge**, to change filament by hand without leaving the print screen. Each appears when your printer has a macro or a built-in routine for it (see [Standard Macros](settings/printing.md#standard-macros)). They heat and ask for values as the Filament panel does, and are grayed out when it would gray them out. None appear on a printer with a filament system (AMS, tool changer), which loads its own way.
+- Up to two macros of your own, chosen under [Paused Print Menu](settings/printing.md#paused-print-menu).
+
+You stay on the print screen, with **Resume** in reach. The rows are gone once the print resumes.
 
 **Why a print paused or stopped.** When a print pauses, the preview card shows **Print Paused** with the reason under it, when the printer gave one: Klipper's own message for the pause, or the last error the printer reported just before it (for example a filament system that failed to load). A filament runout reads **Filament Runout**, with the slot when HelixScreen knows it. The reason clears when you resume. A canceled or failed print shows its reason the same way under **Print Canceled** or **Print Failed**, in the completion dialog or the "Print canceled" message, so a print canceled after a failed command (a gantry level that never converged, say) says which command failed. Canceling a paused print keeps the pause's reason.
 

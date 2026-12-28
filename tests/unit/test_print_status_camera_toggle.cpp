@@ -21,7 +21,9 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "paused_more_rows.h"
 #include "printer_capabilities_state.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -266,4 +268,32 @@ TEST_CASE_METHOD(CameraToggleFixture, "Print status G-code viewer stays paused w
     drain();
     PrintStatusPanelTestAccess::show_gcode_viewer(panel(), true);
     CHECK_FALSE(helix::ui::gcode_viewer_is_paused(viewer));
+}
+
+TEST_CASE("Paused More rows show only what a paused print can run", "[print_status][paused_more]") {
+    using S = MacroButtonState;
+    const std::array<S, 3> slots{S::Ready, S::Unavailable, S::Ready};
+    const std::array<std::string, 2> picked{"WIPE", "ABSENT"};
+    const auto rows = decide_paused_more_rows(true, false, slots, picked, {"WIPE"});
+    CHECK(rows.filament == std::array<bool, 3>{true, false, true});
+    CHECK(rows.macros == std::array<std::string, 2>{"WIPE", ""});
+    CHECK(decide_paused_more_rows(true, true, slots, picked, {"WIPE"}).count() == 1);
+    CHECK(decide_paused_more_rows(false, false, slots, picked, {"WIPE"}).count() == 0);
+}
+
+TEST_CASE_METHOD(CameraToggleFixture, "Paused More closes and empties when the pause ends",
+                 "[print_status][paused_more]") {
+    PrinterDiscovery hw;
+    hw.parse_objects(nlohmann::json::array({"gcode_macro LOAD_FILAMENT"}));
+    StandardMacros::instance().init(hw);
+    open();
+    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
+    drain();
+    more_menu_camera_row();
+    CHECK(subject("print_more_load_shown") == 1);
+    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+    drain();
+    CHECK_FALSE(helix::ui::ContextMenu::active_as<helix::ui::PrintStatusMoreMenu>());
+    CHECK(helix::ui::PrintStatusMoreMenu::current_paused_rows().count() == 0);
+    StandardMacros::instance().reset();
 }

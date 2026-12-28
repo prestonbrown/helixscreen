@@ -4166,6 +4166,7 @@ translations:
   PA: PA
   PA Calibration: PA Calibration
   PAUSED: PAUSED
+  PAUSED PRINT MENU: PAUSED PRINT MENU
   PC: PC
   PETG: PETG
   PID: PID
@@ -4249,6 +4250,8 @@ translations:
   Pause, resume, or stop the print: Pause, resume, or stop the print
   Paused: Paused
   Paused (attention needed): Paused (attention needed)
+  Paused Menu Macro 1: Paused Menu Macro 1
+  Paused Menu Macro 2: Paused Menu Macro 2
   Paused by a command: Paused by a command
   'Paused by {}: {}': 'Paused by {}: {}'
   Pauses: Pauses
@@ -5433,6 +5436,7 @@ translations:
   Show up/down buttons on long lists: Show up/down buttons on long lists
   Show whatever curves you last had visible on the full graph.: Show whatever curves you last had visible on the full graph.
   Showing the 50 newest files. See more in the printer's web UI.: Showing the 50 newest files. See more in the printer's web UI.
+  Shown under More while a print is paused: Shown under More while a print is paused
   Shown with the other sensors: Shown with the other sensors
   Shows how far to turn each screw: Shows how far to turn each screw
   Shows the new K next to the old one. You choose to save it: Shows the new K next to the old one. You choose to save it

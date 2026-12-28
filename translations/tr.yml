@@ -4130,6 +4130,7 @@ translations:
   "PA": "PA"
   "PA Calibration": "PA Kalibrasyonu"
   "PAUSED": "DURAKLATILDI"
+  PAUSED PRINT MENU: 'DURAKLATILMIŞ BASKI MENÜSÜ'
   "PC": "PC"
   "PETG": "PETG"
   "PID": "PID"
@@ -4213,6 +4214,8 @@ translations:
   "Pause, resume, or stop the print": "Baskıyı duraklatın, sürdürün veya durdurun"
   "Paused": "Duraklatıldı"
   "Paused (attention needed)": "Duraklatıldı (müdahale gerekiyor)"
+  Paused Menu Macro 1: 'Duraklatma menüsü makrosu 1'
+  Paused Menu Macro 2: 'Duraklatma menüsü makrosu 2'
   "Paused by a command": "Komutla duraklatıldı"
   "Paused by {}: {}": "{} tarafından duraklatıldı: {}"
   Pauses: 'Duraklatmalar'
@@ -5388,6 +5391,7 @@ translations:
   "Show up/down buttons on long lists": "Uzun listelerde yukarı/aşağı düğmelerini göster"
   "Show whatever curves you last had visible on the full graph.": "Tam grafikte son görünür bıraktığınız eğrileri gösterir."
   "Showing the 50 newest files. See more in the printer's web UI.": "En yeni 50 dosya gösteriliyor. Diğerlerini yazıcının web arayüzünde görebilirsiniz."
+  Shown under More while a print is paused: 'Baskı duraklatılmışken Daha Fazla altında gösterilir'
   "Shown with the other sensors": "Diğer sensörlerle birlikte gösterilir"
   "Shows how far to turn each screw": "Her vidanın ne kadar çevrileceğini gösterir"
   "Shows the new K next to the old one. You choose to save it": "Yeni K değerini eskisinin yanında gösterir. Kaydetmeye siz karar verirsiniz."

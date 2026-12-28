@@ -249,6 +249,10 @@ class PrintStatusPanel : public OverlayBase {
     lv_obj_t* delete_hook_root_ = nullptr;
 
   public:
+    /// Republish the More menu's paused rows: after a pause, a macro list, a
+    /// filament system or the picked macros change.
+    void refresh_paused_more();
+
     //
     // Legacy Compatibility
 
@@ -401,6 +405,12 @@ class PrintStatusPanel : public OverlayBase {
     // camera (a webcam, a remote screen, platform extras). Shared by the
     // preview card's camera button and the More menu's Camera row.
     helix::Subject camera_available_subject_{};
+    /// Rows the More menu adds while paused, and each one's visibility and name.
+    helix::Subject paused_row_count_subject_{};
+    std::array<helix::Subject, 3> paused_filament_subjects_{};
+    std::array<helix::Subject, 2> paused_macro_subjects_{};
+    std::array<helix::Subject, 2> paused_name_subjects_{};
+    std::array<std::array<char, 64>, 2> paused_name_bufs_{};
     // print_status_camera_showing: 1 while the preview card shows the camera
     // in place of the preview (available, chosen, exclude map closed).
     helix::Subject camera_showing_subject_{};
@@ -621,6 +631,7 @@ class PrintStatusPanel : public OverlayBase {
     void handle_temp_card_click();
     void recompute_end_overlay_visibility();
     void recompute_paused_overlay_visibility();
+    void run_paused_action(int action);
     void handle_tune_button();
     void handle_reprint_button(); ///< Reprint the cancelled file
     /// The file Reprint starts: the original, never a rewritten temp copy.
@@ -731,6 +742,9 @@ class PrintStatusPanel : public OverlayBase {
     ObserverGuard camera_count_observer_;
     ObserverGuard camera_remote_observer_;
     ObserverGuard camera_choice_observer_;
+    ObserverGuard paused_lifecycle_observer_;
+    ObserverGuard paused_macros_observer_;
+    ObserverGuard paused_ams_observer_;
     ObserverGuard camera_exclude_map_observer_;
     bool display_asleep_ = false;          ///< Last display sleep edge the camera view reported
     ObserverGuard print_outcome_observer_; ///< Drives show_{complete,cancelled,error}_overlay

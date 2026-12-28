@@ -4190,6 +4190,7 @@ translations:
   PA: PA
   PA Calibration: 'PA 校准'
   PAUSED: 已暂停
+  PAUSED PRINT MENU: '打印暂停菜单'
   PC: "PC"
   PETG: PETG
   PID: PID
@@ -4273,6 +4274,8 @@ translations:
   Pause, resume, or stop the print: 暂停、恢复或停止打印
   Paused: 已暂停
   Paused (attention needed): 已暂停（需要处理）
+  Paused Menu Macro 1: '暂停菜单宏 1'
+  Paused Menu Macro 2: '暂停菜单宏 2'
   Paused by a command: 由命令暂停
   'Paused by {}: {}': '由 {} 暂停：{}'
   Pauses: '暂停次数'
@@ -5455,6 +5458,7 @@ translations:
   Show up/down buttons on long lists: 在长列表中显示上/下按钮
   Show whatever curves you last had visible on the full graph.: 显示您上次在完整图表上可见的曲线。
   Showing the 50 newest files. See more in the printer's web UI.: '仅显示最新的 50 个文件。更多请在打印机网页界面查看。'
+  Shown under More while a print is paused: '打印暂停时显示在“更多”中'
   Shown with the other sensors: '与其他传感器一起显示'
   Shows how far to turn each screw: '显示每颗螺丝要拧多少'
   Shows the new K next to the old one. You choose to save it: 在旧值旁显示新的 K 值，由你决定是否保存

@@ -4276,6 +4276,7 @@ translations:
   PA: PA
   PA Calibration: PA-kalibratie
   PAUSED: GEPAUZEERD
+  PAUSED PRINT MENU: 'MENU BIJ GEPAUZEERDE PRINT'
   PC: PC
   PETG: PETG
   PID: PID
@@ -4359,6 +4360,8 @@ translations:
   Pause, resume, or stop the print: De print pauzeren, hervatten of stoppen
   Paused: Gepauzeerd
   Paused (attention needed): Gepauzeerd (actie nodig)
+  Paused Menu Macro 1: 'Macro pauzemenu 1'
+  Paused Menu Macro 2: 'Macro pauzemenu 2'
   Paused by a command: Gepauzeerd door een commando
   'Paused by {}: {}': 'Gepauzeerd door {}: {}'
   Pauses: 'Pauzes'
@@ -5552,6 +5555,7 @@ translations:
   Show up/down buttons on long lists: Omhoog/omlaag-knoppen tonen in lange lijsten
   Show whatever curves you last had visible on the full graph.: Toon de curves die je het laatst zichtbaar had in de volledige grafiek.
   Showing the 50 newest files. See more in the printer's web UI.: De 50 nieuwste bestanden worden getoond. Meer in de webinterface van de printer.
+  Shown under More while a print is paused: 'Verschijnt onder Meer terwijl een print gepauzeerd is'
   Shown with the other sensors: Getoond bij de andere sensoren
   Shows how far to turn each screw: Laat zien hoe ver je elke schroef moet draaien
   Shows the new K next to the old one. You choose to save it: Toont de nieuwe K naast de oude. Jij kiest of je hem opslaat

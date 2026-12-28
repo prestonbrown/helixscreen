@@ -40,11 +40,13 @@
 #include "core/subject.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
+#include "device_display_name.h"
 #include "display_format.h"
 #include "display_manager.h"
 #include "display_numbering.h"
 #include "display_settings_manager.h"
 #include "filament_mapper.h"
+#include "filament_op_execute.h"
 #include "filament_sensor_manager.h"
 #include "format_utils.h"
 #include "gcode_parser.h"
@@ -52,6 +54,7 @@
 #include "gcode_preview_setup.h"
 #include "gcode_render_mode_policy.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "home_macro_run.h"
 #include "i_moonraker_api.h"
 #include "job_queue_state.h"
 #include "layout_manager.h"
@@ -75,6 +78,7 @@
 #include "printer_state.h"
 #include "runtime_config.h"
 #include "settings_manager.h"
+#include "standard_macros.h"
 #include "system/crash_handler.h"
 #include "system/subject_registry.h"
 #include "system/usage_actions.h"
@@ -598,6 +602,18 @@ void PrintStatusPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(exclude_map_active_subject_, 0, "exclude_map_active", subjects_);
     UI_MANAGED_SUBJECT_INT(camera_available_subject_, 0, "print_status_camera_available",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(paused_row_count_subject_, 0, "print_more_paused_rows", subjects_);
+    UI_MANAGED_SUBJECT_INT(paused_filament_subjects_[0], 0, "print_more_load_shown", subjects_);
+    UI_MANAGED_SUBJECT_INT(paused_filament_subjects_[1], 0, "print_more_unload_shown", subjects_);
+    UI_MANAGED_SUBJECT_INT(paused_filament_subjects_[2], 0, "print_more_purge_shown", subjects_);
+    UI_MANAGED_SUBJECT_INT(paused_macro_subjects_[0], 0, "print_more_macro_1_shown", subjects_);
+    UI_MANAGED_SUBJECT_INT(paused_macro_subjects_[1], 0, "print_more_macro_2_shown", subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(paused_name_subjects_[0], paused_name_bufs_[0].data(),
+                                paused_name_bufs_[0].size(), "", "print_more_macro_1_name",
+                                subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(paused_name_subjects_[1], paused_name_bufs_[1].data(),
+                                paused_name_bufs_[1].size(), "", "print_more_macro_2_name",
+                                subjects_);
     UI_MANAGED_SUBJECT_INT(camera_showing_subject_, 0, "print_status_camera_showing", subjects_);
     UI_MANAGED_SUBJECT_INT(camera_has_frame_subject_, 0, "print_status_camera_has_frame",
                            subjects_);
@@ -825,6 +841,23 @@ void PrintStatusPanel::init_subjects() {
     // Re-evaluate the paused overlay whenever the shared controller's pending
     // action flips (optimistic Pausing/Resuming) — decoupled from our own
     // print_state_enum observer to avoid an ordering race between the two.
+    // The paused More rows follow the lifecycle, the printer's macros and its
+    // filament system; a Resume in flight reaches them through
+    // recompute_paused_overlay_visibility().
+    paused_lifecycle_observer_ = observe<int>(
+        printer_state_.print_state().get_print_lifecycle_subject(), this,
+        [](PrintStatusPanel* self, int) { self->refresh_paused_more(); },
+        printer_state_.print_state().get_static_subjects_lifetime());
+    paused_macros_observer_ = observe<int>(
+        StandardMacros::instance().get_macros_version_subject(), this,
+        [](PrintStatusPanel* self, int) { self->refresh_paused_more(); },
+        StandardMacros::instance().get_subjects_lifetime());
+    if (auto& ams = AmsState::instance(); ams.are_subjects_initialized()) {
+        paused_ams_observer_ = observe<int>(
+            ams.get_ams_type_subject(), this,
+            [](PrintStatusPanel* self, int) { self->refresh_paused_more(); },
+            ams.get_subjects_lifetime());
+    }
     pending_action_observer_ = observe<int>(
         helix::ui::PrintControlButtons::instance().pending_action_subject(), this,
         [](PrintStatusPanel* self, int) { self->recompute_paused_overlay_visibility(); },
@@ -1275,6 +1308,7 @@ void PrintStatusPanel::on_activate() {
     crash_handler::breadcrumb::note("pstat_act", "enter");
     OverlayBase::on_activate(); // Sets visible_ = true
     is_active_ = true;
+    refresh_paused_more(); // The picked macros may have changed in Settings
 
     // RAW_PRINT_STATE_OK: pairs with the scoped-runout guard's reason below.
     int state_enum =
@@ -2348,10 +2382,35 @@ void PrintStatusPanel::on_content_size_changed(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_END();
 }
 
+void PrintStatusPanel::refresh_paused_more() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const helix::PausedMoreRows rows = helix::ui::PrintStatusMoreMenu::current_paused_rows();
+    // The card was placed and sized for the rows it opened with, so a pause that
+    // starts or ends under it closes it.
+    const bool was_paused = lv_subject_get_int(&paused_row_count_subject_) > 0;
+    if (was_paused != (rows.count() > 0)) {
+        more_menu_.hide();
+    }
+    for (size_t i = 0; i < rows.filament.size(); ++i) {
+        lv_subject_set_int(&paused_filament_subjects_[i], rows.filament[i] ? 1 : 0);
+    }
+    for (size_t i = 0; i < rows.macros.size(); ++i) {
+        const std::string& macro = rows.macros[i];
+        lv_subject_set_string(
+            &paused_name_subjects_[i],
+            macro.empty() ? "" : helix::get_display_name(macro, helix::DeviceType::MACRO).c_str());
+        lv_subject_set_int(&paused_macro_subjects_[i], macro.empty() ? 0 : 1);
+    }
+    lv_subject_set_int(&paused_row_count_subject_, rows.count());
+}
+
 void PrintStatusPanel::handle_more_clicked(lv_obj_t* anchor) {
     if (!anchor || more_menu_.is_visible()) {
         return;
     }
+    refresh_paused_more();
     more_menu_.set_action_callback(
         [this](int action, int /*item*/) { handle_more_action(action); });
     more_menu_.show_below_widget(lv_obj_get_screen(anchor), anchor);
@@ -2368,14 +2427,49 @@ void PrintStatusPanel::handle_more_action(int action) {
     case helix::ui::PrintStatusMoreMenu::kActionLight:
         light_timelapse_controls_.handle_light_button();
         break;
+    case helix::ui::PrintStatusMoreMenu::kActionLoad:
+    case helix::ui::PrintStatusMoreMenu::kActionUnload:
+    case helix::ui::PrintStatusMoreMenu::kActionPurge:
+    case helix::ui::PrintStatusMoreMenu::kActionMacro1:
+    case helix::ui::PrintStatusMoreMenu::kActionMacro2:
+        run_paused_action(action);
+        break;
     default:
         break;
+    }
+}
+
+void PrintStatusPanel::run_paused_action(int action) {
+    using Menu = helix::ui::PrintStatusMoreMenu;
+    const helix::PausedMoreRows rows = Menu::current_paused_rows();
+    if (action >= Menu::kActionMacro1) {
+        const std::string& macro = rows.macros[static_cast<size_t>(action - Menu::kActionMacro1)];
+        if (!macro.empty()) {
+            helix::run_home_macro(api_,
+                                  {macro, true, lv_obj_get_screen(overlay_root_), "PausedMore"});
+        }
+        return;
+    }
+    if (!rows.filament[static_cast<size_t>(action - Menu::kActionLoad)]) {
+        return;
+    }
+    // The Filament panel's own path: it preheats a cold nozzle before anything moves.
+    helix::ui::FilamentOpSurface surface;
+    surface.log_tag = "[PausedMore]";
+    surface.param_policy = helix::ui::ParamPolicy::Prompt;
+    if (action == Menu::kActionLoad) {
+        helix::ui::execute_filament_load(nullptr, -1, surface);
+    } else if (action == Menu::kActionUnload) {
+        helix::ui::execute_filament_unload(nullptr, -1, false, surface);
+    } else {
+        helix::ui::execute_filament_purge("[PausedMore]");
     }
 }
 
 void PrintStatusPanel::recompute_paused_overlay_visibility() {
     if (!subjects_initialized_)
         return;
+    refresh_paused_more();
 
     auto pending = static_cast<helix::ui::PendingAction>(
         lv_subject_get_int(helix::ui::PrintControlButtons::instance().pending_action_subject()));

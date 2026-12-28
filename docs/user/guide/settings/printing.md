@@ -513,6 +513,17 @@ The Controls panel's **Quick Actions** card has four quick buttons under the Hom
 
 While a light is controllable and no Quick Button is set to **Light**, the first button you have never set that would otherwise be empty shows the light, and its dropdown reads **Light**. Picking **(Empty)** for that button turns the light off there and keeps it off.
 
+### Paused Print Menu
+
+While a print is paused, the print screen's **More** menu can run two macros of your own (see [During a Print](../printing.md#during-a-print)):
+
+| Setting | Default |
+|---------|---------|
+| **Paused Menu Macro 1** | (Empty) |
+| **Paused Menu Macro 2** | (Empty) |
+
+The choice is kept for each printer. A macro that asks for values, or needs a confirmation, does so here too.
+
 **Cool Down** (on the Preheat widget while a heater is on, and on the Filament panel) runs the `cooldown` G-code from `settings.json`. By default it turns off the extruder and bed heaters. Override it when cooling down should do more, such as turning off a chamber heater or bed fans:
 
 ```
