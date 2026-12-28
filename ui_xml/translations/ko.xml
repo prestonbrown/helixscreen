@@ -3484,6 +3484,7 @@
   <translation tag="Moonraker restarted but Spoolman not connected. Check server." ko="Moonraker가 재시작되었지만 Spoolman이 연결되지 않았습니다. 서버를 확인하세요."/>
   <translation tag="Moonraker restarted. Reconnecting..." ko="Moonraker가 재시작되었습니다. 다시 연결 중..."/>
   <translation tag="Moonraker restarting...&#10;Waiting for reconnection..." ko="Moonraker 재시작 중...&#10;다시 연결될 때까지 기다리는 중..."/>
+  <translation tag="Moonraker warning" ko="Moonraker 경고"/>
   <translation tag="Moonraker&apos;s Python is too old for this feature." ko="Moonraker의 Python 버전이 너무 오래되어 이 기능을 사용할 수 없습니다."/>
   <translation tag="Moonraker: " ko="Moonraker: "/>
   <translation tag="More" ko="더 보기"/>

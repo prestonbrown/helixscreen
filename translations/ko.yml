@@ -3603,6 +3603,7 @@ translations:
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{}에서 Moonraker가 실행 중이 아닙니다. 해당 기기에서 재시작하거나 프린터 전원을 껐다가 다시 켜세요.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker는 순차적으로 실행할 출력 대기열을 관리합니다. 작업 대기열에서 확인하세요.'
   Moonraker refused the login: 'Moonraker가 로그인을 거부했습니다'
+  Moonraker warning: 'Moonraker 경고'
   Moonraker restarted but Spoolman not connected. Check server.: 'Moonraker가 재시작되었지만 Spoolman이 연결되지 않았습니다. 서버를 확인하세요.'
   Moonraker restarted. Reconnecting...: 'Moonraker가 재시작되었습니다. 다시 연결 중...'
   ? "Moonraker restarting...\nWaiting for reconnection..."

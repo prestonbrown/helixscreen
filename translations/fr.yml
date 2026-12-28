@@ -3644,6 +3644,7 @@ translations:
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'Moonraker ne fonctionne pas sur {}. Redémarrez-le sur cette machine, ou éteignez puis rallumez l''imprimante.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker tient une file d''impressions à lancer l''une après l''autre. Consultez-la dans la file d''impression.'
   Moonraker refused the login: 'Moonraker a refusé la connexion'
+  Moonraker warning: 'Avertissement de Moonraker'
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker a redémarré mais Spoolman n'est pas connecté. Vérifiez le serveur.
   Moonraker restarted. Reconnecting...: 'Moonraker redémarré. Reconnexion...'
   ? "Moonraker restarting...\nWaiting for reconnection..."

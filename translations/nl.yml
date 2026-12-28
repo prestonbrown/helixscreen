@@ -3700,6 +3700,7 @@ translations:
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij.
   Moonraker refused the login: Moonraker weigerde de aanmelding
+  Moonraker warning: 'Moonraker-waarschuwing'
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker herstart, maar Spoolman niet verbonden. Controleer de server.
   Moonraker restarted. Reconnecting...: Moonraker herstart. Opnieuw verbinden...
   ? 'Moonraker restarting...

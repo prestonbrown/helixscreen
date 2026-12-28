@@ -79,6 +79,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 using namespace helix;
@@ -828,6 +829,18 @@ void MoonrakerManager::present_event(const MoonrakerEvent& evt) {
         }
         helix::ui::modal_confirm(title, message, ModalSeverity::Warning, lv_tr("Enter API Key"),
                                  [] { helix::ui::show_change_host_page(); });
+        return;
+    }
+
+    case helix::MoonrakerEventRoute::HistoryWarning: {
+        // Once per text per app run, across reconnects and Klipper restarts; the
+        // cap bounds a server whose warnings carry changing text. Main thread only.
+        constexpr size_t kMaxShownWarnings = 20;
+        static std::unordered_set<std::string> shown;
+        if (shown.size() < kMaxShownWarnings && shown.insert(evt.message).second) {
+            helix::ui::notification_history_only(ToastSeverity::WARNING, lv_tr(decision.title_tag),
+                                                 evt.message.c_str());
+        }
         return;
     }
 
