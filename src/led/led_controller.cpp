@@ -1238,6 +1238,9 @@ void OutputPinBackend::set_value(const std::string& pin_id, double value,
         value = (value > 0.0) ? 1.0 : 0.0;
     }
 
+    // Cache the value we're sending: a reader may ask before Klipper's next status.
+    pin_values_[pin_id] = value;
+
     // Extract pin name from "output_pin <name>" format
     std::string pin_name = pin_id;
     if (pin_name.rfind("output_pin ", 0) == 0) {
