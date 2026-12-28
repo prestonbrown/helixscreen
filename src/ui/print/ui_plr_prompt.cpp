@@ -6,6 +6,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_plr_wizard_overlay.h"
+#include "ui_update_notify_modal.h"
 #include "ui_widget_ref.h"
 
 #include "app_globals.h"
@@ -233,6 +234,10 @@ void confirm_plr_discard(IMoonrakerAPI* api) {
 
 } // namespace
 
+bool plr_resume_on_screen() {
+    return static_cast<bool>(g_dialog) || plr_wizard_open();
+}
+
 void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {
     if (!api) {
         spdlog::warn("[PLR] show_plr_recovery_prompt: api is null — skipping");
@@ -248,6 +253,8 @@ void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& 
     if (g_dialog) {
         Modal::hide(g_dialog);
     }
+    // It can be up already: both come shortly after the printer powers on.
+    hide_update_notification();
     g_active_plan = plan;
     helix::usage::count(helix::usage::Action::PlrRecoveryOffered);
     show_offer_dialog(api);

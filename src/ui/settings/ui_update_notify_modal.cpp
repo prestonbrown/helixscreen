@@ -5,6 +5,7 @@
 
 #include "ui_event_safety.h"
 #include "ui_modal.h"
+#include "ui_plr_wizard_overlay.h"
 #include "ui_settings_updates.h"
 #include "ui_widget_ref.h"
 
@@ -72,7 +73,14 @@ void register_notify_callbacks() {
 }
 
 const UiRequestRegistration s_show_request{UiRequestKind::ShowUpdateNotification,
-                                           [](const UiRequest&) { show_update_notification(); }};
+                                           [](const UiRequest&) {
+                                               if (plr_resume_on_screen()) {
+                                                   spdlog::info("[UpdateChecker] Not notifying "
+                                                                "over a print's resume");
+                                                   return;
+                                               }
+                                               show_update_notification();
+                                           }};
 
 } // namespace
 

@@ -8,6 +8,7 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_plr_wizard_overlay.h"
+#include "ui_update_notify_modal.h"
 #include "ui_utils.h"
 
 #include "../../src/ui/print/ui_plr_prompt.h"
@@ -27,6 +28,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "notice.h"
 #include "plr_backend.h"
 #include "plr_offer_controller.h"
 #include "printer_motion_state.h"
@@ -625,7 +627,8 @@ TEST_CASE_METHOD(PlrWizardFixture,
     CHECK_FALSE(client.impl().mock_plr_interrupted());
 }
 
-TEST_CASE_METHOD(PlrWizardFixture, "PLR: the first-run tour waits for the resume offer and wizard",
+TEST_CASE_METHOD(PlrWizardFixture,
+                 "PLR: the first-run tour and the update notice stay off the resume",
                  "[plr][wizard_overlay][prompt][tour]") {
     auto* cfg = helix::Config::get_instance();
     cfg->set<bool>("/tour/completed", false);
@@ -640,6 +643,8 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR: the first-run tour waits for the resume
 
     const helix::PlrRecoveryPlan plan =
         helix::plr_build_plan(helix::PlrBackendType::GENERIC, "part.gcode", {});
+    helix::ui::show_update_notification();
+    settle();
     helix::ui::show_plr_recovery_prompt(&api, plan);
     settle();
     lv_obj_t* offer = ModalStack::instance().top_dialog();
@@ -652,6 +657,8 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR: the first-run tour waits for the resume
     // Resume: the offer closes and the wizard covers Home instead.
     Modal::hide(offer);
     helix::ui::run_plr_resume(&api, plan);
+    settle();
+    helix::publish_ui_request({helix::UiRequestKind::ShowUpdateNotification});
     settle();
     REQUIRE(ModalStack::instance().empty());
     REQUIRE(wizard_step() == PlrWizardStep::Checks);
