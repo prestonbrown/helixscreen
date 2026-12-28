@@ -392,6 +392,9 @@ printer's Moonraker database, namespace `helix-screen`, key `calibration_history
 ```
 
 - `summary` is ready to show; `values` keeps the numbers for later steps to estimate from.
+- **A save writes only what changed**, as a dotted key (`calibration_history.steps.<id>`,
+  `calibration_history.resume`), so two screens do not drop each other's steps. It reads the
+  document first: a failed read or a document this version cannot read is left as it is.
 - **The guided run is the only writer.** `MoonrakerRunFinisher::record()` records each finished
   step once its Save all is known to have happened. A calibration run from its own screen does
   not record; its tile keeps showing the In-config value instead.

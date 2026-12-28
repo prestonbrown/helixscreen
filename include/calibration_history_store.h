@@ -130,16 +130,18 @@ class CalibrationHistory {
 
   private:
     void bump();
+    /// Read the stored document, then write what pending_ and resume_pending_ name.
     void save(IMoonrakerAPI& api);
+    void write_pending(IMoonrakerAPI& api, const nlohmann::json& stored);
     void merge_loaded(IMoonrakerAPI& api, History loaded, std::optional<ResumePoint> resume);
 
     History history_;
-    /// Recorded while no load has succeeded, not yet merged with its answer.
+    /// Recorded and not yet written.
     History pending_;
     std::optional<ResumePoint> resume_;
     /// Step ids record() has seen since the last clear().
     std::set<std::string> recorded_this_session_;
-    /// set_resume() ran while no load had succeeded: its point replaces the loaded one.
+    /// resume_ is not yet written: a load answering meanwhile does not replace it.
     bool resume_pending_ = false;
     /// A load() has answered with the stored history, or that there is none.
     bool loaded_ = false;
