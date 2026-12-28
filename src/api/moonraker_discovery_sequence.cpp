@@ -970,7 +970,7 @@ void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server
         // The gate also stops the subscription that would have carried
         // Klippy's state and reason, so fetch them: a config error at
         // connect has no other way to reach the recovery dialog.
-        client_.poll_klippy_state_until_settled();
+        client_.poll_klippy_state_until_settled(klippy_state == "error");
 
         // Deferred (retryable): notify_klippy_ready retries, and so does the
         // poll above once it sees Klippy settle.

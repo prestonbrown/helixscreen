@@ -14,6 +14,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/fake_connection_test.h"
+#include "../test_helpers/moonraker_client_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "error_wording.h"
@@ -45,6 +46,23 @@ class GateClient : public helix::testing::MockClientSubclass {
     void discover_printer_real() {
         MoonrakerClient::discover_printer([] {}, [](const std::string&) {});
     }
+
+    RequestId
+    send_jsonrpc(const std::string& method, const json& params,
+                 helix::SharedCallback<void(const json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb,
+                 uint32_t timeout_ms = 0, bool silent = false,
+                 std::optional<rpc_error_policy::CallerIntent> intent = std::nullopt) override {
+        if (hold_printer_info && method == "printer.info") {
+            held = std::move(success_cb);
+            return 1;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, std::move(success_cb),
+                                                 std::move(error_cb), timeout_ms, silent, intent);
+    }
+
+    bool hold_printer_info = false;
+    helix::SharedCallback<void(const json&)> held;
 };
 
 KlippyState klippy_state(PrinterState& ps) {
@@ -197,6 +215,38 @@ TEST_CASE_METHOD(StartupFaultFixture,
         REQUIRE(actions != nullptr);
         CHECK_FALSE(lv_obj_is_hidden(actions));
     }
+}
+
+TEST_CASE_METHOD(StartupFaultFixture,
+                 "a Klippy in error at connect shows as that while printer.info hangs",
+                 "[klippy_startup_fault][recovery][discovery][slow]") {
+    state().network_state().reset_klippy_state_freshness();
+    helix::testing::ShutdownFirst<GateClient> client;
+    client.set_klippy_state(MoonrakerClientMock::KlippyState::ERROR);
+    client.hold_printer_info = true;
+    int disconnects = 0;
+    client.register_event_handler([&](const MoonrakerEvent& evt) {
+        disconnects += evt.type == MoonrakerEventType::KLIPPY_DISCONNECTED;
+    });
+
+    client.discover_printer_real();
+    process_lvgl(100);
+    CHECK(klippy_state(state()) == KlippyState::ERROR);
+    CHECK(recovery_card() == nullptr); // waiting a moment for the reason
+
+    process_lvgl(2500);
+    REQUIRE(recovery_card() != nullptr);
+    CHECK(recovery_label("recovery_title") == lv_tr("Printer Error"));
+
+    MoonrakerClientTestAccess::age_klippy_state_poll(client, std::chrono::seconds(121));
+    MoonrakerClientTestAccess::health_tick(client);
+    process_lvgl(100);
+    CHECK(disconnects == 0);
+
+    REQUIRE(client.held);
+    client.held(json{{"result", {{"state", "error"}, {"state_message", kConfigError}}}});
+    process_lvgl(100);
+    CHECK(recovery_label("recovery_message").find("preload_length") != std::string::npos);
 }
 
 TEST_CASE_METHOD(StartupFaultFixture,

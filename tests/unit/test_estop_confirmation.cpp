@@ -429,7 +429,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A restart ending in ERROR shows the dialog,
     };
 
     if (fails) {
-        publish(helix::KlippyState::ERROR);
+        state().apply_klippy_status(json{{"state", "error"}, {"state_message", "Config error"}});
+        process_lvgl(20);
+        helix::ui::UpdateQueue::instance().drain();
         CHECK(Access::recovery_reason(estop) == RecoveryReason::ERROR);
         CHECK(recovery_cards() == 1);
     } else {
