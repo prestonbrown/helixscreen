@@ -206,11 +206,14 @@ jobs:
     # `always()`: banking a partial ccache after a failed/timed-out build is the
     # whole point — see the restore step above.
     #
-    # Only main and release/** save. The repo shares one 10 GB Actions cache and
-    # GitHub evicts LRU across all of it, so a 1.7 GB generation per work branch
-    # crowds out the entries every push restores from. A work branch still gets a
-    # warm start: the `ccache-ubuntu-22.04-` prefix above resolves to the default
-    # branch's generation, which is readable from every ref.
+    # Only main, release/** and claude/train-1.1 save. The repo shares one 10 GB
+    # Actions cache and GitHub evicts LRU across all of it, so a 1.7 GB generation
+    # per work branch crowds out the entries every push restores from. A work
+    # branch still gets a warm start: the `ccache-ubuntu-22.04-` prefix above
+    # resolves to the default branch's generation, which is readable from every
+    # ref. A run reads only its own branch's entries and the default branch's, so
+    # claude/train-1.1, the one branch 1.1 batches are pushed to, saves its own:
+    # release/1.1's is out of its reach, and main's is too far from its sources.
     # A hit refreshes an entry's mtime, so everything older than this job is
     # an entry no compile of this commit used.
     - name: Trim ccache
@@ -220,7 +223,9 @@ jobs:
         ccache -s | grep -i 'cache size'
 
     - name: Save ccache
-      if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+      if: >-
+        always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+        || github.ref == 'refs/heads/claude/train-1.1')
       uses: actions/cache/save@v5
       with:
         path: ~/.cache/ccache
