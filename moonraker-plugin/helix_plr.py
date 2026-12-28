@@ -2175,7 +2175,6 @@ class HelixPlr:
         purge_at_bed = helix_plr_render.purge_clears(
             point.state.gcode_position()[2], part_top, point.tallest)
         if not purge_at_bed and not qidi:
-            # The nozzle primes at the XY homing position, lifted.
             warnings.append("no_purge_location")
         elif not profile.purge_gcode and not qidi:
             bed = self._bed_limits(job.get("mesh"))
@@ -2188,11 +2187,6 @@ class HelixPlr:
         self._check_open_object(point.state.xy_object, excluded)
         if qidi:
             self._check_qidi_landing(snapshot, job.get("mesh"))
-        if tier == 1 and not qidi and purge is None and self.park_xy is None:
-            # Nowhere known to be off the part: the nozzle would heat and ooze
-            # over the resume point the jog left it at.
-            raise self._error("plr_scan_failed", "no_purge_location: no purge line and no XY "
-                              "homing position to heat the nozzle at", 400)
         touch_xy = None
         if tier == 1 and not qidi:
             if point.touch is None:

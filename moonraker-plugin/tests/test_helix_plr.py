@@ -3277,23 +3277,6 @@ def test_xy_homing_needs_set_homed_where_it_is_not_plain_g28(plr, helix, resume,
     assert (homes_with in sent(helix)) is (not refused)
 
 
-def test_tier1_with_nowhere_to_heat_is_refused(plr, helix, resume):
-    tier1(plr, helix)
-    record = plr.store.load()
-    record["objects"] = []
-    plr.store.write(fit_record(record)[0])
-
-    async def no_park(objects):
-        out = await plr.printer.query(objects)
-        if "configfile" in out:
-            out["configfile"]["settings"].pop("stepper_x")
-        return out
-
-    helix.klippy_apis.query_objects.side_effect = no_park
-    with pytest.raises(Exception, match="plr_scan_failed: no_purge_location"):
-        run(plr.handle_plan(Req()))
-
-
 # --------------------------------------------------------------------------
 # The mesh-include line in printer.cfg (server.helix.plr.mesh_include)
 # --------------------------------------------------------------------------

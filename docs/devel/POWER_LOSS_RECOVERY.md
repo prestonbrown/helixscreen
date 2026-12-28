@@ -755,12 +755,13 @@ start macro and first layer included, with the part on the bed.
    (`generic_purge_xy`), inside `[bed_mesh] mesh_min/mesh_max` or else the job mesh's
    bounds, clamped to the axis limits. The purge line and the purge macro both run only
    while the print is at most 1 mm high (`PURGE_PRINT_HEIGHT_MM`): the head's size is
-   unknown, and fan ducts start about 2 mm above the nozzle tip. Any higher and the nozzle
-   primes, lifted, at the park position. Then, or with no clear edge (no objects
-   known, or every edge covered), the plan carries `no_purge_location`, and at tier 1 with no XY homing
-   position either it is refused.
+   unknown, and fan ducts start about 2 mm above the nozzle tip. Then, or with
+   no clear edge (no objects known, or every edge covered), the plan carries
+   `no_purge_location`. Tier 2 then primes, lifted, at the park position. Tier 1 heated
+   resting on the part, which plugs the nozzle, so it neither parks nor purges: a prime in
+   the air left a string that was dragged onto the part.
 5. `move_to_resume`: lifted travel to the resume line's XY, down to its Z, a small
-   prime, then the coordinate and extrude modes, `G92 E`, F, fans and retract state.
+   prime (after no purge at tier 1, the standby retract plus `START_PRIME_E_MM`), then the coordinate and extrude modes, `G92 E`, F, fans and retract state.
 6. `start`: one command, `M23 <file>`, `M26 S<offset>`, the state selecting a file
    clears, `M24` (`render_start`). `M23` resets `exclude_object` and `print_stats`'
    layer info, so between `M26` and `M24` go the scan's `EXCLUDE_OBJECT_DEFINE` lines,

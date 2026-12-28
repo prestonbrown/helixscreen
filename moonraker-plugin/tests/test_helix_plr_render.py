@@ -173,6 +173,7 @@ def test_no_purge_location_primes_at_the_home_position():
 def test_skew_correction_is_on_at_the_part_and_off_at_the_edges_of_travel(skew, line):
     p = plan(tier=1, skew=skew, purge_xy=None, park_xy=(120.0, 120.0))
     assert dict(render_prepare_script(p, PlrProfile(tier=1), 12.45, 5.0))["position"][0] == line
+    p = plan(tier=2, skew=skew, purge_xy=None, park_xy=(120.0, 120.0))
     lines = flat(render_commit_script(p, PROFILE, "trusted"))
     set_at = [i for i, l in enumerate(lines) if "SKEW" in l]
     moves = [i for i, l in enumerate(lines) if l.startswith("G1 X")]
@@ -342,11 +343,19 @@ def test_the_lifted_height_clears_the_part_top():
     assert "G1 Z18 F300" in steps["move_to_resume"]
 
 
-def test_without_a_purge_line_the_nozzle_heats_at_the_park_position():
-    purge = dict(render_commit_script(plan(tier=1, part_top_z=12.0, purge_xy=None,
-                                           park_xy=(220.0, 220.0)), PROFILE,
-                                      "part_top"))["heat_nozzle"]
-    assert purge == ["G90", "G1 Z17.4 F300", "G1 X220 Y220 F6000", "M104 S220"]
+def test_without_a_purge_line_only_a_nozzle_that_was_on_the_part_primes_there():
+    def commit(tier, z_reference):
+        return render_commit_script(plan(tier=tier, part_top_z=12.0, purge_xy=None,
+                                         park_xy=(215.0, 215.0)), PROFILE, z_reference)
+
+    assert dict(commit(2, "trusted"))["heat_nozzle"] == [
+        "G90", "G1 Z17.4 F300", "G1 X215 Y215 F6000", "M104 S220"]
+    steps = commit(1, "part_top")
+    assert not any("X215" in l for l in flat(steps))
+    pushes = [l for l in flat(steps) if l.startswith("G1 E")]
+    assert pushes == ["G1 E1 F2100", "G1 E1 F300"]     # the standby retract, then what oozed
+    last = dict(steps)["move_to_resume"]
+    assert last.index(pushes[0]) > last.index("G1 Z12.4 F300")
 
 
 def test_a_purge_macro_heats_at_the_park_position_too():

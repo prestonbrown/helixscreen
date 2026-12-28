@@ -54,6 +54,9 @@ HOME_PRIME_E_MM = 5.0
 # Pulled back when the nozzle drops to standby, still at print temperature,
 # so it oozes less while it waits; the purge or prime gives it back.
 STANDBY_RETRACT_MM = 1.0
+# Pushed out where the print resumes when the nozzle had nowhere to purge: what
+# it oozed while it homed hot. On the part itself, which plugs it, it loses little.
+START_PRIME_E_MM = 1.0
 # The standby temperature never goes below this.
 NOZZLE_STANDBY_MIN_C = 140.0
 
@@ -463,6 +466,13 @@ def _purge_macro(plan: ResumePlan, profile: Any) -> str:
     return profile.purge_gcode if plan.purge_at_bed else ""
 
 
+def _primes_at_the_part(plan: ResumePlan, profile: Any) -> bool:
+    """Whether the nozzle, hot from resting on the part (tier 1), goes straight
+    to the resume point. A prime in the air leaves a string that the nozzle
+    drags onto the part."""
+    return plan.tier == 1 and plan.purge_xy is None and not _purge_macro(plan, profile)
+
+
 def _park_lines(plan: ResumePlan) -> List[str]:
     """Travel, lifted, to the part-free park position before the nozzle heats."""
     if plan.park_xy is None:
@@ -477,9 +487,9 @@ def _heat_nozzle_lines(plan: ResumePlan, profile: Any) -> List[str]:
     """Go where the nozzle may heat, then set its target. The wait is the
     plugin's poll, not M109, so an abort lands before the purge."""
     target = "M104 S%s" % _f(plan.nozzle_target)
+    if _primes_at_the_part(plan, profile):
+        return [target]
     if plan.purge_xy is None or _purge_macro(plan, profile):
-        # Lifted, at the XY homing position: never over the resume point a
-        # tier-1 jog left the nozzle at.
         return _park_lines(plan) + [target]
     x0, y0, _, _ = plan.purge_xy
     return ["G90", "G1 X%s Y%s F%d" % (_f(x0), _f(y0), TRAVEL_FEED),
@@ -526,15 +536,19 @@ def render_commit_script(plan: ResumePlan, profile: Any,
     steps.append(("restore", _restore_lines(plan)))
     # helix_plr.py polls the extruder to temperature after this step.
     steps.append(("heat_nozzle", _heat_nozzle_lines(plan, profile)))
-    steps.append(("purge", _purge_lines(plan, profile)))
+    prime = ["G1 E%s F%d" % (_f(PRIME_E_MM), RETRACT_FEED)]
+    if _primes_at_the_part(plan, profile):
+        prime = ["G1 E%s F%d" % (_f(STANDBY_RETRACT_MM), RETRACT_FEED),
+                 "G1 E%s F%d" % (_f(START_PRIME_E_MM), PURGE_FEED // 4)]
+    else:
+        steps.append(("purge", _purge_lines(plan, profile)))
     state = plan.state
     ret = (_skew_lines(plan) if plan.skew else []) + [
            "G90",
            "G1 Z%s F%d" % (_f(_safe_z(plan)), Z_FEED),
            "G1 X%s Y%s F%d" % (_f(rx), _f(ry), TRAVEL_FEED),
            "G1 Z%s F%d" % (_f(rz), Z_FEED),
-           "M83",
-           "G1 E%s F%d" % (_f(PRIME_E_MM), RETRACT_FEED),
+           "M83"] + prime + [
            "G90" if state.absolute_coord else "G91",
            "M82" if state.absolute_extrude else "M83",
            "G92 E%s" % _f(state.gcode_position()[3]),
