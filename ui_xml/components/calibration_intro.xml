@@ -59,7 +59,8 @@
     <style name="right_full" width="100%" height="content" flex_grow="0"/>
     <!-- The diagram sizes itself: a tower column, or a column of cards. -->
     <style name="diagram_side" width="content" height="100%"/>
-    <style name="diagram_full" width="100%" height="#cal_intro_diagram_portrait_h"/>
+    <!-- Portrait: the diagram takes what the settings leave, down to its least. -->
+    <style name="diagram_full" width="100%" height="0" flex_grow="1" min_height="#cal_intro_diagram_portrait_min_h"/>
   </styles>
   <view extends="lv_obj"
         width="100%" height="100%" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"

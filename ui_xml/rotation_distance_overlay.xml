@@ -5,6 +5,12 @@
      every rot_dist_* subject. rot_dist_stage: 0 setup, 1 heating, 2 load and mark,
      3 extruding, 4 measure, 5 result, 6 pick the extruder, 7 saving, 8 saved, 9 ended. -->
 <component>
+  <styles>
+    <style name="now_column" layout="flex" flex_flow="column"/>
+    <style name="now_row" layout="flex" flex_flow="row_wrap" flex_main_place="space_between" flex_cross_place="center"/>
+    <style name="now_line" width="100%"/>
+    <style name="now_line_beside" width="content"/>
+  </styles>
   <view name="rotation_distance_overlay"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
         style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
@@ -23,13 +29,21 @@
         <lv_obj name="rot_dist_now_card"
                 width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
                 style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_sm"
-                style_pad_gap="#space_xxs" flex_flow="column" scrollable="false">
+                style_pad_gap="#space_xxs" scrollable="false">
+          <!-- Portrait needs the height: the value and the ratio share a line. -->
+          <bind_style_if_eq name="now_column" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="now_row" subject="ui_is_portrait" ref_value="1"/>
           <text_small name="rot_dist_now_value"
-                      width="100%" bind_text="rot_dist_now" style_text_font="#cal_font_name_bold"
-                      style_text_color="#text"/>
+                      bind_text="rot_dist_now" style_text_font="#cal_font_name_bold" style_text_color="#text">
+            <style name="now_line"/>
+            <bind_style_if_eq name="now_line_beside" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
           <text_small name="rot_dist_now_gears"
-                      width="100%" bind_text="rot_dist_now_gear" long_mode="dots" style_text_font="#cal_font_detail"
-                      style_text_color="#text_muted"/>
+                      bind_text="rot_dist_now_gear" long_mode="dots" style_text_font="#cal_font_detail"
+                      style_text_color="#text_muted">
+            <style name="now_line"/>
+            <bind_style_if_eq name="now_line_beside" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
         </lv_obj>
         <cal_intro_section_label name="rot_dist_material_label" text="Filament" style_margin_top="#space_xs"/>
         <lv_obj name="rot_dist_presets_a"
@@ -52,6 +66,13 @@
                           bind_label="preset_material_3_name" no_detail="true" choice="rot_dist_preset" value="3"
                           index="3" callback="on_rot_dist_preset"/>
         </lv_obj>
+        <!-- 480x320: the steps and badges fill the right column, so a refusal
+             sits under the filament it is about. -->
+        <text_small name="rot_dist_refused_short"
+                    width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#danger"
+                    bind_text="rot_dist_refusal_text">
+          <bind_flag_if cond="rot_dist_refusal eq 0 or ui_is_portrait eq 1 or ui_breakpoint ne 1" flag="hidden"/>
+        </text_small>
         <calibration_intro-settings>
           <cal_intro_step name="rot_dist_step_0" number="1" text="Load a loose piece of filament by hand"/>
           <cal_intro_step name="rot_dist_step_1" number="2" text="Mark it and measure to the mark with a caliper"/>
@@ -62,7 +83,7 @@
           <text_small name="rot_dist_refused"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#danger"
                       bind_text="rot_dist_refusal_text">
-            <bind_flag_if_eq subject="rot_dist_refusal" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="rot_dist_refusal eq 0 or (ui_is_portrait eq 0 and ui_breakpoint eq 1)" flag="hidden"/>
           </text_small>
           <cal_intro_badge name="rot_dist_badge_caliper" text="needs a caliper and a marker"/>
           <cal_intro_badge name="rot_dist_badge_time" text="about 10 min"/>
