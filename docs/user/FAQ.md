@@ -43,7 +43,7 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 | QIDI Q2 / Plus 5 / Max 4 | **Supported** | Stock firmware works, as do FreeDi and FreeQIDI. The Plus 4 and the 3-series models (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro) have a serial display, so on those HelixScreen can only run as a remote screen |
 | Anycubic Kobra 2 Pro / Kobra 3 / 3 V2 / 3 Max / S1 / S1 Max, Sovol SV06 ACE | **Community** | Needs community firmware such as [Rinkhals](https://github.com/jbatonnet/Rinkhals). The ACE Pro is supported. Not yet tested on the team's hardware |
 | Sovol SV06 / SV08 | **Tested** | |
-| Sovol M1D Essential and Advanced | **Preliminary** | A fixed head plus six swappable nozzles. Tested in simulation only so far. Pressure advance can't be tuned for the six nozzles that share one extruder motor |
+| Sovol M1D Essential and Advanced | **Preliminary** | A fixed head plus six swappable nozzles. Its screen, touch and tool changes work on a real one; the rest is tested in simulation only so far. Pressure advance can't be tuned for the six nozzles that share one extruder motor |
 | Artillery M1 Pro | **Tested** | |
 | Zero G Mercury / Nebula / Hydra | **Tested** | Several variants supported |
 | Other Klipper printers | **Should work** | Any printer HelixScreen can reach through Moonraker |
@@ -347,7 +347,7 @@ Yes. Tap the printer picture on the Home screen to open the Printer Manager, the
 
 ### What languages are supported?
 
-English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
+English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Ukrainian can be chosen too, and reads in English until its translation arrives. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
 
 ### Does HelixScreen collect any data?
 
