@@ -24,8 +24,8 @@ gives it two things the app does not have:
 - **It runs where the files are**, usually on hardware stronger than the screen, and it is up
   whenever Moonraker is, whether or not any HelixScreen is connected.
 
-The app works without the plugin. Every feature has an app-side fallback, or is an
-optimization the app does without, and the app picks between plugin and fallback per feature,
+The app works without the plugin. A feature has an app-side fallback, is an optimization the
+app does without, or needs the plugin. The app picks between plugin and fallback per feature,
 never per plugin version. A remote screen (the K-Touch, a tablet, a desktop build) benefits
 most, because it is the one that is not always connected and cannot afford to read whole files.
 
@@ -36,9 +36,9 @@ most, because it is the one that is not always connected and cannot afford to re
   (`filament_accounting`) is not one of them: it never deducts, stays out of the way wherever
   something else switches the spool, and without it a multi-tool printer charges the wrong
   spools, so it is on wherever Moonraker loads `[spoolman]`, with no settings switch.
-- **Every feature attempts an app-side fallback.** Where the fallback is weak or impossible, the
-  feature's section says so under **Fallback**; a feature with none is plugin-only, and its row
-  says so (`NeedsPlugin`).
+- **A new feature lives in the plugin only**, unless a stated reason needs an app-side version
+  too; the feature's section gives that reason under **Fallback**. Without the plugin the app
+  hides a plugin-only feature or offers the install (`NeedsPlugin`). Existing fallbacks stay.
 - **What Moonraker already does stays with Moonraker**: storing app settings (the app already
   uses the `helix-screen` namespace), phone notifications (`[notifier]`), timelapse, zeroconf.
 - **No feature moves the machine on its own.** The plugin sends motion, heat or print-control
