@@ -95,6 +95,13 @@ ExecStartPre=+/bin/sh -c 'systemctl stop display-sleep.service 2>/dev/null || tr
 # its default no-op, make this a no-op.
 ExecStartPre=+/bin/sh -c '[ -f "@@INSTALL_DIR@@/platform/hooks.sh" ] || exit 0; . "@@INSTALL_DIR@@/platform/hooks.sh"; command -v platform_stop_competing_uis >/dev/null 2>&1 && platform_stop_competing_uis; exit 0'
 
+# Light a panel whose backlight only a vendor root tool switches (Sovol M1D,
+# /usr/bin/lcd_bl_ctrl). The vendor screen program can leave it off, and the
+# service user cannot turn it on. After the vendor UI stops above, so nothing
+# switches it off again. A no-op without the tool; a failed or hung tool never
+# stops startup.
+ExecStartPre=+/bin/sh -c '[ -x /usr/bin/lcd_bl_ctrl ] || exit 0; timeout 5 /usr/bin/lcd_bl_ctrl 1 || echo "helixscreen: lcd_bl_ctrl 1 failed; the panel may stay dark"; exit 0'
+
 # Fix un-substituted polkit template if present (self-heal from broken initial install).
 # The grep/sed patterns use quote-splitting so the installer's own sed pass
 # doesn't substitute them — they must remain literal to match a broken deployed file.

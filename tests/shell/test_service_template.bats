@@ -52,6 +52,20 @@ ROWS
     grep -q ran "$BATS_TEST_TMPDIR/ran"
 }
 
+@test "a vendor backlight tool is switched on, and its absence or failure never stops startup" {
+    local body tool="$BATS_TEST_TMPDIR/lcd_bl_ctrl"
+    body=$(grep '^ExecStartPre=+.*lcd_bl_ctrl' "$SERVICE_TEMPLATE" |
+        sed -e "s|^ExecStartPre=+/bin/sh -c '||" -e "s|'$||" -e "s|/usr/bin/lcd_bl_ctrl|$tool|g")
+    [ -n "$body" ] || fail "no backlight line in the unit"
+    run sh -c "$body"
+    [ "$status" -eq 0 ] || fail "without the tool: $output"
+    printf '#!/bin/sh\necho "$@" > "%s.args"\nexit 1\n' "$tool" > "$tool"
+    chmod +x "$tool"
+    run sh -c "$body"
+    [ "$status" -eq 0 ] || fail "failing tool: $output"
+    [ "$(cat "$tool.args")" = 1 ]
+}
+
 @test "service template stops the update watcher before start and re-arms it after start and stop" {
     local line
     for line in 'ExecStartPre=.*systemctl stop' 'ExecStartPost=.*systemctl start' 'ExecStopPost=.*systemctl start'; do
