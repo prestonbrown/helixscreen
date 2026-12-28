@@ -261,14 +261,25 @@ thread is stuck (`include/bundle_console_command.h`).
 
 ### After a Freeze
 
-A freeze sends nothing. The monitor thread saves `freeze_report.txt` ([LOGGING.md](LOGGING.md) has
+A freeze sends nothing. The monitor thread saves `<config dir>/freeze_report.txt` ([LOGGING.md](LOGGING.md) has
 its contents) and an empty `freeze_report.unasked` beside it. The next start asks once, "Your screen
 froze. Send a debug bundle to help find out why?", with **Send** and **Not now**, and removes
 `freeze_report.unasked` before it does (`src/ui/debug/ui_freeze_question.cpp`). It waits for
 Klipper to be ready, no print, and no dialog, overlay, setup wizard or lock screen. A build that may
 not upload does not ask.
 
-Try both on the mock: `helix-screen ctl demo ui-hang` blocks the UI thread, with
+### From the Command Line
+
+`helix-screen --send-debug-bundle` is for an app that does not start. It runs before the instance
+lock, config, display and LVGL, so it works beside a live, frozen or dead instance and writes nothing
+(`src/application/send_bundle_cmd.cpp`). It prints the settings file and Moonraker address it uses,
+then the share code or why there is none, and exits 0 or 1. The app's log comes from its log file,
+syslog or the journal; `printer` and `ui_perf` say they are unavailable, and `device_id` is missing.
+Over SSH the launcher's environment is not there: where the config folder is not `config/` beside
+the program, set `HELIX_CONFIG_DIR`; where `HELIX_DIAGNOSTIC_UPLOADS` is set in `helixscreen.env`,
+set that too. The 3-minute wait is per process and does not reach it.
+
+Try the first two on the mock: `helix-screen ctl demo ui-hang` blocks the UI thread, with
 `HELIX_BUNDLE_WORKER_URL` pointed at a listener of your own and `HELIX_DIAGNOSTIC_UPLOADS=1`.
 
 ### Credentials in Debug Bundles
