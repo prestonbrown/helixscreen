@@ -9,6 +9,7 @@
 
 #include "printer_capabilities_state.h"
 
+#include "calibration_routines.h"
 #include "camera_view_settings.h"
 #include "chamber_air_modes.h"
 #include "core/subject.h"
@@ -330,16 +331,14 @@ void PrinterCapabilitiesState::set_hardware(const PrinterDiscovery& hardware,
     set_capability(Capability::HasStepperResonanceCal,
                    helix::stepper_resonance_cal::resolve(hardware).present() ? 1 : 0);
     // The check pairs X moves with stepper_x and one accelerometer, which is another
-    // motor and another head while the second carriage is the active one.
-    const auto& objects = hardware.printer_objects();
-    const bool two_carriages =
-        std::find(objects.begin(), objects.end(), "dual_carriage") != objects.end();
+    // motor and another head where the firmware switches carriages with the tool.
     set_capability(
         Capability::SupportsRippleCheck,
-        !two_carriages && helix::calibration::ripple::ripple_check_supported(
-                              hardware.kinematics(), hardware.has_accelerometer(),
-                              hardware.motor_geometry(helix::calibration::ripple::MotorId::StepperX)
-                                  .has_value())
+        !helix::calibration::firmware_measures_shapers(hardware) &&
+                helix::calibration::ripple::ripple_check_supported(
+                    hardware.kinematics(), hardware.has_accelerometer(),
+                    hardware.motor_geometry(helix::calibration::ripple::MotorId::StepperX)
+                        .has_value())
             ? 1
             : 0);
 
