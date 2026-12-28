@@ -153,7 +153,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "A slot event refreshes the fill subject witho
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState remaining subject carries measured length only",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AmsState remaining subject carries measured length, else Spoolman grams",
                  "[ams][ams_state][1387][remaining]") {
     auto& ams = AmsState::instance();
     ams.init_subjects(false);
@@ -172,8 +173,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState remaining subject carries measured l
     s0.color_rgb = 0x00FF00;
     helix::test::apply_edit(*mock_ptr, 0, s0);
 
-    // slot 1: the failed-probe sentinel is not a measurement, and weight has
-    // its own surfaces, so the slot shows nothing.
+    // slot 1: the failed-probe sentinel is not a measurement, and the spool has
+    // no Spoolman link, so the slot shows nothing.
     mock_ptr->force_slot_status(1, SlotStatus::AVAILABLE);
     mock_ptr->force_slot_remaining(1, 255.0f);
     SlotInfo s1;
@@ -188,6 +189,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState remaining subject carries measured l
     drain();
 
     CHECK(std::string(lv_subject_get_string(ams.get_slot_remaining_subject(0))) == "42m");
+    CHECK(std::string(lv_subject_get_string(ams.get_slot_remaining_subject(1))).empty());
+
+    s1.spoolman_id = 7;
+    helix::test::apply_edit(*mock_ptr, 1, s1);
+    ams.sync_from_backend();
+    drain();
+    CHECK(std::string(lv_subject_get_string(ams.get_slot_remaining_subject(1))) == "250 g");
+
+    s1.spoolman_id = 0;
+    helix::test::apply_edit(*mock_ptr, 1, s1);
+    ams.sync_from_backend();
+    drain();
     CHECK(std::string(lv_subject_get_string(ams.get_slot_remaining_subject(1))).empty());
 
     ams.clear_backends();

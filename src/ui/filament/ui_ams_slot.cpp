@@ -313,7 +313,7 @@ static void notify_label_spread(AmsSlotData* data) {
         helix::ui::ams_lane_spool_notify(data->lane_spool);
 }
 
-/// The measured remaining length ("212m"), hidden while the lane has none.
+/// What is left on the spool ("212m" or "412 g"), hidden while the lane has neither.
 static void apply_lane_remaining(AmsSlotData* data, const char* text) {
     if (!data || !data->lane_remaining)
         return;

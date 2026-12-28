@@ -1411,6 +1411,50 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
     keep_env_pill_clear_of_bypass(canvas);
 }
 
+namespace {
+/// Stands the lanes' remaining lines under their spools: level, or in as many stepped rows as
+/// keep lines that share a row from running together. @p bottom gets each shown line's lower edge
+/// on screen, INT32_MIN for a lane with none.
+void place_remaining_lines(lv_obj_t* slot_grid, int n, int32_t* bottom) {
+    lv_obj_t* line[kAmsDetailMaxSlots] = {};
+    lv_area_t a[kAmsDetailMaxSlots] = {};
+    lv_obj_update_layout(slot_grid);
+    const int32_t gap = theme_manager_get_spacing("space_xxs");
+    int rows = 1, prev = -1;
+    for (int i = 0; i < n; ++i) {
+        bottom[i] = INT32_MIN;
+        lv_obj_t* l = lv_obj_find_by_name(lv_obj_get_child(slot_grid, i), "lane_remaining");
+        if (!l || lv_obj_is_hidden(l))
+            continue;
+        line[i] = l;
+        lv_obj_get_coords(l, &a[i]);
+        if (prev >= 0) {
+            // Lines `rows` lanes apart share a row, so that many pitches must hold one.
+            const int32_t pitch = std::max<int32_t>(
+                1, (a[i].x1 + a[i].x2 - a[prev].x1 - a[prev].x2) / 2 / (i - prev));
+            const int32_t need = (lv_area_get_width(&a[prev]) + lv_area_get_width(&a[i])) / 2 + gap;
+            rows = std::max(rows, static_cast<int>((need + pitch - 1) / pitch));
+        }
+        prev = i;
+    }
+    for (int i = 0; i < n; ++i) {
+        if (!line[i])
+            continue;
+        const int32_t drop = (i % rows) * lv_area_get_height(&a[i]);
+        // DECLARATIVE_OK: measured layout; the lines stagger where they would collide. A
+        // margin, so the row grows to hold the lower line.
+        lv_obj_set_style_margin_top(line[i], drop, LV_PART_MAIN);
+    }
+    lv_obj_update_layout(slot_grid);
+    for (int i = 0; i < n; ++i) {
+        if (!line[i])
+            continue;
+        lv_obj_get_coords(line[i], &a[i]);
+        bottom[i] = a[i].y2;
+    }
+}
+} // namespace
+
 bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid) {
     if (!canvas)
         return false;
@@ -1419,11 +1463,22 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
     int32_t offset = INT32_MIN;
     // How far above the lowest spool's flanges each loose lane leaves its own: a back row's.
     int32_t loose_rise[kAmsDetailMaxSlots] = {};
+    // Each lane's tube starts below its remaining line, where it shows one.
+    int32_t line_bottom[kAmsDetailMaxSlots];
+    std::fill(std::begin(line_bottom), std::end(line_bottom), INT32_MIN);
+    // A unit's drawing hides them.
+    if (slot_grid && !(s_tray.valid && s_tray.art)) {
+        place_remaining_lines(
+            slot_grid, std::min<int>((int)lv_obj_get_child_count(slot_grid), kAmsDetailMaxSlots),
+            line_bottom);
+    }
     if (slot_grid && s_tray.valid && s_tray.container == lv_obj_get_parent(slot_grid)) {
         lv_area_t c, g;
         lv_obj_get_coords(s_tray.container, &c);
         lv_obj_get_coords(slot_grid, &g);
         offset = c.y1 + (int32_t)std::lround(s_tray.box.fb) - g.y1;
+        for (int32_t bottom : line_bottom)
+            offset = std::max(offset, bottom != INT32_MIN ? bottom - g.y1 : bottom);
     } else if (slot_grid && !draws_tray()) {
         // With no housing each lane leaves from under its own spool's flanges, read where the
         // slot grid stands it: a staggered back row's higher than the front's.
@@ -1443,6 +1498,8 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
                 !spool_centre(slot, {g.x1, g.y1}, x, y, size))
                 continue;
             bottom[i] = (int32_t)std::lround(y + tray::kSpoolFlangeRadius * size);
+            if (line_bottom[i] != INT32_MIN)
+                bottom[i] = std::max(bottom[i], line_bottom[i] - g.y1);
             offset = std::max(offset, bottom[i]);
         }
         for (int i = 0; i < n; ++i)

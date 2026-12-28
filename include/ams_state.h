@@ -3110,7 +3110,7 @@ class AmsState {
     // Per-slot subjects (color, status, remaining filament)
     helix::Subject slot_colors_[kMaxSlots]{};
     helix::Subject slot_statuses_[kMaxSlots]{};
-    helix::Subject slot_remaining_[kMaxSlots]{}; // string: "52m" or "432g" or ""
+    helix::Subject slot_remaining_[kMaxSlots]{}; // string: "52m", "432 g" or ""
     char slot_remaining_buf_[kMaxSlots][16];     // buffers for remaining strings
     helix::Subject slot_drying_[kMaxSlots]{};    // int: helix::printer::ZoneDryingState
     helix::Subject

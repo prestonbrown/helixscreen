@@ -1768,10 +1768,13 @@ bool AmsState::write_slot_subjects(AmsBackend& backend, int slot_index, const Sl
         changed = true;
     }
 
-    // Measured remaining length, "" when the backend publishes none. The slot
-    // shows it under its material; weight has its own surfaces.
-    std::string remaining = slot.remaining_length_display();
+    // What is left on the spool, for the line under the slot's material.
+    const std::string remaining = slot.remaining_lane_text();
     if (strcmp(lv_subject_get_string(&slot_remaining_[slot_index]), remaining.c_str()) != 0) {
+        // A line that appears or goes moves where the lane's tube starts.
+        if (remaining.empty() || lv_subject_get_string(&slot_remaining_[slot_index])[0] == '\0') {
+            changed = true;
+        }
         lv_subject_set_string(&slot_remaining_[slot_index], remaining.c_str());
     }
 

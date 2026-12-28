@@ -15,7 +15,7 @@
     - lane_humidity: per-lane climate under a per-lane lid: thermometer +
       lane_temp_text when the lane reports a temperature, lane_humidity_icon (a
       humidity_drop the C++ fills to the reading) + lane_humidity_text
-    - lane_remaining: measured remaining length, under the spool
+    - lane_remaining: measured remaining length, or a Spoolman spool's grams, under the spool
     - spool_container: holds the lane spool widget and the badges
     - lane_spool: ams_lane_spool widget (spool graphic, empty placeholder,
       error glow or dot; renders itself from AmsState's per-slot subjects - C++ only
@@ -152,8 +152,8 @@
       </lv_obj>
 
     </lv_obj>
-    <!-- Measured remaining length (CFS measuring wheel), on the tray front under its
-         spool; hidden while the lane has none -->
+    <!-- Measured remaining length, or a Spoolman spool's grams, on the tray front under
+         its spool; hidden while the lane has neither -->
     <text_small name="lane_remaining"
                 text="" translation_tag="" style_text_color="#text_muted" hidden="true" clickable="false"
                 event_bubble="true"/>
