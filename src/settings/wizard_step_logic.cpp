@@ -99,6 +99,21 @@ bool wizard_clear_hardware_setup_deferred(Config* config) {
     return true;
 }
 
+ConnectionMove wizard_connection_move(bool nothing_to_ask, bool local, ConnectionState state,
+                                      uint32_t waited_ms) {
+    if (!nothing_to_ask) {
+        return ConnectionMove::Show;
+    }
+    if (state == ConnectionState::CONNECTED) {
+        return ConnectionMove::Skip;
+    }
+    // A remote address may be the thing that is wrong, and FAILED means the client gave up.
+    if (!local || state == ConnectionState::FAILED || waited_ms >= kWizardConnectionWaitMs) {
+        return ConnectionMove::Show;
+    }
+    return ConnectionMove::Wait;
+}
+
 WizardPresetPlan wizard_preset_plan(bool has_preset, int printer_count) {
     WizardPresetPlan plan;
     // A complete preset configures the hardware for any printer it applies to,

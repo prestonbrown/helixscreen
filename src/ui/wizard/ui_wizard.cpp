@@ -34,6 +34,7 @@
 #include "first_run_tour.h"
 #include "hardware_validator.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "host_identity.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "lvgl/lvgl.h"
@@ -244,6 +245,17 @@ helix::WizardCompletionTimers::~WizardCompletionTimers() {
     cancel();
 }
 
+namespace {
+// A Next that lands on the Connection step while a local Moonraker is still
+// starting: the current screen stays until wizard_connection_move() settles.
+// Any navigation and wizard teardown cancel it.
+struct ConnectionWait {
+    helix::ui::LvglTimerGuard timer;
+    uint32_t started = 0;
+};
+} // namespace
+static ConnectionWait g_connection_wait;
+
 // Index of `step` within the active subset, or -1 if not present.
 static int subset_index_of(helix::wizard::StepId step) {
     for (size_t i = 0; i < g_step_subset.size(); ++i) {
@@ -270,6 +282,7 @@ static void on_next_clicked(lv_event_t* e);
 static void ui_wizard_load_screen(helix::wizard::StepId step);
 static void ui_wizard_cleanup_current_screen();
 static void dismiss_wizard_container();
+static void cancel_connection_wait();
 static void publish_chrome_texts();
 static const char* get_step_title_from_xml(const char* comp_name);
 static const char* get_step_subtitle_from_xml(const char* comp_name);
@@ -458,6 +471,8 @@ void ui_wizard_init_subjects() {
 }
 
 void ui_wizard_deinit_subjects() {
+    g_connection_wait.timer.reset();
+
     // Shutdown cancel for the completion one-shots: this runs from
     // StaticPanelRegistry::destroy_all() while LVGL is still alive, the last
     // point where an armed runout check or Home navigation can be stood down
@@ -588,6 +603,7 @@ lv_obj_t* ui_wizard_create_targeted(lv_obj_t* parent, std::vector<helix::wizard:
 void ui_wizard_navigate_to_step(helix::wizard::StepId step) {
     using helix::wizard::StepId;
     spdlog::debug("[Wizard] Navigating to step {}", helix::wizard::to_string(step));
+    cancel_connection_wait();
 
     // When starting the wizard from the very first step, forward past any of the
     // leading steps (touch calibration, language, WiFi) that should be skipped.
@@ -925,6 +941,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
 // post-wizard re-discovery, or the deferred Home navigation — those are
 // completion-mode specific and remain in ui_wizard_complete().
 static void dismiss_wizard_container() {
+    g_connection_wait.timer.reset();
     ui_wizard_cleanup_current_screen();
     force_touch_calibration_step(false);
 
@@ -1142,6 +1159,7 @@ static void on_back_clicked(lv_event_t* e) {
     if (navigating)
         return;
     navigating = true;
+    cancel_connection_wait();
     auto current = static_cast<StepId>(lv_subject_get_int(&current_step));
 
     // Targeted (subset) session: retreat only within the requested subset.
@@ -1207,10 +1225,85 @@ static void ui_wizard_maybe_auto_configure_single_sensor(const helix::wizard::St
     }
 }
 
+/// The verdict on a Next that lands on the Connection step, from the connection
+/// as it is now.
+static helix::ConnectionMove connection_move(const helix::wizard::StepContext& ctx,
+                                             uint32_t waited_ms) {
+    IMoonrakerClient* client = get_moonraker_client();
+    if (!client) {
+        return helix::ConnectionMove::Show;
+    }
+    // The URL the client is dialing covers both --moonraker and the saved host.
+    const std::string host = helix::extract_host_from_websocket_url(client->get_last_url());
+    const bool local = !host.empty() && helix::is_moonraker_on_same_host(host);
+    return helix::wizard_connection_move(ctx.preset.first_run || helix::is_printer_embedded(),
+                                         local, client->get_connection_state(), waited_ms);
+}
+
+static void advance_past_connection(const helix::wizard::StepContext& ctx,
+                                    const std::vector<helix::StepSkip>& skips) {
+    spdlog::info("[Wizard] Connected, skipping connection step");
+    auto after_conn = helix::wizard_next(helix::wizard::StepId::Connection, skips);
+    if (!after_conn) {
+        ui_wizard_complete();
+        navigating = false;
+        return;
+    }
+    // The filament step may be among the steps we jump over; honor the
+    // single-sensor auto-config side effect if applicable.
+    ui_wizard_maybe_auto_configure_single_sensor(ctx);
+    schedule_navigate_to_step(*after_conn);
+}
+
+/// Drops a pending wait and gives the screen it held its subtitle and Next back.
+static void cancel_connection_wait() {
+    if (!g_connection_wait.timer) {
+        return;
+    }
+    g_connection_wait.timer.reset();
+    lv_subject_set_int(&connection_test_passed, 1);
+    const auto step = static_cast<helix::wizard::StepId>(lv_subject_get_int(&current_step));
+    if (auto* s = helix::wizard::step_by_id(step)) {
+        lv_subject_set_string(&wizard_subtitle,
+                              lv_tr(get_step_subtitle_from_xml(s->component_name())));
+    }
+}
+
+static void on_connection_wait_tick(lv_timer_t* /*timer*/) {
+    if (!wizard_container) {
+        g_connection_wait.timer.reset();
+        return;
+    }
+    const uint32_t waited = lv_tick_elaps(g_connection_wait.started);
+    // Context and skips are read now: connecting can change which steps apply.
+    auto ctx = helix::wizard::build_context();
+    const helix::ConnectionMove move = connection_move(ctx, waited);
+    if (move == helix::ConnectionMove::Wait) {
+        return;
+    }
+    g_connection_wait.timer.reset();
+    navigating = true;
+    if (move == helix::ConnectionMove::Skip) {
+        ui_wizard_ensure_filament_sensors_discovered();
+        advance_past_connection(ctx, helix::wizard::skip_vector(ctx));
+        return;
+    }
+    spdlog::warn("[Wizard] No printer connection after {} ms, showing the connection step", waited);
+    schedule_navigate_to_step(helix::wizard::StepId::Connection);
+}
+
+static void start_connection_wait() {
+    spdlog::info("[Wizard] Waiting for the printer before leaving this step");
+    lv_subject_set_string(&wizard_subtitle, lv_tr("Waiting for the printer"));
+    lv_subject_set_int(&connection_test_passed, 0);
+    g_connection_wait.started = lv_tick_get();
+    g_connection_wait.timer.reset(lv_timer_create(on_connection_wait_tick, 250, nullptr));
+}
+
 static void on_next_clicked(lv_event_t* e) {
     using helix::wizard::StepId;
     (void)e;
-    if (navigating)
+    if (navigating || g_connection_wait.timer)
         return;
     navigating = true;
     auto current = static_cast<StepId>(lv_subject_get_int(&current_step));
@@ -1270,28 +1363,19 @@ static void on_next_clicked(lv_event_t* e) {
         return;
     }
 
-    // Fast path: auto-validate the connection step when there is nothing to ask.
-    // Two cases qualify, both requiring a live connection:
-    //   - preset first-run, where a complete preset is already applied;
-    //   - a printer-embedded build, where Moonraker is by definition on this box,
-    //     so the address is not a question the user can meaningfully answer.
-    // build_context() reads Config::has_preset() live, so a preset applied by
-    // auto-detection between wizard init and now is honored here.
-    if (*next == StepId::Connection && (ctx.preset.first_run || helix::is_printer_embedded())) {
-        IMoonrakerClient* client = get_moonraker_client();
-        if (client && client->get_connection_state() == ConnectionState::CONNECTED) {
-            spdlog::info("[Wizard] Preset mode: already connected, skipping connection step");
-            auto after_conn = helix::wizard_next(StepId::Connection, skips);
-            if (!after_conn) {
-                ui_wizard_complete();
-                navigating = false;
-                return;
-            }
-            // The filament step may be among the steps we jump over; honor the
-            // single-sensor auto-config side effect if applicable.
-            ui_wizard_maybe_auto_configure_single_sensor(ctx);
-            schedule_navigate_to_step(*after_conn);
+    // The connection step asks nothing on a preset first run or a printer-embedded
+    // build, once Moonraker answers.
+    if (*next == StepId::Connection) {
+        switch (connection_move(ctx, 0)) {
+        case helix::ConnectionMove::Skip:
+            advance_past_connection(ctx, skips);
             return;
+        case helix::ConnectionMove::Wait:
+            start_connection_wait();
+            navigating = false;
+            return;
+        case helix::ConnectionMove::Show:
+            break;
         }
     }
 
