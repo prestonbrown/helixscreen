@@ -5,6 +5,81 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.6] - 2026-12-28
+
+This beta is mostly fixes from people running beta.5: touch calibration, resuming after a power cut, Wi-Fi and Eddy NG probes. The filament picture shows how much is left on each spool, the Sovol M1D gets its own setup, and a debug bundle can be sent from Mainsail or Fluidd when the screen is frozen.
+
+### Added
+
+- **Debug bundle from the console** - type `HELIX_DEBUG_BUNDLE` in Mainsail or Fluidd and the share code comes back there, even with a frozen screen. Web Setup can send one too, `helix-screen --send-debug-bundle` does it over SSH, and after a freeze HelixScreen asks once at the next start. Nothing is sent unless you ask.
+- **Sovol M1D Essential and Advanced** - each has its own preset, matched to Sovol's stock configuration. DIEHARDave ran beta.5 on a real one, and much of this comes from that report; the fixes below still need a try on the printer.
+- **Every tool on Home** - a printer with five or more tools gets a wide Tool Switcher with each tool's number, temperature and material.
+- **Ukrainian** can be chosen; it reads in English until its translation arrives (#2475).
+- **What's left on each spool** - the filament picture shows the grams or length left under each filament type, when there is room for all of them in one row.
+- **Spoolman color names** - spool lists show each spool's color name, and search finds it.
+- **More while paused** - the More menu of a paused print has the filament actions and two macros you choose.
+- **Coach while it prints** - the first layer coach shows the strips and the current step, and nudges the height by 0.01 mm as they print.
+- **Touch calibration without aiming** - hold a finger still for 10 seconds to open it. It closes by itself after a minute without a touch.
+- **Moonraker's warnings** are listed under the bell.
+- **Light Off Delay** has an Immediately choice, so the chamber light goes off the moment the screen sleeps.
+- **Active spool** - a filament system that says it switches Spoolman's active spool itself is left to do it.
+
+### Fixed
+
+**Connection and setup**
+
+- A stopped Klipper shows its error right away instead of looking disconnected (#2474).
+- The shared screen no longer answers "500 Internal Server Error" after an update when the nginx workaround from #2453 had been added by hand (#2297).
+- Setup waits for a printer that is still starting, until its hardware is known.
+- A new install starts at full brightness, so a TFT50 is no longer black (#2340).
+
+**Resume after a power cut**
+
+- The print no longer shifts in X and Y while priming, and it primes at the part instead of in the air (#2043).
+- It resumes with the print's skew correction, or asks when it cannot tell (#2043).
+- An update notice no longer covers the resume question (#2043).
+
+**Touch**
+
+- A wrong stored touch range no longer blocks recalibration.
+- A held jog button keeps its press, and a held Home tile no longer turns the page.
+
+**Probe and calibration**
+
+- Eddy NG is recognized and offers only commands it has (#2297).
+- Probe results from current Klipper are read again.
+- Saving one calibration result changes only that result, and a failed read never overwrites the others.
+- Calibration screens fit 480x320 and 480x800.
+
+**Sovol M1D**
+
+- A tool change and the fan slider reach the nozzle and fan they name, also with Sovol's newer firmware.
+- The installer stops Sovol's own screen, and HelixScreen turns the panel's light on when it starts (#2477).
+- Editing or clearing a spool no longer hides later scans of a tag reader.
+
+**Filament**
+
+- Changing one spool's color no longer changes every spool of that filament.
+- A Klipper restart no longer asks about filament the bypass holds.
+- Leftover filament actions are dropped once a pause is over.
+- Fixed a crash that could follow when the filament page was opened again and its layout changed at the same moment.
+
+**Wi-Fi**
+
+- A join that is cut short keeps a password that worked and leaves no untried one behind.
+- Typing the password of a saved network again keeps its other settings.
+
+**Screen**
+
+- A graphics driver that crashes while it loads is turned off after the first crash instead of crashing at every dialog (#2477).
+- The flip clock takes a quarter of the work to draw a flipping card, and the screen no longer goes blank over it.
+- The print start steps show the printer's own status line.
+- Fixed Russian texts, and long names that ran out of their space.
+
+### Changed
+
+- Printer pictures take about half the space.
+
 ## [1.2.0-beta.5] - 2026-12-27
 
 This beta follows beta.3; beta.4 was never released. You can now measure and correct a printer's skew from the screen, print a test cube, and see why a grayed-out button is grayed out. Most dialogs that asked for more than one answer are now full pages, the spool editor and Print Tuning are redesigned, and there is a new default look. It also has early support for the Sovol M1D and many fixes to filament systems, cameras and power-loss recovery.
@@ -12020,6 +12095,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.5...v1.2.0-beta.6
 [1.2.0-beta.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.5
 [1.2.0-beta.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.2...v1.2.0-beta.3
 [1.2.0-beta.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.1...v1.2.0-beta.2
