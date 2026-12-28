@@ -45,6 +45,12 @@ Also on the whole tree at HEAD: inside an LV_EVENT_DELETE callback, a WidgetRef 
 compared with the event's target. Its own hook can run first, so it already reads nullptr
 and the comparison is silently false; the callback asks names_dying() instead.
 
+Also on the working tree: the setting rows in ui_xml (setting_toggle_row,
+setting_dropdown_row and setting_slider_row tags, comments aside) number at most the
+settings_controls row of tests/ceiling.tsv. A plugin's own settings page is built from
+its manifest, so it holds none. A branch that raises the row carries a
+`Settings-ceiling: approved by Preston, <reason>` commit line.
+
 Every finding exits 1. File size is not judged here: scripts/ratchet_report.py counts
 the C++ files over FILE_CAP lines each week.
 
@@ -68,6 +74,10 @@ from source_strip import blank_cxx
 # The line count past which scripts/ratchet_report.py counts a C++ file as oversized:
 # p97 of the tree's C++ files (median 180, p95 ~1080).
 FILE_CAP = 1500
+
+CEILING = "tests/ceiling.tsv"
+SETTING_ROW = re.compile(r"<setting_(?:toggle|dropdown|slider)_row\b")
+XML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 CXX_SOURCES = (":(glob)src/**/*.cpp", ":(glob)src/**/*.h", ":(glob)include/**/*.h",
                ":(glob)tests/**/*.cpp", ":(glob)tests/**/*.h")
@@ -652,6 +662,25 @@ def report(root: Path) -> int:
     return 0
 
 
+def settings_controls(root: Path) -> int:
+    return sum(len(SETTING_ROW.findall(XML_COMMENT.sub("", p.read_text(encoding="utf-8"))))
+               for p in (root / "ui_xml").rglob("*.xml"))
+
+
+def settings_cap(text: str) -> int | None:
+    for line in text.splitlines():
+        name, _, value = line.partition("\t")
+        if name == "settings_controls" and value.strip().isdigit():
+            return int(value)
+    return None
+
+
+def committed_settings_cap(root: Path, rev: str) -> int | None:
+    if not git(root, "ls-tree", "--name-only", rev, "--", CEILING):
+        return None
+    return settings_cap(git(root, "show", f"{rev}:{CEILING}"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", help="REV, or 'auto' for diff_base.py's fork point")
@@ -681,6 +710,17 @@ def main(argv=None) -> int:
         for hit in compares:
             print(f"❌ {hit}: a WidgetRef compared with the target in an LV_EVENT_DELETE callback. "
                   f"Its hook can run first and read nullptr; use names_dying(target)")
+        return 1
+    controls = settings_controls(root)
+    ceiling = root / CEILING
+    cap = settings_cap(ceiling.read_text(encoding="utf-8")) if ceiling.is_file() else None
+    if controls and cap is None:
+        print(f"❌ {CEILING} has no whole-number settings_controls row")
+        return 1
+    if controls and controls > cap:
+        print(f"❌ ui_xml holds {controls} setting rows (toggle, dropdown, slider), at most "
+              f"{cap} ({CEILING}). A new setting replaces one: remove one, or make it "
+              f"automatic. Only Preston raises the cap: ask, never edit it on your own")
         return 1
     if not args.base:
         ap.error("--base is required")
@@ -744,6 +784,14 @@ def main(argv=None) -> int:
         failures.append(f"static active-instance pointers grew by {grown} ({names}): route "
                         f"the XML callback through the widget's user data or an existing "
                         f"owner instead of a new static")
+
+    was = committed_settings_cap(root, fork)
+    now = committed_settings_cap(root, "HEAD")
+    if was is not None and now is not None and now > was and not re.search(
+            r"^Settings-ceiling: *approved by Preston, *\S", git(root, "log", "--format=%B",
+                                                                f"{fork}..HEAD"), re.M):
+        failures.append(f"{CEILING} raises settings_controls from {was} to {now} without a "
+                        f"'Settings-ceiling: approved by Preston, <reason>' commit line")
 
     if failures:
         for f in failures:

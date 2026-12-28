@@ -7,7 +7,7 @@
 # shellcheck disable=SC2034,SC2154
 
 # Growth ratchets: global access beside an injected dependency,
-# static active-instance pointers (#1945)
+# static active-instance pointers (#1945), and the cap on setting rows
 qc_growth_ratchets() {
   local out="$QC_TMP/growth_ratchets.out" rc=0
   SECTION_START=$(date +%s)
@@ -23,4 +23,4 @@ qc_growth_ratchets() {
   return 0
 }
 
-QC_TRIGGER_qc_growth_ratchets='^(tests|src|include)/.*\.(cpp|h)$|^scripts/check_growth_ratchets\.py$'
+QC_TRIGGER_qc_growth_ratchets='^(tests|src|include)/.*\.(cpp|h)$|^ui_xml/.*\.xml$|^tests/ceiling\.tsv$|^scripts/check_growth_ratchets\.py$'

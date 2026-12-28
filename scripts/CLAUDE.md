@@ -198,7 +198,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_vendor_branches.py` | Ratchet: generic code must not branch on a vendor |
 | `check_hold_ends_press.py` | Fail on a `long_pressed` handler that neither ends its press nor opts out |
 | `check_hand_rolled_swatch.py` | Ratchet on colour swatches drawn by hand instead of the swatch painter |
-| `check_growth_ratchets.py` | A branch does not add global access or active-instance pointers |
+| `check_growth_ratchets.py` | A branch does not add global access or active-instance pointers, or setting rows past `tests/ceiling.tsv` |
 | `check_layering.py` | The layer map; `qc_layering` fails a cleared include pair's return |
 | `code_lint.sh` | The tree-wide code lints too small for a script of their own |
 | `check_comment_archaeology.py` | Ratchet on commit SHAs in comments, plus history phrases at commit |
