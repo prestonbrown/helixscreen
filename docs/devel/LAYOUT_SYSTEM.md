@@ -850,7 +850,7 @@ coordinates off the smaller grid. A slot has no place in `disabled`: a grid with
 one gives it a `null` placement (`"xlarge@14x10": null`), which leaves it off that grid and
 stops the bare key's region applying there. The "every measured grid is covered or declared empty" case
 in `test_default_layout.cpp` resolves each measured grid with every gate open, every gate
-open but no AMS, every gate open but no tool changer, and every gate closed. With gates open
+open but no AMS, few heads or no tool changer, and every gate closed. With gates open
 the empty tracks must be exactly the grid's declared `gaps`; with no tool changer or gates
 closed an empty track must be a declared gap or a slot cell nothing qualified for. An
 undeclared hole fails, and so does an overlap.
@@ -862,7 +862,9 @@ A key may also name a capability subject: `"medium+ams_is_tool_changer"` or
 the same key without it; at each rung of the fallback chain the order is
 `<tier>@<grid>+<subject>`, `<tier>@<grid>`, `<tier>+<subject>`, `<tier>`, so a grid's own key
 still beats an arrangement written for the tier's usual grid. Placements, slot regions,
-`disabled` and `gaps` all take the form, which lets one tier carry a second arrangement for a
+`disabled` and `gaps` all take the form. A key may join subjects (`"medium+a+b"`): it holds
+while every one is non-zero, and of the keys that hold at one rung the one naming the most
+subjects wins. The form lets one tier carry a second arrangement for a
 class of printer without a variant. The subject is consulted through the snapshot like a
 `requires` subject, so it is part of the signature and a change re-resolves an unedited default.
 
@@ -875,6 +877,18 @@ image with the 2x4 gap; large and xlarge widen the image to 6x4 beside a 2x4 gap
 where print_status sits beside the image, leaves the 4x2 block left of the fans empty. The
 portrait and ultrawide tables carry no tool switcher, so they keep their temperature tiles,
 and `micro@8x6` keeps its own arrangement.
+
+**More than four heads** (`+ams_is_tool_changer+tool_heads_many`): the narrow 4x2 strip holds
+four touch-sized segments at 800x480, so `ToolState` publishes `tool_heads_many` (1 above
+`ToolState::kNarrowStripHeads` physical heads) and these keys place `tool_switcher` as a fixed
+anchor sized for a segment per head, on the portrait and ultrawide tables too. Beside it go
+`bed_temperature` and the `many_tools_env` slot, whose first cell reads `CHAMBER_FIRST`: the
+chamber on an enclosed printer, else the first `ENV_FIL` readout the printer has. Seven heads
+need 348 px of rail in one row and 198x98 px in two. From medium up the strip is one row under
+a band of readouts; micro, tiny and small give it 6x4 or 8x4 tracks beside a 4x4 image, two
+rows, and move the readouts to the bottom; the 16x10 grids drop the bed mesh so the strip can
+be three tracks tall with the graph under the image. Two grids have no room and keep the
+arrangement they have for any tool changer: `micro@8x6` (320x240) and portrait `tiny` (320x480).
 
 A preset overlay meets these keys in two ways. Its `disabled` lists merge key by key, so the
 base table's `"<tier>+ams_is_tool_changer"` list survives an overlay's bare `"<tier>"` list and

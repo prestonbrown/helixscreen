@@ -593,8 +593,11 @@ mode; the Controls temperature card opens the same picker in Target mode, which 
 the target tool, hides the footer and only aims (see TOOL_ABSTRACTION.md, "The Target
 Tool"). The same segment also draws the target rows (`ui_xml/components/tool_target_row.xml`)
 of the Filament panel and the temperature graph. A printer with more heads than the segment
-pools hold (`ToolSwitcherWidget::kPoolSize`) is decided as unrailable and gets the face and
-the picker.
+pools hold (`ToolSwitcherWidget::kMaxRailHeads`) is decided as unrailable and gets the face and
+the picker. Above `ToolState::kNarrowStripHeads` heads the detail block shows only where it lists
+every head; otherwise the rail takes the whole box, so each cell carries its own temperature
+and material. The default layouts give those printers a wider strip (LAYOUT_SYSTEM.md
+§ "Capability-qualified keys").
 
 ### Full-page widgets
 

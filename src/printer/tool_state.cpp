@@ -97,6 +97,7 @@ void ToolState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(show_tool_badge, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(names_mounted_nozzle, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(extruder_count, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(tool_heads_many, 0, subjects_, register_xml);
 
     // Per-tool offsets: which axes this printer keeps per toolhead, and the
     // aggregate save affordance. Defaults say "this printer has none and we
@@ -1141,6 +1142,10 @@ void ToolState::invalidate_heads() {
     heads_cache_.reset();
     if (subjects_initialized_) {
         lv_subject_set_int(&extruder_count_, extruder_count());
+        const int many = physical_heads().size() > static_cast<size_t>(kNarrowStripHeads) ? 1 : 0;
+        if (lv_subject_get_int(&tool_heads_many_) != many) {
+            lv_subject_set_int(&tool_heads_many_, many);
+        }
     }
 }
 

@@ -38,6 +38,7 @@
 #include "system/telemetry_manager.h"
 #include "temperature_sensor_manager.h"
 #include "theme_manager.h"
+#include "tool_state.h"
 #include "width_sensor_manager.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -2128,6 +2129,9 @@ SubjectLifetime gate_subject_lifetime(const char* name) {
     }
     if (std::strcmp(name, "home_dryer_available") == 0) {
         return dryer_model::lifetime();
+    }
+    if (std::strcmp(name, "tool_heads_many") == 0) {
+        return ToolState::instance().get_subjects_lifetime();
     }
     if (std::strcmp(name, "perf_available") == 0) {
         return perf::PerformanceState::instance().subjects_lifetime();

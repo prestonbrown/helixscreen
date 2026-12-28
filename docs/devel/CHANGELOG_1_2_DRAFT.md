@@ -70,6 +70,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 
 - **Print Status shows every toolhead's temperature** (#1818) - and which parked head is preheating.
 - **Heads across the top of the Filament panel** - each with its target temperature or "Empty", and the same on Home's Tool Switcher.
+- **Every head on Home** - a printer with five or more tools gets a wide Tool Switcher by default, with each head's number, temperature and material, beside the bed and chamber temperatures.
 - **Snapmaker U1: set each toolhead's nozzle** - size and flow type per head, without the printer's own screen.
 - **Snapmaker U1 motor vibration compensation** - firmware 2.2.0's calibration, with a before and after check.
 - **Snapmaker U1 detection settings and SpoolLink** - bed and print detection levels (#2432), and SpoolLink tags read and written both ways with "Remember this tag?" (#2246).
