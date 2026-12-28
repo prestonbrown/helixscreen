@@ -1033,8 +1033,6 @@ std::map<int, int> PaTuningOverlay::tower_routing(int tuned_tool) {
 }
 
 void PaTuningOverlay::start_uploaded_print() {
-    // The controller's failure path already shows its own error, so the setup
-    // screen only returns; the raw fallback has no other message and says one.
     auto on_failed = [this](const std::string& message) {
         if (stage_ != STARTING) {
             return; // the other report of one failed start
@@ -1042,7 +1040,8 @@ void PaTuningOverlay::start_uploaded_print() {
         stop_observing();
         session_.abandon();
         delete_tower_file();
-        fail_start(message);
+        fail_start(message.empty() ? std::string(lv_tr("The printer did not start the print."))
+                                   : message);
     };
     // The reprint path: a file already on the printer gets the same pre-start
     // send (a toolchanger's extruder map) as any other start, with the
