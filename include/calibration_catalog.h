@@ -104,6 +104,9 @@ struct CatalogInputs {
     bool has_probe = false;
     bool has_bed_mesh = false;
     bool has_accelerometer = false;
+    /// Only the firmware's own routine can measure this printer's input shapers
+    /// (firmware_measures_shapers()): the step runs it, or is absent without it.
+    bool firmware_measures_shapers = false;
     /// The firmware routines this printer offers (available_routine_ids()).
     std::vector<std::string> routines;
     bool has_pa_cal = false;

@@ -10,6 +10,7 @@
 #include "calibration_history_store.h"
 #include "calibration_routines.h"
 #include "calibration_step.h"
+#include "save_config_restart.h"
 
 #include <chrono>
 #include <cstdint>
@@ -122,6 +123,7 @@ class ScriptedStep : public CalibrationStep {
   private:
     void run_next();
     void advance();
+    void save_config();
     void send(const RoutineAction& a, bool keep_listening = false);
     void command_done(const RoutineAction& a);
     void command_lost(const RoutineAction& a, bool connection_lost);
@@ -169,6 +171,8 @@ class ScriptedStep : public CalibrationStep {
     uint64_t session_at_send_ = 0;
     /// When the command in flight went out.
     std::chrono::steady_clock::time_point sent_at_{};
+    /// The SaveConfig action's save, followed across the restart it causes.
+    helix::ui::SaveConfigWatch save_;
     helix::AsyncLifetimeGuard lifetime_;
 };
 

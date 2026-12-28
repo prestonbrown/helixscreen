@@ -92,11 +92,15 @@ const std::array<StepRow, kStepCount>& steps_table() {
     return rows;
 }
 
+bool offers_routine(const CatalogInputs& in, std::string_view id) {
+    return std::find(in.routines.begin(), in.routines.end(), id) != in.routines.end();
+}
+
 /// Mirrors the Calibration rows' capability conditions.
 bool applies(const StepRow& row, const CatalogInputs& in) {
     switch (row.kind) {
     case StepKind::Firmware:
-        return std::find(in.routines.begin(), in.routines.end(), row.id) != in.routines.end();
+        return offers_routine(in, row.id);
     case StepKind::ZOffset:
         // A probe, or a Z endstop whose Z_ENDSTOP_CALIBRATE the strategy resolver chose.
         return (in.has_probe || in.z_strategy == ZOffsetCalibrationStrategy::ENDSTOP) &&
@@ -111,7 +115,8 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
     case StepKind::BedMesh:
         return in.has_bed_mesh;
     case StepKind::InputShaper:
-        return in.has_accelerometer;
+        return in.has_accelerometer &&
+               (!in.firmware_measures_shapers || offers_routine(in, row.id));
     case StepKind::PressureAdvance:
         return in.has_pa_cal;
     case StepKind::BeltCompare:
@@ -219,6 +224,10 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
         }
         StepInfo s;
         s.kind = row.kind;
+        if (row.kind == StepKind::InputShaper && in.firmware_measures_shapers) {
+            // The same step on the routine screen, which a guided run leaves out.
+            s.kind = StepKind::Firmware;
+        }
         s.id = row.id;
         s.name = row.name;
         s.tier = row.default_tier;

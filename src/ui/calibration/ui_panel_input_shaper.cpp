@@ -3,6 +3,7 @@
 
 #include "ui_panel_input_shaper.h"
 
+#include "ui_calibration_routine_overlay.h"
 #include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
@@ -19,6 +20,7 @@
 #include "calibration_catalog.h"
 #include "calibration_history_store.h"
 #include "calibration_intro_text.h"
+#include "calibration_routines.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
@@ -119,6 +121,13 @@ void wire_input_shaper_panel(InputShaperPanel& panel, IMoonrakerClient* client,
 
 void open_input_shaper_panel(lv_obj_t* parent_screen, IMoonrakerClient* client,
                              IMoonrakerAPI* api) {
+    if (helix::calibration::firmware_measures_shapers(get_printer_state().get_discovery())) {
+        if (!helix::ui::get_calibration_routine_overlay().open("input_shaper")) {
+            ToastManager::instance().show(
+                ToastSeverity::WARNING, lv_tr("This calibration is not available on this printer"));
+        }
+        return;
+    }
     auto& panel = get_global_input_shaper_panel();
     wire_input_shaper_panel(panel, client, api);
     panel.show(parent_screen);

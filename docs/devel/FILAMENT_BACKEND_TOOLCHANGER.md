@@ -447,6 +447,10 @@ switches on from the Klipper object list, and no other printer matches.
 - **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone and the
   tuner refuses them: a nozzle's status reports no value to read back, and a saved value would
   change all six.
+- **Input shaping** runs Sovol's `_INPUT_SHAPER`, then saves and restarts Klipper. Each carriage has
+  its own `lis2dw` and its own keys (`shaper_type_x`, `shaper_type_x_flexible_extruder`), and every
+  tool change re-applies them from the config Klipper loaded. A plain `SHAPER_CALIBRATE` always
+  listens to T0's sensor. See `CALIBRATION.md` § "Firmware Routines".
 - **Z offset** is not calibrated or saved by hand: `START_PRINT` touches the bed with the nozzle,
   zeroes the offset and rebuilds the probe's height map. The database says so
   (`firmware_managed`, `z_offset_persists: false`), so Tune calls an adjustment temporary.

@@ -58,6 +58,8 @@ void MoonrakerClientMock::Impl::append_m1d_objects(json& objects) const {
                              "filament_switch_sensor nozzle_filament_0",
                              "filament_switch_sensor nozzle_filament_1",
                              "gcode_macro _T_INNER",
+                             "gcode_macro _INPUT_SHAPER",
+                             "gcode_macro INPUT_SHAPER",
                              "gcode_macro START_PRINT",
                              "gcode_macro END_PRINT",
                              "gcode_macro _TOOL_LOCATE",

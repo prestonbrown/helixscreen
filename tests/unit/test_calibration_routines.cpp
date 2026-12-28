@@ -63,6 +63,11 @@ PrinterDiscovery printer_with(json objects, bool kalico) {
     return hw;
 }
 
+PrinterDiscovery m1d(const char* macro = "gcode_macro _INPUT_SHAPER") {
+    return printer_with({"nozzle_changer", "flexible_extruder", "heater_generic Nozzle_1", macro},
+                        false);
+}
+
 std::vector<std::string> variant_labels(const Routine& r) {
     std::vector<std::string> out;
     for (const auto& v : r.variants) {
@@ -108,6 +113,7 @@ TEST_CASE("routines: each printer is offered what its hardware and firmware can 
          printer_with({"motor_control", "box", "stepper_z"}, true),
          {motor, extruder, "cutter"},
          {"X motor", "Y motor"}},
+        {"Sovol M1D", m1d(), {"input_shaper"}, {}},
         {"PRTouch alone", printer_with({"motor_control", "prtouch"}, true), {motor, extruder}, {}},
     };
     for (const Row& row : rows) {
@@ -136,6 +142,21 @@ TEST_CASE("routines: the Kalico K2's nozzle touch sets Z in mixed mode, not Cart
     // Cartographer mode: the Cartographer does both, so its own touch setup decides.
     CHECK_FALSE(helix::sensors::touch_z::firmware_touch_sets_z(
         from_capture("creality_k2_plus_jacobean_cartographer", true)));
+}
+
+// Each carriage has its own sensor and saved shapers, which the app's X/Y test mixes up.
+TEST_CASE("routines: the M1D's input shaper step is the firmware's routine or absent",
+          "[calibration_routines][input_shaper]") {
+    for (const auto& hw : {m1d(), m1d("gcode_macro T0")}) {
+        CatalogInputs in;
+        in.has_accelerometer = true;
+        in.firmware_measures_shapers = firmware_measures_shapers(hw);
+        in.routines = available_routine_ids(hw);
+        for (const StepInfo& s : applicable_steps(in)) {
+            CHECK((s.id != std::string("input_shaper") ||
+                   (s.kind == StepKind::Firmware && !in.routines.empty())));
+        }
+    }
 }
 
 namespace {
@@ -491,6 +512,21 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: an overdue command fails on an error
     REQUIRE(outcome);
     CHECK(outcome->kind == StepOutcome::Kind::Failed);
     CHECK(api.listeners.empty());
+}
+
+TEST_CASE_METHOD(RoutineFixture, "scripted: a failed shaper test saves nothing",
+                 "[calibration_routines][input_shaper]") {
+    const bool fails = GENERATE(true, false);
+    api.hold = true;
+    run(*find_routine(m1d(), "input_shaper"), 0);
+    REQUIRE(api.held_gcodes() == std::vector<std::string>{"_INPUT_SHAPER"});
+    if (fails) {
+        console(client, "!! No active tool");
+    }
+    api.held[0].ok();
+    settle();
+    CHECK(outcome.has_value() == fails);
+    CHECK(api.held.back().gcode == (fails ? "_INPUT_SHAPER" : "SAVE_CONFIG"));
 }
 
 TEST_CASE("history: a malformed resume point is dropped, not half-read", "[calibration_routines]") {

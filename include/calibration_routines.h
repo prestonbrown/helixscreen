@@ -39,6 +39,9 @@ enum class RoutineOp : uint8_t {
     PositionedGcode,
     Prompt,     ///< ask the owner to do something by hand, then wait for their tap
     PowerCycle, ///< ask for a power cycle and pick up again once the printer is back
+    /// SAVE_CONFIG, done once Klipper is back from the restart it causes. Reached
+    /// only when every action before it finished, so a failed run saves nothing.
+    SaveConfig,
 };
 
 /// The picture beside a routine's instruction. The values are
@@ -94,7 +97,7 @@ struct RoutineAction {
     /// Gcode and PositionedGcode: the command. Prompt: what the owner does.
     /// PowerCycle: what the owner does to cycle the power.
     const char* text = "";
-    /// Gcode and PositionedGcode: the step line while the command runs.
+    /// Gcode, PositionedGcode and SaveConfig: the step line while the command runs.
     const char* phase = "";
     /// Prompt and PowerCycle: the picture beside the instruction.
     RoutineArt art = RoutineArt::None;
@@ -144,6 +147,11 @@ routine_positioned_gcode(const char* command, const char* phase, uint32_t timeou
                                                           const char* button) {
     return {RoutineOp::PowerCycle, hint,   "", RoutineArt::Power, button, 0, "", "",
             back_prompt,           nullptr};
+}
+
+[[nodiscard]] constexpr RoutineAction routine_save_config(const char* phase) {
+    return {
+        RoutineOp::SaveConfig, "SAVE_CONFIG", phase, RoutineArt::None, "", 0, "", "", "", nullptr};
 }
 
 /// Whether a console @p line is exactly the firmware's reply @p reply, once
@@ -199,10 +207,12 @@ struct RoutineInfo {
     PrereqSet prereqs;
 };
 
-/// Every routine, in run order. The catalog runs them ahead of its own steps.
+/// Every routine with a catalog step of its own, in run order. The catalog runs them ahead of its
+/// own steps.
 [[nodiscard]] const std::array<RoutineInfo, kRoutineCount>& routine_infos();
 
-/// The routine @p id, or nullptr for an id that is not a routine.
+/// The routine @p id, or nullptr for an id that is not a routine. Also knows
+/// "input_shaper", the catalog's own step, for firmware_measures_shapers().
 [[nodiscard]] const RoutineInfo* routine_info(std::string_view id);
 
 /// Whether a K2's firmware offers CALIBRATE_CUT_POS, as a gcode_macro (stock) or
@@ -212,7 +222,14 @@ struct RoutineInfo {
 /// device menu's Calibrate Cutter button.
 [[nodiscard]] bool k2_cutter_calibration_available(const PrinterDiscovery& hw);
 
-/// The routines this printer's firmware offers, in routine_infos() order.
+/// Whether only the firmware's own routine measures this printer's input shapers:
+/// its heads sit on separate carriages, each with its own accelerometer and its own
+/// saved shapers, which HelixScreen's X/Y test and [input_shaper] save know nothing
+/// about. True also when the routine itself is missing (find_routine() says).
+[[nodiscard]] bool firmware_measures_shapers(const PrinterDiscovery& hw);
+
+/// The routines this printer's firmware offers, in routine_infos() order, then its
+/// input shaper routine.
 [[nodiscard]] std::vector<Routine> available_routines(const PrinterDiscovery& hw);
 
 /// The ids of available_routines(), for CatalogInputs::routines.
