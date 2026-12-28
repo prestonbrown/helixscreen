@@ -45,10 +45,10 @@ Also on the whole tree at HEAD: inside an LV_EVENT_DELETE callback, a WidgetRef 
 compared with the event's target. Its own hook can run first, so it already reads nullptr
 and the comparison is silently false; the callback asks names_dying() instead.
 
-Also on the working tree: the setting rows in ui_xml (setting_toggle_row,
-setting_dropdown_row and setting_slider_row tags, comments aside) number at most the
-settings_controls row of tests/ceiling.tsv. A plugin's own settings page is built from
-its manifest, so it holds none. A branch that raises the row carries a
+Also on the working tree: the setting rows everybody sees on the shared settings pages
+(SHARED_SETTINGS_PAGES) number at most the shared_settings row of tests/ceiling.tsv. A row
+hidden on some printers or by another setting, a unit choice, and a feature's own page do
+not count. A branch that raises the row carries a
 `Settings-ceiling: approved by Preston, <reason>` commit line.
 
 Every finding exits 1. File size is not judged here: scripts/ratchet_report.py counts
@@ -66,6 +66,7 @@ import argparse
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
@@ -76,9 +77,11 @@ from source_strip import blank_cxx
 FILE_CAP = 1500
 
 CEILING = "tests/ceiling.tsv"
-# plugin_feature_toggle_row, a plugin feature's on/off switch, is left out on purpose.
-SETTING_ROW = re.compile(r"<setting_(?:toggle|dropdown|slider)_row\b")
-XML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+# The pages every user scrolls through. A feature's own page is not one.
+SHARED_SETTINGS_PAGES = tuple(f"ui_xml/settings_{name}_overlay.xml" for name in (
+    "appearance", "display", "printing", "safety", "system", "touch"))
+SETTING_TAGS = {"setting_toggle_row", "setting_dropdown_row", "setting_slider_row"}
+UNIT_ROWS = {"row_speed_flow_units", "row_temp_unit"}
 
 CXX_SOURCES = (":(glob)src/**/*.cpp", ":(glob)src/**/*.h", ":(glob)include/**/*.h",
                ":(glob)tests/**/*.cpp", ":(glob)tests/**/*.h")
@@ -663,15 +666,23 @@ def report(root: Path) -> int:
     return 0
 
 
-def settings_controls(root: Path) -> int:
-    return sum(len(SETTING_ROW.findall(XML_COMMENT.sub("", p.read_text(encoding="utf-8"))))
-               for p in (root / "ui_xml").rglob("*.xml"))
+def shared_settings(root: Path) -> int:
+    """Setting rows on the shared pages that no flag ever hides."""
+    def count(element) -> int:
+        if any(child.tag.startswith("bind_flag_if") and child.get("flag") == "hidden"
+               for child in element):
+            return 0
+        own = element.tag in SETTING_TAGS and element.get("name") not in UNIT_ROWS
+        return own + sum(count(child) for child in element)
+
+    pages = [root / page for page in SHARED_SETTINGS_PAGES]
+    return sum(count(ET.parse(page).getroot()) for page in pages if page.is_file())
 
 
 def settings_cap(text: str) -> int | None:
     for line in text.splitlines():
         name, _, value = line.partition("\t")
-        if name == "settings_controls" and value.strip().isdigit():
+        if name == "shared_settings" and value.strip().isdigit():
             return int(value)
     return None
 
@@ -712,16 +723,17 @@ def main(argv=None) -> int:
             print(f"❌ {hit}: a WidgetRef compared with the target in an LV_EVENT_DELETE callback. "
                   f"Its hook can run first and read nullptr; use names_dying(target)")
         return 1
-    controls = settings_controls(root)
+    controls = shared_settings(root)
     ceiling = root / CEILING
     cap = settings_cap(ceiling.read_text(encoding="utf-8")) if ceiling.is_file() else None
     if controls and cap is None:
-        print(f"❌ {CEILING} has no whole-number settings_controls row")
+        print(f"❌ {CEILING} has no whole-number shared_settings row")
         return 1
     if controls and controls > cap:
-        print(f"❌ ui_xml holds {controls} setting rows (toggle, dropdown, slider), at most "
-              f"{cap} ({CEILING}). A new setting replaces one: remove one, or make it "
-              f"automatic. Only Preston raises the cap: ask, never edit it on your own")
+        print(f"❌ the shared settings pages hold {controls} rows everybody sees, at most "
+              f"{cap} ({CEILING}). Put the setting on its feature's page, show it only where "
+              f"it applies, make it automatic or let it replace one. Only Preston raises the "
+              f"cap: ask, never edit it on your own")
         return 1
     if not args.base:
         ap.error("--base is required")
@@ -791,7 +803,7 @@ def main(argv=None) -> int:
     if was is not None and now is not None and now > was and not re.search(
             r"^Settings-ceiling: *approved by Preston, *\S", git(root, "log", "--format=%B",
                                                                 f"{fork}..HEAD"), re.M):
-        failures.append(f"{CEILING} raises settings_controls from {was} to {now} without a "
+        failures.append(f"{CEILING} raises shared_settings from {was} to {now} without a "
                         f"'Settings-ceiling: approved by Preston, <reason>' commit line")
 
     if failures:

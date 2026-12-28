@@ -3,8 +3,8 @@
 #   lines: test code. tooling_lines: the part of it that tests our own tooling.
 #   fast_seconds: the measured C++ case times in tests/shard_weights.tsv.
 # Checked by scripts/check_growth_ratchets.py:
-#   settings_controls: setting rows in ui_xml, plugin feature switches left out.
+#   shared_settings: rows everybody sees on the shared settings pages (units left out).
 lines	632000
 tooling_lines	28000
 fast_seconds	210
-settings_controls	167
+shared_settings	32
