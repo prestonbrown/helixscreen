@@ -503,11 +503,13 @@ the installed 1.2.0-alpha.8 launcher, so its `MALLOC_ARENA_MAX` was still 2.
 - **Steady code is about 11 MB** because the idle loop touches about 3.4 MB of code spread
   across the binary, and fault-around maps each touched 64 kB window whole.
 
-### With hot-code ordering (trial, not in main)
+### With hot-code ordering (1.2)
 
-`feature/hot-code-grouping` links the code the idle screen uses next to each other, so the
-64 kB windows around each touched page hold mostly code that is needed. No release has it:
-quote the figures above for a shipped build.
+The armv7 (CC1, AD5M) and mips (K1, AD5X, Creator 5) builds link the code the idle screen uses
+next to each other, so the 64 kB windows around each touched page hold mostly code that is
+needed. 1.2.0-beta.2 is the first release with it and 1.1 does not have it: quote the figures
+above for 1.1. How it works, and the K1C and Creator 5 Pro figures: `BUILD_SYSTEM.md`
+§ "Hot-code ordering".
 
 Same CC1, same commit linked both ways, steady state as defined above:
 
@@ -521,7 +523,10 @@ Same CC1, same commit linked both ways, steady state as defined above:
   System `MemAvailable` was 29,248 kB.
 - **The first minutes after a start do not improve:** startup maps nearly all of the code
   either way.
-- **Not measured:** whether Klipper and Moonraker fault less, and the AD5M.
+- **On a Creator 5 Pro held at about 25 MB available**, Klipper went back to storage for its own
+  code half as often with the hot-code build (130 against 258 times an hour), and Moonraker 39%
+  less often.
+- **Not measured:** the AD5M, and Klipper's and Moonraker's faults on the CC1.
 
 **Other boards, read-only, as found:**
 
@@ -568,8 +573,8 @@ Z-Mod, 800x480. Idle on Home, no print. For each row: stop the UI, drop the page
   idle loop needs some of it resident (about 11 MB on the CC1, above).
 - **rc.3 after 3.7 days up** read 32.4 MB `VmRSS`, 10.0 MB anonymous: no growth over a fresh
   start.
-- **Hot-code ordering is not in either build.** Its list covers armv7 only, and this kernel
-  has no `/proc/<pid>/smaps` or `pagemap` to trace a MIPS one with.
+- **Hot-code ordering is not in either build.** Releases have it from 1.2.0-beta.2 on. With this
+  much memory free it changes nothing: the kernel reclaims no code.
 - The beta.1 runs had the HelixPrint plugin prompt open over Home, so they read slightly high.
 - **During a print** (a 1.2 development build, a four-color tool-changer print, sampled every
   20 s for 4.4 min of printing): `VmRSS` 45.5-45.7 MB, `MemAvailable` 133.6-133.9 MB, CPU 9.6%

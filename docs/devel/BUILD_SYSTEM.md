@@ -521,7 +521,7 @@ build/
 
 ### Hot-code ordering
 
-The armv7 binary (CC1 and AD5M, 110-128 MB boards) links the code it runs at idle first, in one contiguous region. Behavior is unchanged; only the order of input sections in the link differs.
+The armv7 binary (CC1 and AD5M, 110-128 MB boards) and the unified mips binary (K1, AD5X, Creator 5) link the code they run at idle first, in one contiguous region. Behavior is unchanged; only the order of input sections in the link differs.
 
 **Why it matters.** The idle loop on Home touches about 3.5 MB of code spread across a 17 MB text segment. The kernel's fault-around maps the 64 kB window around every touched page, so after reclaim about 10 MB of our text stays mapped and referenced every second, and those pages win the page cache from Klipper and Moonraker. With the touched code grouped, the same idle loop keeps about 5.7 MB mapped. Measured on a CC1, steady state after `MADV_PAGEOUT` of the text plus 120 s idle:
 
@@ -560,7 +560,7 @@ Fresh starts look the same either way: startup maps nearly all of the text. A bo
 
 **Turning it off.** `make PLATFORM_TARGET=armv7 HOTCODE=0` (or `PLATFORM_TARGET=mips`) links in the default order (it still writes the link map, for a trace). To drop it for good, remove `HOTCODE_LIST` from that platform's block in `mk/cross.mk`.
 
-**Other targets and what is not built.** Only armv7 (CC1, AD5M) has a list. MIPS waits for a K1-class board measured under memory pressure; Pi and K2 have no need. gold is not used on armv7 (a different linker changes relaxation, exidx handling and the static pthread `-u` extraction), and lld cannot read GCC's LTO output. Ideas not done, by expected saving: order the string literals in `.rodata.str*` (0.5-1.0 MB), a second trace on the grouped binary to trim cold functions that share a page with hot ones, a print-time trace unioned with the idle one, `MADV_COLD` on the cold range after startup, and `MADV_RANDOM` on it.
+**Other targets and what is not built.** Only armv7 and mips have a list; Pi and K2 have no need. gold is not used on armv7 (a different linker changes relaxation, exidx handling and the static pthread `-u` extraction), and lld cannot read GCC's LTO output. Ideas not done, by expected saving: order the string literals in `.rodata.str*` (0.5-1.0 MB), a second trace on the grouped binary to trim cold functions that share a page with hot ones, a print-time trace unioned with the idle one, `MADV_COLD` on the cold range after startup, and `MADV_RANDOM` on it.
 
 **Refreshing the list.** Refresh when the coverage warning appears, and at each `x.y.0` release candidate:
 
