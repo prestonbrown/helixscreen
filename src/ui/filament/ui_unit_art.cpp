@@ -989,10 +989,15 @@ std::string lane_labels_layout_key(const AmsSystemInfo& info) {
         key += ";";
     }
     for (const AmsUnit& unit : info.units) {
-        key += std::any_of(unit.slots.begin(), unit.slots.end(),
-                           [](const SlotInfo& s) { return !s.remaining_lane_text().empty(); })
-                   ? "r"
-                   : "-";
+        // A length and a weight reserve different widths.
+        bool length = false, weight = false;
+        for (const SlotInfo& s : unit.slots) {
+            const std::string left = s.remaining_lane_text();
+            if (!left.empty())
+                (left.back() == 'm' ? length : weight) = true;
+        }
+        key += length ? "m" : "-";
+        key += weight ? "g" : "-";
     }
     return key;
 }
