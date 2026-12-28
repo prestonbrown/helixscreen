@@ -4,6 +4,7 @@
 #include "ams_backend_lane_status.h"
 
 #include "ams_fault_event.h"
+#include "color_utils.h"
 #include "filament_slot_override_store.h"
 #include "i_moonraker_api.h"
 #include "lane_source_store.h"
@@ -11,6 +12,7 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
+#include "spoolman_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -35,7 +37,7 @@ json AmsBackendLaneStatus::required_status_objects(const PrinterDiscovery& hw) {
         objects[lane_status::kObject] =
             json::array({"spec_version", "producer", "kind", "wraps", "capabilities", "automap",
                          "compat_profiles", "units", "lanes", "current_lane", "state", "error",
-                         lane_tags::kLaneStatusKey});
+                         lane_tags::kLaneStatusKey, lane_tags::kSwitchesActiveSpoolKey});
     }
     return objects;
 }
@@ -163,6 +165,10 @@ void AmsBackendLaneStatus::rebuild_locked() {
                 const ams::FilamentSlotOverride& id = record->identity;
                 ams::Observation firmware = ams::record_observation(id);
                 firmware.source = ams::ObservationSource::Firmware;
+                // The producer's record is the link: one naming no spool says unlinked.
+                if (id.spoolman_id <= 0) {
+                    firmware.spoolman_id = 0;
+                }
                 ams::ingest(lane, firmware);
                 const ams::ResolvedTemps temps = ams::resolved_temps(id);
                 slot.nozzle_temp_recommended = temps.nozzle_temp;
@@ -365,13 +371,56 @@ AmsError AmsBackendLaneStatus::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }
 
-// Identity: the producer's records, read only
+// Identity: the producer's records, written only through its commands
 
-AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& /*info*/) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return AmsErrorHelper::not_supported(
-        fmt::format("Editing lane {} on {}: its producer owns the lane records", slot_index,
-                    system_info_.type_name));
+void AmsBackendLaneStatus::narrow_edit_to_echoes(ams::Observation& edit) const {
+    // The one command carries the link; the producer states the rest in its own time.
+    ams::Observation link(edit.source);
+    link.spoolman_id = edit.spoolman_id;
+    edit = link;
+}
+
+AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& info) {
+    // What the edit states beyond the link, which no command carries. A newly picked
+    // spool's own material, brand and color are the link, not the user's words.
+    const std::optional<SpoolIdentity> picked =
+        info.spoolman_id > 0 ? SpoolmanManager::find_identity(info.spoolman_id) : std::nullopt;
+    bool dropped = false;
+    std::string gcode;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const SlotInfo* slot = system_info_.get_slot_global(slot_index);
+        // The Spoolman link is all a command can change (SPEC.md §6.3).
+        if (!slot || !status_.offers(lane_status::kCapabilitySetSpoolId) ||
+            info.local_spool_id > 0 || info.spoolman_id == slot->spoolman_id) {
+            return AmsErrorHelper::not_supported(
+                fmt::format("Editing lane {} on {}: its producer owns the lane records", slot_index,
+                            system_info_.type_name));
+        }
+        const bool unlink = info.spoolman_id <= 0;
+        const auto typed = [&](bool moved, bool from_spool) {
+            return moved && (unlink || (picked && !from_spool));
+        };
+        uint32_t spool_rgb = 0;
+        const bool spool_color = picked && parse_hex_color(picked->color_hex.c_str(), spool_rgb);
+        dropped =
+            info.mapped_tool != slot->mapped_tool ||
+            typed(info.material != slot->material, picked && info.material == picked->material) ||
+            typed(info.brand != slot->brand, picked && info.brand == picked->vendor) ||
+            typed(info.color_rgb != slot->color_rgb, !spool_color || info.color_rgb == spool_rgb);
+        gcode = "SET_SPOOL_ID LANE=" + status_.lanes[static_cast<std::size_t>(slot_index)] +
+                " SPOOL_ID=" +
+                (info.spoolman_id > 0 ? std::to_string(info.spoolman_id) : std::string());
+    }
+    AmsError sent = execute_gcode(gcode);
+    if (!sent.success() || !dropped) {
+        return sent;
+    }
+    AmsError partial(AmsResult::WRONG_STATE,
+                     fmt::format("slot {}: only the spool link was sent", slot_index),
+                     lv_tr("This filament system keeps its own spool records"), "", slot_index);
+    partial.partially_applied = true;
+    return partial;
 }
 
 void AmsBackendLaneStatus::clear_slot_override(int slot_index) {

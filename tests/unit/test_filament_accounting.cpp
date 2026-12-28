@@ -5,7 +5,9 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/filament_accounting_cases.h"
+#include "../test_helpers/registered_backend.h"
 #include "../ui_test_utils.h"
+#include "ams_backend_lane_status.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -58,7 +60,53 @@ FeedEntry feed(int tool, int lane, int spool, float gpm = 0.0f) {
     return f;
 }
 
+/// The lane_status backend, fed status frames as the subscription delivers them.
+struct LaneStatusFeed : AmsBackendLaneStatus {
+    LaneStatusFeed() : AmsBackendLaneStatus(nullptr, nullptr) {}
+    void feed(const json& status) {
+        handle_status_update(json{{"params", json::array({status, 0.0})}});
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "filament accounting: a component that switches the active spool is left to it",
+                 "[plugin_filament][lane_status]") {
+    helix::test::RegisteredBackend<LaneStatusFeed> backend;
+    backend->feed({{"lane_status",
+                    {{"spec_version", "0.1"},
+                     {"producer", {{"name", "acme"}}},
+                     {"lanes", {"E1"}},
+                     {"current_lane", "E1"}}}});
+    backend->adopt_records({{"lane0",
+                             {{"lss_version", "0.1"},
+                              {"writer", "acme"},
+                              {"lane", "0"},
+                              {"lane_name", "E1"},
+                              {"spool_id", 7}}}});
+    REQUIRE(spool_to_activate(&*backend, 0) == 7);
+    for (const char* source : {"lane_status", "lane_tags reader"}) {
+        CAPTURE(source);
+        backend->feed({{source, {{"switches_active_spool", true}}}});
+        backend->feed({{source, json::object()}});
+        CHECK(spool_to_activate(&*backend, 0) == 0);
+        // A reconnect asks before the first status arrives, over the old lane.
+        backend->on_connection_lost();
+        CHECK(spool_to_activate(&*backend, 0) == 0);
+        backend->feed({{source, {{"switches_active_spool", false}}}});
+        CHECK(spool_to_activate(&*backend, 0) == 7);
+    }
+    // A rediscovery: an object still listed keeps its word, one gone hands switching back.
+    backend->feed({{"lane_tags reader", {{"switches_active_spool", true}}}});
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"lane_tags reader"}));
+    AmsState::instance().init_backend_from_hardware(hw, nullptr, nullptr);
+    CHECK(spool_to_activate(&*backend, 0) == 0);
+    hw.parse_objects(json::array({"extruder"}));
+    AmsState::instance().init_backend_from_hardware(hw, nullptr, nullptr);
+    CHECK(spool_to_activate(&*backend, 0) == 7);
+}
 
 TEST_CASE("filament accounting: ownership follows the shared case table", "[plugin_filament]") {
     const json table = cases()["ownership"];
@@ -68,7 +116,8 @@ TEST_CASE("filament accounting: ownership follows the shared case table", "[plug
         const ActiveSpoolOwner owner =
             active_spool_owner(row["spoolman"].get<bool>(), row["manages_active_spool"].get<bool>(),
                                row["printer_switches_active_spool"].get<bool>(),
-                               row["macros_set_active_spool"].get<bool>());
+                               row["macros_set_active_spool"].get<bool>(),
+                               row.value("component_switches_active_spool", false));
         CHECK(std::string(active_spool_owner_name(owner)) == row["owner"].get<std::string>());
     }
 }
@@ -169,12 +218,14 @@ TEST_CASE("filament accounting: the spool map record", "[plugin_filament][json]"
                {"manages_active_spool", false},
                {"printer_switches_active_spool", true},
                {"macros_set_active_spool", true},
+               {"component_switches_active_spool", false},
                {"signals", json::array({first, second})}});
     CHECK(filament_spools_record(true, false, false, {}) ==
           json{{"version", kFilamentSpoolsVersion},
                {"manages_active_spool", true},
                {"printer_switches_active_spool", false},
                {"macros_set_active_spool", false},
+               {"component_switches_active_spool", false},
                {"signals", json::array()}});
 
     INFO("only the fallback's sender writes it, and only once it says something");

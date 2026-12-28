@@ -155,6 +155,22 @@ void AmsSubscriptionBackend::handle_status_update(
     }
 }
 
+bool AmsSubscriptionBackend::component_switches_active_spool() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return lane_tags_.switches_active_spool();
+}
+
+void AmsSubscriptionBackend::retain_switchers(const std::vector<std::string>& printer_objects) {
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        changed = lane_tags_.retain_switchers(printer_objects);
+    }
+    if (changed) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
+}
+
 std::optional<helix::lane_tags::LaneTag> AmsSubscriptionBackend::lane_tag(int slot_index) const {
     const std::string lane = tag_lane_name(slot_index);
     if (lane.empty()) {

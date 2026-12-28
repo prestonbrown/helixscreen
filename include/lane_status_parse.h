@@ -29,6 +29,7 @@ inline constexpr std::string_view kSpecMajor = "0";
 /// The capability tokens this reader acts on (REFERENCE.md Part A §6.2).
 inline constexpr const char* kCapabilityLoad = "load";
 inline constexpr const char* kCapabilityUnload = "unload";
+inline constexpr const char* kCapabilitySetSpoolId = "set_spool_id";
 
 enum class Kind {
     Unknown,    ///< Absent or a value the spec does not define.

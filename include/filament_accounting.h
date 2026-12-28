@@ -51,16 +51,17 @@ enum class ActiveSpoolOwner {
 /// backends report (AmsBackend::manages_active_spool()), @p
 /// printer_switches_active_spool whether the firmware switches it itself
 /// (printer_switches_active_spool()), @p macros_set_active_spool whether a
-/// T<n> macro switches it.
+/// T<n> macro switches it, @p component_switches whether a status object says its
+/// publisher does, which alone outranks a managing backend.
 ActiveSpoolOwner active_spool_owner(bool spoolman, bool manages_active_spool,
                                     bool printer_switches_active_spool,
-                                    bool macros_set_active_spool);
+                                    bool macros_set_active_spool, bool component_switches = false);
 
 /// Whether the printer's firmware switches Moonraker's active spool at every
 /// extruder change by itself: the Snapmaker U1 extended firmware's SpoolLink
 /// (a `spoollink` Klipper object or `[spoollink]` section, installed only
 /// with Spoolman configured).
-bool printer_switches_active_spool(const PrinterDiscovery& hw);
+bool printer_switches_active_spool(const PrinterDiscovery& hw, bool component_switches);
 
 /// Whether this app sets the active spool for the user's explicit link of the
 /// loaded lane (or the external spool). The automatic switches stand down for
@@ -96,10 +97,11 @@ struct FeedSignal {
 
 /// The database record: {"version", "manages_active_spool",
 /// "printer_switches_active_spool", "macros_set_active_spool",
-/// "signals": [{"object", "path", "values"}]}.
+/// "component_switches_active_spool", "signals": [{"object", "path", "values"}]}.
 nlohmann::json filament_spools_record(bool manages_active_spool, bool printer_switches_active_spool,
                                       bool macros_set_active_spool,
-                                      const std::vector<FeedSignal>& signals);
+                                      const std::vector<FeedSignal>& signals,
+                                      bool component_switches = false);
 
 /// The toolhead.extruder signal of a printer whose tools each have their own
 /// extruder: @p tool_extruders[i] is tool i's extruder name (empty for none),

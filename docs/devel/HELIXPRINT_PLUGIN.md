@@ -827,6 +827,7 @@ Who already switches the active spool (source survey, 2026-10-20):
 | AD5X IFS | no; its `manages_active_spool()` keeps Spoolman writes to explicit edits | Backend |
 | Happy Hare, spoolman mode off | no | Helix |
 | U1 with paxx SpoolLink | yes, on extruder change | Printer (stay out) |
+| Any system whose `lane_status` or `lane_tags` object reports `switches_active_spool: true` | yes, as the feeding lane changes | Printer (stay out) |
 | `T<n>` macros that call `SET_ACTIVE_SPOOL` (some INDX and klipper-toolchanger configs) | yes | Macros |
 | U1 stock, CFS, ACE, toolchanger macros without `SET_ACTIVE_SPOOL` | no | Helix |
 
@@ -842,14 +843,15 @@ Who already switches the active spool (source survey, 2026-10-20):
 | `src/ui/print/ui_panel_history_list.cpp#fetch_spool_usage` | History detail's Spools lines |
 
 **Records.** The app writes `helix-screen` / `filament_spools` = `{"version": 1,
-"manages_active_spool", "printer_switches_active_spool", "macros_set_active_spool", "signals":
+"manages_active_spool", "printer_switches_active_spool", "macros_set_active_spool",
+"component_switches_active_spool", "signals":
 [{"object", "path", "values": {"<key>": {"tool", "lane", "spool_id" (null = unlinked),
 "grams_per_mm"?}}}]}`, so the plugin learns no backend. Signals come from each backend's
 `feed_slot_signals()` (slot -> `get_slot_info()` spool, `mapped_tool`, density from the
 material) and, on a printer with more than one tool, `toolhead.extruder` with each tool's
 extruder (an extruder two tools share is left out). The first signal whose value maps wins.
 `manages_active_spool` is any backend's `manages_active_spool()`; `printer_switches_active_spool`
-is `printer_switches_active_spool(hw)`; `macros_set_active_spool` is any `T<n>` macro whose
+is `printer_switches_active_spool_now()`; `macros_set_active_spool` is any `T<n>` macro whose
 template switches the spool (`MacroParamCache::sets_active_spool`). Only the
 `fallback_sender_role` Sender writes it, only when it has a signal, through
 `post_item_if_changed`; it is rewritten when the plugin probe answers or the plugin is found
@@ -893,22 +895,30 @@ stored record, the live ledger (`status: "in_progress"`) of the job printing, or
   after an uncounted job starts fresh.
 
 **Decisions.**
-- `active_spool_owner(spoolman, manages, printer_switches, macros)`: NoSpoolman, Backend,
-  Printer, Macros or Helix. `printer_switches_active_spool(hw)` is the one place that knows
-  SpoolLink (`PrinterDiscovery::has_spoollink()`: a `spoollink` object or `[spoollink]`
-  section). Pinned by `cases.json` `ownership`.
+- `active_spool_owner(spoolman, manages, printer_switches, macros, component_switches)`:
+  NoSpoolman, Printer (a component reports it), Backend, Printer (SpoolLink), Macros or Helix,
+  first match. `printer_switches_active_spool(hw, component_switches)`
+  is the one place that knows what switches: SpoolLink (`PrinterDiscovery::has_spoollink()`: a
+  `spoollink` object or `[spoollink]` section), or a `lane_status` or `lane_tags <name>` object
+  reporting `switches_active_spool: true` (Lane Status Spec §6.3). The live value is
+  `IActiveSpoolSwitcherReport::component_switches_active_spool()`: false until reported, kept over a frame
+  without the key and across a lost connection, forgotten when a discovery no longer lists the
+  object, and a change republishes `filament_spools`.
+  `printer_switches_active_spool_now()` gathers both inputs. Pinned by `cases.json` `ownership`.
 - **Automatic switches** (the plugin, the app fallback, `AmsState::sync_current_loaded_from_backend`
   on a lane load, both AmsPanel posts) act only for Helix (`helix_sets_active_spool`).
 - **Explicit edits** have their own rule, `app_sets_spool_on_edit(owner, backend_sets_on_link)`,
   because a switcher that acts on a load or a tool change never sees a link edit: Helix and
   Macros set; Backend sets unless the firmware sets it itself on a link (AFC,
   `sets_active_spool_on_link()`), so the app sets it for Happy Hare, AD5X and INDX; Printer
-  (SpoolLink) and NoSpoolman leave it. `commit_slot_edit` sets only for the loaded lane, and
+  and NoSpoolman leave it. `commit_slot_edit` sets only for the loaded lane, and
   the lane editor never posts a newly created spool itself. The external spool sets or clears
   only while it is what feeds (`AmsState::external_spool_feeds`: no filament system, a backend's
   bypass engaged, or no lane loaded). An unlink, of a lane or of the external spool, clears the
-  active spool whoever switches spools (no firmware drops a link Moonraker holds), but only
-  while it is still the spool unlinked (`AmsState::clear_active_spool_if`).
+  active spool even where SpoolLink or a backend switches (no firmware drops a link Moonraker
+  holds), but only while it is still the spool unlinked (`AmsState::clear_active_spool_if`).
+  Where an object reports `switches_active_spool: true`, the app clears nothing: that
+  component does.
 - `spool_switch` / `decide_spool_switch(feed, active, mapped)`: set a linked feed's spool; an
   unlinked feed clears only a spool the map links elsewhere. Pinned by `cases.json` `switch`.
 - `signal_key` / `feed_signal_key`: integer (or integral float) as digits, non-empty string as

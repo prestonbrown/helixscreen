@@ -1,5 +1,5 @@
 {
-  "comment": "The filament accounting rules both suites read: moonraker-plugin/helix_filament.py and include/filament_accounting.h. `ownership`: who switches Moonraker's active spool, from the spoolman component's presence and the filament_spools record the app writes (manages_active_spool from the filament backend, printer_switches_active_spool from firmware such as the U1 extended firmware's SpoolLink, macros_set_active_spool from T<n> macros) (backend and spoolman_mode label the row; the app folds them into manages_active_spool). `keys`: how a status value becomes a lookup key in a signal's `values`. `switch`: what to do with the active spool when a feed is read.",
+  "comment": "The filament accounting rules both suites read: moonraker-plugin/helix_filament.py and include/filament_accounting.h. `ownership`: who switches Moonraker's active spool, from the spoolman component's presence and the filament_spools record the app writes (manages_active_spool from the filament backend, printer_switches_active_spool from firmware such as the U1 extended firmware's SpoolLink or a lane_status / lane_tags object reporting switches_active_spool, macros_set_active_spool from T<n> macros) (backend and spoolman_mode label the row; the app folds them into manages_active_spool). `keys`: how a status value becomes a lookup key in a signal's `values`. `switch`: what to do with the active spool when a feed is read.",
   "ownership": [
     {"name": "AFC", "backend": "AFC", "spoolman_mode": null, "spoolman": true,
      "manages_active_spool": true, "printer_switches_active_spool": false, "macros_set_active_spool": false, "owner": "backend"},
@@ -17,6 +17,8 @@
      "manages_active_spool": false, "printer_switches_active_spool": true, "macros_set_active_spool": false, "owner": "printer"},
     {"name": "SpoolLink and T<n> macros that set the spool", "backend": "Snapmaker U1", "spoolman_mode": null, "spoolman": true,
      "manages_active_spool": false, "printer_switches_active_spool": true, "macros_set_active_spool": true, "owner": "printer"},
+    {"name": "Happy Hare, a lane_status object says it switches", "backend": "Happy Hare", "spoolman_mode": "push", "spoolman": true,
+     "manages_active_spool": true, "printer_switches_active_spool": true, "macros_set_active_spool": false, "component_switches_active_spool": true, "owner": "printer"},
     {"name": "CFS", "backend": "CFS", "spoolman_mode": null, "spoolman": true,
      "manages_active_spool": false, "printer_switches_active_spool": false, "macros_set_active_spool": false, "owner": "helix"},
     {"name": "ACE", "backend": "ACE", "spoolman_mode": null, "spoolman": true,

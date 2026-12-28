@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ams_active_spool_switcher.h"
 #include "ams_backend.h"
 #include "async_lifetime_guard.h"
 #include "core/timer_guard.h"
@@ -33,7 +34,7 @@ namespace helix {
 /// asked), who may act right now, and the lane records. What an operation, an edit or a drying
 /// cycle is belongs to AmsEngineBackend, the base of every backend but AmsBackendLaneStatus,
 /// which shows lanes another program runs.
-class AmsSubscriptionBackend : public AmsBackend {
+class AmsSubscriptionBackend : public AmsBackend, public helix::IActiveSpoolSwitcherReport {
   public:
     /// A record that only holds extras (holds_extras_only(), beside AFC's or Happy Hare's own)
     /// keeps no colors.
@@ -120,6 +121,14 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// What the tag readers report for the lane tag_lane_name() names.
     [[nodiscard]] std::optional<helix::lane_tags::LaneTag> lane_tag(int slot_index) const override;
+    [[nodiscard]] bool component_switches_active_spool() const override;
+    [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::IActiveSpoolSwitcherReport>()) {
+            return static_cast<helix::IActiveSpoolSwitcherReport*>(this);
+        }
+        return AmsBackend::capability(tag);
+    }
+    void retain_switchers(const std::vector<std::string>& printer_objects) override;
 
     /// For a backend that implements IEditFollowUp: refuses while a print holds the printer, paused
     /// included, then do_run_edit_follow_up().
