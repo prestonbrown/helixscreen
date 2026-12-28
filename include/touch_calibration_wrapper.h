@@ -109,7 +109,7 @@ lv_point_t map_touch_point_to_screen(lv_indev_t* indev, lv_point_t driver_point)
 
 /// Load stored touch calibration coefficients from Config.
 /// Returns TouchCalibration with valid=false if none stored or invalid.
-TouchCalibration load_touch_calibration();
+TouchCalibration load_touch_calibration(const TouchRangeSettings& uncalibrated = {});
 
 /// Read back the raw digitizer coordinate behind the most recent calibrated read.
 /// Returns false when the active backend has no raw source (desktop/SDL) or no

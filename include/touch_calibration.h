@@ -508,8 +508,22 @@ enum class TouchRangeSource {
 /// Stable lowercase name for a range source, for logs and the debug bundle.
 const char* touch_range_source_name(TouchRangeSource source);
 
+/// The range a device runs with no stored one: the declared one, or the display's
+/// size when the declaration is transposed (@p display_size). Invalid when the
+/// declared range is unknown or has no span.
+TouchRangeSettings uncalibrated_touch_range(bool got_range, int min_x, int max_x, int min_y,
+                                            int max_y, bool swap_axes, bool display_size,
+                                            int screen_w, int screen_h);
+
+/// Whether readings inside @p uncalibrated reach at least 1/8 of each screen
+/// axis through @p stored. Below that the axis is in effect clamped to one edge
+/// and no control can be tapped, so the stored range is not one this device
+/// could have calibrated. True when @p uncalibrated is unknown.
+bool stored_touch_range_usable(const TouchRangeSettings& stored,
+                               const TouchRangeSettings& uncalibrated);
+
 /// Which ABS range an evdev touch device runs, loudest first: an environment
-/// override, then a stored calibration range, then the declared one.
+/// override, then a usable stored calibration range, then the declared one.
 ///
 /// lv_evdev scales into the display's native resolution and the rotation runs
 /// after it, so a range solved on an unrotated display is native digitizer space
@@ -522,7 +536,8 @@ const char* touch_range_source_name(TouchRangeSource source);
 ///
 /// @param applied_rotation Rotation the display is at now, from display_rotation_degrees()
 TouchRangeSource resolve_touch_range_source(bool env_range_override,
-                                            const TouchRangeSettings& stored, int applied_rotation);
+                                            const TouchRangeSettings& stored, int applied_rotation,
+                                            const TouchRangeSettings& uncalibrated = {});
 
 /**
  * @brief The touch pipeline exactly as the display backend programmed it
@@ -557,6 +572,9 @@ struct TouchPipelineInfo {
     /// Captured here rather than re-read on demand because a debug bundle is
     /// assembled on a worker thread and Config has no synchronisation of its own.
     TouchRangeSettings stored;
+
+    /// uncalibrated_touch_range() for this device
+    TouchRangeSettings uncalibrated;
 };
 
 /**

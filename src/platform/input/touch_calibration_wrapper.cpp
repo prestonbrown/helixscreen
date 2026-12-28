@@ -356,11 +356,23 @@ void save_touch_range(const TouchRangeSettings& range) {
                  range.capture_rotation);
 }
 
-TouchCalibration load_touch_calibration() {
+TouchCalibration load_touch_calibration(const TouchRangeSettings& uncalibrated) {
     helix::Config* cfg = helix::Config::get_instance();
     TouchCalibration cal;
 
-    cal.valid = cfg->get<bool>("/input/calibration/valid", false);
+    // An affine saved beside an unusable range was solved over it, so neither
+    // applies. Both stay in the file until a new calibration replaces them.
+    const TouchRangeSettings stored = load_touch_range();
+    const bool unusable = stored.valid && !stored_touch_range_usable(stored, uncalibrated);
+    if (unusable) {
+        spdlog::warn("[TouchCal] Stored touch range X({}..{}) Y({}..{}) is out of the device's "
+                     "reach - ignoring it and asking for a new calibration",
+                     stored.min_x, stored.max_x, stored.min_y, stored.max_y);
+        cfg->set<bool>("/input/force_calibration", true);
+        cfg->save();
+    }
+
+    cal.valid = !unusable && cfg->get<bool>("/input/calibration/valid", false);
     // Every save writes the rotation key (touch_calibration_session.cpp#write_affine),
     // so a record without one states no basis. Zero reproduces what such a record did
     // when it was written - the matrix was handed panel-space points directly - and it
@@ -376,7 +388,7 @@ TouchCalibration load_touch_calibration() {
         // the range carries the whole mapping and the residual is an identity. The
         // platform default is a whole second mapping; composing it on top of a range
         // the user just measured would undo the calibration they ran (#1259, #1276).
-        if (load_touch_range().valid) {
+        if (stored.valid && !unusable) {
             spdlog::info("[TouchCal] Stored touch range in effect with no residual affine - "
                          "platform default not applied");
             return cal;

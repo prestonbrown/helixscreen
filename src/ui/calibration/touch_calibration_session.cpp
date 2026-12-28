@@ -109,6 +109,7 @@ bool commit_calibration_result(ICalibrationSink* sink, const TouchCalibration& c
     }
     save_touch_range(range);
     write_affine(*Config::get_instance(), installed.affine);
+    Config::get_instance()->set<bool>("/input/force_calibration", false);
 
     const char* affine_kind =
         !installed.affine.valid ? "none" : (installed.range_installed ? "residual" : "full");
@@ -121,6 +122,7 @@ bool commit_calibration_result(ICalibrationSink* sink, const TouchCalibration& c
 void TouchCalibrationSession::begin_capture(ICalibrationSink& sink) {
     backup_ = sink.current_calibration();
     range_backup_ = sink.current_touch_range();
+    capture_range_ = range_backup_;
     has_backup_ = true;
     sink.disable_affine();
     spdlog::debug("[TouchCalSession] begin_capture: backup snapshotted (valid={}), affine disabled",
@@ -131,7 +133,7 @@ void TouchCalibrationSession::revert_for_retry(ICalibrationSink& sink) {
     // The candidate may have re-programmed the evdev range, and the next capture
     // has to run under the range the session began with: the full affine
     // compute_range_fit() pairs with the raw points is solved against it.
-    restore_range(sink, range_backup_);
+    restore_range(sink, capture_range_);
     bool reverted = has_backup_ && backup_.valid;
     if (reverted) {
         sink.apply_calibration(backup_);
@@ -148,10 +150,22 @@ void TouchCalibrationSession::revert_for_retry(ICalibrationSink& sink) {
                   reverted);
 }
 
+void TouchCalibrationSession::leave_stored_range(ICalibrationSink& sink) {
+    if (capture_range_.source != TouchRangeSource::Stored || !range_backup_.uncalibrated.valid) {
+        return;
+    }
+    spdlog::warn("[TouchCalSession] Capture cannot be solved over the stored touch range - "
+                 "capturing over the declared one");
+    capture_range_.range = range_backup_.uncalibrated;
+    capture_range_.source = TouchRangeSource::Declared;
+    restore_range(sink, capture_range_);
+}
+
 void TouchCalibrationSession::commit() {
     has_backup_ = false;
     backup_ = {};
     range_backup_ = {};
+    capture_range_ = {};
     spdlog::debug("[TouchCalSession] commit: backup dropped (new calibration kept)");
 }
 
@@ -178,6 +192,7 @@ void TouchCalibrationSession::restore(ICalibrationSink& sink) {
     has_backup_ = false;
     backup_ = {};
     range_backup_ = {};
+    capture_range_ = {};
     spdlog::debug("[TouchCalSession] restore: restored backup={}, affine re-enabled", reverted);
 }
 

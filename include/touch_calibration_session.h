@@ -11,6 +11,7 @@ namespace helix {
 struct LiveTouchRange {
     TouchRangeSettings range; ///< valid=false: no evdev stage, or its range is unknown
     TouchRangeSource source = TouchRangeSource::None;
+    TouchRangeSettings uncalibrated; ///< valid=false: the declared range is unknown
 };
 
 /// The four touch-calibration operations an interactive calibration session
@@ -157,6 +158,14 @@ class TouchCalibrationSession {
     /// fast-revert).
     void revert_for_retry(ICalibrationSink& sink);
 
+    /// A capture that could not be solved may be clamped flat by a wrong stored
+    /// range: capture over LiveTouchRange::uncalibrated for the rest of the
+    /// session. restore() still puts the stored range back.
+    void leave_stored_range(ICalibrationSink& sink);
+    bool left_stored_range() const {
+        return capture_range_.source != range_backup_.source;
+    }
+
     /// The user accepted/persisted a new calibration: drop the snapshot so a
     /// later restore() will not revert their new calibration.
     void commit();
@@ -184,6 +193,7 @@ class TouchCalibrationSession {
   private:
     TouchCalibration backup_{};
     LiveTouchRange range_backup_{};
+    LiveTouchRange capture_range_{}; ///< the range a retry captures over
     bool has_backup_ = false;
 };
 
