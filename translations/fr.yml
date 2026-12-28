@@ -2832,6 +2832,7 @@ translations:
   Not enough room to put the widget back. It stays removed.: 'Pas assez de place pour remettre le widget. Il reste supprimé.'
   Not in your spools? Set it up: Pas dans vos bobines ? Configurez-la
   Not now: Pas maintenant
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Non enregistré : Eddy NG ne peut pas lire ce résultat et Klipper ne démarrerait pas avec. Redémarrez Klipper pour l''abandonner.'
   Not turned: 'Pas tourné'
   'Not saved: {}. Try again.': "Non enregistré : {}. Réessayez."
   Not set: Non défini

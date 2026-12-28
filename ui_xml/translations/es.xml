@@ -2575,6 +2575,7 @@
   <translation tag="Not enough room to put the widget back. It stays removed." es="No hay espacio suficiente para restaurar el widget. Sigue eliminado."/>
   <translation tag="Not in your spools? Set it up" es="¿No está en tus bobinas? Configúralo"/>
   <translation tag="Not now" es="Ahora no"/>
+  <translation tag="Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it." es="No guardado: Eddy NG no puede leer este resultado y Klipper no arrancaría con él. Reinicia Klipper para descartarlo."/>
   <translation tag="Not saved: {}. Try again." es="No guardado: {}. Inténtalo de nuevo."/>
   <translation tag="Not set" es="Sin definir"/>
   <translation tag="Not set up for this printer model yet." es="Aún no está configurado para este modelo de impresora."/>

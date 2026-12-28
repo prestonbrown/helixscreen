@@ -8,6 +8,7 @@
 #include "lvgl/lvgl.h"
 #include "operation_timeout_guard.h"
 #include "overlay_base.h"
+#include "probe_sensor_types.h"
 #include "save_config_restart.h"
 #include "static_panel_registry.h"
 #include "subject_managed_panel.h"
@@ -182,6 +183,9 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     bool can_begin_now() const;
     /// Close the mounted-tool question, if it is open, without starting anything.
     void close_tool_confirm();
+    /// The active probe's type. With none active, an Eddy NG on the printer still
+    /// counts: PROBE_CALIBRATE must never reach it.
+    helix::sensors::ProbeSensorType run_probe_type() const;
     /// The printer's strategy as this panel runs it: a scanning probe runs its
     /// own calibrate command even on a FIRMWARE_MANAGED printer
     /// (zoffset_cal::run_strategy()). Read live from the profile and the probe list.

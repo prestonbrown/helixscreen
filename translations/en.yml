@@ -2745,6 +2745,7 @@ translations:
   Not enough room to put the widget back. It stays removed.: Not enough room to put the widget back. It stays removed.
   Not in your spools? Set it up: Not in your spools? Set it up
   Not now: Not now
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.'
   Not turned: Not turned
   'Not saved: {}. Try again.': 'Not saved: {}. Try again.'
   Not set: Not set

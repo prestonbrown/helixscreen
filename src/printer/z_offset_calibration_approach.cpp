@@ -54,6 +54,19 @@ bool console_calibration_only(ZOffsetCalibrationStrategy strategy,
            probe_type == sensors::ProbeSensorType::EDDY_NG;
 }
 
+bool stages_unreadable_z_offset(const nlohmann::json& pending_items) {
+    if (!pending_items.is_object()) {
+        return false;
+    }
+    for (const auto& [section, options] : pending_items.items()) {
+        if (section.rfind("probe_eddy_ng", 0) == 0 && options.is_object() &&
+            options.contains("z_offset")) {
+            return true;
+        }
+    }
+    return false;
+}
+
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
                                        sensors::ProbeSensorType probe_type, std::string_view chip) {
     switch (strategy) {

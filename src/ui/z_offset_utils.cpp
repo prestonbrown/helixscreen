@@ -14,6 +14,7 @@
 #include "gcode_help.h"
 #include "i_moonraker_api.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "probe_sensor_manager.h"
 #include "save_config_restart.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
@@ -22,6 +23,7 @@
 #include "tool_offsets.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
+#include "z_offset_calibration_approach.h"
 #include "z_offset_persistence.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -153,9 +155,9 @@ std::function<void()> clearing_pending_delta(PrinterState* ps, std::function<voi
 /// suppressions, sends the save, absorbs the rpc the restart drops, and reports
 /// success only once Klipper is back READY (prestonbrown/helixscreen#1359).
 /// begin() installs an observer, hence the _from_background form.
-void begin_save_config(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
-                       std::function<void()> on_saved,
-                       std::function<void(const std::string& error)> on_error) {
+void send_save_config(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
+                      std::function<void()> on_saved,
+                      std::function<void(const std::string& error)> on_error) {
     save_watch.begin_from_background(
         api, "Saving config... Klipper will restart.", std::move(on_saved),
         [on_error = std::move(on_error)](const std::string& err) {
@@ -167,6 +169,49 @@ void begin_save_config(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
                           "Run SAVE_CONFIG manually or the offset will be lost on restart."),
                     err));
         });
+}
+
+/// send_save_config(), refused where it would write a z_offset into an Eddy NG
+/// section and leave Klipper unable to start.
+void begin_save_config(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watch,
+                       std::function<void()> on_saved,
+                       std::function<void(const std::string& error)> on_error) {
+    const auto probes = helix::sensors::ProbeSensorManager::instance().get_sensors();
+    if (std::none_of(probes.begin(), probes.end(), [](const auto& probe) {
+            return probe.type == helix::sensors::ProbeSensorType::EDDY_NG;
+        })) {
+        send_save_config(api, save_watch, std::move(on_saved), std::move(on_error));
+        return;
+    }
+    auto save = [api, &save_watch, on_saved, on_error]() {
+        send_save_config(api, save_watch, on_saved, on_error);
+    };
+    api->get_client().send_jsonrpc(
+        "printer.objects.query",
+        {{"objects", {{"configfile", nlohmann::json::array({"save_config_pending_items"})}}}},
+        [save, on_error](const nlohmann::json& response) {
+            static const nlohmann::json::json_pointer kPending(
+                "/result/status/configfile/save_config_pending_items");
+            if (!response.contains(kPending) ||
+                !helix::zoffset_cal::stages_unreadable_z_offset(response[kPending])) {
+                save();
+                return;
+            }
+            spdlog::warn("[ZOffsetUtils] A z_offset is staged for Eddy NG; not saving");
+            helix::ui::run_on_main("ZOffsetUtils::unreadable_z_offset", [on_error]() {
+                if (on_error) {
+                    on_error(lv_tr("Not saved: Eddy NG cannot read this result, and Klipper "
+                                   "would not start with it. Restart Klipper to drop it."));
+                }
+            });
+        },
+        [save](const MoonrakerError& err) {
+            spdlog::debug("[ZOffsetUtils] Could not read pending config items ({})", err.message);
+            save();
+        },
+        0,   // default timeout
+        true // silent: a check ahead of the save
+    );
 }
 
 /// apply_and_save(), with what happens when the firmware never registered the

@@ -37,6 +37,7 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -174,13 +175,14 @@ void ZOffsetCalibrationPanel::setup_widgets() {
         [](ZOffsetCalibrationPanel* self, int is_active) {
             spdlog::debug("[ZOffsetCal] manual_probe_active changed: {}", is_active);
 
-            if (is_active && (self->state_ == State::PROBING || self->state_ == State::IDLE)) {
+            if (is_active && (self->state_ == State::PROBING || self->state_ == State::IDLE ||
+                              self->state_ == State::CONSOLE_ONLY)) {
                 // Klipper is in manual probe mode — either we initiated it (PROBING)
                 // or it was already active when we opened (IDLE, e.g. started from Mainsail)
                 spdlog::info("[ZOffsetCal] Manual probe active, entering adjustment phase "
                              "(was {})",
                              self->state_ == State::PROBING ? "PROBING" : "IDLE");
-                if (self->state_ == State::IDLE) {
+                if (self->state_ != State::PROBING) {
                     self->latch_run_strategy();
                 }
                 self->set_state(State::ADJUSTING);
@@ -502,11 +504,11 @@ static std::string per_head_refusal() {
 }
 
 bool ZOffsetCalibrationPanel::show_console_only_notice() {
-    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
-    if (!probe || !zoffset_cal::console_calibration_only(run_strategy(), probe->type)) {
+    if (!zoffset_cal::console_calibration_only(run_strategy(), run_probe_type())) {
         return false;
     }
     set_state(State::CONSOLE_ONLY);
+    turn_off_bed_if_needed();
     return true;
 }
 
@@ -677,15 +679,30 @@ void ZOffsetCalibrationPanel::latch_run_strategy() {
     latched_strategy_ = resolve_run_strategy();
 }
 
+helix::sensors::ProbeSensorType ZOffsetCalibrationPanel::run_probe_type() const {
+    using helix::sensors::ProbeSensorType;
+    const auto& probes = helix::sensors::ProbeSensorManager::instance();
+    if (const auto probe = probes.active_probe()) {
+        return probe->type;
+    }
+    const auto all = probes.get_sensors();
+    const bool eddy_ng = std::any_of(all.begin(), all.end(), [](const auto& probe) {
+        return probe.type == ProbeSensorType::EDDY_NG;
+    });
+    return eddy_ng ? ProbeSensorType::EDDY_NG : ProbeSensorType::STANDARD;
+}
+
 ZOffsetCalibrationStrategy ZOffsetCalibrationPanel::resolve_run_strategy() const {
-    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
-    const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
     return zoffset_cal::run_strategy(
-        get_printer_state().profile_state().z_offset_calibration_strategy(), probe_type);
+        get_printer_state().profile_state().z_offset_calibration_strategy(), run_probe_type());
 }
 
 void ZOffsetCalibrationPanel::begin_probe_sequence() {
     latch_run_strategy();
+    // Discovery can finish while the bed warms.
+    if (show_console_only_notice()) {
+        return;
+    }
     set_state(State::PROBING);
 
     PrinterState& ps = get_printer_state();
@@ -761,9 +778,8 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
         }
 
         const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
-        const auto probe_type = probe ? probe->type : helix::sensors::ProbeSensorType::STANDARD;
         const auto command = zoffset_cal::calibration_command(
-            strategy, probe_type, probe ? std::string_view(probe->sensor_name) : "");
+            strategy, run_probe_type(), probe ? std::string_view(probe->sensor_name) : "");
         const std::string& calibrate_cmd = command.gcode;
 
         // Every calibrate command reads at the current XY, so the head goes
