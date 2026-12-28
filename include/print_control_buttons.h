@@ -46,6 +46,10 @@ class PrintControlButtons {
         api_ = api;
     }
 
+    [[nodiscard]] PendingAction pending_action() const {
+        return pending_action_;
+    }
+
     lv_subject_t* pending_action_subject() {
         return &pending_action_subject_;
     }

@@ -3823,6 +3823,7 @@
   <translation tag="Not now" ja="後で"/>
   <translation tag="Not removed" ja="削除されていません"/>
   <translation tag="Not run" ja="未実行"/>
+  <translation tag="Not run: the print is no longer paused" ja="実行されませんでした: 印刷は一時停止していません"/>
   <translation tag="Not saved" ja="保存されていません"/>
   <translation tag="Not saved until you tap Save" ja="保存をタップするまで保存されません"/>
   <translation tag="Not saved: a different spool is here now." ja="保存されていません: 現在は別のスプールが入っています。"/>

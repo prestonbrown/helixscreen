@@ -3977,6 +3977,7 @@ translations:
   '{} now holds {}; your changes to {} were not saved.': '{} enthält jetzt {}; deine Änderungen an {} wurden nicht gespeichert.'
   Not saved until you tap Save: 'Erst gespeichert, wenn du auf Speichern tippst'
   'Not saved: no material was chosen.': 'Nicht gespeichert: Es wurde kein Material gewählt.'
+  'Not run: the print is no longer paused': 'Nicht ausgeführt: Der Druck ist nicht mehr pausiert'
   Not saved: Nicht gespeichert
   'Not saved: a different spool is here now.': 'Nicht gespeichert: Hier ist jetzt eine andere Spule.'
   'Not saved: the printer changed.': 'Nicht gespeichert: Der Drucker wurde gewechselt.'

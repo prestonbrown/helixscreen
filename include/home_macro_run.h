@@ -7,6 +7,7 @@
 // defaults, decided by decide_macro_run(). The Favorite Macro widget and the Toolhead
 // widget's macro slot both run macros through here.
 
+#include <functional>
 #include <lvgl.h>
 #include <string>
 
@@ -24,6 +25,9 @@ struct HomeMacroRun {
     /// holds the machine: that dialog needs no parent.
     lv_obj_t* parent_screen = nullptr;
     const char* caller_tag = "HomeMacro"; ///< log tag
+    /// Asked just before the macro is sent, after any dialog. False drops the run,
+    /// having told the user why. Unset always sends.
+    std::function<bool()> still_allowed;
 };
 
 /// Runs or prompts as decide_macro_run() says. Never touches the calling widget afterwards:

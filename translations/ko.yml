@@ -3951,6 +3951,7 @@ translations:
   '{} now holds {}; your changes to {} were not saved.': '{}에 이제 {}이(가) 있습니다. {}에 대한 변경 사항은 저장되지 않았습니다.'
   Not saved until you tap Save: '저장을 누를 때까지 저장되지 않음'
   'Not saved: no material was chosen.': '저장되지 않음: 소재를 선택하지 않았습니다.'
+  'Not run: the print is no longer paused': '실행하지 않음: 출력이 더 이상 일시정지 상태가 아닙니다'
   Not saved: '저장되지 않음'
   'Not saved: a different spool is here now.': '저장되지 않음: 지금은 다른 스풀이 있습니다.'
   'Not saved: the printer changed.': '저장되지 않음: 프린터가 변경되었습니다.'

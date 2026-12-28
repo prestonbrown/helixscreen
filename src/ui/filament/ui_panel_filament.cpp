@@ -195,13 +195,21 @@ FilamentPanel::FilamentPanel(PrinterState& printer_state, IMoonrakerAPI* api)
              spdlog::info("[FilamentPanel] Opening AMS panel overlay");
              navigate_to_ams_panel();
          }},
-        {"on_filament_load", [](lv_event_t*) { get_global_filament_panel().handle_load_button(); }},
+        {"on_filament_load",
+         [](lv_event_t*) {
+             get_global_filament_panel().run_for_host(StandardMacroSlot::LoadFilament, nullptr, {});
+         }},
         {"on_filament_unload",
-         [](lv_event_t*) { get_global_filament_panel().handle_unload_button(); }},
+         [](lv_event_t*) {
+             get_global_filament_panel().run_for_host(StandardMacroSlot::UnloadFilament, nullptr,
+                                                      {});
+         }},
         {"on_filament_extrude",
          [](lv_event_t*) { get_global_filament_panel().handle_extrude_button(); }},
         {"on_filament_purge",
-         [](lv_event_t*) { get_global_filament_panel().handle_purge_button(); }},
+         [](lv_event_t*) {
+             get_global_filament_panel().run_for_host(StandardMacroSlot::Purge, nullptr, {});
+         }},
         {"on_filament_clean_nozzle",
          [](lv_event_t*) { get_global_filament_panel().handle_clean_nozzle_button(); }},
         {"on_filament_retract",
@@ -2013,6 +2021,16 @@ void FilamentPanel::handle_purge_button() {
     run_after_preheat(helix::ui::FilamentHeatOp::Purge, &FilamentPanel::execute_purge);
 }
 
+namespace {
+
+MoonrakerError no_longer_paused() {
+    MoonrakerError error;
+    error.message = lv_tr("Not run: the print is no longer paused");
+    return error;
+}
+
+} // namespace
+
 void FilamentPanel::execute_purge() {
     spdlog::info("[{}] Purging", get_name());
 
@@ -2037,15 +2055,19 @@ void FilamentPanel::execute_purge() {
         // panel's callback [L012] and the purge preamble's.
         helix::ui::dispatch_filament_macro(
             macro_name, helix::ui::ParamPolicy::Prompt, target_tool(),
-            [this, macro_name](const MacroParamResult& result) {
+            [this, macro_name, allowed = op_still_allowed_](const MacroParamResult& result) {
                 // The button spins and the guard holds through the preamble too;
                 // run_filament_macro() re-arms it for the purge itself.
                 begin_operation_guard(kPurgePreambleTimeoutMs);
                 op_started(FilamentOp::Purge);
                 helix::ui::run_after_purge_preamble(
                     api_, "[FilamentPanel]",
-                    [this, macro_name, result]() {
+                    [this, macro_name, result, allowed]() {
                         if (!purge_still_running()) {
+                            return;
+                        }
+                        if (allowed && !allowed()) {
+                            purge_failed(no_longer_paused());
                             return;
                         }
                         run_filament_macro(macro_name, "Purg", result);
@@ -2852,6 +2874,19 @@ helix::ui::FilamentOpPlan FilamentPanel::current_load_plan() const {
     return helix::ui::plan_live_load(sys, caps, target_slot);
 }
 
+void FilamentPanel::run_for_host(StandardMacroSlot slot, lv_obj_t* host,
+                                 std::function<bool()> still_allowed) {
+    op_host_ = host;
+    op_still_allowed_ = std::move(still_allowed);
+    if (slot == StandardMacroSlot::LoadFilament) {
+        handle_load_button();
+    } else if (slot == StandardMacroSlot::UnloadFilament) {
+        handle_unload_button();
+    } else if (slot == StandardMacroSlot::Purge) {
+        handle_purge_button();
+    }
+}
+
 helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     helix::ui::FilamentOpSurface surface;
     surface.log_tag = "[FilamentPanel]";
@@ -2906,10 +2941,23 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     // parameter prompt for a load that waited on the nozzle belongs only on the
     // screen it was asked from.
     // A fault dialog covers the panel without joining the navigation stack.
-    surface.alive = [this]() {
-        return panel_ && helix::nav::is_on_top(panel_) &&
+    surface.alive = [this, host = op_host_]() {
+        lv_obj_t* screen = host ? host : panel_;
+        return screen && helix::nav::is_on_top(screen) &&
                !ModalStack::instance().dialog_for_component("recovery_fault_modal");
     };
+
+    if (op_still_allowed_) {
+        surface.before_macro =
+            [allowed = op_still_allowed_](helix::SharedCallback<void()> send,
+                                          helix::SharedCallback<void(const MoonrakerError&)> fail) {
+                if (allowed()) {
+                    send();
+                } else {
+                    fail(no_longer_paused());
+                }
+            };
+    }
 
     // No guard: FilamentPanel is an immortal singleton [L012], so a macro
     // parameter panel answered arbitrarily later still finds a live panel.
@@ -2948,9 +2996,20 @@ void FilamentPanel::execute_load() {
         home_before_load_macro_ = false;
         // Homing waits until now so it follows any preheat; object-scoped so the
         // macro still goes out if the user leaves the panel during the G28.
-        surface.before_macro = [this](helix::SharedCallback<void()> send,
-                                      helix::SharedCallback<void(const MoonrakerError&)> fail) {
-            helix::ensure_homed_then(api_, object_lifetime_, std::move(send), std::move(fail));
+        // The host's check runs before the G28, and again before the macro it precedes.
+        surface.before_macro = [this, check = surface.before_macro](
+                                   helix::SharedCallback<void()> send,
+                                   helix::SharedCallback<void(const MoonrakerError&)> fail) {
+            if (!check) {
+                helix::ensure_homed_then(api_, object_lifetime_, std::move(send), std::move(fail));
+                return;
+            }
+            check(
+                [this, check, send, fail]() {
+                    helix::ensure_homed_then(
+                        api_, object_lifetime_, [check, send, fail]() { check(send, fail); }, fail);
+                },
+                fail);
         };
     }
 
