@@ -21,7 +21,6 @@
 #include "sensor_state.h"
 #include "spdlog/spdlog.h"
 #include "temperature_rules.h"
-#include "tool_heaters.h"
 
 #include <algorithm>
 #include <cctype>
@@ -100,7 +99,7 @@ void MoonrakerAPI::set_fan_speed(const std::string& fan, double speed, SuccessCa
         return;
     }
 
-    std::string gcode = helix::tool_heaters::fan_command(state_.get_discovery(), fan, speed);
+    std::string gcode = state_.fan_command(fan, speed);
     if (gcode.empty()) {
         report_validation_error(
             on_error, "set_fan_speed", "This fan is driven by the firmware",

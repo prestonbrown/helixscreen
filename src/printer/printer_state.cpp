@@ -59,6 +59,7 @@
 #include "stepper_resonance_calibration.h"
 #include "system/crash_handler.h"
 #include "timelapse_state.h"
+#include "tool_heaters.h"
 #include "unit_conversions.h"
 #include "z_offset_persistence.h"
 
@@ -1173,4 +1174,8 @@ void PrinterState::apply_dynamic_options() {
 void PrinterState::set_active_printer_name(const std::string& name) {
     lv_subject_set_string(&active_printer_name_, name.c_str());
     spdlog::debug("[PrinterState] Active printer name set to: '{}'", name);
+}
+
+std::string PrinterState::fan_command(const std::string& fan, double speed_percent) const {
+    return helix::tool_heaters::fan_command(*discovery_, fan, speed_percent);
 }
