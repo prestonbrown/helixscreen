@@ -102,6 +102,14 @@ free -h
 
 **Settings > Help & About > About** shows the same version and printer information on the screen.
 
+### Sending a debug bundle over SSH
+
+For a HelixScreen that does not start. While it runs, [the Mainsail or Fluidd console](display-touch.md#the-screen-is-frozen-or-black-send-a-debug-bundle-from-mainsail-or-fluidd) is easier.
+
+1. Connect to the printer over SSH and go to the folder HelixScreen is installed in, for example `cd ~/helixscreen`.
+2. Run `./bin/helix-screen --send-debug-bundle`. It does not start the screen, and does not disturb one that runs.
+3. Post the share code it prints with your report.
+
 ### Collecting logs
 
 Where the app's log lives depends on the printer. The app log has everything HelixScreen logs; the launcher log has the startup banner and crash output. Send both when you report a problem, or send a debug bundle instead. Where `/var/log` is cleared at every restart, the launcher log sits beside the app log in the state folder; until that folder exists it is in `.helixscreen/logs/` beside the install folder. Versions before 1.2 kept it in `logs/` inside the install folder.

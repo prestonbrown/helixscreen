@@ -11,9 +11,9 @@
  * @brief A file that says where the UI was stuck, for a freeze the user can only
  *        end by stopping the app.
  *
- * The in-memory log ring dies with the process, and a frozen screen cannot upload
- * a debug bundle. The report is written while the app is stuck; the next launch's
- * debug bundle carries it as `freeze_report`.
+ * The in-memory log ring dies with the process. The report is written while the app
+ * is stuck and stays on the printer; a debug bundle carries it as `freeze_report`, and
+ * the next launch asks once whether to send one (ui_freeze_question.h).
  */
 
 namespace helix::freeze_report {
@@ -37,8 +37,16 @@ struct Freeze {
 /// The report's text. `when` is the UTC time it is written at.
 std::string compose(const Freeze& freeze, const std::string& when);
 
-/// Compose and write to path(), replacing an earlier report. Any thread.
+/// Compose and write to path(), replacing an earlier report, and note that nobody was
+/// asked about it yet. Any thread.
 bool save(const Freeze& freeze);
+
+/// Whether a saved freeze has not been asked about.
+bool unasked();
+
+/// Strikes the saved freeze off as asked about. False when there was none to strike
+/// off, or the note could not be removed.
+bool mark_asked();
 
 /// Where the report lives: the user config directory, which outlives the process.
 std::string path();
@@ -51,8 +59,9 @@ std::string load();
  *
  * Signals `tid` and unwinds in the handler, so a thread blocked in a wait answers
  * and then goes back to waiting. Each frame reads "libmain.so+0x1a2b (symbol)".
- * Empty when the thread does not take the signal within a second or the platform
- * has no unwinder here. Not for the calling thread, and one caller at a time.
+ * Empty when the thread does not take the signal within a second, or on a platform
+ * where this is not known to be safe (see HELIX_HAS_STACK_CAPTURE). Not for the calling
+ * thread. Callers wait for each other.
  */
 std::vector<std::string> capture_stack(int tid);
 

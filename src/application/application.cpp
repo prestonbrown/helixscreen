@@ -77,6 +77,7 @@
 #include "rotation_probe.h"
 #include "rpc_error_correlation.h"
 #include "screenshot.h"
+#include "send_bundle_cmd.h"
 #include "sensor_state.h"
 #include "sound_manager.h"
 #include "spoolman_active_spool_sync.h"
@@ -103,6 +104,7 @@
 #include "ui_event_safety.h"
 #include "ui_fan_control_overlay.h"
 #include "ui_filament_motion_glyph.h"
+#include "ui_freeze_question.h"
 #include "ui_gcode_viewer.h"
 #include "ui_gradient_canvas.h"
 #include "ui_guided_device_flow.h"
@@ -497,6 +499,11 @@ int Application::run(int argc, char** argv) {
         return 0; // Help shown or parse error
     }
 
+    // Beside a live instance and with nothing of its own started: it only reads.
+    if (m_args.send_debug_bundle) {
+        return helix::run_send_debug_bundle();
+    }
+
     // Prevent multiple instances from running simultaneously.
     // Two instances fighting for DRM causes 100% CPU (flush retry loop) and segfaults.
     //
@@ -816,6 +823,8 @@ int Application::run(int argc, char** argv) {
                 }
             }
         }
+
+        helix::ui::freeze_question::start();
 
         // Register wizard completion callback for add-printer recovery
         set_wizard_completion_callback([this]() {

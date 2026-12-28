@@ -7213,6 +7213,11 @@ translations:
   Updating {}: Aktualizowanie {}
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: Zaktualizuj do AFC 1.2.0 lub nowszego, aby obsługiwać szpule wielokolorowe. Dodaje też nazwy filamentów, które inaczej wymagają Spoolman.
   Upload: Prześlij
+  'A debug bundle is already being sent.': 'Pakiet diagnostyczny jest już wysyłany.'
+  'Wait {} seconds before sending another debug bundle.': 'Odczekaj {} s przed wysłaniem kolejnego pakietu diagnostycznego.'
+  'Your screen froze': 'Ekran się zawiesił'
+  'Send a debug bundle to help find out why?': 'Wysłać pakiet diagnostyczny, aby pomóc znaleźć przyczynę?'
+  'Send': 'Wyślij'
   Upload Debug Bundle: Prześlij pakiet diagnostyczny
   Upload Failed: Przesyłanie nieudane
   Upload files from the slicer or app, and remove the command from the file.: Przesyłaj pliki ze slicera lub aplikacji i usuń to polecenie z pliku.

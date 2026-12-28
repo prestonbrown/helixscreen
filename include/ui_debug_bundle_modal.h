@@ -31,7 +31,8 @@ class DebugBundleModal : public Modal {
     /// One-shot owned show: create, show on the active screen, and hand the
     /// instance to ModalStack, which frees it when its entry goes (#1382).
     /// Returns false if the XML failed to create; the instance is not leaked.
-    static bool show_owned();
+    /// @p send: already sending, for someone who said yes elsewhere.
+    static bool show_owned(bool send = false);
 
     const char* get_name() const override {
         return "Debug Bundle";

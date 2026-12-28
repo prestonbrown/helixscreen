@@ -11,6 +11,7 @@
 #include "freeze_report.h"
 #include "helix_version.h"
 #include "json_utils.h"
+#include "memory_monitor.h"
 #include "platform_info.h"
 #include "platform_table.h"
 #include "power_loss_sensor.h"
@@ -22,6 +23,7 @@
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_versions_state.h"
+#include "system/bundle_send_limiter.h"
 #include "system/bundle_timeline.h"
 #include "system/crash_history.h"
 #include "system/crash_record.h"
@@ -38,10 +40,14 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <mutex>
+#include <optional>
 #include <zlib.h>
 
 using json = nlohmann::json;
@@ -139,7 +145,9 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
         // Only upload_async() may fill options.printer: it captures on the main
         // thread, and this runs on the slow lane where PrinterState is not safe
         // to read. An uncaptured snapshot renders as an empty section.
-        bundle["printer"] = collect_printer_info(options.printer);
+        bundle["printer"] = options.ui_unavailable.empty()
+                                ? collect_printer_info(options.printer)
+                                : json{{"unavailable", options.ui_unavailable}};
     } catch (const std::exception& e) {
         spdlog::warn("[DebugBundle] Failed to collect printer info: {}", e.what());
         bundle["printer"] = json{{"error", e.what()}};
@@ -166,7 +174,9 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
     // BSSID or MAC may enter this section.
     bundle["network"] = helix::WifiLinkMonitor::instance().to_json();
 
-    if (!options.ui_perf_json.empty()) {
+    if (!options.ui_unavailable.empty()) {
+        bundle["ui_perf"] = json{{"unavailable", options.ui_unavailable}};
+    } else if (!options.ui_perf_json.empty()) {
         json ui_perf = json::parse(options.ui_perf_json, nullptr, false);
         if (!ui_perf.is_discarded()) {
             bundle["ui_perf"] = std::move(ui_perf);
@@ -240,8 +250,7 @@ json DebugBundleCollector::collect(const BundleOptions& options) {
             }
         }
 
-        // Where the UI was stuck the last time it froze on Android. Written by the
-        // frozen run, which could upload nothing itself.
+        // Where the UI was stuck the last time it froze, maybe right now.
         const std::string freeze = helix::freeze_report::load();
         if (!freeze.empty()) {
             bundle["freeze_report"] = sanitize_text_block(freeze);
@@ -1071,20 +1080,127 @@ std::vector<uint8_t> DebugBundleCollector::build_compressed_timed(const Prepared
     return compressed;
 }
 
-void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCallback callback,
-                                        std::function<void()> on_uploading) {
+std::string bundle_outcome_text(const BundleResult& result) {
+    if (result.success) {
+        return result.share_code.empty()
+                   ? std::string("Debug bundle sent, but the server gave no share code.")
+                   : fmt::format("Debug bundle sent. Share code: {}", result.share_code);
+    }
+    if (result.uploads_disabled) {
+        return "This build of HelixScreen does not send debug bundles.";
+    }
+    if (result.busy) {
+        return "A debug bundle is already being made. Wait for its share code.";
+    }
+    if (result.retry_after_s > 0) {
+        return result.previous_code.empty()
+                   ? fmt::format("The last try failed moments ago. Try again in {} seconds.",
+                                 result.retry_after_s)
+                   : fmt::format("A debug bundle was sent moments ago. Share code: {}. The next "
+                                 "one can be sent in {} seconds.",
+                                 result.previous_code, result.retry_after_s);
+    }
+    if (result.http_status > 0) {
+        return fmt::format("The debug bundle was not sent: the server answered HTTP {}.",
+                           result.http_status);
+    }
+    return "The debug bundle was not sent: no answer from crash.helixscreen.org. Check the "
+           "printer's internet connection.";
+}
+
+std::optional<BundleResult> DebugBundleCollector::refuse_send(uint64_t& ticket) {
     // The upload gate, before any collection or worker submission: a build that
     // may not ship diagnostics must not even assemble a bundle off-device
-    // (prestonbrown/helixscreen#1410). The callback fires synchronously on the
-    // caller's thread here, which every caller already handles — the async
-    // paths marshal to the UI thread themselves.
+    // (prestonbrown/helixscreen#1410).
+    BundleResult refused;
     if (!diag::uploads_enabled()) {
         spdlog::info("[DebugBundle] Upload refused: diagnostic uploads are disabled "
                      "in this build");
-        BundleResult result;
-        result.uploads_disabled = true;
-        result.error_message = "Diagnostic uploads are disabled in this build";
-        callback(result);
+        refused.uploads_disabled = true;
+        refused.error_message = "Diagnostic uploads are disabled in this build";
+        return refused;
+    }
+    const auto answer = BundleSendLimiter::instance().begin(BundleSendLimiter::now_s());
+    switch (answer.verdict) {
+    case BundleSendLimiter::Verdict::Go:
+        ticket = answer.ticket;
+        return std::nullopt;
+    case BundleSendLimiter::Verdict::Busy:
+        refused.busy = true;
+        refused.error_message = "A debug bundle is already being sent";
+        break;
+    case BundleSendLimiter::Verdict::Cooldown:
+        refused.retry_after_s = answer.wait_s;
+        refused.previous_code = answer.last_code;
+        refused.error_message = "A debug bundle was sent moments ago";
+        break;
+    }
+    spdlog::info("[DebugBundle] Upload refused: {}", refused.error_message);
+    return refused;
+}
+
+BundleResult DebugBundleCollector::build_and_upload(const PreparedBundle& prepared,
+                                                    const std::string& url, uint64_t ticket,
+                                                    const std::function<void()>& on_uploading) {
+    BundleResult result;
+    BundleTimeline timeline;
+
+    try {
+        const std::vector<uint8_t> compressed = build_compressed_timed(prepared, timeline);
+
+        if (compressed.empty()) {
+            result.error_message = "Compression failed";
+        } else {
+            spdlog::info("[DebugBundle] Uploading {} bytes...", compressed.size());
+            if (on_uploading) {
+                on_uploading();
+            }
+
+            const auto post_start = BundleTimeline::Clock::now();
+            auto [status, response_body] = helix::ingest::post(
+                url,
+                std::string(reinterpret_cast<const char*>(compressed.data()), compressed.size()),
+                30, "gzip");
+            timeline.record("upload",
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                BundleTimeline::Clock::now() - post_start)
+                                .count(),
+                            compressed.size());
+            timeline.log_summary();
+
+            result.http_status = status;
+            if (status >= 200 && status < 300) {
+                // Response might not be JSON, but the upload succeeded.
+                const json resp_json = json::parse(response_body, nullptr, false);
+                result.share_code =
+                    helix::json_util::safe_string(resp_json, "share_code", std::string());
+                result.success = true;
+                spdlog::info("[DebugBundle] Upload successful (HTTP {}), share_code: {}", status,
+                             result.share_code);
+            } else {
+                result.error_message =
+                    "HTTP " + std::to_string(status) +
+                    (response_body.empty() ? ": no response" : ": " + response_body.substr(0, 200));
+                spdlog::warn("[DebugBundle] Upload failed: {}", result.error_message);
+            }
+        }
+    } catch (const std::exception& e) {
+        result.error_message = std::string("Exception: ") + e.what();
+        spdlog::error("[DebugBundle] Upload exception: {}", e.what());
+    }
+
+    BundleSendLimiter::instance().end(ticket, result.success, result.share_code,
+                                      BundleSendLimiter::now_s());
+    return result;
+}
+
+void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCallback callback,
+                                        std::function<void()> on_uploading) {
+    // A refusal fires the callback synchronously on the caller's thread, which every
+    // caller already handles: the async paths marshal to the UI thread themselves.
+    uint64_t ticket = 0;
+    if (const auto refused = refuse_send(ticket)) {
+        callback(*refused);
         return;
     }
 
@@ -1100,65 +1216,69 @@ void DebugBundleCollector::upload_async(const BundleOptions& options, ResultCall
     // to avoid head-of-line blocking REST calls AND to avoid raw std::thread spawn,
     // which crashes with std::terminate on AD5M under thread exhaustion (#837, #724).
     helix::http::HttpExecutor::slow().submit([prepared = std::move(prepared),
-                                              callback = std::move(callback), url,
+                                              callback = std::move(callback), url, ticket,
                                               on_uploading = std::move(on_uploading)]() {
-        BundleResult result;
-        BundleTimeline timeline;
-
-        try {
-            const std::vector<uint8_t> compressed = build_compressed_timed(prepared, timeline);
-
-            if (compressed.empty()) {
-                result.error_message = "Compression failed";
-                helix::ui::queue_update("DebugBundleCollector::upload_async",
-                                        [callback, result]() { callback(result); });
-                return;
-            }
-
-            spdlog::info("[DebugBundle] Uploading {} bytes...", compressed.size());
+        const BundleResult result = build_and_upload(prepared, url, ticket, [&on_uploading] {
             if (on_uploading) {
                 helix::ui::queue_update("DebugBundleCollector::on_uploading", on_uploading);
             }
-
-            const auto post_start = BundleTimeline::Clock::now();
-            auto [status, response_body] = helix::ingest::post(
-                url,
-                std::string(reinterpret_cast<const char*>(compressed.data()), compressed.size()),
-                30, "gzip");
-            timeline.record("upload",
-                            std::chrono::duration_cast<std::chrono::milliseconds>(
-                                BundleTimeline::Clock::now() - post_start)
-                                .count(),
-                            compressed.size());
-            timeline.log_summary();
-
-            if (status >= 200 && status < 300) {
-                try {
-                    json resp_json = json::parse(response_body);
-                    if (const json* share_code =
-                            helix::json_util::find_member(resp_json, "share_code")) {
-                        result.share_code = share_code->get<std::string>();
-                    }
-                } catch (const json::parse_error&) {
-                    // Response might not be JSON, but upload succeeded
-                }
-                result.success = true;
-                spdlog::info("[DebugBundle] Upload successful (HTTP {}), share_code: {}", status,
-                             result.share_code);
-            } else {
-                result.error_message =
-                    "HTTP " + std::to_string(status) +
-                    (response_body.empty() ? ": no response" : ": " + response_body.substr(0, 200));
-                spdlog::warn("[DebugBundle] Upload failed: {}", result.error_message);
-            }
-        } catch (const std::exception& e) {
-            result.error_message = std::string("Exception: ") + e.what();
-            spdlog::error("[DebugBundle] Upload exception: {}", e.what());
-        }
-
+        });
         helix::ui::queue_update("DebugBundleCollector::upload_async",
                                 [callback, result]() { callback(result); });
     });
+}
+
+namespace {
+
+/// The UI thread's share of a bundle, asked for from another thread.
+struct UiShare {
+    std::mutex mutex;
+    std::condition_variable answered;
+    std::optional<DebugBundleCollector::PreparedBundle> prepared;
+};
+
+} // namespace
+
+BundleResult DebugBundleCollector::upload_from_worker(const BundleOptions& options,
+                                                      uint64_t ticket) {
+    // Shared, because a frozen UI thread may run the update long after this returned.
+    auto share = std::make_shared<UiShare>();
+    helix::ui::queue_update("DebugBundleCollector::ui_share", [share, options]() {
+        auto prepared = prepare(options);
+        std::lock_guard<std::mutex> lock(share->mutex);
+        share->prepared = std::move(prepared);
+        share->answered.notify_all();
+    });
+
+    std::optional<PreparedBundle> prepared;
+    {
+        std::unique_lock<std::mutex> lock(share->mutex);
+        share->answered.wait_for(lock, kUiAnswerWait,
+                                 [&share] { return share->prepared.has_value(); });
+        prepared = std::move(share->prepared);
+    }
+    if (!prepared) {
+        const auto stalled_s = std::max<int64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(kUiAnswerWait).count(),
+            helix::MemoryMonitor::instance().main_loop_stalled_ms() / 1000);
+        prepared = prepare_without_ui(options, fmt::format("screen frozen for {} s", stalled_s));
+        spdlog::warn("[DebugBundle] The UI thread did not answer: {}",
+                     prepared->options.ui_unavailable);
+    }
+    return build_and_upload(*prepared, worker_url(), ticket, nullptr);
+}
+
+DebugBundleCollector::PreparedBundle
+DebugBundleCollector::prepare_without_ui(const BundleOptions& options, const std::string& why) {
+    PreparedBundle prepared{options, collect_override()};
+    prepared.options.ui_unavailable = why;
+    prepared.options.printer.print_active = true;
+    return prepared;
+}
+
+BundleResult DebugBundleCollector::upload_without_ui(const BundleOptions& options, uint64_t ticket,
+                                                     const std::string& why) {
+    return build_and_upload(prepare_without_ui(options, why), worker_url(), ticket, nullptr);
 }
 
 } // namespace helix

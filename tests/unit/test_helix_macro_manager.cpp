@@ -30,7 +30,8 @@ class MacroManagerTestFixture {
              "gcode_macro HELIX_BED_MESH_IF_NEEDED", "gcode_macro HELIX_UNLOAD_FILAMENT",
              "gcode_macro _HELIX_STATE", "gcode_macro _HELIX_PLAN",
              "gcode_macro HELIX_MATERIAL_OFFSET", "gcode_macro _HELIX_MATERIAL_PA",
-             "gcode_macro _HELIX_MATERIAL_PA_LANE", "gcode_macro HELIX_BOX_DRY", "bed_mesh"});
+             "gcode_macro _HELIX_MATERIAL_PA_LANE", "gcode_macro HELIX_BOX_DRY",
+             "gcode_macro HELIX_DEBUG_BUNDLE", "bed_mesh"});
         hardware_.parse_objects(objects);
     }
 
@@ -74,8 +75,10 @@ TEST_CASE_METHOD(MacroManagerTestFixture,
         {"2.5.0, without the box dryer",
          with({"HELIX_MATERIAL_OFFSET", "_HELIX_MATERIAL_PA", "_HELIX_MATERIAL_PA_LANE"}),
          Status::OUTDATED},
-        {"current, hidden names", with({"HELIX_BOX_DRY"}), Status::INSTALLED},
-        {"current, with the forwarders", with({"HELIX_BOX_DRY", "HELIX_READY"}), Status::INSTALLED},
+        {"2.6.0, without the debug bundle", with({"HELIX_BOX_DRY"}), Status::OUTDATED},
+        {"current, hidden names", with({"HELIX_DEBUG_BUNDLE"}), Status::INSTALLED},
+        {"current, with the forwarders", with({"HELIX_DEBUG_BUNDLE", "HELIX_READY"}),
+         Status::INSTALLED},
     };
     for (const auto& row : rows) {
         INFO(row.name);

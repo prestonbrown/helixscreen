@@ -60,8 +60,10 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <optional>
+#include <thread>
 
 #if HELIX_HAS_CAMERA
 // Defined in src/ui/panel_widgets/camera_widget.cpp; that directory is not on
@@ -140,6 +142,16 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
 #ifdef HELIX_ENABLE_MOCKS
     restore_speed_after_live_print();
 #endif
+
+    if (name == "ui-hang") {
+        // The UI thread stuck past every hang threshold while the other threads run on.
+        // From a timer, so the command is answered first.
+        lv_timer_t* hang = lv_timer_create(
+            [](lv_timer_t*) { std::this_thread::sleep_for(std::chrono::seconds(100)); }, 200,
+            nullptr);
+        lv_timer_set_repeat_count(hang, 1);
+        return true;
+    }
 
     if (name == "preflight-material") {
         // A seated slot with no material set while a calibration that needs

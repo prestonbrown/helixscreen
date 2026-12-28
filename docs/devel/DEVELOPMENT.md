@@ -71,6 +71,11 @@ F=filament-runout simulation.
 
 This is the recovery path when an install-time auto-seed (see [INSTALLER.md](INSTALLER.md)) picked the wrong printer: re-run with `--wizard` to drop the seed and reconfigure from scratch.
 
+### Debug Bundle Without the App (`--send-debug-bundle`)
+
+Sends a debug bundle and prints its share code without starting the UI:
+[CRASH_REPORTER.md](CRASH_REPORTER.md#from-the-command-line).
+
 ### Printer Detection (`--detect-printer`)
 
 A headless one-shot that queries a running Moonraker over its REST API, runs the same detection logic the wizard uses, prints a JSON verdict to stdout, and exits. No UI is started. Useful for debugging which preset a given printer matches, or for scripting install-time detection.

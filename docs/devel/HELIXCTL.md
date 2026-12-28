@@ -916,6 +916,8 @@ the screen, opened on the hand-push step or on the extrusion question), `manual-
 manual load on the active nozzle, heating on the mock's heater, then the hand push).
 `spaghetti-detection` fetches its camera still from the mock's unreachable webcam, so set
 `HELIX_DEMO_SNAPSHOT_URL` to a JPEG URL to see the preview.
+`ui-hang` blocks the UI thread for 100 seconds while every other thread runs on, to try what a frozen
+screen still answers; `ctl` itself gets no answer until it ends.
 
 `action-prompt-many` raises a Klipper `action:prompt` carrying seven material
 presets, the case where the buttons cannot share one row and become a grid. The

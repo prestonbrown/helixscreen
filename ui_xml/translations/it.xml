@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" it="Una scheda di controllo ha perso un aggiornamento temporizzato"/>
   <translation tag="A controller board runs firmware that does not match the printer software." it="Una scheda di controllo usa un firmware che non corrisponde al software della stampante."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." it="Una ventola di raffreddamento si è fermata mentre il suo riscaldatore era acceso, quindi il firmware ha spento il riscaldatore."/>
+  <translation tag="A debug bundle is already being sent." it="Un bundle di debug è già in fase di invio."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." it="Una stampante delta non può eseguire l&apos;homing di X e Y senza muovere Z, quindi una stampa non può essere ripresa."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." it="Sul carrello c&apos;è una testina diversa da quella richiesta."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." it="Un sensore di aggancio o di presa legge un valore errato: una testina non inserita nel suo dock, un interruttore sporco o guasto, oppure il carrello tiene ancora una testina."/>
@@ -5184,8 +5185,10 @@
   <translation tag="Selector Speed" it="Velocità del selettore"/>
   <translation tag="Selector not homed" it="Selettore senza homing"/>
   <translation tag="Self-Test" it="Auto-test"/>
+  <translation tag="Send" it="Invia"/>
   <translation tag="Send G-code and read the replies" it="Invia G-code e leggi le risposte"/>
   <translation tag="Send Report" it="Invia report"/>
+  <translation tag="Send a debug bundle to help find out why?" it="Inviare un bundle di debug per aiutare a trovare la causa?"/>
   <translation tag="Send any G-code command. This is full control of the printer: every macro, including ones that run shell commands, is reachable." it="Invia qualsiasi comando G-code. Questo è il controllo totale della stampante: ogni macro, incluse quelle che eseguono comandi shell, è raggiungibile."/>
   <translation tag="Send commands directly to printer" it="Invia comandi direttamente alla stampante"/>
   <translation tag="Send this crash report to help improve HelixScreen." it="Invia questo report di crash per migliorare HelixScreen."/>
@@ -6980,6 +6983,7 @@
   <translation tag="Wait for the nozzle to stop moving" it="Attendi che l&apos;ugello si fermi"/>
   <translation tag="Wait for the running INDX operation to finish" it="Attendi la fine dell&apos;operazione INDX in corso"/>
   <translation tag="Wait until the print finishes" it="Attendi che la stampa finisca"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." it="Attendi {} secondi prima di inviare un altro bundle di debug."/>
   <translation tag="Waiting for %s to finish. One heater at a time." it="In attesa che %s finisca. Un riscaldatore alla volta."/>
   <translation tag="Waiting for Moonraker..." it="In attesa di Moonraker..."/>
   <translation tag="Waiting for another box to finish." it="In attesa che un&apos;altra scatola finisca."/>
@@ -7174,6 +7178,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." it="Il firmware della stampante gestisce il software di HelixScreen, quindi il plugin HelixPrint deve essere fornito dal firmware. Non può essere installato da questa schermata."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." it="Il firmware della stampante gestisce la sua configurazione, quindi imposta questi valori lì."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." it="Il manuale della stampante indica ricambi e lubrificante per il tuo modello."/>
+  <translation tag="Your screen froze" it="Lo schermo si è bloccato"/>
   <translation tag="Your start macro already sets a Z offset." it="La tua macro di avvio imposta già un offset Z."/>
   <translation tag="Your tool map changes have not been applied." it="Le modifiche alla mappa strumenti non sono state applicate."/>
   <translation tag="Your usual build plate is on" it="Il tuo piatto di stampa abituale è montato"/>

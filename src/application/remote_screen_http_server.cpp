@@ -376,6 +376,7 @@ bool setup_route_changes_state(SetupRoute route) {
     case SetupRoute::RevertSettings:
     case SetupRoute::Unlock:
     case SetupRoute::StartBundle:
+    case SetupRoute::SendBundle:
     case SetupRoute::EnablePlugin:
     case SetupRoute::DisablePlugin:
     case SetupRoute::SetPluginSetting:
@@ -685,6 +686,7 @@ bool ScreenHttpServer::start(const ScreenServerConfig& cfg) {
         {HTTP_GET, "/setup/api/log/download", SetupRoute::DownloadLog},
         {HTTP_POST, "/setup/api/bundle", SetupRoute::StartBundle},
         {HTTP_GET, "/setup/api/bundle", SetupRoute::GetBundle},
+        {HTTP_POST, "/setup/api/bundle/send", SetupRoute::SendBundle},
         {HTTP_GET, "/setup/api/bundle/download", SetupRoute::DownloadBundle},
         {HTTP_GET, "/setup/api/plugins", SetupRoute::GetPlugins},
         {HTTP_POST, "/setup/api/plugins/enable", SetupRoute::EnablePlugin},

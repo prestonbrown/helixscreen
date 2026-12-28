@@ -2,7 +2,7 @@
 
 Find the symptom you see, then open the page for it. Each page is organized by what you see on the screen, not by cause.
 
-**Start here for any problem:** tap the **Notifications** widget on the Home screen, then **Printer Events**. It lists Klipper shutdowns with their reason, lost MCU connections, pauses and printer errors. If that does not explain it, [turn on debug logging and send a debug bundle](troubleshooting/diagnostics.md#turning-on-debug-logging) from **Settings > Help & About > Upload Debug Bundle**.
+**Start here for any problem:** tap the **Notifications** widget on the Home screen, then **Printer Events**. It lists Klipper shutdowns with their reason, lost MCU connections, pauses and printer errors. If that does not explain it, [turn on debug logging and send a debug bundle](troubleshooting/diagnostics.md#turning-on-debug-logging) from **Settings > Help & About > Upload Debug Bundle**. If the screen is frozen or black, [send it from Mainsail or Fluidd](troubleshooting/display-touch.md#the-screen-is-frozen-or-black-send-a-debug-bundle-from-mainsail-or-fluidd).
 
 ## Pick your symptom
 

@@ -221,6 +221,10 @@ class MemoryMonitor {
     void set_hang_threshold_ms(uint32_t ms);
     uint32_t hang_threshold_ms() const;
 
+    /// How long the main loop has gone without ticking, to within one sample; 0 while
+    /// it ticks, and before the monitor has sampled it. Any thread.
+    uint32_t main_loop_stalled_ms() const;
+
   private:
     MemoryMonitor() = default;
     ~MemoryMonitor();
@@ -259,6 +263,9 @@ class MemoryMonitor {
     HangCallback hang_callback_;
     std::function<bool()> app_shown_query_;
     uint64_t last_liveness_check_ms_ = 0; ///< monitor thread only
+    // What the detector last saw, for main_loop_stalled_ms() on other threads.
+    std::atomic<uint64_t> loop_seen_count_{0};
+    std::atomic<uint64_t> loop_seen_change_ms_{0};
     std::vector<std::pair<PressureResponderId, std::function<void(MemoryPressureLevel)>>>
         pressure_responders_;
     std::atomic<uint32_t> next_responder_id_{1};

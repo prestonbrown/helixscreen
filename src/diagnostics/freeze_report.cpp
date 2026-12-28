@@ -13,11 +13,15 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
+#include <filesystem>
+#include <mutex>
 #include <thread>
 
-// bionic and glibc ship an unwinder with every process. musl targets link none, and
-// macOS has no per-thread signal by thread id.
-#if defined(__ANDROID__) || (defined(__linux__) && defined(__GLIBC__))
+// Android, and 64-bit Linux with glibc: both carry unwind tables for every function and an
+// unwinder that reads them without the heap. 32-bit ARM code may have none for a frame,
+// MIPS and musl targets link no unwinder, and macOS has no per-thread signal by thread id.
+#if defined(__ANDROID__) ||                                                                        \
+    (defined(__linux__) && defined(__GLIBC__) && (defined(__x86_64__) || defined(__aarch64__)))
 #define HELIX_HAS_STACK_CAPTURE 1
 #include <cerrno>
 #include <csignal>
@@ -44,6 +48,11 @@ std::string utc_now() {
     char buf[32];
     std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm);
     return buf;
+}
+
+/// There while the saved report has not been asked about.
+std::string unasked_path() {
+    return helix::writable_path("freeze_report.unasked");
 }
 
 } // namespace
@@ -80,8 +89,19 @@ bool save(const Freeze& freeze) {
         spdlog::warn("[FreezeReport] Could not write {}", file);
         return false;
     }
+    helix::text_io::write_file_atomic(unasked_path(), "", helix::text_io::Durability::Fsync);
     spdlog::info("[FreezeReport] Saved {}", file);
     return true;
+}
+
+bool unasked() {
+    std::error_code ec;
+    return std::filesystem::exists(unasked_path(), ec);
+}
+
+bool mark_asked() {
+    std::error_code ec;
+    return std::filesystem::remove(unasked_path(), ec) && !ec;
 }
 
 std::string load() {
@@ -165,6 +185,8 @@ std::string name_frame(uintptr_t pc) {
 } // namespace
 
 std::vector<std::string> capture_stack(int tid) {
+    static std::mutex s_one_at_a_time;
+    std::lock_guard<std::mutex> lock(s_one_at_a_time);
     // vt_terminal.cpp owns SIGRTMIN and SIGRTMIN + 1.
     const int signal = SIGRTMIN + 4;
     struct sigaction action {};

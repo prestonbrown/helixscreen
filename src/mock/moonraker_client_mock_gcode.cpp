@@ -1508,6 +1508,15 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     if ((r = gcode_respond(raw_gcode))) {
         return *r;
     }
+    if (is_command(g, "ECHO")) {
+        dispatch_gcode_response("// " + raw_gcode);
+        return 0;
+    }
+    // Klipper knows no such command unless helix_macros.cfg defines it.
+    if (is_command(g, "HELIX_DEBUG_BUNDLE")) {
+        dispatch_gcode_response("// Unknown command:\"HELIX_DEBUG_BUNDLE\"");
+        return 0;
+    }
     if (printer_type_ == PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
         gcode_pa_adjust(raw_gcode);
     }

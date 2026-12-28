@@ -773,7 +773,12 @@ TEST_CASE_METHOD(DebugBundleTestFixture,
     freeze.log_tail = "link to aa:bb:cc:dd:ee:ff up";
     REQUIRE(helix::freeze_report::save(freeze));
 
-    const auto bundle = helix::DebugBundleCollector::collect();
+    // As a bundle made while the UI thread is stuck: it says what it lacks.
+    helix::BundleOptions options;
+    options.ui_unavailable = "screen frozen for 40 s";
+    const auto bundle = helix::DebugBundleCollector::collect(options);
+    CHECK(bundle["printer"]["unavailable"] == "screen frozen for 40 s");
+    CHECK(bundle["ui_perf"]["unavailable"] == "screen frozen for 40 s");
     REQUIRE(bundle.contains("freeze_report"));
     const auto text = bundle["freeze_report"].get<std::string>();
     CHECK(text.find("main loop stopped for 20001 ms") != std::string::npos);

@@ -185,6 +185,8 @@ static void print_help(const char* program_name) {
     printf("  --moonraker <url>    Override Moonraker URL (e.g., ws://192.168.1.100:7125)\n");
     printf("  --detect-printer     Detect printer via Moonraker REST, print JSON, exit\n");
     printf("                       (use with --host/--port; default 127.0.0.1:7125)\n");
+    printf("  --send-debug-bundle  Send a debug bundle to the developers, print its share code, "
+           "exit\n");
     printf("  --probe-egl          Report whether EGL comes up on a GPU here, then exit\n");
     printf("                       (exit 0 = hardware GPU; the launcher gates on this)\n");
 #ifdef HELIX_ENABLE_REMOTE_CONTROL
@@ -350,6 +352,10 @@ bool parse_cli_args(int argc, char** argv, CliArgs& args, int& screen_width, int
                 printf("Error: wizard step must be 0-%d\n", helix::wizard::STEP_COUNT - 1);
                 return false;
             }
+        }
+        // Debug bundle without the app
+        else if (strcmp(argv[i], "--send-debug-bundle") == 0) {
+            args.send_debug_bundle = true;
         }
         // Headless printer detection
         else if (strcmp(argv[i], "--detect-printer") == 0) {

@@ -6,11 +6,14 @@
 // a report written by another thread says the main thread was waiting on.
 
 #include "application.h"
+#include "freeze_report.h"
 #include "memory_utils.h"
 #include "system/telemetry_manager.h"
 #include "test_helpers/application_test_access.h"
 #include "test_helpers/log_capture.h"
+#include "test_helpers/scoped_env.h"
 #include "test_helpers/telemetry_test_fixture.h"
+#include "test_helpers/unique_temp_dir.h"
 
 #include <vector>
 
@@ -35,7 +38,10 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     helix_notify_app_foregrounded();
     REQUIRE_FALSE(ApplicationTestAccess::app_backgrounded());
     helix::LogCapture capture;
+    helix::test::ScopedTempDir dir("hang_report");
+    helix::ScopedEnv config_dir("HELIX_CONFIG_DIR", dir.path().c_str());
     ApplicationTestAccess::report_main_loop_stall(60000);
+    CHECK(helix::freeze_report::load().find("main loop stopped for 60000 ms") != std::string::npos);
     const auto snapshot = tm.get_queue_snapshot();
     REQUIRE(snapshot.size() == 1);
     CHECK(snapshot[0].at("event") == "error_encountered");

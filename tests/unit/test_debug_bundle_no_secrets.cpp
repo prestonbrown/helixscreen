@@ -11,6 +11,7 @@
 #include "json_utils.h"
 #include "netd_test_server.h"
 #include "printer_event_journal.h"
+#include "system/bundle_send_limiter.h"
 #include "system/bundle_timeline.h"
 #include "system/debug_bundle_collector.h"
 #include "system/text_sanitizer.h"
@@ -565,6 +566,7 @@ class DebugBundleModalFixture : public LVGLUITestFixture {
 
         url_.set(stub_.url());
         opt_in_.set("1");
+        helix::BundleSendLimiter::instance().reset_for_test();
         helix::DebugBundleCollector::set_collect_override_for_test(
             [this](const helix::BundleOptions&) {
                 while (!release_collect_) {

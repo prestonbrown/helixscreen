@@ -29,6 +29,7 @@
  * | HELIX_CLEAN_NOZZLE | Standardized nozzle cleaning sequence |
  * | HELIX_START_PRINT | Unified start print with all pre-print options |
  * | HELIX_BOX_DRY | QIDI Box drying with a printer-side off timer |
+ * | HELIX_DEBUG_BUNDLE | Asks HelixScreen for a debug bundle from the console |
  *
  * ## Installation Process
  *

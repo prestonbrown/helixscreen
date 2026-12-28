@@ -45,13 +45,16 @@ bool DebugBundleModal::show_modal(lv_obj_t* parent) {
     return show(parent);
 }
 
-bool DebugBundleModal::show_owned() {
+bool DebugBundleModal::show_owned(bool send) {
     auto modal = std::make_unique<DebugBundleModal>();
     if (!modal->show_modal(lv_screen_active())) {
         // show_modal() already registered the XML-named subjects; the global
         // subject map must not outlive the instance the unique_ptr frees here.
         modal->deinit_subjects();
         return false;
+    }
+    if (send) {
+        modal->handle_upload();
     }
     lv_obj_t* backdrop = modal->backdrop();
     ModalStack::instance().assume_ownership(backdrop, std::move(modal));
@@ -150,6 +153,22 @@ void DebugBundleModal::on_close_cb(lv_event_t* e) {
     }
 }
 
+/// A refusal shows a translated message; a transport failure shows the collector's
+/// detail verbatim.
+static std::string failure_text(const helix::BundleResult& result) {
+    if (result.uploads_disabled) {
+        return lv_tr("Upload unavailable in this build");
+    }
+    if (result.busy) {
+        return lv_tr("A debug bundle is already being sent.");
+    }
+    if (result.retry_after_s > 0) {
+        return fmt::format(lv_tr("Wait {} seconds before sending another debug bundle."),
+                           result.retry_after_s);
+    }
+    return result.error_message;
+}
+
 // Instance Event Handlers
 
 void DebugBundleModal::handle_upload() {
@@ -188,12 +207,7 @@ void DebugBundleModal::handle_upload() {
                                  "share code: {}",
                                  result.share_code);
                 } else {
-                    // A build-gate refusal shows the translated message; a
-                    // transport failure shows the collector's detail verbatim.
-                    lv_subject_set_string(&error_subject_,
-                                          result.uploads_disabled
-                                              ? lv_tr("Upload unavailable in this build")
-                                              : result.error_message.c_str());
+                    lv_subject_set_string(&error_subject_, failure_text(result).c_str());
                     lv_subject_set_int(&state_subject_, 3);
                     spdlog::warn("[DebugBundleModal] Upload failed: {}", result.error_message);
                 }

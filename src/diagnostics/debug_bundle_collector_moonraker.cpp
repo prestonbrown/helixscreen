@@ -24,10 +24,18 @@ namespace helix {
 
 // Moonraker REST collection
 
+namespace {
+std::string s_moonraker_url;
+}
+
+void DebugBundleCollector::use_moonraker_url(const std::string& url) {
+    s_moonraker_url = url;
+}
+
 std::string DebugBundleCollector::get_moonraker_url() {
     auto* api = get_moonraker_api();
     if (!api)
-        return {};
+        return s_moonraker_url;
     return api->get_http_base_url();
 }
 

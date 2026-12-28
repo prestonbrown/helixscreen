@@ -72,6 +72,7 @@ enum class SetupRoute {
     DownloadLog,      ///< GET setup/api/log/download: the whole log, redacted
     StartBundle,      ///< POST setup/api/bundle: make a debug bundle
     GetBundle,        ///< GET setup/api/bundle: whether one is being made or ready
+    SendBundle,       ///< POST setup/api/bundle/send: send a bundle to the developers
     DownloadBundle,   ///< GET setup/api/bundle/download: the last bundle made
     GetPlugins,       ///< GET setup/api/plugins: the Lua plugins and their settings
     EnablePlugin,     ///< POST setup/api/plugins/enable

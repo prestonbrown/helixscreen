@@ -1,9 +1,15 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The record a frozen Android run leaves behind: when frames count as stuck, and
+// The record a frozen run leaves behind: when frames count as stuck, and
 // reading the stack of a thread that is blocked and cannot report itself.
 
+#include "ui_freeze_question.h"
+#include "ui_modal.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "freeze_report.h"
 
 #include <atomic>
@@ -67,6 +73,32 @@ TEST_CASE("A freeze report says what stopped, where, and what came before", "[fr
     CHECK(text.find("process thread: state=unknown wchan=none\n") != std::string::npos);
     CHECK(text.find("  #0 libc.so+0x10 (sem_wait)\n  #1 libSDL2.so+0x20\n") != std::string::npos);
     CHECK(text.find("log:\nlast line\n") != std::string::npos);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "A saved freeze is asked about once, at a quiet moment",
+                 "[freeze]") {
+    using helix::ui::freeze_question::Conditions;
+    using helix::ui::freeze_question::poll;
+    helix::test::ScopedTempDir dir("freeze_question");
+    helix::ScopedEnv config_dir("HELIX_CONFIG_DIR", dir.path().c_str());
+    REQUIRE(helix::freeze_report::save({}));
+
+    const Conditions quiet{true, false, false};
+    CHECK_FALSE(poll(quiet));
+    CHECK_FALSE(poll({true, true, false})); // a print
+    CHECK_FALSE(poll({true, false, true})); // another dialog
+    CHECK_FALSE(poll(quiet));
+    CHECK(poll(quiet));
+    REQUIRE_FALSE(ModalStack::instance().empty());
+    Modal::hide(ModalStack::instance().top_dialog());
+    process_lvgl(500);
+    REQUIRE(ModalStack::instance().empty());
+
+    // The next start: the report is still there for a bundle, the question is not.
+    CHECK_FALSE(helix::freeze_report::load().empty());
+    CHECK_FALSE(poll(quiet));
+    CHECK(poll(quiet));
+    CHECK(ModalStack::instance().empty());
 }
 
 #if defined(__linux__) && defined(__GLIBC__)

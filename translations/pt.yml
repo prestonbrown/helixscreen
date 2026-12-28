@@ -7105,6 +7105,11 @@ translations:
   Updating {}: 'Atualizando {}'
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: Atualize para o AFC 1.2.0 ou mais recente para ter carretéis multicolor. Ele também adiciona nomes de filamento, que sem isso precisam do Spoolman.
   Upload: Enviar
+  'A debug bundle is already being sent.': 'Um bundle de debug já está sendo enviado.'
+  'Wait {} seconds before sending another debug bundle.': 'Aguarde {} segundos antes de enviar outro bundle de debug.'
+  'Your screen froze': 'A tela travou'
+  'Send a debug bundle to help find out why?': 'Enviar um bundle de debug para ajudar a descobrir a causa?'
+  'Send': 'Enviar'
   Upload Debug Bundle: Enviar Bundle de Debug
   Upload Failed: Falha no Envio
   Upload files from the slicer or app, and remove the command from the file.: 'Envie os arquivos pelo fatiador ou pelo app e remova o comando do arquivo.'

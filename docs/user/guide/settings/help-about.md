@@ -56,6 +56,8 @@ Sends the HelixScreen team what they need to look into a problem you're having.
 3. Tap **Upload**. HelixScreen gathers your logs, system details and settings, removes personal data and uploads the bundle.
 4. When it says **Bundle Uploaded**, give the share code it shows to the HelixScreen team on Discord or GitHub, then tap **Done**. If the upload fails, the dialog says **Upload Failed** and why.
 
+HelixScreen sends one bundle at a time and waits 3 minutes between two. When the screen does not react, [send the bundle from Mainsail or Fluidd](../../troubleshooting/display-touch.md#the-screen-is-frozen-or-black-send-a-debug-bundle-from-mainsail-or-fluidd) instead.
+
 > **Tip:** For a bug report, set **Settings > System > [Log Level](system.md#log-level)** to **Debug**, reproduce the problem, then send the bundle.
 
 ### What a debug bundle contains
@@ -66,7 +68,7 @@ Sends the HelixScreen team what they need to look into a problem you're having.
 - **Macro names**: the names of your G-code macros, not what they do.
 - **System details**: operating system, hardware, screen size, touch-screen details, Wi-Fi signal history, your update channel, and which filament system you have.
 - **Your note**: the text you typed in the note box, if any.
-- **Crash data**: the crash report, if HelixScreen crashed.
+- **Crash data**: the crash report, if HelixScreen crashed, and where it was stuck, if the screen froze.
 - **Crash history**: earlier crash reports and their GitHub issue numbers, so support can spot repeat problems.
 - **Printer events**: the same list as **Printer Events** in the notification history (shutdowns and their reasons, printer errors, pauses, how prints ended), so support sees what led up to the problem.
 - **Device ID**: a doubly scrambled ID used only to match up telemetry. It doesn't identify you.

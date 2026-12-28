@@ -68,6 +68,8 @@ TEST_CASE("parse_cli_args: detect and remote-control flags", "[cli_args][detect]
     CHECK(args.detect_printer);
     CHECK(args.detect_host == "127.0.0.1");
     CHECK(args.detect_port == 7125);
+    REQUIRE(parse({"helix-screen", "--send-debug-bundle"}, args));
+    CHECK(args.send_debug_bundle);
 }
 
 // Screen size parsing
