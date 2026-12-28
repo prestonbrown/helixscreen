@@ -61,6 +61,7 @@
  * - pa_tune_result_k / pa_tune_result_note / pa_tune_spoolman_text (string),
  *   pa_tune_can_save_spool (int), pa_tune_can_save_config (int)
  * - pa_tune_error (string)
+ * - pa_tune_has_error (int): 1 while pa_tune_error says something
  * - pa_tune_time_line / pa_tune_time_sub / pa_tune_primary_text (string): the setup footer
  * - pa_tune_material_temps, pa_tune_nl_pass_N / pa_tune_nl_look_N (string): the setup;
  *   pa_tune_nl_look_short_N, the look in a few words for the smallest screens
@@ -274,6 +275,7 @@ class PaTuningOverlay : public OverlayBase {
     /// Fail the start when the chosen head has no command that mounts it.
     bool refuse_unmountable_head(const helix::pa::TestPrintParams& params);
     void fail_start(const std::string& message);
+    void set_error(const std::string& message);
     helix::pa::TestPrintParams build_params() const;
     /// The extruder heater and the tool to select for the chosen head.
     using ChosenHead = HeadChoice;
@@ -430,6 +432,7 @@ class PaTuningOverlay : public OverlayBase {
 
     helix::Subject error_{};
     char error_buf_[256] = {};
+    helix::Subject has_error_{};
 
     /// Direct drive prints three towers, Bowden four.
     static constexpr int kNlPassCards = 4;

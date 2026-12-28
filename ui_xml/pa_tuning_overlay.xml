@@ -14,6 +14,24 @@
     <style name="stage" width="100%" height="0" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
     <style name="side_column" width="0" height="100%" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
     <style name="plain_row" width="100%" height="content" pad_all="0" bg_opa="0" border_width="0"/>
+    <!-- The sweep's four buttons and two values share one row; the small sizes
+         narrow the buttons and gaps so each value stays on one line. -->
+    <style name="sweep_row" pad_column="#space_xs"/>
+    <style name="sweep_row_narrow" pad_column="#space_xxs"/>
+    <style name="sweep_btn" width="#cal_button_h"/>
+    <style name="sweep_btn_narrow" width="#cal_intro_chip_h"/>
+    <!-- The nonlinear towers stack beside the settings; portrait, short of height
+         above them, sets them side by side, each picture over its name. -->
+    <style name="nl_column" layout="flex" flex_flow="column"/>
+    <style name="nl_row" layout="flex" flex_flow="row"/>
+    <style name="nl_cards_side" width="#pa_nl_cards_w"/>
+    <style name="nl_cards_full" width="100%"/>
+    <style name="nl_card_side" width="100%" height="0" flex_grow="1"/>
+    <style name="nl_card_full" width="0" height="100%" flex_grow="1"/>
+    <style name="nl_thumb_side" width="#pa_nl_thumb_w" height="100%"/>
+    <style name="nl_thumb_full" width="100%" height="0" flex_grow="1"/>
+    <style name="nl_words_side" width="0" flex_grow="1"/>
+    <style name="nl_words_full" width="100%" flex_grow="0"/>
     <!-- The value takes the accent once a tap holds it: styles, so the bound one wins. -->
     <style name="card_title" text_font="#font_body_bold"/>
     <style name="pa_value_plain" text_color="#text"/>
@@ -56,34 +74,55 @@
           </pa_tower>
           <!-- Nonlinear: its towers, each with what it judges and how long it prints. -->
           <lv_obj name="pa_nl_pass_cards"
-                  width="#pa_nl_cards_w" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0"
-                  flex_flow="column" style_pad_gap="#space_xs" scrollable="false" hidden="true">
+                  height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                  style_pad_gap="#space_xs" scrollable="false" hidden="true">
+            <bind_style_if_eq name="nl_cards_side" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style_if_eq name="nl_cards_full" subject="ui_is_portrait" ref_value="1"/>
             <bind_flag_if_eq subject="pa_tune_nl_mode" flag="hidden" ref_value="0"/>
             <cal_intro_section_label width="100%" text="Each tower tunes one value. Judge it side-lit." long_mode="wrap"/>
-            <repeat count="4">
-              <lv_obj width="100%"
-                      height="0" flex_grow="1" style_bg_color="#screen_bg" style_bg_opa="255" style_border_width="1"
-                      style_border_color="#border" style_radius="#border_radius" style_pad_all="#space_xs"
-                      style_pad_gap="#space_sm" flex_flow="row" style_flex_cross_place="center" scrollable="false">
-                <bind_flag_if cond="pa_tune_nl_pass_count le ${i}" flag="hidden"/>
-                <lv_image width="#pa_nl_thumb_w" height="100%" bind_src="pa_tune_nl_thumb_${i}" inner_align="contain"/>
-                <lv_obj width="0"
-                        height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
-                        flex_flow="column" style_pad_gap="0" scrollable="false">
-                  <text_body width="100%" bind_text="pa_tune_nl_pass_${i}" long_mode="dots">
-                    <bind_style_if_ge name="card_title" subject="ui_breakpoint" ref_value="1"/>
-                  </text_body>
-                  <text_small width="100%"
-                              bind_text="pa_tune_nl_look_${i}" style_text_color="#text_muted" long_mode="wrap">
-                    <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-                  </text_small>
-                  <text_small width="100%"
-                              bind_text="pa_tune_nl_look_short_${i}" style_text_color="#text_muted" long_mode="dots">
-                    <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="1"/>
-                  </text_small>
+            <lv_obj width="100%"
+                    height="0" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                    style_pad_gap="#space_xs" scrollable="false">
+              <bind_style_if_eq name="nl_column" subject="ui_is_portrait" ref_value="0"/>
+              <bind_style_if_eq name="nl_row" subject="ui_is_portrait" ref_value="1"/>
+              <repeat count="4">
+                <lv_obj style_bg_color="#screen_bg"
+                        style_bg_opa="255" style_border_width="1" style_border_color="#border"
+                        style_radius="#border_radius" style_pad_all="#space_xs" style_pad_gap="#space_sm"
+                        style_flex_cross_place="center" scrollable="false">
+                  <bind_style_if_eq name="nl_card_side" subject="ui_is_portrait" ref_value="0"/>
+                  <bind_style_if_eq name="nl_card_full" subject="ui_is_portrait" ref_value="1"/>
+                  <bind_style_if_eq name="nl_row" subject="ui_is_portrait" ref_value="0"/>
+                  <bind_style_if_eq name="nl_column" subject="ui_is_portrait" ref_value="1"/>
+                  <bind_flag_if cond="pa_tune_nl_pass_count le ${i}" flag="hidden"/>
+                  <lv_image bind_src="pa_tune_nl_thumb_${i}" inner_align="contain">
+                    <bind_style_if_eq name="nl_thumb_side" subject="ui_is_portrait" ref_value="0"/>
+                    <bind_style_if_eq name="nl_thumb_full" subject="ui_is_portrait" ref_value="1"/>
+                  </lv_image>
+                  <lv_obj height="content"
+                          style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column" style_pad_gap="0"
+                          scrollable="false">
+                    <bind_style_if_eq name="nl_words_side" subject="ui_is_portrait" ref_value="0"/>
+                    <bind_style_if_eq name="nl_words_full" subject="ui_is_portrait" ref_value="1"/>
+                    <text_body width="100%" bind_text="pa_tune_nl_pass_${i}" long_mode="dots">
+                      <bind_style_if_ge name="card_title" subject="ui_breakpoint" ref_value="1"/>
+                      <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
+                    </text_body>
+                    <text_small width="100%" bind_text="pa_tune_nl_pass_${i}" long_mode="wrap" style_text_align="center">
+                      <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
+                    </text_small>
+                    <text_small width="100%"
+                                bind_text="pa_tune_nl_look_${i}" style_text_color="#text_muted" long_mode="wrap">
+                      <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1" flag="hidden"/>
+                    </text_small>
+                    <text_small width="100%"
+                                bind_text="pa_tune_nl_look_short_${i}" style_text_color="#text_muted" long_mode="dots">
+                      <bind_flag_if cond="ui_breakpoint ge 1 or ui_is_portrait eq 1" flag="hidden"/>
+                    </text_small>
+                  </lv_obj>
                 </lv_obj>
-              </lv_obj>
-            </repeat>
+              </repeat>
+            </lv_obj>
           </lv_obj>
         </calibration_intro-diagram>
         <calibration_intro-settings>
@@ -113,22 +152,22 @@
                         flex_grow="1" bind_text="pa_tune_material_temps" style_text_align="right"
                         style_text_color="#text_muted"/>
           </lv_obj>
-          <!-- Linear K, and every setup at the smallest size: one row, the temperatures on the caption line. -->
+          <!-- Linear K, every portrait and the smallest size: one row, the temperatures on the caption line. -->
           <lv_obj name="pa_preset_grid" flex_flow="row" style_pad_gap="#space_xs" scrollable="false">
             <style name="plain_row"/>
-            <bind_flag_if cond="pa_tune_nl_mode eq 1 and ui_breakpoint ge 1" flag="hidden"/>
+            <bind_flag_if cond="pa_tune_nl_mode eq 1 and ui_breakpoint ge 1 and ui_is_portrait eq 0" flag="hidden"/>
             <repeat count="4">
               <cal_intro_chip name="pa_preset_${i}"
                               bind_label="preset_material_${i}_name" no_detail="true" label_align="center"
-                              label_font="#cal_font_subtitle" choice="pa_tune_preset_selected_${i}" value="1" index="$i"
-                              callback="on_pa_tune_preset"/>
+                              label_font="#cal_font_subtitle" style_pad_hor="#space_xxs"
+                              choice="pa_tune_preset_selected_${i}" value="1" index="$i" callback="on_pa_tune_preset"/>
             </repeat>
           </lv_obj>
           <!-- Nonlinear: the narrower column takes two by two, each with its temperatures. -->
           <lv_obj name="pa_preset_grid_nl"
                   flex_flow="row_wrap" style_pad_gap="#space_xs" scrollable="false" hidden="true">
             <style name="plain_row"/>
-            <bind_flag_if cond="pa_tune_nl_mode eq 0 or ui_breakpoint eq 0" flag="hidden"/>
+            <bind_flag_if cond="pa_tune_nl_mode eq 0 or ui_breakpoint eq 0 or ui_is_portrait eq 1" flag="hidden"/>
             <repeat count="4">
               <cal_intro_chip name="pa_preset_nl_${i}"
                               width="48%" grow="0" bind_label="preset_material_${i}_name"
@@ -136,7 +175,10 @@
                               index="$i" callback="on_pa_tune_preset"/>
             </repeat>
           </lv_obj>
-          <cal_intro_section_label text="Extruder"/>
+          <!-- The choices name themselves where height is short. -->
+          <cal_intro_section_label text="Extruder">
+            <bind_flag_if cond="ui_is_portrait eq 1 or ui_breakpoint le 1" flag="hidden"/>
+          </cal_intro_section_label>
           <lv_obj name="pa_kind_row" flex_flow="row" style_pad_gap="#space_xs" scrollable="false">
             <style name="plain_row"/>
             <cal_intro_chip name="pa_kind_direct"
@@ -150,28 +192,35 @@
           <lv_obj name="pa_sweep" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
             <style name="plain_row"/>
             <bind_flag_if cond="pa_tune_nl_mode eq 1 or pa_tune_lin_blocked eq 1" flag="hidden"/>
-            <lv_obj flex_flow="row" style_pad_gap="#space_xs" style_flex_cross_place="center" scrollable="false">
+            <lv_obj flex_flow="row" style_flex_cross_place="center" scrollable="false">
               <style name="plain_row"/>
-              <ui_button name="pa_start_k_down"
-                         width="#cal_button_h" height="#cal_button_h" icon="minus" variant="secondary">
+              <style name="sweep_row"/>
+              <bind_style_if name="sweep_row_narrow" cond="ui_breakpoint le 1"/>
+              <ui_button name="pa_start_k_down" height="#cal_button_h" icon="minus" variant="secondary">
+                <style name="sweep_btn"/>
+                <bind_style_if name="sweep_btn_narrow" cond="ui_breakpoint le 1"/>
                 <event_cb trigger="clicked" callback="on_pa_tune_start_k" user_data="-1"/>
               </ui_button>
               <text_body name="pa_start_k"
                          width="0" flex_grow="1" bind_text="pa_tune_start_k" style_text_align="center"
                          style_text_font="#font_body_bold"/>
-              <ui_button name="pa_start_k_up"
-                         width="#cal_button_h" height="#cal_button_h" icon="plus" variant="secondary">
+              <ui_button name="pa_start_k_up" height="#cal_button_h" icon="plus" variant="secondary">
+                <style name="sweep_btn"/>
+                <bind_style_if name="sweep_btn_narrow" cond="ui_breakpoint le 1"/>
                 <event_cb trigger="clicked" callback="on_pa_tune_start_k" user_data="1"/>
               </ui_button>
               <lv_obj width="#space_md" height="1" style_bg_opa="0" style_border_width="0" scrollable="false"/>
-              <ui_button name="pa_end_k_down"
-                         width="#cal_button_h" height="#cal_button_h" icon="minus" variant="secondary">
+              <ui_button name="pa_end_k_down" height="#cal_button_h" icon="minus" variant="secondary">
+                <style name="sweep_btn"/>
+                <bind_style_if name="sweep_btn_narrow" cond="ui_breakpoint le 1"/>
                 <event_cb trigger="clicked" callback="on_pa_tune_end_k" user_data="-1"/>
               </ui_button>
               <text_body name="pa_end_k"
                          width="0" flex_grow="1" bind_text="pa_tune_end_k" style_text_align="center"
                          style_text_font="#font_body_bold"/>
-              <ui_button name="pa_end_k_up" width="#cal_button_h" height="#cal_button_h" icon="plus" variant="secondary">
+              <ui_button name="pa_end_k_up" height="#cal_button_h" icon="plus" variant="secondary">
+                <style name="sweep_btn"/>
+                <bind_style_if name="sweep_btn_narrow" cond="ui_breakpoint le 1"/>
                 <event_cb trigger="clicked" callback="on_pa_tune_end_k" user_data="1"/>
               </ui_button>
             </lv_obj>
@@ -195,7 +244,9 @@
             <bind_flag_if_eq subject="pa_tune_flow_state" flag="hidden" ref_value="0"/>
             <bind_style_if_eq name="pa_flow_over" subject="pa_tune_flow_state" ref_value="2"/>
           </text_small>
-          <text_small name="pa_error" width="100%" bind_text="pa_tune_error" long_mode="wrap" style_text_color="#danger"/>
+          <text_small name="pa_error" width="100%" bind_text="pa_tune_error" long_mode="wrap" style_text_color="#danger">
+            <bind_flag_if_eq subject="pa_tune_has_error" flag="hidden" ref_value="0"/>
+          </text_small>
         </calibration_intro-settings>
       </calibration_intro>
 

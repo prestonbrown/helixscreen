@@ -219,6 +219,7 @@ void PaTuningOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(save_reported_, 0, "pa_tune_save_reported", subjects_);
         UI_MANAGED_SUBJECT_INT(can_save_material_, 0, "pa_tune_can_save_material", subjects_);
         UI_MANAGED_SUBJECT_STRING(error_, error_buf_, "", "pa_tune_error", subjects_);
+        UI_MANAGED_SUBJECT_INT(has_error_, 0, "pa_tune_has_error", subjects_);
         UI_MANAGED_SUBJECT_STRING(time_line_, time_line_buf_, "", "pa_tune_time_line", subjects_);
         UI_MANAGED_SUBJECT_INT(lin_blocked_, 0, "pa_tune_lin_blocked", subjects_);
         UI_MANAGED_SUBJECT_STRING(time_sub_, time_sub_buf_, "", "pa_tune_time_sub", subjects_);
@@ -661,7 +662,7 @@ void PaTuningOverlay::start_nonlinear() {
     if (refuse_unmountable_head(params)) {
         return;
     }
-    lv_subject_set_string(&error_, "");
+    set_error("");
     auto& nl = get_global_pa_nonlinear_overlay();
     nl.set_api(api_);
     nl.begin(params, kind_);
@@ -905,11 +906,16 @@ void PaTuningOverlay::confirm_and_start() {
         []() { get_global_pa_tuning_overlay().begin_upload(); });
 }
 
+void PaTuningOverlay::set_error(const std::string& message) {
+    lv_subject_set_string(&error_, message.c_str());
+    lv_subject_set_int(&has_error_, message.empty() ? 0 : 1);
+}
+
 void PaTuningOverlay::fail_start(const std::string& message) {
     if (!message.empty()) {
         spdlog::warn("[{}] {}", get_name(), message);
     }
-    lv_subject_set_string(&error_, message.c_str());
+    set_error(message);
     set_stage(SETUP);
     refresh_setup();
 }
@@ -988,7 +994,7 @@ void PaTuningOverlay::begin_upload() {
     session_.start(params.geometry, ramp_, params.restore_k);
     saw_printing_ = false;
     picked_ = -1;
-    lv_subject_set_string(&error_, "");
+    set_error("");
     set_stage(STARTING);
     refresh_running();
 
