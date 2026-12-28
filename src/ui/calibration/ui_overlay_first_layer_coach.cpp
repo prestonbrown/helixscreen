@@ -525,7 +525,8 @@ void FirstLayerCoachOverlay::start_uploaded_print() {
         stop_observing();
         session_.abandon();
         delete_test_file();
-        fail_start(message);
+        fail_start(message.empty() ? std::string(lv_tr("The printer did not start the print."))
+                                   : message);
     };
     const std::string file = helix::coach::upload_filename();
     // The ordinary start path, so a toolchanger's extruder map and the pre-start

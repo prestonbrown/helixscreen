@@ -15,6 +15,7 @@
 #include "abort_manager.h"
 #include "app_globals.h"
 #include "calibration_history_store.h"
+#include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
@@ -155,12 +156,13 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
                 history->on_discovery_complete();
             }
             // The last motor ripple sweep and the calibration history are this
-            // printer's: a switch or a reconnect drops them and reads them back
-            // from Moonraker.
+            // printer's, and read back from Moonraker after every discovery. The
+            // history drops its cache only for another printer: after a restart it
+            // may still hold a result that is not written.
             calibration::ripple::RippleResultCache::instance().clear();
             calibration::ripple::RippleResultCache::instance().load(*a);
-            calibration::CalibrationHistory::instance().clear();
-            calibration::CalibrationHistory::instance().load(*a);
+            calibration::CalibrationHistory::instance().load(
+                *a, Config::get_instance()->get_active_printer_id());
 #if !defined(HELIX_PLATFORM_ESP32)
             if (auto* accel = helix::ui::get_toolpath_accel_limit()) {
                 accel->load(*a);
