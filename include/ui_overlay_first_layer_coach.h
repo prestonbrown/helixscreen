@@ -271,12 +271,12 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject steps_text_{};
     char steps_text_buf_[64] = {};
     helix::Subject time_line_{};
-    char time_line_buf_[64] = {};
+    char time_line_buf_[128] = {};
     helix::Subject time_sub_{};
-    char time_sub_buf_[96] = {};
+    char time_sub_buf_[192] = {};
     helix::Subject can_start_{};
     helix::Subject error_{};
-    char error_buf_[256] = {};
+    char error_buf_[512] = {};
 
     helix::Subject strip_count_{};
     helix::Subject strip_state_[kMaxStrips]{};
@@ -287,7 +287,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject strip_text_{};
     char strip_text_buf_[48] = {};
     helix::Subject next_text_{};
-    char next_text_buf_[96] = {};
+    char next_text_buf_[128] = {};
     helix::Subject coarse_{};
     helix::Subject held_{};
     helix::Subject unconfirmed_{};
@@ -299,7 +299,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject judge_offset_{};
     char judge_offset_buf_[24] = {};
     helix::Subject judge_note_{};
-    char judge_note_buf_[160] = {};
+    char judge_note_buf_[256] = {};
     helix::Subject judge_candidate_{};
     helix::Subject judge_first_{};
     helix::Subject judge_last_{};

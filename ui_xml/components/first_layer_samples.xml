@@ -17,7 +17,7 @@
   </styles>
   <view extends="lv_obj"
         width="100%" height="100%" style_bg_color="#screen_bg" style_bg_opa="255" style_border_width="1"
-        style_border_color="#border" style_radius="#border_radius" style_pad_all="#space_sm" style_pad_gap="#space_md"
+        style_border_color="#border" style_radius="#border_radius" style_pad_all="#space_sm" style_pad_gap="#space_xs"
         flex_flow="row" scrollable="false" clickable="false">
     <!-- Too high -->
     <lv_obj flex_flow="column"
@@ -39,7 +39,9 @@
           <style name="bed"/>
         </lv_obj>
       </lv_obj>
-      <text_small text="Too high" style_text_color="#warning" style_text_font="#font_body_bold"/>
+      <text_small width="100%"
+                  text="Too high" long_mode="wrap" style_text_align="center" style_text_color="#warning"
+                  style_text_font="#font_body_bold"/>
       <text_small width="100%"
                   text="Round lines with gaps; peels off" long_mode="wrap" style_text_align="center"
                   style_text_color="#text_muted"/>
@@ -65,7 +67,9 @@
           <style name="bed"/>
         </lv_obj>
       </lv_obj>
-      <text_small text="Right" style_text_color="#success" style_text_font="#font_body_bold"/>
+      <text_small width="100%"
+                  text="Just right" long_mode="wrap" style_text_align="center" style_text_color="#success"
+                  style_text_font="#font_body_bold"/>
       <text_small width="100%"
                   text="Flat, lines fused, smooth" long_mode="wrap" style_text_align="center"
                   style_text_color="#text_muted"/>
@@ -94,7 +98,9 @@
           <style name="bed"/>
         </lv_obj>
       </lv_obj>
-      <text_small text="Too low" style_text_color="#danger" style_text_font="#font_body_bold"/>
+      <text_small width="100%"
+                  text="Too low" long_mode="wrap" style_text_align="center" style_text_color="#danger"
+                  style_text_font="#font_body_bold"/>
       <text_small width="100%"
                   text="Ridges, rough, see-through" long_mode="wrap" style_text_align="center"
                   style_text_color="#text_muted"/>
