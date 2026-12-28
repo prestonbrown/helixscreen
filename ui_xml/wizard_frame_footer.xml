@@ -3,8 +3,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The wizard frame's footer bar (calibration runs, the setup wizard), under a
      divider: the leading button on the left (Back, Skip for now, Discard all, Stop
-     calibration), a centered status line (one or two lines), and Skip plus the
-     primary action together on the right, the primary always bottom right.
+     calibration), a centered status line (one or two lines; a long one wraps), and
+     Skip plus the primary action together on the right, the primary always bottom right.
 
      Each button shows only when its callback is given. Per button:
        <b>_text / <b>_tag      its caption (literal) and translation key
@@ -126,10 +126,10 @@
               flex_flow="column" style_flex_cross_place="center" scrollable="false">
         <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
         <text_body width="100%"
-                   text="$status" translation_tag="$status_tag" bind_text="$status_subject" long_mode="dots"
+                   text="$status" translation_tag="$status_tag" bind_text="$status_subject" long_mode="wrap"
                    style_text_align="center" style_text_font="$status_font" style_text_color="$status_color"/>
         <text_body width="100%"
-                   bind_text="$status_sub_subject" long_mode="dots" style_text_align="center"
+                   bind_text="$status_sub_subject" long_mode="wrap" style_text_align="center"
                    style_text_font="#cal_font_detail" style_text_color="#text_muted"
                    hidden_if_empty="$status_sub_subject">
           <bind_flag_if_eq subject="$status_sub_hide_subject" flag="hidden" ref_value="1"/>
@@ -195,9 +195,9 @@
                      long_mode="dots" style_text_align="center" style_text_font="$status_font"
                      style_text_color="$status_color"/>
           <text_body name="cal_footer_status_sub"
-                     width="100%" bind_text="$status_sub_subject" long_mode="dots" style_text_align="center"
-                     style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                     hidden_if_empty="$status_sub_subject">
+                     width="100%" style_max_height="#cal_detail_two_lines" bind_text="$status_sub_subject"
+                     long_mode="dots" style_text_align="center" style_text_font="#cal_font_detail"
+                     style_text_color="#text_muted" hidden_if_empty="$status_sub_subject">
             <bind_flag_if_eq subject="$status_sub_hide_subject" flag="hidden" ref_value="1"/>
           </text_body>
         </if>
