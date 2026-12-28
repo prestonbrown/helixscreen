@@ -22,6 +22,7 @@
 #include <ctime>
 #include <functional>
 #include <lvgl.h>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -205,7 +206,11 @@ class SkewRingRunner {
     /// The printer's config already holds the last result's skew.
     [[nodiscard]] bool result_saved() const;
     void finish();
+    /// Read the stored record, then write the fields of it this screen changed.
     void store();
+    void write_changed(IMoonrakerAPI& api, const nlohmann::json& stored);
+    /// The record's fields as this screen holds them.
+    [[nodiscard]] nlohmann::json fields() const;
     [[nodiscard]] int bed_c() const;
 
     void publish();
@@ -242,6 +247,9 @@ class SkewRingRunner {
     bool changed_ = false;
     /// The database did not take the last write, so memory outranks what it holds.
     bool unsaved_ = false;
+    /// Each field as last read or written; one that differs from it gets written.
+    std::map<std::string, std::string> known_{
+        {"current", "null"}, {"last", "null"}, {"printing", "null"}};
     uint64_t load_gen_ = 0;
     std::function<void()> on_printed_;
 

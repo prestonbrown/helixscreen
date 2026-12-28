@@ -324,6 +324,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     ObserverGuard offset_observer_;
     /// The save waits for the test print to let go of the machine.
     ObserverGuard save_wait_observer_;
+    /// A start whose answer was lost (print_start_watch.h).
+    ObserverGuard start_observer_;
 };
 
 inline FirstLayerCoachOverlay& get_global_first_layer_coach_overlay() {

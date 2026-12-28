@@ -123,6 +123,13 @@ TEST_CASE_METHOD(StoreFixture,
     CHECK(rec["filaments"]["3"]["source"] == "tuned");
     CHECK(rec["filaments"]["7"]["source"] == "measured:helix_gauge");
     CHECK(rec["last"]["source"] == "measured:helix_gauge");
+
+    // A read that fails for any reason but "no such key" writes nothing over the record.
+    client.fail_next("server.database.get_item");
+    now.filament_id = 9;
+    publish_result(api, now);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(client.mock_db_get(kMoonrakerNamespace, kMoonrakerKey) == rec);
 }
 
 namespace {

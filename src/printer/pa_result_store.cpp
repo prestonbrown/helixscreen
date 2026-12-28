@@ -9,6 +9,7 @@
 #include "i_moonraker_api.h"
 #include "klipper_extruder_naming.h"
 #include "lane_pressure_advance.h"
+#include "moonraker_db_item.h"
 #include "nozzle_size.h"
 #include "printer_state.h"
 #include "tool_state.h"
@@ -165,18 +166,21 @@ SavedK with_spool(SavedK saved, const std::optional<SpoolInfo>& spool) {
 
 void publish_result(IMoonrakerAPI& api, const SavedK& saved) {
     // Read-modify-write so results for other filaments and extruders survive.
-    auto post = [&api, saved](const nlohmann::json& existing) {
-        api.database_post_item(
-            kMoonrakerNamespace, kMoonrakerKey, merge_moonraker_record(existing, saved),
-            [source = saved.source]() {
-                spdlog::debug("[PA] Result ({}) published to Moonraker", source);
-            },
-            [](const MoonrakerError& err) {
-                spdlog::warn("[PA] Could not publish to Moonraker: {}", err.message);
-            });
-    };
-    api.database_get_item(kMoonrakerNamespace, kMoonrakerKey, post,
-                          [post](const MoonrakerError&) { post(nullptr); });
+    read_item_for_update(
+        api, kMoonrakerNamespace, kMoonrakerKey,
+        [&api, saved](const nlohmann::json& existing) {
+            api.database_post_item(
+                kMoonrakerNamespace, kMoonrakerKey, merge_moonraker_record(existing, saved),
+                [source = saved.source]() {
+                    spdlog::debug("[PA] Result ({}) published to Moonraker", source);
+                },
+                [](const MoonrakerError& err) {
+                    spdlog::warn("[PA] Could not publish to Moonraker: {}", err.message);
+                });
+        },
+        [](const MoonrakerError& err) {
+            spdlog::warn("[PA] Not published, the stored record is unreadable: {}", err.message);
+        });
 }
 
 void save_to_filament(IMoonrakerAPI& api, int filament_id, float k, const std::string& field_label,

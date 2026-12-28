@@ -27,6 +27,7 @@
 #include "print_area.h"
 #include "print_job_state.h"
 #include "print_lifecycle_state.h"
+#include "print_start_watch.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -585,7 +586,7 @@ void ToolpathPrinter::start() {
     // apply as to any print.
     auto* select_panel = find_print_select_panel();
     if (auto* controller = select_panel ? select_panel->get_print_start_controller() : nullptr) {
-        watch_start(on_failed);
+        start_observer_ = watch_print_start(state_, this, [on_failed]() { on_failed({}); });
         std::set<int> tools;
         for (const auto& [tool, slot] : routing_) {
             tools.insert(tool);
@@ -631,22 +632,6 @@ void ToolpathPrinter::watch_job() {
     print_state_observer_ = observe_print_state(
         state_.print_state().get_print_state_enum_subject(), this,
         [](ToolpathPrinter* self, PrintJobState s) { self->on_print_state(s); },
-        state_.get_subjects_lifetime());
-}
-
-void ToolpathPrinter::watch_start(std::function<void(const std::string&)> on_failed) {
-    start_observer_ = observe<int>(
-        state_.print_state().get_preparing_epoch_subject(), this,
-        [on_failed = std::move(on_failed), armed = false](ToolpathPrinter* self,
-                                                          int epoch) mutable {
-            if (epoch != 0) {
-                armed = true;
-            } else if (armed && self->state_.print_state().last_preparing_exit() !=
-                                    PreparingExit::Confirmed) {
-                const auto fail = on_failed; // it drops this observer
-                fail({});
-            }
-        },
         state_.get_subjects_lifetime());
 }
 

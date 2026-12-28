@@ -8,6 +8,7 @@
 #include "core/text_io.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
+#include "moonraker_db_item.h"
 #include "moonraker_error.h"
 
 #include <spdlog/spdlog.h>
@@ -131,17 +132,6 @@ void load(IMoonrakerAPI& api, helix::SharedCallback<void(std::vector<Entry>)> on
         [on_loaded](const MoonrakerError&) { on_loaded({}); });
 }
 
-std::optional<std::vector<Entry>> base_for_record(const nlohmann::json* stored,
-                                                  const MoonrakerError* error) {
-    if (stored) {
-        return from_json(*stored);
-    }
-    if (error && error->is_not_found()) {
-        return std::vector<Entry>{};
-    }
-    return std::nullopt;
-}
-
 namespace {
 
 /// Records run one read-modify-write at a time, on the main thread; a record
@@ -195,21 +185,14 @@ void run_record(IMoonrakerAPI& api) {
     r.api_alive = api.lifetime_token();
     const LifetimeToken alive = api.lifetime_token();
     IMoonrakerAPI* target = &api;
-    api.database_get_item(
-        kDbNamespace, kDbKey,
+    read_item_for_update(
+        api, kDbNamespace, kDbKey,
         [alive, target](const nlohmann::json& value) {
-            alive.defer("LaneSpoolHistory::read", [target, value]() {
-                write_history(*target, *base_for_record(&value, nullptr));
-            });
+            alive.defer("LaneSpoolHistory::read",
+                        [target, value]() { write_history(*target, from_json(value)); });
         },
         [alive, target](const MoonrakerError& err) {
-            alive.defer("LaneSpoolHistory::read_failed", [target, err]() {
-                if (auto base = base_for_record(nullptr, &err)) {
-                    write_history(*target, std::move(*base));
-                    return;
-                }
-                // A read that failed says nothing about what is stored: writing
-                // now would replace the whole history with these entries.
+            alive.defer("LaneSpoolHistory::read_failed", [err]() {
                 spdlog::warn("[LaneSpoolHistory] Not recorded, history unreadable: {}",
                              err.message);
                 Recorder& rec = recorder();

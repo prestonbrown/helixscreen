@@ -484,6 +484,8 @@ class PaTuningOverlay : public OverlayBase {
     ObserverGuard layer_observer_;
     ObserverGuard pa_observer_;
     ObserverGuard active_tool_observer_;
+    /// A start whose answer was lost (print_start_watch.h).
+    ObserverGuard start_observer_;
 };
 
 inline PaTuningOverlay& get_global_pa_tuning_overlay() {

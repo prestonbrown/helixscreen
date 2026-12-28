@@ -52,10 +52,28 @@ class DatabaseAPI : public MoonrakerAPI {
                             helix::SharedCallback<void()> on_success, ErrorCallback) override {
         posted = ns + "/" + key;
         ++posts;
-        stored = value;
+        write(key, value);
         if (on_success) {
             on_success();
         }
+    }
+    void database_delete_item(const std::string&, const std::string& key,
+                              helix::SharedCallback<void()> on_success, ErrorCallback) override {
+        ++posts;
+        stored.erase(key.substr(key.rfind('.') + 1));
+        if (on_success) {
+            on_success();
+        }
+    }
+    /// A dotted key sets one field of the document, as Moonraker does.
+    void write(const std::string& key, const json& value) {
+        json* at = &stored;
+        for (size_t dot = key.find('.'); dot != std::string::npos;) {
+            const size_t next = key.find('.', dot + 1);
+            at = &(*at)[key.substr(dot + 1, next - dot - 1)];
+            dot = next;
+        }
+        *at = value;
     }
     void answer() {
         if (missing || failing) {
@@ -146,7 +164,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(history.entry("bed_mesh") == nullptr);
 
     history.record(api, "bed_mesh", "0.18 mm range", json{{"range", 0.18}});
-    CHECK(api.posted == "helix-screen/calibration_history");
+    drain();
+    CHECK(api.posted == "helix-screen/calibration_history.steps.bed_mesh");
     const auto saved = history_from_json(api.stored);
     REQUIRE(saved.has_value());
     CHECK(saved->size() == 3);
@@ -159,6 +178,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     drain();
     CHECK(history.entries().empty());
     history.record(api, "heaters", "MPC", json::object());
+    drain();
     CHECK(history_from_json(api.stored)->size() == 1);
 }
 
@@ -211,6 +231,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a routine's resume point is kept with the his
         REQUIRE(history.resume());
         CHECK(*history.resume() == point);
         history.set_resume(api, std::nullopt);
+        drain();
         REQUIRE(api.posts == 1);
         CHECK_FALSE(resume_from_json(api.stored));
         CHECK(history_from_json(api.stored)->size() == 2);
@@ -221,6 +242,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a routine's resume point is kept with the his
         history.load(api);
         history.set_resume(api, point);
         CHECK(api.posts == 0);
+        api.answer_at_once = true;
         api.answer();
         drain();
         REQUIRE(api.posts == 1);

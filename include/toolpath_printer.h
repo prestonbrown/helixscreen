@@ -165,8 +165,6 @@ class ToolpathPrinter {
     void fail(const std::string& reason);
     void delete_uploaded_file();
     void watch_job();
-    /// The start can end without an answer: its job retired before the printer ran it.
-    void watch_start(std::function<void(const std::string&)> on_failed);
     void on_print_state(PrintJobState job);
 
     PrinterState& state_;

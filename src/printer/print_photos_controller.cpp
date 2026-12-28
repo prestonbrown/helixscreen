@@ -7,6 +7,7 @@
 #include "fallback_sender.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
+#include "moonraker_db_item.h"
 #include "printer_capabilities_state.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
@@ -224,17 +225,12 @@ void PrintPhotosController::next_record() {
                 });
         });
     };
-    api->database_get_item(kPhotosNamespace, pending.job.job_id, store,
-                           [store, done, job_id = pending.job.job_id](const MoonrakerError& err) {
-                               if (!err.is_not_found()) {
-                                   spdlog::warn("[PrintPhotos] Reading the record of job {} "
-                                                "failed: {}",
-                                                job_id, err.message);
-                                   done(false);
-                                   return;
-                               }
-                               store(nlohmann::json());
-                           });
+    read_item_for_update(*api, kPhotosNamespace, pending.job.job_id, store,
+                         [done, job_id = pending.job.job_id](const MoonrakerError& err) {
+                             spdlog::warn("[PrintPhotos] Reading the record of job {} failed: {}",
+                                          job_id, err.message);
+                             done(false);
+                         });
 }
 
 void PrintPhotosController::prune() {

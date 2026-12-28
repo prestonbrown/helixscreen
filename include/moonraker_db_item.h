@@ -23,4 +23,13 @@ void post_item_if_changed(IMoonrakerAPI& api, const std::string& namespace_name,
                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
                           helix::SharedCallback<void()> on_current = {});
 
+/// The read half of a read-modify-write. @p on_record gets the stored value, or a
+/// null value when the key holds nothing. Any other failure (a timeout, a dropped
+/// connection) says nothing about what is stored: only @p on_unreadable runs, and
+/// the caller writes nothing. Callbacks arrive on the client's thread.
+void read_item_for_update(IMoonrakerAPI& api, const std::string& namespace_name,
+                          const std::string& key,
+                          helix::SharedCallback<void(const nlohmann::json&)> on_record,
+                          helix::SharedCallback<void(const MoonrakerError&)> on_unreadable);
+
 } // namespace helix

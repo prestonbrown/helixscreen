@@ -73,25 +73,24 @@ class SkewApi : public MoonrakerAPIMock {
             on_success(stored_accel);
             return;
         }
-        pending = std::move(on_success);
-        if (!hold) {
-            answer();
+        if (hold) {
+            pending = std::move(on_success);
+            hold = false; // one read is held: the next ones answer
+            return;
         }
+        on_success(stored);
     }
     void database_post_item(const std::string& ns, const std::string& key, const json& value,
                             helix::SharedCallback<void()> on_success, ErrorCallback) override {
         if (ns == "helix-screen" && key == "skew_ring") {
             stored = value;
+        } else if (ns == "helix-screen" && key.rfind("skew_ring.", 0) == 0) {
+            stored[key.substr(10)] = value;
         } else if (key == "toolpath_prints") {
             stored_accel = value;
         }
         if (on_success) {
             on_success();
-        }
-    }
-    void answer() {
-        if (pending && !stored.is_null()) {
-            pending(stored);
         }
     }
     json stored;
@@ -134,6 +133,7 @@ template <class Base> struct SkewFixtureOn : Base {
         UpdateQueue::instance().drain_until_empty();
     }
     void make_runner() {
+        drain(); // what the last runner was still storing
         runner = std::make_unique<SkewRingRunner>(state);
         runner->init_subjects();
         runner->set_on_printed([this]() { ++printed; });
@@ -417,6 +417,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibratio
         drain();
         CHECK(runner->stage() == SkewRingStage::Printing);
         job("cancelled", kFile);
+        drain();
         CHECK(client.last_send_script() == "SET_VELOCITY_LIMIT ACCEL=10000.0");
         CHECK(api->stored["printing"].is_null());
     }
@@ -458,6 +459,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: Save is offered only for an establishe
         fill(kLeaning);
         CHECK(offers_save());
         CHECK(text("skew_ring_skew_detail") == "The back leans to the right.");
+        drain();
         CHECK(api->stored["last"]["session"].is_object());
         CHECK(api->stored["current"].is_null());
     }
