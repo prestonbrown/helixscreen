@@ -16,6 +16,7 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "ams_unclaimed_toolhead.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -361,6 +362,21 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState prompts once per occurrence and clos
         ams.sync_from_backend();
         CHECK(g_dismissals == 1);
         CHECK_FALSE(ams.unclaimed_toolhead_now());
+
+        // Klipper restarts: the backend's first frames name no owner yet.
+        const auto klippy = [](KlippyState state) {
+            get_printer_state().set_klippy_state_sync(state);
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        };
+        klippy(KlippyState::READY);
+        klippy(KlippyState::SHUTDOWN);
+        klippy(KlippyState::READY);
+        reg->unclaimed_ = true;
+        ams.sync_from_backend();
+        CHECK(g_prompts == 2);
+        AmsStateTestAccess::end_unclaimed_toolhead_grace(ams);
+        ams.sync_from_backend();
+        CHECK(g_prompts == 3);
 
         // Mid-load the actions refuse too.
         reg->unclaimed_ = true;

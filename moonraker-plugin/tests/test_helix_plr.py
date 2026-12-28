@@ -1546,7 +1546,6 @@ def test_the_plan_brings_back_the_skew_correction_the_print_had(plr, resume, nam
     plan = run(plr.handle_plan(Req()))
     assert plr._plan.skew == skew
     assert ("accept_skew_unknown" in plan["requires"]) is (skew is None)
-    assert plr._plan.park_xy == ((215.0, 215.0) if skew is None else (220.0, 220.0))
     if skew:
         assert plr._skew_factors(record) == (0.005, 0.0, 0.0)
 
@@ -2921,10 +2920,12 @@ def test_tier1_without_a_known_top_to_jog_onto_is_refused(plr, helix, resume):
 
 
 def test_the_purge_line_runs_inside_the_bed_not_the_travel(plr, resume):
+    plr.printer.settings = {"stepper_x": {"position_endstop": 212.0},
+                            "stepper_y": {"position_endstop": 0.0}}
     run(plr.handle_plan(Req()))
     x0, y0, x1, y1 = plr._plan.purge_xy
     assert (x0, y0) == (15.0, 205.0)     # back edge: mesh_max 210 - margin, not the axis 220
-    assert plr._plan.park_xy == (220.0, 220.0)
+    assert plr._plan.park_xy == (207.0, 5.0)     # clear of both endstops: they may be the frame
 
 
 def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume, monkeypatch):

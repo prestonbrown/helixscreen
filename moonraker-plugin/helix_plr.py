@@ -364,8 +364,9 @@ SAVE_INTERVAL_S = 1.0
 # How long an answer about skew correction stands for frames that give none.
 SKEW_KEEP_S = 30.0
 
-# How far inside the axis range to park when the correction is unknown.
-SKEW_PARK_MARGIN_MM = 5.0
+# How far from the X and Y endstops to park. A sensorless endstop is the frame:
+# a CoreXY sent to both at once skipped 0.3 to 0.9 mm there (Voron 0.2).
+PARK_MARGIN_MM = 5.0
 
 # Klipper objects a snapshot reads, besides the per-name families below.
 SNAPSHOT_OBJECTS = (
@@ -1857,7 +1858,7 @@ class HelixPlr:
         sx = settings.get("stepper_x") if isinstance(settings.get("stepper_x"), dict) else {}
         sy = settings.get("stepper_y") if isinstance(settings.get("stepper_y"), dict) else {}
         px, py = _num(sx.get("position_endstop")), _num(sy.get("position_endstop"))
-        self.park_xy = (px, py) if px is not None and py is not None else None
+        self.park_xy = self._park_inside((px, py)) if px is not None and py is not None else None
         return self.gantry_settings
 
     def _skew_factors(self, record: Dict[str, Any]) -> Optional[Tuple[float, float, float]]:
@@ -1880,13 +1881,13 @@ class HelixPlr:
         seen_key, seen, at = self._skew_seen
         record["skew_on"] = seen if seen_key == key and now - at <= SKEW_KEEP_S else None
 
-    def _park_inside(self, park: Optional[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
-        """`park` a little off the ends of travel, where a correction loaded at
-        startup would ask for a move past them."""
-        if park is None or self.axis_min is None or self.axis_max is None:
-            return park
-        x, y = (min(max(p, lo + SKEW_PARK_MARGIN_MM), hi - SKEW_PARK_MARGIN_MM)
-                for p, lo, hi in zip(park, self.axis_min, self.axis_max))
+    def _park_inside(self, endstop: Tuple[float, float]) -> Tuple[float, float]:
+        """PARK_MARGIN_MM from the endstops, toward the middle of travel. That
+        also leaves room for a skew correction loaded at startup."""
+        if self.axis_min is None or self.axis_max is None:
+            return endstop
+        x, y = (p - PARK_MARGIN_MM if 2 * p > lo + hi else p + PARK_MARGIN_MM
+                for p, lo, hi in zip(endstop, self.axis_min, self.axis_max))
         return x, y
 
     def _skew_to_restore(self, snapshot: Dict[str, Any]) -> Tuple[Optional[str], bool]:
@@ -2141,11 +2142,9 @@ class HelixPlr:
                 mesh_loadable = MESH_SECTION
             else:
                 warnings.append("mesh_unavailable")
-        park_xy = self.park_xy
         skew, skew_unknown = (None, False) if qidi else self._skew_to_restore(snapshot)
         if skew_unknown:
             warnings.append("skew_unknown")
-            park_xy = self._park_inside(park_xy)
         heaters = snapshot.get("heaters") or {}
         bed_target = (heaters.get("heater_bed") or {}).get("target") or 0.0
         # The snapshot's target, or the file's at the resume point when higher:
@@ -2237,7 +2236,7 @@ class HelixPlr:
             requires=helix_plr_render.required_confirmations(tier, warnings, bed_cold),
             part_top_z=part_top, touch_xy=touch_xy, tallest_z=point.tallest,
             purge_at_bed=purge_at_bed,
-            mesh_fade=self.mesh_fade, park_xy=park_xy,
+            mesh_fade=self.mesh_fade, park_xy=self.park_xy,
             backend=backend,
         )
         self._check_renders(plan, profile)
