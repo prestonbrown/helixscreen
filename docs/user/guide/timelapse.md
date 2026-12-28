@@ -4,6 +4,8 @@ HelixScreen records timelapse videos through the [moonraker-timelapse](https://g
 
 This page explains the two recording modes, the one line your slicer needs for Layer mode, parking, and what the "No Timelapse Frames" warning means. To install the plugin, see [Advanced > Timelapse](advanced.md#timelapse).
 
+**Snapmaker U1:** the printer records by itself, without the plugin. Go straight to [Snapmaker U1](#snapmaker-u1).
+
 ## Contents
 
 - [The two recording modes](#the-two-recording-modes)
@@ -11,6 +13,7 @@ This page explains the two recording modes, the one line your slicer needs for L
 - [Parking the head for each frame](#parking-the-head-for-each-frame)
 - [The No Timelapse Frames warning](#the-no-timelapse-frames-warning)
 - [Turning timelapse on and off](#turning-timelapse-on-and-off)
+- [Snapmaker U1](#snapmaker-u1)
 - [Gotchas](#gotchas)
 
 ---
@@ -88,10 +91,33 @@ The plugin has one on/off setting for the whole printer, so each of these change
 
 ---
 
+## Snapmaker U1
+
+The U1 records timelapses with its own firmware and built-in camera, not with the plugin. The recording modes, parking and the No Timelapse Frames warning on this page do not apply to it.
+
+1. Turn on **Settings > Printing > Timelapse > Enable Timelapse**. The U1 forgets this after every print, so HelixScreen remembers it and sets it again.
+2. Check that your slicer's machine G-code has all three of these lines, each on its own line:
+
+   | Line | Where it goes in OrcaSlicer (**Printer settings > Machine G-code**) |
+   |------|------|
+   | `TIMELAPSE_START` | **Machine start G-code** |
+   | `TIMELAPSE_TAKE_FRAME` | **Before layer change G-code** |
+   | `TIMELAPSE_STOP` | **Machine end G-code**, at the end |
+
+   OrcaSlicer's own Snapmaker U1 profiles already have them. A custom or older profile may not.
+3. Slice the file again after any change. Files you sliced earlier stay as they were.
+4. Print. The video is made after the print ends. On PAXX firmware, find it under **Advanced > Timelapse Videos**, or in Fluidd's timelapse page.
+
+The setting is read when a print starts, so a change made during a print counts from the next one.
+
+If no video appears, see [Snapmaker U1: no timelapse video](../troubleshooting/printing.md#snapmaker-u1-no-timelapse-video).
+
+---
+
 ## Gotchas
 
 - **The switch back survives a restart.** If HelixScreen restarts or loses its connection during that print, it puts the settings back once it reconnects and the print is over. A setting you changed yourself in the meantime (anywhere, Mainsail and Fluidd included) is left as you set it. Picking a recording mode in **Settings > Printing > Timelapse** cancels the switch back altogether. The one case it cannot tell apart: if you set the very value the switch set (Hyperlapse, parking off, or timelapse off), HelixScreen still puts the old one back.
 - **Other screens see the change.** Mainsail, Fluidd and other screens show the plugin in Hyperlapse mode while that print runs, because there is only one mode setting.
 - **The print options tile is different.** Turning off the **Timelapse** tile before printing changes the printer's setting for later prints too; only **Off for This Print** in the warning comes back on by itself.
 - **The plugin's Klipper macros must be loaded.** If Klipper has not loaded `timelapse.cfg`, no mode records anything. **Settings > Printing > Timelapse** shows a card with the line to add when they are missing.
-- **Printers that record timelapses in their own firmware** (for example the Snapmaker U1) do not use the plugin. Their timelapse option is on the file screen, and none of this page applies to them.
+- **The Snapmaker U1 does not use the plugin.** See [Snapmaker U1](#snapmaker-u1) for its setup.

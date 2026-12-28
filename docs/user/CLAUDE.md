@@ -88,7 +88,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/camera.md` | Webcam viewing via the home widget and fullscreen viewer, rotation/flip, stream status, performance throttling |
 | `guide/print-history.md` | History dashboard with time-range statistics and trend charts, searchable job list, per-job details (spools used, camera photos), reprinting |
 | `guide/advanced.md` | Console, Host Terminal, macros, power, history, timelapse |
-| `guide/timelapse.md` | Timelapse recording modes (Layer vs Hyperlapse), the TIMELAPSE_TAKE_FRAME slicer line per slicer, parking, the No Timelapse Frames warning and its choices, on/off controls, gotchas |
+| `guide/timelapse.md` | Timelapse recording modes (Layer vs Hyperlapse), the TIMELAPSE_TAKE_FRAME slicer line per slicer, parking, the No Timelapse Frames warning and its choices, on/off controls, Snapmaker U1 setup, gotchas |
 | `guide/helixprint-plugin.md` | The HelixPrint plugin: installing it, what each feature does with and without it, what its "Requires…" labels mean |
 | `guide/beta-features.md` | What a beta release is, trying the beta per platform, going back to stable, update channels, the hidden beta features switch, ESP32 firmware status |
 | `guide/tips.md` | Workflow tips, troubleshooting, panel reference |
