@@ -6,7 +6,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "filament_accounting.h"
+#include "filament_accounting_controller.h"
 #include "i_moonraker_client.h"
 #include "i_moonraker_sub_apis.h"
 #include "json_utils.h"
@@ -58,7 +58,7 @@ void try_assign_active_spool_to_tool(const SpoolInfo& spool) {
 
     // A printer that switches the active spool names each lane's spool itself,
     // and its switch can arrive before the tool change it belongs to.
-    if (printer_switches_active_spool(get_printer_state().get_discovery()))
+    if (printer_switches_active_spool_now())
         return;
 
     // The active tool's spool is the spool of the lane that feeds it, so the

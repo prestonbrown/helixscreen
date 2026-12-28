@@ -90,6 +90,7 @@ nlohmann::json MoonrakerClientMock::Impl::lane_status_json() const {
                              ? nlohmann::json(kLanes[static_cast<std::size_t>(current)].name)
                              : nlohmann::json(nullptr)},
         {"state", "Idle"},
+        {"switches_active_spool", false},
         {"error", {{"active", false}, {"message", nullptr}, {"type", nullptr}}},
     };
 }
@@ -113,6 +114,7 @@ nlohmann::json MoonrakerClientMock::Impl::lane_tags_json() const {
           {"lane3", {{"present", false}, {"uid", nullptr}}},
           {"lane4", {{"present", false}, {"uid", nullptr}}}}},
         {"pending", nullptr},
+        {"switches_active_spool", false},
     };
 }
 

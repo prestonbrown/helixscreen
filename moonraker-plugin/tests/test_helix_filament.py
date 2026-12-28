@@ -137,7 +137,8 @@ async def _setup(component, mock_server, *, opt_in=None, spool_map=None, active=
 def test_ownership_table(case):
     assert active_spool_owner(case["spoolman"], case["manages_active_spool"],
                               case["printer_switches_active_spool"],
-                              case["macros_set_active_spool"]) == case["owner"]
+                              case["macros_set_active_spool"],
+                              case.get("component_switches_active_spool", False)) == case["owner"]
 
 
 @pytest.mark.parametrize("case", CASES["keys"], ids=lambda c: repr(c["value"]))

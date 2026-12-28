@@ -83,6 +83,8 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
   public:
     /// The producer owns every record; an edit here would be a second writer.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
+    /// Only the spool link is written, so only it has an echo to wait for.
+    void narrow_edit_to_echoes(helix::ams::Observation& edit) const override;
     void clear_slot_override(int slot_index) override;
     [[nodiscard]] std::string clear_spool_refusal(int slot_index) const override;
 

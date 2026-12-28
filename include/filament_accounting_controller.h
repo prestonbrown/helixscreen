@@ -21,6 +21,14 @@ namespace helix {
 struct ToolInfo;
 class AmsBackend;
 
+/// Whether an object the filament system reads says its publisher switches the active
+/// spool. Main thread.
+bool component_switches_active_spool_now();
+
+/// printer_switches_active_spool() over the printer's discovery and what its filament
+/// system's objects report now. Main thread.
+bool printer_switches_active_spool_now();
+
 /// Who switches the active spool on this printer now: active_spool_owner()
 /// over what this app knows (Spoolman, @p backend_manages_active_spool for
 /// the backend in question, firmware that switches it, T<n> macros that do).

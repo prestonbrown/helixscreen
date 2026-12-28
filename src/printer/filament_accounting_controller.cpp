@@ -2,6 +2,7 @@
 
 #include "filament_accounting_controller.h"
 
+#include "ams_active_spool_switcher.h"
 #include "ams_backend.h"
 #include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
@@ -51,10 +52,6 @@ FeedEntry feed_for_slot(const AmsBackend& backend, int slot) {
     return {info.mapped_tool, slot, std::max(info.spoolman_id, 0), grams_per_mm(info.material)};
 }
 
-bool printer_switches() {
-    return printer_switches_active_spool(get_printer_state().get_discovery());
-}
-
 std::vector<int> mapped_spools(const std::vector<FeedSignal>& signals) {
     std::vector<int> spools;
     for (const FeedSignal& sig : signals) {
@@ -70,9 +67,22 @@ std::vector<int> mapped_spools(const std::vector<FeedSignal>& signals) {
 
 } // namespace
 
+bool component_switches_active_spool_now() {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    const auto* report = backend != nullptr ? backend->as<IActiveSpoolSwitcherReport>() : nullptr;
+    return report != nullptr && report->component_switches_active_spool();
+}
+
+bool printer_switches_active_spool_now() {
+    return printer_switches_active_spool(get_printer_state().get_discovery(),
+                                         component_switches_active_spool_now());
+}
+
 ActiveSpoolOwner active_spool_owner_now(bool spoolman, bool backend_manages_active_spool) {
-    return active_spool_owner(spoolman, backend_manages_active_spool, printer_switches(),
-                              FilamentAccountingController::macros_set_active_spool());
+    return active_spool_owner(spoolman, backend_manages_active_spool,
+                              printer_switches_active_spool_now(),
+                              FilamentAccountingController::macros_set_active_spool(),
+                              component_switches_active_spool_now());
 }
 
 bool helix_sets_active_spool(const AmsBackend* backend) {
@@ -265,8 +275,9 @@ void FilamentAccountingController::refresh_record() {
         return;
     }
     const std::string rendered =
-        filament_spools_record(backends_manage_active_spool(), printer_switches(),
-                               macros_set_active_spool(), signals_now())
+        filament_spools_record(backends_manage_active_spool(), printer_switches_active_spool_now(),
+                               macros_set_active_spool(), signals_now(),
+                               component_switches_active_spool_now())
             .dump();
     // The inputs tick on every backend report; a rendering already weighed is
     // not weighed again.
@@ -292,7 +303,8 @@ void FilamentAccountingController::write_record(FallbackSenderRole role) {
     }
     const std::vector<FeedSignal> signals = signals_now();
     const nlohmann::json record = filament_spools_record(
-        backends_manage_active_spool(), printer_switches(), macros_set_active_spool(), signals);
+        backends_manage_active_spool(), printer_switches_active_spool_now(),
+        macros_set_active_spool(), signals, component_switches_active_spool_now());
     std::string rendered = record.dump();
     considered_ = rendered;
     if (!writes_filament_spools_record(role, signals)) {

@@ -72,7 +72,7 @@ _RUNNING_STATES = ("printing", "paused")
 
 def active_spool_owner(
     spoolman: bool, manages_active_spool: bool, printer_switches_active_spool: bool,
-    macros_set_active_spool: bool
+    macros_set_active_spool: bool, component_switches_active_spool: bool = False
 ) -> str:
     """Who switches Moonraker's active spool on this printer. Only OWNER_HELIX
     lets this module (or the app's fallback) act; anything else would race the
@@ -81,6 +81,8 @@ def active_spool_owner(
     extruder change), or T<n> macros."""
     if not spoolman:
         return OWNER_NO_SPOOLMAN
+    if component_switches_active_spool:
+        return OWNER_PRINTER
     if manages_active_spool:
         return OWNER_BACKEND
     if printer_switches_active_spool:
@@ -170,13 +172,15 @@ class SpoolMap:
     """The screen's filament_spools record, parsed."""
 
     __slots__ = ("manages_active_spool", "printer_switches_active_spool",
-                 "macros_set_active_spool", "signals")
+                 "macros_set_active_spool", "component_switches_active_spool", "signals")
 
     def __init__(self, manages: bool, printer: bool, macros: bool,
-                 signals: List[Signal]) -> None:
+                 signals: List[Signal],
+                 component: bool = False) -> None:
         self.manages_active_spool = manages
         self.printer_switches_active_spool = printer
         self.macros_set_active_spool = macros
+        self.component_switches_active_spool = component
         self.signals = signals
 
     def objects(self) -> Dict[str, List[str]]:
@@ -223,7 +227,8 @@ def parse_spool_map(record: Any) -> Optional[SpoolMap]:
         signals.append(Signal(obj, tuple(path), feeds))
     return SpoolMap(record.get("manages_active_spool") is True,
                     record.get("printer_switches_active_spool") is True,
-                    record.get("macros_set_active_spool") is True, signals)
+                    record.get("macros_set_active_spool") is True, signals,
+                    record.get("component_switches_active_spool") is True)
 
 
 def feeding(spool_map: SpoolMap, status: Dict[str, Any]) -> Tuple[Optional[str], Optional[Feed]]:
@@ -570,7 +575,8 @@ class FilamentAccounting:
             spoolman = self._spoolman()
             owner = active_spool_owner(spoolman is not None, spool_map.manages_active_spool,
                                        spool_map.printer_switches_active_spool,
-                                       spool_map.macros_set_active_spool)
+                                       spool_map.macros_set_active_spool,
+                                       spool_map.component_switches_active_spool)
             if owner != OWNER_HELIX:
                 return
             if not await self.helix.feature_enabled(FILAMENT_FEATURE):
