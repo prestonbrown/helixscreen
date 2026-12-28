@@ -55,6 +55,11 @@ network-interface naming support, and tuned SDL display performance (#116).
 **Community K2 Box firmware for the CFS** - support for the community Box firmware,
 gating the Fork dialect on the Box API, and routing Box profile clears explicitly.
 
+### Roman Lisunov - [@RomanLis91](https://github.com/RomanLis91)
+Built the first version of **nozzle size and flow type for each Snapmaker U1 head**, and
+taught **Fit Check** to judge a file by the nozzles the printer reports and the tools the
+file really uses. Both have been rewritten since, on top of what Roman worked out.
+
 ### TheLegendTubaGuy
 **QIDI Max 4 support**, and taught the box handling to cope with more than one QIDI
 box at a time.
