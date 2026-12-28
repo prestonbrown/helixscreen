@@ -259,9 +259,13 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   takes the saver back to one thread from its next frame. A change of threads restarts the
   window, so a window measured on two threads is never judged against one thread's budget.
   A stored level keeps the threads it was earned with; a run with fewer starts a rung lower.
-- `decide_saver_level`: over budget the saver steps down one level at its next natural break;
-  over budget at the bottom level the saver is too heavy for the board, and its fallback takes
-  over at once. Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
+- `decide_saver_level`: over budget for `kStepDownWindows` (2) windows in a row the saver steps
+  down one level at its next natural break; over budget at the bottom level for
+  `kTooHeavyWindows` (3) in a row the saver is too heavy for the board, and its fallback takes
+  over at once. The samples are the whole process's CPU, so a single window can hold a burst of
+  other work (a thumbnail decode, an update check) that is not the saver's. While a print runs
+  a step down still takes one window: it is never stored, and klippy is relieved at the first
+  (`saver_windows_to_act`). Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
   of the budget counts toward a raise: after `kStepUpWindows` (3) such windows in a row
   (`SaverComfortStreak`), `decide_saver_level_up` raises one level, never into a rung that
   stepped down earlier in the same run. Only an idle raise is stored.

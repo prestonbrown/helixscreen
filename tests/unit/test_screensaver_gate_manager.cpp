@@ -155,7 +155,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(gate.running()->level() == 0);
 
     // 24% of a core with 5% of idle work is the saver using 19%, within the 20% budget.
-    gate.run(6.25, 0.24);
+    gate.run(11.25, 0.24);
     CHECK(gate.running()->level() == 0);
     CHECK_FALSE(gate.stored("toasters").has_value());
 
@@ -163,7 +163,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     gate.mgr.stop();
     gate.mgr.start(ScreensaverType::FLYING_TOASTERS);
     REQUIRE(gate.running() != nullptr);
-    gate.run(6.25, 0.24);
+    gate.run(11.25, 0.24);
     CHECK(gate.running()->level() == 1);
 }
 
@@ -187,7 +187,11 @@ TEST_CASE_METHOD(
 
         gate.run(0.75, 0.9); // the warm-up second
         CHECK(gate.running()->level() == 0);
+        // One window over budget is a burst; two in a row step down.
         gate.run(5.5, 0.5);
+        gate.run(5.0, 0.1);
+        CHECK(gate.running()->level() == 0);
+        gate.run(10.0, 0.5);
         REQUIRE(gate.running()->level() == 1);
         CHECK(SaverTestAccess::timer(*gate.running())->period == 33);
         const std::optional<SaverLevelEntry> entry = gate.stored(row.name);
@@ -227,18 +231,18 @@ class WarningCapture {
     std::vector<std::string> warnings;
 };
 
-/// Runs `saver` down its ladder and one window past the bottom, over a 10% budget.
+/// Runs `saver` down its ladder and past the bottom, over a 10% budget.
 void run_past_bottom(GateHarness& gate, helix::ui::SaverBase& saver) {
     // Walk to whatever the bottom rung is rather than naming it: the ladder's depth is the
     // saver's business, and hardcoding it here breaks every time a rung is added.
     const size_t bottom = saver.level_count() - 1;
     for (size_t expected = 1; expected <= bottom; expected++) {
-        gate.run(6.25, 0.9);
+        gate.run(gate.printing ? 6.25 : 11.25, 0.9);
         CAPTURE(expected);
         REQUIRE(saver.level() == expected);
     }
-    // One more window over budget with nowhere left to step.
-    gate.run(5.5, 0.9);
+    // Three more windows over budget with nowhere left to step.
+    gate.run(16.25, 0.9);
 }
 
 /// Stores every registered saver except `except` as too heavy on this board and version.
@@ -697,7 +701,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
              gate.mgr.start(ScreensaverType::FLYING_TOASTERS);
              CHECK(gate.mgr.usage().running());
              gate.run(0.75, 0.9);
-             gate.run(5.5, 0.5);
+             gate.run(10.5, 0.5);
              gate.mgr.stop(helix::SaverRunEnd::TOUCH);
              gate.mgr.start(ScreensaverType::FLYING_TOASTERS);
              gate.mgr.stop();
