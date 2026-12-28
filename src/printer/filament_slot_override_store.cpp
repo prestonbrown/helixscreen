@@ -499,7 +499,7 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
                                  "the one under {}",
                                  log_tag, idx, key);
                 }
-                records[idx] = LaneDataRecord{parsed->second, value};
+                records[idx] = LaneDataRecord{parsed->second, value, key};
                 canonical_seen[idx] = canonical;
             }
         });
@@ -666,8 +666,12 @@ void FilamentSlotOverrideStore::adopt_read(const std::unordered_map<int, LaneDat
     read_adopted_ = true;
     std::lock_guard<std::mutex> held(clock_->mutex);
     clock_->held.clear();
+    clock_->keys.clear();
     for (const auto& [slot, entry] : records) {
         clock_->held[slot] = entry.wire;
+        if (!entry.key.empty()) {
+            clock_->keys[slot] = entry.key;
+        }
     }
 }
 
@@ -746,12 +750,15 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
     }
     // One key per slot: no read-modify-write, so edits on different slots
     // cannot race. Callbacks carry copies only; the store may be gone first.
-    const std::string key = format_lane_key(slot_index, key_style_);
+    std::string key = format_lane_key(slot_index, key_style_);
     ++clock_->in_flight;
     std::uint64_t turn = 0;
     {
         std::lock_guard<std::mutex> held(clock_->mutex);
         turn = ++clock_->turns[slot_index];
+        if (const auto read = clock_->keys.find(slot_index); read != clock_->keys.end()) {
+            key = read->second;
+        }
     }
     // The write is over, landed or not needed: the owner reads what is there now.
     auto settled = [cb, on_written = on_written_, clock = clock_]() {
@@ -780,6 +787,7 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
                 std::lock_guard<std::mutex> held(clock->mutex);
                 if (record.is_null()) {
                     clock->held.erase(slot_index);
+                    clock->keys.erase(slot_index);
                 } else {
                     clock->held[slot_index] = record;
                 }

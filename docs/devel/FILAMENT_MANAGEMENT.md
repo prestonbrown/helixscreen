@@ -761,7 +761,8 @@ summary:
 - **The collision hazard is not a wrong outer key**: it is the **same inner
   `lane` under two different outer keys**, which Orca renders as two trays for
   one slot. A tool changer converges on `T<n>` (matching Mainsail) to avoid
-  exactly this.
+  exactly this, and a slot whose record was read under another key is written
+  back under that key.
 
 Verify a wire-format claim against the tools' **source** (Orca's
 MoonrakerPrinterAgent.cpp, the AFC plugin), never their PR or release text.
