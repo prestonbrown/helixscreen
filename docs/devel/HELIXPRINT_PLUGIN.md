@@ -1305,6 +1305,28 @@ Backend details: [FILAMENT_BACKEND_AD5X_IFS.md](FILAMENT_BACKEND_AD5X_IFS.md),
 
 ---
 
+## Leftovers of HelixScreen 1.2 in Klipper
+
+HelixScreen 1.2 puts modules into Klipper's `klippy/extras` with a section for each in
+`<config>/helix_companions/`. Its betas (1.2.0-beta.2 to beta.6) linked them into the install
+folder; this line ships none of them, so installing it over a beta leaves the links dangling and
+Klipper refusing to start ("No module named 'klippy.extras.helix_lane_pa'").
+
+`moonraker-plugin/helix_companion_heal.py#heal` reads the module paths from
+`<config>/helix_companions/.links.json`. When one is gone it removes the sections, then the dangling
+links; printer.cfg is not edited, since its glob include may be empty. It runs:
+
+- in the installer, after the install folder is replaced
+  (`scripts/lib/installer/moonraker.sh#heal_klipper_companions`, `install.sh --heal-companions`);
+- in the plugin, when Moonraker loads it and at every Klippy start. A Klipper already stopped on
+  one of these modules is restarted, once per Moonraker run.
+
+Later 1.2 versions copy the modules. Those load and stay idle here, and are left in place.
+
+**Testing.** `pytest moonraker-plugin/tests/test_helix_print.py -k Companion`.
+
+---
+
 ## Adding a Feature
 
 1. **Module.** `moonraker-plugin/helix_<feature>.py`, with its feature name and contract version

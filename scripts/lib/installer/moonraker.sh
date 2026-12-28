@@ -1238,6 +1238,23 @@ open_plugin_to_moonraker() {
     return 0
 }
 
+# HelixScreen 1.2 loads modules into Klipper that its betas linked into
+# INSTALL_DIR, and this version ships none: over a 1.2 beta the links dangle and
+# Klipper refuses to start. Runs right after the tree is replaced, before
+# Klipper's next start; the plugin does the same when Moonraker loads it.
+# Always returns 0: the printer without 1.2 leftovers is the common case, and a
+# failure must never abort the install.
+heal_klipper_companions() {
+    local script="${INSTALL_DIR}/moonraker-plugin/install.sh" out
+    [ -f "$script" ] || return 0
+    if ! out=$(sh "$script" --heal-companions 2>&1); then
+        log_warn "Could not check Klipper for modules of HelixScreen 1.2: $out"
+    elif [ -n "$out" ]; then
+        log_info "Removed Klipper modules this version does not ship: $(echo "$out" | tr '\n' ' ')"
+    fi
+    return 0
+}
+
 # Restart Moonraker to pick up configuration changes: moonraker_restart's
 # config change, over Moonraker's HTTP API at installer_moonraker_url. It
 # reports what it did and what is left to the user, a Moonraker that is not

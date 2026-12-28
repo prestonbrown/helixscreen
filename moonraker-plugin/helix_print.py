@@ -66,7 +66,7 @@ HELIX_TEMP_TABLE = "helix_temp_files"
 DB_RECORD_MAX_AGE = 30 * 86400
 
 # Plugin version - used for API version detection by clients
-PLUGIN_VERSION = "1.4.6"
+PLUGIN_VERSION = "1.4.7"
 
 # Shape of the status reply; 2 added the `features` map
 STATUS_API = 2
@@ -148,6 +148,7 @@ def _load_sibling(name: str) -> Optional[Any]:
 
 
 helix_capabilities = _load_sibling("helix_capabilities")
+helix_companion_heal = _load_sibling("helix_companion_heal")
 # Dependencies first: helix_3mf, helix_analysis, helix_config and helix_plr import these by name.
 helix_file_queue = _load_sibling("helix_file_queue")
 helix_gcode_reader = _load_sibling("helix_gcode_reader")
@@ -817,6 +818,9 @@ class HelixPrint:
 
         # Get gcodes path
         self.gc_path = Path(self.file_manager.get_directory("gcodes"))
+
+        if self.enabled and helix_companion_heal is not None:
+            helix_companion_heal.CompanionHealer(self).start()
 
         # Ensure directories exist
         await self._ensure_directories()

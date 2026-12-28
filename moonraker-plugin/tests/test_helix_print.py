@@ -340,6 +340,50 @@ def helix_print_component(mock_server, temp_gcodes_dir):
     return component
 
 
+class TestCompanionHeal:
+    """A HelixScreen 1.2 beta's links into the install folder, dangling."""
+
+    @staticmethod
+    def _beta_leftovers(root, dangling=True):
+        extras, sections = root / "extras", root / "config" / "helix_companions"
+        extras.mkdir()
+        sections.mkdir(parents=True)
+        module = extras / "helix_lane_pa.py"
+        if dangling:
+            module.symlink_to(root / "gone" / "helix_lane_pa.py")
+        else:
+            module.write_text("# a copy\n")
+        (sections / "helix_lane_pa.cfg").write_text("[helix_lane_pa]\n")
+        (sections / ".links.json").write_text(json.dumps({"files": [str(module)]}))
+        return module, sections / "helix_lane_pa.cfg"
+
+    @pytest.mark.asyncio
+    async def test_klipper_stopped_on_a_dangling_link_starts_again(
+            self, helix_print_component, mock_server, tmp_path):
+        module, section = self._beta_leftovers(tmp_path)
+        files = mock_server.components["file_manager"]
+        gcodes = files.get_directory("gcodes")
+        files.get_directory = lambda root="gcodes": (
+            str(tmp_path / "config") if root == "config" else gcodes)
+        await helix_print_component.component_init()
+        assert not os.path.lexists(module) and not section.exists()
+        apis = mock_server.components["klippy_apis"]
+        apis.get_klippy_info.return_value = {
+            "state": "error", "state_message": "Internal error during connect: "
+            "No module named 'klippy.extras.helix_lane_pa'"}
+        started = mock_server.event_handlers["server:klippy_started"]
+        started = started[0] if isinstance(started, list) else started
+        await started("error")
+        await started("error")
+        apis.do_restart.assert_awaited_once_with("RESTART")
+
+    def test_a_module_that_loads_stays(self, tmp_path):
+        import helix_companion_heal
+        module, section = self._beta_leftovers(tmp_path, dangling=False)
+        assert helix_companion_heal.heal(tmp_path / "config") == []
+        assert module.exists() and section.exists()
+
+
 # ============================================================================
 # PrintInfo Tests
 # ============================================================================

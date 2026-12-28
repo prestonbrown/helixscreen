@@ -1504,6 +1504,24 @@ setup_moved_install() {
     diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "relink edited the config"
 }
 
+@test "heal-companions removes a 1.2 section whose linked module is gone, and leaves printer.cfg alone" {
+    local home="$BATS_TEST_TMPDIR/home"
+    setup_plain_home "$home"
+    local c="$home/printer_data/config" extras="$BATS_TEST_TMPDIR/extras"
+    mkdir -p "$c/helix_companions" "$extras"
+    printf '[include helix_companions/*.cfg]\n' > "$c/printer.cfg"
+    printf '[helix_lane_pa]\n' > "$c/helix_companions/helix_lane_pa.cfg"
+    ln -s "$BATS_TEST_TMPDIR/gone/helix_lane_pa.py" "$extras/helix_lane_pa.py"
+    printf '{"files": ["%s"]}\n' "$extras/helix_lane_pa.py" > "$c/helix_companions/.links.json"
+
+    run env HOME="$home" sh "$SCRIPT" --heal-companions
+    [ "$status" -eq 0 ] || fail "heal failed: $output"
+
+    [ ! -e "$c/helix_companions/helix_lane_pa.cfg" ] || fail "the section is still there"
+    [ ! -L "$extras/helix_lane_pa.py" ] || fail "the dangling link is still there"
+    [ "$(cat "$c/printer.cfg")" = '[include helix_companions/*.cfg]' ] || fail "printer.cfg was edited"
+}
+
 # A plugin installed by the git-clone remote installer: the link names a
 # checkout in ~/helix_print, which an [update_manager helix_print] entry keeps
 # tracking the repository's main branch.

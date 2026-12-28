@@ -814,6 +814,26 @@ sys.exit(2)
     return "$EXIT_UNINSTALL_OK"
 }
 
+# Take out the Klipper modules HelixScreen 1.2 left behind and this version does
+# not ship (--heal-companions, helix_companion_heal.py): what the installer runs
+# after it replaced the install folder, before Klipper next starts. python3
+# resolves like strip_phase_tracking_instrumentation's.
+heal_companions() {
+    config_dir=$(find_config_dir)
+    [ -n "$config_dir" ] && [ -d "$config_dir/helix_companions" ] || return 0
+    heal_py="$SCRIPT_DIR/helix_companion_heal.py"
+    if command -v python3 > /dev/null 2>&1; then
+        python3 "$heal_py" "$config_dir"
+    elif chroot_py=$(chroot_python3) &&
+        chroot_heal_py=$(moonraker_visible_path "$heal_py") &&
+        chroot_config_dir=$(moonraker_visible_path "$config_dir"); then
+        chroot "$(running_moonraker_root)" "$chroot_py" "$chroot_heal_py" "$chroot_config_dir"
+    else
+        warn "python3 not found - could not check $config_dir/helix_companions"
+        return 1
+    fi
+}
+
 # Auto-uninstall function (non-interactive, for HelixScreen integration)
 auto_uninstall() {
     info "HelixPrint Auto-Uninstall Mode"
@@ -1139,6 +1159,8 @@ show_help() {
     printf '%s\n' "  --link-timelapse DIR    Link the moonraker-timelapse checkout at DIR into"
     printf '%s\n' "                          Moonraker and the config directory; exit 0 linked,"
     printf '%s\n' "                          1 failed. Never restarts Moonraker"
+    printf '%s\n' "  --heal-companions       Remove the sections and links of HelixScreen 1.2's"
+    printf '%s\n' "                          Klipper modules when their files are gone"
     printf '%s\n' "  --help, -h              Show this help message"
     printf '\n'
     printf '%s\n' "Exit codes for --uninstall and --uninstall-auto:"
@@ -1183,6 +1205,10 @@ while [ $# -gt 0 ]; do
             status=0
             relink || status=$?
             exit "$status"
+            ;;
+        --heal-companions)
+            heal_companions
+            exit $?
             ;;
         --link-timelapse)
             link_timelapse "$2"
