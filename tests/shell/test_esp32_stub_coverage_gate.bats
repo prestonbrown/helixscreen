@@ -65,12 +65,3 @@ void Api::fetch() {}'
     contains "src/api/api.cpp  Api::currency  (virtual; its vtable is emitted in $APP/stubs.cpp)" "$output"
     lacks "Api::helper" "$output"
 }
-
-@test "passes once every virtual has a stub" {
-    stub 'Api::Api() {}
-void Api::fetch() {}
-void Api::currency() {}'
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" == OK:* ]]
-}

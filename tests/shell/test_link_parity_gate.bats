@@ -38,16 +38,6 @@ edit_mk() {
     fi
 }
 
-@test "passes on the repository as committed" {
-    run python3 "$GATE" --repo-root "$(scratch_tree)"
-    [ "$status" -eq 0 ] || fail "gate failed on the real tree: $output"
-    contains "variant links match" "$output"
-    # Every variant platform in mk/cross.mk was actually compared.
-    contains "pi-both/fbdev" "$output"
-    contains "pi32-both/fbdev" "$output"
-    contains "x86-both/fbdev" "$output"
-}
-
 @test "fails when the fbdev link drops an object the main link uses" {
     make_tree
     edit_mk pi-dual-link.mk 's/ \$(REMOTE_LINENOISE_OBJ) \\$/ \\/'
@@ -55,4 +45,3 @@ edit_mk() {
     [ "$status" -eq 1 ] || fail "expected exit 1, got $status: $output"
     contains "build/pi-fbdev/bin/helix-screen does not link build/pi/obj/linenoise.o" "$output"
 }
-

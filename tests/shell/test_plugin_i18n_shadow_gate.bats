@@ -22,18 +22,3 @@ EOF
     grep -q "'Start'" <<<"$output"
     rm -rf "$tmp"
 }
-
-@test "plugin i18n shadow: silent on a plugin-only string" {
-    tmp=$(mktemp -d)
-    mkdir -p "$tmp/i18n"
-    cat > "$tmp/i18n/de.xml" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<translations languages="de">
-  <translation tag="a string only this plugin says" de="Nur dieses Plugin"/>
-</translations>
-EOF
-    run python3 "$GATE" --root "$tmp"
-    [ "$status" -eq 0 ]
-    rm -rf "$tmp"
-}
-

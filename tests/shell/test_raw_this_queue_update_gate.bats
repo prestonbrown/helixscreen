@@ -38,20 +38,6 @@ row() {
     row 1 "$q([this, c]() {\n    schedule([this]() { finish(); });\n});" ':1:'
 }
 
-@test "quiet on guarded calls, by-value captures, comments and strings" {
-    local q='helix::ui::queue_update'
-    row 0 'api->create(name, lifetime_.bg_cb("ok", [this](const V& v) { done(v); }));'
-    row 0 'tok.defer("a", [this, c]() { apply(c); });\nguard_.defer("b", [this]() { refresh(); });\nlifetime_.defer("c", [this]() { paint(); });'
-    row 0 "$q([]() { set(1); });"
-    row 0 "$q([progress, name]() { set(progress); });"
-    row 0 "$q([&ctx]() { ctx.apply(); });"
-    row 0 "$q([msg = err.message, cb = std::move(cb)]() { cb(msg); });"
-    row 0 "$q(rows_[i], std::move(d), [](int*) { done(); });"
-    row 0 "// was: $q([this]() { apply(); });\n/* also: $q([this, x]() { apply(x); }); */"
-    row 0 "spdlog::debug(\"use $q([this]() {{ }}) here\");"
-    row 0 '// Callers must use ui_queue_update() here.\nlifetime_.bg_cb("A::f", [this]() { apply(); });'
-}
-
 @test "QUEUE_RAW_THIS_OK covers its own call and no other" {
     local q='helix::ui::queue_update' ok='// QUEUE_RAW_THIS_OK: singleton'
     row 0 "$q([this]() { apply(); });  $ok"

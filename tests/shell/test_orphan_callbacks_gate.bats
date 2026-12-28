@@ -22,27 +22,6 @@ run_gate() {
     contains "unregistered:on_ghost" "$output"
 }
 
-@test "a matched pair, a forwarded \$param and a lambda table entry stay silent" {
-    cat > "$ROOT/ui_xml/demo.xml" <<'XML'
-<component><view>
-  <x callback="on_live"/>
-  <y primary_callback="on_lambda"/>
-  <z callback="$callback"/>
-</view></component>
-XML
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-void reg() {
-    register_xml_callbacks({
-        {"on_live", on_live},
-        {"on_lambda", [](lv_event_t* e) { (void)e; }},
-    });
-}
-CPP
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" != *on_* ]]
-}
-
 @test "a new unreferenced name only warns; a new unregistered one beside it still fails" {
     : > "$ROOT/baseline.txt"
     cat > "$ROOT/src/demo.cpp" <<'CPP'

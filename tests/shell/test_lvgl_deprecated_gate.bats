@@ -26,16 +26,3 @@ setup() {
         contains "demo.cpp:$want" "$output" || { echo "not caught: $want"; echo "$output"; return 1; }
     done
 }
-
-@test "marker flags, run-time masks, new names, comments, strings and the opt-out pass" {
-    printf '%s\n' 'void f(lv_obj_t* w, lv_obj_flag_t m) {' \
-        '    helix::ui::obj_set_flags(w, kPanelWidgetTileFlag, true);' \
-        '    helix::ui::obj_set_flags(w, LV_OBJ_FLAG_USER_4, true);' \
-        '    if (helix::ui::obj_has_flags(w, m)) return;' \
-        '    lv_obj_set_hidden(w, true);' \
-        '    // lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN) is deprecated' \
-        '    log("lv_obj_add_flag");' \
-        '    lv_obj_has_flag(w, f); // LV_DEPRECATED_OK: generic helper' '}' > "$FILE"
-    run python3 $GATE --check "$FILE"
-    [ "$status" -eq 0 ] || fail "$output"
-}

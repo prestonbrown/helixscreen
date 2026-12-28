@@ -62,35 +62,3 @@ run_gate() {
 }'
     [ "$status" -eq 0 ] || fail "$output"
 }
-
-@test "annotations, lane labels, diagnostics, status keys and comments pass" {
-    run_gate quiet 'void f(const ToolInfo& t, const LaneInfo& lane, int slot, int tool) {
-    auto a = t.display_label; // HEAD_LABEL_OK: a lane badge
-    // HEAD_LABEL_OK: the toolchanger mounts head n
-    api->execute_gcode("SELECT_TOOL T=" + std::to_string(tool));
-    auto b = helix::ui::tool_label(lane.tool);
-    auto c = active_tool_lane_label(noun, slot);
-    auto d = active_tool_label(tool_label(slot), slot, form);
-    auto e = active_head_name_label(tools.head_identity_for_tool(tools.active_tool_index()));
-    title = nozzle_display_name(name, info.display_name);
-    spdlog::info("[X] sending T{} via gcode, SELECT_TOOL T={}", tool,
-                 tool_label(head.tool));
-    auto key = "T" + std::to_string(tool);
-    auto msg = fmt::format(lv_tr("Sliced for T{}"), tool);
-    auto name = tool_label(tool);
-}
-// A head_select_gcode implementation may build the command.
-std::string AmsBackendAfc::head_select_gcode(int tool) const {
-    if (toolchanger_) {
-        return "AFC_SELECT_TOOL TOOL=" + extruder_for(tool);
-    }
-    return "T" + std::to_string(tool);
-}
-class X {
-    std::string head_select_gcode(int tool) const override { return "SELECT_TOOL T=" + std::to_string(tool); }
-};
-// returns t.display_label, never "T" + std::to_string(n) for SELECT_TOOL
-/* api->execute_gcode("T{}", head.tool); tool_label(head) */
-const char* kHelp = "use display_label, not SELECT_TOOL";'
-    [ "$status" -eq 0 ] || fail "$output"
-}

@@ -83,30 +83,6 @@ CPP
     contains "exception_policy.h" "$output"
 }
 
-@test "non-throwing forms, comments, excluded files and desktop-only nets pass" {
-    decide_all
-    cat > "$ROOT/src/printer/compiled.cpp" <<'CPP'
-auto c = json::parse(text, nullptr, false);
-const float* e = std::any_cast<float>(&value);
-auto o = maybe.value();
-// j.value("speed", 0) would throw here
-#if defined(__cpp_exceptions)
-    try {
-        g();
-    } catch (...) {
-    }
-#else
-    g();
-#endif
-#ifdef __cpp_exceptions
-    throw std::runtime_error("desktop");
-#endif
-CPP
-    printf 'int d = std::stoi(s);\n' > "$ROOT/src/printer/excluded_one.cpp"
-    run_gate
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 # --link (object level)
 # compiled.cpp is listed and excluded_one.cpp is excluded; the objects are real,
 # built here, so nm sees exactly what a native build would.

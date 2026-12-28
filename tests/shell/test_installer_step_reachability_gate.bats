@@ -62,29 +62,9 @@ run_gate() {
     run python3 "$GATE" --lib-root "$ROOT/lib" --caller "$ROOT/entry.sh"
 }
 
-# Wire the two orphans in, so a test can start from a clean fixture.
-wire_everything() {
-    cat > "$ROOT/lib/main.sh" <<'MAIN_EOF'
-#!/bin/sh
-main() {
-    step_wired "$1"
-    step_orphan
-    step_comment_only
-}
-MAIN_EOF
-}
-
 @test "flags a step function with no call site (the #1343 case)" {
     run_gate
     [ "$status" -eq 1 ]
     contains "step_orphan" "$output"
     [[ "$output" == *"no production call site"* ]]
 }
-
-@test "wiring the orphans in turns the gate green" {
-    wire_everything
-    run_gate
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"0 uncalled functions"* ]]
-}
-

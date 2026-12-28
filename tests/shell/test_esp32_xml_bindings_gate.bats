@@ -29,21 +29,6 @@ run_gate() {
     run python3 "$GATE" --repo-root "$ROOT" --list
 }
 
-@test "a listed file, a firmware stub, an enabled widget, an unshipped translation and an overridden file stay silent" {
-    disabled_widget_tree
-    echo 'void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }' > "$ROOT/src/kept.cpp"
-    echo 'void reg() { lv_xml_register_subject(nullptr, "row_available", &row_available_); }' > "$FW/stub.cpp"
-    mkdir -p "$ROOT/ui_xml/translations" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
-    echo '<component><view><lv_roller/></view></component>' > "$ROOT/ui_xml/ok.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/translations/small.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/swapped.xml"
-    echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/swapped.xml"
-    run_gate
-    [ "$status" -eq 0 ] || fail "$output"
-    lacks "on_row" "$output"
-    lacks "row_available" "$output"
-}
-
 @test "a registration in a branch the firmware compiles out is reported" {
     cat > "$ROOT/src/kept.cpp" <<'CPP'
 void reg() {

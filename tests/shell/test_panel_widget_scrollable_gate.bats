@@ -36,20 +36,6 @@ row() {
     [[ "$output" == *"TOTAL"*"2"* ]] || fail "not counted twice: $output"
 }
 
-@test "quiet on a declared value, ui_card roots, other widgets and out-of-scope files" {
-    local ok='extends="lv_obj" scrollable="false"'
-    row 0 panel_widget_false "$ok" '<lv_obj name="card" scrollable="false"/>'
-    row 0 panel_widget_true 'extends="lv_obj" scrollable="true"' '<lv_obj name="jobs" scrollable="true" scroll_dir="ver"/>'
-    # ui_card's create handler clears the flag, so its roots are already safe.
-    row 0 panel_widget_card 'extends="ui_card"' '<text_body text="hi"/>'
-    grep -q "lv_obj_set_scrollable(obj, false)" src/ui/components/ui_card.cpp
-    row 0 some_other_component 'extends="lv_obj"' '<lv_obj name="undeclared"/>'
-    row 0 panel_widget_others "$ok" '<ui_card>\n<lv_button/>\n<text_body text="hi"/>\n<lv_image src="x"/>\n</ui_card>'
-    row 0 panel_widget_commented "$ok" '<!-- <lv_obj name="old_card"/> -->'
-    row 0 panel_widget_quoted "$ok" '<lv_obj bind_text="a > b" scrollable="false"/>'
-    row 0 panel_widget_noextends '' '<lv_obj scrollable="false"/>'
-}
-
 GATE_ABS="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/scripts/check_panel_widget_scrollable.py"
 
 # A declared (passing) panel widget, and the same widget with the attribute

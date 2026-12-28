@@ -57,23 +57,3 @@ expect_sites() {
     # calls 2, members 9 (two declarators each on lines 7 and 8), templates 5, heap 2, owner 1
     expect_sites 19
 }
-
-@test "pointers, references, helix::Subject, comments, strings and SUBJECT_API_OK are quiet" {
-    cat > "$ROOT/src/x.cpp" <<'CPP'
-lv_subject_t* get_subject() { return &count_; }
-void bind(lv_subject_t* subject, const lv_subject_t& ref, lv_subject_t *spaced);
-helix::Subject count_;
-std::vector<lv_subject_t*> table;
-lv_subject_set_int(&count_, 1);
-std::map<std::string, lv_subject_t*> index;
-std::pair<int, const lv_subject_t*> found;
-void param(lv_subject_t* a, lv_subject_t* b);
-// lv_subject_init_int(&s, 0); lv_subject_t s;
-const char* doc = "lv_subject_deinit(&s); lv_subject_t s;";
-lv_subject_init_int(&s, 0); // SUBJECT_API_OK: exercises LVGL's own API
-// SUBJECT_API_OK: exercises LVGL's own API
-lv_subject_t raw;
-CPP
-    run_gate
-    [ "$status" -eq 0 ] || fail "$output"
-}

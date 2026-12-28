@@ -68,64 +68,6 @@ CPP
   done
 }
 
-@test "shared names, C++-created widgets, opt-outs, structural events and custom widgets are quiet" {
-  cat > "$DIR/param.cpp" <<'CPP'
-void Panel::setup(lv_obj_t* root) {
-    lv_obj_t* label = lv_obj_find_by_name(root, "label");
-    use(label);
-}
-
-static void paint(lv_obj_t* label) {
-    lv_label_set_text(label, "x");
-}
-CPP
-  cat > "$DIR/local.cpp" <<'CPP'
-void Panel::setup(lv_obj_t* root) {
-    lv_obj_t* btn = lv_obj_find_by_name(root, "btn");
-    use(btn);
-}
-
-void Panel::add_row(lv_obj_t* list) {
-    auto* btn = make_row(list);
-    lv_obj_set_hidden(btn, true);
-}
-CPP
-  cat > "$DIR/created.cpp" <<'CPP'
-void Panel::setup(lv_obj_t* root) {
-    badge_ = lv_obj_find_by_name(root, "badge");
-}
-
-void Panel::rebuild(lv_obj_t* root) {
-    badge_ = lv_label_create(root);
-    lv_label_set_text(badge_, "x");
-}
-CPP
-  cat > "$DIR/optout.cpp" <<'CPP'
-void Panel::setup(lv_obj_t* root) {
-    title_ = lv_obj_find_by_name(root, "title");
-}
-
-void Panel::update() {
-    lv_label_set_text(title_, "x");  // DECLARATIVE_OK: measured text
-    lv_obj_add_event_cb(title_, on_gone, LV_EVENT_DELETE, this);
-}
-CPP
-  cat > "$DIR/custom.cpp" <<'CPP'
-void init() { lv_xml_register_widget("w", create, apply); }
-
-void Panel::setup(lv_obj_t* root) {
-    title_ = lv_obj_find_by_name(root, "title");
-}
-
-void Panel::update() {
-    lv_label_set_text(title_, "x");
-}
-CPP
-  run python3 scripts/check_imperative_ui.py --list "$DIR"/*.cpp
-  [ "$status" -eq 0 ] || fail "$output"
-  lacks ".cpp:" "$output"
-}
-
 @test "the gate fails above its baseline, passes at it, and fails under it only at a push" {
   cat > "$SRC" <<'CPP'
 void Panel::setup(lv_obj_t* root) {

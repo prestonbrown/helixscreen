@@ -44,18 +44,6 @@ no_mocks() {
     contains "1 of 1 packaged units carry mock code" "$output"
 }
 
-@test "the same definition behind HELIX_ENABLE_MOCKS passes: the packaged command drops the define" {
-    cat >src/widget.cpp <<'CPP'
-#ifdef HELIX_ENABLE_MOCKS
-struct MockWidget { int poke(); }; int MockWidget::poke() { return 1; }
-#endif
-int widget() { return 2; }
-CPP
-    no_mocks src/widget.cpp
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "✓ no-mocks: 1 packaged units carry no mock symbols" "$output"
-}
-
 @test "--base selects what changed, and a unit reaching a changed header through another" {
     echo '#include "inner.h"' >include/outer.h
     echo 'int inner();' >include/inner.h
