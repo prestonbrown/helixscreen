@@ -133,10 +133,31 @@ void ScriptedStep::run_next() {
 }
 
 void ScriptedStep::save_config() {
+    // A print queued from elsewhere starts the moment the routine's command
+    // ends, and SAVE_CONFIG restarts Klipper under it.
+    if (host_.job_holds_machine()) {
+        spdlog::warn("{} {}: a print holds the machine; nothing saved", kTag, routine_.id);
+        fail(lv_tr("A print is running. Try again when it ends."));
+        return;
+    }
     auto tok = lifetime_.token();
+    // The watch reads a refused SAVE_CONFIG as the restart it expects, and then
+    // waits for a Klipper that never went down.
+    save_timeout_.begin(kSaveTimeoutMs, [this]() {
+        if (ctx_) {
+            save_.end();
+            spdlog::warn("{} {}: no restart after SAVE_CONFIG", kTag, routine_.id);
+            fail(lv_tr("The printer did not confirm the calibration."));
+        }
+    });
     save_.begin(
         api_, lv_tr("Saving config... Klipper will restart."),
-        [this, tok]() { tok.defer("ScriptedStep::saved", [this]() { advance(); }); },
+        [this, tok]() {
+            tok.defer("ScriptedStep::saved", [this]() {
+                save_timeout_.end();
+                advance();
+            });
+        },
         [this, tok](const std::string& why) {
             tok.defer("ScriptedStep::save_failed", [this, why]() {
                 if (ctx_) {
@@ -244,6 +265,7 @@ void ScriptedStep::send(const RoutineAction& a, bool keep_listening) {
     }
     gcode_in_flight_ = true;
     overdue_ = false;
+    answer_lost_ = false;
     sent_at_ = std::chrono::steady_clock::now();
     session_at_send_ = host_.connection_session();
     spdlog::info("{} {}: {}", kTag, routine_.id, a.text);
@@ -277,6 +299,7 @@ void ScriptedStep::command_lost(const RoutineAction& a, bool connection_lost) {
     overdue_ = true;
     report(lv_tr("Waiting for the printer to finish"), progress_fraction_);
     if (connection_lost) {
+        answer_lost_ = true;
         host_.when_reconnected(session_at_send_, [this, tok = lifetime_.token(), a]() {
             tok.defer("ScriptedStep::reconnected", [this, a]() {
                 if (ctx_) {
@@ -296,6 +319,14 @@ void ScriptedStep::command_done(const RoutineAction& a) {
         stop_listening();
         spdlog::warn("{} {} answered with an error: {}", kTag, a.text, error_line_);
         fail(lv_tr("The printer reported an error."), error_line_);
+        return;
+    }
+    if (answer_lost_ && saves_later()) {
+        // An error line sent while the link was down was never seen, and M400
+        // answers after a failed command just as after a good one.
+        stop_listening();
+        spdlog::warn("{} {}: {} ended unseen; not saving its result", kTag, routine_.id, a.text);
+        fail(lv_tr("The printer did not confirm the calibration."));
         return;
     }
     if (a.op != RoutineOp::PositionedGcode) {
@@ -361,8 +392,15 @@ void ScriptedStep::fail(std::string why, std::string cause) {
     finish(StepOutcome::failed(std::move(why), std::move(cause)));
 }
 
+bool ScriptedStep::saves_later() const {
+    const auto& actions = variant().actions;
+    return std::any_of(actions.begin() + static_cast<std::ptrdiff_t>(next_), actions.end(),
+                       [](const RoutineAction& a) { return a.op == RoutineOp::SaveConfig; });
+}
+
 void ScriptedStep::finish(StepOutcome outcome) {
     stop_listening();
+    save_timeout_.end();
     auto* ctx = ctx_;
     ctx_ = nullptr;
     if (ctx) {
