@@ -7074,6 +7074,8 @@ translations:
   Updating {}: '{} 업데이트 중'
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: '멀티 컬러 스풀을 사용하려면 AFC 1.2.0 이상으로 업그레이드하세요. Spoolman 없이 사용할 수 있는 필라멘트 이름 기능도 추가됩니다.'
   Upload: '업로드'
+  'A debug bundle is already being sent.': '디버그 번들을 이미 보내는 중입니다.'
+  'Wait {} seconds before sending another debug bundle.': '다음 디버그 번들을 보내려면 {}초 기다리세요.'
   Upload Debug Bundle: '디버그 번들 업로드'
   Upload Failed: '업로드 실패'
   Upload files from the slicer or app, and remove the command from the file.: '슬라이서나 앱에서 파일을 다시 업로드하고 파일에서 해당 명령을 제거하세요.'

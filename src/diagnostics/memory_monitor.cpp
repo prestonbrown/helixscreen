@@ -210,6 +210,19 @@ uint32_t MemoryMonitor::hang_threshold_ms() const {
     return hang_threshold_ms_.load(std::memory_order_relaxed);
 }
 
+uint32_t MemoryMonitor::main_loop_stalled_ms() const {
+    const uint64_t since = loop_seen_change_ms_.load(std::memory_order_relaxed);
+    if (since == 0 ||
+        loop_seen_count_.load(std::memory_order_relaxed) != MainLoopHeartbeat::count()) {
+        return 0;
+    }
+    const auto now_ms =
+        static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::steady_clock::now().time_since_epoch())
+                                  .count());
+    return now_ms > since ? static_cast<uint32_t>(now_ms - since) : 0;
+}
+
 void MemoryMonitor::check_main_loop_liveness() {
     // Unarmed means the main loop has not run a single iteration yet, so there
     // is no baseline to call stale. Startup is slow enough on the weaker boards
@@ -243,7 +256,10 @@ void MemoryMonitor::check_main_loop_liveness() {
         }
     }
 
-    const uint32_t stalled_ms = hang_detector_.sample(MainLoopHeartbeat::count(), now_ms);
+    const uint64_t beats = MainLoopHeartbeat::count();
+    const uint32_t stalled_ms = hang_detector_.sample(beats, now_ms);
+    loop_seen_count_.store(beats, std::memory_order_relaxed);
+    loop_seen_change_ms_.store(hang_detector_.last_change_ms(), std::memory_order_relaxed);
     if (const uint32_t recovered_ms = hang_detector_.recovered_stall_ms(); recovered_ms > 0) {
         // The hang report fires as the stall crosses the threshold, so it never
         // says how long the stall went on. This line is where that length lives.

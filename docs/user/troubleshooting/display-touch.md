@@ -67,6 +67,26 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
 
 ---
 
+### The screen is frozen or black: send a debug bundle from Mainsail or Fluidd
+
+Do this before you restart anything: a restart ends the state we want to look at.
+
+1. Open the **Console** in Mainsail or Fluidd.
+2. Type `HELIX_DEBUG_BUNDLE` and press Enter. The console first says `Unknown command`. That is expected.
+3. Wait up to two minutes for the line **Debug bundle sent. Share code:** and the code.
+4. Post the code with your report, on Discord or GitHub.
+
+It does not move or heat anything, and is fine during a print. The bundle holds what [Upload Debug Bundle](../guide/settings/help-about.md#what-a-debug-bundle-contains) sends with the Klipper and Moonraker logs switched on.
+
+| What you see | What to do |
+|---|---|
+| A Klipper error such as `Shutdown due to...` instead of `Unknown command` | Type `ECHO HELIX_DEBUG_BUNDLE=1` instead |
+| "A debug bundle was sent moments ago" | Use the share code it shows, or wait as long as it says |
+| Only `Unknown command`, and no other line within a minute | HelixScreen is not running or not connected, or is older than 1.2. [Collect the logs](diagnostics.md#collecting-logs) over SSH |
+| Nothing at all | Klipper itself is not running. [Collect the logs](diagnostics.md#collecting-logs) over SSH |
+
+---
+
 ### The screen stays black
 
 **Symptoms:**

@@ -389,6 +389,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
             {"Z_OFFSET_APPLY_ENDSTOP", "Adjust the z endstop_position"},
             {"SET_GCODE_OFFSET", "Set a virtual offset to g-code positions"},
             {"SAVE_CONFIG", "Overwrite config file and restart"},
+            {"RESPOND", "Echo the message prepended with a prefix"},
             {"RESTART", "Reload config file and restart host software"},
             {"FIRMWARE_RESTART", "Restart firmware, host, and reload config"},
         };

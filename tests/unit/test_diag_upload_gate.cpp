@@ -20,6 +20,7 @@
 #include "core/update_queue.h"
 #include "netd_test_server.h"
 #include "remote_control_server.h"
+#include "system/bundle_send_limiter.h"
 #include "system/crash_history.h"
 #include "system/crash_reporter.h"
 #include "system/debug_bundle_collector.h"
@@ -57,6 +58,7 @@ struct DiagUploadGateFixture : public HelixTestFixture {
         fs::create_directories(temp_dir_);
 
         crash_reporter_.init(temp_dir_.string());
+        helix::BundleSendLimiter::instance().reset_for_test();
         helix::CrashHistory::instance().shutdown();
         helix::CrashHistory::instance().init(temp_dir_.string());
 

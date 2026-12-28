@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" pt="Uma placa controladora perdeu uma atualização programada"/>
   <translation tag="A controller board runs firmware that does not match the printer software." pt="Uma placa controladora roda um firmware incompatível com o software da impressora."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." pt="Uma ventoinha de resfriamento parou com o aquecedor ligado, então o firmware desligou o aquecedor."/>
+  <translation tag="A debug bundle is already being sent." pt="Um bundle de debug já está sendo enviado."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." pt="Uma impressora delta não consegue fazer home de X e Y sem mover Z, então uma impressão não pode ser retomada."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." pt="Há no carro um cabeçote diferente do solicitado."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." pt="Um sensor de doca ou de captura lê errado: um cabeçote que não está assentado na doca, uma chave suja ou com defeito, ou o carro ainda segurando um cabeçote."/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" pt="Aguarde o bico parar de se mover"/>
   <translation tag="Wait for the running INDX operation to finish" pt="Aguarde a operação INDX em andamento terminar"/>
   <translation tag="Wait until the print finishes" pt="Aguarde até a impressão terminar"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." pt="Aguarde {} segundos antes de enviar outro bundle de debug."/>
   <translation tag="Waiting for %s to finish. One heater at a time." pt="Aguardando %s terminar. Um aquecedor por vez."/>
   <translation tag="Waiting for Moonraker..." pt="Aguardando Moonraker..."/>
   <translation tag="Waiting for another box to finish." pt="Aguardando outra caixa terminar."/>

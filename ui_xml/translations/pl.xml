@@ -259,6 +259,7 @@
   <translation tag="A controller board missed a timed update" pl="Płyta sterująca pominęła aktualizację czasową"/>
   <translation tag="A controller board runs firmware that does not match the printer software." pl="Płyta sterująca ma firmware niezgodny z oprogramowaniem drukarki."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." pl="Wentylator chłodzący zatrzymał się przy włączonej grzałce, więc firmware wyłączył grzałkę."/>
+  <translation tag="A debug bundle is already being sent." pl="Pakiet diagnostyczny jest już wysyłany."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." pl="Drukarka delta nie zbazuje X i Y bez ruchu Z, więc wydruku nie da się wznowić."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." pl="Na karetce jest inna głowica niż żądana."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." pl="Czujnik doku lub chwytu odczytuje błędnie: głowica nieosadzona w doku, brudny lub uszkodzony przełącznik albo karetka nadal trzyma głowicę."/>
@@ -7052,6 +7053,7 @@
   <translation tag="Wait for the nozzle to stop moving" pl="Poczekaj, aż dysza przestanie się ruszać"/>
   <translation tag="Wait for the running INDX operation to finish" pl="Poczekaj na zakończenie trwającej operacji INDX"/>
   <translation tag="Wait until the print finishes" pl="Poczekaj na zakończenie druku"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." pl="Odczekaj {} s przed wysłaniem kolejnego pakietu diagnostycznego."/>
   <translation tag="Waiting for %s to finish. One heater at a time." pl="Oczekiwanie na zakończenie %s. Jedna grzałka naraz."/>
   <translation tag="Waiting for Moonraker..." pl="Oczekiwanie na Moonrakera..."/>
   <translation tag="Waiting for another box to finish." pl="Oczekiwanie na zakończenie innego Boxa."/>

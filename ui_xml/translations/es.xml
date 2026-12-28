@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" es="Una placa controladora no recibió a tiempo una actualización programada"/>
   <translation tag="A controller board runs firmware that does not match the printer software." es="Una placa controladora tiene un firmware que no coincide con el software de la impresora."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." es="Un ventilador de refrigeración se detuvo con su calentador encendido, así que el firmware apagó el calentador."/>
+  <translation tag="A debug bundle is already being sent." es="Ya se está enviando un paquete de diagnóstico."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." es="Una impresora delta no puede hacer home en X e Y sin mover Z, así que no se puede reanudar una impresión."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." es="En el carro hay un cabezal distinto del solicitado."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." es="Un sensor de base o de agarre lee mal: un cabezal mal asentado en su base, un interruptor sucio o averiado, o el carro todavía sujeta un cabezal."/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" es="Espere a que la boquilla deje de moverse"/>
   <translation tag="Wait for the running INDX operation to finish" es="Espere a que termine la operación INDX en curso"/>
   <translation tag="Wait until the print finishes" es="Espere a que termine la impresión"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." es="Espera {} segundos antes de enviar otro paquete de diagnóstico."/>
   <translation tag="Waiting for %s to finish. One heater at a time." es="Esperando a que %s termine. Solo un calentador a la vez."/>
   <translation tag="Waiting for Moonraker..." es="Esperando a Moonraker..."/>
   <translation tag="Waiting for another box to finish." es="Esperando a que otra caja termine."/>

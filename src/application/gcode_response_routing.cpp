@@ -10,6 +10,7 @@
 #include "ams_error_bridge.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "bundle_console_command.h"
 #include "core/update_queue.h"
 #include "display_wake_request.h"
 #include "event_journal_recorder.h"
@@ -159,6 +160,8 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
 
     m_event_journal_recorder = std::make_unique<EventJournalRecorder>(client);
 
+    m_bundle_console_command = std::make_unique<BundleConsoleCommand>(client);
+
     // A sliced file calling a visible signal name the printer no longer defines:
     // the names a print called are recorded when it ends, and the user hears
     // why once. The update is pointed at only when the macros row offers it.
@@ -239,6 +242,7 @@ void GcodeResponseRouting::detach_handlers(IMoonrakerClient* client) {
 }
 
 void GcodeResponseRouting::release_routers() {
+    m_bundle_console_command.reset();
     m_sliced_signal_watcher.reset();
     m_event_journal_recorder.reset();
     m_gcode_narration_router.reset();

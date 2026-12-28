@@ -11,6 +11,7 @@ class ActionPromptManager;
 class AmsErrorBridge;
 class EventJournalRecorder;
 class FilamentInsertWatcher;
+class BundleConsoleCommand;
 class GcodeErrorRouter;
 class GcodeNarrationRouter;
 class IMoonrakerClient;
@@ -88,6 +89,9 @@ class GcodeResponseRouting {
 
     // Records a visible signal name a sliced file calls that Klipper does not know.
     std::unique_ptr<SlicedSignalWatcher> m_sliced_signal_watcher;
+
+    // Sends a debug bundle when HELIX_DEBUG_BUNDLE is typed in the printer's console.
+    std::unique_ptr<BundleConsoleCommand> m_bundle_console_command;
 };
 
 } // namespace helix

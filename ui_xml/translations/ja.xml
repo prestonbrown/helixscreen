@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" ja="制御ボードが時間どおりに更新できませんでした"/>
   <translation tag="A controller board runs firmware that does not match the printer software." ja="制御ボードのファームウェアがプリンターのソフトウェアと一致しません。"/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ja="ヒーターがオンの間に冷却ファンが停止したため、ファームウェアがヒーターをオフにしました。"/>
+  <translation tag="A debug bundle is already being sent." ja="デバッグバンドルはすでに送信中です。"/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ja="デルタプリンターはZを動かさずにXとYをホーミングできないため、印刷を再開できません。"/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ja="指定とは別のツールヘッドがキャリッジにあります。"/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ja="ドックまたはグラブのセンサーの値が正しくありません: ヘッドがドックに収まっていない、スイッチの汚れや故障、またはキャリッジがまだヘッドを保持しています。"/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" ja="ノズルが止まるまでお待ちください"/>
   <translation tag="Wait for the running INDX operation to finish" ja="実行中のINDX操作が終わるまでお待ちください"/>
   <translation tag="Wait until the print finishes" ja="印刷が完了するまでお待ちください"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." ja="次のデバッグバンドルを送信するまで{}秒お待ちください。"/>
   <translation tag="Waiting for %s to finish. One heater at a time." ja="%s の完了を待っています。ヒーターは一度に1つだけです。"/>
   <translation tag="Waiting for Moonraker..." ja="Moonraker を待機中..."/>
   <translation tag="Waiting for another box to finish." ja="別のボックスの完了を待っています。"/>

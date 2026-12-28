@@ -7107,6 +7107,8 @@ translations:
   Updating {}: 'Mise à jour de {}'
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: Passez à AFC 1.2.0 ou plus récent pour les bobines multicolores. Cette version ajoute aussi les noms de filament, qui nécessitent sinon Spoolman.
   Upload: Téléverser
+  'A debug bundle is already being sent.': 'Un bundle de débogage est déjà en cours d''envoi.'
+  'Wait {} seconds before sending another debug bundle.': 'Attendez {} secondes avant d''envoyer un autre bundle de débogage.'
   Upload Debug Bundle: Téléverser le bundle de débogage
   Upload Failed: Téléversement échoué
   Upload files from the slicer or app, and remove the command from the file.: 'Envoyez les fichiers depuis le trancheur ou l''application, et retirez la commande du fichier.'

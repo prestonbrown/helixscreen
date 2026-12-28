@@ -7225,6 +7225,8 @@ translations:
   Updating {}: '{} bijwerken'
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: Upgrade naar AFC 1.2.0 of nieuwer voor meerkleurige spoelen. Dat voegt ook filamentnamen toe, die anders Spoolman nodig hebben.
   Upload: Uploaden
+  'A debug bundle is already being sent.': 'Er wordt al een debugbundel verzonden.'
+  'Wait {} seconds before sending another debug bundle.': 'Wacht {} seconden voordat je nog een debugbundel verzendt.'
   Upload Debug Bundle: Debugbundel uploaden
   Upload Failed: Uploaden mislukt
   Upload files from the slicer or app, and remove the command from the file.: Upload bestanden vanuit de slicer of app en verwijder het commando uit het bestand.

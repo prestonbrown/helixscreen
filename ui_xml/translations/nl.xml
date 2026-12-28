@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" nl="Een controllerboard miste een getimede update"/>
   <translation tag="A controller board runs firmware that does not match the printer software." nl="Een controllerboard draait firmware die niet past bij de printersoftware."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." nl="Een koelventilator stopte terwijl de verwarming aan stond, dus de firmware heeft de verwarming uitgeschakeld."/>
+  <translation tag="A debug bundle is already being sent." nl="Er wordt al een debugbundel verzonden."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." nl="Een deltaprinter kan X en Y niet homen zonder Z te bewegen, dus een print kan niet worden hervat."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." nl="Er zit een andere printkop op de wagen dan gevraagd."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." nl="Een dock- of grijpsensor leest verkeerd: een kop zit niet goed in zijn dock, een vuile of defecte schakelaar, of de wagen houdt nog een kop vast."/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" nl="Wacht tot de nozzle stilstaat"/>
   <translation tag="Wait for the running INDX operation to finish" nl="Wacht tot de lopende INDX-handeling klaar is"/>
   <translation tag="Wait until the print finishes" nl="Wacht tot de print klaar is"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." nl="Wacht {} seconden voordat je nog een debugbundel verzendt."/>
   <translation tag="Waiting for %s to finish. One heater at a time." nl="Wachten tot %s klaar is. Eén verwarming tegelijk."/>
   <translation tag="Waiting for Moonraker..." nl="Wachten op Moonraker..."/>
   <translation tag="Waiting for another box to finish." nl="Wachten tot een andere box klaar is."/>

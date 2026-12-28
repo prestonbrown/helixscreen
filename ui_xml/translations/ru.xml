@@ -259,6 +259,7 @@
   <translation tag="A controller board missed a timed update" ru="Плата управления пропустила обновление по таймеру"/>
   <translation tag="A controller board runs firmware that does not match the printer software." ru="Прошивка платы управления не соответствует ПО принтера."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ru="Вентилятор охлаждения остановился при включённом нагревателе, поэтому прошивка выключила нагреватель."/>
+  <translation tag="A debug bundle is already being sent." ru="Пакет диагностики уже отправляется."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ru="Дельта-принтер не может выполнить парковку X и Y без движения Z, поэтому печать нельзя продолжить."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ru="На каретке не та печатающая головка, которая была запрошена."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ru="Датчик дока или захвата показывает неверно: головка не встала в док, переключатель загрязнён или неисправен, либо каретка всё ещё держит головку."/>
@@ -7052,6 +7053,7 @@
   <translation tag="Wait for the nozzle to stop moving" ru="Дождитесь остановки сопла"/>
   <translation tag="Wait for the running INDX operation to finish" ru="Дождитесь завершения текущей операции INDX"/>
   <translation tag="Wait until the print finishes" ru="Дождитесь завершения печати"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." ru="Подождите {} с, прежде чем отправлять ещё один пакет диагностики."/>
   <translation tag="Waiting for %s to finish. One heater at a time." ru="Ожидание завершения %s. Только один нагреватель одновременно."/>
   <translation tag="Waiting for Moonraker..." ru="Ожидание Moonraker..."/>
   <translation tag="Waiting for another box to finish." ru="Ожидание завершения другой коробки."/>

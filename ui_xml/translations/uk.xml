@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update"/>
   <translation tag="A controller board runs firmware that does not match the printer software."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off."/>
+  <translation tag="A debug bundle is already being sent."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed."/>
   <translation tag="A different toolhead than the one asked for is on the carriage."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head."/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving"/>
   <translation tag="Wait for the running INDX operation to finish"/>
   <translation tag="Wait until the print finishes"/>
+  <translation tag="Wait {} seconds before sending another debug bundle."/>
   <translation tag="Waiting for %s to finish. One heater at a time."/>
   <translation tag="Waiting for Moonraker..."/>
   <translation tag="Waiting for another box to finish."/>

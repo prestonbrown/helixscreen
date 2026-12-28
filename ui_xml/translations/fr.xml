@@ -221,6 +221,7 @@
   <translation tag="A controller board missed a timed update" fr="Une carte contrôleur a manqué une mise à jour programmée"/>
   <translation tag="A controller board runs firmware that does not match the printer software." fr="Une carte contrôleur utilise un firmware qui ne correspond pas au logiciel de l&apos;imprimante."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." fr="Un ventilateur de refroidissement s&apos;est arrêté alors que son chauffage était allumé, le firmware a donc coupé le chauffage."/>
+  <translation tag="A debug bundle is already being sent." fr="Un bundle de débogage est déjà en cours d&apos;envoi."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." fr="Une imprimante delta ne peut pas référencer X et Y sans déplacer Z, donc une impression ne peut pas être reprise."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." fr="Une autre tête d&apos;outil que celle demandée est sur le chariot."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." fr="Un capteur de dock ou de préhension donne une mauvaise lecture : une tête mal placée dans son dock, un contacteur sale ou défaillant, ou le chariot qui tient encore une tête."/>
@@ -6988,6 +6989,7 @@
   <translation tag="Wait for the nozzle to stop moving" fr="Attendez que la buse s&apos;arrête"/>
   <translation tag="Wait for the running INDX operation to finish" fr="Attendez la fin de l&apos;opération INDX en cours"/>
   <translation tag="Wait until the print finishes" fr="Attendez la fin de l&apos;impression"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." fr="Attendez {} secondes avant d&apos;envoyer un autre bundle de débogage."/>
   <translation tag="Waiting for %s to finish. One heater at a time." fr="En attente de la fin de %s. Un seul chauffage à la fois."/>
   <translation tag="Waiting for Moonraker..." fr="En attente de Moonraker..."/>
   <translation tag="Waiting for another box to finish." fr="En attente de la fin d&apos;une autre boîte."/>

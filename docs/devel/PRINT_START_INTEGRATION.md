@@ -53,6 +53,7 @@ The HelixScreen macro file provides:
 - **Instant detection**: `_HELIX_READY` signal at the end of your PRINT_START
 - **Phase tracking**: Optional `_HELIX_PHASE_*` macros for detailed progress display
 - **Pre-print helpers**: `HELIX_BED_MESH_IF_NEEDED`, `HELIX_CLEAN_NOZZLE`, `HELIX_START_PRINT`
+- **Support**: `HELIX_DEBUG_BUNDLE` asks HelixScreen for a debug bundle from the console; it works without the macros too ([CRASH_REPORTER.md](CRASH_REPORTER.md#asking-for-a-bundle-from-the-console))
 
 **Installation via the UI:**
 

@@ -103,6 +103,11 @@ class MainLoopHangDetector {
         return recovered_ms_;
     }
 
+    /// When the counter last moved, on sample()'s clock; 0 before the first sample.
+    uint64_t last_change_ms() const noexcept {
+        return last_change_ms_;
+    }
+
     /**
      * @brief Feed one sample.
      *

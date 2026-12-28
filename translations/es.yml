@@ -7105,6 +7105,8 @@ translations:
   Updating {}: 'Actualizando {}'
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: Actualice a AFC 1.2.0 o superior para bobinas multicolor. También añade nombres de filamento, que de otro modo requieren Spoolman.
   Upload: Subir
+  'A debug bundle is already being sent.': 'Ya se está enviando un paquete de diagnóstico.'
+  'Wait {} seconds before sending another debug bundle.': 'Espera {} segundos antes de enviar otro paquete de diagnóstico.'
   Upload Debug Bundle: Subir paquete de diagnóstico
   Upload Failed: Error al subir
   Upload files from the slicer or app, and remove the command from the file.: 'Sube los archivos desde el laminador o la app, y quita el comando del archivo.'

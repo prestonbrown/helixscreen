@@ -10,9 +10,11 @@
 #include "system/moonraker_local_probe.h"
 #include "touch_calibration.h"
 
+#include <chrono>
 #include <cstdint>
 #include <ctime>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -67,6 +69,9 @@ struct BundleOptions {
     /// The `ui_perf` section as serialized JSON, filled by upload_async() on the main
     /// thread from the registered provider. Empty leaves the section out.
     std::string ui_perf_json;
+    /// Why the UI thread's share is missing ("screen frozen for 40 s"). Set, the
+    /// `printer` and `ui_perf` sections say so instead of reading as empty.
+    std::string ui_unavailable;
     /// Where the on-disk logs are. Set, collect() reads every log it names off
     /// disk, as this host's, and never asks Moonraker for one. Unset, the
     /// launcher log comes from the install roots and the Klipper logs from
@@ -83,6 +88,14 @@ struct BundleResult {
     /// failure: the caller shows the "unavailable in this build" message
     /// instead of a retryable error.
     bool uploads_disabled = false;
+    /// The server's HTTP status; 0 when it never answered.
+    int http_status = 0;
+    /// Refused because another bundle is being sent right now.
+    bool busy = false;
+    /// Refused because one was sent moments ago: seconds until the next may start,
+    /// and that bundle's share code when it had one.
+    int retry_after_s = 0;
+    std::string previous_code;
 };
 
 /// One config file as the include walker sees it. `status` is the HTTP status
@@ -129,6 +142,20 @@ class DebugBundleCollector {
     /// compression are done and the POST starts.
     static void upload_async(const BundleOptions& options, ResultCallback callback,
                              std::function<void()> on_uploading = nullptr);
+
+    /// How long upload_from_worker() waits for the UI thread's share.
+    static constexpr std::chrono::milliseconds kUiAnswerWait{2000};
+
+    /// Whether a bundle may be sent now: the build's upload gate, then
+    /// BundleSendLimiter. nullopt claims the send, and the claim is @p ticket.
+    static std::optional<BundleResult> refuse_send(uint64_t& ticket);
+
+    /// upload_async() for a caller that must not depend on the UI thread: collects,
+    /// compresses and uploads on the calling thread and returns the outcome there. The
+    /// UI thread is asked for its share and given kUiAnswerWait to answer; without an
+    /// answer the bundle carries BundleOptions::ui_unavailable instead. @p ticket comes
+    /// from refuse_send(). Blocking and slow: an HttpExecutor worker only.
+    static BundleResult upload_from_worker(const BundleOptions& options, uint64_t ticket);
 
     /// What a bundle is built from once the main thread has read its share.
     struct PreparedBundle;
@@ -720,6 +747,11 @@ class DebugBundleCollector {
     static std::vector<uint8_t> gzip_compress(const std::string& data);
 
   private:
+    /// Build and POST @p prepared, and give @p ticket back. Worker thread.
+    static BundleResult build_and_upload(const PreparedBundle& prepared, const std::string& url,
+                                         uint64_t ticket,
+                                         const std::function<void()>& on_uploading);
+
     static constexpr const char* kWorkerUrl = "https://crash.helixscreen.org/v1/debug-bundle";
 
     /// kWorkerUrl with the HELIX_BUNDLE_WORKER_URL test override applied. The

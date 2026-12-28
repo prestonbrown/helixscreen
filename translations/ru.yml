@@ -7105,6 +7105,8 @@ translations:
   Updating {}: 'Обновление {}'
   Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman.: Обновите AFC до 1.2.0 или новее для многоцветных катушек. Также добавляются названия филаментов, для которых иначе требуется Spoolman.
   Upload: Отправить
+  'A debug bundle is already being sent.': 'Пакет диагностики уже отправляется.'
+  'Wait {} seconds before sending another debug bundle.': 'Подождите {} с, прежде чем отправлять ещё один пакет диагностики.'
   Upload Debug Bundle: Отправить пакет диагностики
   Upload Failed: Ошибка отправки
   Upload files from the slicer or app, and remove the command from the file.: 'Загружайте файлы из слайсера или приложения и удалите эту команду из файла.'

@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" tr="Kontrol kartı zamanlanmış bir güncellemeyi kaçırdı"/>
   <translation tag="A controller board runs firmware that does not match the printer software." tr="Kontrol kartının firmware sürümü yazıcı yazılımıyla uyumlu değil."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." tr="Isıtıcı açıkken soğutma fanı durdu. Firmware güvenlik için ısıtıcıyı kapattı."/>
+  <translation tag="A debug bundle is already being sent." tr="Bir tanılama paketi zaten gönderiliyor."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." tr="Delta tipi bir yazıcı Z eksenini hareket ettirmeden X ve Y eksenlerini referanslayamaz; bu nedenle baskı sürdürülemez."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." tr="Taşıyıcıda istenenden farklı bir baskı kafası bulunuyor."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." tr="Park veya kavrama sensörü hatalı okuyor: kafa yuvasına tam oturmamış, anahtar kirli veya arızalı ya da taşıyıcı hâlâ bir kafayı tutuyor olabilir."/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" tr="Nozulun hareketinin durmasını bekleyin"/>
   <translation tag="Wait for the running INDX operation to finish" tr="Devam eden INDX işleminin bitmesini bekleyin"/>
   <translation tag="Wait until the print finishes" tr="Baskının bitmesini bekleyin"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." tr="Başka bir tanılama paketi göndermeden önce {} saniye bekleyin."/>
   <translation tag="Waiting for %s to finish. One heater at a time." tr="%s işleminin tamamlanması bekleniyor. Isıtıcılar sırayla işlenir."/>
   <translation tag="Waiting for Moonraker..." tr="Moonraker bekleniyor..."/>
   <translation tag="Waiting for another box to finish." tr="Diğer kutunun işlemi bitirmesi bekleniyor."/>

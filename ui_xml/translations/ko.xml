@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" ko="컨트롤러 보드가 예약된 업데이트를 놓쳤습니다"/>
   <translation tag="A controller board runs firmware that does not match the printer software." ko="컨트롤러 보드의 펌웨어가 프린터 소프트웨어와 일치하지 않습니다."/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." ko="히터가 켜진 상태에서 냉각 팬이 멈춰 펌웨어가 히터를 껐습니다."/>
+  <translation tag="A debug bundle is already being sent." ko="디버그 번들을 이미 보내는 중입니다."/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." ko="델타 프린터는 Z축 이동 없이 X와 Y축 원점 복귀를 할 수 없어 출력을 재개할 수 없습니다."/>
   <translation tag="A different toolhead than the one asked for is on the carriage." ko="요청한 것과 다른 툴헤드가 캐리지에 장착되어 있습니다."/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." ko="도크 또는 그랩 센서 값이 잘못되었습니다: 헤드가 도크에 제대로 안착되지 않았거나, 스위치가 오염·고장났거나, 캐리지가 아직 헤드를 잡고 있습니다."/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" ko="노즐 이동이 멈출 때까지 기다리세요"/>
   <translation tag="Wait for the running INDX operation to finish" ko="진행 중인 INDX 작업이 완료될 때까지 기다리세요"/>
   <translation tag="Wait until the print finishes" ko="출력이 끝날 때까지 기다리세요"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." ko="다음 디버그 번들을 보내려면 {}초 기다리세요."/>
   <translation tag="Waiting for %s to finish. One heater at a time." ko="%s 완료 대기 중. 한 번에 하나의 히터만 보정합니다."/>
   <translation tag="Waiting for Moonraker..." ko="Moonraker 대기 중..."/>
   <translation tag="Waiting for another box to finish." ko="다른 박스 작업 완료 대기 중."/>

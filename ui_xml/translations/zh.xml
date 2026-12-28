@@ -214,6 +214,7 @@
   <translation tag="A controller board missed a timed update" zh="控制板错过了一次定时更新"/>
   <translation tag="A controller board runs firmware that does not match the printer software." zh="某块控制板的固件与打印机软件不匹配。"/>
   <translation tag="A cooling fan stopped while its heater was on, so the firmware turned the heater off." zh="加热器工作时其散热风扇停转，固件已关闭该加热器。"/>
+  <translation tag="A debug bundle is already being sent." zh="正在发送调试捆绑包。"/>
   <translation tag="A delta printer can&apos;t home X and Y without moving Z, so a print can&apos;t be resumed." zh="Delta 打印机无法在不移动 Z 轴的情况下将 X 和 Y 轴归零，因此无法恢复打印。"/>
   <translation tag="A different toolhead than the one asked for is on the carriage." zh="滑架上的工具头不是所请求的工具头。"/>
   <translation tag="A dock or grab sensor reads wrong: a head not seated in its dock, a dirty or failed switch, or the carriage still holding a head." zh="停靠或抓取传感器读数错误：工具头未在停靠位就位、开关脏污或损坏，或滑车仍抓着一个工具头。"/>
@@ -6980,6 +6981,7 @@
   <translation tag="Wait for the nozzle to stop moving" zh="请等待喷嘴停止移动"/>
   <translation tag="Wait for the running INDX operation to finish" zh="请等待正在进行的INDX操作完成"/>
   <translation tag="Wait until the print finishes" zh="请等待打印完成"/>
+  <translation tag="Wait {} seconds before sending another debug bundle." zh="请等待 {} 秒后再发送下一个调试捆绑包。"/>
   <translation tag="Waiting for %s to finish. One heater at a time." zh="正在等待 %s 完成。一次只能使用一个加热器。"/>
   <translation tag="Waiting for Moonraker..." zh="正在等待 Moonraker..."/>
   <translation tag="Waiting for another box to finish." zh="正在等待另一个料盒完成。"/>
