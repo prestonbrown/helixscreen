@@ -32,6 +32,10 @@ const char* plr_progress_step_text(const std::string& step);
 /// True from a successful PlrWizardOverlay::open() until the wizard is dismissed.
 bool plr_wizard_open();
 
+/// Whether an interrupted print is being offered or resumed on this screen:
+/// nothing unrelated may cover it.
+bool plr_resume_on_screen();
+
 /// Called on the main thread each time the user leaves the wizard without a
 /// resumed print: @p failed when it had failed, false when they canceled. An
 /// empty handler clears it.
