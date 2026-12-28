@@ -210,9 +210,15 @@ std::string ToolSwitcherWidget::code_text(const HeadIdentity& head) {
 
 std::string ToolSwitcherWidget::segment_sub_text(const HeadIdentity& head,
                                                  const std::string& temp) const {
-    if (label_form_ == ui::ToolLabelForm::Full)
-        return head.lane_code.empty() ? code_text(head) : head.lane_code;
-    return with_lane(head, temp);
+    if (segment_sub_is_temp(head))
+        return with_lane(head, temp);
+    return head.lane_code.empty() ? code_text(head) : head.lane_code;
+}
+
+bool ToolSwitcherWidget::segment_sub_is_temp(const HeadIdentity& head) const {
+    // A generated name in G-code style is its code already: one line says it.
+    return label_form_ != ui::ToolLabelForm::Full ||
+           (head.lane_code.empty() && name_text(head) == short_text(head));
 }
 
 ToolSwitcherWidget::~ToolSwitcherWidget() {
@@ -411,7 +417,8 @@ void ToolSwitcherWidget::publish_layout() {
         const bool lead_fits = !order.empty() && !detail_row_text(order.front(), true).empty();
         const int lines_px =
             lead_fits ? body_px + static_cast<int>(order.size() - 1) * small_px : 0;
-        fit_tool_switcher_detail(layout_, content_h, kToolRailGap, lines_px);
+        fit_tool_switcher_detail(layout_, content_h, kToolRailGap, lines_px,
+                                 count > ToolState::kNarrowStripHeads);
     }
 
     set_int_if_changed(subj_.mode, static_cast<int>(layout_.mode));
@@ -526,22 +533,12 @@ void ToolSwitcherWidget::publish_heads() {
         // Full: the configured name or "Tool 1", over "T0", or over the lane
         // a head of several holds. Short: "1" (or "T0" in Gcode style) over
         // the temperature, shown where the segment is tall enough.
-        std::string label = short_text(head);
-        const std::string temp = cell_temp_text(i);
-        std::string sub = segment_sub_text(head, temp);
-        bool shows_temp = label_form_ != ui::ToolLabelForm::Full;
-        // A generated name in G-code style is its code already: one line says it.
-        if (label_form_ == ui::ToolLabelForm::Full) {
-            if (std::string name = name_text(head); name != label) {
-                label = std::move(name);
-            } else if (head.lane_code.empty()) {
-                sub = temp;
-                shows_temp = true;
-            }
-        }
+        const std::string label =
+            label_form_ == ui::ToolLabelForm::Full ? name_text(head) : short_text(head);
         ui::copy_string_if_changed(seg_label_->at(i), label.c_str());
-        ui::copy_string_if_changed(seg_sub_->at(i), sub.c_str());
-        subs_are_temps = subs_are_temps && shows_temp;
+        ui::copy_string_if_changed(seg_sub_->at(i),
+                                   segment_sub_text(head, cell_temp_text(i)).c_str());
+        subs_are_temps = subs_are_temps && segment_sub_is_temp(head);
     }
     set_int_if_changed(subj_.sub_temp, subs_are_temps ? 1 : 0);
     // The rail's share of the heads: all of them where the rail can draw
@@ -635,7 +632,7 @@ void ToolSwitcherWidget::publish_head_temp(int i) {
 
     const std::string temp = cell_temp_text(i);
     const HeadIdentity head = model.head_identity(i);
-    if (label_form_ == ui::ToolLabelForm::Short) {
+    if (segment_sub_is_temp(head)) {
         ui::copy_string_if_changed(seg_sub_->at(i), segment_sub_text(head, temp).c_str());
     }
 

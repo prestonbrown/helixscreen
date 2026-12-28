@@ -421,6 +421,16 @@ class ToolState {
         return &extruder_count_;
     }
 
+    /// The most heads the narrow tool strip of the default home layouts draws a
+    /// touch-sized segment for.
+    static constexpr int kNarrowStripHeads = 4;
+    /// 1 while there are more physical heads than kNarrowStripHeads, published as
+    /// "tool_heads_many" and refreshed with the head list. The default home
+    /// layouts key their wide tool strip on it (assets/config/default_layout.json).
+    lv_subject_t* get_tool_heads_many_subject() {
+        return &tool_heads_many_;
+    }
+
     // Per-tool offsets (helix::tool_offsets)
     //
     // Registered for XML as the per_tool_{x,y,z}_supported trio plus the
@@ -537,7 +547,7 @@ class ToolState {
     /// Recompute any_tool_offset_dirty from tools_.
     void refresh_any_tool_dirty();
     /// Drop heads_cache_ after anything it derives from changed, and republish
-    /// extruder_count_ from the rebuilt list.
+    /// extruder_count_ and tool_heads_many_ from the rebuilt list.
     void invalidate_heads();
 
     ToolState() = default;
@@ -567,6 +577,7 @@ class ToolState {
     helix::Subject show_tool_badge_{};
     helix::Subject names_mounted_nozzle_{};
     helix::Subject extruder_count_{};
+    helix::Subject tool_heads_many_{};
 
     // Per-tool offsets (helix::tool_offsets). Only a tool changer has any; on
     // every other printer the *_supported trio stays 0 and the aggregate is

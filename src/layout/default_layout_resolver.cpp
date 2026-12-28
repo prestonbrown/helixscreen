@@ -27,21 +27,38 @@ int CapabilitySnapshot::get(const std::string& name) const {
 
 namespace {
 
-/// The first "<base>+<subject>" key of @p by_bp whose subject reads non-zero,
-/// or "".
+/// Call @p fn with each subject @p key names after its first '+', until it returns false.
+template <typename Fn> bool every_key_subject(const std::string& key, Fn fn) {
+    size_t plus = key.find('+');
+    while (plus != std::string::npos) {
+        const size_t next = key.find('+', plus + 1);
+        const std::string subject = key.substr(plus + 1, next - plus - 1);
+        if (subject.empty() || !fn(subject)) {
+            return false;
+        }
+        plus = next;
+    }
+    return true;
+}
+
+/// The "<base>+<subject>[+<subject>...]" key of @p by_bp whose subjects all
+/// read non-zero, or "": the one naming the most, the first of those on a tie.
 std::string capability_key(const json& by_bp, const std::string& base,
                            const std::function<int(const std::string&)>& subject_value) {
     if (!subject_value || !by_bp.is_object()) {
         return {};
     }
     const std::string prefix = base + '+';
-    // subject_value records each subject it reads, so nothing past the match is read.
+    // subject_value records each subject it reads, so only a key that could
+    // replace the match is read.
     std::string found;
+    std::ptrdiff_t found_subjects = 0;
     ju::for_each_member(by_bp, [&](const std::string& key, const json&) {
-        if (found.empty() && key.size() > prefix.size() &&
-            key.compare(0, prefix.size(), prefix) == 0 &&
-            subject_value(key.substr(prefix.size())) != 0) {
+        const std::ptrdiff_t subjects = std::count(key.begin(), key.end(), '+');
+        if (subjects > found_subjects && key.compare(0, prefix.size(), prefix) == 0 &&
+            every_key_subject(key, [&](const std::string& s) { return subject_value(s) != 0; })) {
             found = key;
+            found_subjects = subjects;
         }
     });
     return found;
@@ -749,10 +766,10 @@ void add_key_subjects(const json* by_key, std::set<std::string>& out) {
         return;
     }
     ju::for_each_member(*by_key, [&out](const std::string& key, const json&) {
-        const auto plus = key.find('+');
-        if (plus != std::string::npos && plus + 1 < key.size()) {
-            out.insert(key.substr(plus + 1));
-        }
+        every_key_subject(key, [&out](const std::string& subject) {
+            out.insert(subject);
+            return true;
+        });
     });
 }
 

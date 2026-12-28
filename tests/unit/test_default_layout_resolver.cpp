@@ -146,11 +146,19 @@ TEST_CASE("resolver: a tier without placements that fit takes the nearest tier's
       {"id": "clock", "placements": {
         "xlarge": {"col": 8, "row": 0, "colspan": 4, "rowspan": 2},
         "xlarge+ams_is_tool_changer": {"col": 12, "row": 0, "colspan": 4, "rowspan": 2},
+        "xlarge+ams_is_tool_changer+tool_heads_many": {"col": 1, "row": 0, "colspan": 4, "rowspan": 2},
         "medium": {"col": 6, "row": 0, "colspan": 4, "rowspan": 2}}}]})json");
     const auto changer = resolve(c, "xlarge", {{{"ams_is_tool_changer", 1}}}, 14, 12);
     require_cell(changer, "clock", 6, 0, 4, 2);
     CHECK(changer.signature.find("ams_is_tool_changer=1") != std::string::npos);
     require_cell(resolve(c, "xlarge", {{{"ams_is_tool_changer", 0}}}, 14, 12), "clock", 8, 0, 4, 2);
+    // A key joining subjects needs all of them, and beats the key naming fewer.
+    const auto joined = [&c](int changer_on) {
+        return resolve(c, "xlarge", {{{"ams_is_tool_changer", changer_on}, {"tool_heads_many", 1}}},
+                       14, 12);
+    };
+    require_cell(joined(1), "clock", 1, 0, 4, 2);
+    require_cell(joined(0), "clock", 8, 0, 4, 2);
 }
 
 TEST_CASE("resolver: overlay replaces and removes anchors, slots and candidate lists",

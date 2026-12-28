@@ -947,6 +947,13 @@ const std::vector<Persona> kPersonas = {
       {"tool_switcher", 8, 2, 4, 2}, {"print_status", 0, 4, 8, 4}, {"temp_graph", 8, 4, 4, 4}},
      {"ams", "toolhead", "chamber_temperature", "led", "filament", "bed_mesh_tile", "temperature",
       "bed_temperature"}},
+    {"m1d medium: every head in one strip, the bed and the chamber over it", "medium", 12, 8, {},
+     {{"ams_slot_count", 7}, {"ams_is_tool_changer", 1}, {"tool_heads_many", 1},
+      {"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1}},
+     {{"printer_image", 0, 0, 4, 4}, {"bed_temperature", 4, 0, 2, 2},
+      {"chamber_temperature", 6, 0, 2, 2}, {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2},
+      {"tool_switcher", 4, 2, 8, 2}, {"print_status", 0, 4, 8, 4}, {"temp_graph", 8, 4, 4, 4}},
+     {"ams", "led", "temperature"}},
     {"voron_24 large without a bed mesh: the mesh cell stays empty", "large", 16, 10, {},
      {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
       {"filament_sensor_count", 1}},
@@ -1150,6 +1157,8 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty, in 
     }
     CapabilitySnapshot open_no_ams = open;
     open_no_ams.subjects["ams_slot_count"] = 0;
+    CapabilitySnapshot open_few_heads = open;
+    open_few_heads.subjects["tool_heads_many"] = 0;
     CapabilitySnapshot open_no_tool_changer = open;
     open_no_tool_changer.subjects["ams_is_tool_changer"] = 0;
 
@@ -1163,15 +1172,16 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty, in 
             if (!PanelWidgetConfig::template_offered(arr.name, static_cast<UiBreakpoint>(bp))) {
                 continue;
             }
-            expected_probes += 4;
+            expected_probes += 5;
             const auto& table = active_table(arr.doc, chain);
             const nlohmann::json* tmpl = arr.overlay.is_object() ? &arr.overlay : nullptr;
 
             for (const CapabilitySnapshot* caps :
-                 {&open, &open_no_ams, &open_no_tool_changer, &closed}) {
+                 {&open, &open_no_ams, &open_few_heads, &open_no_tool_changer, &closed}) {
                 probe++;
                 const char* gates = caps == &open                   ? "open"
                                     : caps == &open_no_ams          ? "open, no AMS"
+                                    : caps == &open_few_heads       ? "open, few heads"
                                     : caps == &open_no_tool_changer ? "open, not a tool changer"
                                                                     : "closed";
                 const TrackSet gaps = declared_gaps(table, bp, g.cols, g.rows, *caps);
@@ -1250,7 +1260,7 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty, in 
             }
         }
     // Every measured grid of every arrangement offered there, under each of the
-    // four capability sets, was probed.
+    // five capability sets, was probed.
     CHECK(probe == expected_probes);
     CHECK(probe > helix::test::kMeasuredGrids.size() * 4 * 2);
 }

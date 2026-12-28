@@ -167,16 +167,20 @@ decide_tool_switcher_layout(int tool_count, int content_w, int content_h, int mi
 /// @param gap        px between the rail and the block, and between rail rows
 /// @param lines_px   px every detail line takes, stacked; 0 when the leading
 ///                   line has no form that fits the width, which drops the block
+/// @param whole_only drop a block with no room for every line: many heads read
+///                   better in taller cells than in a list that stops short
 ///
 /// Without a block the rail fills the box, as on a box too short for one. With
 /// one, the rail's rows grow into whatever height the lines leave unused, so a
 /// rail over a single line does not sit above an empty block. Rows never shrink
 /// below the verdict's.
 inline void fit_tool_switcher_detail(ToolSwitcherLayout& layout, int content_h, int gap,
-                                     int lines_px) {
+                                     int lines_px, bool whole_only = false) {
     if (!layout.detail || layout.rows < 1)
         return;
     const int gaps_h = gap * (layout.rows - 1);
+    if (whole_only && lines_px > content_h - layout.rail_h - gap)
+        lines_px = 0;
     if (lines_px <= 0) {
         layout.detail = false;
         layout.cell_h = (content_h - gaps_h) / layout.rows;

@@ -187,6 +187,9 @@ class ToolSwitcherWidget : public PanelWidget {
     /// A segment's second line under @p head's own: in Full the lane it holds
     /// or the G-code name, in Short the lane and @p temp.
     std::string segment_sub_text(const HeadIdentity& head, const std::string& temp) const;
+    /// Whether that second line carries @p head's temperature: always in Short,
+    /// and in Full where the name is the G-code name, so one line says it.
+    bool segment_sub_is_temp(const HeadIdentity& head) const;
     void on_active_tool_changed(int tool_index);
 
     /**
