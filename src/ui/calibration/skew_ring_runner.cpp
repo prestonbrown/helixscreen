@@ -340,21 +340,17 @@ void SkewRingRunner::store() {
     if (!api) {
         return;
     }
-    read_item_for_update(*api, kSkewRingDbNamespace, kSkewRingDbKey,
-                         lifetime_.bg_cb("SkewRingRunner::store",
-                                         [this](const json& stored) { write_changed(stored); }),
-                         [](const MoonrakerError& err) {
-                             spdlog::warn(
-                                 "[SkewRing] Readings not stored, the record is unreadable: {}",
-                                 err.message);
-                         });
+    read_item_for_update(
+        *api, kSkewRingDbNamespace, kSkewRingDbKey,
+        lifetime_.bg_cb("SkewRingRunner::store",
+                        [this, api](const json& stored) { write_changed(*api, stored); }),
+        [](const MoonrakerError& err) {
+            spdlog::warn("[SkewRing] Readings not stored, the record is unreadable: {}",
+                         err.message);
+        });
 }
 
-void SkewRingRunner::write_changed(const json& stored) {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        return;
-    }
+void SkewRingRunner::write_changed(IMoonrakerAPI& api, const json& stored) {
     const auto version =
         stored.is_object() ? json_util::read_integer_field(stored, "version") : std::nullopt;
     if (version && *version > kStoreVersion) {
@@ -362,9 +358,9 @@ void SkewRingRunner::write_changed(const json& stored) {
         unsaved_ = false;
         return;
     }
-    const auto post = [this, api](const std::string& key, const json& value,
-                                  std::vector<std::string> carried) {
-        api->database_post_item(
+    const auto post = [this, &api](const std::string& key, const json& value,
+                                   std::vector<std::string> carried) {
+        api.database_post_item(
             kSkewRingDbNamespace, key, value,
             lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
             lifetime_.bg_cb("SkewRingRunner::store_failed", [this, carried = std::move(carried)](

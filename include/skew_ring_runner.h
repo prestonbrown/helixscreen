@@ -208,7 +208,7 @@ class SkewRingRunner {
     void finish();
     /// Read the stored record, then write the fields of it this screen changed.
     void store();
-    void write_changed(const nlohmann::json& stored);
+    void write_changed(IMoonrakerAPI& api, const nlohmann::json& stored);
     /// The record's fields as this screen holds them.
     [[nodiscard]] nlohmann::json fields() const;
     [[nodiscard]] int bed_c() const;
