@@ -2832,6 +2832,7 @@ def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume, l
     retry = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in retry)   # Z still homed
     assert retry.index("G91\nG1 Z5 F300\nG90") < retry.index("G28 X Y")   # lifts again first
+    assert not any("G1 E-" in s for s in retry)     # commit gives one retract back, not two
     # Klipper restarted after that lift: the nozzle is where it was lifted to, 10.8.
     plr.printer.homed = ""
     before = len(sent(helix))

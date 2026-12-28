@@ -343,15 +343,18 @@ def nozzle_standby_c(target: float, drop_c: float) -> float:
     return min(target, max(NOZZLE_STANDBY_MIN_C, target - drop_c))
 
 
-def nozzle_standby_lines(plan: ResumePlan, profile: Any) -> List[str]:
+def nozzle_standby_lines(plan: ResumePlan, profile: Any, retract: bool = True) -> List[str]:
     """R30: the nozzle has let go of the part; retract a little while it is
-    still at print temperature, then drop it to standby until commit."""
-    return ["M83", "G1 E-%s F%d" % (_f(STANDBY_RETRACT_MM), RETRACT_FEED),
-            "M104 S%s" % _f(nozzle_standby_c(plan.nozzle_target, profile.nozzle_standby_drop_c))]
+    still at print temperature, then drop it to standby until commit. Not
+    `retract` when an earlier prepare did: commit gives it back only once."""
+    back = ["M83", "G1 E-%s F%d" % (_f(STANDBY_RETRACT_MM), RETRACT_FEED)] if retract else []
+    return back + ["M104 S%s" % _f(nozzle_standby_c(plan.nozzle_target,
+                                                    profile.nozzle_standby_drop_c))]
 
 
 def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[float],
-                          lift_mm: float) -> List[Tuple[str, List[str]]]:
+                          lift_mm: float,
+                          retract: bool = True) -> List[Tuple[str, List[str]]]:
     """The generic prepare's motion after the heat wait (bed and nozzle hot):
     declare Z when Klipper has none (`declare_z`), lift by `lift_mm`, drop
     the nozzle to standby, home XY, and at tier 1 stop above the spot the
@@ -369,7 +372,7 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
         lift += ["G91", "G1 Z%s F%d" % (_f(lift_mm), Z_FEED), "G90"]
     if lift:
         steps.append(("lift", lift))
-    steps.append(("nozzle_standby", nozzle_standby_lines(plan, profile)))
+    steps.append(("nozzle_standby", nozzle_standby_lines(plan, profile, retract)))
     steps.append(("home_xy", [line for line in profile.xy_home_gcode.splitlines() if line.strip()]))
     if plan.tier == 1:
         x, y = _touch_xy(plan)
@@ -538,7 +541,11 @@ def render_commit_script(plan: ResumePlan, profile: Any,
     steps.append(("heat_nozzle", _heat_nozzle_lines(plan, profile)))
     prime = ["G1 E%s F%d" % (_f(PRIME_E_MM), RETRACT_FEED)]
     if _primes_at_the_part(plan, profile):
-        prime = ["G1 E%s F%d" % (_f(STANDBY_RETRACT_MM), RETRACT_FEED),
+        back = STANDBY_RETRACT_MM
+        if plan.state.retracted:
+            # Klipper forgot the file's G10 with the power, so the one below retracts again.
+            back += (plan.snapshot.get("retraction") or {}).get("length") or 0.0
+        prime = ["G1 E%s F%d" % (_f(back), RETRACT_FEED),
                  "G1 E%s F%d" % (_f(START_PRIME_E_MM), PURGE_FEED // 4)]
     else:
         steps.append(("purge", _purge_lines(plan, profile)))

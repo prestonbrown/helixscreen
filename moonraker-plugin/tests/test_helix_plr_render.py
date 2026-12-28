@@ -344,9 +344,9 @@ def test_the_lifted_height_clears_the_part_top():
 
 
 def test_without_a_purge_line_only_a_nozzle_that_was_on_the_part_primes_there():
-    def commit(tier, z_reference):
-        return render_commit_script(plan(tier=tier, part_top_z=12.0, purge_xy=None,
-                                         park_xy=(215.0, 215.0)), PROFILE, z_reference)
+    def commit(tier, z_reference, **kw):
+        p = plan(**{**dict(tier=tier, part_top_z=12.0, purge_xy=None, park_xy=(215.0, 215.0)), **kw})
+        return render_commit_script(p, PROFILE, z_reference)
 
     assert dict(commit(2, "trusted"))["heat_nozzle"] == [
         "G90", "G1 Z17.4 F300", "G1 X215 Y215 F6000", "M104 S220"]
@@ -356,6 +356,13 @@ def test_without_a_purge_line_only_a_nozzle_that_was_on_the_part_primes_there():
     assert pushes == ["G1 E1 F2100", "G1 E1 F300"]     # the standby retract, then what oozed
     last = dict(steps)["move_to_resume"]
     assert last.index(pushes[0]) > last.index("G1 Z12.4 F300")
+    assert "purge" in dict(commit(1, "part_top", purge_xy=(5.0, 5.0, 65.0, 5.0)))
+    # Cut after the file's G10: the G10 sent here must not retract a second time.
+    state = resume_state()
+    state.retracted = True
+    lines = flat(commit(1, "part_top", state=state,
+                        snapshot={**SNAPSHOT, "retraction": {"length": 4.0}}))
+    assert lines.index("G1 E5 F2100") < lines.index("G10")
 
 
 def test_a_purge_macro_heats_at_the_park_position_too():

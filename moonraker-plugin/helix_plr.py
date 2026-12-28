@@ -2504,19 +2504,23 @@ class HelixPlr:
                     await self.qidi.prepare(self._heat_wait(plan, skip_chamber, nozzle_in_place=True))
                     # No lift: QIDI declares Z from its row and lands on it.
                     await self._send(plan_id, "nozzle_standby",
-                                     helix_plr_render.nozzle_standby_lines(plan, profile))
+                                     helix_plr_render.nozzle_standby_lines(
+                                         plan, profile, not self._standby_retracted()))
+                    await self._set_standby_retracted(True)
                 else:
                     await self._heat(plan, skip_chamber, nozzle_in_place=True)
                 if motion is not None:
                     declare, lift = motion
                     for step, lines in helix_plr_render.render_prepare_script(
-                            plan, profile, declare, lift):
+                            plan, profile, declare, lift, not self._standby_retracted()):
                         if step == "home_xy":
                             await self._check_set_homed(homed, profile)
                         if step == "position":
                             # It can go down here, and the jog does.
                             await self._forget_lift()
                         await self._send(plan_id, step, lines)
+                        if step == "nozzle_standby":
+                            await self._set_standby_retracted(True)
                         if step == "lift":
                             await self._note_lift((declare if declare is not None else z_now)
                                                   + lift, self._frame_shift(plan))
@@ -2596,6 +2600,16 @@ class HelixPlr:
             lifted["valid"] = False
             await self._ns_put(JOB_KEY, self.job)
 
+    def _standby_retracted(self) -> bool:
+        """Whether the filament is still pulled back by an earlier prepare,
+        which a restart does not undo."""
+        return bool((self.job or {}).get("standby_retracted"))
+
+    async def _set_standby_retracted(self, on: bool) -> None:
+        if self.job is not None and self._standby_retracted() != on:
+            self.job["standby_retracted"] = on
+            await self._ns_put(JOB_KEY, self.job)
+
     async def _check_set_homed(self, homed_before: str, profile: PlrProfile) -> None:
         """Klipper builds older than SET_KINEMATIC_POSITION's SET_HOMED mark
         X and Y homed too; an XY homing that homes only unhomed axes (a
@@ -2639,6 +2653,7 @@ class HelixPlr:
             try:
                 await self._forget_lift()
                 if plan.backend == "qidi_print_state":
+                    await self._set_standby_retracted(False)
                     await self._commit_qidi(plan)
                 else:
                     # Rendered before anything moves: a name it cannot send
@@ -2650,6 +2665,8 @@ class HelixPlr:
                     for step, lines in helix_plr_render.render_commit_script(
                             plan, profile, z_reference):
                         await self._send(plan_id, step, lines, done=step != "heat_nozzle")
+                        if step in ("purge", "move_to_resume"):
+                            await self._set_standby_retracted(False)
                         if step == "heat_nozzle":
                             await self._wait_temp(
                                 plan_id, step, "extruder",
