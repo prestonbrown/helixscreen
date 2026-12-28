@@ -2508,6 +2508,8 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
 
     // Update PrinterState so home panel gets correct image and capabilities
     get_printer_state().set_printer_type_sync(result.type_name);
+    // Discovery named the fans before the preset's names were there to read.
+    get_printer_state().refresh_translated_texts();
 
     return true;
 }

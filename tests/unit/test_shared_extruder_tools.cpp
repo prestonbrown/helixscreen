@@ -266,6 +266,6 @@ TEST_CASE("Shared extruder: the M1D is no Voron 2.4", "[printer_detector][shared
     hardware.kinematics = "cartesian";
     hardware.objects_reported = true;
     const auto result = PrinterDetector::detect(hardware);
-    CHECK(result.type_name == "Sovol M1D");
+    CHECK(result.type_name == "Sovol M1D Essential");
     CHECK(PrinterDetector::meets_autosave_threshold(result));
 }

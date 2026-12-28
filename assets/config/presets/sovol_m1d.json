@@ -1,0 +1,143 @@
+{
+  "preset": "sovol_m1d",
+  "wizard_completed": false,
+  "printer": {
+    "heaters": {
+      "bed": "heater_bed",
+      "hotend": "extruder"
+    },
+    "temp_sensors": {
+      "bed": "heater_bed",
+      "hotend": "extruder"
+    },
+    "fans": {
+      "part": "fan_generic fan0",
+      "hotend": "heater_fan extruder_fan",
+      "aux": "fan_generic fan2",
+      "exhaust": "fan_generic fan3",
+      "names": {
+        "fan_generic fan0": "Part Fan (T0)",
+        "fan_generic fan1": "Part Fan (T1-T6)",
+        "fan_generic fan2": "Aux Fan",
+        "fan_generic fan3": "Exhaust Fan",
+        "heater_fan Nozzle_fan_1": "Nozzle 1 Fan",
+        "heater_fan Nozzle_fan_2": "Nozzle 2 Fan",
+        "heater_fan Nozzle_fan_3": "Nozzle 3 Fan",
+        "heater_fan Nozzle_fan_4": "Nozzle 4 Fan",
+        "heater_fan Nozzle_fan_5": "Nozzle 5 Fan",
+        "heater_fan Nozzle_fan_6": "Nozzle 6 Fan"
+      }
+    },
+    "leds": {
+      "strip": "output_pin main_led",
+      "selected_strips": [
+        "output_pin main_led"
+      ]
+    },
+    "filament_sensors": {
+      "master_enabled": true,
+      "sensors": [
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor nozzle_filament_0",
+          "lane": 0,
+          "role": "runout",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor nozzle_filament_1",
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t1",
+          "lane": 1,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t1",
+          "lane": 1,
+          "role": "none",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t2",
+          "lane": 2,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t2",
+          "lane": 2,
+          "role": "none",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t3",
+          "lane": 3,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t3",
+          "lane": 3,
+          "role": "none",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t4",
+          "lane": 4,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t4",
+          "lane": 4,
+          "role": "none",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t5",
+          "lane": 5,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t5",
+          "lane": 5,
+          "role": "none",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t6",
+          "lane": 6,
+          "role": "none",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t6",
+          "lane": 6,
+          "role": "none",
+          "type": "motion"
+        }
+      ]
+    },
+    "default_macros": {
+      "cooldown": "TURN_OFF_HEATERS"
+    }
+  }
+}
