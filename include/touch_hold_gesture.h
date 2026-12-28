@@ -13,6 +13,8 @@
  * - A press starts the timer. A lift of up to kGapMs, from the last pressed
  *   reading to the next, does not end it: a loaded resistive panel reports a
  *   stray released reading. A longer lift ends the press.
+ * - More than kStallMs between two readings ends the press: a stalled UI saw
+ *   neither the finger leave nor come back.
  * - More than kMaxLifts lifts of kNoiseMs or more within one press are taps: the
  *   timer starts again.
  * - kMovedReadings pressed readings in a row outside the radius start the timer
@@ -38,6 +40,7 @@ class TouchHoldGesture {
     static constexpr int kMovedReadings = 2;
     static constexpr int kRadiusPercent = 8; ///< Of the screen, per axis
     static constexpr uint32_t kRearmMs = 3000;
+    static constexpr uint32_t kStallMs = 1000;
 
     void set_screen(int width, int height) {
         radius_x_ = width * kRadiusPercent / 100;
@@ -56,7 +59,13 @@ class TouchHoldGesture {
             spent_ = false;
         }
 
+        const bool stalled = now - last_reading_ > kStallMs;
+        last_reading_ = now;
+
         if (pressed) {
+            if (stalled) {
+                down_ = false;
+            }
             if (down_ && release_seen_ && now - last_pressed_ >= kNoiseMs && ++lifts_ > kMaxLifts) {
                 down_ = false;
             }
@@ -111,6 +120,7 @@ class TouchHoldGesture {
     bool spent_ = false;
     uint32_t down_since_ = 0;
     uint32_t last_pressed_ = 0;
+    uint32_t last_reading_ = 0;
     uint32_t outside_since_ = 0;
     int x0_ = 0;
     int y0_ = 0;

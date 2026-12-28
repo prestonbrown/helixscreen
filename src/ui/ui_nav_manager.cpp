@@ -1097,17 +1097,25 @@ const char* NavigationManager::top_overlay_fault_title() const {
     return view ? view->fault_title() : nullptr;
 }
 
-void NavigationManager::tell_views_fault_raised() {
+void NavigationManager::tell_views(void (IPanelLifecycle::*notice)()) {
     // A view may close itself from the call, which is queued: the stack holds still.
     if (IPanelLifecycle* panel = panels_.instance(static_cast<int>(active_panel_))) {
-        panel->on_fault_raised();
+        (panel->*notice)();
     }
     for (lv_obj_t* entry : panel_stack_) {
         const auto it = overlay_instances_.find(entry);
         if (it != overlay_instances_.end() && it->second) {
-            it->second->on_fault_raised();
+            (it->second->*notice)();
         }
     }
+}
+
+void NavigationManager::tell_views_fault_raised() {
+    tell_views(&IPanelLifecycle::on_fault_raised);
+}
+
+void NavigationManager::tell_views_dialog_opened() {
+    tell_views(&IPanelLifecycle::on_dialog_opened);
 }
 
 void NavigationManager::publish_top_overlay() const {
@@ -2179,6 +2187,12 @@ const char* top_overlay_fault_title() {
 void tell_views_fault_raised() {
     if (!NavigationManager::is_destroyed()) {
         NavigationManager::instance().tell_views_fault_raised();
+    }
+}
+
+void tell_views_dialog_opened() {
+    if (!NavigationManager::is_destroyed()) {
+        NavigationManager::instance().tell_views_dialog_opened();
     }
 }
 

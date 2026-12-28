@@ -284,15 +284,36 @@ bool Application::run_wizard() {
 
 namespace {
 
+/// An emergency stop is never taken from the finger on it: the E-stop buttons,
+/// the confirmation dialog's, and the Stop and Abort buttons of calibrations,
+/// several of which send M112.
+bool is_estop_control(lv_obj_t* pressed) {
+    if (ModalStack::instance().top_component_name() == "estop_confirmation_dialog") {
+        return true;
+    }
+    const char* name = lv_obj_get_name(pressed);
+    if (!name) {
+        return false;
+    }
+    for (const char* estop : {"nav_btn_estop", "estop_tile_button", "advanced_estop_btn",
+                              "player_estop_fab", "abort_estop_btn", "btn_emergency_stop",
+                              "btn_abort", "btn_cal_routine_stop", "tool_cal_stop_btn"}) {
+        if (std::strcmp(name, estop) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /// Whether holding still on @p pressed means something of its own, so the hold to
 /// recalibrate leaves the press alone: a repeating jog, a keyboard or stepper that
 /// repeats, or a slider or arc (ending its press would send the value).
-bool widget_owns_hold(lv_obj_t* pressed) {
-    if (helix::HoldRepeatTimer::any_ticking()) {
-        return true;
-    }
+bool widget_owns_hold(lv_obj_t* pressed, uint32_t press_start) {
     if (!pressed) {
         return false;
+    }
+    if (helix::HoldRepeatTimer::held_since(press_start) || is_estop_control(pressed)) {
+        return true;
     }
     if (lv_obj_has_class(pressed, &lv_slider_class) || lv_obj_has_class(pressed, &lv_arc_class) ||
         lv_obj_has_class(pressed, &lv_buttonmatrix_class)) {
@@ -327,6 +348,10 @@ HoldTarget touch_hold_target(bool has_screen) {
     // Calibration would open past a PIN, or underneath the busy or abort cover.
     const helix::ui::AppCovers covers = helix::ui::current_app_covers();
     if (covers.lock_screen || covers.external_cover || covers.busy || covers.aborting) {
+        return HoldTarget::Nothing;
+    }
+    // Opening closes every dialog.
+    if (helix::ui::dialogs_hold_off_touch_calibration()) {
         return HoldTarget::Nothing;
     }
     if (!is_wizard_active()) {
@@ -366,9 +391,9 @@ void Application::show_touch_calibration(bool close_when_idle) {
 }
 
 void Application::install_touch_hold_recalibrate() {
-    helix::set_calibration_hold_handler([this](lv_obj_t* pressed) {
+    helix::set_calibration_hold_handler([this](lv_obj_t* pressed, uint32_t press_start) {
         const HoldTarget target = touch_hold_target(m_screen != nullptr);
-        if (target == HoldTarget::Nothing || widget_owns_hold(pressed)) {
+        if (target == HoldTarget::Nothing || widget_owns_hold(pressed, press_start)) {
             return false;
         }
         spdlog::info("[Application] Screen held: opening touch calibration");

@@ -10,13 +10,17 @@
 #include "ui_presentation_gate.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "action_prompt_manager.h"
+#include "app_globals.h"
 #include "display_settings_manager.h"
 #include "plugin_presenter.h"
+#include "printer_state.h"
 
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::plugin::PluginPresenter;
 using helix::plugin::SurfaceKind;
@@ -88,6 +92,22 @@ TEST_CASE_METHOD(PresenterFx, "a plugin's own confirm presents over its own dial
     const int own = p.request("a", SurfaceKind::Confirm, dialog_for("a"), cancelled("a"));
     CHECK_FALSE(p.is_queued(own));
     CHECK(std::count(events.begin(), events.end(), "open a") == 2);
+
+    // The hold to recalibrate closes dialogs: never a paused print's, nor a printer prompt.
+    using helix::ui::dialogs_hold_off_touch_calibration;
+    get_printer_state().init_subjects(false);
+    CHECK_FALSE(dialogs_hold_off_touch_calibration());
+    get_printer_state().update_from_status({{"print_stats", {{"state", "paused"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(dialogs_hold_off_touch_calibration());
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ActionPromptManager prompt;
+    helix::ActionPromptManager::set_instance(&prompt);
+    prompt.process_line("// action:prompt_begin Runout");
+    prompt.process_line("// action:prompt_show");
+    CHECK(dialogs_hold_off_touch_calibration());
+    helix::ActionPromptManager::set_instance(nullptr);
 }
 
 TEST_CASE_METHOD(PresenterFx, "withdraw on a queued request runs cancelled, never present",

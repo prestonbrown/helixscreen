@@ -9,6 +9,7 @@
 #include "ui_event_safety.h"
 #include "ui_key_nav.h"
 #include "ui_keyboard_manager.h"
+#include "ui_nav.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_markdown.h"
 #endif
@@ -288,6 +289,7 @@ void ModalStack::push(lv_obj_t* backdrop, lv_obj_t* dialog, const std::string& c
     const char* usage_id = owner ? owner->telemetry_id() : nullptr;
     stack_.back().usage_id = usage_id ? std::string(usage_id) : component_name;
     TelemetryManager::instance().notify_modal_opened(stack_.back().usage_id);
+    helix::nav::tell_views_dialog_opened();
 }
 
 /// Delete a stack-owned instance, refusing if it managed to re-show itself.

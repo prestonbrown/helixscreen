@@ -164,6 +164,8 @@ class NavigationManager {
     /// Tell the active main panel and every open overlay that a printer fault's dialog
     /// came up over them (IPanelLifecycle::on_fault_raised()).
     void tell_views_fault_raised();
+    /// Tell the same views that a dialog opened (IPanelLifecycle::on_dialog_opened()).
+    void tell_views_dialog_opened();
 
     /// True when @p obj is an overlay backdrop this manager tracks.
     [[nodiscard]] bool is_overlay_backdrop(const lv_obj_t* obj) const {
@@ -736,6 +738,7 @@ class NavigationManager {
     void toggle_printer_menu();
 
   private:
+    void tell_views(void (IPanelLifecycle::*notice)());
     // Private constructor/destructor for singleton
     NavigationManager() = default;
     ~NavigationManager(); // Defined in .cpp - sets g_nav_manager_destroyed flag

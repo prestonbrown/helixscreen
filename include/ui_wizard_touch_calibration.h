@@ -51,6 +51,10 @@
  *
  * Wraps TouchCalibrationPanel for wizard integration. Only shown on fbdev
  * displays that need touchscreen calibration.
+ *
+ * It has no idle close, unlike an unasked TouchCalibrationOverlay: it is a page of
+ * setup with no earlier screen to return to, and leaving it on a timer would skip
+ * a step setup still needs.
  */
 class WizardTouchCalibrationStep : public helix::wizard::Step,
                                    public helix::ui::ITouchCalibrationView {

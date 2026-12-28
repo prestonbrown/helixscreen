@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_effects.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_next_tick.h"
 #include "ui_panel_common.h"
@@ -365,6 +366,11 @@ void TouchCalibrationOverlay::on_activate() {
     update_crosshair_position();
 
     if (close_when_idle_) {
+        // One that opened between the request and now.
+        if (!ModalStack::instance().empty()) {
+            on_dialog_opened();
+            return;
+        }
         idle_timer_.reset(lv_timer_create(
             [](lv_timer_t* t) {
                 auto* self = static_cast<TouchCalibrationOverlay*>(lv_timer_get_user_data(t));
@@ -411,6 +417,14 @@ void TouchCalibrationOverlay::on_deactivating(DeactivateReason reason) {
     // recalibration before accepting left the affine disabled until the next
     // reboot, so touch reverted to raw/unscaled coordinates (#943).
     controller_.end();
+}
+
+void TouchCalibrationOverlay::on_dialog_opened() {
+    // Its buttons need the touch mapping that capture turns off.
+    if (is_visible()) {
+        spdlog::info("[{}] A dialog opened over calibration; closing", get_name());
+        close();
+    }
 }
 
 void TouchCalibrationOverlay::on_fault_raised() {
