@@ -220,6 +220,8 @@ TEST_CASE_METHOD(StartupFaultFixture,
 TEST_CASE_METHOD(StartupFaultFixture,
                  "a Klippy in error at connect shows as that while printer.info hangs",
                  "[klippy_startup_fault][recovery][discovery][slow]") {
+    // An older fault's reason must not pass for this one's.
+    state().apply_klippy_status(json{{"state_message", "MCU 'mcu' shutdown: Timer too close"}});
     state().network_state().reset_klippy_state_freshness();
     helix::testing::ShutdownFirst<GateClient> client;
     client.set_klippy_state(MoonrakerClientMock::KlippyState::ERROR);
@@ -237,6 +239,7 @@ TEST_CASE_METHOD(StartupFaultFixture,
     process_lvgl(2500);
     REQUIRE(recovery_card() != nullptr);
     CHECK(recovery_label("recovery_title") == lv_tr("Printer Error"));
+    CHECK(recovery_label("recovery_message").find("Timer too close") == std::string::npos);
 
     MoonrakerClientTestAccess::age_klippy_state_poll(client, std::chrono::seconds(121));
     MoonrakerClientTestAccess::health_tick(client);

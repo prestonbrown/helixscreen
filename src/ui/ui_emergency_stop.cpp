@@ -757,6 +757,14 @@ bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason, bool ma
             helix::ui::queue_update("KlipperRecovery::update_dialog", []() {
                 EmergencyStopOverlay::instance().update_recovery_dialog_content();
             });
+        } else if (reason == RecoveryReason::ERROR && klippy_reason_owed_ &&
+                   recovery_reason_ == RecoveryReason::DISCONNECTED) {
+            // The connection dropped while the error waited for its reason.
+            klippy_reason_owed_ = false;
+            recovery_reason_ = RecoveryReason::ERROR;
+            helix::ui::queue_update("KlipperRecovery::update_dialog", []() {
+                EmergencyStopOverlay::instance().update_recovery_dialog_content();
+            });
         } else {
             spdlog::debug("[KlipperRecovery] Recovery dialog already visible, ignoring {}",
                           recovery_reason_str(reason));
@@ -766,7 +774,10 @@ bool EmergencyStopOverlay::show_recovery_for_main(RecoveryReason reason, bool ma
         return true;
     }
 
+    // A lost connection says nothing about the error still waiting for its reason.
+    const bool reason_still_owed = klippy_reason_owed_ && reason == RecoveryReason::DISCONNECTED;
     cancel_klippy_reason_wait();
+    klippy_reason_owed_ = reason_still_owed;
     recovery_reason_ = reason;
     // Whatever the latch was holding is now being shown.
     pending_recovery_reason_.store(static_cast<int>(RecoveryReason::NONE),
