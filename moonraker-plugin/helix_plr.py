@@ -2653,8 +2653,8 @@ class HelixPlr:
             try:
                 await self._forget_lift()
                 if plan.backend == "qidi_print_state":
-                    await self._set_standby_retracted(False)
                     await self._commit_qidi(plan)
+                    await self._set_standby_retracted(False)
                 else:
                     # Rendered before anything moves: a name it cannot send
                     # refuses the commit here, not after the purge.
