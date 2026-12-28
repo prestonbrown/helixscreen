@@ -391,9 +391,9 @@ is_main_tree_resource() {
 # cache jobs) fail for reasons that do not block landing.
 RED_MAIN_WORKFLOWS=${HELIX_CLAIM_CI_WORKFLOWS:-Build|Code Quality}
 # For each workflow with jobs its verdict does not depend on, "<workflow>=<job>":
-# the job that is the verdict. Build's run fails when its macOS job does, while
-# its Build Status job, the one the branch requires, stands on the Linux jobs
-# alone, so that job's conclusion is the one read.
+# the job that is the verdict. Build's run fails when its cache-prune job does,
+# while its Build Status job, the one the branch requires, stands on the build
+# and test jobs alone, so that job's conclusion is the one read.
 RED_MAIN_VERDICT_JOBS=${HELIX_CLAIM_CI_VERDICT_JOBS:-"Build=Build Status"}
 
 # Prints "<workflow> <sha>" for each main-CI workflow whose latest completed,

@@ -74,12 +74,11 @@ TAB=$'\t'
     [ "$status" -eq 0 ] || fail "$output"
 }
 
-# Build's run fails when its macOS job does, while its Build Status job, the one
-# the branch requires, stands on the Linux jobs alone. The run's own conclusion
-# says less than that job.
-@test "a Build run is judged by its Build Status job: a cancelled macOS job alone is not red" {
+# Build's run fails when a job outside its Build Status job's needs does. The
+# run's own conclusion says less than that job.
+@test "a Build run is judged by its Build Status job: a cancelled prune job alone is not red" {
     mock_gh_runs "Build${TAB}failure${TAB}abc123456${TAB}1111"
-    printf '{"name":"build-macos","conclusion":"cancelled"}\n{"name":"Build Status","conclusion":"success"}\n' \
+    printf '{"name":"prune-ccache","conclusion":"cancelled"}\n{"name":"Build Status","conclusion":"success"}\n' \
         > "$BATS_TEST_TMPDIR/gh.jobs"
     GH_JOBS="$BATS_TEST_TMPDIR/gh.jobs" run "$CLAIM" take worktree:main edit --pid "$OWNER"
     [ "$status" -eq 0 ]

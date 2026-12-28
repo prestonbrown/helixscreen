@@ -11,7 +11,7 @@ setup() {
 @test "the long-running workflows do not cancel their in-flight run on main" {
     local checked=0
     for wf in .github/workflows/build.yml .github/workflows/esp32-build.yml \
-              .github/workflows/quality.yml; do
+              .github/workflows/quality.yml .github/workflows/apple.yml; do
         [ -f "$wf" ] || fail "$wf: missing"
         checked=$((checked + 1))
         run python3 -c "
@@ -25,5 +25,5 @@ assert 'refs/heads/main' in cancel, (
 "
         [ "$status" -eq 0 ] || fail "$wf: $output"
     done
-    [ "$checked" -eq 3 ] || fail "examined $checked workflows, expected 3"
+    [ "$checked" -eq 4 ] || fail "examined $checked workflows, expected 4"
 }

@@ -38,7 +38,7 @@ name: Prune stale ccaches
 on:
   # build.yml calls this (workflow_call below) as soon as a push to main or
   # release/** has saved its new generation, so the superseded copies exist for
-  # minutes. The schedule is the safety net, and it runs before ccache-warm's
+  # minutes. apple.yml's families are pruned by the same calls. The schedule is the safety net, and it runs before ccache-warm's
   # 06:00 so the warmer has room.
   schedule:
     - cron: '30 5 * * *'

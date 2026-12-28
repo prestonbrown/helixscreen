@@ -10,7 +10,8 @@
 # first, from the first --require workflow's runs), and prints the full SHA of
 # the first one still on origin/B where
 #   - every push-triggered workflow run on B for that commit has completed,
-#   - each one concluded success or skipped, and
+#   - each one concluded success or skipped ("Apple Builds" is not looked at
+#     unless --require names it), and
 #   - every workflow named in --require ran and concluded success (default
 #     "Build,Code Quality", the two that run on every push); path-filtered
 #     workflows such as XML Lint count when they ran and are not required.
@@ -34,6 +35,8 @@ GH=${GH:-gh}
 BRANCH=main
 DEPTH=30
 REQUIRE="Build,Code Quality"
+# Reports on development and store builds; it blocks no release.
+ADVISORY="Apple Builds"
 WALK_PAST_CANCELLED=0
 
 while [ $# -gt 0 ]; do
@@ -96,6 +99,7 @@ verdict() {
     [ -n "$runs" ] || { OTHER_BAD=1; printf "no CI runs"; return; }
     IFS=, read -ra req <<<"$REQUIRE"
     while IFS=$'\t' read -r name status conclusion id; do
+        [ "$name" = "$ADVISORY" ] && [[ ",$REQUIRE," != *",$ADVISORY,"* ]] && continue
         seen+="$name"$'\n'
         if [ "$status" != completed ]; then
             bad+="${bad:+, }$name $status"; OTHER_BAD=1

@@ -1,0 +1,32 @@
+name: Detect docs-only push
+description: |
+  Answers whether this push changed only documentation and may skip its compile
+  jobs, by scripts/ci-docs-only.sh. Only pushes qualify: a pull request always
+  builds. Needs a checkout, and the caller's job grants actions: read.
+
+inputs:
+  workflow:
+    description: The workflow whose runs for the base commit must all have succeeded.
+    required: true
+
+outputs:
+  docs_only:
+    value: ${{ steps.detect.outputs.docs_only }}
+
+runs:
+  using: composite
+  steps:
+    - name: Classify the push
+      id: detect
+      shell: bash
+      env:
+        BEFORE: ${{ github.event.before }}
+        GH_TOKEN: ${{ github.token }}
+        CI_DOCS_ONLY_WORKFLOW: ${{ inputs.workflow }}
+      run: |
+        docs_only=false
+        if [ "${{ github.event_name }}" = push ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
+          docs_only=$(scripts/ci-docs-only.sh "$BEFORE") || docs_only=false
+        fi
+        echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+        echo "docs_only=$docs_only"

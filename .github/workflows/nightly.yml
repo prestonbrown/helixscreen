@@ -25,8 +25,8 @@ concurrency:
 # problem is that ONE generation of every family sums to 12.85 GB on
 # refs/heads/main alone. Main-scope breakdown, in MB:
 #
-#   ccache-macos-15        1888  \  build.yml, serves every push -- keep warm
-#   ccache-ubuntu-22.04    1732  /
+#   ccache-macos-15        1888  \  apple.yml and build.yml, serve every push:
+#   ccache-ubuntu-22.04    1732  /  keep warm
 #   ccache-release-x86     1652  \
 #   ccache-release-pi      1632   |  load-bearing for releases -- do not touch
 #   ccache-release-pi32    1381  /   (see ccache-warm.yml and cache-prune.yml)
@@ -789,7 +789,7 @@ jobs:
       run: pytest tests/python/ -n auto -v --tb=short
 
   # No macOS job: macOS is a development platform, never a deployment target.
-  # build.yml's build-macos compiles the app on every push; the test suite's
+  # apple.yml's build-macos compiles the app on every push; the test suite's
   # Mac build is fixed when it blocks someone's Mac test run.
 
   # ===========================================================================
