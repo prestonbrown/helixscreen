@@ -2175,7 +2175,6 @@ class HelixPlr:
         purge_at_bed = helix_plr_render.purge_clears(
             point.state.gcode_position()[2], part_top, point.tallest)
         if not purge_at_bed and not qidi:
-            # The nozzle primes at the XY homing position, lifted.
             warnings.append("no_purge_location")
         elif not profile.purge_gcode and not qidi:
             bed = self._bed_limits(job.get("mesh"))
@@ -2188,11 +2187,6 @@ class HelixPlr:
         self._check_open_object(point.state.xy_object, excluded)
         if qidi:
             self._check_qidi_landing(snapshot, job.get("mesh"))
-        if tier == 1 and not qidi and purge is None and self.park_xy is None:
-            # Nowhere known to be off the part: the nozzle would heat and ooze
-            # over the resume point the jog left it at.
-            raise self._error("plr_scan_failed", "no_purge_location: no purge line and no XY "
-                              "homing position to heat the nozzle at", 400)
         touch_xy = None
         if tier == 1 and not qidi:
             if point.touch is None:
@@ -2510,19 +2504,23 @@ class HelixPlr:
                     await self.qidi.prepare(self._heat_wait(plan, skip_chamber, nozzle_in_place=True))
                     # No lift: QIDI declares Z from its row and lands on it.
                     await self._send(plan_id, "nozzle_standby",
-                                     helix_plr_render.nozzle_standby_lines(plan, profile))
+                                     helix_plr_render.nozzle_standby_lines(
+                                         plan, profile, not self._standby_retracted()))
+                    await self._set_standby_retracted(True)
                 else:
                     await self._heat(plan, skip_chamber, nozzle_in_place=True)
                 if motion is not None:
                     declare, lift = motion
                     for step, lines in helix_plr_render.render_prepare_script(
-                            plan, profile, declare, lift):
+                            plan, profile, declare, lift, not self._standby_retracted()):
                         if step == "home_xy":
                             await self._check_set_homed(homed, profile)
                         if step == "position":
                             # It can go down here, and the jog does.
                             await self._forget_lift()
                         await self._send(plan_id, step, lines)
+                        if step == "nozzle_standby":
+                            await self._set_standby_retracted(True)
                         if step == "lift":
                             await self._note_lift((declare if declare is not None else z_now)
                                                   + lift, self._frame_shift(plan))
@@ -2602,6 +2600,16 @@ class HelixPlr:
             lifted["valid"] = False
             await self._ns_put(JOB_KEY, self.job)
 
+    def _standby_retracted(self) -> bool:
+        """Whether the filament is still pulled back by an earlier prepare,
+        which a restart does not undo."""
+        return bool((self.job or {}).get("standby_retracted"))
+
+    async def _set_standby_retracted(self, on: bool) -> None:
+        if self.job is not None and self._standby_retracted() != on:
+            self.job["standby_retracted"] = on
+            await self._ns_put(JOB_KEY, self.job)
+
     async def _check_set_homed(self, homed_before: str, profile: PlrProfile) -> None:
         """Klipper builds older than SET_KINEMATIC_POSITION's SET_HOMED mark
         X and Y homed too; an XY homing that homes only unhomed axes (a
@@ -2645,6 +2653,7 @@ class HelixPlr:
             try:
                 await self._forget_lift()
                 if plan.backend == "qidi_print_state":
+                    await self._set_standby_retracted(False)
                     await self._commit_qidi(plan)
                 else:
                     # Rendered before anything moves: a name it cannot send
@@ -2656,6 +2665,8 @@ class HelixPlr:
                     for step, lines in helix_plr_render.render_commit_script(
                             plan, profile, z_reference):
                         await self._send(plan_id, step, lines, done=step != "heat_nozzle")
+                        if step in ("purge", "move_to_resume"):
+                            await self._set_standby_retracted(False)
                         if step == "heat_nozzle":
                             await self._wait_temp(
                                 plan_id, step, "extruder",

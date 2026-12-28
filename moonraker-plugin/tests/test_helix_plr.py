@@ -2832,6 +2832,7 @@ def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume, l
     retry = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in retry)   # Z still homed
     assert retry.index("G91\nG1 Z5 F300\nG90") < retry.index("G28 X Y")   # lifts again first
+    assert not any("G1 E-" in s for s in retry)     # commit gives one retract back, not two
     # Klipper restarted after that lift: the nozzle is where it was lifted to, 10.8.
     plr.printer.homed = ""
     before = len(sent(helix))
@@ -3275,23 +3276,6 @@ def test_xy_homing_needs_set_homed_where_it_is_not_plain_g28(plr, helix, resume,
     else:
         run(plr.handle_prepare(Req(plan_id=plan_id)))
     assert (homes_with in sent(helix)) is (not refused)
-
-
-def test_tier1_with_nowhere_to_heat_is_refused(plr, helix, resume):
-    tier1(plr, helix)
-    record = plr.store.load()
-    record["objects"] = []
-    plr.store.write(fit_record(record)[0])
-
-    async def no_park(objects):
-        out = await plr.printer.query(objects)
-        if "configfile" in out:
-            out["configfile"]["settings"].pop("stepper_x")
-        return out
-
-    helix.klippy_apis.query_objects.side_effect = no_park
-    with pytest.raises(Exception, match="plr_scan_failed: no_purge_location"):
-        run(plr.handle_plan(Req()))
 
 
 # --------------------------------------------------------------------------
