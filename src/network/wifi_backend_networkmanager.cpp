@@ -24,6 +24,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
@@ -850,7 +851,23 @@ WifiBackendNetworkManager::run_nmcli(const std::vector<std::string>& args,
 
 std::optional<WifiBackendNetworkManager::SavedKey>
 WifiBackendNetworkManager::updatable_profile(const std::vector<std::string>& uuids) {
-    for (const auto& uuid : uuids) {
+    if (uuids.empty()) {
+        return std::nullopt;
+    }
+    const NmcliResult active = exec_nmcli_full("-t -f UUID,DEVICE connection show --active");
+    if (active.exit_code != 0) {
+        return std::nullopt;
+    }
+    auto active_on = parse_terse_fields(active.stdout_output);
+    // The profile this radio has up is the one in use, so it goes first.
+    std::vector<std::string> ordered = uuids;
+    std::stable_partition(ordered.begin(), ordered.end(), [&](const std::string& uuid) {
+        return active_on[uuid] == wifi_interface_;
+    });
+    for (const auto& uuid : ordered) {
+        if (!active_on[uuid].empty() && active_on[uuid] != wifi_interface_) {
+            continue; // up on another radio
+        }
         const std::string show = " connection show uuid " + uuid;
         auto fields =
             parse_terse_fields(exec_nmcli(std::string("-t -f ") + kProfileSettingFields + show));
@@ -878,9 +895,27 @@ WifiBackendNetworkManager::updatable_profile(const std::vector<std::string>& uui
 
 WifiBackendNetworkManager::ConnectAttempt
 WifiBackendNetworkManager::set_profile_key(const std::string& uuid, const std::string& psk,
-                                           bool cancellable) {
-    return run_nmcli({"connection", "modify", "uuid", uuid, "802-11-wireless-security.psk", psk},
-                     std::chrono::seconds(10), cancellable);
+                                           bool temporary) {
+    std::vector<std::string> args = {
+        "connection", "modify", "uuid", uuid, "802-11-wireless-security.psk", psk};
+    if (temporary) {
+        args.insert(args.begin() + 2, "--temporary");
+    }
+    // A write to disk finishes even when the join is canceled.
+    return run_nmcli(args, std::chrono::seconds(10), /*cancellable=*/temporary);
+}
+
+bool WifiBackendNetworkManager::past_association(const std::string& uuid) {
+    const NmcliResult device = exec_nmcli_full("-t -f GENERAL device show " + wifi_interface_);
+    const NmcliResult active = exec_nmcli_full("-t -f UUID,DEVICE connection show --active");
+    const int state =
+        std::atoi(parse_terse_fields(device.stdout_output)["GENERAL.STATE"].c_str()); // "70 (...)"
+    if (device.exit_code != 0 || active.exit_code != 0 || state == 0) {
+        return true;
+    }
+    // 70 to 100 is getting an address up to activated; above that is teardown.
+    return state >= 70 && state <= 100 &&
+           parse_terse_fields(active.stdout_output)[uuid] == wifi_interface_;
 }
 
 bool WifiBackendNetworkManager::delete_connection_profile(const char* selector,
@@ -981,24 +1016,30 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     // A saved profile gets the typed key alone and is brought up, so the rest
     // of it stays. nmcli 1.50 to 1.54 cannot do this in `device wifi connect`:
     // it replaces the whole security setting and NetworkManager refuses it.
+    // The typed key goes to memory only until it is known to work, so a power
+    // cut or an exit mid-join leaves the old one on disk.
     ConnectAttempt attempt;
     bool updated = false;
     const std::optional<SavedKey> saved = updatable_profile(old_profiles);
     if (saved && connect_active_) {
-        updated = set_profile_key(saved->uuid, password, true).exit_code == 0;
+        updated = set_profile_key(saved->uuid, password, /*temporary=*/true).exit_code == 0;
+        bool keep = false;
         if (updated && connect_active_) {
             attempt =
                 run_nmcli({"connection", "up", "uuid", saved->uuid, "ifname", wifi_interface_},
                           std::chrono::seconds(30));
-            // A killed nmcli leaves NetworkManager activating: the device decides.
-            if (attempt.timed_out && join_held(ssid, confirm_deadline) == JoinCheck::HELD) {
+            keep = attempt.exit_code == 0 && !attempt.timed_out;
+            // A slow DHCP or a cancel can end nmcli after the key was accepted.
+            if (!keep && (attempt.timed_out || !connect_active_)) {
+                keep = past_association(saved->uuid);
+            }
+            if (keep && attempt.timed_out && join_held(ssid, confirm_deadline) == JoinCheck::HELD) {
                 attempt = ConnectAttempt{0, false, ""};
             }
         }
-        // Anything short of a join puts the old key back, a cancel included.
-        if (attempt.exit_code != 0 &&
-            set_profile_key(saved->uuid, saved->psk, false).exit_code != 0) {
-            spdlog::warn("[WifiBackend] NM: Could not restore the saved key for '{}'",
+        if (set_profile_key(saved->uuid, keep ? password : saved->psk, /*temporary=*/false)
+                .exit_code != 0) {
+            spdlog::warn("[WifiBackend] NM: Could not save the key for '{}'",
                          helix::redact::ssid(ssid));
         }
     }

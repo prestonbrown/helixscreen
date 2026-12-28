@@ -339,8 +339,13 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// put back, with the key it holds.
     std::optional<SavedKey> updatable_profile(const std::vector<std::string>& uuids);
 
-    ConnectAttempt set_profile_key(const std::string& uuid, const std::string& psk,
-                                   bool cancellable);
+    /// Writes the profile's key. `temporary` changes what NetworkManager holds
+    /// in memory and leaves the file, and is cancellable; otherwise it is saved.
+    ConnectAttempt set_profile_key(const std::string& uuid, const std::string& psk, bool temporary);
+
+    /// Whether the interface got past association with profile `uuid`, which
+    /// means its key was accepted. True when that cannot be read.
+    bool past_association(const std::string& uuid);
 
     /// Whether a failed typed join may be retried on a fresh profile: nmcli
     /// tried the network and the activation failed. A network out of range,
