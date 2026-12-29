@@ -34,7 +34,7 @@ This assumes all the shaking is ripple locked to motor speed; the recordings are
 
 Labeled octagon, 25 mm faces, 100/140/170/200 mm/s at 3,000 and 8,000 mm/s^2, equal layer time. Measured from
 photos of two 45-degree faces (D, F): face flattened, brightness averaged down each band, and only patterns
-that repeat through the band's height counted. No straight face has been measured yet.
+that repeat through the band's height counted. Straight faces are below.
 
 Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2):
 
@@ -47,9 +47,9 @@ Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2)
   Values near 1 are about the noise level, and light angle affects contrast, so compare within a face only.
 - The strongest spacing at 100 and 140 is about 1.4-1.5 mm at either speed, so it is fixed to the belt path, not to
   time. GT2 teeth are 2 mm apart, and a 45-degree wall moves one belt 1.41 times the wall length: 2 / 1.41 = 1.41 mm.
-  **Belt teeth meshing on pulleys or idlers is the likely source**, not yet proven.
-- Test of that: a straight wall should show 2.0 mm spacing.
-- If it holds, driver tuning cannot remove these lines, and the Vertical Artifact Check does not look for them: it
+  **Belt teeth meshing on pulleys or idlers are the source.**
+- Test of that: a straight wall should show 2.0 mm spacing. It does (next section).
+- Driver tuning cannot remove these lines, and the Vertical Artifact Check does not look for them: it
   follows 1x, 2x and 4x of the 0.8 mm electrical cycle only.
 - Acceleration: 8,000 was weaker in all four pairs on F, in two of four on D. Not settled.
 - The lines next to the corners were not separable from edge shading in these photos. By eye they vary from
@@ -60,6 +60,27 @@ Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2)
   lines should peak where that meets the frame resonance the input shaper already measured. For this V0
   (66-80 Hz): 133-160 mm/s straight, 94-113 at 45 degrees. The 45-degree result fits. The first print, where straight
   walls seemed to improve from 140 up, may not. If the rule holds, shaper results alone could suggest a wall speed.
+
+### Straight faces measured: two stripe sources
+
+Faces C, G and A, same method, scale about 2% high (both spacings read 2% over).
+Percent of brightness at 3,000 / 8,000 mm/s^2, near 2.0 mm (belt teeth) and near 0.8 mm (motor electrical cycle):
+
+| Face | Spacing | 100 | 140 | 170 | 200 |
+|---|---|---|---|---|---|
+| C | 2.0 | 0.4 / 0.6 | 0.6 / 0.9 | 1.8 / 1.9 | 0.4 / 0.4 |
+| G | 2.0 | 1.0 / 0.3 | 3.3 / 2.0 | 3.0 / 2.8 | 1.7 / 0.9 |
+| A | 2.0 | 1.6 / 1.1 | 1.4 / 1.7 | 0.0 / 0.0 | 0.1 / 0.8 |
+| C | 0.8 | 0.4 / 0.3 | 1.0 / 1.6 | 2.5 / 1.9 | 0.3 / 0.2 |
+| G | 0.8 | 0.3 / 0.6 | 2.3 / 2.3 | 3.8 / 4.2 | 1.5 / 1.0 |
+| A | 0.8 | 2.1 / 1.6 | 0.3 / 0.0 | 2.3 / 3.0 | 1.3 / 0.8 |
+
+- 2.0 mm on straight walls was predicted before the photos (1.41 on 45-degree walls): belt teeth confirmed as a source.
+- The 0.8 mm lines are motor ripple. They peak at 170 on all three faces, where the Vertical Artifact Check warns (166-179).
+  So that check is right for straight walls, and driver tuning may help these lines, not the 2.0 mm ones.
+- Straight walls are worst at 140-170, 45-degree walls at 100. 200 is good on both. One part, one printer, photos only.
+- The rules script's 156 mm/s outer wall lands in the worst range. Prefer 200 where flow allows (0.2 x 0.4 mm: 14.3 mm^3/s;
+  0.28 x 0.45 mm needs 21.8, over the V0's limit; 0.28 x 0.4 needs 19.0).
 
 ## The idea
 
@@ -196,6 +217,16 @@ Same line size, 1 to 2 mm^3/s steps, two temperatures, patches 28 lines of 40 mm
   printer more flow is not where the time is; thicker layers are. Strength at these flows is untested.
 - Labels printed on top of a tab failed on 2 of 8 patches (18 at 260 C, 26 at 270 C). Print the digits straight on the
   plate, larger and two layers high.
+
+### Orca's own flow test beside ours (same V0, spool, 260 C, 12-29)
+
+- Orca 2.5.5's model, one wall 0.7 x 0.32 mm, 17 mm^3/s plus 0.5 per mm of height, scaled to the bed as Orca does.
+  Preston canceled it at 12.4 mm (23.2). Skips were heard by 9.8 mm (22 mm^3/s; commanded flow read from the printer).
+- First visible gap at about 9.4 mm, scaled from a photo: 21.7 mm^3/s. Our patches: 21 clean, 22 with gaps. **They agree.**
+- Each was run once. Ours needs no measuring or math, and each patch carries its flow; Orca's needs a height and a formula,
+  and fills a V0 bed. Ours stays coarser (1 mm^3/s steps).
+- Rules script since: max flow 21 with a 10% margin, outer wall 200, and the outer line stays narrow when a wide one
+  would not let the wall reach its best speed.
 
 ### Speed-first profile (sliced, not printed)
 

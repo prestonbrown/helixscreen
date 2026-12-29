@@ -19,7 +19,7 @@ OrcaSlicer profiles made for that printer.
 | Pressure advance per lane | K. Orca's own value overrides the lane's at print start | Turn it off or match it in a Helix filament profile |
 | Flow ratio, skew and shrinkage | Filament profile values | Publish them |
 | Rotation distance | Nothing directly; it must be right before a flow test | A prerequisite line |
-| Vertical Artifact Check | Wall speeds to avoid | Follows motor ripple only. The V0's stripes match belt teeth, and its measure ranked speeds wrongly there |
+| Vertical Artifact Check | Wall speeds to avoid | Follows motor ripple only, and is right about it on the V0's straight walls. It misses the belt-tooth stripes |
 | Test cube | The same part before and after | Print it with the new profile |
 | Shared test print rules (`add_test_print_commands()`) | Start, end, fan and flow for the new prints | Use them; no second copy |
 | Calibration screen and step catalog | The place for the new tiles | Two or three catalog rows |
@@ -36,7 +36,7 @@ OrcaSlicer profiles made for that printer.
 4. **Slicer profiles tile**, last on the Calibration screen: which facts are known, which test would add the most, and how to
    get the plugin (QR code). No new row on a shared settings page.
 5. **Orca plugin**: reads the facts and the open profile, applies the rules, shows old, new and why, and adds
-   "Helix Fast" and "Helix Ludicrous" as separate profiles. The user's own profile is never changed. The rules live
+   "Helix Fast" and "Helix Draft" as separate profiles. The user's own profile is never changed. The rules live
    here, because only the plugin sees the open profile.
 
 ## The path, start to finish (Preston, 2026-12-29)
@@ -72,7 +72,7 @@ the first, while test prints need a clear bed and an answer from the user.
 - Adding profiles works, and never touches the user's own.
 - They are snapshots of the open profile, so the plugin says when the original has changed since, and offers to update them.
 - **It must add a filament profile too,** with the measured flow limit. Without one Orca keeps its own lower limit and
-  Ludicrous gains almost nothing. The table shows speeds after both limits, never a speed Orca will not reach.
+  Draft gains almost nothing. The table shows speeds after both limits, never a speed Orca will not reach.
 - It cannot show a time saved, since a plugin cannot slice. The user compares after slicing.
 
 ## Rules that keep it honest
@@ -85,6 +85,8 @@ the first, while test prints need a clear bed and an answer from the user.
   profile goes to them only for a printer whose limits have been run at speed; a skip test (home, fast moves, home
   again, compare) is a candidate step.
 - A profile whose real gain is tiny says so.
+- **Fast** keeps the layer height and line widths. **Draft** trades quality for time, with thicker layers and wider lines, and its
+  description says so: visible layer lines, less fine detail (Preston, 2026-12-29).
 - The facts are untrusted input: anyone on the LAN can write Moonraker's database. The plugin checks type and range of
   every value, writes only settings from a fixed list, and never copies text from the printer into G-code fields.
 
@@ -105,8 +107,8 @@ Phases 1 to 3 are the 1.2 feature. Phase 4 joins if it is ready before the relea
 Orca (2.5.5, `Plater::calib_max_vol_speed`) prints a one-wall spiral whose speed rises with height; the user measures the
 height of the first fault and converts it. Ours holds each flow steady, so no measuring or math, and mixed order keeps
 slow heat drift from looking like a flow limit. Ours has gaps too: it steps 2 mm^3/s or more where Orca ramps in
-small steps, and one layer pressed onto the bed says nothing about layer bonding. Test B below covers the first; the 1.3 strength bars cover the second. They have not been run side by side: do that
-on the V0, same spool and temperature, before claiming ours is better.
+small steps, and one layer pressed onto the bed says nothing about layer bonding. Test B below covers the first; the 1.3 strength bars cover the second. Run side by side on the V0 (2026-12-29)
+they agreed: ours 21 clean and 22 bad, Orca's first gap at about 21.7 mm^3/s.
 
 ### Two tests: A finds the area, B the number (Preston, 2026-12-29)
 
@@ -153,4 +155,4 @@ The V0 has done both by hand: 12 to 28 found 18 clean and 22 bad, and the next r
 - Oldest supported Orca: 2.5.5 is the only version tested. Other slicers and Orca forks are out for 1.2.
 - Printers whose Moonraker needs an API key, and more than one printer in Orca.
 - How filament values (max flow, K, flow ratio, shrinkage) map to a filament profile when one profile serves two printers.
-- Correct or relabel the Vertical Artifact Check before its result feeds a profile.
+- Label the Vertical Artifact Check as motor ripple only, or add belt teeth, before its result feeds a profile.
