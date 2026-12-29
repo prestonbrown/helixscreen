@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro" ja="バイパスオンのマクロ"/>
   <translation tag="Bypass toggle failed" ja="バイパス切替に失敗しました"/>
   <translation tag="C" ja="C"/>
-  <translation tag="CALIBRATION" ja="キャリブレーション"/>
   <translation tag="CANCELED" ja="キャンセル済み"/>
   <translation tag="CAPABILITIES" ja="機能"/>
   <translation tag="CFS is busy" ja="CFS がビジー状態です"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval" ja="HEPAフィルターの間隔"/>
   <translation tag="HISTORY" ja="履歴"/>
   <translation tag="HOST" ja="HOST"/>
-  <translation tag="HOST ACCESS" ja="ホストへのアクセス"/>
   <translation tag="HOT" ja="高温"/>
   <translation tag="HTTP Code" ja="HTTP コード"/>
   <translation tag="HTTP error: {} {}" ja="HTTP エラー: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN" ja="画面"/>
   <translation tag="SELECTOR" ja="セレクター"/>
   <translation tag="SERVICE COUNTERS" ja="メンテナンスカウンター"/>
-  <translation tag="SETTINGS" ja="設定"/>
   <translation tag="SHIPPED IMAGES" ja="付属画像"/>
   <translation tag="SOFTWARE" ja="ソフトウェア"/>
   <translation tag="SSH did not start although Root access is on" ja="ルートアクセスがオンですが、SSHが起動しませんでした"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections" ja="セクションを表示"/>
   <translation tag="Show Touch Points" ja="タッチポイントを表示"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ja="マクロをタップした際に確認ダイアログを表示"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ja="コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." ja="下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ja="温度を°Cまたは°Fで表示・入力します"/>
   <translation tag="Show instead of dimming" ja="暗くする代わりに表示"/>
   <translation tag="Show light controls for a light connected to this printer" ja="このプリンターに接続したライトの操作を表示"/>

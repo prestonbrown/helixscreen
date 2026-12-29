@@ -869,7 +869,6 @@
   <translation tag="Bypass on macro" ru="Макрос включения обхода"/>
   <translation tag="Bypass toggle failed" ru="Не удалось переключить байпас"/>
   <translation tag="C" ru="К"/>
-  <translation tag="CALIBRATION" ru="КАЛИБРОВКА"/>
   <translation tag="CANCELED" ru="ОТМЕНЕНО"/>
   <translation tag="CAPABILITIES" ru="ВОЗМОЖНОСТИ"/>
   <translation tag="CFS is busy" ru="CFS занят"/>
@@ -2528,7 +2527,6 @@
   <translation tag="HEPA filter interval" ru="Интервал HEPA-фильтра"/>
   <translation tag="HISTORY" ru="ИСТОРИЯ"/>
   <translation tag="HOST" ru="HOST"/>
-  <translation tag="HOST ACCESS" ru="ДОСТУП К ХОСТУ"/>
   <translation tag="HOT" ru="ГОРЯЧО"/>
   <translation tag="HTTP Code" ru="Код HTTP"/>
   <translation tag="HTTP error: {} {}" ru="Ошибка HTTP: {} {}"/>
@@ -4999,7 +4997,6 @@
   <translation tag="SCREEN" ru="ЭКРАН"/>
   <translation tag="SELECTOR" ru="СЕЛЕКТОР"/>
   <translation tag="SERVICE COUNTERS" ru="СЧЁТЧИКИ ОБСЛУЖИВАНИЯ"/>
-  <translation tag="SETTINGS" ru="НАСТРОЙКИ"/>
   <translation tag="SHIPPED IMAGES" ru="ВСТРОЕННЫЕ ИЗОБРАЖЕНИЯ"/>
   <translation tag="SOFTWARE" ru="ПО"/>
   <translation tag="SSH did not start although Root access is on" ru="SSH не запустился, хотя root-доступ включён"/>
@@ -5320,7 +5317,7 @@
   <translation tag="Show Sections" ru="Показать разделы"/>
   <translation tag="Show Touch Points" ru="Показывать точки касания"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ru="Показывать диалог подтверждения при нажатии на макрос"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ru="Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды."/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." ru="Показывает ниже командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ru="Показывать и вводить температуру в градусах Цельсия или Фаренгейта"/>
   <translation tag="Show instead of dimming" ru="Показывать вместо затемнения"/>
   <translation tag="Show light controls for a light connected to this printer" ru="Показывать управление подсветкой, подключённой к этому принтеру"/>

@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro" tr="Baypas açma makrosu"/>
   <translation tag="Bypass toggle failed" tr="Harici besleme değiştirilemedi"/>
   <translation tag="C" tr="C"/>
-  <translation tag="CALIBRATION" tr="KALİBRASYON"/>
   <translation tag="CANCELED" tr="İPTAL EDİLDİ"/>
   <translation tag="CAPABILITIES" tr="ÖZELLİKLER"/>
   <translation tag="CFS is busy" tr="CFS meşgul"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval" tr="HEPA filtresi bakım aralığı"/>
   <translation tag="HISTORY" tr="GEÇMİŞ"/>
   <translation tag="HOST" tr="Ana Sistem"/>
-  <translation tag="HOST ACCESS" tr="SUNUCU ERİŞİMİ"/>
   <translation tag="HOT" tr="SICAK"/>
   <translation tag="HTTP Code" tr="HTTP Kodu"/>
   <translation tag="HTTP error: {} {}" tr="HTTP hatası: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN" tr="EKRAN"/>
   <translation tag="SELECTOR" tr="SEÇİCİ"/>
   <translation tag="SERVICE COUNTERS" tr="BAKIM SAYAÇLARI"/>
-  <translation tag="SETTINGS" tr="AYARLAR"/>
   <translation tag="SHIPPED IMAGES" tr="DAĞITIMLA GELEN GÖRSELLER"/>
   <translation tag="SOFTWARE" tr="YAZILIM"/>
   <translation tag="SSH did not start although Root access is on" tr="Root erişimi açık olmasına rağmen SSH başlamadı"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections" tr="Bölümleri göster"/>
   <translation tag="Show Touch Points" tr="Dokunma noktalarını göster"/>
   <translation tag="Show a confirmation dialog when tapping a macro" tr="Makroya dokunulduğunda onay penceresi göster"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." tr="Bu cihazda Konsol altında bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir."/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." tr="Bu cihazda aşağıda bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" tr="Sıcaklıkları Celsius veya Fahrenheit cinsinden göster ve gir"/>
   <translation tag="Show instead of dimming" tr="Karartmak yerine göster"/>
   <translation tag="Show light controls for a light connected to this printer" tr="Bu yazıcıya bağlı ışık için kontrolleri göster"/>

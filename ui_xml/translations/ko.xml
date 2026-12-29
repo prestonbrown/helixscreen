@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro" ko="바이패스 켜기 매크로"/>
   <translation tag="Bypass toggle failed" ko="바이패스 전환 실패"/>
   <translation tag="C" ko="C"/>
-  <translation tag="CALIBRATION" ko="보정"/>
   <translation tag="CANCELED" ko="취소됨"/>
   <translation tag="CAPABILITIES" ko="지원 기능"/>
   <translation tag="CFS is busy" ko="CFS 사용 중"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval" ko="HEPA 필터 교체 주기"/>
   <translation tag="HISTORY" ko="기록"/>
   <translation tag="HOST" ko="호스트"/>
-  <translation tag="HOST ACCESS" ko="호스트 접근"/>
   <translation tag="HOT" ko="고온"/>
   <translation tag="HTTP Code" ko="HTTP 코드"/>
   <translation tag="HTTP error: {} {}" ko="HTTP 오류: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN" ko="화면"/>
   <translation tag="SELECTOR" ko="셀렉터"/>
   <translation tag="SERVICE COUNTERS" ko="정비 카운터"/>
-  <translation tag="SETTINGS" ko="설정"/>
   <translation tag="SHIPPED IMAGES" ko="기본 제공 이미지"/>
   <translation tag="SOFTWARE" ko="소프트웨어"/>
   <translation tag="SSH did not start although Root access is on" ko="루트(Root) 접근이 켜져 있으나 SSH가 시작되지 않았습니다"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections" ko="섹션 표시"/>
   <translation tag="Show Touch Points" ko="터치 지점 표시"/>
   <translation tag="Show a confirmation dialog when tapping a macro" ko="매크로를 누를 때 확인 대화 상자 표시"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." ko="콘솔 메뉴 아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다."/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." ko="아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" ko="온도를 섭씨 또는 화씨로 표시 및 입력"/>
   <translation tag="Show instead of dimming" ko="어둡게 하는 대신 화면 보호기 표시"/>
   <translation tag="Show light controls for a light connected to this printer" ko="이 프린터에 연결된 조명의 제어 버튼 표시"/>

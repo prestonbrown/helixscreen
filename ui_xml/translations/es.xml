@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro" es="Macro de bypass activado"/>
   <translation tag="Bypass toggle failed" es="Error al alternar bypass"/>
   <translation tag="C" es="C"/>
-  <translation tag="CALIBRATION" es="CALIBRACIÓN"/>
   <translation tag="CANCELED" es="CANCELADO"/>
   <translation tag="CAPABILITIES" es="CAPACIDADES"/>
   <translation tag="CFS is busy" es="El CFS está ocupado"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval" es="Intervalo del filtro HEPA"/>
   <translation tag="HISTORY" es="HISTORIAL"/>
   <translation tag="HOST" es="HOST"/>
-  <translation tag="HOST ACCESS" es="ACCESO AL HOST"/>
   <translation tag="HOT" es="CALIENTE"/>
   <translation tag="HTTP Code" es="Código HTTP"/>
   <translation tag="HTTP error: {} {}" es="Error HTTP: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN" es="PANTALLA"/>
   <translation tag="SELECTOR" es="SELECTOR"/>
   <translation tag="SERVICE COUNTERS" es="CONTADORES DE MANTENIMIENTO"/>
-  <translation tag="SETTINGS" es="AJUSTES"/>
   <translation tag="SHIPPED IMAGES" es="IMÁGENES INCLUIDAS"/>
   <translation tag="SOFTWARE" es="SOFTWARE"/>
   <translation tag="SSH did not start although Root access is on" es="SSH no se inició aunque el acceso root está activado"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections" es="Mostrar Secciones"/>
   <translation tag="Show Touch Points" es="Mostrar puntos de toque"/>
   <translation tag="Show a confirmation dialog when tapping a macro" es="Mostrar un diálogo de confirmación al tocar una macro"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." es="Muestra una shell de esta máquina en Consola. Cualquiera frente a la pantalla podrá ejecutar comandos en ella."/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." es="Muestra abajo una shell de esta máquina. Cualquiera frente a la pantalla podrá ejecutar comandos en ella."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" es="Mostrar e introducir temperaturas en Celsius o Fahrenheit"/>
   <translation tag="Show instead of dimming" es="Mostrar en lugar de atenuar"/>
   <translation tag="Show light controls for a light connected to this printer" es="Mostrar los controles de luz de una luz conectada a esta impresora"/>

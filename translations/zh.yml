@@ -1,5 +1,6 @@
 locale: zh
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '在下方显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': '用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。'
   'Applies to every price on this page': '适用于本页的所有价格'
   Connection Type: '连接类型'
@@ -885,7 +886,6 @@ translations:
   Bypass on macro: '开启旁路宏'
   Bypass toggle failed: 旁通切换失败
   C: 腔
-  CALIBRATION: 校准
   CANCELED: 已取消
   CAPABILITIES: 功能
   CFS is busy: CFS 正忙
@@ -2611,7 +2611,6 @@ translations:
   HEPA filter interval: 'HEPA 过滤器间隔'
   HISTORY: 历史
   HOST: HOST
-  HOST ACCESS: '主机访问'
   HOT: '高温'
   HTTP Code: HTTP 代码
   'HTTP error: {} {}': 'HTTP 错误: {} {}'
@@ -5094,7 +5093,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG 要在段 [{1}] 中保存 '{2}'，但某个被包含的配置文件已经设置了它。
   SCREEN: 屏幕
   SERVICE COUNTERS: '维护计数器'
-  SETTINGS: 设置
   SHIPPED IMAGES: 内置图片
   SOFTWARE: 软件
   SSH did not start although Root access is on: 'Root 访问已开启，但 SSH 未能启动'
@@ -5415,7 +5413,6 @@ translations:
   Show Sections: 显示区段
   Show Touch Points: 显示触摸点
   Show a confirmation dialog when tapping a macro: 点击宏时显示确认对话框
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: '在“控制台”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
   Show and enter temperatures in Celsius or Fahrenheit: 以 °C 或 °F 显示和输入温度
   Show instead of dimming: 显示而非变暗
   Show light controls for a light connected to this printer: '显示连接到此打印机的灯的控制'

@@ -1,5 +1,6 @@
 locale: ja
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
   'Applies to every price on this page': 'このページのすべての価格に適用されます'
   Connection Type: '接続タイプ'
@@ -885,7 +886,6 @@ translations:
   Bypass on macro: 'バイパスオンのマクロ'
   Bypass toggle failed: バイパス切替に失敗しました
   C: C
-  CALIBRATION: キャリブレーション
   CANCELED: キャンセル済み
   CAPABILITIES: 機能
   CFS is busy: CFS がビジー状態です
@@ -2611,7 +2611,6 @@ translations:
   HEPA filter interval: 'HEPAフィルターの間隔'
   HISTORY: 履歴
   HOST: HOST
-  HOST ACCESS: 'ホストへのアクセス'
   HOT: '高温'
   HTTP Code: HTTP コード
   'HTTP error: {} {}': 'HTTP エラー: {} {}'
@@ -5094,7 +5093,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG がセクション [{1}] に '{2}' を保存しようとしましたが、インクルードされた設定ファイルですでに設定されています。
   SCREEN: 画面
   SERVICE COUNTERS: 'メンテナンスカウンター'
-  SETTINGS: 設定
   SHIPPED IMAGES: 付属画像
   SOFTWARE: ソフトウェア
   SSH did not start although Root access is on: 'ルートアクセスがオンですが、SSHが起動しませんでした'
@@ -5415,7 +5413,6 @@ translations:
   Show Sections: セクションを表示
   Show Touch Points: タッチポイントを表示
   Show a confirmation dialog when tapping a macro: マクロをタップした際に確認ダイアログを表示
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
   Show and enter temperatures in Celsius or Fahrenheit: 温度を°Cまたは°Fで表示・入力します
   Show instead of dimming: 暗くする代わりに表示
   Show light controls for a light connected to this printer: 'このプリンターに接続したライトの操作を表示'

@@ -1,5 +1,6 @@
 locale: nl
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Toon hieronder een shell op deze machine. Iedereen bij het scherm kan er dan commando''s op uitvoeren.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Voor spoelen zonder prijs in Spoolman. Stel dezelfde valuta in als in Spoolman.'
   'Applies to every price on this page': 'Geldt voor alle prijzen op deze pagina'
   Connection Type: 'Verbindingstype'
@@ -885,7 +886,6 @@ translations:
   Bypass on macro: Macro bypass aan
   Bypass toggle failed: Bypass schakelen mislukt
   C: C
-  CALIBRATION: KALIBRATIE
   CANCELED: GEANNULEERD
   CAPABILITIES: MOGELIJKHEDEN
   CFS is busy: CFS is bezig
@@ -2625,7 +2625,6 @@ translations:
   HEPA filter interval: HEPA-filterinterval
   HISTORY: GESCHIEDENIS
   HOST: HOST
-  HOST ACCESS: HOSTTOEGANG
   HOT: HEET
   HTTP Code: HTTP-code
   'HTTP error: {} {}': 'HTTP-fout: {} {}'
@@ -5188,7 +5187,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wil '{2}' opslaan in sectie [{1}], maar een ingesloten configuratiebestand stelt het al in.
   SCREEN: SCHERM
   SERVICE COUNTERS: 'ONDERHOUDSTELLERS'
-  SETTINGS: INSTELLINGEN
   SHIPPED IMAGES: MEEGELEVERDE AFBEELDINGEN
   SOFTWARE: SOFTWARE
   SSH did not start although Root access is on: SSH is niet gestart hoewel root-toegang aan staat
@@ -5512,7 +5510,6 @@ translations:
   Show Sections: Secties tonen
   Show Touch Points: Aanraakpunten tonen
   Show a confirmation dialog when tapping a macro: Bevestiging tonen bij tikken op een macro
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Toon een shell op deze machine onder Console. Iedereen bij het scherm kan er dan commando's op uitvoeren.
   Show and enter temperatures in Celsius or Fahrenheit: Temperaturen tonen en invoeren in Celsius of Fahrenheit
   Show instead of dimming: Tonen in plaats van dimmen
   Show light controls for a light connected to this printer: Lichtbediening tonen voor een lamp aan deze printer

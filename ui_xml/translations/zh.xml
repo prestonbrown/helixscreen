@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro" zh="开启旁路宏"/>
   <translation tag="Bypass toggle failed" zh="旁通切换失败"/>
   <translation tag="C" zh="腔"/>
-  <translation tag="CALIBRATION" zh="校准"/>
   <translation tag="CANCELED" zh="已取消"/>
   <translation tag="CAPABILITIES" zh="功能"/>
   <translation tag="CFS is busy" zh="CFS 正忙"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval" zh="HEPA 过滤器间隔"/>
   <translation tag="HISTORY" zh="历史"/>
   <translation tag="HOST" zh="HOST"/>
-  <translation tag="HOST ACCESS" zh="主机访问"/>
   <translation tag="HOT" zh="高温"/>
   <translation tag="HTTP Code" zh="HTTP 代码"/>
   <translation tag="HTTP error: {} {}" zh="HTTP 错误: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN" zh="屏幕"/>
   <translation tag="SELECTOR" zh="选择器"/>
   <translation tag="SERVICE COUNTERS" zh="维护计数器"/>
-  <translation tag="SETTINGS" zh="设置"/>
   <translation tag="SHIPPED IMAGES" zh="内置图片"/>
   <translation tag="SOFTWARE" zh="软件"/>
   <translation tag="SSH did not start although Root access is on" zh="Root 访问已开启，但 SSH 未能启动"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections" zh="显示区段"/>
   <translation tag="Show Touch Points" zh="显示触摸点"/>
   <translation tag="Show a confirmation dialog when tapping a macro" zh="点击宏时显示确认对话框"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." zh="在“控制台”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。"/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." zh="在下方显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。"/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" zh="以 °C 或 °F 显示和输入温度"/>
   <translation tag="Show instead of dimming" zh="显示而非变暗"/>
   <translation tag="Show light controls for a light connected to this printer" zh="显示连接到此打印机的灯的控制"/>

@@ -1,5 +1,6 @@
 locale: ko
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요.'
   'Applies to every price on this page': '이 페이지의 모든 가격에 적용됩니다'
   Connection Type: '연결 방식'
@@ -885,7 +886,6 @@ translations:
   Bypass on macro: 바이패스 켜기 매크로
   Bypass toggle failed: 바이패스 전환 실패
   C: C
-  CALIBRATION: 보정
   CANCELED: 취소됨
   CAPABILITIES: 지원 기능
   CFS is busy: CFS 사용 중
@@ -2597,7 +2597,6 @@ translations:
   HEPA filter interval: 'HEPA 필터 교체 주기'
   HISTORY: '기록'
   HOST: '호스트'
-  HOST ACCESS: '호스트 접근'
   HOT: '고온'
   HTTP Code: 'HTTP 코드'
   'HTTP error: {} {}': 'HTTP 오류: {} {}'
@@ -5066,7 +5065,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: 'SAVE_CONFIG가 [{1}] 섹션에 ''{2}'' 값을 저장하려 하지만 포함된 구성 파일에 이미 해당 값이 설정되어 있습니다.'
   SCREEN: '화면'
   SERVICE COUNTERS: '정비 카운터'
-  SETTINGS: '설정'
   SHIPPED IMAGES: '기본 제공 이미지'
   SOFTWARE: '소프트웨어'
   SSH did not start although Root access is on: '루트(Root) 접근이 켜져 있으나 SSH가 시작되지 않았습니다'
@@ -5390,7 +5388,6 @@ translations:
   Show Sections: '섹션 표시'
   Show Touch Points: '터치 지점 표시'
   Show a confirmation dialog when tapping a macro: '매크로를 누를 때 확인 대화 상자 표시'
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: '콘솔 메뉴 아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다.'
   Show and enter temperatures in Celsius or Fahrenheit: '온도를 섭씨 또는 화씨로 표시 및 입력'
   Show instead of dimming: '어둡게 하는 대신 화면 보호기 표시'
   Show light controls for a light connected to this printer: '이 프린터에 연결된 조명의 제어 버튼 표시'

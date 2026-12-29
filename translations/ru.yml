@@ -1,5 +1,6 @@
 locale: ru
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Показывает ниже командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman.'
   'Applies to every price on this page': 'Применяется ко всем ценам на этой странице'
   Connection Type: 'Тип подключения'
@@ -885,7 +886,6 @@ translations:
   Bypass on macro: 'Макрос включения обхода'
   Bypass toggle failed: Не удалось переключить байпас
   C: К
-  CALIBRATION: КАЛИБРОВКА
   CANCELED: ОТМЕНЕНО
   CAPABILITIES: ВОЗМОЖНОСТИ
   CFS is busy: CFS занят
@@ -2611,7 +2611,6 @@ translations:
   HEPA filter interval: 'Интервал HEPA-фильтра'
   HISTORY: ИСТОРИЯ
   HOST: HOST
-  HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
   HTTP Code: Код HTTP
   'HTTP error: {} {}': 'Ошибка HTTP: {} {}'
@@ -5094,7 +5093,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG пытается сохранить '{2}' в секции [{1}], но этот параметр уже задан во включённом файле конфигурации.
   SCREEN: ЭКРАН
   SERVICE COUNTERS: 'СЧЁТЧИКИ ОБСЛУЖИВАНИЯ'
-  SETTINGS: НАСТРОЙКИ
   SHIPPED IMAGES: ВСТРОЕННЫЕ ИЗОБРАЖЕНИЯ
   SOFTWARE: ПО
   SSH did not start although Root access is on: 'SSH не запустился, хотя root-доступ включён'
@@ -5415,7 +5413,6 @@ translations:
   Show Sections: Показать разделы
   Show Touch Points: Показывать точки касания
   Show a confirmation dialog when tapping a macro: Показывать диалог подтверждения при нажатии на макрос
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   Show and enter temperatures in Celsius or Fahrenheit: Показывать и вводить температуру в градусах Цельсия или Фаренгейта
   Show instead of dimming: Показывать вместо затемнения
   Show light controls for a light connected to this printer: 'Показывать управление подсветкой, подключённой к этому принтеру'

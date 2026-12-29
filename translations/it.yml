@@ -1,5 +1,6 @@
 locale: it
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Mostra qui sotto una shell di questa macchina. Chiunque davanti allo schermo potrà eseguirvi comandi.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Per le bobine senza prezzo in Spoolman. Imposta la stessa valuta di Spoolman.'
   'Applies to every price on this page': 'Vale per tutti i prezzi di questa pagina'
   Connection Type: 'Tipo di connessione'
@@ -885,7 +886,6 @@ translations:
   Bypass on macro: 'Macro di attivazione bypass'
   Bypass toggle failed: Cambio bypass fallito
   C: C
-  CALIBRATION: CALIBRAZIONE
   CANCELED: ANNULLATO
   CAPABILITIES: FUNZIONALITÀ
   CFS is busy: Il CFS è occupato
@@ -2611,7 +2611,6 @@ translations:
   HEPA filter interval: 'Intervallo filtro HEPA'
   HISTORY: CRONOLOGIA
   HOST: HOST
-  HOST ACCESS: 'ACCESSO ALL''HOST'
   HOT: 'CALDO'
   HTTP Code: Codice HTTP
   'HTTP error: {} {}': 'Errore HTTP: {} {}'
@@ -5094,7 +5093,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG vuole salvare '{2}' nella sezione [{1}], ma un file di configurazione incluso lo imposta già.
   SCREEN: SCHERMO
   SERVICE COUNTERS: 'CONTATORI DI MANUTENZIONE'
-  SETTINGS: IMPOSTAZIONI
   SHIPPED IMAGES: IMMAGINI INCLUSE
   SOFTWARE: SOFTWARE
   SSH did not start although Root access is on: 'SSH non si è avviato anche se l''accesso root è attivo'
@@ -5415,7 +5413,6 @@ translations:
   Show Sections: Mostra sezioni
   Show Touch Points: Mostra punti di tocco
   Show a confirmation dialog when tapping a macro: Mostra una finestra di conferma quando si tocca una macro
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Mostra una shell di questa macchina in Console. Chiunque davanti allo schermo potrà eseguirvi comandi.'
   Show and enter temperatures in Celsius or Fahrenheit: Mostra e inserisci le temperature in Celsius o Fahrenheit
   Show instead of dimming: Mostra invece di attenuare
   Show light controls for a light connected to this printer: 'Mostra i controlli di una luce collegata a questa stampante'

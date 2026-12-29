@@ -2,6 +2,7 @@
 # Write the apostrophe as ’ (U+2019): the fonts have no U+02BC.
 locale: uk
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': ''
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': ''
   'Applies to every price on this page': ''
   Connection Type: ''
@@ -891,7 +892,6 @@ translations:
   Bypass on macro: ''
   Bypass toggle failed: ''
   C: ''
-  CALIBRATION: ''
   CANCELED: ''
   CAPABILITIES: ''
   CFS is busy: ''
@@ -2603,7 +2603,6 @@ translations:
   HEPA filter interval: ''
   HISTORY: ''
   HOST: ''
-  HOST ACCESS: ''
   HOT: ''
   HTTP Code: ''
   'HTTP error: {} {}': ''
@@ -5068,7 +5067,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: ''
   SCREEN: ''
   SERVICE COUNTERS: ''
-  SETTINGS: ''
   SHIPPED IMAGES: ''
   SOFTWARE: ''
   SSH did not start although Root access is on: ''
@@ -5392,7 +5390,6 @@ translations:
   Show Sections: ''
   Show Touch Points: ''
   Show a confirmation dialog when tapping a macro: ''
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: ''
   Show and enter temperatures in Celsius or Fahrenheit: ''
   Show instead of dimming: ''
   Show light controls for a light connected to this printer: ''

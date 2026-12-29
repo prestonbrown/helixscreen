@@ -1,5 +1,6 @@
 locale: tr
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Bu cihazda aşağıda bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman''da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin.'
   'Applies to every price on this page': 'Bu sayfadaki tüm fiyatlar için geçerlidir'
   Connection Type: 'Bağlantı türü'
@@ -882,7 +883,6 @@ translations:
   "Bypass on macro": "Baypas açma makrosu"
   "Bypass toggle failed": "Harici besleme değiştirilemedi"
   "C": "C"
-  "CALIBRATION": "KALİBRASYON"
   "CANCELED": "İPTAL EDİLDİ"
   "CAPABILITIES": "ÖZELLİKLER"
   "CFS is busy": "CFS meşgul"
@@ -2580,7 +2580,6 @@ translations:
   "HEPA filter interval": "HEPA filtresi bakım aralığı"
   "HISTORY": "GEÇMİŞ"
   "HOST": "Ana Sistem"
-  "HOST ACCESS": "SUNUCU ERİŞİMİ"
   "HOT": "SICAK"
   "HTTP Code": "HTTP Kodu"
   "HTTP error: {} {}": "HTTP hatası: {} {}"
@@ -5027,7 +5026,6 @@ translations:
   "SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.": "SAVE_CONFIG, [{1}] bölümündeki '{2}' ayarını kaydetmek istiyor; ancak bu ayar dahil edilen bir yapılandırma dosyasında zaten tanımlı."
   "SCREEN": "EKRAN"
   SERVICE COUNTERS: 'BAKIM SAYAÇLARI'
-  "SETTINGS": "AYARLAR"
   "SHIPPED IMAGES": "DAĞITIMLA GELEN GÖRSELLER"
   "SOFTWARE": "YAZILIM"
   "SSH did not start although Root access is on": "Root erişimi açık olmasına rağmen SSH başlamadı"
@@ -5348,7 +5346,6 @@ translations:
   "Show Sections": "Bölümleri göster"
   "Show Touch Points": "Dokunma noktalarını göster"
   "Show a confirmation dialog when tapping a macro": "Makroya dokunulduğunda onay penceresi göster"
-  "Show a shell on this machine under Console. Anyone at the screen can then run commands on it.": "Bu cihazda Konsol altında bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir."
   "Show and enter temperatures in Celsius or Fahrenheit": "Sıcaklıkları Celsius veya Fahrenheit cinsinden göster ve gir"
   "Show instead of dimming": "Karartmak yerine göster"
   "Show light controls for a light connected to this printer": "Bu yazıcıya bağlı ışık için kontrolleri göster"

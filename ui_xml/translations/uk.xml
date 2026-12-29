@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro"/>
   <translation tag="Bypass toggle failed"/>
   <translation tag="C"/>
-  <translation tag="CALIBRATION"/>
   <translation tag="CANCELED"/>
   <translation tag="CAPABILITIES"/>
   <translation tag="CFS is busy"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval"/>
   <translation tag="HISTORY"/>
   <translation tag="HOST"/>
-  <translation tag="HOST ACCESS"/>
   <translation tag="HOT"/>
   <translation tag="HTTP Code"/>
   <translation tag="HTTP error: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN"/>
   <translation tag="SELECTOR"/>
   <translation tag="SERVICE COUNTERS"/>
-  <translation tag="SETTINGS"/>
   <translation tag="SHIPPED IMAGES"/>
   <translation tag="SOFTWARE"/>
   <translation tag="SSH did not start although Root access is on"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections"/>
   <translation tag="Show Touch Points"/>
   <translation tag="Show a confirmation dialog when tapping a macro"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it."/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit"/>
   <translation tag="Show instead of dimming"/>
   <translation tag="Show light controls for a light connected to this printer"/>

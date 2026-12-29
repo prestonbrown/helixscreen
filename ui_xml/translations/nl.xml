@@ -818,7 +818,6 @@
   <translation tag="Bypass on macro" nl="Macro bypass aan"/>
   <translation tag="Bypass toggle failed" nl="Bypass schakelen mislukt"/>
   <translation tag="C" nl="C"/>
-  <translation tag="CALIBRATION" nl="KALIBRATIE"/>
   <translation tag="CANCELED" nl="GEANNULEERD"/>
   <translation tag="CAPABILITIES" nl="MOGELIJKHEDEN"/>
   <translation tag="CFS is busy" nl="CFS is bezig"/>
@@ -2468,7 +2467,6 @@
   <translation tag="HEPA filter interval" nl="HEPA-filterinterval"/>
   <translation tag="HISTORY" nl="GESCHIEDENIS"/>
   <translation tag="HOST" nl="HOST"/>
-  <translation tag="HOST ACCESS" nl="HOSTTOEGANG"/>
   <translation tag="HOT" nl="HEET"/>
   <translation tag="HTTP Code" nl="HTTP-code"/>
   <translation tag="HTTP error: {} {}" nl="HTTP-fout: {} {}"/>
@@ -4927,7 +4925,6 @@
   <translation tag="SCREEN" nl="SCHERM"/>
   <translation tag="SELECTOR" nl="SELECTOR"/>
   <translation tag="SERVICE COUNTERS" nl="ONDERHOUDSTELLERS"/>
-  <translation tag="SETTINGS" nl="INSTELLINGEN"/>
   <translation tag="SHIPPED IMAGES" nl="MEEGELEVERDE AFBEELDINGEN"/>
   <translation tag="SOFTWARE" nl="SOFTWARE"/>
   <translation tag="SSH did not start although Root access is on" nl="SSH is niet gestart hoewel root-toegang aan staat"/>
@@ -5248,7 +5245,7 @@
   <translation tag="Show Sections" nl="Secties tonen"/>
   <translation tag="Show Touch Points" nl="Aanraakpunten tonen"/>
   <translation tag="Show a confirmation dialog when tapping a macro" nl="Bevestiging tonen bij tikken op een macro"/>
-  <translation tag="Show a shell on this machine under Console. Anyone at the screen can then run commands on it." nl="Toon een shell op deze machine onder Console. Iedereen bij het scherm kan er dan commando&apos;s op uitvoeren."/>
+  <translation tag="Show a shell on this machine below. Anyone at the screen can then run commands on it." nl="Toon hieronder een shell op deze machine. Iedereen bij het scherm kan er dan commando&apos;s op uitvoeren."/>
   <translation tag="Show and enter temperatures in Celsius or Fahrenheit" nl="Temperaturen tonen en invoeren in Celsius of Fahrenheit"/>
   <translation tag="Show instead of dimming" nl="Tonen in plaats van dimmen"/>
   <translation tag="Show light controls for a light connected to this printer" nl="Lichtbediening tonen voor een lamp aan deze printer"/>

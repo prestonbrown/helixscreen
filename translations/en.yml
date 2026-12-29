@@ -1,5 +1,6 @@
 locale: en
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Show a shell on this machine below. Anyone at the screen can then run commands on it.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.'
   'Applies to every price on this page': 'Applies to every price on this page'
   Connection Type: 'Connection Type'
@@ -890,7 +891,6 @@ translations:
   Bypass on macro: Bypass on macro
   Bypass toggle failed: Bypass toggle failed
   C: C
-  CALIBRATION: CALIBRATION
   CANCELED: CANCELED
   CAPABILITIES: CAPABILITIES
   CFS is busy: CFS is busy
@@ -2602,7 +2602,6 @@ translations:
   HEPA filter interval: HEPA filter interval
   HISTORY: HISTORY
   HOST: HOST
-  HOST ACCESS: HOST ACCESS
   HOT: HOT
   HTTP Code: HTTP Code
   'HTTP error: {} {}': 'HTTP error: {} {}'
@@ -5069,7 +5068,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.
   SCREEN: SCREEN
   SERVICE COUNTERS: SERVICE COUNTERS
-  SETTINGS: SETTINGS
   SHIPPED IMAGES: SHIPPED IMAGES
   SOFTWARE: SOFTWARE
   SSH did not start although Root access is on: SSH did not start although Root access is on
@@ -5393,7 +5391,6 @@ translations:
   Show Sections: Show Sections
   Show Touch Points: Show Touch Points
   Show a confirmation dialog when tapping a macro: Show a confirmation dialog when tapping a macro
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Show a shell on this machine under Console. Anyone at the screen can then run commands on it.
   Show and enter temperatures in Celsius or Fahrenheit: Show and enter temperatures in Celsius or Fahrenheit
   Show instead of dimming: Show instead of dimming
   Show light controls for a light connected to this printer: 'Show light controls for a light connected to this printer'

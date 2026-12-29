@@ -1,5 +1,6 @@
 locale: pl
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Pokaż poniżej powłokę tej maszyny. Każdy przy ekranie może wtedy wykonywać na niej polecenia.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Dla szpul bez ceny w Spoolman. Ustaw tę samą walutę co w Spoolman.'
   'Applies to every price on this page': 'Dotyczy wszystkich cen na tej stronie'
   Connection Type: 'Typ połączenia'
@@ -889,7 +890,6 @@ translations:
   Bypass on macro: Makro włączenia obejścia
   Bypass toggle failed: Przełączenie obejścia nieudane
   C: C
-  CALIBRATION: KALIBRACJA
   CANCELED: ANULOWANO
   CAPABILITIES: MOŻLIWOŚCI
   CFS is busy: CFS jest zajęty
@@ -2630,7 +2630,6 @@ translations:
   HEPA filter interval: Interwał filtra HEPA
   HISTORY: HISTORIA
   HOST: HOST
-  HOST ACCESS: DOSTĘP DO HOSTA
   HOT: GORĄCY
   HTTP Code: Kod HTTP
   'HTTP error: {} {}': 'Błąd HTTP: {} {}'
@@ -5182,7 +5181,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG chce zapisać „{2}” w sekcji [{1}], ale dołączany plik konfiguracji już to ustawia.
   SCREEN: EKRAN
   SERVICE COUNTERS: 'LICZNIKI SERWISOWE'
-  SETTINGS: USTAWIENIA
   SHIPPED IMAGES: OBRAZY FABRYCZNE
   SOFTWARE: OPROGRAMOWANIE
   SSH did not start although Root access is on: SSH nie uruchomiło się, mimo że dostęp root jest włączony
@@ -5506,7 +5504,6 @@ translations:
   Show Sections: Pokaż sekcje
   Show Touch Points: Pokaż punkty dotyku
   Show a confirmation dialog when tapping a macro: Pokazuj okno potwierdzenia po dotknięciu makra
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Pokaż powłokę tej maszyny w Konsoli. Każdy przy ekranie może wtedy wykonywać na niej polecenia.
   Show and enter temperatures in Celsius or Fahrenheit: Pokazuj i wpisuj temperatury w stopniach Celsjusza lub Fahrenheita
   Show instead of dimming: Pokaż zamiast przyciemniać
   Show light controls for a light connected to this printer: Pokaż sterowanie oświetleniem podłączonym do tej drukarki

@@ -1,5 +1,6 @@
 locale: fr
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Affiche ci-dessous un shell de cette machine. Toute personne devant l''écran pourra alors y exécuter des commandes.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Pour les bobines sans prix dans Spoolman. Choisissez la même devise que Spoolman.'
   'Applies to every price on this page': 'S''applique à tous les prix de cette page'
   Connection Type: 'Type de connexion'
@@ -924,7 +925,6 @@ translations:
   Bypass on macro: 'Macro d''activation du bypass'
   Bypass toggle failed: Échec de la bascule du bypass
   C: C
-  CALIBRATION: CALIBRATION
   CANCELED: ANNULÉ
   CAPABILITIES: CAPACITÉS
   CFS is busy: Le CFS est occupé
@@ -2636,7 +2636,6 @@ translations:
   HEPA filter: 'Filtre HEPA'
   HEPA filter interval: 'Intervalle du filtre HEPA'
   HISTORY: HISTORIQUE
-  HOST ACCESS: 'ACCÈS À L''HÔTE'
   HOT: 'CHAUD'
   HTTP Code: Code HTTP
   'HTTP error: {} {}': 'Erreur HTTP : {} {}'
@@ -5100,7 +5099,6 @@ translations:
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG veut enregistrer '{2}' dans la section [{1}], mais un fichier de configuration inclus le définit déjà.
   SCREEN: ÉCRAN
   SERVICE COUNTERS: 'COMPTEURS D''ENTRETIEN'
-  SETTINGS: PARAMÈTRES
   SHIPPED IMAGES: IMAGES FOURNIES
   SOFTWARE: LOGICIEL
   SSH did not start although Root access is on: 'SSH n''a pas démarré alors que l''accès root est activé'
@@ -5421,7 +5419,6 @@ translations:
   Show Sections: Afficher les sections
   Show Touch Points: Afficher les points de contact
   Show a confirmation dialog when tapping a macro: Afficher une boîte de dialogue de confirmation lors de l'appui sur une macro
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Affiche un shell de cette machine dans Console. Toute personne devant l''écran pourra alors y exécuter des commandes.'
   Show and enter temperatures in Celsius or Fahrenheit: Afficher et saisir les températures en Celsius ou en Fahrenheit
   Show instead of dimming: Afficher au lieu d'atténuer
   Show light controls for a light connected to this printer: 'Afficher les commandes d''éclairage d''une lumière connectée à cette imprimante'
