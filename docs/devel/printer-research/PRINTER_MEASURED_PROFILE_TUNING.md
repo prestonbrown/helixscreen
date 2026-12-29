@@ -30,6 +30,30 @@ This assumes all the shaking is ripple locked to motor speed; the recordings are
   end is where the nozzle enters each face. Measure their spacing: about 2.1-2.6 mm means ringing.
 - Next print: smaller, faces marked, 100 to 200 mm/s, with the acceleration varied separately.
 
+## Second wall print: faster is smoother, and the stripes match the belt teeth
+
+Labeled octagon, 25 mm faces, 100/140/170/200 mm/s at 3,000 and 8,000 mm/s^2, equal layer time. Measured from
+photos of two 45-degree faces (D, F): face flattened, brightness averaged down each band, and only patterns
+that repeat through the band's height counted. No straight face has been measured yet.
+
+Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2):
+
+| Face | 100 | 140 | 170 | 200 |
+|---|---|---|---|---|
+| D | 7.9 / 6.4 | 1.3 / 1.6 | 0.7 / 0.0 | 0.0 / 1.1 |
+| F | 3.7 / 2.2 | 2.6 / 1.5 | 1.2 / 0.6 | 0.8 / 0.0 |
+
+- Predicted before printing: 200 finest, 100 worst. That held on both faces. 170 and 200 are too close to rank.
+  Values near 1 are about the noise level, and light angle affects contrast, so compare within a face only.
+- The strongest spacing at 100 and 140 is about 1.4-1.5 mm at either speed, so it is fixed to the belt path, not to
+  time. GT2 teeth are 2 mm apart, and a 45-degree wall moves one belt 1.41 times the wall length: 2 / 1.41 = 1.41 mm.
+  **Belt teeth meshing on pulleys or idlers is the likely source**, not yet proven.
+- Test of that: a straight wall should show 2.0 mm spacing.
+- If it holds, driver tuning cannot remove these lines, and the Vertical Artifact Check does not look for them: it
+  follows 1x, 2x and 4x of the 0.8 mm electrical cycle only.
+- Acceleration: 8,000 was weaker in all four pairs on F, in two of four on D. Not settled.
+- The lines next to the corners were not separable from edge shading in these photos.
+
 ## The idea
 
 A printer knows things its slicer profile does not: which speeds shake, how much acceleration its
