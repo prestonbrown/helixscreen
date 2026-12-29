@@ -1,20 +1,18 @@
-# The Apple builds: macOS, a development platform, and the iOS simulator. They
-# sit apart from Build because their runners are often unavailable, and a job
-# that never gets one is cancelled, which fails its whole run. Nothing requires
-# this workflow: CI Watch, Build Status, helix-claim's red-main check and
-# latest-green-sha.sh all leave it out. A compile failure on either platform is
-# a red run here.
+# The Apple builds: macOS, a development platform, and the iOS simulator. Once a
+# day on main, not on every push: GitHub often has no Mac free, and a job that
+# never gets one is cancelled, which fails its whole run and mails a failure.
+# Nothing requires this workflow: CI Watch, Build Status, helix-claim's red-main
+# check and latest-green-sha.sh all leave it out, and release.yml builds the
+# shipped iOS app itself. A compile failure on either platform is a red run here.
 name: Apple Builds
 
 on:
-  push:
-    branches:
-      - main
-      - "claude/**"
-      - "!claude/report-*"
-      - "release/**"
+  schedule:
+    # 04:47 in New York (05:47 in summer), when Macs are easier to get.
+    - cron: '47 9 * * *'
   pull_request:
     branches: [ main, "release/**" ]
+  workflow_dispatch:
 
 # Grouped and cancelled as build.yml is.
 concurrency:
@@ -39,32 +37,9 @@ env:
   DBGLEVEL: "0"
 
 jobs:
-  # As build.yml's job of the same name, judged against this workflow's own runs.
-  changes:
-    name: Detect docs-only push
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      docs_only: ${{ steps.detect.outputs.docs_only }}
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: false
-    - name: Classify the push
-      id: detect
-      uses: ./.github/actions/detect-docs-only
-      with:
-        workflow: Apple Builds
-
   build-macos:
     name: Build (macOS 15)
     runs-on: macos-15
-    needs: [changes]
-    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     timeout-minutes: 65
 
     steps:
@@ -170,8 +145,6 @@ jobs:
   build-ios:
     name: Build (iOS simulator)
     runs-on: xcode-27
-    needs: [changes]
-    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
     # About 25 minutes cold; the ceiling is for a hung submodule fetch.
     timeout-minutes: 60
 

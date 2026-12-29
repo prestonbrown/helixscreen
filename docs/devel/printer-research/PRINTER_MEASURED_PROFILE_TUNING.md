@@ -4,6 +4,32 @@ Research record, 2026-12-28, measured on a Voron V0 with OrcaSlicer 2.5.5. A plu
 no feature is approved or scheduled. **Next gate:** the printed wall test below. If walls that differ in measured vibration look the
 same, the wall speed part is dropped. The flow part does not depend on it.
 
+## Result of the first wall print: the vibration measure was wrong
+
+By eye, one ASA print, face orientation not marked: every band looked good. Vertical artifacts got finer
+from band 5 (140 mm/s) up and were finest in bands 7-8 (170), on faces in both directions. The 170 bands
+showed one or two stronger lines next to the left end of each face.
+
+**The main prediction failed.** 170 has the highest measured acceleration on straight walls and looked best.
+Likely reason (fitted after seeing the result, so not yet proven): a wall shows how far the nozzle moved, not
+how hard it shook. Ripple frequency rises with speed, so the same acceleration moves the nozzle by
+1/speed^2 as much. Relative movement, X/Y wall at 100 mm/s = 100:
+
+| Wall | 60 | 80 | 100 | 120 | 140 | 170 | 200 |
+|---|---|---|---|---|---|---|---|
+| X/Y | 281 | 207 | 100 | 73 | 58 | 64 | 34 |
+| 45 degrees | 265 | 107 | 78 | 96 | 49 | 41 | 31 |
+
+This assumes all the shaking is ripple locked to motor speed; the recordings are broadband.
+
+- **Do not use the acceleration-based speed suggestions in section 1** (104 mm/s as "quality", 160-185 as speeds
+  to avoid). By movement, 140 and up is better, and slow walls are the worst.
+- The Vertical Artifact Check thresholds are also in acceleration. It flags about 166-179 mm/s on a Voron, close to
+  the speed that looked finest here. Worth checking against a print before trusting its warning.
+- The lines after the corners fit ringing or the 4.8 mm the head needs to reach 170 at 3,000 mm/s^2. The left
+  end is where the nozzle enters each face. Measure their spacing: about 2.1-2.6 mm means ringing.
+- Next print: smaller, faces marked, 100 to 200 mm/s, with the acceleration varied separately.
+
 ## The idea
 
 A printer knows things its slicer profile does not: which speeds shake, how much acceleration its
@@ -103,7 +129,25 @@ Slicer runs (Orca 2.5.5, V0 Fast profile, 20 mm tall solid blocks, 10% infill, 3
 - Two small real parts (4 g and 9 g) got 2-9% slower with Quality and did not win it back with faster infill.
 - The bigger the part, the bigger the win. Owners of 300 mm and larger printers gain most.
 - Infill at 225 mm/s already sits at the 18 mm^3/s limit, so faster infill does little without more flow.
-- **Not measured:** whether the V0 can do 25 mm^3/s.
+- **The V0 cannot do 25 mm^3/s with this ASA at 260 C** (next section), so its real gains are the flow 18 columns.
+
+### Flow ceiling, first run (V0, black ASA, 260 C, 0.4 mm nozzle)
+
+Eight single-layer patches, each 205 mm of filament (0.51 g), 0.9 x 0.4 mm lines, printed in mixed order. Judged from
+a photo; not weighed.
+
+| Flow, mm^3/s | 12 | 14 | 16 | 18 | 22 | 24 | 26 | 28 |
+|---|---|---|---|---|---|---|---|---|
+| Result | clean | clean | clean | clean | 3 gaps | about 10 gaps, wavy lines | many gaps | gaps throughout |
+
+- Highest clean value 18, first failure 22; 20 was not tested. Skips were audible around the 26 patch.
+- The nozzle stayed within 1.5 C of its target and the heater peaked at 88%, so heater power was not the limit.
+- The first lines of each failing patch are good: plastic melted during the 10 s pause hides the limit briefly. A test
+  patch must be long enough to use it up.
+- A photo misses slight under-extrusion, and a clean patch says nothing about layer strength.
+- Orca's `filament_max_volumetric_speed` includes the filament flow ratio (checked in sliced G-code), so a result from
+  this test can be entered as it is.
+- Flat patches need no scale to find a gross failure, and cannot be hit by the toolhead as tall blobs can.
 
 ### Speed-first profile (sliced, not printed)
 

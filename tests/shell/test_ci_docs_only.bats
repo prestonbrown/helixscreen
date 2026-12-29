@@ -9,7 +9,6 @@ load helpers
 REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SELECT="$REPO_ROOT/scripts/gate_select.py"
 BUILD="$REPO_ROOT/.github/workflows/build.yml"
-APPLE="$REPO_ROOT/.github/workflows/apple.yml"
 
 docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
 
@@ -36,8 +35,8 @@ docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
 # The jobs a docs-only push skips: each needs `changes` and tests its output
 # alongside success(), since a custom `if:` drops the implicit success check.
 @test "every compile and link job is gated on the docs-only verdict, and Build Status accepts the skip" {
-    for job in compile-ubuntu build-macos build-ios build-android link-aux-binaries; do
-        body=$(awk -v j="  $job:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD" "$APPLE")
+    for job in compile-ubuntu build-android link-aux-binaries; do
+        body=$(awk -v j="  $job:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
         contains "changes" "$(grep -m1 '^    needs:' <<<"$body")"
         contains "success() && needs.changes.outputs.docs_only != 'true'" "$(grep -m1 '^    if:' <<<"$body")"
     done

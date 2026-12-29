@@ -5,7 +5,7 @@
 #
 #   scripts/ci-docs-only.sh <before-sha> [<head-sha>]
 #
-# The `changes` job of build.yml and apple.yml runs it (through the
+# The `changes` job of build.yml runs it (through the
 # detect-docs-only action). A push skips the compile jobs only when
 #   - every path from <before> to <head> is documentation (gate_select.py docs-only), and
 #   - the push runs for <before> of the calling workflow (CI_DOCS_ONLY_WORKFLOW,
