@@ -166,6 +166,7 @@ images:
     recipe: host-access
   - path: docs/images/user/advanced-host-terminal.png
     kind: app
+    env: {SHELL: /bin/sh, PS1: "$ ", ENV: ""}
     recipe: host-terminal
   - path: docs/images/user/advanced-history.png
     kind: app
@@ -965,7 +966,7 @@ images:
       - click row_spoolman_settings
       - click row_label_printer
       - wait_idle
-      - scroll overlay_content 0 -300
+      - scroll btn_test_print
     markers:
       - {n: 1, widget: row_label_size, at: top_right}
       - {n: 2, widget: row_preset, at: top_right}

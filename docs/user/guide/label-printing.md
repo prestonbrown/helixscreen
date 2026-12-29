@@ -136,9 +136,9 @@ If you have no thermal label printer, HelixScreen can print spool labels onto Av
 
 4. Pick a **Preset**. **Labels Per Sheet** sets how many copies of a label go on a sheet by default.
 
-![The lower half of Label Printer settings with an office printer chosen](../../images/user/label-printer-settings-2.png)
+![The label size, preset and test print controls in Label Printer settings](../../images/user/label-printer-settings-2.png)
 
-1. Label Size, here the Avery sheet you loaded.
+1. Label Size. With an office printer chosen, it lists the Avery sheets.
 2. Preset.
 3. Test Print.
 
