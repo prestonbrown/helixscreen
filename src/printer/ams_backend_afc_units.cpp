@@ -1049,6 +1049,17 @@ bool AmsBackendAfc::extend_lane_order(UnitLanes& order, const UnitLanes& present
     return true;
 }
 
+void AmsBackendAfc::on_klipper_restarted() {
+    AmsEngineBackend::on_klipper_restarted();
+    std::lock_guard<std::mutex> lock(mutex_);
+    lane_order_.reset();
+    // The lists from before the restart would count as complete on the first frame after it.
+    for (AfcUnitInfo& unit : unit_infos_) {
+        unit.lanes.clear();
+    }
+    // numbered_lanes_ stays: records saved by slot number are still placed by the first numbering.
+}
+
 void AmsBackendAfc::clear_departed_unit_locked(const std::string& unit_name,
                                                const std::vector<std::string>& lanes) {
     spdlog::info("[AMS AFC] Unit '{}' left; its {} lanes keep their slots", unit_name,

@@ -568,6 +568,14 @@ AmsError AmsBackendAfc::apply_endless_spool_backup(int slot_index, int backup_sl
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        // The unit of either lane may have been unplugged since the editor opened.
+        for (const int slot : {slot_index, backup_slot}) {
+            if (slot >= 0) {
+                if (AmsError error = validate_slot_index_locked(slot); !error.success()) {
+                    return error;
+                }
+            }
+        }
         // A registry behind the slot count gives an empty name, which the check below refuses.
         lane_name = slots_.name_of(slot_index);
         if (backup_slot >= 0) {

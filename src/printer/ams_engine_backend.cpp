@@ -343,8 +343,7 @@ AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<v
 void AmsEngineBackend::wait_out_script(
     helix::SharedCallback<void()> on_ended,
     helix::SharedCallback<void(const MoonrakerError&)> on_error) {
-    spdlog::warn("{} A script outlasted its answer; waiting for Klipper to finish it",
-                 backend_log_tag());
+    spdlog::debug("{} Waiting for Klipper to finish what it was sent", backend_log_tag());
     execute_gcode(
         "M400", on_ended,
         [this, on_ended, on_error](const MoonrakerError& err) {

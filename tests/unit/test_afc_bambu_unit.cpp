@@ -353,17 +353,16 @@ TEST_CASE_METHOD(LVGLTestFixture,
         REQUIRE(chooser->load_into_head(0, 1).success());
         REQUIRE(afc.gcodes == std::vector<std::string>{assign});
         client.status = {{"AFC_BridgeBox_switch Switch_1",
-                          {{"lanes", {{"lane1", moved ? "extruder1" : "extruder"}}}}}};
-        if (resumed) {
-            print_is("printing");
-        }
-        afc.klipper_ok();
+                          {{"lanes", {{"lane1", moved ? "extruder1" : "extruder"}}}}},
+                         {"pause_resume", {{"is_paused", !resumed}}}};
+        afc.klipper_ok(); // to the assign
+        afc.klipper_ok(); // to the M400, which a Resume from any screen comes before
         helix::ui::UpdateQueue::instance().drain();
         if (moved && !resumed) {
-            CHECK(afc.gcodes == std::vector<std::string>{assign, "CHANGE_TOOL LANE=lane1"});
+            CHECK(afc.gcodes == std::vector<std::string>{assign, "M400", "CHANGE_TOOL LANE=lane1"});
             CHECK(afc.get_system_info().action == AmsAction::LOADING);
         } else {
-            CHECK(afc.gcodes == std::vector<std::string>{assign});
+            CHECK(afc.gcodes == std::vector<std::string>{assign, "M400"});
             CHECK(afc.get_system_info().action == AmsAction::ERROR);
         }
     }
@@ -448,6 +447,15 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(slot_of("lane1") == 4);
     CHECK(afc.load_filament(0).success());
     CHECK(afc.gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane5"});
+
+    // A Klipper restart reads the config again: AMS_2 has a lane less, and it is gone.
+    afc.on_klipper_restarted();
+    afc.feed({{"AFC", {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}}}},
+              {"AFC_BambuAMS AMS_1", {{"lanes", first}}},
+              {"AFC_BambuAMS AMS_2", {{"lanes", {"lane5", "lane6", "lane7"}}}}});
+    CHECK(afc.get_system_info().total_slots == 7);
+    CHECK(slot_of("lane8") == -1);
+    CHECK(slot_of("lane1") == 0);
 
     // Both unplugged, said by AFC's own object alone: nothing is left on screen.
     afc.feed({{"AFC", {{"units", none}, {"lanes", none}}}});

@@ -290,17 +290,16 @@ AmsError AmsBackendAfc::send_job(const JobPlan& plan, helix::SharedCallback<void
     }
     JobPlan move = plan;
     move.gcode = plan.first;
+    const bool paused =
+        api_ && api_->printer_state().print_state().get_print_lifecycle() == PrintState::Paused;
     const auto load = [this, plan, ran, failed, not_sent, still_wanted]() {
         if (!still_wanted()) {
             return;
         }
-        // The assign can take minutes, and the print may have gone on meanwhile. A Resume already
-        // sent counts: Klipper queues the load behind it, into the running print.
-        const bool resuming = api_ && api_->printer_state().print_state().resume_sent();
-        if (resuming || !refuse_load_if_printing().success()) {
+        // The assign can take minutes, and a print may have started meanwhile.
+        if (!refuse_load_if_printing().success()) {
             not_sent(MoonrakerError::refusal(
-                "CHANGE_TOOL", resuming ? TR_NOOP("Not run: the print is no longer paused")
-                                        : TR_NOOP("Cannot run filament operation while printing")));
+                "CHANGE_TOOL", TR_NOOP("Cannot run filament operation while printing")));
             return;
         }
         // A load that cannot go out is told to `failed`, as nobody is left to return it to.
@@ -325,14 +324,20 @@ AmsError AmsBackendAfc::send_job(const JobPlan& plan, helix::SharedCallback<void
     };
     return AmsEngineBackend::send_job(
         move,
-        [this, plan, load, not_sent]() {
-            confirm_lane_feeds(plan.first_lane, plan.first_head, load, not_sent);
+        [this, plan, paused, load, not_sent]() {
+            // A Resume sent during the assign, from any screen, waits in Klipper's queue behind it:
+            // once the queue is through, Klipper says whether the print is still paused.
+            wait_out_script(
+                [this, plan, paused, load, not_sent]() {
+                    confirm_lane_feeds(plan.first_lane, plan.first_head, paused, load, not_sent);
+                },
+                not_sent);
         },
         assign_failed, not_sent, still_wanted);
 }
 
 void AmsBackendAfc::confirm_lane_feeds(
-    const std::string& lane, int head, helix::SharedCallback<void()> moved,
+    const std::string& lane, int head, bool paused, helix::SharedCallback<void()> moved,
     helix::SharedCallback<void(const MoonrakerError&)> not_moved) {
     std::string object;
     {
@@ -357,10 +362,20 @@ void AmsBackendAfc::confirm_lane_feeds(
     // the command that made it.
     client_->send_jsonrpc(
         "printer.objects.query",
-        json_util::objects_params(json_util::null_object({object.c_str()})),
-        [this, token, lane, object, head, moved, stayed](const nlohmann::json& response) {
-            token.defer("AmsBackendAfc::confirm_lane_feeds", [this, lane, object, head, moved,
-                                                              stayed, response]() {
+        json_util::objects_params(json_util::null_object({object.c_str(), "pause_resume"})),
+        [this, token, lane, object, head, paused, moved, not_moved,
+         stayed](const nlohmann::json& response) {
+            token.defer("AmsBackendAfc::confirm_lane_feeds", [this, lane, object, head, paused,
+                                                              moved, not_moved, stayed,
+                                                              response]() {
+                const auto* still_paused =
+                    json_util::find_path(response, "result", "status", "pause_resume", "is_paused");
+                if (paused && still_paused && still_paused->is_boolean() &&
+                    !still_paused->get<bool>()) {
+                    not_moved(MoonrakerError::refusal(
+                        "CHANGE_TOOL", TR_NOOP("Not run: the print is no longer paused")));
+                    return;
+                }
                 const auto* now = json_util::find_path(response, "result", "status", object.c_str(),
                                                        "lanes", lane.c_str());
                 bool feeds = false;

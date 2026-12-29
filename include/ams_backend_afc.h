@@ -633,6 +633,8 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
 
+    /// AFC may have read a changed config: the next complete unit list numbers the slots anew.
+    void on_klipper_restarted() override;
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
 
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
@@ -708,9 +710,11 @@ class AmsBackendAfc : public AmsEngineBackend,
                       helix::SharedCallback<void(const MoonrakerError&)> failed,
                       helix::SharedCallback<void(const MoonrakerError&)> not_sent,
                       helix::SharedCallback<bool()> still_wanted) override;
-    /// Asks Klipper which extruder the filament switch has @p lane on. @p moved runs
-    /// when that is @p head's, @p not_moved on any other answer or none. Both on the main thread.
-    void confirm_lane_feeds(const std::string& lane, int head, helix::SharedCallback<void()> moved,
+    /// Asks Klipper which extruder the filament switch has @p lane on. @p moved runs when that is
+    /// @p head's, @p not_moved on any other answer or none, and when a print that was @p paused no
+    /// longer is. Both on the main thread.
+    void confirm_lane_feeds(const std::string& lane, int head, bool paused,
+                            helix::SharedCallback<void()> moved,
                             helix::SharedCallback<void(const MoonrakerError&)> not_moved);
     [[nodiscard]] AmsError plan_tool_change_locked(int tool_number, helix::JobPlan& plan) const;
     /// @p plan is done with the nozzle of the head @p slot_index feeds.

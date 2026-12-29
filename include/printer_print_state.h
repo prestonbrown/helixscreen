@@ -682,16 +682,6 @@ class PrinterPrintState {
         return &print_lifecycle_;
     }
 
-    /// This screen sent a Resume the printer has not finished. The lifecycle stays Paused until
-    /// RESUME ends, and a command sent meanwhile queues behind it, into the running print.
-    /// Main thread only.
-    [[nodiscard]] bool resume_sent() const {
-        return resume_sent_;
-    }
-    void set_resume_sent(bool sent) {
-        resume_sent_ = sent;
-    }
-
     /**
      * @brief Boolean form of job_holds_machine(), for XML bindings
      *
@@ -1349,7 +1339,6 @@ class PrinterPrintState {
         int plate = 0;
         int epoch = 0; ///< the preparing epoch it was sent under
     };
-    bool resume_sent_ = false;
     std::optional<StartRecord> pending_start_;   ///< sent, not yet confirmed. Main thread only
     std::optional<StartRecord> confirmed_start_; ///< the printer's last job, ours. Main thread only
     std::optional<uint32_t> pause_sample_tick_;  ///< pause_sample_tick(). Main thread only

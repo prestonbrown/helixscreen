@@ -132,10 +132,10 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
                               helix::SharedCallback<void(const MoonrakerError&)> not_sent,
                               helix::SharedCallback<bool()> still_wanted);
 
-    /// For a script whose answer timed out, which Klipper may still be running: sends M400, which
-    /// its G-code queue answers only after that script, again for as long as that times out too.
-    /// @p on_ended runs once the script is over, however it went; @p on_error when the printer
-    /// went away. Both on the main thread. Call without mutex_.
+    /// Waits until Klipper is through the scripts it holds, such as one whose answer timed out:
+    /// sends M400, which its G-code queue answers only after them, again for as long as that times
+    /// out too. @p on_ended runs once they are over, however they went; @p on_error when the
+    /// printer went away. Both on the main thread. Call without mutex_.
     void wait_out_script(helix::SharedCallback<void()> on_ended,
                          helix::SharedCallback<void(const MoonrakerError&)> on_error);
 
