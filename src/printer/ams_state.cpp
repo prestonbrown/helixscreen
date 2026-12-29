@@ -2729,23 +2729,8 @@ AmsError AmsState::commit_slot_edit_unrecorded(int slot_index, const SlotInfo& o
                         lv_tr("Loading lane details. Try again in a moment."));
     }
 
-    // S1 — server-side active spool (fire-and-forget, warn on failure). The
-    // active spool is the one feeding the toolhead, so only an edit on the
-    // loaded lane sets or clears it. It sets one unless the printer takes the
-    // link itself (helix_sets_active_spool_on_edit). An unlink clears the
-    // spool it unlinked whoever switches spools, since no firmware drops a
-    // link Moonraker holds.
-    if (api_ && backend->slot_is_actively_loaded(slot_index)) {
-        if (info.spoolman_id > 0 && helix_sets_active_spool_on_edit(backend)) {
-            api_->spoolman().set_active_spool(
-                info.spoolman_id, []() {},
-                [](const MoonrakerError& err) {
-                    spdlog::warn("[AmsState] Failed to set active spool: {}", err.message);
-                });
-        } else if (info.spoolman_id == 0) {
-            clear_active_spool_if(original.spoolman_id);
-        }
-    }
+    // Read before the write below, which may move what the lane reports.
+    const bool on_loaded_lane = backend->slot_is_actively_loaded(slot_index);
 
     // S6 — stale identity otherwise survives until a server 404
     if (original.spoolman_id > 0 && original.spoolman_id != info.spoolman_id) {
@@ -2760,6 +2745,25 @@ AmsError AmsState::commit_slot_edit_unrecorded(int slot_index, const SlotInfo& o
     // error still returns below, so the caller's toast still shows.
     if (!err.success() && !err.partially_applied) {
         return err;
+    }
+
+    // S1 — server-side active spool (fire-and-forget, warn on failure). The
+    // active spool is the one feeding the toolhead, so only an edit on the
+    // loaded lane sets or clears it, and only once the backend takes the edit: a
+    // refused one changes nothing. It sets one unless the printer takes the
+    // link itself (helix_sets_active_spool_on_edit). An unlink clears the
+    // spool it unlinked whoever switches spools, since no firmware drops a
+    // link Moonraker holds.
+    if (api_ && on_loaded_lane) {
+        if (info.spoolman_id > 0 && helix_sets_active_spool_on_edit(backend)) {
+            api_->spoolman().set_active_spool(
+                info.spoolman_id, []() {},
+                [](const MoonrakerError& err) {
+                    spdlog::warn("[AmsState] Failed to set active spool: {}", err.message);
+                });
+        } else if (info.spoolman_id == 0) {
+            clear_active_spool_if(original.spoolman_id);
+        }
     }
 
     // S4 + S7
