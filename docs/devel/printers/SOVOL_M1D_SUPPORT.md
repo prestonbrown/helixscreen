@@ -28,9 +28,27 @@ The panel keeps whatever state Sovol's screen program left it in, so it can be d
 HelixScreen starts. `config/helixscreen.service` runs `lcd_bl_ctrl 1` as root before every start,
 wherever that tool exists.
 
-The app itself cannot switch the light: it runs as the Klipper user under `NoNewPrivileges`, which
-also rules out `sudo`. Screen sleep therefore draws black with the light on. Whether `/dev/disp`
-can drive the light from a root process is not known.
+The app runs as the Klipper user under `NoNewPrivileges`, which rules out `sudo`, so screen sleep
+asks a root service to switch the light:
+
+| Piece | Role |
+|-------|------|
+| `BacklightBackendSwitchFile` | writes `0` or `1` to `/run/helixscreen/backlight`, then creates `backlight.request` |
+| `helixscreen-backlight.path` | starts the service while `backlight.request` exists |
+| `helixscreen-backlight.service` | removes the request, reads the state, runs `lcd_bl_ctrl 0` or `1` |
+
+- Only a state of exactly `0` turns the light off; anything else turns it on.
+- The service removes the request before it reads the state, so a touch that arrives while it runs
+  leaves a new request and it runs again.
+- The directory is the app service's `RuntimeDirectory=`: writable under `ProtectSystem=strict`,
+  private to the service user, and gone when the service stops.
+- `helixscreen.service`'s `ExecStopPost` turns the light on after a crash, stop or restart.
+- `config/refresh-service-units.sh` installs the units on every start where `lcd_bl_ctrl` exists, so
+  an in-app update brings them too. An install whose service file never runs that script needs the
+  installer run again.
+- Without the units, sleep draws black with the light on.
+
+Whether `/dev/disp` can drive the light from a root process is not known.
 
 ## Detection
 

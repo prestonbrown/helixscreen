@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# systemd path unit -- watch for HelixScreen's screen light requests
+#
+# Installed by config/refresh-service-units.sh only where a vendor root tool
+# switches the light (/usr/bin/lcd_bl_ctrl, Sovol M1D). PathExists, not
+# PathChanged: a request made while the service runs is still there when it
+# finishes, so no change is lost.
+
+[Unit]
+Description=Watch for HelixScreen screen light requests
+
+[Path]
+PathExists=/run/helixscreen/backlight.request
+
+[Install]
+WantedBy=multi-user.target

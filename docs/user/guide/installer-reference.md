@@ -100,6 +100,11 @@ sudo systemctl disable --now helixscreen helixscreen-update.path
 sudo rm -f /etc/systemd/system/helixscreen.service \
            /etc/systemd/system/helixscreen-update.path \
            /etc/systemd/system/helixscreen-update.service
+# Sovol M1D only: the screen light switch
+sudo systemctl disable --now helixscreen-backlight.path
+sudo rm -f /etc/systemd/system/helixscreen-backlight.path \
+           /etc/systemd/system/helixscreen-backlight.service
+sudo /usr/bin/lcd_bl_ctrl 1
 sudo systemctl daemon-reload
 
 # Remove the install (check your actual path)

@@ -143,6 +143,11 @@ ExecStartPost=+/bin/sh -c '/bin/systemctl start helixscreen-update.path 2>/dev/n
 # fails before ExecStartPost runs (e.g., startup crash hitting StartLimitBurst)
 ExecStopPost=+/bin/sh -c '/bin/systemctl start helixscreen-update.path 2>/dev/null || true'
 
+# A dead or stopped app never leaves a switched panel dark (Sovol M1D). The
+# request files go first and a switch in flight is stopped, so nothing can turn
+# the light off after this turns it on.
+ExecStopPost=+/bin/sh -c '[ -x /usr/bin/lcd_bl_ctrl ] || exit 0; rm -f /run/helixscreen/backlight /run/helixscreen/backlight.request; systemctl stop helixscreen-backlight.service 2>/dev/null; timeout 5 /usr/bin/lcd_bl_ctrl 1; exit 0'
+
 # Environment variables
 # Display backend: auto-detected by launcher (GPU presentation when the probe
 # finds a hardware renderer, else DRM dumb buffers, else fbdev).
