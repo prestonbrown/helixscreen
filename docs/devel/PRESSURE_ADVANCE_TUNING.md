@@ -357,7 +357,7 @@ Firmware behavior the overlay is built around:
   `pressure_advance` (an include, or a repeat in the same file) is commented out too; one the
   SAVE_CONFIG block holds refuses the save.
 
-Not yet verified on hardware: nothing in the fleet runs bleeding-edge-v2.
+Not yet verified on hardware. The fleet's V0 runs `tanh` (`linear_advance` 0.0183, `nonlinear_offset` 0.0988), so it can be.
 
 ## Mock
 

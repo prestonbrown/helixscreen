@@ -132,7 +132,8 @@ std::unique_ptr<spdlog::formatter> make_formatter(SinkKind kind);
 /**
  * @brief Log destination targets
  *
- * `Auto` is resolved by detect_best_target():
+ * `Auto` is resolved by resolve_target(): Console under --test (Android keeps
+ * logcat), else detect_best_target():
  * - Android build → Android (logcat)
  * - Linux with HELIX_HAS_SYSTEMD and /run/systemd/journal/socket → Journal
  * - Any other Linux → Syslog
@@ -171,7 +172,8 @@ struct LogConfig {
                                         ///< regular file or socket — those are the daemon
                                         ///< redirect, where a console sink double-logs into the
                                         ///< very file the system sink is writing.
-    bool test_mode = false;             ///< Running under --test: always attach the console sink.
+    bool test_mode = false;             ///< Running under --test: always attach the console sink,
+                                        ///< and resolve Auto to it alone (resolve_target()).
                                         ///< Sourced from RuntimeConfig by the CALLER, not read
                                         ///< here: logging_init.o is linked into the watchdog
                                         ///< build, which deliberately does not link
@@ -202,6 +204,15 @@ enum class StdoutKind {
  * non-forceable — i.e. it falls back to the plain isatty-only behavior.
  */
 StdoutKind classify_stdout();
+
+/**
+ * @brief The destination a configured one stands for
+ *
+ * Only `Auto` changes. A --test run resolves it to Console, so mock and test
+ * runs stay out of the host's journal unless one is named; otherwise it is the
+ * platform's best target.
+ */
+LogTarget resolve_target(LogTarget configured, bool test_mode);
 
 /**
  * @brief Decide whether the console sink should be attached
@@ -478,15 +489,13 @@ void set_runtime_level(spdlog::level::level_enum level);
 #endif
 
 /**
- * @brief Resolve log level with precedence: CLI > config > defaults
+ * @brief Resolve log level with precedence: CLI > config > info
  *
  * @param cli_verbosity CLI -v flag count (0 = none)
  * @param config_level_str Log level from config file (empty = not set)
- * @param test_mode True if running in test mode (affects default)
  * @return Resolved log level
  */
-spdlog::level::level_enum resolve_log_level(int cli_verbosity, const std::string& config_level_str,
-                                            bool test_mode);
+spdlog::level::level_enum resolve_log_level(int cli_verbosity, const std::string& config_level_str);
 
 /**
  * @brief Tail of the in-memory ring-buffer log sink (newest-last, joined by \n)

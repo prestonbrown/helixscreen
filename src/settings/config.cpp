@@ -584,7 +584,7 @@ bool fill_missing_keys(json& target, const json& defaults) {
 /// @param moonraker_host Host address for printer
 /// @param include_user_prefs Include user preference fields (brightness, sounds, etc.)
 json get_default_config(const std::string& moonraker_host, bool include_user_prefs) {
-    // log_level intentionally absent - test_mode provides fallback to DEBUG
+    // log_level intentionally absent - resolve_log_level() supplies the default
     std::string printer_id = "default";
     json printer_data = get_default_printer_config(moonraker_host);
 
@@ -1131,7 +1131,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
         config_modified = true;
     }
 
-    // log_level intentionally NOT migrated - absence allows test_mode fallback
+    // log_level intentionally NOT migrated - absence means the default level
 
     // Ensure display section exists with defaults
     if (json* display = helix::json_util::find_object(data, "display")) {

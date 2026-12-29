@@ -50,6 +50,13 @@ void ui_wizard_init_subjects();
  */
 void ui_wizard_deinit_subjects();
 
+namespace helix::wizard {
+/// Runs the shown step's cleanup, which expires its pending async results.
+/// ui_wizard_deinit_subjects() deletes the step's widgets without it, so a session
+/// abandoned at runtime calls this first.
+void cleanup_shown_step();
+} // namespace helix::wizard
+
 /**
  * Register event callbacks
  *

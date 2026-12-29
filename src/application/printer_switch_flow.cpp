@@ -428,6 +428,11 @@ void PrinterSwitchFlow::cancel_add_printer_wizard() {
         "[PrinterSwitchFlow] Cancelling add-printer wizard — removing '{}', restoring '{}'",
         failed_id, restore_id);
 
+    // The teardown drains the UpdateQueue after the wizard's widgets are gone, so the step's
+    // pending results expire here. Before the config moves: a step's cleanup may save its
+    // picks into the active printer's entry.
+    helix::wizard::cleanup_shown_step();
+
     m_config->remove_printer(failed_id);
     m_config->set_active_printer(restore_id);
     // The abandoned entry is gone, so the fallback and crash run return to what they were
