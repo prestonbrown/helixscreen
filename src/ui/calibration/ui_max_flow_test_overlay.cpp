@@ -234,7 +234,7 @@ void MaxFlowTestOverlay::type_start() {
     config.max_value = max_flow::kMaxSettableMm3S / 2.0f;
     config.allow_decimal = true;
     config.max_fraction_digits = 1;
-    config.title_label = lv_tr("Start at");
+    config.title_label = lv_tr("Start value");
     config.unit_label = "mm³/s";
     // The keypad covers this screen, which ends lifetime_; object_lifetime_ goes on.
     config.on_confirm = [this, token = object_lifetime_.token()](float v) {

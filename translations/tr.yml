@@ -19,6 +19,7 @@ translations:
   'Uses your printer''s {} macro.': 'Yazıcınızın {} makrosunu kullanır.'
   'Uses your printer''s {} and {} macros.': 'Yazıcınızın {} ve {} makrolarını kullanır.'
   'Clear the bed: this replaces the readings typed so far.': 'Tablayı boşaltın: şimdiye kadar girilen ölçümler değiştirilecek.'
+  Clear the bed first. The extruder may click on the last patches.: 'Önce tablayı boşaltın. Son alanlarda ekstruder tıklayabilir.'
   'Clear the bed, then clean the plate and the nozzle tip.': 'Tablayı boşaltın, sonra plakayı ve nozul ucunu temizleyin.'
   'Clear the bed and load {}.': 'Tablayı boşaltın ve {} yükleyin.'
   'Clear the bed, then stay and watch each strip.': 'Tablayı boşaltın, sonra başında kalıp her şeridi izleyin.'
@@ -36,6 +37,7 @@ translations:
   'Test cube': 'Test küpü'
   'Reading the cube': 'Küpü okuma'
   'A 25 mm cube that shows how your printer measures and prints.': 'Yazıcınızın ölçülerini ve baskı kalitesini gösteren 25 mm''lik bir küp.'
+  • Prints labeled patches, each at a higher flow. You tap the best one.: '• Her biri daha yüksek akışla etiketli alanlar basar. En iyisine dokunursunuz.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y ve Z: her biri 25,00 mm. Soğuyunca kumpasla ölçün.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z yüzündeki işaretler: 5, 10, 15 ve 20 mm; kusurun yüksekliğini gösterir.'
   "%d-%d": "%d-%d"
@@ -263,6 +265,7 @@ translations:
   "A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.": "Uyarılar ve bildirimler için zil veya hoparlör. Çalınacak sesleri ses ayarlarından seçin."
   "A calibration is waiting to continue. Open it from Calibration.": "Bir kalibrasyon devam etmeyi bekliyor. Kalibrasyon bölümünden açın."
   "A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.": "Moonraker üzerinden yayın yapan kamera. Görüntülemek için ana ekrana kamera bileşenini ekleyin."
+  'A careful guess: no limit is known': 'Temkinli bir tahmin: bilinen sınır yok'
   "A clean taper. Save these values.": "Düzgün konik uç. Bu değerleri kaydedin."
   "A cold pull is already running.": "Soğuk çekme işlemi zaten sürüyor."
   "A command is malformed or names a device that does not exist.": "Komutun biçimi hatalı veya belirtilen cihaz mevcut değil."
@@ -1606,6 +1609,7 @@ translations:
   "Could not save filament": "Filament kaydedilemedi"
   "Could not save the drying state": "Kurutma durumu kaydedilemedi"
   "Could not save the drying state: nothing was heated": "Kurutma durumu kaydedilemedi: hiçbir ısıtıcı çalıştırılmadı"
+  Could not save the limit.: 'Sınır kaydedilemedi.'
   "Could not save the mesh as '{}': {}": "Yüzey haritası '{}' adıyla kaydedilemedi: {}"
   "Could not save the printer image tags": "Yazıcı görsel etiketleri kaydedilemedi"
   "Could not set the WiFi country": "Wi-Fi ülke ayarı yapılamadı"
@@ -2403,12 +2407,14 @@ translations:
   "Find the print speeds that shake the printer": "Yazıcıda titreşim oluşturan baskı hızlarını belirle"
   "Finding the cutter": "Kesici aranıyor"
   "Finding where the print stopped...": "Baskının nerede durduğu belirleniyor..."
+  Finds how fast your hotend can melt this filament.: 'Hotend''inizin bu filamenti ne kadar hızlı eritebildiğini bulur.'
   "Finds the filament cutter's position": "Filament kesicinin konumunu bulur"
   "Finds the speeds that leave fine vertical lines": "İnce dikey izlere neden olan hızları bulur"
   "Fine": "İnce"
   "Fine Inner": "İnce İç"
   "Fine Outer": "İnce Dış"
   "Fine-tune": "İnce ayar"
+  Finer steps: 'Daha ince adımlar'
   "Finish": "Bitir"
   "Finish or cancel the print before loading, unloading, or changing filament": "Filament yüklemek, boşaltmak veya değiştirmek için önce baskıyı bitirin ya da iptal edin"
   "Finish or cancel the print first": "Önce baskıyı bitirin veya iptal edin"
@@ -2560,6 +2566,7 @@ translations:
   Good evening: "İyi akşamlar"
   "Good match": "İyi uyum"
   Good morning: "Günaydın"
+  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Sayılar mm³/s cinsindendir.'
   "Got it": "Anladım"
   "Gradient": "Gradyan"
   "Gray": "Gri"
@@ -4088,6 +4095,7 @@ translations:
   "Or Enter Manually": "Veya Elle Girin"
   "Or instead of turning the others": "Ya da diğerlerini döndürmek yerine"
   'OrcaSlicer filament shrinkage: {}': "OrcaSlicer filament büzülmesi: {}"
+  OrcaSlicer's limit for this material: 'OrcaSlicer''ın bu malzeme için sınırı'
   "Orifice diameter of the nozzle fitted to this head": "Bu kafaya takılı nozulun çıkış deliği çapı"
   "Original": "Orijinal"
   "Original file location unknown": "Özgün dosyanın konumu bilinmiyor"
@@ -4224,6 +4232,7 @@ translations:
   "Pick": "Seç"
   "Pick Color": "Renk Seç"
   "Pick a lane that holds filament.": "Filament bulunan bir kanal seçin."
+  Pick a printed patch: 'Basılmış bir alan seçin'
   "Pick how HelixScreen behaves. You can change any of these later in Settings.": "HelixScreen davranışını seçin. Bu seçenekleri daha sonra Ayarlar bölümünden değiştirebilirsiniz."
   Pick lane: "Kanal seç"
   Pick the Lane Here: "Kanalı burada seç"
@@ -4410,6 +4419,7 @@ translations:
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: "Düz bir halka basıp kumpasla ölçün. Yazıcınızın eğikliğini ve filamentinizin büzülmesini gösterir."
   "Print a test tower and tune K by eye": "Test kulesi yazdırıp K değerini gözle ayarlayın"
   "Print a test tower instead": "Bunun yerine test kulesi yazdır"
+  Print again: 'Tekrar bas'
   "Print canceled": "Baskı iptal edildi"
   "Print complete": "Baskı tamamlandı"
   "Print completed": "Baskı tamamlandı"
@@ -4437,9 +4447,11 @@ translations:
   "Print setup failed": "Baskı kurulumu başarısız"
   "Print setup failed: internal error": "Baskı kurulumu başarısız: dahili hata"
   "Print status": "Baskı durumu"
+  Print the max flow test?: 'Maks. akış testi basılsın mı?'
   Print the ring: "Halkayı bas"
   Print the ring again?: "Halka yeniden basılsın mı?"
   Print the ring?: "Halka basılsın mı?"
+  Print the test: 'Testi bas'
   "Print the test tower?": "Test kulesi yazdırılsın mı?"
   "Print timed out waiting for completion": "Baskının tamamlanması beklenirken zaman aşımı oluştu"
   "Printed %d time": "%d kez yazdırıldı"
@@ -5073,6 +5085,7 @@ translations:
   "Save failed: {}": "Kaydetme başarısız: {}"
   "Save Offsets": "Ofsetleri Kaydet"
   "Save for {}": "{} için kaydet"
+  Save it, or print finer steps up to the next patch.: 'Kaydedin ya da sonraki alana kadar daha ince adımlar basın.'
   "Save keeps the values this pass ran. Try again runs the marked changes.": "Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."
   "Save offsets?": "Ofsetler kaydedilsin mi?"
   "Save or discard your changes before scanning a spool": "Makara taramadan önce değişikliklerinizi kaydedin veya atın"
@@ -5094,6 +5107,7 @@ translations:
   "Save to the printer config?": "Yazıcı yapılandırmasına kaydedilsin mi?"
   "Save writes the print's material; off, it saves one offset for every print": "Kaydet seçeneği baskının malzeme ofsetini yazar; kapalıyken tüm baskılar için tek bir ofset kaydeder"
   "Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.": "Kaydet, değerleri ekstrüder yapılandırmasına yazar ve Klipper'ı yeniden başlatır. Koru ise sonraki yeniden başlatmaya kadar uygular."
+  Save {}: '{} kaydet'
   "Save {} mm for {}? Other materials keep their own offsets.": "{} için {} mm kaydedilsin mi? Diğer malzemelerin ofsetleri korunur."
   "Saved": "Kaydedildi"
   "Saved Z-Offset": "Kayıtlı Z Ofseti"
@@ -5115,6 +5129,7 @@ translations:
   "Saved to {}. It applies whenever this filament becomes active.": "{} konumuna kaydedildi. Bu filament etkin olduğunda uygulanır."
   "Saved values, and whether to ask before running": "Kaydedilen değerler ve çalıştırmadan önce onay istenip istenmeyeceği"
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Kaydedildi, ancak Spoolman çevrimdışı olduğundan fiyat, konum, parti numarası ve notlar kaydedilmedi.'
+  Saved, but your toolhead's own limit of {} still applies.: 'Kaydedildi, ancak baskı kafanızın kendi sınırı olan {} hâlâ geçerli.'
   Saved, but {} could not be cleared and still shows this spool.: 'Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor.'
   Saved. It takes effect at the next Klipper restart.: "Kaydedildi. Klipper bir sonraki yeniden başlatıldığında geçerli olur."
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
@@ -5570,6 +5585,7 @@ translations:
   "Start print anyway?": "Baskı yine de başlatılsın mı?"
   "Start the calibration again": "Kalibrasyonu yeniden başlat"
   "Start the calibration again from the screen.": "Kalibrasyonu ekrandan yeniden başlatın."
+  Start value: 'Başlangıç değeri'
   "Started": "Başladı"
   Starting: 'Başlatılıyor'
   Starting Creality's services...: 'Creality hizmetleri başlatılıyor...'
@@ -5758,6 +5774,7 @@ translations:
   "Tap the bed's front-left corner": "Tablanın sol ön köşesine dokunun"
   "Tap the bed's front-right corner": "Tablanın sağ ön köşesine dokunun"
   "Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d": "Artı işaretine dokunun (3 noktadan %1$d.'si) — %3$d dokunuştan %2$d.'si"
+  Tap the highest number whose patch has no gaps: 'Alanında boşluk olmayan en yüksek sayıya dokunun'
   "Tap the light": "Işığa dokunun"
   "Tap the nozzle tip": "Nozul ucuna dokunun"
   "Tap the part cooling fan": "Parça soğutma fanına dokunun"
@@ -6056,6 +6073,7 @@ translations:
   "The heater will cycle on and off several times.": "Isıtıcı birkaç kez açılıp kapanacak."
   "The height where the left side is cleanest, then where the front is.": "Önce sol tarafın, ardından ön tarafın en temiz göründüğü yükseklik."
   "The helper macros are installed and activate after Klipper restarts.": "Yardımcı makrolar kuruldu; Klipper yeniden başladıktan sonra etkinleşecek."
+  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'En yüksek alan temiz, bu yüzden gerçek sınır daha yüksek olabilir. Bu değerden başlayarak tekrar basın.'
   ? "The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream."
   : "Ana bilgisayar hareket komutlarını kontrol kartına zamanında gönderemedi. Genellikle yüksek CPU veya takas alanı kullanımı, yavaş SD kart, kararsız güç kaynağı ya da kamera yayını nedeniyle aşırı yüklenmeden kaynaklanır."
   ? "The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination."
@@ -6314,6 +6332,9 @@ translations:
   'The tag was not remembered: the spool changed': 'Etiket hatırlanmadı: makara değişti'
   "The temperature was changed elsewhere.": "Sıcaklık başka bir yerden değiştirildi."
   "The tensioners pull each belt to its target": "Gerdiriciler her kayışı hedef gerginliğine çeker"
+  The test does not fit this bed.: 'Test bu tablaya sığmıyor.'
+  The test is made for 1.75 mm filament.: 'Test 1,75 mm filament için hazırlanmıştır.'
+  The test needs filament in the toolhead. Load it first.: 'Test için baskı kafasında filament olmalı. Önce yükleyin.'
   "The test tower is not in the printer's config yet.": "Test kulesi henüz yazıcının yapılandırmasında yok."
   "The test tower needs filament in the toolhead. Load it from the Filament panel, then start again.": "Test kulesi için baskı kafasında filament bulunmalı. Filament panelinden yükleyip yeniden başlayın."
   "The thermocouple or PT100 amplifier reported a fault or a reading out of range.": "Termokupl veya PT100 yükselticisi bir hata ya da izin verilen aralık dışında ölçüm bildirdi."
@@ -6480,6 +6501,7 @@ translations:
   ? "This is a shell on the machine running this screen, as the user '{}'. Commands typed here run with that user's rights and can change or break the system, including the printer's firmware."
   : "Bu, ekranı çalıştıran makinede '{}' kullanıcısının yetkileriyle açılan bir komut kabuğudur. Buraya yazılan komutlar bu yetkilerle çalışır; yazıcı ürün yazılımı da dâhil olmak üzere sistemi değiştirebilir veya bozabilir."
   "This is an emergency stop: the printer halts and Klipper restarts.": "Bu bir acil durdurmadır: yazıcı durur ve Klipper yeniden başlatılır."
+  This is as fine as the test goes.: 'Test bundan daha ince olamaz.'
   "This is exactly the data that will be sent": "Gönderilecek veriler tam olarak bunlardır"
   "This is what data would be sent if enabled": "Etkin olsaydı gönderilecek veriler bunlar olurdu"
   ? "This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows."
@@ -6548,6 +6570,7 @@ translations:
   ? "This replaces the printer's helper macros with the current version. A print is running, so Klipper restarts after it finishes."
   : "Bu işlem yazıcının yardımcı makrolarını güncel sürümle değiştirir. Baskı devam ettiği için Klipper, baskı tamamlandıktan sonra yeniden başlatılır."
   "This replaces this screen's home layout for this printer with the one on the printer's own screen.": "Bu ekranın ana sayfa düzenini, yazıcının kendi ekranındaki düzenle değiştirir."
+  This result is for {}. Pick that filament first.: 'Bu sonuç {} için. Önce o filamenti seçin.'
   "This resume needs a newer version of HelixScreen.": "Bu baskıyı sürdürme işlemi için daha yeni bir HelixScreen sürümü gerekir."
   "This screen": "Bu ekran"
   "This screen can't download videos over HTTPS": "Bu ekran HTTPS üzerinden video indiremiyor"
@@ -6947,6 +6970,7 @@ translations:
   "Upload": "Yükle"
   'A debug bundle is already being sent.': 'Bir tanılama paketi zaten gönderiliyor.'
   'Wait {} seconds before sending another debug bundle.': 'Başka bir tanılama paketi göndermeden önce {} saniye bekleyin.'
+  Your saved limit: 'Kayıtlı sınırınız'
   'Your screen froze': 'Ekran dondu'
   'Send a debug bundle to help find out why?': 'Nedenini bulmaya yardımcı olmak için tanılama paketi gönderilsin mi?'
   'Send': 'Gönder'
@@ -7224,7 +7248,9 @@ translations:
   "Your printer's firmware manages its configuration, so set these values there.": "Yazıcı yapılandırmasını firmware yönetiyor; bu değerleri oradan ayarlayın."
   "Your printer's manual has the parts and lubricant for your model.": "Modelinize uygun parçalar ve yağlayıcı yazıcınızın kullanım kılavuzunda belirtilir."
   Your start macro already sets a Z offset.: "Başlangıç makronuz zaten bir Z ofseti ayarlıyor."
+  Your start value: 'Başlangıç değeriniz'
   Your tool map changes have not been applied.: "Araç haritası değişiklikleriniz uygulanmadı."
+  Your toolhead's limit: 'Baskı kafanızın sınırı'
   "Your usual build plate is on": "Her zamanki baskı tablanız takılı"
   "Your value holds to the top": "Değeriniz üst sınıra kadar geçerli"
   "Your {0} is set up for {1}, but it looks stock.": "{0}, {1} için yapılandırılmış ancak standart görünüyor."
@@ -7682,6 +7708,7 @@ translations:
   "{} macro not configured": "{} makrosu yapılandırılmadı"
   "{} maintenance tasks are due": "{} bakım görevinin zamanı geldi"
   "{} matches.": "{} eşleşme bulundu."
+  '{} max flow saved: {}': '{} maks. akışı kaydedildi: {}'
   "{} may be half seated on the head. Check it by hand.": "{} kafaya tam oturmamış olabilir. Elle kontrol edin."
   "{} may cause unintended changes. Are you sure?": "{} istenmeyen değişikliklere neden olabilir. Emin misiniz?"
   "{} measured: X {:.3f} Y {:.3f} Z {:.3f} mm": "{} ölçüldü: X {:.3f} Y {:.3f} Z {:.3f} mm"
@@ -7892,6 +7919,7 @@ translations:
   · changed: '· değişti'
   ±{:.2f} mm. Too small to tell from the measuring error.: "±{:.2f} mm. Ölçüm hatasından ayırt edilemeyecek kadar küçük."
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
+  • Clicking near the end is normal. You can cancel then and still pick.: '• Sona doğru tıklama normaldir. O zaman iptal edip yine de seçebilirsiniz.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: bir homing hareketi bu sensörü arıyor.'
   'Bed plate': 'Baskı plakası'

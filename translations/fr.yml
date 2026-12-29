@@ -19,6 +19,7 @@ translations:
   'Uses your printer''s {} macro.': 'Utilise la macro {} de votre imprimante.'
   'Uses your printer''s {} and {} macros.': 'Utilise les macros {} et {} de votre imprimante.'
   'Clear the bed: this replaces the readings typed so far.': 'Dégagez le plateau : les mesures déjà saisies seront remplacées.'
+  Clear the bed first. The extruder may click on the last patches.: 'Dégagez d''abord le plateau. L''extrudeur peut claquer sur les dernières zones.'
   'Clear the bed, then clean the plate and the nozzle tip.': 'Dégagez le plateau, puis nettoyez la plaque et la pointe de la buse.'
   'Clear the bed and load {}.': 'Dégagez le plateau et chargez {}.'
   'Clear the bed, then stay and watch each strip.': 'Dégagez le plateau, puis restez et surveillez chaque bande.'
@@ -36,6 +37,7 @@ translations:
   'Test cube': 'Cube de test'
   'Reading the cube': 'Lire le cube'
   'A 25 mm cube that shows how your printer measures and prints.': 'Un cube de 25 mm qui montre les cotes et la qualité de votre imprimante.'
+  • Prints labeled patches, each at a higher flow. You tap the best one.: '• Imprime des zones étiquetées, chacune avec un débit plus élevé. Vous touchez la meilleure.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y et Z : 25,00 mm chacun. Mesurez au pied à coulisse une fois refroidi.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Repères sur la face Z : à 5, 10, 15 et 20 mm, pour situer un défaut en hauteur.'
   '%d-%d': '%d-%d'
@@ -308,6 +310,7 @@ translations:
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: 'Un buzzer ou haut-parleur pour les alertes et les sons. Choisissez ce qui est joué dans les paramètres du son.'
   A calibration is waiting to continue. Open it from Calibration.: "Une calibration attend de reprendre. Ouvrez-la depuis Calibration."
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: 'Une caméra diffusée par Moonraker. Ajoutez le widget caméra à l''écran d''accueil pour la regarder, y compris pendant une impression.'
+  'A careful guess: no limit is known': 'Estimation prudente : aucune limite connue'
   A clean taper. Save these values.: 'Une pointe nette. Enregistrez ces valeurs.'
   A cold pull is already running.: "Un cold pull est déjà en cours."
   A command is malformed or names a device that does not exist.: 'Une commande est mal formée ou désigne un périphérique inexistant.'
@@ -1649,6 +1652,7 @@ translations:
 
   'Could not save the drying state: nothing was heated': "Impossible d'enregistrer l'état du séchage : rien n'a été chauffé"
 
+  Could not save the limit.: 'Impossible d''enregistrer la limite.'
   "Could not save the mesh as '{}': {}": "Impossible d'enregistrer le maillage sous '{}' : {}"
   Could not save the printer image tags: 'Échec de l''enregistrement des repères de l''image'
   Could not set the WiFi country: Impossible de définir le pays du WiFi
@@ -2451,6 +2455,7 @@ translations:
   Find the print speeds that shake the printer: 'Trouver les vitesses d''impression qui font vibrer l''imprimante'
   Finding the cutter: "Recherche du coupeur"
   Finding where the print stopped...: Recherche de l'endroit où l'impression s'est arrêtée...
+  Finds how fast your hotend can melt this filament.: 'Détermine à quelle vitesse votre hotend peut fondre ce filament.'
   Finds the filament cutter's position: "Trouve la position du coupeur de filament"
   Finds the speeds that leave fine vertical lines: 'Trouve les vitesses qui laissent de fines lignes verticales'
   Fine: Fin
@@ -2458,6 +2463,7 @@ translations:
   Fine Outer: Fin extérieur
   Fine-tune: "Affiner"
   Fine-tune it: Affiner
+  Finer steps: 'Pas plus fins'
   Finish: Terminer
   Finish or cancel the print before loading, unloading, or changing filament: Terminez ou annulez l'impression avant de charger, décharger ou changer le filament
   Finish or cancel the print first: "Terminez ou annulez d'abord l'impression"
@@ -2617,6 +2623,7 @@ translations:
   Good evening: "Bonsoir"
   Good match: "Bonne correspondance"
   Good morning: "Bonjour"
+  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Les nombres sont en mm³/s.'
   Got it: Compris
   Gradient: Dégradé
   Gray: Gris
@@ -4163,6 +4170,7 @@ translations:
   Or Enter Manually: Ou entrer manuellement
   Or instead of turning the others: Ou, au lieu de tourner les autres
   'OrcaSlicer filament shrinkage: {}': 'Retrait du filament OrcaSlicer : {}'
+  OrcaSlicer's limit for this material: 'Limite d''OrcaSlicer pour ce matériau'
   Orifice diameter of the nozzle fitted to this head: "Diamètre de l'orifice de la buse montée sur cette tête"
   Original: 'Original'
   Original file location unknown: Emplacement du fichier original inconnu
@@ -4298,6 +4306,7 @@ translations:
   Pick: Choisir
   Pick Color: Choisir la couleur
   Pick a lane that holds filament.: 'Choisissez une voie qui contient du filament.'
+  Pick a printed patch: 'Choisir une zone imprimée'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'Choisissez le comportement de HelixScreen. Vous pourrez tout modifier plus tard dans Paramètres.'
   Pick lane: 'Choisir la voie'
   Pick the Lane Here: 'Choisir la voie ici'
@@ -4486,6 +4495,7 @@ translations:
   Print details: 'Détails d''impression'
   Print did not start: L'impression n'a pas démarré
   Print a test tower instead: Imprimer plutôt une tour de test
+  Print again: 'Imprimer à nouveau'
   Print canceled: Impression annulée
   Print complete: Impression terminée
   Print didn't start — printer may be busy or offline (B3 polls={}, status=0x{:02X}, error=0x{:02X}): L'impression n'a pas démarré — l'imprimante est peut-être occupée ou hors ligne (sondages B3={}, état=0x{:02X}, erreur=0x{:02X})
@@ -4507,9 +4517,11 @@ translations:
   'Print setup failed: internal error': 'Échec de la préparation de l''impression : erreur interne'
   Print status: État de l'impression
   Print the first-layer test?: Imprimer le test de première couche ?
+  Print the max flow test?: 'Imprimer le test de débit max. ?'
   Print the ring: Imprimer l'anneau
   Print the ring again?: Réimprimer l'anneau ?
   Print the ring?: Imprimer l'anneau ?
+  Print the test: 'Imprimer le test'
   Print the test tower?: Imprimer la tour de test ?
   Print timed out waiting for completion: Impression — délai dépassé en attendant la fin
   'Printed %d time': 'Imprimé %d fois'
@@ -5146,6 +5158,7 @@ translations:
   'Save failed: {}': 'Échec de l''enregistrement : {}'
   Save Offsets: Enregistrer les offsets
   Save for {}: "Enregistrer pour {}"
+  Save it, or print finer steps up to the next patch.: 'Enregistrez-la ou imprimez des pas plus fins jusqu''à la zone suivante.'
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Enregistrer garde les valeurs de ce passage. Réessayer applique les changements marqués.'
   Save offsets?: Enregistrer les offsets ?
   Save or discard your changes before scanning a spool: 'Enregistrez ou abandonnez vos modifications avant de scanner une bobine'
@@ -5163,6 +5176,7 @@ translations:
   Save to the printer config?: "Enregistrer dans la config de l'imprimante ?"
   Save writes the print's material; off, it saves one offset for every print: "Enregistrer écrit le matériau de l'impression ; désactivé, un seul décalage pour toutes les impressions"
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Enregistrer écrit ces valeurs dans la section de l'extrudeur de la configuration et redémarre Klipper. Conserver les applique jusqu'au prochain redémarrage."
+  Save {}: 'Enregistrer {}'
   Save {} mm for {}? Other materials keep their own offsets.: "Enregistrer {} mm pour {} ? Les autres matériaux gardent leurs propres décalages."
   Saved: 'Enregistré'
   Saved Z-Offset: Z-Offset enregistré
@@ -5184,6 +5198,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: Enregistré sur {}. Appliqué chaque fois que ce filament devient actif.
   Saved values, and whether to ask before running: 'Valeurs enregistrées et demande de confirmation avant exécution ou non'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: 'Enregistré, mais Spoolman est hors ligne, donc pas le prix, l''emplacement, le lot ni les notes.'
+  Saved, but your toolhead's own limit of {} still applies.: 'Enregistré, mais la limite propre à votre tête d''outil de {} s''applique toujours.'
   Saved, but {} could not be cleared and still shows this spool.: 'Enregistré, mais {} n''a pas pu être vidé et affiche encore cette bobine.'
   Saved. It takes effect at the next Klipper restart.: "Enregistré. Prend effet au prochain redémarrage de Klipper."
   Saved. The Calibration screen shows the new results.: 'Enregistré. L''écran Calibration affiche les nouveaux résultats.'
@@ -5647,6 +5662,7 @@ translations:
   Start print anyway?: Démarrer l'impression quand même ?
   Start the calibration again: Relancez la calibration
   Start the calibration again from the screen.: 'Relancez la calibration depuis l''écran.'
+  Start value: 'Valeur de départ'
   Started: Démarré
   Starting: 'Démarrage'
   Starting Creality's services...: 'Démarrage des services Creality...'
@@ -5838,6 +5854,7 @@ translations:
   Tap the bed's front-left corner: Touchez le coin avant gauche du plateau
   Tap the bed's front-right corner: Touchez le coin avant droit du plateau
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Appuyez sur la cible (point %1$d sur 3) — appui %2$d sur %3$d
+  Tap the highest number whose patch has no gaps: 'Touchez le nombre le plus élevé dont la zone n''a pas de trous'
   Tap the light: 'Touchez l''éclairage'
   Tap the nozzle tip: Touchez la pointe de la buse
   Tap the part cooling fan: Touchez le ventilateur de refroidissement pièce
@@ -6147,6 +6164,7 @@ translations:
   The heater will cycle on and off several times.: Le chauffage s'allumera et s'éteindra plusieurs fois.
   The height where the left side is cleanest, then where the front is.: "La hauteur où le côté gauche est le plus propre, puis celle de l'avant."
   The helper macros are installed and activate after Klipper restarts.: 'Les macros d''aide sont installées et s''activent après un redémarrage de Klipper.'
+  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'La zone la plus élevée est nette, la vraie limite est donc peut-être plus haute. Imprimez à nouveau en partant de cette valeur.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : "L'ordinateur hôte n'a pas envoyé les mouvements à temps à la carte contrôleur, généralement parce qu'il est surchargé : forte utilisation du CPU ou du swap, carte SD lente, alimentation instable, ou flux de webcam."
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6422,6 +6440,9 @@ translations:
   'The tag was not remembered: the spool changed': 'L''étiquette n''a pas été mémorisée : la bobine a changé'
   The temperature was changed elsewhere.: "La température a été modifiée ailleurs."
   The tensioners pull each belt to its target: 'Les tendeurs amènent chaque courroie à sa tension cible'
+  The test does not fit this bed.: 'Le test ne tient pas sur ce plateau.'
+  The test is made for 1.75 mm filament.: 'Le test est prévu pour du filament de 1,75 mm.'
+  The test needs filament in the toolhead. Load it first.: 'Le test nécessite du filament dans la tête d''outil. Chargez-le d''abord.'
   The test tower is not in the printer's config yet.: "La tour de test n'est pas encore dans la configuration de l'imprimante."
   The test tower needs filament in the toolhead. Load it from the Filament panel, then start again.: "La tour de test a besoin de filament dans la tête d'outil. Chargez-le depuis le panneau Filament, puis recommencez."
   The thermocouple or PT100 amplifier reported a fault or a reading out of range.: L'amplificateur de thermocouple ou de PT100 a signalé un défaut ou une mesure hors plage.
@@ -6593,6 +6614,7 @@ translations:
   ? This is a shell on the machine running this screen, as the user '{}'. Commands typed here run with that user's rights and can change or break the system, including the printer's firmware.
   : 'Ceci est un shell sur la machine qui exécute cet écran, en tant qu''utilisateur « {} ». Les commandes saisies ici s''exécutent avec les droits de cet utilisateur et peuvent modifier ou casser le système, y compris le firmware de l''imprimante.'
   'This is an emergency stop: the printer halts and Klipper restarts.': "Ceci est un arrêt d'urgence : l'imprimante s'arrête et Klipper redémarre."
+  This is as fine as the test goes.: 'Le test ne peut pas être plus fin.'
   This is exactly the data that will be sent: Voici exactement les données qui seront envoyées
   This is what data would be sent if enabled: Voici les données qui seraient envoyées si activé
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
@@ -6665,6 +6687,7 @@ translations:
   ? This replaces the printer's helper macros with the current version. A print is running, so Klipper restarts after it finishes.
   : 'Cela remplace les macros d''aide de l''imprimante par la version actuelle. Une impression est en cours, Klipper redémarrera une fois terminée.'
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "Cela remplace la disposition de l'écran d'accueil de cet écran pour cette imprimante par celle de l'écran de l'imprimante."
+  This result is for {}. Pick that filament first.: 'Ce résultat concerne {}. Choisissez d''abord ce filament.'
   This resume needs a newer version of HelixScreen.: Cette reprise nécessite une version plus récente de HelixScreen.
   This screen: 'Cet écran'
   This screen can't download videos over HTTPS: 'Cet écran ne peut pas télécharger de vidéos en HTTPS'
@@ -7069,6 +7092,7 @@ translations:
   Upload: Téléverser
   'A debug bundle is already being sent.': 'Un bundle de débogage est déjà en cours d''envoi.'
   'Wait {} seconds before sending another debug bundle.': 'Attendez {} secondes avant d''envoyer un autre bundle de débogage.'
+  Your saved limit: 'Votre limite enregistrée'
   'Your screen froze': 'L''écran s''est figé'
   'Send a debug bundle to help find out why?': 'Envoyer un bundle de débogage pour aider à trouver la cause ?'
   'Send': 'Envoyer'
@@ -7345,7 +7369,9 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: 'Le firmware de votre imprimante gère sa configuration, réglez donc ces valeurs là-bas.'
   Your printer's manual has the parts and lubricant for your model.: "Le manuel de votre imprimante indique pièces et lubrifiant pour votre modèle."
   Your start macro already sets a Z offset.: "Votre macro de démarrage définit déjà un décalage Z."
+  Your start value: 'Votre valeur de départ'
   Your tool map changes have not been applied.: "Vos modifications de la table des outils n'ont pas été appliquées."
+  Your toolhead's limit: 'Limite de votre tête d''outil'
   Your usual build plate is on: 'Votre plaque d''impression habituelle est en place'
   Your value holds to the top: "Votre valeur est conservée jusqu'en haut"
   Your {0} is set up for {1}, but it looks stock.: 'Votre {0} est configurée pour {1}, mais elle semble d''origine.'
@@ -7812,6 +7838,7 @@ translations:
   '{} macro not configured': Macro {} non configurée
   '{} maintenance tasks are due': "{} tâches de maintenance à effectuer"
   '{} matches.': '{} correspond.'
+  '{} max flow saved: {}': 'Débit max. de {} enregistré : {}'
   '{} may be half seated on the head. Check it by hand.': "{} est peut-être mal engagé sur la tête d'outil. Vérifiez à la main."
   '{} may cause unintended changes. Are you sure?': '{} peut entraîner des modifications non souhaitées. Êtes-vous sûr ?'
   '{} measured: X {:.3f} Y {:.3f} Z {:.3f} mm': '{} mesuré : X {:.3f} Y {:.3f} Z {:.3f} mm'
@@ -7954,6 +7981,7 @@ translations:
   · changed: '· modifié'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Trop faible pour le distinguer de l'erreur de mesure.
   '• Amber: the reading disagrees with where the filament should be.': '• Ambre : la mesure ne correspond pas à la position attendue du filament.'
+  • Clicking near the end is normal. You can cancel then and still pick.: '• Des claquements vers la fin sont normaux. Vous pouvez alors annuler et choisir quand même.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Désactivé : ignoré jusqu’à sa réactivation, et le firmware s’en souvient.'
   '• Homing: a homing move is seeking this sensor.': '• Homing : un mouvement de homing cherche ce capteur.'
   'Bed plate': 'Plaque d''impression'

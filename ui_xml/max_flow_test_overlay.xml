@@ -73,7 +73,7 @@
                             index="3" callback="on_flow_test_preset"/>
           </lv_obj>
           <test_print_flow_row name="flow_test_start"
-                               label="Start at" bind_value="flow_test_start" callback="on_flow_test_step"
+                               label="Start value" bind_value="flow_test_start" callback="on_flow_test_step"
                                value_callback="on_flow_test_type"/>
           <text_small name="flow_test_source"
                       width="100%" bind_text="flow_test_source" long_mode="dots" style_text_font="#cal_font_detail"

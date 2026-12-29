@@ -19,6 +19,7 @@ translations:
   'Uses your printer''s {} macro.': 'プリンターの{}マクロを使用します。'
   'Uses your printer''s {} and {} macros.': 'プリンターの{}マクロと{}マクロを使用します。'
   'Clear the bed: this replaces the readings typed so far.': 'ベッドを空にしてください。これまでに入力した測定値は置き換えられます。'
+  Clear the bed first. The extruder may click on the last patches.: '先にベッドを空にしてください。最後のパッチでエクストルーダーがカチカチ鳴ることがあります。'
   'Clear the bed, then clean the plate and the nozzle tip.': 'ベッドを空にしてから、プレートとノズル先端を清掃してください。'
   'Clear the bed and load {}.': 'ベッドを空にして{}をロードしてください。'
   'Clear the bed, then stay and watch each strip.': 'ベッドを空にし、そばで各ストリップを確認してください。'
@@ -36,6 +37,7 @@ translations:
   'Test cube': 'テストキューブ'
   'Reading the cube': 'キューブの見方'
   'A 25 mm cube that shows how your printer measures and prints.': 'プリンターの寸法と印刷品質がわかる 25 mm のキューブです。'
+  • Prints labeled patches, each at a higher flow. You tap the best one.: '• 流量を上げながらラベル付きのパッチを印刷します。最も良いものをタップします。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。'
   '%d-%d': '%d〜%d'
@@ -265,6 +267,7 @@ translations:
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: 'アラートやサウンド用のブザーまたはスピーカー。再生内容はサウンド設定で選べます。'
   A calibration is waiting to continue. Open it from Calibration.: "続行を待っているキャリブレーションがあります。キャリブレーションから開いてください。"
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: 'Moonrakerが配信するカメラ。ホーム画面にカメラウィジェットを追加すると、印刷中も映像を確認できます。'
+  'A careful guess: no limit is known': '控えめな推定値: 上限は不明です'
   A clean taper. Save these values.: 'きれいな先端です。この値を保存してください。'
   A cold pull is already running.: "コールドプルはすでに実行中です。"
   A command is malformed or names a device that does not exist.: 'コマンドの形式が不正か、存在しないデバイスを指定しています。'
@@ -1617,6 +1620,7 @@ translations:
 
   'Could not save the drying state: nothing was heated': '乾燥の状態を保存できませんでした: 何も加熱していません'
 
+  Could not save the limit.: '上限を保存できませんでした。'
   "Could not save the mesh as '{}': {}": "メッシュを '{}' として保存できませんでした: {}"
   Could not save the printer image tags: プリンター画像のタグの保存に失敗しました
   Could not set the WiFi country: WiFi の地域を設定できませんでした
@@ -2425,6 +2429,7 @@ translations:
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
   Finding the cutter: "カッターを検出中"
   Finding where the print stopped...: 印刷が止まった位置を探しています...
+  Finds how fast your hotend can melt this filament.: 'ホットエンドがこのフィラメントを溶かせる速さを調べます。'
   Finds the filament cutter's position: "フィラメントカッターの位置を検出します"
   Finds the speeds that leave fine vertical lines: '細い縦線が出る速度を見つけます'
   Fine: 微動
@@ -2432,6 +2437,7 @@ translations:
   Fine Outer: 微動・外側
   Fine-tune: "微調整"
   Fine-tune it: さらに微調整
+  Finer steps: '細かいステップ'
   Finish: 完了
   Finish or cancel the print before loading, unloading, or changing filament: フィラメントの装填・排出・交換の前に、印刷を完了またはキャンセルしてください
   Finish or cancel the print first: 先に印刷を完了またはキャンセルしてください
@@ -2591,6 +2597,7 @@ translations:
   Good evening: "こんばんは"
   Good match: "良好な一致"
   Good morning: "おはようございます"
+  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: '良いパッチは均一で、線同士が接しています。流量が多すぎると隙間や細く荒れた線が出ます。数値は mm³/s です。'
   Got it: 了解
   Gradient: グラデーション
   Gray: グレー
@@ -4147,6 +4154,7 @@ translations:
   Or Enter Manually: または手動で入力
   Or instead of turning the others: 他のネジを回す代わりに
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer のフィラメント収縮率: {}'
+  OrcaSlicer's limit for this material: 'この素材の OrcaSlicer の上限'
   Orifice diameter of the nozzle fitted to this head: "このヘッドに取り付けられたノズルの口径"
   Original: 'オリジナル'
   Original file location unknown: 元のファイルの場所が不明です
@@ -4284,6 +4292,7 @@ translations:
   Pick: 選択
   Pick Color: 色を選択
   Pick a lane that holds filament.: 'フィラメントのあるレーンを選んでください。'
+  Pick a printed patch: '印刷済みのパッチを選ぶ'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: 'HelixScreen の動作を選択します。すべて後で「設定」から変更できます。'
   Pick lane: 'レーンを選択'
   Pick the Lane Here: 'ここでレーンを選択'
@@ -4474,6 +4483,7 @@ translations:
   Print details: '印刷の詳細'
   Print did not start: 印刷は開始されませんでした
   Print a test tower instead: 代わりにテストタワーを印刷
+  Print again: 'もう一度印刷'
   Print canceled: 印刷がキャンセルされました
   Print complete: 印刷完了
   Print didn't start — printer may be busy or offline (B3 polls={}, status=0x{:02X}, error=0x{:02X}): 印刷が開始されませんでした — プリンターがビジー状態またはオフラインの可能性があります (B3 polls={}, status=0x{:02X}, error=0x{:02X})
@@ -4498,9 +4508,11 @@ translations:
   'Print setup failed: internal error': '印刷の準備に失敗しました: 内部エラー'
   Print status: 印刷ステータス
   Print the first-layer test?: 1層目テストを印刷しますか？
+  Print the max flow test?: '最大流量テストを印刷しますか?'
   Print the ring: 'リングを印刷'
   Print the ring again?: 'リングをもう一度印刷しますか？'
   Print the ring?: 'リングを印刷しますか？'
+  Print the test: 'テストを印刷'
   Print the test tower?: テストタワーを印刷しますか?
   Print timed out waiting for completion: 印刷の完了待ちでタイムアウトしました
   'Printed %d time': '%d 回印刷済み'
@@ -5140,6 +5152,7 @@ translations:
   'Save failed: {}': '保存に失敗しました: {}'
   Save Offsets: オフセットを保存
   Save for {}: "{} 用に保存"
+  Save it, or print finer steps up to the next patch.: '保存するか、次のパッチまで細かいステップで印刷します。'
   Save keeps the values this pass ran. Try again runs the marked changes.: '保存するとこのパスの値が残ります。再試行すると印の付いた変更で実行します。'
   Save offsets?: オフセットを保存しますか？
   Save or discard your changes before scanning a spool: 'スプールをスキャンする前に、変更を保存または破棄してください'
@@ -5157,6 +5170,7 @@ translations:
   Save to the printer config?: "プリンターの設定に保存しますか？"
   Save writes the print's material; off, it saves one offset for every print: "保存は印刷中の素材に書き込みます。オフにすると全印刷で1つのオフセットを保存します"
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれ、Klipper が再起動します。保持すると、次の再起動までこれらの値を使用します。"
+  Save {}: '{} を保存'
   Save {} mm for {}? Other materials keep their own offsets.: "{} mm を {} に保存しますか？他の素材のオフセットは変わりません。"
   Saved: '保存しました'
   Saved Z-Offset: 保存されたZ-Offset
@@ -5178,6 +5192,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: '{}に保存しました。このフィラメントが使用中になるたびに適用されます。'
   Saved values, and whether to ask before running: '保存した値と、実行前に確認するかどうか'
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: '保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。'
+  Saved, but your toolhead's own limit of {} still applies.: '保存しましたが、ツールヘッド自体の上限 {} が引き続き適用されます。'
   Saved, but {} could not be cleared and still shows this spool.: '保存しましたが、{} をクリアできず、このスプールが表示されたままです。'
   Saved. It takes effect at the next Klipper restart.: "保存しました。次回の Klipper 再起動後に反映されます。"
   Saved. The Calibration screen shows the new results.: '保存しました。キャリブレーション画面に新しい結果が表示されます。'
@@ -5641,6 +5656,7 @@ translations:
   Start print anyway?: それでも印刷を開始しますか？
   Start the calibration again: キャリブレーションをやり直してください
   Start the calibration again from the screen.: '画面からキャリブレーションをやり直してください。'
+  Start value: '開始値'
   Started: 開始
   Starting: '起動中'
   Starting Creality's services...: 'Crealityのサービスを開始しています...'
@@ -5833,6 +5849,7 @@ translations:
   Tap the bed's front-left corner: ベッドの手前左の角をタップ
   Tap the bed's front-right corner: ベッドの手前右の角をタップ
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d
+  Tap the highest number whose patch has no gaps: '隙間のないパッチのうち最も大きい数値をタップ'
   Tap the light: ライトをタップ
   Tap the nozzle tip: ノズルの先端をタップ
   Tap the part cooling fan: パーツ冷却ファンをタップ
@@ -6144,6 +6161,7 @@ translations:
   The heater will cycle on and off several times.: ヒーターは数回オン/オフを繰り返します。
   The height where the left side is cleanest, then where the front is.: "左側が最もきれいな高さ、次に手前が最もきれいな高さ。"
   The helper macros are installed and activate after Klipper restarts.: 'ヘルパーマクロはインストール済みで、Klipper の再起動後に有効になります。'
+  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: '最も高いパッチもきれいなので、実際の上限はさらに高い可能性があります。この値から始めてもう一度印刷してください。'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6419,6 +6437,9 @@ translations:
   'The tag was not remembered: the spool changed': 'タグは記憶されませんでした: スプールが変わりました'
   The temperature was changed elsewhere.: "温度が別の場所で変更されました。"
   The tensioners pull each belt to its target: 'テンショナーが各ベルトを目標まで引っ張ります'
+  The test does not fit this bed.: 'このベッドにはテストが収まりません。'
+  The test is made for 1.75 mm filament.: 'このテストは 1.75 mm フィラメント用です。'
+  The test needs filament in the toolhead. Load it first.: 'テストの印刷にはツールヘッドにフィラメントが必要です。先にロードしてください。'
   The test tower is not in the printer's config yet.: "テストタワーはまだプリンター設定にありません。"
   The test tower needs filament in the toolhead. Load it from the Filament panel, then start again.: "テストタワーにはツールヘッドにフィラメントが必要です。フィラメントパネルから装填してから、もう一度開始してください。"
   The thermocouple or PT100 amplifier reported a fault or a reading out of range.: 熱電対または PT100 アンプが異常または範囲外の値を報告しました。
@@ -6590,6 +6611,7 @@ translations:
   ? This is a shell on the machine running this screen, as the user '{}'. Commands typed here run with that user's rights and can change or break the system, including the printer's firmware.
   : 'これはこの画面を動かしているマシンのシェルで、ユーザー「{}」として動作します。ここで入力したコマンドはそのユーザーの権限で実行され、プリンターのファームウェアを含むシステムを変更したり破損させたりする可能性があります。'
   'This is an emergency stop: the printer halts and Klipper restarts.': これは緊急停止です：プリンターが停止し、Klipperが再起動します。
+  This is as fine as the test goes.: 'これ以上細かくはできません。'
   This is exactly the data that will be sent: これが送信されるデータです
   This is what data would be sent if enabled: これは有効にした場合に送信されるデータです
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
@@ -6662,6 +6684,7 @@ translations:
   ? This replaces the printer's helper macros with the current version. A print is running, so Klipper restarts after it finishes.
   : 'プリンターのヘルパーマクロを現在のバージョンに置き換えます。印刷中のため、Klipper は印刷完了後に再起動されます。'
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: "この画面のこのプリンター用ホームレイアウトを、プリンター本体の画面のレイアウトに置き換えます。"
+  This result is for {}. Pick that filament first.: 'この結果は {} のものです。先にそのフィラメントを選んでください。'
   This resume needs a newer version of HelixScreen.: この再開には新しいバージョンのHelixScreenが必要です。
   This screen: 'この画面'
   This screen can't download videos over HTTPS: 'この画面ではHTTPSで動画をダウンロードできません'
@@ -7067,6 +7090,7 @@ translations:
   Upload: アップロード
   'A debug bundle is already being sent.': 'デバッグバンドルはすでに送信中です。'
   'Wait {} seconds before sending another debug bundle.': '次のデバッグバンドルを送信するまで{}秒お待ちください。'
+  Your saved limit: '保存済みの上限'
   'Your screen froze': '画面が固まりました'
   'Send a debug bundle to help find out why?': '原因を調べるためにデバッグバンドルを送信しますか？'
   'Send': '送信'
@@ -7345,7 +7369,9 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: 'プリンターの設定はファームウェアが管理しているため、これらの値はファームウェア側で設定してください。'
   Your printer's manual has the parts and lubricant for your model.: "部品と潤滑剤はプリンターのマニュアルで確認できます。"
   Your start macro already sets a Z offset.: "スタートマクロはすでにZオフセットを設定しています。"
+  Your start value: '指定した開始値'
   Your tool map changes have not been applied.: "ツールマップの変更は適用されていません。"
+  Your toolhead's limit: 'ツールヘッドの上限'
   Your usual build plate is on: 'いつものビルドプレートが載っている'
   Your value holds to the top: "あなたの値は最上部まで維持されます"
   Your {0} is set up for {1}, but it looks stock.: 'お使いの{0}は{1}用に設定されていますが、標準状態のようです。'
@@ -7812,6 +7838,7 @@ translations:
   '{} macro not configured': '{} マクロが未設定です'
   '{} maintenance tasks are due': "{} 件のメンテナンスが期限です"
   '{} matches.': '{} が一致します。'
+  '{} max flow saved: {}': '{} の最大流量を保存しました: {}'
   '{} may be half seated on the head. Check it by hand.': "{}がツールヘッドに半分しか装着されていない可能性があります。手で確認してください。"
   '{} may cause unintended changes. Are you sure?': '{} は意図しない変更を引き起こす可能性があります。よろしいですか？'
   '{} measured: X {:.3f} Y {:.3f} Z {:.3f} mm': '{} 測定値: X {:.3f} Y {:.3f} Z {:.3f} mm'
@@ -7954,6 +7981,7 @@ translations:
   · changed: '· 変更あり'
   ±{:.2f} mm. Too small to tell from the measuring error.: '±{:.2f} mm。測定誤差と区別できないほど小さい値です。'
   '• Amber: the reading disagrees with where the filament should be.': '• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。'
+  • Clicking near the end is normal. You can cancel then and still pick.: '• 終盤にカチカチ鳴るのは正常です。そこでキャンセルしても選べます。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。'
   '• Homing: a homing move is seeking this sensor.': '• ホーミング: ホーミング動作がこのセンサーを探しています。'
   'Bed plate': 'ビルドプレート'

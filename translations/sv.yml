@@ -19,6 +19,7 @@ translations:
   Uses your printer's {} macro.: Använder skrivarens makro {}.
   Uses your printer's {} and {} macros.: Använder skrivarens makron {} och {}.
   'Clear the bed: this replaces the readings typed so far.': 'Töm byggplattan: detta ersätter de mätvärden du har angett hittills.'
+  Clear the bed first. The extruder may click on the last patches.: 'Töm byggplattan först. Extrudern kan klicka på de sista ytorna.'
   Clear the bed, then clean the plate and the nozzle tip.: Töm byggplattan och rengör sedan plattan och munstyckets spets.
   Clear the bed and load {}.: Töm byggplattan och mata in {}.
   Clear the bed, then stay and watch each strip.: Töm byggplattan och stanna sedan kvar och kontrollera varje remsa.
@@ -36,6 +37,7 @@ translations:
   Test cube: Testkub
   Reading the cube: Läser in kuben
   A 25 mm cube that shows how your printer measures and prints.: En kub på 25 mm som visar hur skrivaren mäter och skriver ut.
+  • Prints labeled patches, each at a higher flow. You tap the best one.: '• Skriver ut märkta ytor, var och en med högre flöde. Du trycker på den bästa.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y och Z: 25,00 mm vardera. Mät med skjutmått när kuben har svalnat.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Markeringar på Z-sidan: 5, 10, 15 och 20 mm höjd för att lokalisera en defekt.'
   '%d-%d': '%d–%d'
@@ -263,6 +265,7 @@ translations:
   A buzzer or speaker for alerts and sounds. Set what plays in the sound settings.: En summer eller högtalare för larm och ljud. Ställ in vad som spelas upp i ljudinställningarna.
   A calibration is waiting to continue. Open it from Calibration.: En kalibrering väntar på att fortsätta. Öppna den under Kalibrering.
   A camera Moonraker streams. Add the camera widget to the home screen to watch it, and see it during a print.: En kamera som Moonraker strömmar från. Lägg till kamerawidgeten på startskärmen för att visa bilden även under utskrift.
+  'A careful guess: no limit is known': 'En försiktig gissning: ingen gräns är känd'
   A clean taper. Save these values.: En ren avsmalning. Spara dessa värden.
   A cold pull is already running.: En kallutdragning pågår redan.
   A command is malformed or names a device that does not exist.: Ett kommando är felaktigt formaterat eller anger en enhet som inte finns.
@@ -1626,6 +1629,7 @@ translations:
   Could not save filament: Kunde inte spara filamentet
   Could not save the drying state: Kunde inte spara torkningsläget
   'Could not save the drying state: nothing was heated': Kunde inte spara torkningsläget. Ingenting värmdes upp
+  Could not save the limit.: 'Det gick inte att spara gränsen.'
   'Could not save the mesh as ''{}'': {}': 'Kunde inte spara höjdkartan som ''{}'': {}'
   Could not save the printer image tags: Kunde inte spara skrivarbildens taggar
   Could not set the WiFi country: Kunde inte ställa in land för wifi
@@ -2442,6 +2446,7 @@ translations:
   Find the print speeds that shake the printer: Hitta utskriftshastigheterna som får skrivaren att skaka
   Finding the cutter: Hittar skäraren
   Finding where the print stopped...: Söker efter var utskriften stoppades...
+  Finds how fast your hotend can melt this filament.: 'Tar reda på hur snabbt din hotend kan smälta detta filament.'
   Finds the filament cutter's position: Hittar filamentskärarens position
   Finds the speeds that leave fine vertical lines: Hittar hastigheterna som lämnar fina lodräta linjer
   Fine: Fin
@@ -2449,6 +2454,7 @@ translations:
   Fine Outer: Fin yttre
   Fine-tune: Finjustera
   Fine-tune it: Finjustera den
+  Finer steps: 'Finare steg'
   Finish: Slutför
   Finish or cancel the print before loading, unloading, or changing filament: Slutför eller avbryt utskriften innan du matar in, matar ut eller byter filament
   Finish or cancel the print first: Slutför eller avbryt utskriften först
@@ -2615,6 +2621,7 @@ translations:
   Good evening: God kväll
   Good match: Bra matchning
   Good morning: God morgon
+  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'Bra ytor är jämna, med linjer som möts. För högt flöde ger glipor eller tunna, grova linjer. Siffrorna är mm³/s.'
   Got it: Uppfattat
   Gradient: Toning
   Gray: Grå
@@ -4241,6 +4248,7 @@ translations:
   Or Enter Manually: Eller ange manuellt
   Or instead of turning the others: Eller i stället för att vrida de andra
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer-filamentets krympning: {}'
+  OrcaSlicer's limit for this material: 'OrcaSlicers gräns för detta material'
   Orifice diameter of the nozzle fitted to this head: Mynningsdiameter för munstycket i det här huvudet
   Original: Original
   Original file location unknown: Originalfilens plats är okänd
@@ -4378,6 +4386,7 @@ translations:
   Pick: Välj
   Pick Color: Välj färg
   Pick a lane that holds filament.: Välj en kanal som innehåller filament.
+  Pick a printed patch: 'Välj en utskriven yta'
   Pick how HelixScreen behaves. You can change any of these later in Settings.: Välj hur HelixScreen ska fungera. Du kan ändra allt detta senare i Inställningar.
   Pick lane: Välj kanal
   Pick the Lane Here: Välj kanalen här
@@ -4569,6 +4578,7 @@ translations:
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: Skriv ut en plan ring och mät den med ett skjutmått. Den visar skrivarens skevhet och filamentets krympning.
   Print a test tower and tune K by eye: Skriv ut ett testtorn och justera K med ögonmått
   Print a test tower instead: Skriv ut ett testtorn i stället
+  Print again: 'Skriv ut igen'
   Print canceled: Utskriften avbröts
   Print complete: Utskriften är klar
   Print completed: Utskrift slutförd
@@ -4597,9 +4607,11 @@ translations:
   'Print setup failed: internal error': 'Utskriftskonfigurationen misslyckades: internt fel'
   Print status: Utskriftsstatus
   Print the first-layer test?: Skriv ut förstlagertestet?
+  Print the max flow test?: 'Skriv ut maxflödestestet?'
   Print the ring: Skriv ut ringen
   Print the ring again?: Skriv ut ringen igen?
   Print the ring?: Skriv ut ringen?
+  Print the test: 'Skriv ut testet'
   Print the test tower?: Skriv ut testtornet?
   Print timed out waiting for completion: Tidsgränsen nåddes i väntan på att utskriften skulle slutföras
   Printed %d time: Skrev ut %d gång
@@ -5242,6 +5254,7 @@ translations:
   'Save failed: {}': 'Sparandet misslyckades: {}'
   Save Offsets: Spara förskjutningar
   Save for {}: Spara för {}
+  Save it, or print finer steps up to the next patch.: 'Spara det, eller skriv ut finare steg upp till nästa yta.'
   Save keeps the values this pass ran. Try again runs the marked changes.: Spara behåller värdena för det här passet. Försök igen kör de markerade ändringarna.
   Save offsets?: Spara förskjutningarna?
   Save or discard your changes before scanning a spool: Spara eller kasta ändringarna innan du skannar en spole
@@ -5263,6 +5276,7 @@ translations:
   Save to the printer config?: Spara i skrivarens konfiguration?
   Save writes the print's material; off, it saves one offset for every print: Med Spara skrivs materialet för utskriften. Med Av sparas en förskjutning för alla utskrifter.
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Spara skriver värdena till extruderns konfigurationsavsnitt och startar om Klipper. Behåll använder dem till nästa omstart.
+  Save {}: 'Spara {}'
   Save {} mm for {}? Other materials keep their own offsets.: Spara {} mm för {}? Andra material behåller sina egna förskjutningar.
   Saved: Sparad
   Saved Z-Offset: Sparad Z-förskjutning
@@ -5284,6 +5298,7 @@ translations:
   Saved to {}. It applies whenever this filament becomes active.: Sparat till {}. Det tillämpas när det här filamentet blir aktivt.
   Saved values, and whether to ask before running: Sparade värden och om en fråga ska visas före körning
   Saved, but Spoolman is offline, so price, location, lot and notes weren't.: Sparat, men Spoolman är frånkopplat, så pris, plats, parti och anteckningar sparades inte.
+  Saved, but your toolhead's own limit of {} still applies.: 'Sparat, men skrivhuvudets egen gräns på {} gäller fortfarande.'
   Saved, but {} could not be cleared and still shows this spool.: Sparat, men {} kunde inte rensas och visar fortfarande den här spolen.
   Saved. It takes effect at the next Klipper restart.: Sparat. Det börjar gälla vid nästa omstart av Klipper.
   Saved. The Calibration screen shows the new results.: Sparat. Kalibreringsskärmen visar de nya resultaten.
@@ -5760,6 +5775,7 @@ translations:
   Start print anyway?: Starta utskriften ändå?
   Start the calibration again: Starta kalibreringen igen
   Start the calibration again from the screen.: Starta kalibreringen igen från skärmen.
+  Start value: 'Startvärde'
   Started: Startad
   Starting: Startar
   Starting Creality's services...: Startar Crealitys tjänster...
@@ -5971,6 +5987,7 @@ translations:
   Tap the bed's front-left corner: Tryck på bäddens främre vänstra hörn
   Tap the bed's front-right corner: Tryck på bäddens främre högra hörn
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tryck på siktet (punkt %1$d av 3) – beröring %2$d av %3$d
+  Tap the highest number whose patch has no gaps: 'Tryck på den högsta siffran vars yta saknar glipor'
   Tap the light: Tryck på lampan
   Tap the nozzle tip: Tryck på munstycksspetsen
   Tap the part cooling fan: Tryck på detaljkylningsfläkten
@@ -6279,6 +6296,7 @@ translations:
   The heater will cycle on and off several times.: Värmaren slås på och av flera gånger.
   The height where the left side is cleanest, then where the front is.: Höjden där vänstersidan är renast och sedan där framsidan är renast.
   The helper macros are installed and activate after Klipper restarts.: Hjälpmakrona är installerade och aktiveras när Klipper startas om.
+  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'Den högsta ytan är ren, så den verkliga gränsen kan vara högre. Skriv ut igen och börja från detta värde.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : Värddatorn skickade inte rörelser till styrkortet i tid, vanligen för att den är överbelastad. Orsaken kan vara hög processor- eller växlingsanvändning, ett långsamt SD-kort, instabil strömförsörjning eller en webbkameraström.
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -6557,6 +6575,9 @@ translations:
   'The tag was not remembered: the spool changed': Taggen sparades inte eftersom spolen ändrades
   The temperature was changed elsewhere.: Temperaturen ändrades någon annanstans.
   The tensioners pull each belt to its target: Spännarna drar varje rem till sitt målvärde
+  The test does not fit this bed.: 'Testet får inte plats på denna byggplatta.'
+  The test is made for 1.75 mm filament.: 'Testet är gjort för filament på 1,75 mm.'
+  The test needs filament in the toolhead. Load it first.: 'Testet behöver filament i skrivhuvudet. Mata in det först.'
   The test tower is not in the printer's config yet.: Testtornet finns ännu inte i skrivarens konfiguration.
   The test tower needs filament in the toolhead. Load it from the Filament panel, then start again.: Testtornet kräver filament i skrivhuvudet. Mata in det från filamentpanelen och starta sedan igen.
   The thermocouple or PT100 amplifier reported a fault or a reading out of range.: Termoelementet eller PT100-förstärkaren rapporterade ett fel eller ett värde utanför intervallet.
@@ -6739,6 +6760,7 @@ translations:
   ? This is a shell on the machine running this screen, as the user '{}'. Commands typed here run with that user's rights and can change or break the system, including the printer's firmware.
   : Detta är ett kommandoskal på datorn som kör skärmen, som användaren '{}'. Kommandon här körs med användarens rättigheter och kan ändra eller skada systemet, inklusive skrivarens fasta programvara.
   'This is an emergency stop: the printer halts and Klipper restarts.': Detta är ett nödstopp. Skrivaren stannar och Klipper startar om.
+  This is as fine as the test goes.: 'Finare än så går inte testet.'
   This is exactly the data that will be sent: Detta är exakt de data som kommer att skickas
   This is what data would be sent if enabled: Detta är de data som skulle skickas om det var aktiverat
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
@@ -6811,6 +6833,7 @@ translations:
   ? This replaces the printer's helper macros with the current version. A print is running, so Klipper restarts after it finishes.
   : Detta ersätter skrivarens hjälpmakron med den aktuella versionen. En utskrift pågår, så Klipper startar om när den är klar.
   This replaces this screen's home layout for this printer with the one on the printer's own screen.: Detta ersätter hemskärmens layout för skrivaren med layouten från skrivarens egen skärm.
+  This result is for {}. Pick that filament first.: 'Detta resultat gäller {}. Välj det filamentet först.'
   This resume needs a newer version of HelixScreen.: Detta återupptagande kräver en nyare version av HelixScreen.
   This screen: Denna skärm
   This screen can't download videos over HTTPS: Denna skärm kan inte hämta videor över HTTPS
@@ -7231,6 +7254,7 @@ translations:
   Upload: Ladda upp
   A debug bundle is already being sent.: Ett felsökningspaket skickas redan.
   Wait {} seconds before sending another debug bundle.: Vänta {} sekunder innan du skickar ett nytt felsökningspaket.
+  Your saved limit: 'Din sparade gräns'
   Your screen froze: Skärmen låste sig
   Send a debug bundle to help find out why?: Skicka ett felsökningspaket för att hjälpa till att ta reda på varför?
   Send: Skicka
@@ -7518,7 +7542,9 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: Skrivarens fasta programvara hanterar konfigurationen, så ställ in dessa värden där.
   Your printer's manual has the parts and lubricant for your model.: Skrivarens handbok anger delarna och smörjmedlet för din modell.
   Your start macro already sets a Z offset.: Startmakrot ställer redan in en Z-förskjutning.
+  Your start value: 'Ditt startvärde'
   Your tool map changes have not been applied.: Ändringarna i verktygskartan har inte tillämpats.
+  Your toolhead's limit: 'Skrivhuvudets gräns'
   Your usual build plate is on: Din vanliga byggplatta sitter på
   Your value holds to the top: Ditt värde håller hela vägen till toppen
   Your {0} is set up for {1}, but it looks stock.: Din {0} är konfigurerad för {1}, men ser ut att vara i standardutförande.
@@ -7978,6 +8004,7 @@ translations:
   '{} macro not configured': '{}-makrot är inte konfigurerat'
   '{} maintenance tasks are due': '{} underhållsuppgifter är förfallna'
   '{} matches.': '{} stämmer överens.'
+  '{} max flow saved: {}': 'Maxflöde för {} sparat: {}'
   '{} may be half seated on the head. Check it by hand.': '{} kan sitta halvvägs på skrivhuvudet. Kontrollera det för hand.'
   '{} may cause unintended changes. Are you sure?': '{} kan orsaka oavsiktliga ändringar. Är du säker?'
   '{} measured: X {:.3f} Y {:.3f} Z {:.3f} mm': '{} uppmätt: X {:.3f} Y {:.3f} Z {:.3f} mm'
@@ -8096,6 +8123,7 @@ translations:
   · changed: · ändrad
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. För litet för att skilja från mätfelet.
   '• Amber: the reading disagrees with where the filament should be.': '• Bärnstensfärgad: avläsningen stämmer inte med var filamentet borde vara.'
+  • Clicking near the end is normal. You can cancel then and still pick.: '• Klickljud mot slutet är normalt. Du kan avbryta då och ändå välja.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Avstängd: ignoreras tills den slås på igen, och den fasta programvaran minns det.'
   '• Homing: a homing move is seeking this sensor.': '• Referenskörning: en referensrörelse söker denna sensor.'
   Bed plate: Byggplatta
