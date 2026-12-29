@@ -132,6 +132,19 @@ uninstall_qidi_3mf_thumbs() {
     return 0
 }
 
+# Remove the screen light switch units (Sovol M1D) and leave the light on.
+# config/refresh-service-units.sh installs them. No-op where they are absent.
+uninstall_backlight_units() {
+    $SUDO systemctl stop helixscreen-backlight.path helixscreen-backlight.service 2>/dev/null || true
+    $SUDO systemctl disable helixscreen-backlight.path 2>/dev/null || true
+    $SUDO rm -f /etc/systemd/system/helixscreen-backlight.path
+    $SUDO rm -f /etc/systemd/system/helixscreen-backlight.service
+    if [ -x /usr/bin/lcd_bl_ctrl ]; then
+        $SUDO /usr/bin/lcd_bl_ctrl 1 || true
+    fi
+    return 0
+}
+
 # Re-enable services that were disabled during installation
 # Reads the state file and reverses each recorded disable action
 #
@@ -994,6 +1007,7 @@ uninstall() {
         $SUDO rm -f /etc/systemd/system/helixscreen-update.service
         remove_first_boot_unit
         uninstall_qidi_3mf_thumbs
+        uninstall_backlight_units
         remove_permission_rules
         $SUDO systemctl daemon-reload
     else
@@ -1299,6 +1313,7 @@ clean_old_installation() {
     $SUDO rm -f /etc/systemd/system/helixscreen-update.service
     remove_first_boot_unit
     uninstall_qidi_3mf_thumbs
+    uninstall_backlight_units
     remove_permission_rules
     $SUDO systemctl daemon-reload 2>/dev/null || true
 
