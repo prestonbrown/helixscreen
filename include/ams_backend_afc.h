@@ -908,6 +908,13 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// a lane, which is no eject and says nothing about its spool. mutex_ held.
     [[nodiscard]] bool lane_released_locked(const std::string& lane_name) const;
 
+    /// Tell the record store which lane is which slot. mutex_ held.
+    void name_record_lanes_locked();
+    /// Records belong to a lane's name: its slot depends on the units present.
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore& store) override;
+    void on_lane_records_read_locked() override;
+    [[nodiscard]] int bypass_lane_index_locked() const override;
+
     /// Another lane has slot @p slot_index now: file that lane's readings there in place of the
     /// last one's. The caller has the records read again. mutex_ held.
     void refile_slot_locked(int slot_index);
@@ -1026,6 +1033,9 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// then on a lane keeps its slot number for as long as this backend lives, because edits,
     /// waiting loads and open dialogs hold slot numbers. Unset, the numbers are provisional.
     std::optional<UnitLanes> lane_order_;
+    /// The lane of each slot as first numbered with units present: what a saved record that
+    /// carries only a number is about.
+    std::vector<std::string> numbered_lanes_;
 
     // For display and logs only: AFC no longer writes it (its #451), so it is "unknown" or old.
     std::string afc_version_{"unknown"};

@@ -313,7 +313,8 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   an empty id clears it. HelixScreen never writes `lane_data`: AFC publishes the id itself.
 - **Fields AFC cannot hold** (color name, catalog pick, total weight, and the vendor and name
   above where AFC cannot take them) go to HelixScreen's extras namespace
-  `helix-screen-afc-overrides`, read by the same 10 s poll as every lane record; a spool id,
+  `helix-screen-afc-overrides`, one record per lane name (`docs/devel/FILAMENT_SLOT_METADATA.md`),
+  read by the same 10 s poll as every lane record; a spool id,
   material or color found there is ignored.
 - **No Spoolman on AFC** (its status `spoolman` is `false` or null): `SET_SPOOL_ID` does nothing
   and still answers OK (in AFC's AFC_spool.py, cmd_SET_SPOOL_ID runs only with Spoolman configured), so a

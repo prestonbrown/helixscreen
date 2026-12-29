@@ -15,7 +15,9 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "hv/json.hpp" // JSON_HPP_OK: LaneDataRecord holds the wire json by value
 
@@ -116,7 +118,24 @@ struct LaneDataRecord {
     FilamentSlotOverride record;
     nlohmann::json wire;
     std::string key{}; ///< The database key it was read under; empty for the style's own
+    /// In a store that knows its lanes by name: the numbered keys the lane's record is or was
+    /// under. The next write or clear of the lane deletes them.
+    std::vector<std::string> numbered_keys{};
+    /// The record has yet to move to its lane's name, or its old copy to be deleted.
+    bool move_due = false;
 };
+
+/// For a namespace whose records belong to a lane's NAME, since the slot a lane has changes with
+/// the units present: which lane is which slot now, and which lane a record that carries only a
+/// number is about.
+struct NamedLanes {
+    std::vector<std::string> by_slot;
+    std::vector<std::string> by_number;
+};
+
+/// Where the bypass record sits among the slots of a store with NamedLanes, clear of any lane.
+/// Its key there is kBypassLaneName.
+inline constexpr int kNamedBypassIndex = kLanesPerBackend - 1;
 
 /// Why a lane record is written.
 enum class WriteCause {
@@ -159,6 +178,15 @@ using FirmwareCopies = std::unordered_map<int, nlohmann::json>;
 parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_style,
                          const std::string& log_tag = "shared", FirmwareCopies* copies = nullptr);
 
+/// The same for a store with NamedLanes. A record under a lane's name is that lane's; one under a
+/// number is lanes.by_number's, and wins over the named one only when it was written later, by an
+/// older HelixScreen. A numbered record equal to a named one is what a move cut short left behind,
+/// so it is that lane's whatever its number says now. A record no slot answers for is left out and
+/// never touched.
+[[nodiscard]] std::unordered_map<int, LaneDataRecord>
+parse_named_records(const nlohmann::json& namespace_doc, const NamedLanes& lanes,
+                    const std::string& log_tag);
+
 /// Reads and writes one backend's lane records in Moonraker's database. There
 /// is no local copy: what the last read returned is all it holds, and a write
 /// that fails is reported, never queued.
@@ -196,11 +224,21 @@ class FilamentSlotOverrideStore {
         read_required_ = true;
     }
 
+    /// Key the records by lane name from here on. Call again whenever a slot's lane changes: a
+    /// read already out no longer counts as current.
+    void name_lanes(NamedLanes lanes);
+
+    /// Move each numbered record the last read placed on a lane to that lane's name: written
+    /// there first, deleted under its number once that landed, and finish a move cut short. Each
+    /// lane is tried once in a store's life, so a database that refuses is not asked over and over.
+    void migrate_numbered_records();
+
     /// Where the store's writes stood when a read was sent. A read whose
     /// reply arrives after a write was in flight or landed may predate it.
     struct ReadTicket {
         std::uint64_t writes_landed = 0;
         bool no_write_in_flight = true;
+        std::uint64_t lanes_named = 0;
     };
     [[nodiscard]] ReadTicket read_ticket() const;
     /// True when no write was in flight when @p ticket was taken, none is in
@@ -294,6 +332,9 @@ class FilamentSlotOverrideStore {
     bool read_required_ = false;
     bool read_adopted_ = false;
     ExtrasFields extras_fields_;
+    std::shared_ptr<const NamedLanes> lanes_; ///< null: records are keyed by slot number
+    std::uint64_t lanes_named_ = 0;           ///< name_lanes() calls
+    std::unordered_set<int> migrated_;        ///< slots migrate_numbered_records() has tried
 
     /// Shared with the write callbacks, which may outlive the store.
     struct WriteClock {
@@ -305,7 +346,9 @@ class FilamentSlotOverrideStore {
         /// The key each held record was read under. A write goes there: under another key it would
         /// be a second record for the slot, and a clear would leave the first one standing.
         std::unordered_map<int, std::string> keys;
-        std::unordered_map<int, std::uint64_t> turns; ///< Writes begun per slot
+        std::unordered_map<int, std::vector<std::string>> numbered; ///< numbered_keys, by slot
+        std::unordered_set<int> move_due;                           ///< LaneDataRecord::move_due
+        std::unordered_map<int, std::uint64_t> turns;               ///< Writes begun per slot
         /// Orders the sends themselves. No callback of a write takes it; recursive for one that
         /// answers at once and starts another.
         std::recursive_mutex send_order;

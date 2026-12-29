@@ -957,6 +957,8 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     system_info_.units.push_back(unit);
     system_info_.total_slots = lane_count;
     lane_order_.reset();
+    numbered_lanes_.clear();
+    name_record_lanes_locked();
     refresh_unit_toolhead_sensors_unlocked();
 
     // One tool per lane until the lanes' `map` says otherwise.
@@ -1075,6 +1077,34 @@ bool AmsBackendAfc::lane_released_locked(const std::string& lane_name) const {
            !lane_in_applied_unit(lane_name);
 }
 
+void AmsBackendAfc::name_record_lanes_locked() {
+    if (override_store_) {
+        configure_lane_record_store_locked(*override_store_);
+    }
+}
+
+void AmsBackendAfc::configure_lane_record_store_locked(
+    helix::ams::FilamentSlotOverrideStore& store) {
+    ams::NamedLanes lanes;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        lanes.by_slot.push_back(slots_.name_of(i));
+    }
+    // An AFC that never completes its unit list keeps the slots as discovered.
+    lanes.by_number = lane_order_ ? numbered_lanes_ : lanes.by_slot;
+    store.name_lanes(std::move(lanes));
+}
+
+void AmsBackendAfc::on_lane_records_read_locked() {
+    // Provisional numbers may put a record on another lane.
+    if (lane_order_ && override_store_) {
+        override_store_->migrate_numbered_records();
+    }
+}
+
+int AmsBackendAfc::bypass_lane_index_locked() const {
+    return slots_.is_initialized() ? ams::kNamedBypassIndex : -1;
+}
+
 void AmsBackendAfc::refile_slot_locked(int slot_index) {
     const ams::LaneId lane = lane_id(slot_index);
     ams::reset_lane_to_machine_readings(lane);
@@ -1138,6 +1168,10 @@ void AmsBackendAfc::reorganize_slots() {
         if (one_unit_has_all) {
             const std::string& unit_name = present.front().first;
             lane_order_ = UnitLanes{{unit_name, names_before}};
+            if (numbered_lanes_.empty()) {
+                numbered_lanes_ = names_before;
+                name_record_lanes_locked();
+            }
             system_info_.units[0].name = unit_name;
             for (const auto& uinfo : unit_infos_) {
                 if (uinfo.type + " " + uinfo.name == unit_name) {
@@ -1158,8 +1192,14 @@ void AmsBackendAfc::reorganize_slots() {
     } else {
         spdlog::warn("[AMS AFC] A lane moved to another unit; numbering the slots anew");
         lane_order_ = present;
+        numbered_lanes_.clear();
     }
     reorder_slots_by_name_unlocked(*lane_order_);
+    if (numbered_lanes_.empty()) {
+        for (int i = 0; i < slots_.slot_count(); ++i) {
+            numbered_lanes_.push_back(slots_.name_of(i));
+        }
+    }
 
     // Every unit is built anew. What is not derived again below is gone, because the parser that
     // wrote it may not run again for minutes. A unit that left keeps what described it.
@@ -1231,6 +1271,8 @@ void AmsBackendAfc::reorganize_slots() {
     }
 
     system_info_.total_slots = global_slot_offset;
+
+    name_record_lanes_locked();
 
     // Only the provisional numbers move, and a slot that is new.
     bool refiled = false;
