@@ -4495,6 +4495,7 @@ translations:
   This feature requires different hardware or configuration: Questa funzione richiede hardware o configurazione diversi
   Stopped. Restart Moonraker to start it again.: "Arrestato. Riavvia Moonraker per avviarlo di nuovo."
   This filament system does not report buffer or flow data.: Questo sistema filamento non riporta dati di buffer o flusso.
+  This printer sets the active spool itself: "Questa stampante imposta da sé la bobina attiva"
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: 'Questo file stampa {0} e {1} con un solo ugello. {0} può bruciarsi e ostruire l''ugello alle temperature di {1}.'
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: 'Questo file stampa {0} e {1} insieme. Il calore di camera e piano richiesto da {1} può ammorbidire {0} e intasarne l''ugello.'
   This file was sliced for {} but {} is loaded.: Questo file è stato sezionato per

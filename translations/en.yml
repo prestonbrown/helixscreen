@@ -4401,6 +4401,7 @@ translations:
   This feature requires different hardware or configuration: This feature requires different hardware or configuration
   Stopped. Restart Moonraker to start it again.: "Stopped. Restart Moonraker to start it again."
   This filament system does not report buffer or flow data.: This filament system does not report buffer or flow data.
+  This printer sets the active spool itself: This printer sets the active spool itself
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.
   This file was sliced for {} but {} is loaded.: This file was sliced for {} but {}

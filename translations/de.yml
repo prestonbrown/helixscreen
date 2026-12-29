@@ -4504,6 +4504,7 @@ translations:
   This feature requires different hardware or configuration: Diese Funktion erfordert andere Hardware oder Konfiguration
   Stopped. Restart Moonraker to start it again.: "Gestoppt. Moonraker neu starten, um es wieder zu starten."
   This filament system does not report buffer or flow data.: Dieses Filamentsystem meldet keine Puffer- oder Flussdaten.
+  This printer sets the active spool itself: "Dieser Drucker setzt die aktive Spule selbst"
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: 'Diese Datei druckt {0} und {1} durch eine Düse. {0} kann bei Temperaturen für {1} verbrennen und die Düse verstopfen.'
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: 'Diese Datei druckt {0} und {1} zusammen. Die Kammer- und Betttemperatur für {1} kann {0} erweichen und seine Düse verstopfen.'
   This file was sliced for {} but {} is loaded.: Diese Datei wurde für {} gesliced,
