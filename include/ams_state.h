@@ -368,6 +368,10 @@ class AmsState {
     void init_backend_from_hardware(const helix::PrinterDiscovery& hardware, IMoonrakerAPI* api,
                                     helix::IMoonrakerClient* client);
 
+    /// Hand every backend a status carrying every subscribed field of each object it
+    /// names (IActiveSpoolSwitcherReport::drop_unstated_switchers()). Main thread.
+    void drop_unstated_switchers(const nlohmann::json& whole_status);
+
     /**
      * @brief Set the AMS backend
      *

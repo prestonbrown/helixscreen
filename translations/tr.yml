@@ -4100,6 +4100,7 @@ translations:
   "OpenAMS manages this spool's link": "Bu makaranın bağlantısını OpenAMS yönetir"
   "This filament system has no tip forming to tune": "Bu filament sisteminde ayarlanabilir uç şekillendirme yok"
   "This filament system keeps its own spool records": "Bu filament sistemi kendi makara kayıtlarını tutar"
+  "This printer sets the active spool itself": "Bu yazıcı etkin makarayı kendisi ayarlar"
   "Opened": "Açıldı"
   "Operation": "İşlem"
   "Operation already in progress": "İşlem zaten devam ediyor"

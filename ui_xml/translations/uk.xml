@@ -6451,6 +6451,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."/>
+  <translation tag="This printer sets the active spool itself" uk="Цей принтер сам задає активну котушку"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely."/>
   <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed."/>

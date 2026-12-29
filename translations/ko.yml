@@ -4132,6 +4132,7 @@ translations:
   OpenAMS manages this spool's link: 'OpenAMS가 이 스풀의 연결을 관리합니다'
   This filament system has no tip forming to tune: '이 필라멘트 시스템에는 튜닝할 끝부분 성형 기능이 없습니다'
   This filament system keeps its own spool records: '이 필라멘트 시스템은 자체 스풀 기록을 유지합니다'
+  This printer sets the active spool itself: '이 프린터는 활성 스풀을 자체적으로 설정합니다'
   Opened: '열림'
   Operation: '작업'
   Operation already in progress: '작업이 이미 진행 중입니다'

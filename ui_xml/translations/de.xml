@@ -390,7 +390,7 @@
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." de="PNG-, JPG- oder BMP-Dateien in den Ordner icons in der HelixScreen-Konfiguration legen oder in Web Setup hochladen."/>
   <translation tag="Add Part Fan to MPC" de="Bauteillüfter zu MPC hinzufügen"/>
   <translation tag="Add Printer" de="Drucker hinzufügen"/>
-  <translation tag="Add Tower to Config" de="Turm zur Konfiguration hinzufügen"/>
+  <translation tag="Add Tower to Config" de="Turm hinzufügen"/>
   <translation tag="Add Vendor" de="Hersteller hinzufügen"/>
   <translation tag="Add Widget" de="Widget hinzufügen"/>
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" de="Fügt [include helix-plr/*.cfg] zu printer.cfg hinzu, damit ein Fortsetzen das Bettnetz lädt, mit dem der Druck begonnen hat"/>
@@ -1786,7 +1786,7 @@
   <translation tag="Each tap sets a new value from this layer up." de="Jeder Tipp setzt ab dieser Schicht einen neuen Wert."/>
   <translation tag="Each tensioner pulls its belt to the target" de="Jeder Spanner zieht seinen Riemen auf den Zielwert"/>
   <translation tag="Each tower tunes one value" de="Jeder Turm stimmt einen Wert ab"/>
-  <translation tag="Each tower tunes one value. Judge it side-lit." de="Jeder Turm stimmt einen Wert ab. Beurteile ihn seitlich beleuchtet."/>
+  <translation tag="Each tower tunes one value. Judge it side-lit." de="Ein Wert pro Turm. Seitlich beleuchtet prüfen."/>
   <translation tag="Edit" de="Bearbeiten"/>
   <translation tag="Edit Filament" de="Filament bearbeiten"/>
   <translation tag="Edit Slot" de="Slot bearbeiten"/>
@@ -2421,7 +2421,7 @@
   <translation tag="Front, side-lit: the speed transitions." de="Front, seitlich beleuchtet: die Geschwindigkeitsübergänge."/>
   <translation tag="Front, side-lit: where do the speed transitions look best?" de="Front, seitlich beleuchtet: wo sehen die Geschwindigkeitsübergänge am besten aus?"/>
   <translation tag="Front, {:.0f}% kept" de="Front, {:.0f} % behalten"/>
-  <translation tag="Front: pause, slow spot" de="Front: Pause, langsame Stelle"/>
+  <translation tag="Front: pause, slow spot" de="Front: Pause, langsam"/>
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." de="Vorne: die Ränder der langsamen Mitte, die Pause und die langsame Stelle."/>
   <translation tag="Front: where do the marked spots look cleanest?" de="Vorne: wo sehen die markierten Stellen am saubersten aus?"/>
   <translation tag="Full" de="Vollständig"/>
@@ -4445,7 +4445,7 @@
   <translation tag="Printing: start after this job" de="Druck läuft: nach diesem Auftrag starten"/>
   <translation tag="Prints" de="Drucke"/>
   <translation tag="Prints Trend" de="Drucktrend"/>
-  <translation tag="Prints on its own, about {}" de="Druckt selbstständig, etwa {}"/>
+  <translation tag="Prints on its own, about {}" de="Druckt allein, etwa {}"/>
   <translation tag="Prints that use several tools can&apos;t be resumed." de="Drucke mit mehreren Werkzeugen können nicht fortgesetzt werden."/>
   <translation tag="Private:" de="Privat:"/>
   <translation tag="Pro" de="Pro"/>
@@ -6451,6 +6451,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." de="Dieser Drucker sieht aus wie ein {} ({}% Konfidenz), ist aber als {} eingerichtet. Ein falscher Typ wendet falsche Optionen und Voreinstellungen für die Druckvorbereitung an."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." de="Dieser Drucker sieht aus wie ein {} ({}% Konfidenz). Wählst du das Modell, werden seine Optionen und Voreinstellungen für die Druckvorbereitung aktiviert."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." de="Dieser Drucker nutzt ein nichtlineares Pressure-Advance-Modell, und ein klassischer K-Turm würde einen Teil davon überschreiben. Nutze den Nichtlinear-Tuner."/>
+  <translation tag="This printer sets the active spool itself" de="Dieser Drucker setzt die aktive Spule selbst"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" de="Den INDX-Makros dieses Druckers fehlt: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." de="Die Klipper-Version dieses Druckers kann einen Druck nicht sicher fortsetzen."/>
   <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." de="Die Klipper-Version dieses Druckers kann eine Datei nicht mittendrin starten, daher kann der Druck nicht fortgesetzt werden."/>
@@ -7045,7 +7046,7 @@
   <translation tag="When this spool runs out, printing continues from {}." de="Wenn diese Spule ausläuft, wird mit {} weitergedruckt."/>
   <translation tag="When this spool runs out, the print pauses." de="Wenn diese Spule ausläuft, pausiert der Druck."/>
   <translation tag="Where UI sounds play" de="Wo UI-Töne abgespielt werden"/>
-  <translation tag="Where sides converge" de="Wo die Seiten zusammenlaufen"/>
+  <translation tag="Where sides converge" de="Wo Seiten sich treffen"/>
   <translation tag="Where this pressure advance came from" de="Woher dieser Pressure Advance kommt"/>
   <translation tag="Where to look" de="Worauf du achten musst"/>
   <translation tag="Whether filament is loaded" de="Ob Filament geladen ist"/>
@@ -7474,7 +7475,7 @@
   <translation tag="waiting for the printer" de="wartet auf den Drucker"/>
   <translation tag="was {:.0f}%" de="war {:.0f}%"/>
   <translation tag="was {}" de="vorher {}"/>
-  <translation tag="watch each strip, then judge" de="jeden Streifen beobachten, dann beurteilen"/>
+  <translation tag="watch each strip, then judge" de="jeden Streifen prüfen"/>
   <translation tag="what you turned" de="was du gedreht hast"/>
   <translation tag="with:" de="durch:"/>
   <translation tag="within one bin" de="innerhalb eines Bins"/>

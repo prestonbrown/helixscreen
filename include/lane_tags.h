@@ -139,6 +139,12 @@ class Board {
     /// not among @p printer_objects. Returns true when switches_active_spool() changed.
     bool retain_switchers(const std::vector<std::string>& printer_objects);
 
+    /// Forget a source whose object @p whole_status holds without the key. @p whole_status
+    /// must carry every subscribed field of each object it names: a changes-only frame, or
+    /// a snapshot stripped of newer fields, says nothing by leaving one out. Returns true
+    /// when switches_active_spool() changed.
+    bool drop_unstated_switchers(const nlohmann::json& whole_status);
+
     void clear();
 
   private:

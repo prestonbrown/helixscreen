@@ -390,7 +390,7 @@
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." it="Aggiungi file PNG, JPG o BMP alla cartella icons nella configurazione di HelixScreen, oppure caricali in Web Setup."/>
   <translation tag="Add Part Fan to MPC" it="Aggiungi ventola pezzo a MPC"/>
   <translation tag="Add Printer" it="Aggiungi stampante"/>
-  <translation tag="Add Tower to Config" it="Aggiungi torre alla configurazione"/>
+  <translation tag="Add Tower to Config" it="Aggiungi torre"/>
   <translation tag="Add Vendor" it="Aggiungi fornitore"/>
   <translation tag="Add Widget" it="Aggiungi widget"/>
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" it="Aggiunge [include helix-plr/*.cfg] a printer.cfg così che una ripresa ricarichi la mesh con cui è iniziata la stampa"/>
@@ -1786,7 +1786,7 @@
   <translation tag="Each tap sets a new value from this layer up." it="Ogni tocco imposta un nuovo valore da questo strato in su."/>
   <translation tag="Each tensioner pulls its belt to the target" it="Ogni tenditore porta la sua cinghia al valore obiettivo"/>
   <translation tag="Each tower tunes one value" it="Ogni torre regola un valore"/>
-  <translation tag="Each tower tunes one value. Judge it side-lit." it="Ogni torre regola un valore. Valutala con luce laterale."/>
+  <translation tag="Each tower tunes one value. Judge it side-lit." it="Un valore per torre. Valuta con luce laterale."/>
   <translation tag="Edit" it="Modifica"/>
   <translation tag="Edit Filament" it="Modifica filamento"/>
   <translation tag="Edit Slot" it="Modifica Slot"/>
@@ -6451,6 +6451,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." it="Questa stampante sembra una {} (affidabilità {}%), ma è configurata come {}. Un tipo errato applica opzioni pre-stampa e preset errati."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." it="Questa stampante sembra una {} (affidabilità {}%). Scegliendo il modello si attivano le sue opzioni pre-stampa e i suoi preset."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." it="Questa stampante usa un modello di pressure advance non lineare, e una torre K classica ne sovrascriverebbe una parte. Usa la taratura non lineare."/>
+  <translation tag="This printer sets the active spool itself" it="Questa stampante imposta da sé la bobina attiva"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" it="Alle macro INDX di questa stampante manca: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." it="La versione di Klipper di questa stampante non può riprendere una stampa in sicurezza."/>
   <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." it="La versione di Klipper di questa stampante non può avviare un file a metà, quindi la stampa non può essere ripresa."/>

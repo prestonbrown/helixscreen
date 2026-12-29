@@ -308,20 +308,6 @@ void AmsPanel::init_subjects() {
             spdlog::debug("[AmsPanel] Current slot changed: {}", slot);
             self->update_current_slot_highlight(slot);
             self->update_path_canvas_from_backend();
-
-            // Auto-set active Spoolman spool when slot becomes active, unless
-            // something else switches it (spool_to_activate()).
-            const int spool =
-                self->api_ ? spool_to_activate(AmsState::instance().get_backend(), slot) : 0;
-            if (spool > 0) {
-                spdlog::info("[AmsPanel] Slot {} has Spoolman ID {}, setting as active spool", slot,
-                             spool);
-                self->api_->spoolman().set_active_spool(
-                    spool, []() { spdlog::debug("[AmsPanel] Active spool set successfully"); },
-                    [](const MoonrakerError& err) {
-                        spdlog::warn("[AmsPanel] Failed to set active spool: {}", err.message);
-                    });
-            }
         },
         AmsState::instance().get_subjects_lifetime());
 

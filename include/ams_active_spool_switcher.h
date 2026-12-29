@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "json_fwd.h"
+
 #include <string>
 #include <vector>
 
@@ -26,6 +28,10 @@ class IActiveSpoolSwitcherReport {
     /// forgotten. A lost connection forgets nothing, so nothing is sent on a reconnect
     /// before the first status arrives. Main thread.
     virtual void retain_switchers(const std::vector<std::string>& printer_objects) = 0;
+
+    /// @p whole_status carries every subscribed field of each object it names: a source
+    /// whose object lacks the key no longer says it switches the spool. Main thread.
+    virtual void drop_unstated_switchers(const nlohmann::json& whole_status) = 0;
 
   protected:
     ~IActiveSpoolSwitcherReport() = default;

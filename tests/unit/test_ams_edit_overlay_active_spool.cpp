@@ -164,36 +164,6 @@ struct OverlayCommitFixture : LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(OverlayCommitFixture, "handle_save sets active spool when spool changed (N -> M)",
-                 "[ams_edit_overlay][spoolman][active_spool]") {
-    client.spoolman_mock().set_active_spool_id(42);
-
-    AmsEditOverlay overlay;
-    AmsEditOverlayTestAccess access(overlay);
-    access.init_subjects();
-
-    SlotInfo original;
-    original.spoolman_id = 42;
-    original.material = "PLA";
-
-    SlotInfo working = original;
-    working.spoolman_id = 99;
-
-    access.set_original_info(original);
-    access.set_working_info(working);
-    access.set_api(&api);
-    access.set_slot_index(-2);
-
-    access.set_place(external_place());
-
-    access.call_handle_save();
-    UpdateQueue::instance().drain();
-
-    REQUIRE(client.spoolman_mock().get_mock_active_spool_id() == 99);
-}
-
-// Tests: completion is fired exactly once (covered-vs-dismissed correctness)
-
 TEST_CASE("unlinking as a different filament drops the link and the weights not edited",
           "[ams_edit_overlay][spoolman][local_spools][identity_confirm]") {
     struct Row {

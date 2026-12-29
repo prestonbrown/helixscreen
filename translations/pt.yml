@@ -451,7 +451,7 @@ translations:
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Adicione arquivos PNG, JPG ou BMP à pasta icons da configuração do HelixScreen, ou envie-os pelo Web Setup.'
   Add Part Fan to MPC: 'Adicionar ventoinha da peça ao MPC'
   Add Printer: Adicionar Impressora
-  Add Tower to Config: "Adicionar torre à configuração"
+  Add Tower to Config: 'Adicionar torre'
   Add Vendor: Adicionar Fornecedor
   Add Widget: Adicionar Widget
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: Adiciona [include helix-plr/*.cfg] ao printer.cfg para que uma retomada recarregue a malha com que a impressão começou
@@ -1917,7 +1917,7 @@ translations:
   Each tap sets a new value from this layer up.: "Cada toque define um novo valor a partir desta camada."
   Each tensioner pulls its belt to the target: "Cada tensor puxa sua correia até o alvo"
   Each tower tunes one value: "Cada torre ajusta um valor"
-  Each tower tunes one value. Judge it side-lit.: Cada torre ajusta um valor. Avalie com luz lateral.
+  Each tower tunes one value. Judge it side-lit.: 'Um valor por torre. Avalie com luz lateral.'
   Edit: Editar
   Edit Filament: Editar Filamento
   Edit Slot: Editar Slot
@@ -4159,6 +4159,7 @@ translations:
   OpenAMS manages this spool's link: "O OpenAMS gerencia o vínculo deste carretel"
   This filament system has no tip forming to tune: 'Este sistema de filamento não tem formação de ponta para ajustar'
   This filament system keeps its own spool records: "Este sistema de filamento mantém os próprios registros de carretéis"
+  This printer sets the active spool itself: "Esta impressora define o carretel ativo sozinha"
   Opened: Aberta
   Operation: 'Operação'
   Operation already in progress: Operação já em andamento

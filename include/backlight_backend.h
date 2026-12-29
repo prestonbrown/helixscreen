@@ -31,16 +31,21 @@
  *   (`brightness -s 0|1`, `brightness -d 0..255`). For Sonic Pad variants where
  *   the sysfs/ioctl paths don't actually drive the panel (#972).
  *
+ * - **Switch**: On/off only, for a light only a root vendor tool can switch
+ *   (Sovol M1D `lcd_bl_ctrl`). The app asks through files that
+ *   helixscreen-backlight.path watches.
+ *
  * - **None**: No-op backend for platforms without hardware control.
  *   In test mode, simulates brightness for UI testing.
  *
  * Factory auto-detection order:
  * 1. Test mode → None (simulated, UI works normally)
  * 2. HELIX_BACKLIGHT_DEVICE env override
- * 3. Sysfs (most portable Linux approach)
- * 4. Allwinner ioctl (AD5M/sunxi specific)
- * 5. BrightnessCLI (Sonic Pad `brightness` tool, if present)
- * 6. None fallback (no hardware control)
+ * 3. Switch (vendor on/off tool with its root service installed)
+ * 4. Sysfs (most portable Linux approach)
+ * 5. Allwinner ioctl (AD5M/sunxi specific)
+ * 6. BrightnessCLI (Sonic Pad `brightness` tool, if present)
+ * 7. None fallback (no hardware control)
  *
  * Usage:
  * @code
@@ -86,8 +91,8 @@ class BacklightBackend {
     /**
      * @brief Get backend name for logging
      *
-     * @return Backend identifier ("Sysfs", "Allwinner", "BrightnessCLI", "None",
-     *         "Simulated")
+     * @return Backend identifier ("Switch", "Sysfs", "Allwinner", "BrightnessCLI",
+     *         "None", "Simulated")
      */
     virtual const char* name() const = 0;
 
@@ -140,10 +145,11 @@ class BacklightBackend {
      * Detection order:
      * 1. Test mode check → Simulated (None with tracking)
      * 2. HELIX_BACKLIGHT_DEVICE env var ("sysfs", "allwinner", "brightness", "none")
-     * 3. Sysfs (/sys/class/backlight/)
-     * 4. Allwinner (/dev/disp with ioctl)
-     * 5. BrightnessCLI (Sonic Pad `brightness` tool)
-     * 6. None fallback
+     * 3. Switch (lcd_bl_ctrl plus helixscreen-backlight.path)
+     * 4. Sysfs (/sys/class/backlight/)
+     * 5. Allwinner (/dev/disp with ioctl)
+     * 6. BrightnessCLI (Sonic Pad `brightness` tool)
+     * 7. None fallback
      *
      * @return Unique pointer to selected backend (never null)
      */

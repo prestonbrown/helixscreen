@@ -18,6 +18,8 @@
     <prop name="detail_tag" type="string" default=""/>
     <prop name="bind_detail" type="string" default=""/>
     <prop name="no_detail" type="boolean" default="false"/>
+    <!-- The detail is built only while this holds: a narrow chip has room for the label alone. -->
+    <prop name="detail_cond" type="string" default="1"/>
     <prop name="choice" type="string" default=""/>
     <prop name="value" type="int" default="0"/>
     <prop name="index" type="string" default="0"/>
@@ -43,11 +45,13 @@
                 event_bubble="true">
       <bind_state_if_eq subject="$choice" state="checked" ref_value="$value"/>
     </text_small>
-    <text_small name="chip_detail"
-                hidden="$no_detail" text="$detail" translation_tag="$detail_tag" bind_text="$bind_detail"
-                style_text_font="#cal_font_subtitle" style_text_color="#text_muted"
-                style_text_color-checked="#text_on_primary" clickable="false" event_bubble="true">
-      <bind_state_if_eq subject="$choice" state="checked" ref_value="$value"/>
-    </text_small>
+    <if cond="${detail_cond}">
+      <text_small name="chip_detail"
+                  hidden="$no_detail" text="$detail" translation_tag="$detail_tag" bind_text="$bind_detail"
+                  style_text_font="#cal_font_subtitle" style_text_color="#text_muted"
+                  style_text_color-checked="#text_on_primary" clickable="false" event_bubble="true">
+        <bind_state_if_eq subject="$choice" state="checked" ref_value="$value"/>
+      </text_small>
+    </if>
   </view>
 </component>

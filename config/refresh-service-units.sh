@@ -93,7 +93,23 @@ for F in helixscreen-update.service helixscreen-update.path; do
     [ -f "$FSRC" ] && template_unit "$FSRC" "$FDEST"
 done
 
+# The screen light switch, on a board whose light only a vendor root tool
+# drives (Sovol M1D). This pass is its only installer: a fresh install reaches
+# it through the service's first start, an update through the next one.
+BACKLIGHT_TOOL=/usr/bin/lcd_bl_ctrl
+if [ -x "$BACKLIGHT_TOOL" ]; then
+    for F in helixscreen-backlight.service helixscreen-backlight.path; do
+        FSRC="${IDIR}/config/${F}"
+        [ -f "$FSRC" ] && template_unit "$FSRC" "/etc/systemd/system/${F}"
+    done
+fi
+
 systemctl daemon-reload
+
+if [ -x "$BACKLIGHT_TOOL" ]; then
+    systemctl enable helixscreen-backlight.path 2>/dev/null || true
+    systemctl start helixscreen-backlight.path 2>/dev/null || true
+fi
 
 # Refresh the QIDI .3mf thumbnail helper units when that duty is active here
 # (prestonbrown/helixscreen#1713). The in-app update path cannot install them

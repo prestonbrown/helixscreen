@@ -435,7 +435,7 @@
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ru="Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup."/>
   <translation tag="Add Part Fan to MPC" ru="Добавить вентилятор детали в MPC"/>
   <translation tag="Add Printer" ru="Добавить принтер"/>
-  <translation tag="Add Tower to Config" ru="Добавить башню в конфигурацию"/>
+  <translation tag="Add Tower to Config" ru="Добавить башню"/>
   <translation tag="Add Vendor" ru="Добавить производителя"/>
   <translation tag="Add Widget" ru="Добавить виджет"/>
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" ru="Добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать"/>
@@ -1843,7 +1843,7 @@
   <translation tag="Each tap sets a new value from this layer up." ru="Каждое касание задаёт новое значение начиная с этого слоя."/>
   <translation tag="Each tensioner pulls its belt to the target" ru="Каждый натяжитель натягивает свой ремень до цели"/>
   <translation tag="Each tower tunes one value" ru="Каждая башня настраивает одно значение"/>
-  <translation tag="Each tower tunes one value. Judge it side-lit." ru="Каждая башня настраивает одно значение. Оценивайте при боковом свете."/>
+  <translation tag="Each tower tunes one value. Judge it side-lit." ru="Одно значение на башню. Оценка в боковом свете."/>
   <translation tag="Edit" ru="Редактировать"/>
   <translation tag="Edit Filament" ru="Редактировать филамент"/>
   <translation tag="Edit Slot" ru="Редактировать слот"/>
@@ -6523,6 +6523,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." ru="Этот принтер похож на {} (уверенность {}%), но настроен как {}. Неверный тип применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." ru="Этот принтер похож на {} (уверенность {}%). Выбор модели включает её параметры перед печатью и пресеты."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." ru="Этот принтер использует нелинейную модель pressure advance, и классическая K-башня перезапишет часть её параметров. Используйте нелинейную настройку."/>
+  <translation tag="This printer sets the active spool itself" ru="Этот принтер сам задаёт активную катушку"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" ru="В макросах INDX этого принтера отсутствует: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." ru="Версия Klipper этого принтера не может безопасно продолжить печать."/>
   <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." ru="Версия Klipper этого принтера не может начать файл с середины, поэтому печать нельзя продолжить."/>

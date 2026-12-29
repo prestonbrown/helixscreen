@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# systemd service -- switch the screen light as HelixScreen asks
+#
+# Runs as root on input the unprivileged app user writes, so nothing from that
+# input becomes a command, path or argument: a state of exactly "0" (the "."
+# keeps a trailing newline visible) means off, and anything else, including a
+# missing file, a symlink or a FIFO, means on.
+#
+# The request is removed before the state is read, so a change made meanwhile
+# leaves a new request behind. A request that cannot be removed (a directory)
+# waits, so it cannot spin the path unit.
+
+[Unit]
+Description=Switch the screen light for HelixScreen
+# Every sleep and wake starts this unit; a start limit would leave the light off.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+TimeoutStartSec=15
+ExecStart=/bin/sh -c 'rm -f /run/helixscreen/backlight.request || sleep 5; v=1; [ "$$(dd if=/run/helixscreen/backlight iflag=nofollow,nonblock bs=2 count=1 2>/dev/null; echo .)" = 0. ] && v=0; timeout 5 /usr/bin/lcd_bl_ctrl $$v'

@@ -495,7 +495,7 @@ translations:
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Ajoutez des fichiers PNG, JPG ou BMP au dossier icons de la configuration de HelixScreen, ou téléversez-les dans Web Setup.'
   Add Part Fan to MPC: 'Ajouter le ventilateur de pièce à MPC'
   Add Printer: Ajouter une imprimante
-  Add Tower to Config: "Ajouter la tour à la configuration"
+  Add Tower to Config: 'Ajouter la tour'
   Add Vendor: Ajouter un fournisseur
   Add Widget: Ajouter un widget
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: 'Ajoute [include helix-plr/*.cfg] à printer.cfg pour qu''une reprise recharge le maillage avec lequel l''impression a commencé'
@@ -1948,7 +1948,7 @@ translations:
   Each tap sets a new value from this layer up.: "Chaque appui définit une nouvelle valeur à partir de cette couche."
   Each tensioner pulls its belt to the target: "Chaque tendeur tire sa courroie jusqu'à la cible"
   Each tower tunes one value: "Chaque tour règle une valeur"
-  Each tower tunes one value. Judge it side-lit.: Chaque tour règle une valeur. Jugez-la en éclairage latéral.
+  Each tower tunes one value. Judge it side-lit.: 'Une valeur par tour, à juger en lumière latérale.'
   Edit: Modifier
   Edit Filament: Modifier le filament
   Edit Slot: Modifier le slot
@@ -4175,6 +4175,7 @@ translations:
   OpenAMS manages this spool's link: "OpenAMS gère le lien de cette bobine"
   This filament system has no tip forming to tune: 'Ce système de filament n''a pas de formage de pointe à régler'
   This filament system keeps its own spool records: "Ce système de filament tient ses propres fiches de bobines"
+  This printer sets the active spool itself: "Cette imprimante définit elle-même la bobine active"
   Opened: Ouverte
   Operation: 'Opération'
   Operation already in progress: Opération déjà en cours

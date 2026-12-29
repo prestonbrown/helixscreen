@@ -61,6 +61,16 @@ class ManagesActiveSpoolMock : public AmsBackendMock {
     }
 };
 
+/// A mock that refuses lane edits once told to, as a backend that owns its records does.
+struct RefusingMock : AmsBackendMock {
+    using AmsBackendMock::AmsBackendMock;
+    bool refuses = false;
+    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
+        return refuses ? AmsErrorHelper::not_supported("Editing this lane")
+                       : AmsBackendMock::apply_user_edit(slot_index, info);
+    }
+};
+
 /// A Spoolman record the identity cache will accept (mirrors the helper in
 /// test_spoolman_identity_cache.cpp — needs a name to be cacheable).
 SpoolInfo make_spool(int id, std::string vendor, std::string filament_name, std::string material) {
@@ -139,7 +149,7 @@ struct CommitFixture : LVGLTestFixture {
     /// spoolman_id, and return the mock API (mirrors the wiring shape of
     /// test_consumption_sink.cpp / test_spoolman_identity_cache.cpp).
     MoonrakerAPIMock* setup(int spoolman_id) {
-        return install(std::make_unique<AmsBackendMock>(4), spoolman_id);
+        return install(std::make_unique<RefusingMock>(4), spoolman_id);
     }
 
     /// Same, but with a backend whose manages_active_spool() reports true.
@@ -414,6 +424,11 @@ TEST_CASE("linking the loaded lane leaves the active spool to SpoolLink firmware
     f.client.spoolman_mock().set_active_spool_id(147);
     SlotInfo unlinked = linked;
     unlinked.spoolman_id = 0;
+    static_cast<RefusingMock*>(f.backend)->refuses = true;
+    REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, linked, unlinked).success());
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 147);
+    static_cast<RefusingMock*>(f.backend)->refuses = false;
     REQUIRE(AmsState::instance().commit_slot_edit(0, linked, unlinked).success());
     helix::ui::UpdateQueue::instance().drain();
     CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 0);

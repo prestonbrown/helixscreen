@@ -451,7 +451,7 @@ translations:
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'PNG-, JPG- oder BMP-Dateien in den Ordner icons in der HelixScreen-Konfiguration legen oder in Web Setup hochladen.'
   Add Part Fan to MPC: 'Bauteillüfter zu MPC hinzufügen'
   Add Printer: Drucker hinzufügen
-  Add Tower to Config: "Turm zur Konfiguration hinzufügen"
+  Add Tower to Config: "Turm hinzufügen"
   Add Vendor: Hersteller hinzufügen
   Add Widget: Widget hinzufügen
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: Fügt [include helix-plr/*.cfg] zu printer.cfg hinzu, damit ein Fortsetzen das Bettnetz lädt, mit dem der Druck begonnen hat
@@ -1917,7 +1917,7 @@ translations:
   Each tap sets a new value from this layer up.: "Jeder Tipp setzt ab dieser Schicht einen neuen Wert."
   Each tensioner pulls its belt to the target: "Jeder Spanner zieht seinen Riemen auf den Zielwert"
   Each tower tunes one value: "Jeder Turm stimmt einen Wert ab"
-  Each tower tunes one value. Judge it side-lit.: Jeder Turm stimmt einen Wert ab. Beurteile ihn seitlich beleuchtet.
+  Each tower tunes one value. Judge it side-lit.: 'Ein Wert pro Turm. Seitlich beleuchtet prüfen.'
   Edit: Bearbeiten
   Edit Filament: Filament bearbeiten
   Edit Slot: Slot bearbeiten
@@ -2556,7 +2556,7 @@ translations:
   'Front, side-lit: the speed transitions.': 'Front, seitlich beleuchtet: die Geschwindigkeitsübergänge.'
   'Front, side-lit: where do the speed transitions look best?': 'Front, seitlich beleuchtet: wo sehen die Geschwindigkeitsübergänge am besten aus?'
   Front, {:.0f}% kept: Front, {:.0f} % behalten
-  'Front: pause, slow spot': 'Front: Pause, langsame Stelle'
+  'Front: pause, slow spot': 'Front: Pause, langsam'
   'Front: the edges of the slow middle, the pause and the slow spot.': "Vorne: die Ränder der langsamen Mitte, die Pause und die langsame Stelle."
   'Front: where do the marked spots look cleanest?': "Vorne: wo sehen die markierten Stellen am saubersten aus?"
   Full: Vollständig
@@ -4159,6 +4159,7 @@ translations:
   OpenAMS manages this spool's link: "OpenAMS verwaltet die Verknüpfung dieser Spule"
   This filament system has no tip forming to tune: 'Dieses Filamentsystem hat keine einstellbare Spitzenformung'
   This filament system keeps its own spool records: "Dieses Filamentsystem führt seine Spulendaten selbst"
+  This printer sets the active spool itself: "Dieser Drucker setzt die aktive Spule selbst"
   Opened: Geöffnet
   Operation: 'Operation'
   Operation already in progress: Vorgang läuft bereits
@@ -4600,7 +4601,7 @@ translations:
   'Printing: start after this job': 'Druck läuft: nach diesem Auftrag starten'
   Prints: Drucke
   Prints Trend: Drucktrend
-  "Prints on its own, about {}": "Druckt selbstständig, etwa {}"
+  "Prints on its own, about {}": "Druckt allein, etwa {}"
   Prints that use several tools can't be resumed.: "Drucke mit mehreren Werkzeugen können nicht fortgesetzt werden."
   'Private:': 'Privat:'
   Pro: 'Pro'
@@ -7265,7 +7266,7 @@ translations:
   When this spool runs out, printing continues from {}.: 'Wenn diese Spule ausläuft, wird mit {} weitergedruckt.'
   When this spool runs out, the print pauses.: 'Wenn diese Spule ausläuft, pausiert der Druck.'
   Where UI sounds play: Wo UI-Töne abgespielt werden
-  Where sides converge: Wo die Seiten zusammenlaufen
+  Where sides converge: Wo Seiten sich treffen
   Where this pressure advance came from: 'Woher dieser Pressure Advance kommt'
   Where to look: "Worauf du achten musst"
   Whether filament is loaded: Ob Filament geladen ist
@@ -7691,7 +7692,7 @@ translations:
   waiting for the printer: "wartet auf den Drucker"
   was {:.0f}%: 'war {:.0f}%'
   was {}: "vorher {}"
-  watch each strip, then judge: jeden Streifen beobachten, dann beurteilen
+  watch each strip, then judge: jeden Streifen prüfen
   what you turned: "was du gedreht hast"
   'with:': 'durch:'
   within one bin: "innerhalb eines Bins"
