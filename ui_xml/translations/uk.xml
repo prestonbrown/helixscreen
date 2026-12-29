@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost"/>
   <translation tag="Connection Request"/>
   <translation tag="Connection Stability"/>
+  <translation tag="Connection Type"/>
   <translation tag="Connection failed"/>
   <translation tag="Connection failed (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued"/>
   <translation tag="Just right"/>
   <translation tag="K so far"/>
-  <translation tag="KEYBOARD LAYOUT"/>
   <translation tag="Kalico"/>
   <translation tag="Keep"/>
   <translation tag="Keep %s?"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}"/>
   <translation tag="Keeps these values"/>
   <translation tag="Kept {}: a print started."/>
+  <translation tag="Keyboard Layout"/>
   <translation tag="Kick away"/>
   <translation tag="Kinematics"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd."/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code"/>
   <translation tag="Scan Spool Tag"/>
   <translation tag="Scan and select a Bluetooth printer first"/>
-  <translation tag="Scan for Printers"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
   <translation tag="Scan the spool label with your barcode scanner"/>
   <translation tag="Scan to get the cube&apos;s STL file."/>

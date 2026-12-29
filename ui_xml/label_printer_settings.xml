@@ -21,8 +21,9 @@
            (printer_type_subject: 0 network, 1 usb, 2 bluetooth) -->
       <setting_group name="group_connection">
         <setting_dropdown_row name="row_printer_type"
-                              label="Type" icon="swap_vertical" hide_description="true" bind_options="lp_type_options"
-                              bind_selected="lp_type_selected" callback="on_lp_type_changed"/>
+                              label="Connection Type" icon="swap_vertical" hide_description="true"
+                              bind_options="lp_type_options" bind_selected="lp_type_selected"
+                              callback="on_lp_type_changed"/>
         <setting_dropdown_row name="row_discovered_printers"
                               label="Printer" icon="magnify" dropdown_width="66%" hide_description="true"
                               callback="on_lp_printer_selected">
@@ -71,16 +72,14 @@
           <spinner name="bt_scan_spinner" size="sm" hidden="true">
             <bind_flag_if_eq subject="bt_scanning" flag="hidden" ref_value="0"/>
           </spinner>
-          <!-- SIZE_OK: 200, not #button_width_action, because "Scan for Printers"
-               is the longest label in the row and does not fit 140. The two
-               siblings below are the standard action width. -->
-          <ui_button name="btn_bt_scan" width="200" text="Scan for Printers" icon="magnify_scan">
+          <!-- Equal shares of the row, so all three fit the narrowest screens -->
+          <ui_button name="btn_bt_scan" width="1" flex_grow="1" text="Scan" icon="magnify_scan">
             <event_cb trigger="clicked" callback="on_lp_bt_scan"/>
           </ui_button>
-          <ui_button name="btn_bt_connect" width="#button_width_action" text="Connect" icon="bluetooth" disabled="true">
+          <ui_button name="btn_bt_connect" width="1" flex_grow="1" text="Connect" icon="bluetooth" disabled="true">
             <event_cb trigger="clicked" callback="on_lp_bt_connect"/>
           </ui_button>
-          <ui_button name="btn_bt_forget" width="#button_width_action" text="Forget" icon="delete" disabled="true">
+          <ui_button name="btn_bt_forget" width="1" flex_grow="1" text="Forget" icon="delete" disabled="true">
             <event_cb trigger="clicked" callback="on_lp_bt_forget"/>
           </ui_button>
         </lv_obj>

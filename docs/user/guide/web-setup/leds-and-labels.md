@@ -44,12 +44,12 @@ The **Label Printer** card holds what the printer's **Label Printer** and **Barc
 
 | Row | What it changes |
 |-----|-----------------|
-| **Type** | **Network**, **USB**, or **Bluetooth** where the printer has Bluetooth |
+| **Connection Type** | **Network**, **USB**, or **Bluetooth** where the printer has Bluetooth |
 | **Address** and **Port** | A network label printer's IP address or host name (for example `192.168.1.50` or `brother-ql.local`) and its port |
 | **Label Size** | The sizes your label printer takes. A printer that measures its own tape shows **Auto-detect** instead |
 | **Preset** | **Standard**, **Compact** or **QR Only**. A label too small for text offers **QR Only** alone |
 | **Labels Per Sheet** | Only for a sheet printer found on the network |
-| **Layout** | The barcode scanner's keyboard layout: **US QWERTY**, **German QWERTZ** or **French AZERTY** |
+| **Keyboard Layout** | The barcode scanner's keyboard layout: **US QWERTY**, **German QWERTZ** or **French AZERTY** |
 
 Some things stay on the printer's screen, because they need the device in your hand or a printer in front of you:
 
@@ -57,7 +57,7 @@ Some things stay on the printer's screen, because they need the device in your h
 - Scanning for, pairing, connecting and forgetting Bluetooth devices.
 - Picking a printer HelixScreen found on the network, and **Test Print**.
 
-After you change **Type**, the card says **Apply to see the label sizes this type takes.** Press **Apply**, then pick the size.
+After you change **Connection Type**, the card says **Apply to see the label sizes this type takes.** Press **Apply**, then pick the size.
 
 **An address the printer can't use.** **Address** takes an IP address or a host name, nothing else: no `http://`, no port after a colon, no brackets around an IPv6 address. If an address saved earlier doesn't fit that, both the printer's page and the card show **This address is not one the printer can use. Enter an IP address or a host name.** The printer keeps the old address until you enter a new one.
 

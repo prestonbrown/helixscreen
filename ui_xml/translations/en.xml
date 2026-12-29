@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost" en="Connection Lost"/>
   <translation tag="Connection Request" en="Connection Request"/>
   <translation tag="Connection Stability" en="Connection Stability"/>
+  <translation tag="Connection Type" en="Connection Type"/>
   <translation tag="Connection failed" en="Connection failed"/>
   <translation tag="Connection failed (R2 + GitHub)" en="Connection failed (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" en="Connection failed to {}:{}"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued" en="Just queued"/>
   <translation tag="Just right" en="Just right"/>
   <translation tag="K so far" en="K so far"/>
-  <translation tag="KEYBOARD LAYOUT" en="KEYBOARD LAYOUT"/>
   <translation tag="Kalico" en="Kalico"/>
   <translation tag="Keep" en="Keep"/>
   <translation tag="Keep %s?" en="Keep %s?"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}" en="Keep {}"/>
   <translation tag="Keeps these values" en="Keeps these values"/>
   <translation tag="Kept {}: a print started." en="Kept {}: a print started."/>
+  <translation tag="Keyboard Layout" en="Keyboard Layout"/>
   <translation tag="Kick away" en="Kick away"/>
   <translation tag="Kinematics" en="Kinematics"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." en="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd."/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code" en="Scan Spool QR Code"/>
   <translation tag="Scan Spool Tag" en="Scan Spool Tag"/>
   <translation tag="Scan and select a Bluetooth printer first" en="Scan and select a Bluetooth printer first"/>
-  <translation tag="Scan for Printers" en="Scan for Printers"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." en="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
   <translation tag="Scan the spool label with your barcode scanner" en="Scan the spool label with your barcode scanner"/>
   <translation tag="Scan to get the cube&apos;s STL file." en="Scan to get the cube&apos;s STL file."/>

@@ -2,6 +2,8 @@
 # Write the apostrophe as ’ (U+2019): the fonts have no U+02BC.
 locale: uk
 translations:
+  Connection Type: ''
+  Keyboard Layout: ''
   'Macro Devices': ''
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': ''
   'Main Power Button': ''
@@ -3046,7 +3048,6 @@ translations:
   Just queued: ''
   Just right: ''
   K so far: ''
-  KEYBOARD LAYOUT: ''
   Kalico: ''
   Keep: ''
   Keep %s?: ''
@@ -5198,7 +5199,6 @@ translations:
   Scan Spool QR Code: ''
   Scan Spool Tag: ''
   Scan and select a Bluetooth printer first: ''
-  Scan for Printers: ''
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : ''
   Scan the spool label with your barcode scanner: ''

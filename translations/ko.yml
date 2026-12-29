@@ -1,5 +1,7 @@
 locale: ko
 translations:
+  Connection Type: '연결 방식'
+  Keyboard Layout: '키보드 레이아웃'
   'Macro Devices': '매크로 장치'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Klipper 매크로로 제어하는 조명: 켜기/끄기, 토글 또는 프리셋. 먼저 Klipper에 매크로를 추가하세요.'
   'Main Power Button': '주 전원 버튼'
@@ -3040,7 +3042,6 @@ translations:
   Just queued: '방금 대기열에 추가됨'
   Just right: 적정
   K so far: '현재 K 값'
-  KEYBOARD LAYOUT: '키보드 레이아웃'
   Kalico: 'Kalico'
   Keep: '유지'
   Keep %s?: '%s을(를) 유지할까요?'
@@ -5196,7 +5197,6 @@ translations:
   Scan Spool QR Code: '스풀 QR 코드 스캔'
   Scan Spool Tag: '스풀 태그 스캔'
   Scan and select a Bluetooth printer first: '먼저 Bluetooth 프린터를 스캔하고 선택하세요'
-  Scan for Printers: '프린터 스캔'
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : '휴대폰 카메라로 코드를 스캔해 "{}"에 연결하거나, 아무 휴대폰이나 컴퓨터에서 연결하세요. 설정 페이지가 자동으로 열립니다.'
   Scan the spool label with your barcode scanner: '바코드 스캐너로 스풀 라벨을 스캔하세요'

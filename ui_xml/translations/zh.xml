@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost" zh="连接已断开"/>
   <translation tag="Connection Request" zh="连接请求"/>
   <translation tag="Connection Stability" zh="连接稳定性"/>
+  <translation tag="Connection Type" zh="连接类型"/>
   <translation tag="Connection failed" zh="连接失败"/>
   <translation tag="Connection failed (R2 + GitHub)" zh="连接失败 (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" zh="连接 {}:{} 失败"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued" zh="刚刚加入队列"/>
   <translation tag="Just right" zh="合适"/>
   <translation tag="K so far" zh="当前 K 值"/>
-  <translation tag="KEYBOARD LAYOUT" zh="键盘布局"/>
   <translation tag="Kalico" zh="Kalico"/>
   <translation tag="Keep" zh="保留"/>
   <translation tag="Keep %s?" zh="保留 %s？"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}" zh="保留 {}"/>
   <translation tag="Keeps these values" zh="保持这些数值"/>
   <translation tag="Kept {}: a print started." zh="已保留 {}：打印已开始。"/>
+  <translation tag="Keyboard Layout" zh="键盘布局"/>
   <translation tag="Kick away" zh="拨除废料"/>
   <translation tag="Kinematics" zh="运动学"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." zh="打印机上已安装 Klippain Shake&amp;Tune 宏。HelixScreen 会检测到它们但不使用;请在 Mainsail 或 Fluidd 中运行。"/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
   <translation tag="Scan Spool Tag" zh="扫描料盘标签"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>
-  <translation tag="Scan for Printers" zh="扫描打印机"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." zh="用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。"/>
   <translation tag="Scan the spool label with your barcode scanner" zh="请用条码扫描器扫描料盘标签"/>
   <translation tag="Scan to get the cube&apos;s STL file." zh="扫码获取方块的 STL 文件。"/>

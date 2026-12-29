@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost" nl="Verbinding verbroken"/>
   <translation tag="Connection Request" nl="Verbindingsverzoek"/>
   <translation tag="Connection Stability" nl="Verbindingsstabiliteit"/>
+  <translation tag="Connection Type" nl="Verbindingstype"/>
   <translation tag="Connection failed" nl="Verbinding mislukt"/>
   <translation tag="Connection failed (R2 + GitHub)" nl="Verbinding mislukt (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" nl="Verbinding met {}:{} mislukt"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued" nl="Net in de wachtrij"/>
   <translation tag="Just right" nl="Goed"/>
   <translation tag="K so far" nl="K tot nu toe"/>
-  <translation tag="KEYBOARD LAYOUT" nl="TOETSENBORDINDELING"/>
   <translation tag="Kalico" nl="Kalico"/>
   <translation tag="Keep" nl="Behouden"/>
   <translation tag="Keep %s?" nl="%s behouden?"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}" nl="{} behouden"/>
   <translation tag="Keeps these values" nl="Behoudt deze waarden"/>
   <translation tag="Kept {}: a print started." nl="{} behouden: er is een print gestart."/>
+  <translation tag="Keyboard Layout" nl="Toetsenbordindeling"/>
   <translation tag="Kick away" nl="Wegduwen"/>
   <translation tag="Kinematics" nl="Kinematica"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." nl="Klippain Shake&amp;Tune-macro&apos;s zijn op de printer geïnstalleerd. HelixScreen detecteert ze maar gebruikt ze niet; start ze vanuit Mainsail of Fluidd."/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code" nl="QR-code spoel scannen"/>
   <translation tag="Scan Spool Tag" nl="Spoeltag scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" nl="Scan en kies eerst een Bluetooth-printer"/>
-  <translation tag="Scan for Printers" nl="Printers zoeken"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." nl="Scan de code met de camera van je telefoon om verbinding te maken met &quot;{}&quot;, of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf."/>
   <translation tag="Scan the spool label with your barcode scanner" nl="Scan het spoellabel met je barcodescanner"/>
   <translation tag="Scan to get the cube&apos;s STL file." nl="Scan voor het STL-bestand van de kubus."/>

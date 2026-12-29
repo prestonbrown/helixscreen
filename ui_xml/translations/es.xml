@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost" es="Conexión perdida"/>
   <translation tag="Connection Request" es="Solicitud de conexión"/>
   <translation tag="Connection Stability" es="Estabilidad de la conexión"/>
+  <translation tag="Connection Type" es="Tipo de conexión"/>
   <translation tag="Connection failed" es="Conexión fallida"/>
   <translation tag="Connection failed (R2 + GitHub)" es="Conexión fallida (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" es="Conexión fallida a {}:{}"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued" es="Recién puesto en cola"/>
   <translation tag="Just right" es="Correcta"/>
   <translation tag="K so far" es="K hasta ahora"/>
-  <translation tag="KEYBOARD LAYOUT" es="DISTRIBUCIÓN DE TECLADO"/>
   <translation tag="Kalico" es="Kalico"/>
   <translation tag="Keep" es="Mantener"/>
   <translation tag="Keep %s?" es="¿Mantener %s?"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}" es="Mantener {}"/>
   <translation tag="Keeps these values" es="Mantiene estos valores"/>
   <translation tag="Kept {}: a print started." es="Se mantiene {}: ha empezado una impresión."/>
+  <translation tag="Keyboard Layout" es="Distribución de teclado"/>
   <translation tag="Kick away" es="Expulsar"/>
   <translation tag="Kinematics" es="Cinemática"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." es="Las macros de Klippain Shake&amp;Tune están instaladas en la impresora. HelixScreen las detecta pero no las usa; ejecútalas desde Mainsail o Fluidd."/>
@@ -4243,7 +4244,7 @@
   <translation tag="Presets" es="Preajustes"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." es="Los preajustes vienen del dispositivo WLED. Edítalos en la app de WLED."/>
   <translation tag="Press Abort to stop" es="Pulsa Abortar para detener"/>
-  <translation tag="Press Scan to search" es="Presione Escanear para buscar"/>
+  <translation tag="Press Scan to search" es="Presione Buscar para empezar"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." es="Presione la palanca de {} y saque el filamento."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." es="Presione la palanca de {} en {} y saque el filamento."/>
   <translation tag="Pressed" es="Pulsado"/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code" es="Escanear Código QR de Bobina"/>
   <translation tag="Scan Spool Tag" es="Escanear etiqueta de bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" es="Escanee y seleccione una impresora Bluetooth primero"/>
-  <translation tag="Scan for Printers" es="Buscar Impresoras"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." es="Escanee el código con la cámara del teléfono para unirse a &quot;{}&quot;, o únase desde cualquier teléfono u ordenador. La página de configuración se abre sola."/>
   <translation tag="Scan the spool label with your barcode scanner" es="Escanee la etiqueta de la bobina con su escáner de código de barras"/>
   <translation tag="Scan to get the cube&apos;s STL file." es="Escanea para obtener el archivo STL del cubo."/>

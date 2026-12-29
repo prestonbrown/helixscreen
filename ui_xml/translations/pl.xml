@@ -1414,6 +1414,7 @@
   <translation tag="Connection Lost" pl="Utracono połączenie"/>
   <translation tag="Connection Request" pl="Prośba o połączenie"/>
   <translation tag="Connection Stability" pl="Stabilność połączenia"/>
+  <translation tag="Connection Type" pl="Typ połączenia"/>
   <translation tag="Connection failed" pl="Połączenie nieudane"/>
   <translation tag="Connection failed (R2 + GitHub)" pl="Połączenie nie powiodło się (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" pl="Nie udało się połączyć z {}:{}"/>
@@ -2969,7 +2970,6 @@
   <translation tag="Just queued" pl="Właśnie dodano do kolejki"/>
   <translation tag="Just right" pl="Dobrze"/>
   <translation tag="K so far" pl="Dotychczasowe K"/>
-  <translation tag="KEYBOARD LAYOUT" pl="UKŁAD KLAWIATURY"/>
   <translation tag="Kalico" pl="Kalico"/>
   <translation tag="Keep" pl="Zachowaj"/>
   <translation tag="Keep %s?" pl="Zachować %s?"/>
@@ -3001,6 +3001,7 @@
   <translation tag="Keep {}" pl="Zachowaj {}"/>
   <translation tag="Keeps these values" pl="Zachowuje te wartości"/>
   <translation tag="Kept {}: a print started." pl="Zachowano {}: rozpoczął się druk."/>
+  <translation tag="Keyboard Layout" pl="Układ klawiatury"/>
   <translation tag="Kick away" pl="Odsuń"/>
   <translation tag="Kinematics" pl="Kinematyka"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." pl="Na drukarce są zainstalowane makra Klippain Shake&amp;Tune. HelixScreen je wykrywa, ale nie używa; uruchamiaj je z Mainsail lub Fluidd."/>
@@ -5131,7 +5132,6 @@
   <translation tag="Scan Spool QR Code" pl="Skanuj kod QR szpuli"/>
   <translation tag="Scan Spool Tag" pl="Skanuj tag szpuli"/>
   <translation tag="Scan and select a Bluetooth printer first" pl="Najpierw wyszukaj i wybierz drukarkę Bluetooth"/>
-  <translation tag="Scan for Printers" pl="Szukaj drukarek"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." pl="Zeskanuj kod aparatem telefonu, aby połączyć się z „{}&quot;, albo połącz się z dowolnego telefonu lub komputera. Strona konfiguracji otworzy się sama."/>
   <translation tag="Scan the spool label with your barcode scanner" pl="Zeskanuj etykietę szpuli czytnikiem kodów"/>
   <translation tag="Scan to get the cube&apos;s STL file." pl="Zeskanuj, aby pobrać plik STL kostki."/>

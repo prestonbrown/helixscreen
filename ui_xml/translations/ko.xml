@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost" ko="연결 끊김"/>
   <translation tag="Connection Request" ko="연결 요청"/>
   <translation tag="Connection Stability" ko="연결 안정성"/>
+  <translation tag="Connection Type" ko="연결 방식"/>
   <translation tag="Connection failed" ko="연결 실패"/>
   <translation tag="Connection failed (R2 + GitHub)" ko="연결 실패 (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ko="Connection failed to {}:{}"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued" ko="방금 대기열에 추가됨"/>
   <translation tag="Just right" ko="적정"/>
   <translation tag="K so far" ko="현재 K 값"/>
-  <translation tag="KEYBOARD LAYOUT" ko="키보드 레이아웃"/>
   <translation tag="Kalico" ko="Kalico"/>
   <translation tag="Keep" ko="유지"/>
   <translation tag="Keep %s?" ko="%s을(를) 유지할까요?"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}" ko="{} 유지"/>
   <translation tag="Keeps these values" ko="이 값들을 유지합니다"/>
   <translation tag="Kept {}: a print started." ko="{} 유지됨: 출력이 시작되었습니다."/>
+  <translation tag="Keyboard Layout" ko="키보드 레이아웃"/>
   <translation tag="Kick away" ko="밀어내기"/>
   <translation tag="Kinematics" ko="기구학 (Kinematics)"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." ko="Klippain Shake&amp;Tune 매크로가 프린터에 설치되어 있습니다. HelixScreen이 이를 감지하지만 직접 실행하지는 않으므로 Mainsail 또는 Fluidd에서 실행하세요."/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code" ko="스풀 QR 코드 스캔"/>
   <translation tag="Scan Spool Tag" ko="스풀 태그 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
-  <translation tag="Scan for Printers" ko="프린터 스캔"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." ko="휴대폰 카메라로 코드를 스캔해 &quot;{}&quot;에 연결하거나, 아무 휴대폰이나 컴퓨터에서 연결하세요. 설정 페이지가 자동으로 열립니다."/>
   <translation tag="Scan the spool label with your barcode scanner" ko="바코드 스캐너로 스풀 라벨을 스캔하세요"/>
   <translation tag="Scan to get the cube&apos;s STL file." ko="스캔하여 블록의 STL 파일을 받으세요."/>

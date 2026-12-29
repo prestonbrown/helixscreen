@@ -1414,6 +1414,7 @@
   <translation tag="Connection Lost" ru="Соединение потеряно"/>
   <translation tag="Connection Request" ru="Запрос на подключение"/>
   <translation tag="Connection Stability" ru="Стабильность подключения"/>
+  <translation tag="Connection Type" ru="Тип подключения"/>
   <translation tag="Connection failed" ru="Ошибка подключения"/>
   <translation tag="Connection failed (R2 + GitHub)" ru="Не удалось подключиться (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" ru="Не удалось подключиться к {}:{}"/>
@@ -2969,7 +2970,6 @@
   <translation tag="Just queued" ru="Только что в очереди"/>
   <translation tag="Just right" ru="Норма"/>
   <translation tag="K so far" ru="Текущее K"/>
-  <translation tag="KEYBOARD LAYOUT" ru="РАСКЛАДКА КЛАВИАТУРЫ"/>
   <translation tag="Kalico" ru="Kalico"/>
   <translation tag="Keep" ru="Оставить"/>
   <translation tag="Keep %s?" ru="Оставить %s?"/>
@@ -3001,6 +3001,7 @@
   <translation tag="Keep {}" ru="Оставить {}"/>
   <translation tag="Keeps these values" ru="Оставляет эти значения"/>
   <translation tag="Kept {}: a print started." ru="{} оставлен: началась печать."/>
+  <translation tag="Keyboard Layout" ru="Раскладка клавиатуры"/>
   <translation tag="Kick away" ru="Сброс остатка"/>
   <translation tag="Kinematics" ru="Кинематика"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." ru="На принтере установлены макросы Klippain Shake&amp;Tune. HelixScreen обнаруживает их, но не использует; запускайте их из Mainsail или Fluidd."/>
@@ -5131,7 +5132,6 @@
   <translation tag="Scan Spool QR Code" ru="Сканировать QR-код катушки"/>
   <translation tag="Scan Spool Tag" ru="Сканировать метку катушки"/>
   <translation tag="Scan and select a Bluetooth printer first" ru="Сначала найдите и выберите Bluetooth-принтер"/>
-  <translation tag="Scan for Printers" ru="Поиск принтеров"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." ru="Отсканируйте код камерой телефона, чтобы подключиться к «{}», или подключитесь с любого телефона или компьютера. Страница настройки откроется сама."/>
   <translation tag="Scan the spool label with your barcode scanner" ru="Отсканируйте этикетку катушки сканером штрих-кодов"/>
   <translation tag="Scan to get the cube&apos;s STL file." ru="Отсканируйте, чтобы получить STL-файл куба."/>

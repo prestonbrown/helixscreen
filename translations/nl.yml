@@ -1,5 +1,7 @@
 locale: nl
 translations:
+  Connection Type: 'Verbindingstype'
+  Keyboard Layout: 'Toetsenbordindeling'
   'Macro Devices': 'Macro-apparaten'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Lampen die Klipper-macro''s schakelen: aan/uit, wisselen of presets. Voeg de macro''s eerst toe aan Klipper.'
   'Main Power Button': 'Hoofdschakelaar'
@@ -3072,7 +3074,6 @@ translations:
   Just queued: Net in de wachtrij
   Just right: Goed
   K so far: K tot nu toe
-  KEYBOARD LAYOUT: TOETSENBORDINDELING
   Kalico: Kalico
   Keep: Behouden
   Keep %s?: '%s behouden?'
@@ -5318,7 +5319,6 @@ translations:
   Scan Spool QR Code: QR-code spoel scannen
   Scan Spool Tag: 'Spoeltag scannen'
   Scan and select a Bluetooth printer first: Scan en kies eerst een Bluetooth-printer
-  Scan for Printers: Printers zoeken
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Scan de code met de camera van je telefoon om verbinding te maken met "{}", of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf.'
   Scan the spool label with your barcode scanner: Scan het spoellabel met je barcodescanner

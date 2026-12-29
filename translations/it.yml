@@ -1,5 +1,7 @@
 locale: it
 translations:
+  Connection Type: 'Tipo di connessione'
+  Keyboard Layout: 'Layout tastiera'
   'Macro Devices': 'Dispositivi macro'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Luci comandate da macro Klipper: on/off, alternanza o preset. Aggiungi prima le macro a Klipper.'
   'Main Power Button': 'Pulsante di accensione principale'
@@ -3057,7 +3059,6 @@ translations:
   Just queued: 'Appena messo in coda'
   Just right: Corretta
   K so far: 'K finora'
-  KEYBOARD LAYOUT: LAYOUT TASTIERA
   Kalico: 'Kalico'
   Keep: 'Mantieni'
   Keep %s?: 'Mantenere %s?'
@@ -5221,7 +5222,6 @@ translations:
   Scan Spool QR Code: Scansiona codice QR bobina
   Scan Spool Tag: 'Scansiona tag bobina'
   Scan and select a Bluetooth printer first: Prima scansiona e seleziona una stampante Bluetooth
-  Scan for Printers: Cerca stampanti
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Scansiona il codice con la fotocamera del telefono per collegarti a "{}", oppure collegati da qualsiasi telefono o computer. La pagina di configurazione si apre da sola.'
   Scan the spool label with your barcode scanner: 'Scansiona l''etichetta della bobina con lo scanner codici a barre'

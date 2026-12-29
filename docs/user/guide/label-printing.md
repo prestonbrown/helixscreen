@@ -24,7 +24,7 @@ There are two ways to print labels:
 | **Niimbot** | Bluetooth | B21 and the other B-series printers, D11, D110 |
 | **MakeID** | Bluetooth | E1 (it advertises itself as "YichipFPGA-" followed by digits), L1, M1, with 9, 12 or 16 mm continuous tape |
 
-Bluetooth printing needs a Bluetooth adapter on the device running HelixScreen (a Raspberry Pi 4 or 5 has one built in). Without Bluetooth hardware the **Type** dropdown offers only Network and USB. If Bluetooth is turned off for UART use, see the [Bluetooth Setup Guide](bluetooth-setup.md).
+Bluetooth printing needs a Bluetooth adapter on the device running HelixScreen (a Raspberry Pi 4 or 5 has one built in). Without Bluetooth hardware the **Connection Type** dropdown offers only Network and USB. If Bluetooth is turned off for UART use, see the [Bluetooth Setup Guide](bluetooth-setup.md).
 
 ---
 
@@ -38,7 +38,7 @@ Go to **Settings > Printing > Spoolman > Label Printer**.
 
 ### Step 2: Choose the connection type
 
-Set **Type**, the first row on the page:
+Set **Connection Type**, the first row on the page:
 
 | Type | Use it for |
 |------|------------|
@@ -55,7 +55,7 @@ Set **Type**, the first row on the page:
 **Bluetooth.**
 
 1. Turn the printer on and put it in pairing mode.
-2. Tap **Scan for Printers**.
+2. Tap **Scan**.
 3. Pick your printer from the **Printer** dropdown. If it is not paired yet, HelixScreen asks **Pair with** the printer's name. Tap **Pair**. Most label printers pair without a PIN.
 4. Tap **Connect** to check the link. **Forget** removes the pairing.
 
@@ -117,7 +117,7 @@ If you have no thermal label printer, HelixScreen can print spool labels onto Av
 
 ### Set it up
 
-1. Go to **Settings > Printing > Spoolman > Label Printer** and set **Type** to **Network**.
+1. Go to **Settings > Printing > Spoolman > Label Printer** and set **Connection Type** to **Network**.
 2. Open the **Printer** dropdown. Office printers that support driverless printing show **[IPP]** after their name, for example `Office HP LaserJet (192.168.1.40) [IPP]`. Pick one of those. The port is set to 631 for you.
 3. Set **Label Size** to the sheet you loaded:
 

@@ -1,5 +1,7 @@
 locale: es
 translations:
+  Connection Type: 'Tipo de conexión'
+  Keyboard Layout: 'Distribución de teclado'
   'Macro Devices': 'Dispositivos de macro'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Luces controladas por macros de Klipper: encendido/apagado, alternar o preajustes. Agrega primero las macros a Klipper.'
   'Main Power Button': 'Botón de encendido principal'
@@ -3057,7 +3059,6 @@ translations:
   Just queued: 'Recién puesto en cola'
   Just right: Correcta
   K so far: 'K hasta ahora'
-  KEYBOARD LAYOUT: DISTRIBUCIÓN DE TECLADO
   Kalico: 'Kalico'
   Keep: 'Mantener'
   Keep %s?: '¿Mantener %s?'
@@ -4410,7 +4411,7 @@ translations:
   Presets: Preajustes
   Presets come from the WLED device. Edit them in the WLED app.: Los preajustes vienen del dispositivo WLED. Edítalos en la app de WLED.
   Press Abort to stop: Pulsa Abortar para detener
-  Press Scan to search: Presione Escanear para buscar
+  Press Scan to search: Presione Buscar para empezar
   Pressure Advance Tuning: Ajuste de Pressure Advance
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance por material'
@@ -5221,7 +5222,6 @@ translations:
   Scan Spool QR Code: Escanear Código QR de Bobina
   Scan Spool Tag: 'Escanear etiqueta de bobina'
   Scan and select a Bluetooth printer first: Escanee y seleccione una impresora Bluetooth primero
-  Scan for Printers: Buscar Impresoras
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Escanee el código con la cámara del teléfono para unirse a "{}", o únase desde cualquier teléfono u ordenador. La página de configuración se abre sola.'
   Scan the spool label with your barcode scanner: 'Escanee la etiqueta de la bobina con su escáner de código de barras'

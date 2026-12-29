@@ -1,5 +1,7 @@
 locale: ru
 translations:
+  Connection Type: 'Тип подключения'
+  Keyboard Layout: 'Раскладка клавиатуры'
   'Macro Devices': 'Макро-устройства'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Свет, которым управляют макросы Klipper: вкл/выкл, переключение или пресеты. Сначала добавьте макросы в Klipper.'
   'Main Power Button': 'Главная кнопка питания'
@@ -3057,7 +3059,6 @@ translations:
   Just queued: 'Только что в очереди'
   Just right: Норма
   K so far: 'Текущее K'
-  KEYBOARD LAYOUT: РАСКЛАДКА КЛАВИАТУРЫ
   Kalico: 'Kalico'
   Keep: 'Оставить'
   Keep %s?: 'Оставить %s?'
@@ -5221,7 +5222,6 @@ translations:
   Scan Spool QR Code: Сканировать QR-код катушки
   Scan Spool Tag: 'Сканировать метку катушки'
   Scan and select a Bluetooth printer first: Сначала найдите и выберите Bluetooth-принтер
-  Scan for Printers: Поиск принтеров
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Отсканируйте код камерой телефона, чтобы подключиться к «{}», или подключитесь с любого телефона или компьютера. Страница настройки откроется сама.'
   Scan the spool label with your barcode scanner: 'Отсканируйте этикетку катушки сканером штрих-кодов'

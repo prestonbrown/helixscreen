@@ -1,5 +1,7 @@
 locale: pl
 translations:
+  Connection Type: 'Typ połączenia'
+  Keyboard Layout: 'Układ klawiatury'
   'Macro Devices': 'Urządzenia makr'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Światła sterowane makrami Klippera: wł./wył., przełączanie lub presety. Najpierw dodaj makra do Klippera.'
   'Main Power Button': 'Główny przycisk zasilania'
@@ -3077,7 +3079,6 @@ translations:
   Just queued: Właśnie dodano do kolejki
   Just right: Dobrze
   K so far: Dotychczasowe K
-  KEYBOARD LAYOUT: UKŁAD KLAWIATURY
   Kalico: Kalico
   Keep: Zachowaj
   Keep %s?: Zachować %s?
@@ -5312,7 +5313,6 @@ translations:
   Scan Spool QR Code: Skanuj kod QR szpuli
   Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
-  Scan for Printers: Szukaj drukarek
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Zeskanuj kod aparatem telefonu, aby połączyć się z „{}", albo połącz się z dowolnego telefonu lub komputera. Strona konfiguracji otworzy się sama.'
   Scan the spool label with your barcode scanner: Zeskanuj etykietę szpuli czytnikiem kodów

@@ -1,5 +1,7 @@
 locale: tr
 translations:
+  Connection Type: 'Bağlantı türü'
+  Keyboard Layout: 'Klavye düzeni'
   'Macro Devices': 'Makro cihazları'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Klipper makrolarıyla kontrol edilen ışıklar: açma/kapama, değiştirme veya ön ayarlar. Önce makroları Klipper’a ekleyin.'
   'Main Power Button': 'Ana güç düğmesi'
@@ -3021,7 +3023,6 @@ translations:
   "Just queued": "Az önce sıraya eklendi"
   Just right: Doğru
   "K so far": "Şimdiye kadarki K"
-  "KEYBOARD LAYOUT": "KLAVYE DÜZENİ"
   "Kalico": "Kalico"
   "Keep": "Koru"
   "Keep %s?": "%s korunsun mu?"
@@ -5156,7 +5157,6 @@ translations:
   "Scan Spool QR Code": "Makara QR Kodunu Tara"
   Scan Spool Tag: "Makara etiketini tara"
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
-  "Scan for Printers": "Yazıcıları Tara"
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Telefonunuzun kamerasıyla kodu tarayarak "{}" ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır.'
   "Scan the spool label with your barcode scanner": "Makara etiketini barkod okuyucunuzla tarayın"

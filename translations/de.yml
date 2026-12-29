@@ -1,5 +1,7 @@
 locale: de
 translations:
+  Connection Type: 'Verbindungstyp'
+  Keyboard Layout: 'Tastaturlayout'
   'Macro Devices': 'Makro-Geräte'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Lichter, die Klipper-Makros schalten: Ein/Aus, Umschalten oder Voreinstellungen. Füge die Makros zuerst in Klipper hinzu.'
   'Main Power Button': 'Hauptschalter'
@@ -3057,7 +3059,6 @@ translations:
   Just queued: 'Gerade eingereiht'
   Just right: Richtig
   K so far: 'Bisheriges K'
-  KEYBOARD LAYOUT: TASTATURLAYOUT
   Kalico: 'Kalico'
   Keep: 'Behalten'
   Keep %s?: '%s behalten?'
@@ -4410,7 +4411,7 @@ translations:
   Presets: Voreinstellungen
   Presets come from the WLED device. Edit them in the WLED app.: Voreinstellungen kommen vom WLED-Gerät. Bearbeiten Sie sie in der WLED-App.
   Press Abort to stop: Zum Stoppen Abbrechen drücken
-  Press Scan to search: Scannen drücken zum Suchen
+  Press Scan to search: Zum Starten Suchen drücken
   Pressure Advance Tuning: Pressure-Advance-Tuning
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance nach Material'
@@ -5221,7 +5222,6 @@ translations:
   Scan Spool QR Code: Spulen-QR-Code scannen
   Scan Spool Tag: 'Spulen-Tag scannen'
   Scan and select a Bluetooth printer first: Zuerst Bluetooth-Drucker suchen und auswählen
-  Scan for Printers: Nach Druckern suchen
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Code mit der Handykamera scannen, um „{}" beizutreten, oder von einem beliebigen Handy oder Computer aus beitreten. Die Einrichtungsseite öffnet sich von selbst.'
   Scan the spool label with your barcode scanner: 'Etikett der Spule mit dem Barcode-Scanner scannen'

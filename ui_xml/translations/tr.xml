@@ -1360,6 +1360,7 @@
   <translation tag="Connection Lost" tr="Bağlantı Kesildi"/>
   <translation tag="Connection Request" tr="Bağlantı İsteği"/>
   <translation tag="Connection Stability" tr="Bağlantı Kararlılığı"/>
+  <translation tag="Connection Type" tr="Bağlantı türü"/>
   <translation tag="Connection failed" tr="Bağlantı başarısız"/>
   <translation tag="Connection failed (R2 + GitHub)" tr="Bağlantı başarısız (R2 + GitHub)"/>
   <translation tag="Connection failed to {}:{}" tr="{}:{} adresine bağlantı başarısız"/>
@@ -2909,7 +2910,6 @@
   <translation tag="Just queued" tr="Az önce sıraya eklendi"/>
   <translation tag="Just right" tr="Doğru"/>
   <translation tag="K so far" tr="Şimdiye kadarki K"/>
-  <translation tag="KEYBOARD LAYOUT" tr="KLAVYE DÜZENİ"/>
   <translation tag="Kalico" tr="Kalico"/>
   <translation tag="Keep" tr="Koru"/>
   <translation tag="Keep %s?" tr="%s korunsun mu?"/>
@@ -2941,6 +2941,7 @@
   <translation tag="Keep {}" tr="{} değerini koru"/>
   <translation tag="Keeps these values" tr="Bu değerleri korur"/>
   <translation tag="Kept {}: a print started." tr="{} korundu: baskı başladı."/>
+  <translation tag="Keyboard Layout" tr="Klavye düzeni"/>
   <translation tag="Kick away" tr="Uzaklaştır"/>
   <translation tag="Kinematics" tr="Kinematik"/>
   <translation tag="Klippain Shake&amp;Tune macros are installed on the printer. HelixScreen detects them but does not use them; run them from Mainsail or Fluidd." tr="Klippain Shake&amp;Tune makroları yazıcıda kurulu. HelixScreen bunları algılar ancak çalıştırmaz; Mainsail veya Fluidd üzerinden çalıştırın."/>
@@ -5059,7 +5060,6 @@
   <translation tag="Scan Spool QR Code" tr="Makara QR Kodunu Tara"/>
   <translation tag="Scan Spool Tag" tr="Makara etiketini tara"/>
   <translation tag="Scan and select a Bluetooth printer first" tr="Önce bir Bluetooth yazıcı tarayıp seçin"/>
-  <translation tag="Scan for Printers" tr="Yazıcıları Tara"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." tr="Telefonunuzun kamerasıyla kodu tarayarak &quot;{}&quot; ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır."/>
   <translation tag="Scan the spool label with your barcode scanner" tr="Makara etiketini barkod okuyucunuzla tarayın"/>
   <translation tag="Scan to get the cube&apos;s STL file." tr="Küpün STL dosyası için tarayın."/>

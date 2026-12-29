@@ -1,5 +1,7 @@
 locale: zh
 translations:
+  Connection Type: '连接类型'
+  Keyboard Layout: '键盘布局'
   'Macro Devices': '宏设备'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': '由 Klipper 宏控制的灯：开/关、切换或预设。请先在 Klipper 中添加宏。'
   'Main Power Button': '主电源按钮'
@@ -3057,7 +3059,6 @@ translations:
   Just queued: '刚刚加入队列'
   Just right: 合适
   K so far: '当前 K 值'
-  KEYBOARD LAYOUT: 键盘布局
   Kalico: 'Kalico'
   Keep: '保留'
   Keep %s?: '保留 %s？'
@@ -5221,7 +5222,6 @@ translations:
   Scan Spool QR Code: 扫描料盘 QR 码
   Scan Spool Tag: '扫描料盘标签'
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
-  Scan for Printers: 扫描打印机
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : '用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。'
   Scan the spool label with your barcode scanner: '请用条码扫描器扫描料盘标签'

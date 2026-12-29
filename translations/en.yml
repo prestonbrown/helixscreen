@@ -1,5 +1,7 @@
 locale: en
 translations:
+  Connection Type: 'Connection Type'
+  Keyboard Layout: 'Keyboard Layout'
   'Macro Devices': 'Macro Devices'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.'
   'Main Power Button': 'Main Power Button'
@@ -3045,7 +3047,6 @@ translations:
   Just queued: Just queued
   Just right: Just right
   K so far: K so far
-  KEYBOARD LAYOUT: KEYBOARD LAYOUT
   Kalico: Kalico
   Keep: Keep
   Keep %s?: Keep %s?
@@ -5199,7 +5200,6 @@ translations:
   Scan Spool QR Code: Scan Spool QR Code
   Scan Spool Tag: Scan Spool Tag
   Scan and select a Bluetooth printer first: Scan and select a Bluetooth printer first
-  Scan for Printers: Scan for Printers
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   Scan the spool label with your barcode scanner: Scan the spool label with your barcode scanner

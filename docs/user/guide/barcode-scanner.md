@@ -31,7 +31,7 @@ Most USB barcode scanners present themselves as a plain keyboard, so no driver i
 
 ### Keyboard Layout
 
-A scanner sends key codes for the keyboard layout it was programmed with, and HelixScreen cannot tell which that is. If scanned text comes out garbled, set **Layout** under **Keyboard Layout** to the layout the scanner uses:
+A scanner sends key codes for the keyboard layout it was programmed with, and HelixScreen cannot tell which that is. If scanned text comes out garbled, set **Keyboard Layout** to the layout the scanner uses:
 
 - **US QWERTY** (the default, right for most scanners)
 - **German QWERTZ**
@@ -127,7 +127,7 @@ sudo systemctl restart helixscreen
 | "Pairing did not complete" | The scanner was not in pairing mode. Turn it off and on, then tap **Pair** again. |
 | "Scanner bonded but didn't attach as a keyboard" | See [Pairing warnings](#pairing-warnings). |
 | Scanned text appears in a text field instead of selecting a spool | Open the **Scan Spool QR Code** screen before scanning. |
-| Scanned text has wrong characters | Set the right **Layout** under **Keyboard Layout**. |
+| Scanned text has wrong characters | Set the right **Keyboard Layout**. |
 | The scan screen shows the camera although a scanner is plugged in | Select the scanner by name under **USB Devices** (or pair it); **Auto-detect** does not count as a chosen scanner. |
 | Another tool stopped seeing the scanner after HelixScreen was installed | Blacklist the device; see [Sharing a scanner with another tool](#sharing-a-scanner-with-another-tool-device-blacklist). |
 
