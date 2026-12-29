@@ -148,6 +148,8 @@ The V0 has done both by hand: 12 to 28 found 18 clean and 22 bad, and the next r
 ## Open
 
 - Where the plugin lives, how it updates, and who signs it.
+- Orca's Plugins dialog did not open in some sessions where the plugin had loaded at startup (virtual desktop, cause unknown).
+  Check on a real desktop before shipping: it is how the user runs the plugin.
 - Oldest supported Orca: 2.5.5 is the only version tested. Other slicers and Orca forks are out for 1.2.
 - Printers whose Moonraker needs an API key, and more than one printer in Orca.
 - How filament values (max flow, K, flow ratio, shrinkage) map to a filament profile when one profile serves two printers.
