@@ -451,7 +451,7 @@ translations:
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup.'
   Add Part Fan to MPC: 'Добавить вентилятор детали в MPC'
   Add Printer: Добавить принтер
-  Add Tower to Config: "Добавить башню в конфигурацию"
+  Add Tower to Config: 'Добавить башню'
   Add Vendor: Добавить производителя
   Add Widget: Добавить виджет
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: Добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать
@@ -1917,7 +1917,7 @@ translations:
   Each tap sets a new value from this layer up.: "Каждое касание задаёт новое значение начиная с этого слоя."
   Each tensioner pulls its belt to the target: "Каждый натяжитель натягивает свой ремень до цели"
   Each tower tunes one value: "Каждая башня настраивает одно значение"
-  Each tower tunes one value. Judge it side-lit.: Каждая башня настраивает одно значение. Оценивайте при боковом свете.
+  Each tower tunes one value. Judge it side-lit.: 'Одно значение на башню. Оценка в боковом свете.'
   Edit: Редактировать
   Edit Filament: Редактировать филамент
   Edit Slot: Редактировать слот

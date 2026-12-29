@@ -453,7 +453,7 @@ translations:
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Dodaj pliki PNG, JPG lub BMP do folderu icons w konfiguracji HelixScreen albo prześlij je w Web Setup.'
   Add Part Fan to MPC: Dodaj wentylator modelu do MPC
   Add Printer: Dodaj drukarkę
-  Add Tower to Config: Dodaj wieżę do konfiguracji
+  Add Tower to Config: 'Dodaj wieżę'
   Add Vendor: Dodaj producenta
   Add Widget: Dodaj widżet
   Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with: Dodaj [include helix-plr/*.cfg] do printer.cfg, aby wznowienie wczytywało siatkę, z którą zaczął się druk
@@ -1916,7 +1916,7 @@ translations:
   Each tap sets a new value from this layer up.: Każde dotknięcie ustawia nową wartość od tej warstwy w górę.
   Each tensioner pulls its belt to the target: "Każdy napinacz naciąga swój pasek do wartości docelowej"
   Each tower tunes one value: Każda wieża stroi jedną wartość
-  Each tower tunes one value. Judge it side-lit.: Każda wieża stroi jedną wartość. Oceniaj przy świetle z boku.
+  Each tower tunes one value. Judge it side-lit.: 'Jedna wartość na wieżę. Oceniaj w bocznym świetle.'
   Edit: Edytuj
   Edit Filament: Edytuj filament
   Edit Slot: Edytuj slot

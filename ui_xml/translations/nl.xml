@@ -390,7 +390,7 @@
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." nl="Voeg PNG-, JPG- of BMP-bestanden toe aan de map icons in de configuratie van HelixScreen, of upload ze via Web Setup."/>
   <translation tag="Add Part Fan to MPC" nl="Printventilator toevoegen aan MPC"/>
   <translation tag="Add Printer" nl="Printer toevoegen"/>
-  <translation tag="Add Tower to Config" nl="Toren aan configuratie toevoegen"/>
+  <translation tag="Add Tower to Config" nl="Toren toevoegen"/>
   <translation tag="Add Vendor" nl="Fabrikant toevoegen"/>
   <translation tag="Add Widget" nl="Widget toevoegen"/>
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" nl="Voeg [include helix-plr/*.cfg] toe aan printer.cfg, zodat hervatten de mesh herlaadt waarmee de print begon"/>
@@ -1786,7 +1786,7 @@
   <translation tag="Each tap sets a new value from this layer up." nl="Elke tik stelt vanaf deze laag een nieuwe waarde in."/>
   <translation tag="Each tensioner pulls its belt to the target" nl="Elke spanner trekt zijn riem naar de doelwaarde"/>
   <translation tag="Each tower tunes one value" nl="Elke toren stemt één waarde af"/>
-  <translation tag="Each tower tunes one value. Judge it side-lit." nl="Elke toren stemt één waarde af. Beoordeel hem met licht van opzij."/>
+  <translation tag="Each tower tunes one value. Judge it side-lit." nl="Eén waarde per toren. Beoordeel met zijlicht."/>
   <translation tag="Edit" nl="Bewerken"/>
   <translation tag="Edit Filament" nl="Filament bewerken"/>
   <translation tag="Edit Slot" nl="Slot bewerken"/>

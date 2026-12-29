@@ -435,7 +435,7 @@
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ru="Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup."/>
   <translation tag="Add Part Fan to MPC" ru="Добавить вентилятор детали в MPC"/>
   <translation tag="Add Printer" ru="Добавить принтер"/>
-  <translation tag="Add Tower to Config" ru="Добавить башню в конфигурацию"/>
+  <translation tag="Add Tower to Config" ru="Добавить башню"/>
   <translation tag="Add Vendor" ru="Добавить производителя"/>
   <translation tag="Add Widget" ru="Добавить виджет"/>
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" ru="Добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать"/>
@@ -1843,7 +1843,7 @@
   <translation tag="Each tap sets a new value from this layer up." ru="Каждое касание задаёт новое значение начиная с этого слоя."/>
   <translation tag="Each tensioner pulls its belt to the target" ru="Каждый натяжитель натягивает свой ремень до цели"/>
   <translation tag="Each tower tunes one value" ru="Каждая башня настраивает одно значение"/>
-  <translation tag="Each tower tunes one value. Judge it side-lit." ru="Каждая башня настраивает одно значение. Оценивайте при боковом свете."/>
+  <translation tag="Each tower tunes one value. Judge it side-lit." ru="Одно значение на башню. Оценка в боковом свете."/>
   <translation tag="Edit" ru="Редактировать"/>
   <translation tag="Edit Filament" ru="Редактировать филамент"/>
   <translation tag="Edit Slot" ru="Редактировать слот"/>

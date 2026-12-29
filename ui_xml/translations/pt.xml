@@ -390,7 +390,7 @@
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." pt="Adicione arquivos PNG, JPG ou BMP à pasta icons da configuração do HelixScreen, ou envie-os pelo Web Setup."/>
   <translation tag="Add Part Fan to MPC" pt="Adicionar ventoinha da peça ao MPC"/>
   <translation tag="Add Printer" pt="Adicionar Impressora"/>
-  <translation tag="Add Tower to Config" pt="Adicionar torre à configuração"/>
+  <translation tag="Add Tower to Config" pt="Adicionar torre"/>
   <translation tag="Add Vendor" pt="Adicionar Fornecedor"/>
   <translation tag="Add Widget" pt="Adicionar Widget"/>
   <translation tag="Add [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with" pt="Adiciona [include helix-plr/*.cfg] ao printer.cfg para que uma retomada recarregue a malha com que a impressão começou"/>
@@ -1786,7 +1786,7 @@
   <translation tag="Each tap sets a new value from this layer up." pt="Cada toque define um novo valor a partir desta camada."/>
   <translation tag="Each tensioner pulls its belt to the target" pt="Cada tensor puxa sua correia até o alvo"/>
   <translation tag="Each tower tunes one value" pt="Cada torre ajusta um valor"/>
-  <translation tag="Each tower tunes one value. Judge it side-lit." pt="Cada torre ajusta um valor. Avalie com luz lateral."/>
+  <translation tag="Each tower tunes one value. Judge it side-lit." pt="Um valor por torre. Avalie com luz lateral."/>
   <translation tag="Edit" pt="Editar"/>
   <translation tag="Edit Filament" pt="Editar Filamento"/>
   <translation tag="Edit Slot" pt="Editar Slot"/>
