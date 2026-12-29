@@ -2093,7 +2093,7 @@ Read two ways, so it works however the binary was started: the launcher translat
 2. `HELIX_LOG_LEVEL` env var
 3. `HELIX_DEBUG=1` (legacy, maps to debug level)
 4. Config `log_level` in `settings.json`
-5. Default: `warn`
+5. Default: `info`
 
 ### `HELIX_SKIP_SPLASH`
 
