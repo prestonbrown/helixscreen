@@ -16,8 +16,8 @@
 
 ```bash
 make                                 # Build ONLY the program binary (NOT tests)
-./build/bin/helix-screen --test  # Mock printer, INFO logs; -vv (DEBUG) or -vvv (TRACE) only for a run whose lines you will read
-HELIX_MOCK_AUTO_PRINT=1 ./build/bin/helix-screen --test --sim-speed 6
+./build/bin/helix-screen --test -vv  # Mock printer + DEBUG logs (-v INFO, -vv DEBUG, -vvv TRACE; default WARN)
+HELIX_MOCK_AUTO_PRINT=1 ./build/bin/helix-screen --test --sim-speed 6 -vv
 #   Anything needing an ACTIVE PRINT: 4-10x reaches Printing in ~15s. 50x+ starts AND
 #   finishes the print in ~8s, outrunning async loads: use it only to reach completion.
 
@@ -58,7 +58,7 @@ scripts/teardown-worktree.sh my-branch       # `git worktree remove` refuses her
 > TREE=$(basename "$(git rev-parse --show-toplevel)")
 > export HELIX_SOCK="/tmp/helix-$TREE.sock" HELIX_CONFIG_DIR="/tmp/helix-config-$TREE"
 > mkdir -p "$HELIX_CONFIG_DIR"   # must exist: the app aborts otherwise
-> ./build/bin/helix-screen --test --remote-socket "$HELIX_SOCK" > /tmp/helix-$TREE.log 2>&1 &
+> ./build/bin/helix-screen --test -vv --remote-socket "$HELIX_SOCK" > /tmp/helix-$TREE.log 2>&1 &
 > ./build/bin/helix-screen ctl -s "$HELIX_SOCK" navigate settings
 > ```
 > **Keep `--test`.** An empty config dir restores settings from `~/.helixscreen/settings.json.backup`,
@@ -249,7 +249,7 @@ Features, refactors, new panels/widgets/managers: **scope AFTER investigating, n
 
 ## Debugging
 
-**NEVER debug without flags!** Use `-vv` minimum (every other run stays at the INFO default). Trust debug output: impossible values mean the bug is UPSTREAM. Ask "what ELSE?", not "did the first fix work?"
+**NEVER debug without flags!** Use `-vv` minimum. Trust debug output: impossible values mean the bug is UPSTREAM. Ask "what ELSE?", not "did the first fix work?"
 
 **A plain `> file` redirect drops the console log, except under `--test`.** A non-`--test` background run needs `2>&1 | tee /tmp/x.log` or `HELIX_LOG_DEST=console`. `docs/devel/LOGGING.md` § "Console sink".
 
