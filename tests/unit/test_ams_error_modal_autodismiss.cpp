@@ -217,6 +217,7 @@ TEST_CASE_METHOD(AmsErrorModalFixture,
     }
     mock_client.spoolman_mock().set_active_spool_id(5);
     auto* backend = install_linked_backend();
+    AmsState::instance().set_moonraker_api(&mock_api);
     REQUIRE(lv_subject_get_int(AmsState::instance().get_current_slot_subject()) == 0);
 
     // The one rule every switch asks.
@@ -230,10 +231,11 @@ TEST_CASE_METHOD(AmsErrorModalFixture,
     CHECK(mock_client.spoolman_mock().get_mock_active_spool_id() == (spoollink ? 5 : 42));
 
     // A lane change while the panel is open switches to that lane's spool.
-    lv_subject_set_int(AmsState::instance().get_current_slot_subject(), 1);
+    REQUIRE(backend->select_slot(1).success());
     pump();
     CHECK(mock_client.spoolman_mock().get_mock_active_spool_id() == (spoollink ? 5 : 43));
 
+    AmsState::instance().set_moonraker_api(nullptr);
     teardown_panel(panel, obj);
 }
 
