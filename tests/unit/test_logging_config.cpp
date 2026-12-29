@@ -107,22 +107,10 @@ TEST_CASE("libhv log lines reach spdlog tagged [libhv]", "[logging][config][libh
     }
 }
 
-TEST_CASE("resolve_log_level: CLI, then config, then the mode's default", "[logging][config]") {
-    struct Row {
-        int verbosity;
-        const char* config;
-        bool test_mode;
-        spdlog::level::level_enum want;
-    };
-    const Row rows[] = {
-        {2, "error", false, spdlog::level::debug}, {0, "trace", false, spdlog::level::trace},
-        {0, "", true, spdlog::level::debug},       {0, "", false, spdlog::level::info},
-        {1, "", true, spdlog::level::info},        {0, "warn", true, spdlog::level::warn},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.verbosity, row.config, row.test_mode);
-        CHECK(resolve_log_level(row.verbosity, row.config, row.test_mode) == row.want);
-    }
+TEST_CASE("resolve_log_level: CLI, then config, then info", "[logging][config]") {
+    CHECK(resolve_log_level(2, "error") == spdlog::level::debug);
+    CHECK(resolve_log_level(0, "trace") == spdlog::level::trace);
+    CHECK(resolve_log_level(0, "") == spdlog::level::info);
 }
 
 TEST_CASE("Log target names parse, print and validate", "[logging][config][1249]") {
@@ -146,6 +134,9 @@ TEST_CASE("Log target names parse, print and validate", "[logging][config][1249]
     CHECK(parse_log_target("unknown") == LogTarget::Auto);
     CHECK(parse_log_target("") == LogTarget::Auto);
     CHECK(parse_log_target("CONSOLE") == LogTarget::Auto); // case sensitive
+    // A --test run writes to the host's journal only when asked to.
+    CHECK(resolve_target(LogTarget::Auto, true) == LogTarget::Console);
+    CHECK(resolve_target(LogTarget::Journal, true) == LogTarget::Journal);
 }
 
 // The console sink gate (prestonbrown/helixscreen#1105). A pipe or a TTY means someone is

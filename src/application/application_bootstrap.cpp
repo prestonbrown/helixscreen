@@ -220,8 +220,7 @@ bool Application::init_logging() {
     } else if (!env_log_level.empty()) {
         log_config.level = parse_level(env_log_level, spdlog::level::warn);
     } else {
-        log_config.level =
-            resolve_log_level(m_args.verbosity, config_level, get_runtime_config()->test_mode);
+        log_config.level = resolve_log_level(m_args.verbosity, config_level);
     }
 
     // An explicit -v/--log-level means the user asked to watch the logs, so attach
@@ -242,7 +241,8 @@ bool Application::init_logging() {
     log_config.force_console =
         m_args.verbosity > 0 || !g_log_level_cli.empty() || !env_log_level.empty();
 
-    // --test always gets a console sink, whatever stdout is (pipe, file, socket).
+    // --test logs to the console, whatever stdout is (pipe, file, socket), and
+    // stays out of the host's journal unless a destination is named.
     // Read here rather than inside logging_init.cpp because that TU is linked into
     // the watchdog build, which does not link runtime_config.o.
     log_config.test_mode = get_runtime_config()->test_mode;

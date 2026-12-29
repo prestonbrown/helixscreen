@@ -25,7 +25,7 @@ panel/overlay/modal for debugging.
 > # Derive one from the worktree so it is stable across restarts and unique per tree
 > export HELIX_SOCK=/tmp/helix-$(basename "$(git rev-parse --show-toplevel)").sock
 >
-> ./build/bin/helix-screen --test -vv --remote-socket "$HELIX_SOCK" &
+> ./build/bin/helix-screen --test --remote-socket "$HELIX_SOCK" &
 > ./build/bin/helix-screen ctl -s "$HELIX_SOCK" navigate settings
 > ```
 >
@@ -278,7 +278,7 @@ export HELIX_CONFIG_DIR="/tmp/helix-config-$TREE"
 mkdir -p "$HELIX_CONFIG_DIR"
 
 HELIX_CONFIG_DIR="$HELIX_CONFIG_DIR" \
-  ./build/bin/helix-screen --test -vv --remote-socket "$HELIX_SOCK" \
+  ./build/bin/helix-screen --test --remote-socket "$HELIX_SOCK" \
   > "/tmp/helix-$TREE.log" 2>&1 &
 
 ./build/bin/helix-screen ctl -s "$HELIX_SOCK" navigate settings
