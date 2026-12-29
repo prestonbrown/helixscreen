@@ -6451,6 +6451,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." tr="Bu yazıcı {} gibi görünüyor ({}% güven), ancak {} olarak yapılandırılmış. Yanlış yazıcı türü, hatalı baskı öncesi seçenekleri ve hazır ayarları uygular."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." tr="Bu yazıcı bir {} gibi görünüyor ({}% güven). Modeli seçmek baskı öncesi seçeneklerini ve hazır ayarlarını açar."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." tr="Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı&apos;yı kullanın."/>
+  <translation tag="This printer sets the active spool itself" tr="Bu yazıcı etkin makarayı kendisi ayarlar"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" tr="Bu yazıcının INDX makroları eksik: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." tr="Bu yazıcının Klipper sürümü bir baskıyı güvenle sürdüremez."/>
   <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." tr="Bu yazıcının Klipper sürümü bir dosyayı ortasından başlatamadığından baskı sürdürülemez."/>

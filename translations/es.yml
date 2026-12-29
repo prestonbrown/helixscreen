@@ -4159,6 +4159,7 @@ translations:
   OpenAMS manages this spool's link: "OpenAMS gestiona el vínculo de esta bobina"
   This filament system has no tip forming to tune: 'Este sistema de filamento no tiene formado de punta que ajustar'
   This filament system keeps its own spool records: "Este sistema de filamento guarda sus propios registros de bobinas"
+  This printer sets the active spool itself: "Esta impresora fija la bobina activa por sí misma"
   Opened: Abierta
   Operation: 'Operación'
   Operation already in progress: Operación ya en curso

@@ -4159,6 +4159,7 @@ translations:
   OpenAMS manages this spool's link: "此料盘的关联由 OpenAMS 管理"
   This filament system has no tip forming to tune: '此耗材系统没有可调整的尖端成型'
   This filament system keeps its own spool records: "此耗材系统自行管理料盘记录"
+  This printer sets the active spool itself: "此打印机自行设置当前料盘"
   Opened: 已打开
   Operation: '操作'
   Operation already in progress: 操作正在进行中

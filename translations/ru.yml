@@ -4159,6 +4159,7 @@ translations:
   OpenAMS manages this spool's link: "Привязкой этой катушки управляет OpenAMS"
   This filament system has no tip forming to tune: 'У этой системы подачи нет настраиваемого формирования кончика'
   This filament system keeps its own spool records: "Эта система подачи филамента сама ведёт записи о катушках"
+  This printer sets the active spool itself: "Этот принтер сам задаёт активную катушку"
   Opened: Открыта
   Operation: 'Операция'
   Operation already in progress: Операция уже выполняется
