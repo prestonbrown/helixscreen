@@ -149,6 +149,12 @@ void AmsSubscriptionBackend::handle_status_update(
             }
         }
     }
+    // A subscription refresh answers with whole objects. The discovery replay is marked
+    // cached and is stripped, so discovery hands the unstripped snapshot in itself.
+    if (helix::json_util::safe_bool(notification, helix::kWholeObjectsMarker) &&
+        !helix::json_util::safe_bool(notification, helix::kCachedSnapshotMarker)) {
+        drop_unstated_switchers((*params)[0]);
+    }
     handle_status((*params)[0]);
     if (tags_changed) {
         emit_event(EVENT_STATE_CHANGED);
@@ -165,6 +171,17 @@ void AmsSubscriptionBackend::retain_switchers(const std::vector<std::string>& pr
     {
         std::lock_guard<std::mutex> lock(mutex_);
         changed = lane_tags_.retain_switchers(printer_objects);
+    }
+    if (changed) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
+}
+
+void AmsSubscriptionBackend::drop_unstated_switchers(const nlohmann::json& whole_status) {
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        changed = lane_tags_.drop_unstated_switchers(whole_status);
     }
     if (changed) {
         emit_event(EVENT_STATE_CHANGED);

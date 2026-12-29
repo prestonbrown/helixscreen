@@ -310,6 +310,14 @@ AmsState::~AmsState() {
     registry_.release_all();
 }
 
+void AmsState::drop_unstated_switchers(const nlohmann::json& whole_status) {
+    for (const auto& backend : registry_.backends()) {
+        if (auto* report = backend ? backend->as<IActiveSpoolSwitcherReport>() : nullptr) {
+            report->drop_unstated_switchers(whole_status);
+        }
+    }
+}
+
 void AmsState::init_backend_from_hardware(const helix::PrinterDiscovery& hardware,
                                           IMoonrakerAPI* api, IMoonrakerClient* client) {
     // A backend outlives a Klipper restart, which can remove the object that said it

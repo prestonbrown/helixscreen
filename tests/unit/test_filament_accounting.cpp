@@ -97,6 +97,10 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         backend->feed({{source, {{"switches_active_spool", false}}}});
         CHECK(spool_to_activate(&*backend, 0) == 7);
     }
+    // A whole snapshot of an object that no longer has the key takes its word back.
+    backend->feed({{"lane_tags reader", {{"switches_active_spool", true}}}});
+    AmsState::instance().drop_unstated_switchers({{"lane_tags reader", json::object()}});
+    CHECK(spool_to_activate(&*backend, 0) == 7);
     // A rediscovery: an object still listed keeps its word, one gone hands switching back.
     backend->feed({{"lane_tags reader", {{"switches_active_spool", true}}}});
     PrinterDiscovery hw;

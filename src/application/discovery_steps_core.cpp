@@ -11,6 +11,7 @@
 #include "ui_print_start_controller.h"
 #include "ui_toast_manager.h"
 
+#include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/error_reporting.h"
@@ -182,6 +183,9 @@ void temp_graph_seed_step(DiscoveryContext& ctx) {
 // generation read when the snapshot was captured.
 void status_dispatch_step(DiscoveryContext& ctx) {
     if (!ctx.status.empty()) {
+        // The replay is stripped of fields live frames wrote; a key's absence means
+        // removal only in the snapshot as captured.
+        AmsState::instance().drop_unstated_switchers(ctx.status);
         ctx.client.replay_status_snapshot(ctx.status, ctx.status_generation);
     }
 }
