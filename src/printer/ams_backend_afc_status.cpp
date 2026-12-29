@@ -1315,10 +1315,10 @@ void AmsBackendAfc::apply_bambu_unit(const AfcUnitInfo& unit_info,
         }
         it = bambu_units_.emplace(key, AfcBambuUnit{}).first;
         it->second.name = unit_info.name;
-        // 35 C is the floor AFC_BambuAMS.py starts a cycle at; Bambu's AMS
-        // firmware takes a cycle of up to 48 hours.
+        // AFC takes any TEMP from 0 up, so the floor is this screen's own. It
+        // refuses a TIME over 24 hours (DRY_TIME_MAX in AFC_BambuAMS.py).
         it->second.dryer.min_temp_c = 35.0f;
-        it->second.dryer.max_duration_min = 48 * 60;
+        it->second.dryer.max_duration_min = 24 * 60;
         it->second.dryer.allows_during_print = true;
         // The unit turns every spool free to spin, one heater for the box.
         it->second.dryer.supports_rotation = true;
@@ -1364,14 +1364,17 @@ void AmsBackendAfc::apply_bambu_unit(const AfcUnitInfo& unit_info,
     if (data.temperature_c || data.humidity_pct) {
         EnvironmentData env = bambu.environment.value_or(EnvironmentData{});
         if (data.temperature_c) {
-            env.temperature_c = *data.temperature_c;
-            dryer.current_temp_c = *data.temperature_c;
+            env.temperature_c = data.temperature_c->value_or(0.0f);
+            dryer.current_temp_c = env.temperature_c;
         }
         if (data.humidity_pct) {
-            env.humidity_pct = *data.humidity_pct;
-            env.has_humidity = true;
+            env.humidity_pct = data.humidity_pct->value_or(0.0f);
+            env.has_humidity = data.humidity_pct->has_value();
         }
-        bambu.environment = env;
+        bambu.environment.reset();
+        if (env.has_temperature() || env.has_humidity) {
+            bambu.environment = env;
+        }
     }
     apply_unit_environment();
 }

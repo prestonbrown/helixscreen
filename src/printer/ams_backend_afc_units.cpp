@@ -92,13 +92,9 @@ void AmsBackendAfc::apply_unit_environment() {
             const AfcBambuUnit& known = bambu->second;
             const bool bmcu = afc::is_bmcu_firmware(known.fw_version, known.fw_model);
             unit.model = bmcu ? "bmcu" : known.model;
-            if (bmcu) {
-                // It has no sensor: the humidity it sends is a constant.
-                unit.environment.reset();
-            } else if (known.environment) {
-                unit.environment = known.environment;
-                has_unit_environment_ = true;
-            }
+            // A BMCU has no sensor: the humidity it sends is a constant.
+            unit.environment = bmcu ? std::nullopt : known.environment;
+            has_unit_environment_ = has_unit_environment_ || unit.environment.has_value();
         }
     }
     if (oams_env_.empty()) {

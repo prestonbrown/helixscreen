@@ -815,8 +815,8 @@ std::optional<BambuUnitDelta> parse_bambu_unit(const nlohmann::json& data) {
     bambu.dry_remaining_min = read_minutes(data, "dry_remaining", 1);
     bambu.dry_duration_min = read_minutes(data, "dry_minutes", 60);
     bambu.dry_rotate = read_clearable<int>(data, "dry_rotate");
-    bambu.temperature_c = ams::read_field<float>(data, "temperature");
-    bambu.humidity_pct = ams::read_field<float>(data, "humidity");
+    bambu.temperature_c = read_clearable<float>(data, "temperature");
+    bambu.humidity_pct = read_clearable<float>(data, "humidity");
     bambu.model = ams::read_field<std::string>(data, "ams_model");
     bambu.fw_version = read_clearable<std::string>(data, "fw_version");
     bambu.fw_model = read_clearable<std::string>(data, "fw_model");
@@ -845,7 +845,8 @@ std::optional<std::map<std::string, std::string>> read_string_map(const nlohmann
 bool is_bmcu_firmware(const std::string& version, const std::string& model) {
     constexpr int kFirstBmcuMajor = 10;
     return model == "AMS08" &&
-           helix::text_io::parse_leading<int>(version).value_or(0) >= kFirstBmcuMajor;
+           (version == "00.00.00.00" ||
+            helix::text_io::parse_leading<int>(version).value_or(0) >= kFirstBmcuMajor);
 }
 
 SwitchDelta parse_switch(const nlohmann::json& data) {

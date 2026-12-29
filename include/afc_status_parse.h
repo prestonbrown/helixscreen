@@ -366,8 +366,8 @@ struct BambuUnitDelta {
     Clearable<int> dry_remaining_min;    ///< `dry_remaining`, published in seconds
     Clearable<int> dry_duration_min;     ///< `dry_minutes`
     Clearable<int> dry_rotate;           ///< `dry_rotate`: 1 while the cycle turns the spools
-    std::optional<float> temperature_c;  ///< `temperature`, the box's reading
-    std::optional<float> humidity_pct;   ///< `humidity`
+    Clearable<float> temperature_c;      ///< `temperature`; null while the box reports none
+    Clearable<float> humidity_pct;       ///< `humidity`; null while the box reports none
     /// `ams_model`, the hardware: ams1, ams2 (AMS 2 Pro), ht, lite, or boxed
     /// (an AMS whose generation is unknown).
     std::optional<std::string> model;
@@ -377,7 +377,7 @@ struct BambuUnitDelta {
 };
 
 /// Whether a unit's firmware is a BMCU's. A BMCU answers as an AMS and AFC lists it as one, but
-/// its version is 10 or later, which no AMS firmware is (AFC's is_bmcu()).
+/// its version is 10 or later or all zeros, which no AMS firmware is (AFC's is_bmcu()).
 [[nodiscard]] bool is_bmcu_firmware(const std::string& version, const std::string& model);
 
 /// One unit-level object (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid, AFC_ACE, ...).
