@@ -3953,7 +3953,7 @@ const TokenEntry k_token_table[] = {
     {39015, 39, 1}, // px pa_nl_cards_w_micro
     {39035, 12, 1}, // px pa_nl_cards_w_tiny
     {39054, 443, 1}, // px pa_nl_cards_w_small
-    {39074, 180, 1}, // px pa_nl_cards_w_medium
+    {39074, 453, 1}, // px pa_nl_cards_w_medium
     {39095, 396, 1}, // px pa_nl_cards_w_large
     {39115, 82, 1}, // px pa_nl_cards_w_xlarge
     {39136, 20, 1}, // px pa_nl_thumb_w_micro
