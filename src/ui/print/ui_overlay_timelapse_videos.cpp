@@ -19,6 +19,7 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "core/error_reporting.h"
 #include "core/file_io.h"
 #include "core/http_executor.h"
 #include "core/static_panel_registry.h"
@@ -256,8 +257,13 @@ void TimelapseVideosOverlay::fetch_video_list() {
         [this, tok](const std::vector<FileInfo>& files) {
             tok.defer([this, files]() { populate_video_grid(files); });
         },
-        [](const MoonrakerError& error) {
+        [tok](const MoonrakerError& error) {
             spdlog::error("[Timelapse Videos] Failed to fetch video list: {}", error.message);
+            // A printer with no timelapse folder answers with an error, which stays quiet.
+            if (error.type == MoonrakerErrorType::TIMEOUT) {
+                tok.defer("TimelapseVideosOverlay::list_timed_out",
+                          []() { NOTIFY_ERROR(lv_tr("Failed to refresh file list")); });
+            }
         });
 }
 
