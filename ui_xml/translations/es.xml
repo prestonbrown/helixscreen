@@ -6451,6 +6451,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." es="Esta impresora parece una {} ({}% de confianza), pero está configurada como {}. Un tipo erróneo aplica opciones y preajustes de preimpresión incorrectos."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." es="Esta impresora parece una {} ({}% de confianza). Al elegir el modelo se activan sus opciones y preajustes de preimpresión."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." es="Esta impresora usa un modelo de pressure advance no lineal, y una torre K clásica sobrescribiría parte de él. Usa el ajuste No lineal."/>
+  <translation tag="This printer sets the active spool itself" es="Esta impresora fija la bobina activa por sí misma"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" es="A las macros de INDX de esta impresora les falta: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." es="La versión de Klipper de esta impresora no puede reanudar una impresión de forma segura."/>
   <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." es="La versión de Klipper de esta impresora no puede empezar un archivo a la mitad, por lo que la impresión no se puede reanudar."/>

@@ -104,14 +104,15 @@ std::string brightness_cli_command(int percent, int floor_percent) {
 // open" from "the driver refused the value" and log accordingly.
 enum class SysfsWrite { Ok, OpenFailed, WriteFailed };
 
-// Write an integer to a sysfs attribute and report what the kernel said.
+// Write an integer to a sysfs attribute (or, with O_CREAT in @p extra_flags, a
+// plain file) and report what the kernel said.
 //
 // A sysfs store handler runs inside write(2), so a rejected value surfaces
 // there. A buffered stream defers the write to flush, which happens after any
 // stream state a caller inspects, so a refused write reads as a success.
-SysfsWrite write_sysfs_int(const std::string& path, int value, int& err) {
+SysfsWrite write_sysfs_int(const std::string& path, int value, int& err, int extra_flags = 0) {
     err = 0;
-    int fd = ::open(path.c_str(), O_WRONLY | O_TRUNC | O_CLOEXEC);
+    int fd = ::open(path.c_str(), O_WRONLY | O_TRUNC | O_CLOEXEC | extra_flags, 0600);
     if (fd < 0) {
         err = errno;
         return SysfsWrite::OpenFailed;
@@ -680,6 +681,62 @@ class BacklightBackendBrightnessCli : public BacklightBackend {
   private:
     int cached_brightness_;
 };
+// BacklightBackendSwitchFile - on/off light behind a root-only vendor tool
+
+namespace helix {
+
+/**
+ * @brief On/off backlight switched by helixscreen-backlight.service (Sovol M1D).
+ *
+ * Only root may run /usr/bin/lcd_bl_ctrl, and the app runs under
+ * NoNewPrivileges. The app writes the wanted state (0 or 1) into the service's
+ * runtime directory and then creates a request marker, which
+ * helixscreen-backlight.path watches. The order matters: the root service
+ * removes the marker before it reads the state, so a change made while it runs
+ * leaves a marker behind and it runs again.
+ */
+class BacklightBackendSwitchFile : public BacklightBackend {
+  public:
+    bool set_brightness(int percent) override {
+        using helix::backlight::detail::SysfsWrite;
+        using helix::backlight::detail::write_sysfs_int;
+
+        percent = std::clamp(percent, 0, 100);
+        int err = 0;
+        if (write_sysfs_int(kStatePath, percent > 0 ? 1 : 0, err, O_CREAT) != SysfsWrite::Ok ||
+            write_sysfs_int(kRequestPath, 1, err, O_CREAT) != SysfsWrite::Ok) {
+            spdlog::warn("[Backlight-Switch] Cannot write {}: {}", kStatePath, strerror(err));
+            return false;
+        }
+        cached_brightness_ = percent;
+        return true;
+    }
+
+    int get_brightness() const override {
+        return cached_brightness_; // nothing reads the light back
+    }
+
+    bool is_available() const override {
+        return access("/usr/bin/lcd_bl_ctrl", X_OK) == 0 &&
+               access("/etc/systemd/system/helixscreen-backlight.path", F_OK) == 0 &&
+               access(kRuntimeDir, W_OK) == 0;
+    }
+
+    const char* name() const override {
+        return "Switch"; // i18n: do not translate
+    }
+
+    bool supports_dimming() const override {
+        return false;
+    }
+
+  private:
+    static constexpr const char* kRuntimeDir = "/run/helixscreen";
+    static constexpr const char* kStatePath = "/run/helixscreen/backlight";
+    static constexpr const char* kRequestPath = "/run/helixscreen/backlight.request";
+    int cached_brightness_ = 100;
+};
+} // namespace helix
 #endif // __linux__
 
 // Factory
@@ -732,7 +789,17 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
     }
 
 #ifdef __linux__
-    // 3. Try Sysfs first (most portable)
+    // 3. A vendor on/off tool with its root service installed is a positive match
+    // for this board, so it wins over the generic probes (Sovol M1D).
+    {
+        auto backend = std::make_unique<helix::BacklightBackendSwitchFile>();
+        if (backend->is_available()) {
+            spdlog::info("[Backlight] Auto-detected: Switch");
+            return backend;
+        }
+    }
+
+    // 4. Try Sysfs first (most portable)
     {
         auto backend = std::make_unique<BacklightBackendSysfs>();
         if (backend->is_available()) {
@@ -741,7 +808,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
         }
     }
 
-    // 4. Try Allwinner ioctl (AD5M/sunxi specific)
+    // 5. Try Allwinner ioctl (AD5M/sunxi specific)
     {
         auto backend = std::make_unique<BacklightBackendAllwinner>();
         if (backend->is_available()) {
@@ -750,7 +817,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
         }
     }
 
-    // 4b. Try the Sonic Pad `brightness` CLI as a last resort before giving up —
+    // 6. Try the Sonic Pad `brightness` CLI as a last resort before giving up —
     // only fires when the helper binary is present (Sonic Pad variants where the
     // sysfs and /dev/disp ioctl paths aren't usable). Force-select it instead with
     // HELIX_BACKLIGHT_DEVICE=brightness when those paths exist but don't work (#972).
@@ -763,7 +830,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
     }
 #endif
 
-    // 5. Fallback to None (no hardware control)
+    // 7. Fallback to None (no hardware control)
     spdlog::info("[Backlight] No hardware backend available");
     return std::make_unique<BacklightBackendNone>(false);
 }

@@ -4245,6 +4245,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS beheert de koppeling van deze spoel
   This filament system has no tip forming to tune: Dit filamentsysteem heeft geen tipvorming om af te stellen
   This filament system keeps its own spool records: Dit filamentsysteem houdt zijn eigen spoelgegevens bij
+  This printer sets the active spool itself: Deze printer stelt de actieve spoel zelf in
   Opened: Geopend
   Operation: Bewerking
   Operation already in progress: Bewerking al bezig

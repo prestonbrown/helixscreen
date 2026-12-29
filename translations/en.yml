@@ -4135,6 +4135,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS manages this spool's link
   This filament system has no tip forming to tune: This filament system has no tip forming to tune
   This filament system keeps its own spool records: This filament system keeps its own spool records
+  This printer sets the active spool itself: This printer sets the active spool itself
   Opened: Opened
   Operation: Operation
   Operation already in progress: Operation already in progress

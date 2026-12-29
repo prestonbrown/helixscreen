@@ -1,22 +1,40 @@
 Andrew Basson
+atikturk
 Camden Winder
+Cart
+catduckgnaf
+cubewhy
+D. Can Celasun
+DIEHARDave
+djbill99-hue
 DST
+efaden
 Gaston Alexis Garcia Carli
 GhostTypes
 Henri van der Riet
 J0eB0l
 Jacob10383
+Jeremy Ellison
+JR Lomas
+just-trey
+Markus Reiter
+Nicolás Tinte
+Oleksandr Shyshatskyi
 Phil1988
+physicsG
 Pierre Poissinger
 Preston Brown
+raculus
 RNGIllSkillz
+Roman Lisunov
+Sebastian
 Sergei Rozhkov
+shaggee
+the-cyberspace
 TheLegendTubaGuy
 Thmsdmsk
 Thomas Dixon
-cubewhy
-just-trey
-physicsG
+Troy Ihmels
 # --- no commit, but this exists because of them ---
 # Hand-maintained. `make update-contributors` preserves everything below this line.
 # Field testing, debug bundles, protocol work, and the firmware HelixScreen runs on.

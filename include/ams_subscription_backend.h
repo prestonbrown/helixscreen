@@ -129,6 +129,7 @@ class AmsSubscriptionBackend : public AmsBackend, public helix::IActiveSpoolSwit
         return AmsBackend::capability(tag);
     }
     void retain_switchers(const std::vector<std::string>& printer_objects) override;
+    void drop_unstated_switchers(const nlohmann::json& whole_status) override;
 
     /// For a backend that implements IEditFollowUp: refuses while a print holds the printer, paused
     /// included, then do_run_edit_follow_up().

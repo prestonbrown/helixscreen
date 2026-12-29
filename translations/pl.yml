@@ -4239,6 +4239,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS zarządza powiązaniem tej szpuli
   This filament system has no tip forming to tune: 'Ten system filamentu nie ma formowania końcówki do dostrojenia'
   This filament system keeps its own spool records: Ten system filamentu prowadzi własne zapisy szpul
+  This printer sets the active spool itself: Ta drukarka sama ustawia aktywną szpulę
   Opened: Otwarty
   Operation: Operacja
   Operation already in progress: Operacja już trwa

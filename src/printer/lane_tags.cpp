@@ -164,6 +164,16 @@ bool Board::retain_switchers(const std::vector<std::string>& printer_objects) {
     return switched != switches_active_spool();
 }
 
+bool Board::drop_unstated_switchers(const json& whole_status) {
+    const bool switched = switches_active_spool();
+    for (auto it = switchers_.begin(); it != switchers_.end();) {
+        const auto* object = json_util::find_object(whole_status, it->c_str());
+        const bool unstated = object != nullptr && !object->contains(kSwitchesActiveSpoolKey);
+        it = unstated ? switchers_.erase(it) : std::next(it);
+    }
+    return switched != switches_active_spool();
+}
+
 bool Board::apply(const json& status) {
     if (!status.is_object()) {
         return false;

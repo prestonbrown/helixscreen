@@ -22,6 +22,7 @@
 #include "label_printer_settings.h"
 #include "label_printer_utils.h"
 #endif
+#include "filament_accounting_controller.h"
 #include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i18n_plural.h"
@@ -639,6 +640,16 @@ void SpoolmanPanel::set_active_spool(int spool_id) {
     slot.slot_index = -2;
     slot.global_index = -2;
     apply_spool_to_slot(slot, *found);
+
+    // Where the printer switches the active spool nothing would be sent, so refuse
+    // and change nothing.
+    if (slot.spoolman_id > 0 &&
+        !helix::helix_sets_active_spool_on_edit(helix::AmsState::instance().get_backend(),
+                                                /*external_spool=*/true)) {
+        ToastManager::instance().show(ToastSeverity::WARNING,
+                                      lv_tr("This printer sets the active spool itself"), 3000);
+        return;
+    }
 
     helix::AmsState::instance().commit_external_spool_edit(
         slot,

@@ -670,7 +670,7 @@ Pull raw event data from R2 to local disk for offline analysis.
 ./scripts/telemetry-pull.sh --dry-run
 ```
 
-Downloaded to `.telemetry-data/events/` (gitignored).
+Downloaded to `.telemetry-data/events/` (gitignored). Eight downloads run at once; a file already there is skipped, so an interrupted pull continues where it stopped.
 
 ### telemetry-analyze.py / telemetry-crashes.py
 

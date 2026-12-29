@@ -17,6 +17,7 @@ fi
 
 API_BASE="https://telemetry.helixscreen.org"
 DATA_DIR=".telemetry-data/events"
+PARALLEL=8   # downloads at once
 
 # Defaults
 SINCE=""
@@ -166,6 +167,23 @@ elif [[ "$http_code" != "200" ]]; then
     die "API health check failed (HTTP $http_code). Is the worker deployed?"
 fi
 
+# Download one event through the admin API; prints a warning line on failure.
+# The .part name keeps an interrupted transfer from counting as a cached event.
+fetch_event() {
+    local key="$1" local_path="$OUTPUT_DIR/${1#events/}"
+    if curl -sf --retry 3 \
+        -H "X-API-Key: $HELIX_TELEMETRY_ADMIN_KEY" \
+        -o "$local_path.part" \
+        "$API_BASE/v1/events/get?key=${key//\//%2F}" &&
+        mv -f "$local_path.part" "$local_path"; then
+        return 0
+    fi
+    rm -f "$local_path.part"
+    echo "  WARNING: Failed to download $key"
+}
+export -f fetch_event
+export API_BASE OUTPUT_DIR HELIX_TELEMETRY_ADMIN_KEY
+
 # Generate list of dates to check
 dates=()
 current_epoch="$since_epoch"
@@ -230,6 +248,7 @@ for d in "${dates[@]}"; do
     date_count=$(echo "$all_keys" | wc -l | tr -d ' ')
     echo "  Found $date_count file(s)."
 
+    to_fetch=()
     while IFS= read -r key; do
         [[ -z "$key" ]] && continue
         total_files=$((total_files + 1))
@@ -248,21 +267,21 @@ for d in "${dates[@]}"; do
             continue
         fi
 
-        mkdir -p "$(dirname "$local_path")"
-
-        # Download via admin API
-        encoded_key=$(python3 -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=''))" "$key")
-        if curl -sf \
-            -H "X-API-Key: $HELIX_TELEMETRY_ADMIN_KEY" \
-            -o "$local_path" \
-            "$API_BASE/v1/events/get?key=$encoded_key"; then
-            total_downloaded=$((total_downloaded + 1))
-        else
-            echo "  WARNING: Failed to download $key"
-            total_errors=$((total_errors + 1))
-            rm -f "$local_path"
-        fi
+        to_fetch+=("$key")
     done <<< "$all_keys"
+
+    [[ ${#to_fetch[@]} -gt 0 ]] || continue
+    mkdir -p "$OUTPUT_DIR/${d:0:4}/${d:5:2}/${d:8:2}"
+    # fetch_event never fails, so xargs always works through the whole day.
+    # shellcheck disable=SC2016
+    failed=$(printf '%s\n' "${to_fetch[@]}" | xargs -P "$PARALLEL" -n 1 bash -c 'fetch_event "$1"' _)
+    failed_count=0
+    if [[ -n "$failed" ]]; then
+        echo "$failed"
+        failed_count=$(echo "$failed" | wc -l)
+    fi
+    total_errors=$((total_errors + failed_count))
+    total_downloaded=$((total_downloaded + ${#to_fetch[@]} - failed_count))
 done
 
 echo ""

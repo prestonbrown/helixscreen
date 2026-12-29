@@ -4135,6 +4135,7 @@ translations:
   OpenAMS manages this spool's link: ''
   This filament system has no tip forming to tune: ''
   This filament system keeps its own spool records: ''
+  This printer sets the active spool itself: "Цей принтер сам задає активну котушку"
   Opened: ''
   Operation: ''
   Operation already in progress: ''
