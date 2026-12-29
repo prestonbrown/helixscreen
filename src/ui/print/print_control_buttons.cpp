@@ -595,6 +595,7 @@ constexpr uint32_t kResumeSettleMs = 1500;
 void PrintControlButtons::start_pending_action(PendingAction action) {
     clear_pending_action(); // supersede any in-flight action (also deletes prior timer)
     pending_action_ = action;
+    get_printer_state().print_state().set_resume_sent(action == PendingAction::Resuming);
     // The authoritative clear is the print_state_observer_ above: when the real
     // print state transitions (paused→printing for Resume, printing→paused for
     // Pause) it clears the pending action. This timer is only a last-resort
@@ -653,6 +654,7 @@ void PrintControlButtons::clear_pending_action() {
     cancel_pending_action_timer();
     cancel_resume_settle_timer();
     pending_action_ = PendingAction::None;
+    get_printer_state().print_state().set_resume_sent(false);
     resume_answered_ = false;
     resume_error_seen_ = false;
     recompute();

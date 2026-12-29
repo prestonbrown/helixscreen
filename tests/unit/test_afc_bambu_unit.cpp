@@ -19,6 +19,7 @@
 #include "json_utils.h"
 #include "test_helpers/afc_lane_feed.h"
 #include "test_helpers/mock_client_subclass.h"
+#include "test_helpers/mock_printer.h"
 #include "test_helpers/registered_backend.h"
 
 #include <string>
@@ -35,8 +36,8 @@ class AfcBambuHelper : public AmsBackendAfc {
     using AmsBackendAfc::tag_lane_name;
 
     explicit AfcBambuHelper(const std::vector<std::string>& names,
-                            IMoonrakerClient* client = nullptr)
-        : AmsBackendAfc(nullptr, client) {
+                            IMoonrakerClient* client = nullptr, IMoonrakerAPI* api = nullptr)
+        : AmsBackendAfc(api, client) {
         // As on_started(): the discovered lanes are slots before the first frame.
         set_discovered_lanes(names, {});
         helix::test::init_afc_lanes(*this, names);
@@ -299,7 +300,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC filament switch: a lane behind it loads into the head picked",
                  "[afc][afc_switch][ams]") {
     helix::testing::ShutdownFirst<AfcStatusClient> client;
-    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes(), &client};
+    MockPrinter printer;
+    const auto print_is = [&](const char* state) {
+        printer.state.update_from_status(
+            {{"print_stats", {{"state", state}}}, {"toolhead", {{"homed_axes", "xyz"}}}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    print_is("paused");
+    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes(), &client, &printer.api};
     AfcBambuHelper& afc = *reg;
     nlohmann::json frame = pro_and_ams(nlohmann::json::object());
     frame["AFC"]["extruders"] = {"extruder", "extruder1"};
@@ -336,17 +344,22 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(chooser->load_heads_for_slot(0) == std::vector<int>{0, 1});
     CHECK(chooser->load_heads_for_slot(4).empty());
 
-    SECTION("the other head loads only once AFC shows the lane there, whatever Klipper answers") {
+    SECTION("the other head loads only once AFC shows the lane there, in a print still paused") {
         const std::string assign =
             "AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=lane1 EXTRUDER=extruder1 UNLOAD=1";
         const bool moved = GENERATE(true, false);
+        const bool resumed = GENERATE(false, true);
+        CAPTURE(moved, resumed);
         REQUIRE(chooser->load_into_head(0, 1).success());
         REQUIRE(afc.gcodes == std::vector<std::string>{assign});
         client.status = {{"AFC_BridgeBox_switch Switch_1",
                           {{"lanes", {{"lane1", moved ? "extruder1" : "extruder"}}}}}};
+        if (resumed) {
+            print_is("printing");
+        }
         afc.klipper_ok();
         helix::ui::UpdateQueue::instance().drain();
-        if (moved) {
+        if (moved && !resumed) {
             CHECK(afc.gcodes == std::vector<std::string>{assign, "CHANGE_TOOL LANE=lane1"});
             CHECK(afc.get_system_info().action == AmsAction::LOADING);
         } else {

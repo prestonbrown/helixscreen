@@ -12,6 +12,8 @@
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -288,10 +290,20 @@ AmsError AmsBackendAfc::send_job(const JobPlan& plan, helix::SharedCallback<void
     JobPlan move = plan;
     move.gcode = plan.first;
     const auto load = [this, plan, ran, failed, not_sent, still_wanted]() {
-        if (still_wanted()) {
-            // A load that cannot go out is told to `failed`, as nobody is left to return it to.
-            AmsEngineBackend::send_job(plan, ran, failed, not_sent, still_wanted);
+        if (!still_wanted()) {
+            return;
         }
+        // The assign can take minutes, and the print may have gone on meanwhile. A Resume already
+        // sent counts: Klipper queues the load behind it, into the running print.
+        const bool resuming = api_ && api_->printer_state().print_state().resume_sent();
+        if (resuming || !refuse_load_if_printing().success()) {
+            not_sent(MoonrakerError::refusal(
+                "CHANGE_TOOL", resuming ? TR_NOOP("Not run: the print is no longer paused")
+                                        : TR_NOOP("Cannot run filament operation while printing")));
+            return;
+        }
+        // A load that cannot go out is told to `failed`, as nobody is left to return it to.
+        AmsEngineBackend::send_job(plan, ran, failed, not_sent, still_wanted);
     };
     return AmsEngineBackend::send_job(
         move,

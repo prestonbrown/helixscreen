@@ -1287,7 +1287,9 @@ In a paused print AFC reports the refusal as its own error and still answers ok
 (AFC_BridgeBox_switch.py `_refuse`), so Klipper's answer proves nothing: `AmsBackendAfc::send_job()`
 sends the assign alone, asks for the switch's `lanes`, and sends the `CHANGE_TOOL` only when they
 show the lane on the picked head's extruder. Otherwise the load ends in ERROR and nothing is
-loaded. Picking the head the lane feeds now sends the load alone.
+loaded. The assign can take minutes, so the print state is checked again before the `CHANGE_TOOL`:
+a print that runs, or a Resume this screen has sent (`PrinterPrintState::resume_sent()`), ends the
+load the same way. Picking the head the lane feeds now sends the load alone.
 
 #### Spool tags from ACE and CFS units
 
