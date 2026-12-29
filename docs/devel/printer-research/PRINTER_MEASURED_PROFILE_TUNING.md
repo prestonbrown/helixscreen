@@ -171,7 +171,7 @@ a photo; not weighed.
 |---|---|---|---|---|---|---|---|---|
 | Result | clean | clean | clean | clean | 3 gaps | about 10 gaps, wavy lines | many gaps | gaps throughout |
 
-- Highest clean value 18, first failure 22; 20 was not tested. Skips were audible around the 26 patch.
+- Highest clean value 18, first failure 22; the fine run below fills in 18 to 21. Skips were audible around the 26 patch.
 - The nozzle stayed within 1.5 C of its target and the heater peaked at 88%, so heater power was not the limit.
 - The first lines of each failing patch are good: plastic melted during the 10 s pause hides the limit briefly. A test
   patch must be long enough to use it up.
@@ -179,6 +179,23 @@ a photo; not weighed.
 - Orca's `filament_max_volumetric_speed` includes the filament flow ratio (checked in sliced G-code), so a result from
   this test can be entered as it is.
 - Flat patches need no scale to find a gross failure, and cannot be hit by the toolhead as tall blobs can.
+
+### Flow ceiling, labeled fine run (V0, black ASA, 0.4 mm nozzle)
+
+Same line size, 1 to 2 mm^3/s steps, two temperatures, patches 28 lines of 40 mm with a printed label. Judged from one photo.
+
+| 260 C | 18 | 19 | 20 | 21 | | 270 C | 20 | 22 | 24 | 26 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Result | no gaps | no gaps | no gaps | no gaps | | one short dent | no gaps | 5 gaps | about 14 gaps, wavy lines |
+
+- With the first run (3 gaps at 22), the first failure is between 21 and 22 at 260 C, and between 22 and 24 at 270 C.
+  So 10 C more buys about 1 to 2 mm^3/s.
+- The gaps are all about the same length with a clean start and end, which fits the extruder skipping back.
+- Tiny nicks appear in most patches, 18 included, so a nick alone does not mark the limit. A gap showing the plate does.
+- 10% under the highest clean value gives 19 at 260 C and 20 at 270 C, close to the 18 already in the profile. On this
+  printer more flow is not where the time is; thicker layers are. Strength at these flows is untested.
+- Labels printed on top of a tab failed on 2 of 8 patches (18 at 260 C, 26 at 270 C). Print the digits straight on the
+  plate, larger and two layers high.
 
 ### Speed-first profile (sliced, not printed)
 
