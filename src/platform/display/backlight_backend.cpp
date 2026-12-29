@@ -683,6 +683,8 @@ class BacklightBackendBrightnessCli : public BacklightBackend {
 };
 // BacklightBackendSwitchFile - on/off light behind a root-only vendor tool
 
+namespace helix {
+
 /**
  * @brief On/off backlight switched by helixscreen-backlight.service (Sovol M1D).
  *
@@ -721,7 +723,7 @@ class BacklightBackendSwitchFile : public BacklightBackend {
     }
 
     const char* name() const override {
-        return "Switch";
+        return "Switch"; // i18n: do not translate
     }
 
     bool supports_dimming() const override {
@@ -734,6 +736,7 @@ class BacklightBackendSwitchFile : public BacklightBackend {
     static constexpr const char* kRequestPath = "/run/helixscreen/backlight.request";
     int cached_brightness_ = 100;
 };
+} // namespace helix
 #endif // __linux__
 
 // Factory
@@ -789,7 +792,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
     // 3. A vendor on/off tool with its root service installed is a positive match
     // for this board, so it wins over the generic probes (Sovol M1D).
     {
-        auto backend = std::make_unique<BacklightBackendSwitchFile>();
+        auto backend = std::make_unique<helix::BacklightBackendSwitchFile>();
         if (backend->is_available()) {
             spdlog::info("[Backlight] Auto-detected: Switch");
             return backend;
