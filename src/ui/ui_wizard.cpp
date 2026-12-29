@@ -241,7 +241,6 @@ static bool wizard_discovery_succeeded(IMoonrakerAPI* api) {
 static void on_back_clicked(lv_event_t* e);
 static void on_next_clicked(lv_event_t* e);
 static void ui_wizard_load_screen(helix::wizard::StepId step);
-static void ui_wizard_cleanup_current_screen();
 static void dismiss_wizard_container();
 static const char* get_step_title_from_xml(const char* comp_name);
 static const char* get_step_subtitle_from_xml(const char* comp_name);
@@ -814,7 +813,7 @@ static void ui_wizard_ensure_filament_sensors_discovered() {
  * Calls the appropriate cleanup function based on current_screen_step.
  * This ensures resources are properly released and screen pointers are reset.
  */
-static void ui_wizard_cleanup_current_screen() {
+void helix::wizard::cleanup_shown_step() {
     if (!current_screen_step) {
         return; // No screen loaded yet
     }
@@ -868,7 +867,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
     {
         auto freeze = helix::ui::UpdateQueue::instance().scoped_freeze();
         crash_handler::breadcrumb::note("wiz", "cleanup_begin", static_cast<long>(prev_idx));
-        ui_wizard_cleanup_current_screen();
+        helix::wizard::cleanup_shown_step();
         // Cleaned: a load the drain below runs must not clean this step again.
         current_screen_step.reset();
         s_left_step = leaving;
@@ -1002,7 +1001,7 @@ static void ui_wizard_load_screen(helix::wizard::StepId step) {
 // completion-mode specific and remain in ui_wizard_complete().
 static void dismiss_wizard_container() {
     // Cleanup current wizard screen
-    ui_wizard_cleanup_current_screen();
+    helix::wizard::cleanup_shown_step();
 
     // Dismiss any on-screen keyboard left over from wizard text inputs
     // (prevents stale textarea focus from wizard_connection step)
