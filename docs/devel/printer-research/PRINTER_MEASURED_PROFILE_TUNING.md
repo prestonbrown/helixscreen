@@ -4,6 +4,32 @@ Research record, 2026-12-28, measured on a Voron V0 with OrcaSlicer 2.5.5. A plu
 no feature is approved or scheduled. **Next gate:** the printed wall test below. If walls that differ in measured vibration look the
 same, the wall speed part is dropped. The flow part does not depend on it.
 
+## Result of the first wall print: the vibration measure was wrong
+
+By eye, one ASA print, face orientation not marked: every band looked good. Vertical artifacts got finer
+from band 5 (140 mm/s) up and were finest in bands 7-8 (170), on faces in both directions. The 170 bands
+showed one or two stronger lines next to the left end of each face.
+
+**The main prediction failed.** 170 has the highest measured acceleration on straight walls and looked best.
+Likely reason (fitted after seeing the result, so not yet proven): a wall shows how far the nozzle moved, not
+how hard it shook. Ripple frequency rises with speed, so the same acceleration moves the nozzle by
+1/speed^2 as much. Relative movement, X/Y wall at 100 mm/s = 100:
+
+| Wall | 60 | 80 | 100 | 120 | 140 | 170 | 200 |
+|---|---|---|---|---|---|---|---|
+| X/Y | 281 | 207 | 100 | 73 | 58 | 64 | 34 |
+| 45 degrees | 265 | 107 | 78 | 96 | 49 | 41 | 31 |
+
+This assumes all the shaking is ripple locked to motor speed; the recordings are broadband.
+
+- **Do not use the acceleration-based speed suggestions in section 1** (104 mm/s as "quality", 160-185 as speeds
+  to avoid). By movement, 140 and up is better, and slow walls are the worst.
+- The Vertical Artifact Check thresholds are also in acceleration. It flags about 166-179 mm/s on a Voron, close to
+  the speed that looked finest here. Worth checking against a print before trusting its warning.
+- The lines after the corners fit ringing or the 4.8 mm the head needs to reach 170 at 3,000 mm/s^2. The left
+  end is where the nozzle enters each face. Measure their spacing: about 2.1-2.6 mm means ringing.
+- Next print: smaller, faces marked, 100 to 200 mm/s, with the acceleration varied separately.
+
 ## The idea
 
 A printer knows things its slicer profile does not: which speeds shake, how much acceleration its
