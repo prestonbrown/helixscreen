@@ -5052,8 +5052,7 @@ translations:
   Right belt: "右ベルト"
   'Role:': '役割:'
   Roomy: ゆったり
-  Rotate: 回転
-  Rotate Spool(s): スプールを回転
+  Rotate spools: スプールを回転
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
   Rotation and flip for %s: '%s の回転と反転'

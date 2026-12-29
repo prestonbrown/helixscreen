@@ -4891,8 +4891,7 @@
   <translation tag="Right belt" ko="오른쪽 벨트"/>
   <translation tag="Role:" ko="역할:"/>
   <translation tag="Roomy" ko="넓게"/>
-  <translation tag="Rotate" ko="회전"/>
-  <translation tag="Rotate Spool(s)" ko="스풀 회전"/>
+  <translation tag="Rotate spools" ko="스풀 회전"/>
   <translation tag="Rotating tips for using your printer" ko="프린터 사용 팁 순환 표시"/>
   <translation tag="Rotation" ko="회전"/>
   <translation tag="Rotation and flip for %s" ko="%s의 회전 및 뒤집기"/>

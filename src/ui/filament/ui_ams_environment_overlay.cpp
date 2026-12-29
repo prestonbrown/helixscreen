@@ -219,7 +219,7 @@ void AmsEnvironmentOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(dry_rotate_visible_subject_, 0, "env_dry_rotate_visible", subjects_);
         UI_MANAGED_SUBJECT_INT(dry_rotate_on_subject_, 0, "env_dry_rotate_on", subjects_);
         UI_MANAGED_SUBJECT_STRING(dry_rotate_label_subject_, dry_rotate_label_buf_,
-                                  lv_tr("Rotate Spool(s)"), "env_dry_rotate_label", subjects_);
+                                  lv_tr("Rotate spools"), "env_dry_rotate_label", subjects_);
     });
 }
 
@@ -645,7 +645,7 @@ void AmsEnvironmentOverlay::publish_dry_gates() {
         lv_subject_set_int(&dry_gate_count_subject_, static_cast<int>(n));
     }
 
-    snprintf(dry_rotate_label_buf_, sizeof(dry_rotate_label_buf_), "%s", lv_tr("Rotate Spool(s)"));
+    snprintf(dry_rotate_label_buf_, sizeof(dry_rotate_label_buf_), "%s", lv_tr("Rotate spools"));
     lv_subject_set_string(&dry_rotate_label_subject_, dry_rotate_label_buf_);
     snprintf(keep_dry_label_buf_, sizeof(keep_dry_label_buf_), "%s", lv_tr("Keep dry"));
     lv_subject_set_string(&keep_dry_label_subject_, keep_dry_label_buf_);

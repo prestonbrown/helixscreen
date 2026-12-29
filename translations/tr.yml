@@ -4988,8 +4988,7 @@ translations:
   "Right belt": "Sağ kayış"
   "Role:": "Rol:"
   Roomy: Geniş
-  "Rotate": "Döndür"
-  Rotate Spool(s): 'Makaraları döndür'
+  Rotate spools: 'Makaraları döndür'
   "Rotating tips for using your printer": "Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"
   "Rotation": "Döndürme"
   Rotation and flip for %s: '%s için döndürme ve çevirme'
