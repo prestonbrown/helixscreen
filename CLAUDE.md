@@ -13,6 +13,7 @@
 - **Before compiling, check for a build already running**: `pgrep -x -d' ' 'make|clang++|cc1plus'` (never `pgrep -f`), `free -h` (Mem `available`), `jobpool status`; ask whoever is building (`ListAgents` + `SendMessage`). Plain `make`, never `-jN`.
 - **A second `make` in one tree waits for the first's build**, naming the holder, and runs use a binary snapshot; goals the lock does not cover still race (`compile-prereqs` from the commit hook, the stamps, patching and `build/bin` files sanitizer and coverage builds share with the native one): `docs/devel/BUILD_SYSTEM.md` § "The build lock".
 - **Never `pkill helix-screen`** (nor `-x`, nor `-f`): it kills every session's instance. Resolve your PID from your own socket.
+- **Agent briefs, and any other text that names git commands, are written with the Write tool**, never a shell heredoc, `echo` or `python -c`: the guard hook reads the whole command line, so a brief that only mentions a guarded command stops at a permission prompt until Preston answers it.
 - **The main working tree is live.** Commit with `git commit -- <paths>` (new file: `git add -N` first), never `git add` then commit; never let git autostash.
 
 ```bash
