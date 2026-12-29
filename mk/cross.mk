@@ -685,7 +685,13 @@ endif
 # on the wrong word, and on freed memory once the library drops it - glibc's
 # "malloc(): unsorted double linked list corrupted" (#1732). Carrying our own
 # libstdc++ makes the inlined code and the library one build.
-ifneq ($(filter pi32 pi32-fbdev pi32-both,$(PLATFORM_TARGET)),)
+#
+# The 64-bit build carries its own for a GPU driver's sake. ARM's libmali has an old
+# libstdc++ built in, whose locale facet ids are unique symbols: the loader merges them with
+# those of a shared libstdc++.so.6. Once that one has set up its locale, the driver files its
+# facets under numbers past the end of its smaller table and aborts in its constructor with
+# "free(): invalid pointer". RTLD_LOCAL and RTLD_DEEPBIND do not keep unique symbols apart.
+ifneq ($(filter pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both,$(PLATFORM_TARGET)),)
     TARGET_LDFLAGS += -static-libstdc++ -static-libgcc
 endif
 
