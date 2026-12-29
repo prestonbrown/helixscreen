@@ -34,6 +34,8 @@ class ChamberLightSleepFollower {
         std::function<int()> delay_sec;
         /// A print is preparing, running or paused, or Klipper reports itself busy.
         std::function<bool()> printer_busy;
+        /// A nozzle, bed or chamber heater has a target, as in a heat soak before a print.
+        std::function<bool()> heating;
         /// Something holds the light on (helix::light_hold): after a stopped print, or
         /// in service mode.
         std::function<bool()> light_held;
@@ -55,8 +57,9 @@ class ChamberLightSleepFollower {
     /// The setting changed: turning it off drops a pending switch-off.
     void on_setting_changed();
 
-    /// The delay has passed. One attempt per sleep: a busy printer, a held light or an unknown
-    /// light state at this moment leaves the light alone until the next sleep.
+    /// The delay has passed. A heating printer is looked at again after another delay. Otherwise
+    /// one attempt per sleep: a busy printer, a held light or an unknown light state at this
+    /// moment leaves the light alone until the next sleep.
     void fire();
 
     /// Whether this switched the light off and has not yet given it back.

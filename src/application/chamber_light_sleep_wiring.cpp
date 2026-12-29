@@ -21,9 +21,11 @@
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <optional>
 
 namespace helix {
@@ -40,6 +42,17 @@ bool printer_busy() {
     // A macro started from elsewhere keeps Klipper's idle_timeout in Printing too.
     return job_holds_machine(ps.print_state().get_print_lifecycle()) ||
            lv_subject_get_int(ps.calibration_state().get_idle_timeout_printing_subject()) != 0;
+}
+
+bool heating() {
+    auto& temps = get_printer_state().temperature_state();
+    if (lv_subject_get_int(temps.get_bed_target_subject()) > 0 ||
+        lv_subject_get_int(temps.get_chamber_target_subject()) > 0) {
+        return true;
+    }
+    const auto& nozzles = temps.extruders();
+    return std::any_of(nozzles.begin(), nozzles.end(),
+                       [](const auto& nozzle) { return nozzle.second.target > 0.0f; });
 }
 
 bool chamber_light_off() {
@@ -92,7 +105,8 @@ class ChamberLightSleepWiring {
                 return sleeping ? light_hold::display_sleep_gcode(api->hardware())
                                 : light_hold::display_wake_gcode(api->hardware());
             },
-            [] { return printer_busy(); },
+            // Told once per sleep, so a heat soak keeps the firmware's light on until the next.
+            [] { return printer_busy() || heating(); },
             [] { return light_held(); },
             [] { return chamber_light_off(); },
             [] { return printer_takes_gcode(get_printer_state()); },
@@ -128,6 +142,7 @@ class ChamberLightSleepWiring {
                     DisplaySettingsManager::instance().get_chamber_light_sleep_delay_index());
             },
             [] { return printer_busy(); },
+            [] { return heating(); },
             [] { return light_held(); },
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },
