@@ -419,7 +419,8 @@ void PrinterPrintState::reset_for_new_print() {
     have_gcode_z_ = false;
     last_gcode_z_mm_ = 0.0;
     print_clock_s_ = 0.0;
-    height_layer_pending_ = {};
+    print_filament_mm_ = 0.0;
+    height_layer_ = {};
     layer_z_derived_ = false;
     slicer_progress_ = 0.0;
     slicer_progress_active_ = false;
@@ -854,8 +855,8 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
 
         // Track filament usage (Moonraker reports in mm)
         if (stats.contains("filament_used") && stats["filament_used"].is_number()) {
-            int filament_mm = static_cast<int>(stats["filament_used"].get<double>());
-            lv_subject_set_int(&print_filament_used_, filament_mm);
+            print_filament_mm_ = stats["filament_used"].get<double>();
+            lv_subject_set_int(&print_filament_used_, static_cast<int>(print_filament_mm_));
         }
 
         // Update print time tracking (elapsed and remaining)
@@ -1069,61 +1070,7 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
                 }
             }
 
-            // Layer estimation fallback: linear interpolation from file progress.
-            //
-            // Gate on the STICKY printer_reports_layers_ capability, NOT the
-            // per-print has_real_layer_data_ flag. A printer that has ever
-            // reported a real layer field (the U1 sends total_layer in
-            // print_stats.info from print start) must NEVER fabricate a layer
-            // from progress: reset_for_new_print() clears has_real_layer_data_
-            // at the start of each print, and Moonraker DELTA updates omit the
-            // unchanged info.current_layer=0 throughout pre-print, so that flag
-            // stays false while file progress climbs. The old gate then
-            // estimated current_layer=1 from ~2% progress mid-pre-print, which
-            // tripped the pre-print→printing hand-off
-            // (MoonrakerManager::should_complete_preprint) ~24s in. With the
-            // sticky gate, current_layer holds the authoritative info value (0
-            // through pre-print) and only a genuine info.current_layer>=1
-            // advances it. Estimation remains available for printers that never
-            // report any real layer data (printer_reports_layers_ stays false).
-            // Additionally require unknown slice geometry (layer_height_ <= 0):
-            // when the layer height IS known, the Z-height derivation block below
-            // owns the estimate (it tracks real geometry instead of the byte/time
-            // progress fraction, which drifts high early in a print). This tier
-            // stays for non-sliced jobs / prints with no height metadata.
-            //
-            // Gated on print_duration > 0: Klipper advances print_duration only
-            // once real print/extrusion moves execute — never during PRINT_START
-            // (bed mesh / purge line / Z-hop). File-position progress, however,
-            // climbs while the START_PRINT macro streams through the file header,
-            // so without this gate a fabricated layer appears (and self-corrects
-            // only once printing begins). Deferring until print_duration > 0 shows
-            // the pre-print default instead of a bogus number.
-            if (!printer_reports_layers_ && layer_height_ <= 0.0 &&
-                lv_subject_get_int(&print_duration_) > 0) {
-                auto current_state =
-                    static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_));
-                bool is_terminal_state = job_has_ended(current_state);
-                if (!is_terminal_state && file_progress_pct > 0) {
-                    int total = lv_subject_get_int(&print_layer_total_);
-                    if (total > 0) {
-                        int estimated = (file_progress_pct * total + 50) / 100;
-                        if (estimated < 1)
-                            estimated = 1;
-                        if (estimated > total)
-                            estimated = total;
-                        int current = lv_subject_get_int(&print_layer_current_);
-                        // Progress-fraction guess — the display marks this "~".
-                        layer_z_derived_ = false;
-                        if (estimated != current) {
-                            spdlog::debug("[LayerTracker] Estimated layer {}/{} from progress {}%",
-                                          estimated, total, file_progress_pct);
-                            apply_layer_current(estimated, LayerSource::Estimate,
-                                                "progress estimate");
-                        }
-                    }
-                }
-            }
+            estimate_layer_from_progress(file_progress_pct);
         }
     }
 
@@ -1153,10 +1100,9 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
     //   round((z - first_layer_height) / layer_height) + 1
     // While printing layer N the commanded Z sits at first + (N-1)*height, so
     // rel = (z-first)/height = N-1 and round(rel)+1 = N. round() (not ceil)
-    // absorbs +-1/2 layer of commanded-Z float noise. A Z-hop lifts Z several
-    // layers for each travel move, so a new layer is shown only once Z has
-    // held it for kHeightLayerDwellSeconds of print time
-    // (decide_height_layer()); the first derived layer of a print shows at once.
+    // absorbs +-1/2 layer of commanded-Z float noise. Z-hops, start sequences
+    // and tool changes lift Z off the layer, so track_height_layer() reads it
+    // only where the file is being printed.
     //
     // Gated on the STICKY printer_reports_layers_ (a printer that ever reports a
     // real layer field must never fabricate one), known geometry, and a cached
@@ -1180,26 +1126,29 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
         bool is_terminal_state = job_has_ended(current_state);
         int total = lv_subject_get_int(&print_layer_total_);
         if (!is_terminal_state && total > 0) {
-            int derived = static_cast<int>(std::lround((last_gcode_z_mm_ - first_layer_height_) /
-                                                       layer_height_)) +
-                          1;
-            if (derived < 1)
-                derived = 1;
-            if (derived > total)
-                derived = total;
-            const int shown = lv_subject_get_int(&print_layer_current_);
-            const HeightLayerDecision decision = decide_height_layer(
-                !layer_z_derived_, shown, derived, height_layer_pending_, print_clock_s_);
-            height_layer_pending_ = decision.pending;
-            // Mark the source BEFORE writing the subject so the label observer
-            // reads the correct accuracy state on the change it triggers.
-            layer_z_derived_ = true;
-            if (decision.show != shown) {
-                spdlog::debug("[LayerTracker] Derived layer {}/{} from Z={:.3f}mm "
-                              "(first={:.3f}, height={:.3f})",
-                              decision.show, total, last_gcode_z_mm_, first_layer_height_,
-                              layer_height_);
-                apply_layer_current(decision.show, LayerSource::Estimate, "z-height derivation");
+            const int derived =
+                std::clamp(static_cast<int>(std::lround((last_gcode_z_mm_ - first_layer_height_) /
+                                                        layer_height_)) +
+                               1,
+                           1, total);
+            const int shown = layer_z_derived_ ? lv_subject_get_int(&print_layer_current_) : 0;
+            const int layer = track_height_layer(
+                height_layer_,
+                {print_clock_s_, reported_file_progress_, print_filament_mm_, derived}, shown);
+            if (layer == 0) {
+                estimate_layer_from_progress(
+                    helix::units::to_percent(std::max(reported_file_progress_, 0.0)));
+            } else {
+                // Mark the source BEFORE writing the subject so the label observer
+                // reads the correct accuracy state on the change it triggers.
+                layer_z_derived_ = true;
+                if (layer != shown) {
+                    spdlog::debug("[LayerTracker] Derived layer {}/{} from Z={:.3f}mm "
+                                  "(first={:.3f}, height={:.3f})",
+                                  layer, total, last_gcode_z_mm_, first_layer_height_,
+                                  layer_height_);
+                    apply_layer_current(layer, LayerSource::Estimate, "z-height derivation");
+                }
             }
         }
     }
@@ -1391,6 +1340,56 @@ void PrinterPrintState::set_print_display_filename(const std::string& name) {
 void PrinterPrintState::set_print_layer_total(int total) {
     async_lifetime_.defer("PrinterPrintState::set_print_layer_total",
                           [this, total]() { lv_subject_set_int(&print_layer_total_, total); });
+}
+
+// Layer estimation fallback: linear interpolation from file progress.
+//
+// Gate on the STICKY printer_reports_layers_ capability, NOT the per-print
+// has_real_layer_data_ flag. A printer that has ever reported a real layer field
+// (the U1 sends total_layer in print_stats.info from print start) must NEVER
+// fabricate a layer from progress: reset_for_new_print() clears
+// has_real_layer_data_ at the start of each print, and Moonraker DELTA updates
+// omit the unchanged info.current_layer=0 throughout pre-print, so that flag
+// stays false while file progress climbs, and an estimated current_layer=1 trips
+// the pre-print to printing hand-off
+// (MoonrakerManager::should_complete_preprint). With the sticky gate,
+// current_layer holds the authoritative info value (0 through pre-print) and
+// only a genuine info.current_layer>=1 advances it. Estimation remains available
+// for printers that never report any real layer data.
+//
+// When the layer height IS known, the Z-height derivation owns the estimate (it
+// tracks real geometry instead of the byte/time progress fraction, which drifts
+// high early in a print). This tier stays for non-sliced jobs / prints with no
+// height metadata, and for a paused print Z has given no layer for: one joined
+// during the pause.
+//
+// Gated on print_duration > 0: Klipper advances print_duration only once real
+// print/extrusion moves execute, never during PRINT_START (bed mesh / purge line
+// / Z-hop). File-position progress, however, climbs while the START_PRINT macro
+// streams through the file header, so without this gate a fabricated layer
+// appears.
+void PrinterPrintState::estimate_layer_from_progress(int file_progress_pct) {
+    const auto current_state = static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_));
+    const bool z_gives_layer =
+        layer_height_ > 0.0 && (layer_z_derived_ || get_print_lifecycle() != PrintState::Paused);
+    if (printer_reports_layers_ || z_gives_layer || lv_subject_get_int(&print_duration_) <= 0) {
+        return;
+    }
+    if (job_has_ended(current_state) || file_progress_pct <= 0) {
+        return;
+    }
+    const int total = lv_subject_get_int(&print_layer_total_);
+    if (total <= 0) {
+        return;
+    }
+    const int estimated = std::clamp((file_progress_pct * total + 50) / 100, 1, total);
+    // Progress-fraction guess: the display marks this "~".
+    layer_z_derived_ = false;
+    if (estimated != lv_subject_get_int(&print_layer_current_)) {
+        spdlog::debug("[LayerTracker] Estimated layer {}/{} from progress {}%", estimated, total,
+                      file_progress_pct);
+        apply_layer_current(estimated, LayerSource::Estimate, "progress estimate");
+    }
 }
 
 void PrinterPrintState::set_print_layer_heights(double layer_height, double first_layer_height) {

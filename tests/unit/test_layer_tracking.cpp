@@ -28,6 +28,24 @@ using json = nlohmann::json;
 
 namespace {
 
+/// Print time at height z in Klipper's 0.25s frames: whether the file moves on (a macro is
+/// one line of it) and whether filament is fed.
+struct PrintRun {
+    PrinterState& state;
+    double clock_s = 1.0, position = 0.5, fed_mm = 0.0;
+    void operator()(double seconds, double z, bool file_moves = true, bool feeds = true) {
+        for (const double end = clock_s + seconds; clock_s < end;) {
+            clock_s += 0.25;
+            position += file_moves ? 0.0001 : 0.0;
+            fed_mm += feeds ? 0.4 : 0.0;
+            state.update_from_status(
+                {{"print_stats", {{"print_duration", clock_s}, {"filament_used", fed_mm}}},
+                 {"virtual_sdcard", {{"progress", position}}},
+                 {"gcode_move", {{"gcode_position", {10.0, 10.0, z, 0.0}}}}});
+        }
+    }
+};
+
 struct LayerParseResult {
     int layer = -1;
     int total = -1;
@@ -822,12 +840,13 @@ TEST_CASE("Layer tracking: Z-height derivation for non-reporting slicer",
     state.print_state().set_print_layer_heights(0.2, 0.2);
     UpdateQueueTestAccess::drain(helix::ui::UpdateQueue::instance());
 
+    PrintRun run{state};
+
     SECTION("kostake#4542: derives 5 from Z, not 9 from progress fraction") {
         // 12% progress of 75 layers = 9 via progress estimate; Z=1.0mm with
         // 0.2mm layers = round((1.0-0.2)/0.2)+1 = round(4)+1 = 5.
-        json status = {{"virtual_sdcard", {{"progress", 0.12}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 1.0, 0.0}}}}};
-        state.update_from_status(status);
+        run.position = 0.12;
+        run(2, 1.0);
 
         REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);
         // Not a slicer-reported field (pre-print gate must stay unaffected)...
@@ -838,66 +857,72 @@ TEST_CASE("Layer tracking: Z-height derivation for non-reporting slicer",
     }
 
     SECTION("first layer: Z at first_layer_height derives layer 1") {
-        json status = {{"virtual_sdcard", {{"progress", 0.05}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 0.2, 0.0}}}}};
-        state.update_from_status(status);
-
-        // round((0.2-0.2)/0.2)+1 = 1.
+        run(2, 0.2);
         REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 1);
     }
 
     SECTION("clamps to total when Z runs past the model") {
-        json status = {{"virtual_sdcard", {{"progress", 0.99}}},
-                       {"gcode_move", {{"gcode_position", {10.0, 10.0, 100.0, 0.0}}}}};
-        state.update_from_status(status);
-
         // round((100-0.2)/0.2)+1 = 500, clamped to total 75.
+        run(2, 100.0);
         REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 75);
     }
 }
 
-TEST_CASE("Layer tracking: a Z-hop does not bump the height-derived layer",
+TEST_CASE("Layer tracking: Z gives the layer only where the file prints (#2477)",
           "[layer_tracking][zheight][zhop]") {
     lv_init_safe();
 
     PrinterState& state = get_printer_state();
     PrinterStateTestAccess::reset(state);
     state.init_subjects(false);
-
-    // 0.13mm layers with a 0.4mm hop: the hop reads three layers up.
-    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 100.0}}}});
-    state.print_state().set_print_layer_total(104);
-    state.print_state().set_print_layer_heights(0.13, 0.13);
+    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 1}}}});
+    state.print_state().set_print_layer_total(18);
+    state.print_state().set_print_layer_heights(0.2, 0.2);
     UpdateQueueTestAccess::drain(helix::ui::UpdateQueue::instance());
-
-    auto at = [&](double t, double z) {
-        state.update_from_status({{"print_stats", {{"print_duration", t}}},
-                                  {"gcode_move", {{"gcode_position", {10.0, 10.0, z, 0.0}}}}});
+    PrintRun run{state};
+    const auto layer = [&] {
         return lv_subject_get_int(state.print_state().get_print_layer_current_subject());
     };
 
-    // Layer 38 sits at 0.13 + 37 * 0.13 = 4.94mm; the first reading shows at once.
-    REQUIRE(at(100.0, 4.94) == 38);
-
-    SECTION("a hop and its return leave the layer alone") {
-        REQUIRE(at(100.3, 5.34) == 38);
-        REQUIRE(at(100.9, 5.34) == 38);
-        REQUIRE(at(101.2, 4.94) == 38);
-        // Z back down well past the hop's start: nothing pending applies.
-        REQUIRE(at(103.0, 4.94) == 38);
+    SECTION("a start macro, a tool change and Z-hops leave the layer alone") {
+        run(60, 10.2, false, true); // the start macro purges with the head up
+        CHECK(layer() == 0);
+        run(0.25, 10.2); // its last purge and the file's next line share a frame
+        CHECK(layer() == 0);
+        run(2, 0.2);
+        CHECK(layer() == 1);
+        run(2, 0.4);
+        run(20, 5.0, false, true); // the tool change primes with the head up
+        run(0.25, 5.0);
+        run(3, 5.0, true, false); // and travels back
+        CHECK(layer() == 2);
+        for (int hop = 0; hop < 8; ++hop) {
+            run(0.5, 0.6);
+            run(0.25, 1.4, true, false);
+        }
+        CHECK(layer() == 3);
     }
-
-    SECTION("the next layer shows once Z has held it for the dwell") {
-        REQUIRE(at(110.0, 5.07) == 38);
-        REQUIRE(at(110.0 + kHeightLayerDwellSeconds - 0.25, 5.07) == 38);
-        REQUIRE(at(110.0 + kHeightLayerDwellSeconds, 5.07) == 39);
+    SECTION("joined mid-print, then a second object starts from the bed") {
+        run(2, 2.0);
+        CHECK(layer() == 10);
+        run(1, 3.4, true, false);
+        run(2, 0.2);
+        CHECK(layer() == 1);
     }
-
-    SECTION("a hop held through a pause never becomes a layer") {
-        // A pause park lifts Z, and print_duration stands still while paused.
-        REQUIRE(at(120.0, 15.0) == 38);
-        REQUIRE(at(120.0, 15.0) == 38);
-        REQUIRE(at(120.0, 15.0) == 38);
+    SECTION("a spiral vase faster than the dwell is followed") {
+        double z = 0.2;
+        for (; z < 3.0; z += 0.05) { // a layer a second
+            run(0.25, z);
+        }
+        CHECK(layer() >= 13);
+        CHECK(layer() <= 15);
+    }
+    SECTION("joined while paused, the file position stands in for the parked head") {
+        state.update_from_status({{"print_stats", {{"state", "paused"}}}});
+        state.update_from_status({{"virtual_sdcard", {{"progress", 0.5}}},
+                                  {"gcode_move", {{"gcode_position", {10.0, 10.0, 50.0, 0.0}}}}});
+        CHECK(layer() == 9);
+        CHECK_FALSE(state.print_state().layer_is_accurate());
     }
 }
 
@@ -1074,7 +1099,8 @@ TEST_CASE("Layer tracking: a cancelled print's layer line drops the park height"
     state.print_state().set_print_layer_total(6);
     state.print_state().set_print_layer_heights(0.2, 0.25);
     helix::ui::UpdateQueue::instance().drain();
-    state.update_from_status({{"gcode_move", {{"gcode_position", {10.0, 10.0, 0.45, 0.0}}}}});
+    PrintRun run{state, 30.0};
+    run(2, 0.45);
     const int layer = lv_subject_get_int(state.print_state().get_print_layer_current_subject());
     REQUIRE(layer == 2);
     REQUIRE(state.print_state().layer_line_z_centimm(layer, 45) == 45);
