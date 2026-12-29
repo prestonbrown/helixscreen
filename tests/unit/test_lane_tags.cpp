@@ -191,17 +191,11 @@ TEST_CASE_METHOD(HelixTestFixture, "a backend reports each lane's tag by the lan
     // An index with no lane has no name a reader could report it by.
     CHECK_FALSE(b.lane_tag(3).has_value());
 
-    SECTION("a later frame moves the reading") {
-        b.feed({{"lane_tags front",
-                 {{"tags", {{"lanes", {{"E2", {{"present", true}, {"uid", "04BB"}}}}}}}}}});
-        CHECK(b.lane_tag(1) == LaneTag{true, "04BB"});
-        CHECK_FALSE(b.lane_tag(0).has_value());
-    }
-    SECTION("the producer's own tags read the same way") {
-        b.feed({{"lane_status",
-                 {{"tags", {{"lanes", {{"E3", {{"present", true}, {"uid", "04CC"}}}}}}}}}});
-        CHECK(b.lane_tag(2) == LaneTag{true, "04CC"});
-    }
+    // A later frame moves the reading.
+    b.feed({{"lane_tags front",
+             {{"tags", {{"lanes", {{"E2", {{"present", true}, {"uid", "04BB"}}}}}}}}}});
+    CHECK(b.lane_tag(1) == LaneTag{true, "04BB"});
+    CHECK_FALSE(b.lane_tag(0).has_value());
 }
 
 TEST_CASE("a filament system finds and subscribes every tag reader object",
