@@ -330,22 +330,24 @@ TEST_CASE("parse_disk_usage reads the get_directory disk_usage block in whole MB
     CHECK_FALSE(MoonrakerPerformanceSource::parse_disk_usage(json::array()));
 }
 
-TEST_CASE("disk reads go out only with a consumer, and not while one is recent", "[performance]") {
+TEST_CASE("disk reads go out only with a consumer, and not while one is unanswered",
+          "[performance]") {
     using helix::perf::MoonrakerPerformanceSource;
     using std::chrono::seconds;
     const auto due = MoonrakerPerformanceSource::disk_read_due;
     constexpr auto kInterval = MoonrakerPerformanceSource::kDiskPollInterval;
 
     // No consumer, no request, whatever else is true.
-    CHECK_FALSE(due(false, false, seconds(1000), true));
-    CHECK_FALSE(due(false, false, seconds(1000), false));
+    CHECK_FALSE(due(false, false, 0, seconds(1000), true));
+    CHECK_FALSE(due(false, false, 0, seconds(1000), false));
     // A consumer: due once the interval has passed, or at once when forced.
-    CHECK(due(true, false, kInterval, false));
-    CHECK_FALSE(due(true, false, kInterval - seconds(1), false));
-    CHECK(due(true, false, seconds(0), true));
-    // An unanswered request blocks a repeat until the interval, even forced.
-    CHECK_FALSE(due(true, true, seconds(5), true));
-    CHECK(due(true, true, kInterval, false));
+    CHECK(due(true, false, 0, kInterval, false));
+    CHECK_FALSE(due(true, false, 0, kInterval - seconds(1), false));
+    CHECK(due(true, false, 0, seconds(0), true));
+    // An unanswered request blocks every repeat, and misses space the reads out.
+    CHECK_FALSE(due(true, true, 0, kInterval * 8, true));
+    CHECK_FALSE(due(true, false, 9, kInterval * 8 - seconds(1), false));
+    CHECK(due(true, false, 9, kInterval * 8, false));
 }
 
 TEST_CASE("three misses in a row clear the disk figure, a hit restarts the count",
