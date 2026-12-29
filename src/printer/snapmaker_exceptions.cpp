@@ -883,8 +883,9 @@ std::optional<ActiveException> read_exception_entry(const nlohmann::json& entry)
     return active;
 }
 
-bool is_afc_spool_notice(const ExceptionCode& code) {
-    return code.level == 1 && code.id == 529 && code.code == 99;
+bool is_afc_spool_notice(const ActiveException& fault) {
+    return fault.code.level == 1 && fault.code.id == 529 && fault.code.code == 99 &&
+           fault.message.rfind("Spool Scanned", 0) == 0;
 }
 
 std::string coded_line(const ActiveException& fault) {

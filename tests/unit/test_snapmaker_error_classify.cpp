@@ -156,8 +156,10 @@ TEST_CASE("AFC's spool-scan notice is not a fault here", "[snapmaker][fault-noti
     REQUIRE(standing.has_value());
     REQUIRE(standing->size() == 1);
     CHECK((*standing)[0] == std::string("!! ") + kPrefsCode + " " + kPrefsMessage);
-    // A real 529 fault still reads.
+    // A real 529 fault still reads, under the notice's own code too.
     nlohmann::json bad = scan;
+    bad["message"] = "Unknown command";
+    CHECK(faultcodes::read_fault_notification(kPrefsMethod, bad).has_value());
     bad["code"] = 8;
     bad["level"] = 3;
     CHECK(faultcodes::read_fault_notification(kPrefsMethod, bad).has_value());
