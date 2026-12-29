@@ -5883,7 +5883,11 @@ AmsError AmsBackendAfc::do_unload_filament(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!system_info_.filament_loaded) {
+        // filament_loaded speaks only for the mounted head: a named lane seated in another head
+        // unloads too.
+        const helix::printer::SlotEntry* entry = slots_.get(slot_index);
+        const bool lane_seated = entry != nullptr && entry->info.status == SlotStatus::LOADED;
+        if (!system_info_.filament_loaded && !lane_seated) {
             return AmsErrorHelper::not_loaded();
         }
 
