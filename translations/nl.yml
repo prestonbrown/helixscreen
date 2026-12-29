@@ -8146,3 +8146,4 @@ translations:
   Start Queue: Wachtrij starten
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : De printer homet en beweegt de plaat weg van de nozzle. Sommige spoelen worden zacht en vervormen in de hitte. Vanuit dit scherm beweegt niets tot je bevestigt dat de spoelen van het bed zijn. Prints en macro's vanaf een computer worden niet geblokkeerd.
+  "The lane did not switch toolheads, so nothing was loaded": "De baan is niet van printkop gewisseld, dus er is niets geladen"

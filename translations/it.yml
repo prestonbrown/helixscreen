@@ -8046,3 +8046,4 @@ translations:
   Start Queue: Avvia coda
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : La stampante esegue l'homing e allontana il piano dall'ugello. Alcune bobine si ammorbidiscono e si deformano con il calore. Da questa schermata non si muove nulla finché non confermi che le bobine non sono più sul piano. Le stampe e le macro inviate da un computer non vengono bloccate.
+  "The lane did not switch toolheads, so nothing was loaded": "La corsia non ha cambiato testina, quindi non è stato caricato nulla"

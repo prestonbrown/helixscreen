@@ -7987,3 +7987,4 @@ translations:
   Start Queue: 대기열 시작
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : 프린터가 원점 복귀 후 플레이트를 노즐에서 멀리 이동합니다. 일부 스풀은 열에 물러져 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않습니다. 컴퓨터에서 보낸 출력과 매크로는 차단되지 않습니다.
+  "The lane did not switch toolheads, so nothing was loaded": "레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"

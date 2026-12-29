@@ -6019,6 +6019,7 @@
   <translation tag="The hub is clear. {} can load now." zh="集线器已空闲。{}现在可以加载。"/>
   <translation tag="The label didn&apos;t print: {}" zh="标签未打印：{}"/>
   <translation tag="The lane did not reach the toolhead" zh="耗材通道未到达工具头"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" zh="耗材通道未切换工具头，因此未装入任何耗材"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." zh="耗材通道将忘记此料盘。不会卸载耗材。"/>
   <translation tag="The lane is empty and ready for a new spool." zh="耗材通道已空，可放入新料盘。"/>
   <translation tag="The lane is loaded. Resume the print?" zh="耗材通道已加载。恢复打印?"/>

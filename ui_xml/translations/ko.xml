@@ -6019,6 +6019,7 @@
   <translation tag="The hub is clear. {} can load now." ko="허브가 비었습니다. 이제 {}을(를) 로드할 수 있습니다."/>
   <translation tag="The label didn&apos;t print: {}" ko="라벨이 인쇄되지 않았습니다: {}"/>
   <translation tag="The lane did not reach the toolhead" ko="레인의 필라멘트가 툴헤드에 도달하지 못했습니다"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" ko="레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ko="레인에서 이 스풀 정보를 해제합니다. 언로드는 하지 않습니다."/>
   <translation tag="The lane is empty and ready for a new spool." ko="레인이 비어 있으며 새 스풀을 장착할 수 있습니다."/>
   <translation tag="The lane is loaded. Resume the print?" ko="레인이 로드되었습니다. 출력을 재개할까요?"/>

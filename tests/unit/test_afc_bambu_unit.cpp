@@ -48,9 +48,11 @@ class AfcBambuHelper : public AmsBackendAfc {
     }
 
     std::vector<std::string> gcodes;
-    AmsError execute_gcode(const std::string& gcode, SharedCallback<void()>,
+    SharedCallback<void()> klipper_ok; ///< Klipper's ok to the last of gcodes
+    AmsError execute_gcode(const std::string& gcode, SharedCallback<void()> on_complete,
                            SharedCallback<void(const MoonrakerError&)>, bool) override {
         gcodes.push_back(gcode);
+        klipper_ok = std::move(on_complete);
         return AmsErrorHelper::success();
     }
 
@@ -59,7 +61,7 @@ class AfcBambuHelper : public AmsBackendAfc {
     }
 };
 
-/// Answers a query that names the AFC object with what Klipper holds now.
+/// Answers a query that names the AFC object or a filament switch with what Klipper holds now.
 class AfcStatusClient : public helix::testing::MockClientSubclass {
   public:
     nlohmann::json status;
@@ -72,7 +74,8 @@ class AfcStatusClient : public helix::testing::MockClientSubclass {
         bool silent = false,
         std::optional<helix::rpc_error_policy::CallerIntent> intent = std::nullopt) override {
         const auto* objects = json_util::find_member(params, "objects");
-        if (method == "printer.objects.query" && objects && objects->contains("AFC")) {
+        if (method == "printer.objects.query" && objects &&
+            (objects->contains("AFC") || objects->contains("AFC_BridgeBox_switch Switch_1"))) {
             ++queries;
             if (success_cb) {
                 success_cb({{"result", {{"status", status}}}});
@@ -293,7 +296,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Bambu AMS: drying commands name the unit"
 TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC filament switch: a lane behind it loads into the head picked",
                  "[afc][afc_switch][ams]") {
-    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes()};
+    helix::testing::ShutdownFirst<AfcStatusClient> client;
+    helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes(), &client};
     AfcBambuHelper& afc = *reg;
     nlohmann::json frame = pro_and_ams(nlohmann::json::object());
     frame["AFC"]["extruders"] = {"extruder", "extruder1"};
@@ -330,12 +334,23 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(chooser->load_heads_for_slot(0) == std::vector<int>{0, 1});
     CHECK(chooser->load_heads_for_slot(4).empty());
 
-    SECTION("the other head moves the lane over in the load's own script") {
+    SECTION("the other head loads only once AFC shows the lane there, whatever Klipper answers") {
+        const std::string assign =
+            "AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=lane1 EXTRUDER=extruder1 UNLOAD=1";
+        const bool moved = GENERATE(true, false);
         REQUIRE(chooser->load_into_head(0, 1).success());
-        CHECK(afc.gcodes ==
-              std::vector<std::string>{
-                  "AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=lane1 EXTRUDER=extruder1 UNLOAD=1\n"
-                  "CHANGE_TOOL LANE=lane1"});
+        REQUIRE(afc.gcodes == std::vector<std::string>{assign});
+        client.status = {{"AFC_BridgeBox_switch Switch_1",
+                          {{"lanes", {{"lane1", moved ? "extruder1" : "extruder"}}}}}};
+        afc.klipper_ok();
+        helix::ui::UpdateQueue::instance().drain();
+        if (moved) {
+            CHECK(afc.gcodes == std::vector<std::string>{assign, "CHANGE_TOOL LANE=lane1"});
+            CHECK(afc.get_system_info().action == AmsAction::LOADING);
+        } else {
+            CHECK(afc.gcodes == std::vector<std::string>{assign});
+            CHECK(afc.get_system_info().action == AmsAction::ERROR);
+        }
     }
     SECTION("the head it feeds now loads it as it is") {
         REQUIRE(chooser->load_into_head(0, 0).success());

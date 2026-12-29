@@ -10,6 +10,7 @@
 #include "core/update_queue.h"
 #include "dryer_request.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "translation_loader.h"
 
@@ -263,10 +264,10 @@ AmsError AmsBackendAfc::plan_load_locked(const JobRequest& want, JobPlan& plan) 
                 return AmsErrorHelper::invalid_parameter("extruder " + *chosen);
             }
             // The switch moves the lane to the chosen extruder first, unloading it where it is
-            // loaded. One script: a refused move stops the load, except in a paused print, where
-            // AFC reports the refusal without failing the command.
-            plan.gcode = fmt::format("AFC_BRIDGEBOX_SWITCH_ASSIGN LANE={} EXTRUDER={} UNLOAD=1\n{}",
-                                     lane, *chosen, plan.gcode);
+            // loaded. In a paused print AFC answers ok to a move it refused.
+            plan.first = fmt::format("AFC_BRIDGEBOX_SWITCH_ASSIGN LANE={} EXTRUDER={} UNLOAD=1",
+                                     lane, *chosen);
+            plan.first_head = want.head;
             const std::string& heater = heads_[static_cast<size_t>(want.head)].klipper;
             plan.heater = helix::tool_number_for_extruder(heater) ? heater : std::string();
         }
@@ -274,6 +275,82 @@ AmsError AmsBackendAfc::plan_load_locked(const JobRequest& want, JobPlan& plan) 
     plan.firmware_phases = true;
     plan.home_first = true;
     return AmsErrorHelper::success();
+}
+
+AmsError AmsBackendAfc::send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
+                                 helix::SharedCallback<void(const MoonrakerError&)> failed,
+                                 helix::SharedCallback<void(const MoonrakerError&)> not_sent,
+                                 helix::SharedCallback<bool()> still_wanted) {
+    if (plan.first.empty()) {
+        return AmsEngineBackend::send_job(plan, std::move(ran), std::move(failed),
+                                          std::move(not_sent), std::move(still_wanted));
+    }
+    JobPlan move = plan;
+    move.gcode = plan.first;
+    const auto load = [this, plan, ran, failed, not_sent, still_wanted]() {
+        if (still_wanted()) {
+            // A load that cannot go out is told to `failed`, as nobody is left to return it to.
+            AmsEngineBackend::send_job(plan, ran, failed, not_sent, still_wanted);
+        }
+    };
+    return AmsEngineBackend::send_job(
+        move,
+        [this, plan, load, not_sent]() {
+            confirm_lane_feeds(plan.target_slot, plan.first_head, load, not_sent);
+        },
+        failed, not_sent, still_wanted);
+}
+
+void AmsBackendAfc::confirm_lane_feeds(
+    int slot_index, int head, helix::SharedCallback<void()> moved,
+    helix::SharedCallback<void(const MoonrakerError&)> not_moved) {
+    std::string lane;
+    std::string object;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lane = slots_.name_of(slot_index);
+        for (const auto& [name, sw] : switches_) {
+            if (sw.lanes.count(lane) != 0) {
+                object = "AFC_BridgeBox_switch " + name;
+            }
+        }
+    }
+    const auto stayed = [not_moved]() {
+        not_moved(MoonrakerError::refusal(
+            "AFC_BRIDGEBOX_SWITCH_ASSIGN",
+            TR_NOOP("The lane did not switch toolheads, so nothing was loaded")));
+    };
+    if (!client_ || object.empty()) {
+        stayed();
+        return;
+    }
+    auto token = lifetime_.token();
+    // Asked, not read from the last frame: the frame with the move can come after the answer to
+    // the command that made it.
+    client_->send_jsonrpc(
+        "printer.objects.query",
+        json_util::objects_params(json_util::null_object({object.c_str()})),
+        [this, token, lane, object, head, moved, stayed](const nlohmann::json& response) {
+            token.defer("AmsBackendAfc::confirm_lane_feeds", [this, lane, object, head, moved,
+                                                              stayed, response]() {
+                const auto* now = json_util::find_path(response, "result", "status", object.c_str(),
+                                                       "lanes", lane.c_str());
+                bool feeds = false;
+                if (now && now->is_string()) {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    feeds = head_of_extruder_unlocked(now->get<std::string>()) == head;
+                }
+                if (feeds) {
+                    moved();
+                } else {
+                    stayed();
+                }
+            });
+        },
+        [token, not_moved](const MoonrakerError& err) {
+            token.defer("AmsBackendAfc::confirm_lane_feeds_error",
+                        [not_moved, err]() { not_moved(err); });
+        });
 }
 
 AmsError AmsBackendAfc::plan_bypass_locked(bool on, JobPlan& plan) const {

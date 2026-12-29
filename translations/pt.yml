@@ -8046,3 +8046,4 @@ translations:
   Start Queue: Iniciar fila
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : A impressora faz o home e afasta a mesa do bico. Alguns carretéis amolecem e deformam com o calor. Nada se move a partir desta tela até você confirmar que os carretéis saíram da mesa. Impressões e macros enviadas de um computador não são bloqueadas.
+  "The lane did not switch toolheads, so nothing was loaded": "A lane não mudou de cabeçote, por isso nada foi carregado"

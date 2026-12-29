@@ -1256,8 +1256,7 @@ calibrated both outlets' heads, the one the lane feeds now first. It offers noth
 outlet is on no head the backend knows. With two heads offered, the AMS panel's Load
 (`AmsOperationSidebar::handle_load_with_preheat`) asks which before anything moves, and
 `load_into_head()` runs that one load with the pick in its `JobRequest`, so nothing of it is left
-for a later load, refused or not. Picking the other head makes `plan_load_locked()` send one
-script:
+for a later load, refused or not. Picking the other head sends two scripts:
 
 ```
 AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=<lane> EXTRUDER=<extruder> UNLOAD=1
@@ -1265,10 +1264,12 @@ CHANGE_TOOL LANE=<lane>
 ```
 
 The assign moves the lane to that extruder, unloading it first where it is loaded, and AFC
-keeps the choice outside a print. A refused assign raises, which ends the script before the
-load. In a paused print AFC reports the refusal as its own error without raising
-(AFC_BridgeBox_switch.py `_refuse`), so the `CHANGE_TOOL` still runs, into the extruder the lane
-fed before. Picking the head the lane feeds now sends the load alone.
+keeps the choice outside a print. Outside a print a refused assign raises, which ends the load.
+In a paused print AFC reports the refusal as its own error and still answers ok
+(AFC_BridgeBox_switch.py `_refuse`), so Klipper's answer proves nothing: `AmsBackendAfc::send_job()`
+sends the assign alone, asks for the switch's `lanes`, and sends the `CHANGE_TOOL` only when they
+show the lane on the picked head's extruder. Otherwise the load ends in ERROR and nothing is
+loaded. Picking the head the lane feeds now sends the load alone.
 
 #### Spool tags from ACE and CFS units
 

@@ -94,6 +94,10 @@ struct JobPlan {
     /// have stopped short each is sent again, as a command of its own.
     std::vector<std::string> unwind;
     RefusalReport refusal_report = RefusalReport::Both;
+    /// A script that goes ahead of gcode on its own, for firmware that can refuse it and still
+    /// answer ok. The backend's send_job() sends gcode only once it has seen this one take effect.
+    std::string first;
+    int first_head = -1; ///< with `first`: the head target_slot has to feed before gcode may go
 };
 
 /// How a job's script ended.

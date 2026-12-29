@@ -6091,6 +6091,7 @@
   <translation tag="The hub is clear. {} can load now." ru="Хаб свободен. {} теперь можно загрузить."/>
   <translation tag="The label didn&apos;t print: {}" ru="Этикетка не напечатана: {}"/>
   <translation tag="The lane did not reach the toolhead" ru="Канал не дошёл до печатающей головки"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" ru="Канал не переключился на другую печатающую головку, поэтому ничего не загружено"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ru="Канал забудет эту катушку. Ничего не выгружается."/>
   <translation tag="The lane is empty and ready for a new spool." ru="Канал пуст и готов к новой катушке."/>
   <translation tag="The lane is loaded. Resume the print?" ru="Канал загружен. Продолжить печать?"/>

@@ -6019,6 +6019,7 @@
   <translation tag="The hub is clear. {} can load now."/>
   <translation tag="The label didn&apos;t print: {}"/>
   <translation tag="The lane did not reach the toolhead"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded."/>
   <translation tag="The lane is empty and ready for a new spool."/>
   <translation tag="The lane is loaded. Resume the print?"/>

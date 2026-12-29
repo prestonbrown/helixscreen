@@ -258,7 +258,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// switch does not answer, is not calibrated or has an outlet on no head.
     [[nodiscard]] std::vector<int> load_heads_for_slot(int slot) const override;
     /// Loads @p slot, moving its lane to @p head's extruder first where it feeds another
-    /// (`AFC_BRIDGEBOX_SWITCH_ASSIGN ... UNLOAD=1`, in the same script).
+    /// (`AFC_BRIDGEBOX_SWITCH_ASSIGN ... UNLOAD=1`). The load goes out once AFC shows the lane
+    /// on that extruder.
     AmsError load_into_head(int slot, int head) override;
 
     // IRfidScan: AFC_RFID_SCAN, for every lane `AFC_RFID_scan` lists.
@@ -703,6 +704,14 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     [[nodiscard]] AmsError plan_load_locked(const helix::JobRequest& want,
                                             helix::JobPlan& plan) const;
+    AmsError send_job(const helix::JobPlan& plan, helix::SharedCallback<void()> ran,
+                      helix::SharedCallback<void(const MoonrakerError&)> failed,
+                      helix::SharedCallback<void(const MoonrakerError&)> not_sent,
+                      helix::SharedCallback<bool()> still_wanted) override;
+    /// Asks Klipper which extruder @p slot_index's filament switch has its lane on. @p moved runs
+    /// when that is @p head's, @p not_moved on any other answer or none. Both on the main thread.
+    void confirm_lane_feeds(int slot_index, int head, helix::SharedCallback<void()> moved,
+                            helix::SharedCallback<void(const MoonrakerError&)> not_moved);
     [[nodiscard]] AmsError plan_tool_change_locked(int tool_number, helix::JobPlan& plan) const;
     /// @p plan is done with the nozzle of the head @p slot_index feeds.
     void cool_lane_nozzle_locked(int slot_index, helix::JobPlan& plan) const;

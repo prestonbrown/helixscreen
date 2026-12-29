@@ -8046,3 +8046,4 @@ translations:
   Start Queue: Iniciar cola
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : La impresora hace home y aleja la cama de la boquilla. Algunas bobinas se ablandan y se deforman con el calor. Nada se mueve desde esta pantalla hasta que confirmes que las bobinas no están en la cama. Las impresiones y macros enviadas desde un ordenador no se bloquean.
+  "The lane did not switch toolheads, so nothing was loaded": "El carril no cambió de cabezal, por lo que no se cargó nada"
