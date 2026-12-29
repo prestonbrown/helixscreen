@@ -6957,7 +6957,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: 'Desactiva la calibración de flujo para esta impresión, o usa una boquilla más grande.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Desactívalo si el cabezal no puede recorrer la cama con seguridad. Asienta antes las correas por tu cuenta, por ejemplo con motors-sync.'
   Turn off when idle: 'Apagar en reposo'
-  Turn on the lights your light buttons control: Enciende las luces que controlan tus botones de luz
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Enciende las luces que controlan tus botones de luz. Desactivado las deja como están.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Da la vuelta al calibre. Mete cada punta pequeña en su ranura y apoya la regla plana sobre las dos barras bajas.
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga la luz de la cámara cuando la pantalla se suspende y la enciende al despertar. Solo con la impresora inactiva.'
   Turn the extruder heater off after a load or unload finishes: Apagar el calentador del extrusor al terminar una carga o descarga

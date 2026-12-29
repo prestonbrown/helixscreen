@@ -6724,7 +6724,7 @@
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." tr="Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." tr="Kafa tablayı güvenle dolaşamıyorsa kapatın. Kayışları önce kendiniz oturtun, örneğin motors-sync ile."/>
   <translation tag="Turn off when idle" tr="Boşta kalınca kapat"/>
-  <translation tag="Turn on the lights your light buttons control" tr="Işık düğmelerinin kontrol ettiği ışıkları açın"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." tr="Işık düğmelerinin kontrol ettiği ışıkları açar. Kapalıyken ışıklar olduğu gibi kalır."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." tr="Kumpası ters çevirin. Her küçük çeneyi yuvasına indirin ve cetveli iki alçak çubuğa düz yaslayın."/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." tr="Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" tr="Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"/>

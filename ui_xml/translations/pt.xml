@@ -6724,7 +6724,7 @@
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." pt="Desligue a calibração de fluxo nesta impressão, ou use um bico maior."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." pt="Desligue se o cabeçote não puder percorrer a mesa com segurança. Assente as correias você mesmo antes, por exemplo com motors-sync."/>
   <translation tag="Turn off when idle" pt="Desligar em inatividade"/>
-  <translation tag="Turn on the lights your light buttons control" pt="Liga as luzes que os botões de luz controlam"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." pt="Liga as luzes que os botões de luz controlam. Desativado, ficam como estão."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." pt="Vire o paquímetro. Encaixe cada garra pequena na sua fenda e apoie a haste plana nas duas barras baixas."/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." pt="Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pt="Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento"/>

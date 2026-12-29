@@ -6957,7 +6957,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: 'Выключите калибровку потока для этой печати или используйте сопло побольше.'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Отключите, если печатающая головка не может безопасно обойти стол. Сначала приработайте ремни сами, например с помощью motors-sync.'
   Turn off when idle: 'Выключать при простое'
-  Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Включает свет, которым управляют кнопки света. Если выключено, свет остаётся как есть.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Переверните штангенциркуль. Вставьте каждую малую губку в её прорезь и положите штангу ровно на две низкие планки.
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки

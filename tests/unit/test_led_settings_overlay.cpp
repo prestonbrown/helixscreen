@@ -136,10 +136,8 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
                  "[led][settings]") {
     auto& ctrl = helix::led::LedController::instance();
     ctrl.set_startup_brightness(65);
-    helix::led::LedStateAction brightness;
-    brightness.action_type = "brightness";
-    helix::led::LedAutoState::instance().set_mapping("idle", brightness);
-
+    // No light here has color, so the saved color reads as its brightness.
+    helix::led::LedAutoState::instance().set_mapping("idle", {"color", 0xFF0000, 50, "", 0, ""});
     auto& overlay = open();
 
     lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "row_startup_brightness");
@@ -163,6 +161,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     REQUIRE(idle_row != nullptr);
     lv_obj_t* dropdown = lv_obj_find_by_name(idle_row, "dropdown");
     REQUIRE(dropdown != nullptr);
+    CHECK(lv_dropdown_get_selected(dropdown) == 1);
     lv_dropdown_set_selected(dropdown, 0);
     lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
     settle();

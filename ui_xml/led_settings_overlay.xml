@@ -17,7 +17,7 @@
         <setting_group_header title="STARTUP" icon="power" hide_icon="false"/>
         <setting_toggle_row name="row_led_on_at_start"
                             label="LED on at Start" icon="light"
-                            description="Turn on the lights your light buttons control"
+                            description="Turn on the lights your light buttons control. Off leaves them as they are."
                             subject="led_on_at_start_enabled" callback="on_led_on_at_start_changed"/>
         <setting_slider_row name="row_startup_brightness"
                             label="Startup Brightness" icon="lightbulb_on_50"

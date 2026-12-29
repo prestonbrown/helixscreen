@@ -6724,7 +6724,7 @@
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ko="이 출력에서 유량 보정을 끄거나 더 큰 노즐을 사용하세요."/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ko="툴헤드가 베드를 안전하게 왕복할 수 없으면 끄세요. 먼저 motors-sync 등으로 벨트를 직접 안정화하세요."/>
   <translation tag="Turn off when idle" ko="유휴 시 끄기"/>
-  <translation tag="Turn on the lights your light buttons control" ko="조명 버튼으로 제어할 조명을 켭니다"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ko="조명 버튼으로 제어할 조명을 켭니다. 끄면 현재 상태를 그대로 둡니다."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." ko="캘리퍼스를 뒤집으세요. 작은 조를 각각 홈에 넣고, 본체를 낮은 막대 두 개 위에 평평하게 올리세요."/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ko="화면이 절전 모드로 전환되면 챔버 조명을 끄고 깨어날 때 다시 켭니다. 유휴 상태에서만 작동합니다."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ko="로드 또는 언로드 완료 후 익스트루더 히터 끄기"/>

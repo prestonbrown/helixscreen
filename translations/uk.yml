@@ -6918,7 +6918,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: ''
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: ''
   Turn off when idle: ''
-  Turn on the lights your light buttons control: ''
+  Turn on the lights your light buttons control. Off leaves them as they are.: ''
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: ''
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: ''
   Turn the extruder heater off after a load or unload finishes: ''

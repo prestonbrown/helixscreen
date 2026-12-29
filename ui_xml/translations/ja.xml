@@ -6724,7 +6724,7 @@
   <translation tag="Turn off flow calibration for this print, or use a larger nozzle." ja="この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。"/>
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ja="ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。"/>
   <translation tag="Turn off when idle" ja="アイドル時に消灯"/>
-  <translation tag="Turn on the lights your light buttons control" ja="ライトボタンが操作するライトを点灯します"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ja="ライトボタンが操作するライトを点灯します。オフの場合は現在の状態のままです。"/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." ja="ノギスを裏返します。小さいジョウをそれぞれスロットに入れ、ノギス本体を2本の低いバーの上に平らに置きます。"/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ja="画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>

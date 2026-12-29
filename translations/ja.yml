@@ -6957,7 +6957,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: 'この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。'
   Turn off when idle: 'アイドル時に消灯'
-  Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'ライトボタンが操作するライトを点灯します。オフの場合は現在の状態のままです。'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: 'ノギスを裏返します。小さいジョウをそれぞれスロットに入れ、ノギス本体を2本の低いバーの上に平らに置きます。'
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。'
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします

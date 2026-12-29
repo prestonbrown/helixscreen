@@ -6957,7 +6957,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: '请为本次打印关闭流量校准，或使用更大的喷嘴。'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: '如果工具头无法安全地绕热床移动，请关闭。请先自行磨合皮带，例如使用 motors-sync。'
   Turn off when idle: '空闲时关闭'
-  Turn on the lights your light buttons control: 开启灯光按钮所控制的灯光
+  Turn on the lights your light buttons control. Off leaves them as they are.: '开启灯光按钮所控制的灯光。关闭时保持灯光现状。'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: '将卡尺翻过来。把两个小测量爪分别放入槽中，让尺身平放在两根低条上。'
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '屏幕休眠时关闭腔室灯，唤醒时重新打开。仅限打印机空闲时。'
   Turn the extruder heater off after a load or unload finishes: 加载或卸载完成后关闭挤出机加热器

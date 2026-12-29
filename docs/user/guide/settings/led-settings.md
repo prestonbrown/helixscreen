@@ -36,7 +36,7 @@ A newly detected light shows up as its own tab in the LEDs overlay as soon as it
 
 ### LED on at Start
 
-Turns on your lights when Klipper becomes ready: every light your Home Panel Light buttons control, or the chamber light if you haven't placed a button. Useful for chamber lights that should always be on when the printer is powered up. If a button controls a WLED strip, HelixScreen waits up to 5 seconds for WLED to answer before it falls back to the chamber light.
+Turns on your lights when Klipper becomes ready: every light your Home Panel Light buttons control, or the chamber light if you haven't placed a button. Useful for chamber lights that should always be on when the printer is powered up. When it's off, HelixScreen leaves your lights as it finds them, on or off. If a button controls a WLED strip, HelixScreen waits up to 5 seconds for WLED to answer before it falls back to the chamber light.
 
 ### Startup Brightness
 
