@@ -687,7 +687,7 @@ std::vector<PathSensor> AmsBackendAfc::path_sensors() const {
     for (int i = 0; i < system_info_.total_slots; ++i) {
         const std::string lane = slots_.name_of(i);
         const auto sensors = lane_sensors_.find(lane);
-        if (lane.empty() || sensors == lane_sensors_.end()) {
+        if (lane.empty() || sensors == lane_sensors_.end() || system_info_.slot_absent(i)) {
             continue;
         }
         const AmsUnit* unit = system_info_.unit_for_slot(i);
@@ -905,7 +905,7 @@ std::optional<int> AmsBackendAfc::only_lane_of_head_unlocked(int head,
                                                              const AmsSystemInfo& info) const {
     std::optional<int> only;
     for (int slot = 0; slot < info.total_slots; ++slot) {
-        if (head_of_lane_unlocked(info.get_slot_global(slot)) != head) {
+        if (info.slot_absent(slot) || head_of_lane_unlocked(info.get_slot_global(slot)) != head) {
             continue;
         }
         if (only) {

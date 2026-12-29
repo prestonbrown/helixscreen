@@ -506,6 +506,8 @@ StateDelta parse_state(const nlohmann::json& afc) {
     if (lanes) {
         d.lanes = parse_lane_data(*lanes);
     }
+    const auto* lane_list = json_util::find_array(afc, "lanes");
+    d.no_lanes = lane_list != nullptr && lane_list->empty();
     const auto* units = json_util::find_array(afc, "units");
     if (units) {
         d.units = parse_units(*units);

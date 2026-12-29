@@ -235,6 +235,8 @@ const ConfigBackedAction* find_config_backed_action(std::string_view id) {
 std::vector<afc::LongMoveSpeed> AmsBackendAfc::lane_long_move_speeds_locked() const {
     std::vector<afc::LongMoveSpeed> speeds;
     for (int i = 0; i < slots_.slot_count(); ++i) {
+        if (system_info_.slot_absent(i))
+            continue;
         const std::string lane = helix::text_io::to_lower(slots_.name_of(i));
         const auto it = std::find_if(long_move_speeds_.begin(), long_move_speeds_.end(),
                                      [&lane](const auto& s) { return s.lane == lane; });
@@ -396,7 +398,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     // Per-lane dist_hub actions in the hub section
     for (int i = 0; i < slots_.slot_count(); ++i) {
         const auto* entry = slots_.get(i);
-        if (!entry)
+        if (!entry || system_info_.slot_absent(i))
             continue;
         std::string lane_name = slots_.name_of(i);
         std::string id = "dist_hub_" + lane_name;
@@ -817,7 +819,10 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         {
             std::lock_guard<std::mutex> lock(mutex_);
             for (int i = 0; i < slots_.slot_count(); ++i) {
-                script += (i ? "\n" : "") + ("AFC_RESET_MOTOR_TIME LANE=" + slots_.name_of(i));
+                if (!system_info_.slot_absent(i)) {
+                    script += (script.empty() ? "" : "\n") +
+                              ("AFC_RESET_MOTOR_TIME LANE=" + slots_.name_of(i));
+                }
             }
         }
         return script.empty() ? AmsErrorHelper::not_supported("No AFC lanes configured")

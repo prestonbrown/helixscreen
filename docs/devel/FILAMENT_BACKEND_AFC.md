@@ -88,6 +88,23 @@ brings in new lanes, makes `schedule_roster_refresh_locked()` query every AFC ob
 the frame is done: the joined unit's object may have landed before `AFC.units` named it,
 and its lanes' state before they were slots.
 
+**A lane keeps its slot number while the app is connected.** Edits, waiting loads and open
+dialogs hold slot numbers, so `reorganize_slots()` never moves a lane once the numbers are set.
+
+- Until AFC has listed its units and every one of them has sent its lanes, the numbers are
+  provisional: one slot per discovered lane, spares included. That first complete list sets
+  them, units ordered by their lowest lane number (`lane_order_`). An empty `units` beside an
+  empty `lanes` counts too: no slots.
+- A unit that joins later goes after the existing ones, wherever its lanes would sort.
+- A unit that leaves keeps its slots and is marked `AmsUnit::absent`, as a missing CFS box is:
+  its bays read EMPTY, carry no tool, and take no commands. Back again, it has its old numbers.
+  AFC wipes a released lane's spool; those frames are skipped (`lane_released_locked()`), so
+  they are not read as an eject.
+- The next connect builds a new backend, which puts the units in lane order again. A unit
+  removed from the config stays absent until then: a Klipper restart keeps the backend.
+- Only a lane that moves to another unit, or a unit other than the last that gains lanes, still
+  numbers the slots anew. BridgeBox does neither: a bay's lanes are fixed.
+
 ### The `map` Field Problem
 
 AFC assigns each lane a virtual tool number via the `map` field (e.g., `"T4"`). **For HUB units, AFC gives each lane a unique map value even though all lanes physically feed the same extruder.**

@@ -32,6 +32,8 @@ namespace helix {
 
 class AfcBambuHelper : public AmsBackendAfc {
   public:
+    using AmsBackendAfc::tag_lane_name;
+
     explicit AfcBambuHelper(const std::vector<std::string>& names,
                             IMoonrakerClient* client = nullptr)
         : AmsBackendAfc(nullptr, client) {
@@ -372,44 +374,67 @@ TEST_CASE_METHOD(LVGLTestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC unit claimed live: a pooled spare joins with its lanes",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "AFC unit claimed live: a lane keeps its slot while units join and leave",
                  "[afc][afc_live_unit][ams]") {
     helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes()};
     AfcBambuHelper& afc = *reg;
-    const nlohmann::json four = {"lane1", "lane2", "lane3", "lane4"};
-    const nlohmann::json spare = {"lane5", "lane6", "lane7", "lane8"};
+    const nlohmann::json none = nlohmann::json::array();
+    const nlohmann::json first = {"lane1", "lane2", "lane3", "lane4"};
+    const nlohmann::json second = {"lane5", "lane6", "lane7", "lane8"};
+    const auto slot_of = [&](const std::string& lane) {
+        for (int i = 0; i < afc.get_system_info().total_slots; ++i) {
+            if (afc.tag_lane_name(i) == lane) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    // The spare bay BridgeBox keeps for a unit plugged in later: its object and
+    // its lanes' objects exist from startup, AFC.units and AFC.lanes leave it out.
     nlohmann::json boot = {
-        {"AFC", {{"units", {"BambuAMS AMS_1"}}, {"lanes", four}, {"extruders", {"extruder"}}}},
-        {"AFC_BambuAMS AMS_1",
-         {{"lanes", four}, {"extruders", {"extruder"}}, {"hubs", nlohmann::json::array()}}},
-        // The spare bay BridgeBox keeps for a unit plugged in later: its object and
-        // its lanes' objects exist from startup, AFC.units and AFC.lanes leave it out.
-        {"AFC_BambuAMS AMS_2",
-         {{"lanes", nlohmann::json::array()},
-          {"extruders", {"extruder"}},
-          {"hubs", nlohmann::json::array()}}}};
+        {"AFC", {{"units", {"BambuAMS AMS_2"}}, {"lanes", second}, {"extruders", {"extruder"}}}},
+        {"AFC_BambuAMS AMS_2", {{"lanes", second}, {"extruders", {"extruder"}}, {"hubs", none}}},
+        {"AFC_BambuAMS AMS_1", {{"lanes", none}, {"extruders", {"extruder"}}, {"hubs", none}}}};
     for (int i = 1; i <= 8; ++i) {
         boot["AFC_lane lane" + std::to_string(i)] = {
-            {"extruder", "extruder"}, {"prep", i <= 4}, {"load", false}, {"status", "None"}};
+            {"extruder", "extruder"}, {"prep", i > 4}, {"load", i > 4}, {"status", "None"}};
     }
+    boot["AFC_lane lane5"]["material"] = "PETG";
     afc.feed(boot);
     REQUIRE(afc.get_system_info().units.size() == 1);
     REQUIRE(afc.get_system_info().total_slots == 4);
+    REQUIRE(slot_of("lane5") == 0);
+    CHECK(afc.get_slot_info(0).material == "PETG");
 
-    // The claim: AMS_2 takes its lanes and joins AFC.units and AFC.lanes. AMS_1's
-    // object did not change, so Moonraker sends nothing for it.
-    afc.feed(
-        {{"AFC",
-          {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}},
-           {"lanes", {"lane1", "lane2", "lane3", "lane4", "lane5", "lane6", "lane7", "lane8"}}}},
-         {"AFC_BambuAMS AMS_2", {{"lanes", spare}}},
-         {"AFC_lane lane5", {{"prep", true}, {"load", true}, {"status", "Loaded"}}}});
+    // The claim: AMS_1 takes its lanes and joins. AMS_2's object did not change, so
+    // Moonraker sends nothing for it.
+    afc.feed({{"AFC", {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}}, {"lanes", eight_lanes()}}},
+              {"AFC_BambuAMS AMS_1", {{"lanes", first}}},
+              {"AFC_lane lane1", {{"prep", true}, {"load", true}, {"status", "Loaded"}}}});
+    REQUIRE(afc.get_system_info().units.size() == 2);
+    CHECK(afc.get_system_info().present_slot_count() == 8);
+    CHECK(slot_of("lane5") == 0);
+    CHECK(slot_of("lane1") == 4);
 
-    const AmsSystemInfo info = afc.get_system_info();
-    REQUIRE(info.units.size() == 2);
-    CHECK(info.total_slots == 8);
-    CHECK(info.units[0].slot_count == 4);
-    CHECK(info.units[1].slot_count == 4);
+    // AMS_2 is unplugged: AFC wipes its lanes, then the unit is out of the lists.
+    afc.feed({{"AFC", {{"units", {"BambuAMS AMS_1"}}, {"lanes", first}}},
+              {"AFC_BambuAMS AMS_2", {{"lanes", none}}},
+              {"AFC_lane lane5", {{"load", false}, {"material", ""}, {"map", none}}}});
+    CHECK(afc.get_system_info().slot_absent(0));
+    CHECK(afc.get_system_info().present_slots() == std::vector<int>{4, 5, 6, 7});
+    CHECK(slot_of("lane1") == 4);
+    CHECK_FALSE(afc.load_filament(0).success());
+    CHECK(afc.gcodes.empty());
+
+    afc.feed({{"AFC", {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}}, {"lanes", eight_lanes()}}},
+              {"AFC_BambuAMS AMS_2", {{"lanes", second}}},
+              {"AFC_lane lane5", {{"prep", true}, {"load", true}, {"status", "Loaded"}}}});
+    CHECK(afc.get_system_info().present_slot_count() == 8);
+    CHECK(slot_of("lane5") == 0);
+    CHECK(slot_of("lane1") == 4);
+    CHECK(afc.load_filament(0).success());
+    CHECK(afc.gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane5"});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

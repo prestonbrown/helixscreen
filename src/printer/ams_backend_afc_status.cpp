@@ -124,12 +124,21 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             probe_feature_level(k);
         }
 
+        // Before the lanes: whether one still belongs to a unit decides how its frame is read.
+        for (auto& unit_info : unit_infos_) {
+            if (auto it = frame.units.find(unit_info.klipper_key);
+                lane_order_ && it != frame.units.end() && it->second.lanes) {
+                unit_info.lanes = *it->second.lanes;
+            }
+        }
+
         // Parse AFC_stepper lane objects for sensor states
         // Keys like "AFC_stepper lane1", "AFC_stepper lane2", etc.
         bool lanes_updated = false;
         for (int i = 0; i < slots_.slot_count(); ++i) {
             std::string lane_name = slots_.name_of(i);
-            if (auto it = frame.stepper_lanes.find(lane_name); it != frame.stepper_lanes.end()) {
+            if (auto it = frame.stepper_lanes.find(lane_name);
+                it != frame.stepper_lanes.end() && !lane_released_locked(lane_name)) {
                 apply_lane_status(i, lane_name, it->second);
                 state_changed = true;
                 lanes_updated = true;
@@ -138,7 +147,8 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
 
         for (int i = 0; i < slots_.slot_count(); ++i) {
             std::string lane_name = slots_.name_of(i);
-            if (auto it = frame.lane_lanes.find(lane_name); it != frame.lane_lanes.end()) {
+            if (auto it = frame.lane_lanes.find(lane_name);
+                it != frame.lane_lanes.end() && !lane_released_locked(lane_name)) {
                 apply_lane_status(i, lane_name, it->second);
                 state_changed = true;
                 lanes_updated = true;
@@ -658,8 +668,12 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     if (afc.units) {
         // Each unit keeps what its own object last said: Moonraker sends only changed keys, so
         // a unit whose object did not change never resends its lanes.
-        unit_lane_map_ = afc.units->lane_map;
+        no_units_listed_ = afc.units->entries.empty();
         std::vector<AfcUnitInfo> previous_units = std::move(unit_infos_);
+        std::vector<std::string> previous_keys;
+        for (const auto& unit : previous_units) {
+            previous_keys.push_back(unit.klipper_key);
+        }
         unit_infos_.clear();
         bool unit_joined = false;
         for (const auto& ref : afc.units->refs) {
@@ -679,6 +693,11 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
                           info.name, info.klipper_key);
             unit_infos_.push_back(std::move(info));
         }
+        const bool unit_left =
+            std::any_of(previous_keys.begin(), previous_keys.end(), [&](const std::string& key) {
+                return std::none_of(unit_infos_.begin(), unit_infos_.end(),
+                                    [&](const AfcUnitInfo& u) { return u.klipper_key == key; });
+            });
         refresh_carriage_can_be_empty_locked();
         if (unit_joined) {
             schedule_roster_refresh_locked("AFC.units gained a unit");
@@ -699,7 +718,16 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         }
 
         // Runs under mutex_, held by handle_status().
-        if (!unit_lane_map_.empty()) {
+        if (unit_left || (no_units_listed_ && lane_order_)) {
+            rebuild_unit_map_when_complete();
+        } else if (no_units_listed_ && afc.no_lanes && slots_.is_initialized()) {
+            // Every lane is a spare: no slots until a unit claims some.
+            lane_order_.emplace();
+            unit_lane_map_.clear();
+            reorganize_slots();
+        }
+        if (!afc.units->lane_map.empty()) {
+            unit_lane_map_ = afc.units->lane_map;
             if (!slots_.is_initialized() && !discovered_lane_names_.empty()) {
                 initialize_slots(discovered_lane_names_);
             }
@@ -868,6 +896,10 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     if (!entry) {
         spdlog::trace("[AMS AFC] Invalid slot index {} for lane: {}", slot_index, lane_name);
         return;
+    }
+    if (system_info_.slot_absent(slot_index)) {
+        // Its unit is back in this frame. What it holds was there before we saw it.
+        entry->info.status = SlotStatus::UNKNOWN;
     }
 
     auto& sensors = lane_sensors_for(lane_name);
@@ -1627,7 +1659,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
 
     for (int i = 0; i < slots_.slot_count(); ++i) {
         const afc::LaneDataRecord* record = slot_records[i];
-        if (record == nullptr) {
+        if (record == nullptr || lane_released_locked(slots_.name_of(i))) {
             continue;
         }
         auto* entry = slots_.get_mut(i);

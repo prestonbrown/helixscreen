@@ -213,6 +213,7 @@ struct StateDelta {
     std::optional<Message> message;
     std::optional<std::vector<LaneDataRecord>> lanes;
     std::optional<UnitsDelta> units;
+    bool no_lanes = false; ///< `lanes` present and an empty list
     std::optional<std::vector<std::string>> hubs;
     std::optional<std::vector<std::string>> buffers;
     std::optional<std::vector<std::string>> extruders;

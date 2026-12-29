@@ -887,13 +887,34 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// @p afc_stated_unloaded: AFC said in this frame that the toolhead is empty.
     void apply_mount_state(bool extruder_set_active_slot, bool afc_stated_unloaded);
 
-    /// Rebuilds the units from unit_lane_map_. The slots keep their contents. mutex_ held.
+    /// Units with their lanes, in slot order.
+    using UnitLanes = std::vector<std::pair<std::string, std::vector<std::string>>>;
+
+    /// Rebuilds the units from unit_lane_map_. The slots keep their contents, and once
+    /// lane_order_ is set their numbers: a unit missing from the map is marked absent, a new one
+    /// goes after the others. mutex_ held.
     void reorganize_slots();
+
+    /// Fit @p present into @p order without moving a lane that is in it. False when a lane would
+    /// have to move: it changed units, or a unit other than the last gained one.
+    [[nodiscard]] static bool extend_lane_order(UnitLanes& order, const UnitLanes& present);
+
+    /// The unit left: its lanes read empty and carry no tool, and what only its objects report is
+    /// gone. What the user saved for them stays. mutex_ held.
+    void clear_departed_unit_locked(const std::string& unit_name,
+                                    const std::vector<std::string>& lanes);
+
+    /// AFC lists @p lane_name in no unit: its unit left, or is being taken apart. AFC wipes such
+    /// a lane, which is no eject and says nothing about its spool. mutex_ held.
+    [[nodiscard]] bool lane_released_locked(const std::string& lane_name) const;
+
+    /// Another lane has slot @p slot_index now: file that lane's readings there in place of the
+    /// last one's. The caller has the records read again. mutex_ held.
+    void refile_slot_locked(int slot_index);
 
     /// The one place slots change order: every slot index system_info_ holds follows its lane.
     /// mutex_ held.
-    void reorder_slots_by_name_unlocked(
-        const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes);
+    void reorder_slots_by_name_unlocked(const UnitLanes& unit_lanes);
 
     /// Each unit's has_toolhead_sensor, from its extruders. True when one changed. mutex_ held.
     bool refresh_unit_toolhead_sensors_unlocked();
@@ -1000,6 +1021,11 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     // By unit name.
     std::unordered_map<std::string, std::vector<std::string>> unit_lane_map_;
+
+    /// Set by the first complete list of units, and from
+    /// then on a lane keeps its slot number for as long as this backend lives, because edits,
+    /// waiting loads and open dialogs hold slot numbers. Unset, the numbers are provisional.
+    std::optional<UnitLanes> lane_order_;
 
     // For display and logs only: AFC no longer writes it (its #451), so it is "unknown" or old.
     std::string afc_version_{"unknown"};
@@ -1306,6 +1332,9 @@ class AmsBackendAfc : public AmsEngineBackend,
         extruders_; ///< Per-extruder info (populated from system.extruders)
 
     std::vector<AfcUnitInfo> unit_infos_; ///< Parsed from flat string "Type Name" units
+    /// AFC's last list of units was there and empty: no unit has a lane (a BridgeBox with nothing
+    /// plugged in).
+    bool no_units_listed_ = false;
     /// A roster refresh query is queued or in flight.
     bool roster_refresh_pending_ = false;
     /// The roster changed again while one was: query once more after it.
