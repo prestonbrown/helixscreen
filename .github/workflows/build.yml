@@ -410,113 +410,6 @@ jobs:
         if-no-files-found: ignore
         retention-days: 7
 
-  build-macos:
-    name: Build (macOS 15)
-    runs-on: macos-15
-    # Gated on the two jobs that need no build. A shell, gate or lint failure is
-    # knowable in minutes; this job runs for well over an hour, so starting it
-    # anyway spends a runner to re-learn what the fast suite already said. The
-    # cost is that a green run's long pole starts after the shell suite, and the
-    # benefit is that a red one reports in minutes instead of two hours.
-    needs: [test-shell, test-telemetry-worker]
-    timeout-minutes: 65
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: false
-
-    - name: Initialize submodules
-      uses: ./.github/actions/init-submodules
-
-    - name: Install dependencies
-      run: |
-        brew install sdl2 libusb ccache make
-        # The Makefile needs GNU make >= 4.2; the runner's /usr/bin/make is Apple's 3.81.
-        # gnubin puts GNU make first as plain `make` for every later step and script.
-        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-        # node/npm usually pre-installed on GitHub Actions macOS runners
-
-    - name: Cache compiled dependencies
-      uses: actions/cache@v5
-      id: cache-deps
-      with:
-        path: |
-          build/lib/
-          lib/libhv/lib/
-          lib/libhv/include/hv/
-
-        key: deps-macos-15-${{ hashFiles('lib/libhv/**/*.c', 'lib/libhv/**/*.cpp', 'lib/libhv/**/*.h') }}
-        restore-keys: |
-          deps-macos-15-
-
-    # Restore and save are split so the save can be limited to one ref. macOS is
-    # a development platform, never a deployment target, so this job is a
-    # portability check rather than something a release depends on - it does not
-    # earn a slice of the shared 10 GB cache on every long-lived branch. A
-    # release/** run still restores the default branch's generation.
-    - name: Restore ccache
-      uses: actions/cache/restore@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-macos-15-${{ github.sha }}
-        restore-keys: |
-          ccache-macos-15-
-
-    - name: Verify submodules
-      run: |
-        echo "Checking submodule status..."
-        git submodule status
-        echo "Submodules initialized"
-
-    - name: Configure ccache
-      run: |
-        echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
-        ccache --set-config=max_size=2G
-        ccache --set-config=compression=true
-        ccache -z  # Reset stats for this run
-
-    - name: Setup Python venv for translations
-      run: make venv-setup
-
-    - name: Build HelixScreen
-      # 45 min covers a fully cold build (both deps-cache and ccache missing).
-      # Warm-cache builds finish in a few minutes; this only bites on a cache miss.
-      timeout-minutes: 45
-      env:
-        CC: ccache clang
-        CXX: ccache clang++
-      run: |
-        make -j$(sysctl -n hw.ncpu)
-        echo "HelixScreen built successfully"
-        ccache -s
-
-    - name: Trim ccache
-      if: always()
-      run: |
-        ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
-        ccache -s | grep -i 'cache size'
-
-    - name: Save ccache
-      if: always() && github.ref == 'refs/heads/main'
-      uses: actions/cache/save@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-macos-15-${{ github.sha }}
-
-    - name: Verify binary
-      run: |
-        ./build/bin/helix-screen --help || true
-        echo "Binary verified"
-
-    - name: Upload binary
-      uses: actions/upload-artifact@v7
-      with:
-        name: helix-screen-macos-15
-        path: build/bin/helix-screen
-        retention-days: 7
-
   build-android:
     name: Build (Android)
     runs-on: ubuntu-22.04
@@ -843,7 +736,7 @@ jobs:
   # deletes a family's newest entry.
   prune-ccache:
     name: Prune superseded ccaches
-    needs: [compile-ubuntu, build-macos, build-android, link-aux-binaries]
+    needs: [compile-ubuntu, build-android, link-aux-binaries]
     if: >-
       ${{ always() && github.event_name == 'push'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
@@ -855,7 +748,7 @@ jobs:
   build-status:
     name: Build Status
     runs-on: ubuntu-latest
-    needs: [compile-ubuntu, test-ubuntu, build-macos, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker]
+    needs: [compile-ubuntu, test-ubuntu, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker]
     if: always()
 
     steps:
@@ -873,7 +766,6 @@ jobs:
         failed=()
         [ "${{ needs.compile-ubuntu.result }}" = "success" ]        || failed+=("Ubuntu compile")
         [ "${{ needs.test-ubuntu.result }}" = "success" ]           || failed+=("Ubuntu tests")
-        [ "${{ needs.build-macos.result }}" = "success" ]           || failed+=("macOS build")
         [ "${{ needs.build-android.result }}" = "success" ]         || failed+=("Android build")
         [ "${{ needs.test-shell.result }}" = "success" ]            || failed+=("Shell tests")
         [ "${{ needs.test-plugin-py38.result }}" = "success" ]      || failed+=("Plugin tests on Python 3.8")

@@ -129,7 +129,7 @@ with open(".github/workflows/build.yml") as fh:
     job = yaml.safe_load(fh)["jobs"]["prune-ccache"]
 assert job["uses"] == "./.github/workflows/cache-prune.yml", job
 assert not (job.get("with") or {}).get("include_release", False), job
-for saver in ("compile-ubuntu", "build-macos", "build-android", "link-aux-binaries"):
+for saver in ("compile-ubuntu", "build-android", "link-aux-binaries"):
     assert saver in job["needs"], f"prune runs without waiting for {saver}"
 PY
     [ "$status" -eq 0 ] || fail "$output"
