@@ -109,6 +109,11 @@ Shipped flow limits are often conservative, so the stored limit is where A start
 - **The start value is filled in and editable** (Preston, 2026-12-29), with where it came from: the last result, the stored limit, or a
   generic value for the material. Changing it redraws the patch list before printing. Values outside what the heater
   and extruder could plausibly do are refused with the allowed range. A typed start changes this test only, never the stored limit.
+- **Generic start:** 15 mm^3/s for PLA, ABS and ASA on a modern hotend. Preston's field estimate: most do 20 or more with PLA and
+  16 to 18 with ASA, some far more; the V0's ASA result was 18. Today's shipped defaults are Orca's generic 12.
+- **Stock printers get a start value per model and material in the printer database**, taken from the vendor's own Orca profiles.
+  `max_flow::limit_for()` gains that source between the product's and the type's. Voron, RatRig and other self-built
+  printers have no stock hotend, so they get the generic start and the test.
 - **B, fine, optional.** Evenly spaced patches between A's last clean one and its first bad one, both included, so B also
   checks A. Offered with its time and what it could gain.
 - **Stopping after A is fine.** The result is A's last clean value, which is safe and maybe low.
