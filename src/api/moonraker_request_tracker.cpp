@@ -306,7 +306,7 @@ void MoonrakerRequestTracker::check_timeouts(helix::MoonrakerEventCallback emit_
     struct TimeoutInfo {
         std::string method_name;
         uint32_t timeout_ms;
-        bool silent;
+        bool emit_toast;
         helix::SharedCallback<void()> error_callback;
     };
     std::vector<TimeoutInfo> timed_out;
@@ -342,7 +342,8 @@ void MoonrakerRequestTracker::check_timeouts(helix::MoonrakerEventCallback emit_
                 TimeoutInfo info;
                 info.method_name = request.method;
                 info.timeout_ms = request.timeout_ms;
-                info.silent = request.intent.silent;
+                info.emit_toast =
+                    rpc_error_policy::emit_timeout_toast(request.intent, request.method);
 
                 // Capture error callback in lambda if present
                 if (request.error_callback) {
@@ -435,10 +436,10 @@ void MoonrakerRequestTracker::check_timeouts(helix::MoonrakerEventCallback emit_
     // Phase 2: Emit events and invoke callbacks outside lock
     // (safe - event handlers and callbacks can call send without deadlock)
     for (auto& info : timed_out) {
-        // Silent requests suppress the user-facing REQUEST_TIMEOUT event — callers that opt
-        // into silent mode (e.g. EXCLUDE_OBJECT, which can legitimately sit queued for
-        // minutes during pre-print heating) handle their own error UX via the error callback.
-        if (!info.silent) {
+        // Callers that opt into silent mode (e.g. EXCLUDE_OBJECT, which can legitimately sit
+        // queued for minutes during pre-print heating) and reads whose caller takes the error
+        // handle their own error UX via the error callback.
+        if (info.emit_toast) {
             emit_event(moonraker_event::request_timed_out(info.method_name, info.timeout_ms));
         }
 

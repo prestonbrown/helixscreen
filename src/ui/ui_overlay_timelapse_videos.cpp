@@ -9,6 +9,7 @@
 #if HELIX_HAS_TIMELAPSE_VIEWER
 
 #include "ui_callback_helpers.h"
+#include "ui_error_reporting.h"
 #include "ui_format_utils.h"
 #include "ui_gradient_canvas.h"
 #include "ui_info_qr_modal.h"
@@ -232,8 +233,13 @@ void TimelapseVideosOverlay::fetch_video_list() {
         [this, tok](const std::vector<FileInfo>& files) {
             tok.defer([this, files]() { populate_video_grid(files); });
         },
-        [](const MoonrakerError& error) {
+        [tok](const MoonrakerError& error) {
             spdlog::error("[Timelapse Videos] Failed to fetch video list: {}", error.message);
+            // A printer with no timelapse folder answers with an error, which stays quiet.
+            if (error.type == MoonrakerErrorType::TIMEOUT) {
+                tok.defer("TimelapseVideosOverlay::list_timed_out",
+                          []() { NOTIFY_ERROR(lv_tr("Failed to refresh file list")); });
+            }
         });
 }
 

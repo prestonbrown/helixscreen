@@ -312,6 +312,19 @@ Behaviour is pinned by `tests/unit/test_rpc_error_policy.cpp` (the matrix),
    path does exactly that (`src/api/moonraker_client_mock_print.cpp#register_print_handlers`) so its behaviour
    cannot drift from the real tracker's.
 
+## Timeouts
+
+`MoonrakerRequestTracker::check_timeouts()` asks `rpc_error_policy::emit_timeout_toast()`
+(`include/rpc_error_policy.h#emit_timeout_toast`) before it emits `REQUEST_TIMEOUT`:
+
+- **A read** (`include/rpc_error_policy.h#method_is_read`) follows `decide()`: a caller with an error
+  callback owns the report.
+- **Anything else** is reported unless the caller is `silent`. The command may have run, no `!!`
+  line follows a timeout, and many command callbacks only log.
+
+Add a method to `method_is_read` only after checking that each caller shows its own failure or
+falls back.
+
 ## What was measured on hardware
 
 The policy above is enforced by unit tests, and flipping `caller_surfaces_errors` back to

@@ -841,6 +841,7 @@ class PrintSelectPanel : public PanelBase {
 
     /// View mode subject: 0 = CARD, 1 = LIST (XML bindings control visibility)
     lv_subject_t view_mode_subject_{};
+    lv_subject_t listing_failed_subject_{}; ///< 1 = the last listing failed
 
     /// Can start print subject: 1 = can print, 0 = print in progress (disables button via XML
     /// binding)
@@ -947,14 +948,15 @@ class PrintSelectPanel : public PanelBase {
 
     // Periodic polling timer for file list (fallback when WebSocket notifications are missed)
     lv_timer_t* file_poll_timer_ = nullptr;
-    static constexpr uint32_t kFilePollIntervalMs = 5000; ///< 5s polling fallback
-    /// Single-flight guard for overlapping get_directory RPCs, with a 30s
-    /// self-heal: if a response is silently lost the flag would otherwise wedge
-    /// forever and the panel would stop refreshing. The threshold sits between
-    /// worst-case slow embedded responses (K1C ~5-8s on large dirs) and the RPC
-    /// layer's 60s ceiling (which normally clears the flag via the error
-    /// callback; this is the panel-level safety net). See in_flight_guard.h.
-    helix::InFlightGuard refresh_guard_{std::chrono::milliseconds(30000)};
+    static constexpr uint32_t kFilePollIntervalMs = 5000;        ///< 5s polling fallback
+    static constexpr uint32_t kFilePollFailedIntervalMs = 60000; ///< After a failed listing
+    /// Single-flight guard for overlapping get_directory RPCs of requested_path_,
+    /// with a self-heal for a response that is silently lost. The threshold sits
+    /// above the RPC layer's 60s ceiling, whose error callback normally clears the
+    /// flag: some Moonrakers list a folder on their event loop, where a second
+    /// request for a slow folder only adds to the wait. See in_flight_guard.h.
+    helix::InFlightGuard refresh_guard_{std::chrono::milliseconds(75000)};
+    std::string requested_path_; ///< Folder of the listing refresh_guard_ covers
 
     // Virtualized view modules (extracted for maintainability)
     std::unique_ptr<helix::ui::PrintSelectCardView> card_view_;
@@ -1153,6 +1155,9 @@ class PrintSelectPanel : public PanelBase {
      * @brief Hide the "Recently Printed" context banner if visible
      */
     void hide_context_banner();
+
+    /// Shows or clears the failed-listing line, and polls slowly after a failure.
+    void note_listing_result(bool ok);
 
     /**
      * @brief Update empty state visibility based on file_list_ size
