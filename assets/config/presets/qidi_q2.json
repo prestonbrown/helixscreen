@@ -43,50 +43,8 @@
       "sensors": [
         {
           "enabled": true,
-          "klipper_name": "filament_switch_sensor mmu_pre_gate_0",
-          "role": "none",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
-          "klipper_name": "filament_switch_sensor mmu_pre_gate_1",
-          "role": "none",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
-          "klipper_name": "filament_switch_sensor mmu_pre_gate_2",
-          "role": "none",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
-          "klipper_name": "filament_switch_sensor mmu_pre_gate_3",
-          "role": "none",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
-          "klipper_name": "filament_switch_sensor mmu_gate_sensor",
-          "role": "none",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
-          "klipper_name": "filament_switch_sensor extruder_sensor",
-          "role": "runout",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
-          "klipper_name": "filament_switch_sensor filament_tension_sensor",
-          "role": "none",
-          "type": "switch"
-        },
-        {
-          "enabled": true,
           "klipper_name": "filament_switch_sensor filament_switch_sensor",
-          "role": "none",
+          "role": "runout",
           "type": "switch"
         }
       ]
