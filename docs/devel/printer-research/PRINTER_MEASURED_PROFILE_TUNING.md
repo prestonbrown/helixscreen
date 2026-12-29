@@ -213,6 +213,24 @@ flow limit sets the real speed), inner wall acceleration 17,000, top surface 250
 Use the lower result with a margin. Test temperature too: hotter may allow more flow.
 Orca has one flow limit per filament, so a lower limit for walls has to be set through wall speeds.
 
+### Rules script, first run (sliced, nothing printed)
+
+`rules.py` in the raw data turns facts and a profile into changes with reasons. Results on the V0 and K2 Plus profiles:
+
+- With no facts it changes no speed or acceleration, and names the test for each gap.
+- Ludicrous on the V0: outer wall 156 mm/s, not 170, because 18 mm^3/s less a 5% margin caps a 0.45 x 0.28 mm line.
+- K2 Plus, 0.6 mm nozzle, Hyper PLA at Orca's stock 23 mm^3/s, from "0.24mm Optimal - Strength":
+
+| Part | Now | Hidden lines at the flow limit | 0.42 mm layers, wider lines | 0.42 mm and flow 40 |
+|---|---|---|---|---|
+| 9 g at 0.2 mm (`d`) | 29m17 | 29m01 | **20m43** | 19m14 |
+| 110 mm block | 1h31 | 1h22 | **1h11** | 53m |
+
+- So thicker layers help even near the flow limit, and that K2 profile leaves 11% on a large part by running inner walls and
+  infill below it. Fast therefore raises those too.
+- The block uses 11% more filament at 0.42 mm. The table shown to the user needs a filament column.
+- Wall acceleration for the K2 comes from an older Y shaper result (MZV 39.6 Hz, 4,620 mm/s^2). No K2 print has checked it.
+
 ## 5. What Orca allows (2.5.5)
 
 - `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
