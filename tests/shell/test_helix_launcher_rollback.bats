@@ -78,9 +78,10 @@ arm() {
 }
 
 # fd 3 is bats' own output: an app's "sleep" outliving the launch would hold the
-# test open on it until the sleep ends. The launcher traps TERM, so a hang needs KILL.
+# test open on it until the sleep ends. The timeout only ends a hang, which needs KILL as the
+# launcher traps TERM: on a loaded host a good launch takes over a minute.
 launch() {
-    timeout -k 5 60 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- || true
+    timeout -k 5 300 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- || true
 }
 
 reason() {
