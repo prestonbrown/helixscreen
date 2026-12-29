@@ -435,29 +435,47 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(slot_of("lane1") == 4);
     CHECK(afc.load_filament(0).success());
     CHECK(afc.gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane5"});
+
+    // Both unplugged, said by AFC's own object alone: nothing is left on screen.
+    afc.feed({{"AFC", {{"units", none}, {"lanes", none}}}});
+    CHECK(afc.get_system_info().present_slot_count() == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "AFC unit claimed live: what landed before AFC.units named it is fetched",
                  "[afc][afc_live_unit][ams]") {
+    const bool first_unit = GENERATE(false, true);
+    CAPTURE(first_unit);
     helix::testing::ShutdownFirst<AfcStatusClient> client;
     helix::test::RegisteredBackend<AfcBambuHelper> reg{eight_lanes(), &client};
     AfcBambuHelper& afc = *reg;
     const nlohmann::json four = {"lane1", "lane2", "lane3", "lane4"};
     const nlohmann::json spare = {"lane5", "lane6", "lane7", "lane8"};
-    afc.feed({{"AFC", {{"units", {"BambuAMS AMS_1"}}, {"lanes", four}}},
-              {"AFC_BambuAMS AMS_1", {{"lanes", four}, {"extruders", {"extruder"}}}},
-              {"AFC_BambuAMS AMS_2", {{"lanes", nlohmann::json::array()}}}});
-    REQUIRE(afc.get_system_info().total_slots == 4);
+    const nlohmann::json none = nlohmann::json::array();
+    const nlohmann::json before =
+        first_unit ? nlohmann::json{{"units", none}, {"lanes", none}}
+                   : nlohmann::json{{"units", {"BambuAMS AMS_1"}}, {"lanes", four}};
+    const nlohmann::json ams_1 = {{"lanes", first_unit ? none : four}, {"extruders", {"extruder"}}};
+    afc.feed({{"AFC", before},
+              {"AFC_BambuAMS AMS_1", ams_1},
+              {"AFC_BambuAMS AMS_2", {{"lanes", none}, {"has_heater", true}}}});
+    REQUIRE(afc.get_system_info().total_slots == (first_unit ? 0 : 4));
 
     // Klipper after the claim, as a full query returns it.
     client.status = {
-        {"AFC",
-         {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}},
-          {"lanes", {"lane1", "lane2", "lane3", "lane4", "lane5", "lane6", "lane7", "lane8"}}}},
-        {"AFC_BambuAMS AMS_1", {{"lanes", four}, {"extruders", {"extruder"}}}},
-        {"AFC_BambuAMS AMS_2", {{"lanes", spare}, {"extruders", {"extruder"}}}},
+        {"AFC", {{"units", {"BambuAMS AMS_1", "BambuAMS AMS_2"}}, {"lanes", eight_lanes()}}},
+        {"AFC_BambuAMS AMS_1", ams_1},
+        {"AFC_BambuAMS AMS_2",
+         {{"lanes", spare},
+          {"extruders", {"extruder"}},
+          {"has_heater", true},
+          {"dry_max_temp", 65},
+          {"ams_model", "ams2"}}},
         {"AFC_lane lane5", {{"material", "PETG"}}}};
+
+    if (first_unit) {
+        client.status["AFC"] = {{"units", {"BambuAMS AMS_2"}}, {"lanes", spare}};
+    }
 
     // The claim's frames in the order that loses them: the unit's object first,
     // while AFC.units does not name it, and its lane's state with it.
@@ -468,8 +486,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     REQUIRE(client.queries > 0);
     const AmsSystemInfo info = afc.get_system_info();
-    REQUIRE(info.units.size() == 2);
-    CHECK(info.total_slots == 8);
-    REQUIRE(info.units[1].slots.size() == 4);
-    CHECK(info.units[1].slots[0].material == "PETG");
+    REQUIRE(info.units.size() == (first_unit ? 1 : 2));
+    CHECK(info.total_slots == (first_unit ? 4 : 8));
+    const AmsUnit& claimed = info.units.back();
+    REQUIRE(claimed.slots.size() == 4);
+    CHECK(claimed.slots[0].material == "PETG");
+    CHECK(claimed.model == "ams2");
+    CHECK(helix::dryer_info(afc, claimed.unit_index).supported);
 }

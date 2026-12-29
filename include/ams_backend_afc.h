@@ -1345,6 +1345,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// AFC's last list of units was there and empty: no unit has a lane (a BridgeBox with nothing
     /// plugged in).
     bool no_units_listed_ = false;
+    /// AFC has sent a list of units, empty or not: one it lists from then on has joined.
+    bool units_received_ = false;
     /// A roster refresh query is queued or in flight.
     bool roster_refresh_pending_ = false;
     /// The roster changed again while one was: query once more after it.

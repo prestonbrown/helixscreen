@@ -238,7 +238,8 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
 
         // Before anything that places a lane in a unit: units first, or every buffer of the first
         // frame lands on unit 0.
-        const int slots_before_units = slots_.is_initialized() ? slots_.slot_count() : -1;
+        const int slots_before_units =
+            slots_.is_initialized() ? system_info_.present_slot_count() : -1;
         for (auto& unit_info : unit_infos_) {
             if (auto it = frame.units.find(unit_info.klipper_key); it != frame.units.end()) {
                 apply_unit_object(unit_info, it->second);
@@ -263,7 +264,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
 
         // The lane objects were applied above against the slots as they stood, so
         // the lanes a unit just brought in missed this frame's state.
-        if (slots_before_units >= 0 && slots_.slot_count() > slots_before_units) {
+        if (slots_before_units >= 0 && system_info_.present_slot_count() > slots_before_units) {
             schedule_roster_refresh_locked("a unit brought in new lanes");
         }
 
@@ -684,7 +685,9 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
             if (prev != previous_units.end()) {
                 info = std::move(*prev);
             } else {
-                unit_joined = !previous_units.empty();
+                // With no unit before it too: what never changes in its objects (a dryer, the
+                // model) went out before AFC listed it, and is not sent again.
+                unit_joined = units_received_;
             }
             info.type = ref.type;
             info.name = ref.name;
@@ -693,6 +696,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
                           info.name, info.klipper_key);
             unit_infos_.push_back(std::move(info));
         }
+        units_received_ = true;
         const bool unit_left =
             std::any_of(previous_keys.begin(), previous_keys.end(), [&](const std::string& key) {
                 return std::none_of(unit_infos_.begin(), unit_infos_.end(),
