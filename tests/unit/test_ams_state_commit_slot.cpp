@@ -61,7 +61,7 @@ class ManagesActiveSpoolMock : public AmsBackendMock {
     }
 };
 
-/// A backend whose lane records are not this app's to write, once told so.
+/// A mock that refuses lane edits once told to, as a backend that owns its records does.
 struct RefusingMock : AmsBackendMock {
     using AmsBackendMock::AmsBackendMock;
     bool refuses = false;
@@ -149,11 +149,7 @@ struct CommitFixture : LVGLTestFixture {
     /// spoolman_id, and return the mock API (mirrors the wiring shape of
     /// test_consumption_sink.cpp / test_spoolman_identity_cache.cpp).
     MoonrakerAPIMock* setup(int spoolman_id) {
-        return install(std::make_unique<AmsBackendMock>(4), spoolman_id);
-    }
-
-    void setup_refusing(int spoolman_id) {
-        install(std::make_unique<RefusingMock>(4), spoolman_id);
+        return install(std::make_unique<RefusingMock>(4), spoolman_id);
     }
 
     /// Same, but with a backend whose manages_active_spool() reports true.
@@ -428,26 +424,14 @@ TEST_CASE("linking the loaded lane leaves the active spool to SpoolLink firmware
     f.client.spoolman_mock().set_active_spool_id(147);
     SlotInfo unlinked = linked;
     unlinked.spoolman_id = 0;
+    static_cast<RefusingMock*>(f.backend)->refuses = true;
+    REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, linked, unlinked).success());
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 147);
+    static_cast<RefusingMock*>(f.backend)->refuses = false;
     REQUIRE(AmsState::instance().commit_slot_edit(0, linked, unlinked).success());
     helix::ui::UpdateQueue::instance().drain();
     CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 0);
-}
-
-TEST_CASE("a refused edit of the loaded lane leaves the active spool alone",
-          "[ams][commit][spoolman_sync]") {
-    CommitFixture f;
-    f.setup_refusing(9);
-    f.backend->set_operation_delay(0);
-    REQUIRE(f.backend->start().success());
-    REQUIRE(f.backend->slot_is_actively_loaded(0));
-    f.client.spoolman_mock().set_active_spool_id(5);
-
-    static_cast<RefusingMock*>(f.backend)->refuses = true;
-    const SlotInfo original = f.backend->get_slot_info(0);
-    SlotInfo linked = original;
-    linked.spoolman_id = 147;
-    REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, original, linked).success());
-    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 5);
 }
 
 TEST_CASE("tearing down the backends empties the lane store", "[ams][commit][lane]") {
