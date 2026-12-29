@@ -63,7 +63,7 @@ std::string page_title(const char* page) {
 std::vector<std::string> keymap_labels() {
     std::vector<std::string> out;
     const std::string options =
-        page_attr(kScannerPage, "lv_dropdown", "keymap_dropdown", "options");
+        page_attr(kScannerPage, "setting_dropdown_row", "row_keyboard_layout", "options");
     size_t start = 0;
     while (!options.empty() && start <= options.size()) {
         const size_t end = std::min(options.find('\n', start), options.size());
@@ -144,8 +144,8 @@ SetupReply LabelsEndpoint::get() const {
                 {"preset", row("row_preset")},
                 {"label_count", row("row_label_count")},
                 {"printer", row("row_usb_printers")},
-                {"keymap",
-                 translate(xml_node_text(read_ui_xml, kScannerPage, "keymap_label").value_or(""))},
+                {"keymap", translate(page_attr(kScannerPage, "setting_dropdown_row",
+                                               "row_keyboard_layout", "label"))},
                 {"detected", translate("Auto-detect")}}},
               {"printer",
                {{"types", std::move(types)},

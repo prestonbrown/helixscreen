@@ -18,6 +18,7 @@
 #include "display_numbering.h"
 #include "i18n_plural.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
@@ -164,8 +165,16 @@ void AmsPathSensorsOverlay::register_callbacks() {
     // The (i) opens and closes what the readout shows.
     register_xml_callbacks({{"on_ams_path_sensors_info_clicked", [](lv_event_t*) {
                                  auto& self = get_ams_path_sensors_overlay();
-                                 lv_subject_set_int(&self.help_open_,
-                                                    lv_subject_get_int(&self.help_open_) ? 0 : 1);
+                                 const bool open = lv_subject_get_int(&self.help_open_) == 0;
+                                 lv_subject_set_int(&self.help_open_, open ? 1 : 0);
+                                 // The help opens above the rows, out of sight of a scrolled list.
+                                 lv_obj_t* content =
+                                     open ? find_required(self.overlay_root_, "overlay_content",
+                                                          self.get_name())
+                                          : nullptr;
+                                 if (content) {
+                                     lv_obj_scroll_to_y(content, 0, LV_ANIM_OFF);
+                                 }
                              }}});
 }
 

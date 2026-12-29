@@ -142,6 +142,7 @@ struct FakeRig {
     bool enabled = true;
     int delay_sec = 300;
     bool busy = false;
+    bool heating = false;
     bool held = false;
     std::string light = "neopixel chamber_light";
     PowerState state = PowerState::On;
@@ -155,6 +156,7 @@ struct FakeRig {
         [this] { return enabled; },
         [this] { return delay_sec; },
         [this] { return busy; },
+        [this] { return heating; },
         [this] { return held; },
         [this] { return light; },
         [this](const std::string&) { return state; },

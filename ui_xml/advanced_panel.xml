@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Advanced Panel - Hub for advanced printer tools and emergency controls -->
-<!-- Sections: Console, Maintenance, Filament, History, Add-ons, Calibration, Host Access, Power.
+<!-- Sections: Console, Maintenance, History, Add-ons, Power.
      A section whose rows are all hidden drops its header too (setting_group). -->
 <!-- Emergency buttons pinned in non-scrolling bottom bar -->
 <!-- Features are conditionally shown based on printer capabilities -->
@@ -41,10 +41,18 @@
           <bind_flag_if_eq subject="platform_console_supported" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="on_console_row_clicked"/>
         </setting_action_row>
-        <!-- Host Terminal (#1573): a shell on the machine HelixScreen runs on. Offered only
-             where it can run and once the owner turns it on in HOST ACCESS below. -->
-        <setting_action_row name="row_host_terminal"
+        <!-- The opt-in for the Open Terminal row below. Off by default: the shell runs
+             as the user HelixScreen runs as, which is root on most printer firmware. -->
+        <setting_toggle_row name="row_host_terminal_enabled"
                             label="Host Terminal" icon="console"
+                            description="Show a shell on this machine below. Anyone at the screen can then run commands on it."
+                            subject="host_terminal_enabled" callback="on_host_terminal_enabled_changed">
+          <bind_flag_if_eq subject="platform_host_terminal_supported" flag="hidden" ref_value="0"/>
+        </setting_toggle_row>
+        <!-- Host Terminal (#1573): a shell on the machine HelixScreen runs on. Offered only
+             where it can run and once the owner turns on the switch above. -->
+        <setting_action_row name="row_host_terminal"
+                            label="Open Terminal" icon="console"
                             description="A shell on the machine running this screen">
           <bind_flag_if cond="platform_host_terminal_supported eq 0 or host_terminal_enabled eq 0" flag="hidden"/>
           <event_cb trigger="clicked" callback="on_host_terminal_row_clicked"/>
@@ -55,25 +63,19 @@
       <!-- ================================================================== -->
       <setting_group name="group_maintenance">
         <setting_group_header title="MAINTENANCE" icon="wrench" hide_icon="false"/>
-        <!-- Guided cold pull (#2011) -->
-        <setting_action_row name="row_cold_pull"
-                            label="Cold Pull" icon="nozzle" description="Clean a clogged nozzle, step by step">
-          <event_cb trigger="clicked" callback="on_cold_pull_row_clicked"/>
+        <!-- Every calibration step this printer has, on one screen
+             (CalibrationHubOverlay; helix::calibration decides which). -->
+        <setting_action_row name="row_calibration"
+                            label="Calibration" icon="tune" description="Calibrate this printer, step by step">
+          <event_cb trigger="clicked" callback="on_calibration_hub_clicked"/>
         </setting_action_row>
-        <!-- Dry filament on the heated bed (hidden on open printers) -->
-        <lv_obj name="container_bed_drying" width="100%" style_pad_all="0" scrollable="false">
-          <bind_flag_if_eq subject="printer_can_bed_dry" flag="hidden" ref_value="0"/>
-          <setting_action_row name="row_bed_drying"
-                              label="Dry Filament" icon="heat_wave" description="Dry spools on the heated bed">
-            <event_cb trigger="clicked" callback="on_bed_drying_start_clicked"/>
-          </setting_action_row>
-        </lv_obj>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- FILAMENT SECTION -->
-      <!-- ================================================================== -->
-      <setting_group name="group_filament">
-        <setting_group_header title="FILAMENT" icon="filament" hide_icon="false"/>
+        <!-- Probe Management (hidden if no probe) -->
+        <setting_action_row name="row_probe"
+                            label="Probe Management" icon="target"
+                            description="Probe controls, accuracy test, and settings">
+          <bind_flag_if_eq subject="printer_has_probe" flag="hidden" ref_value="0"/>
+          <event_cb trigger="clicked" callback="on_probe_row_clicked"/>
+        </setting_action_row>
         <!-- Filament tracking (hidden while the printer has neither Spoolman nor a local spool registry) -->
         <lv_obj name="container_spoolman" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_eq subject="spool_source_available" flag="hidden" ref_value="0"/>
@@ -87,6 +89,19 @@
           <bind_flag_if_eq subject="spool_source_available" flag="hidden" ref_value="1"/>
           <setting_action_row name="row_no_spoolman" label="Spoolman" icon="spoolman" description="Not configured">
             <event_cb trigger="clicked" callback="on_advanced_spoolman_setup"/>
+          </setting_action_row>
+        </lv_obj>
+        <!-- Guided cold pull (#2011) -->
+        <setting_action_row name="row_cold_pull"
+                            label="Cold Pull" icon="nozzle" description="Clean a clogged nozzle, step by step">
+          <event_cb trigger="clicked" callback="on_cold_pull_row_clicked"/>
+        </setting_action_row>
+        <!-- Dry filament on the heated bed (hidden on open printers) -->
+        <lv_obj name="container_bed_drying" width="100%" style_pad_all="0" scrollable="false">
+          <bind_flag_if_eq subject="printer_can_bed_dry" flag="hidden" ref_value="0"/>
+          <setting_action_row name="row_bed_drying"
+                              label="Dry Filament" icon="heat_wave" description="Dry spools on the heated bed">
+            <event_cb trigger="clicked" callback="on_bed_drying_start_clicked"/>
           </setting_action_row>
         </lv_obj>
       </setting_group>
@@ -246,38 +261,6 @@
             </lv_obj>
           </lv_obj>
         </lv_obj>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- CALIBRATION SECTION -->
-      <!-- ================================================================== -->
-      <setting_group name="group_calibration">
-        <setting_group_header title="CALIBRATION" icon="tune" hide_icon="false"/>
-        <!-- Every calibration step this printer has, on one screen
-             (CalibrationHubOverlay; helix::calibration decides which). -->
-        <setting_action_row name="row_calibration"
-                            label="Calibration" icon="tune" description="Calibrate this printer, step by step">
-          <event_cb trigger="clicked" callback="on_calibration_hub_clicked"/>
-        </setting_action_row>
-        <!-- Probe Management (hidden if no probe) -->
-        <setting_action_row name="row_probe"
-                            label="Probe Management" icon="target"
-                            description="Probe controls, accuracy test, and settings">
-          <bind_flag_if_eq subject="printer_has_probe" flag="hidden" ref_value="0"/>
-          <event_cb trigger="clicked" callback="on_probe_row_clicked"/>
-        </setting_action_row>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- HOST ACCESS SECTION -->
-      <!-- ================================================================== -->
-      <!-- The opt-in for the Host Terminal row in CONSOLE. Off by default: the shell runs
-           as the user HelixScreen runs as, which is root on most printer firmware. -->
-      <setting_group name="group_host_access">
-        <bind_flag_if_eq subject="platform_host_terminal_supported" flag="hidden" ref_value="0"/>
-        <setting_group_header title="HOST ACCESS" icon="console" hide_icon="false"/>
-        <setting_toggle_row name="row_host_terminal_enabled"
-                            label="Host Terminal" icon="console"
-                            description="Show a shell on this machine under Console. Anyone at the screen can then run commands on it."
-                            subject="host_terminal_enabled" callback="on_host_terminal_enabled_changed"/>
       </setting_group>
       <!-- ================================================================== -->
       <!-- POWER SECTION -->

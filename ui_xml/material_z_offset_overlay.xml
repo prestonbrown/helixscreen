@@ -19,7 +19,11 @@
       <text_small name="zoffset_intro"
                   width="100%"
                   text="A heated bed expands with temperature, so each material can keep its own first-layer offset. The print-start macro applies it, and a Save during a print changes only that print's material."
-                  long_mode="wrap" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_bottom="#space_sm"/>
+                  long_mode="wrap" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_bottom="#space_sm">
+        <!-- Shown until setup is done; from there the switch's own line says what it does. -->
+        <bind_flag_if cond="material_zoffset_status eq 2 and material_zoffset_step_print_start eq 0 and material_zoffset_step_slicer eq 0 and material_zoffset_step_managed eq 0"
+                      flag="hidden"/>
+      </text_small>
       <!-- Setup: no storage this screen can use -->
       <setting_group name="group_setup">
         <bind_flag_if cond="material_zoffset_status ne 0 and material_zoffset_step_print_start eq 0 and material_zoffset_step_slicer eq 0 and material_zoffset_step_managed eq 0"

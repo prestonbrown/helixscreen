@@ -1,5 +1,15 @@
 locale: ru
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Показывает ниже командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman.'
+  'Applies to every price on this page': 'Применяется ко всем ценам на этой странице'
+  Connection Type: 'Тип подключения'
+  Keyboard Layout: 'Раскладка клавиатуры'
+  'Macro Devices': 'Макро-устройства'
+  'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Свет, которым управляют макросы Klipper: вкл/выкл, переключение или пресеты. Сначала добавьте макросы в Klipper.'
+  'Main Power Button': 'Главная кнопка питания'
+  'Selected scanner': 'Выбранный сканер'
+  'Sleeps after this much idle time. A touch wakes it.': 'Засыпает после этого времени бездействия. Касание будит экран.'
   No nozzle is mounted. Pick up a tool, then try again.: 'Сопло не установлено. Установите инструмент и повторите попытку.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Это сопло использует общий с другими соплами мотор экструдера. Настроить Pressure Advance только для одного из них нельзя.'
   Ask if it's the same spool: 'Спрашивать, та же ли это катушка'
@@ -349,7 +359,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: Катушка может быть запутана или заклинило приводную шестерню
   "A spool needs a color.": "Для катушки нужно указать цвет."
   "A spool needs a material.": "Для катушки нужно указать материал."
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента.'
@@ -404,7 +413,6 @@ translations:
   APPEARANCE: ВНЕШНИЙ ВИД
   ASA: "ASA"
   AUTO FANS: АВТО ВЕНТИЛЯТОРЫ
-  AUTO STATE: АВТО СОСТОЯНИЕ
   AVERAGE SWAP TIME: 'СРЕДНЕЕ ВРЕМЯ СМЕНЫ'
   Abort: Прервать
   Abort already in progress: Прерывание уже выполняется
@@ -621,7 +629,6 @@ translations:
   Ask for parameters: 'Спрашивать параметры'
   Asked for: 'Запрошено'
   Assign: Назначить
-  Assign Klipper macros to control LEDs via on/off, toggle, or presets: Назначьте макросы Klipper для управления LED через вкл/выкл, переключение или пресеты
   Assign Spool: Назначить катушку
   Assign a role to enable sensor monitoring: Назначьте роль для мониторинга датчика
   Assign a slot first: 'Сначала назначьте слот'
@@ -659,7 +666,6 @@ translations:
   Auto-detect: Автоопределение
   Auto-install only works on local Moonraker: Автоустановка работает только с локальным Moonraker
   Auto-lock: Автоблокировка
-  Auto-poll for weight updates: Автоопрос обновлений веса
   Auto-probe or manually check screw heights: Автозондирование или ручная проверка высоты винтов
   Auto-render video: Автоматический рендер видео
   Auto-tuning Shapers...: Автонастройка Input Shaper...
@@ -682,7 +688,6 @@ translations:
   Axis Rows: 'Ряды по осям'
   Axis limits unknown: Границы оси неизвестны
   BACK: СЗАДИ
-  BEACON: BEACON
   BELT A: 'РЕМЕНЬ A'
   BELT A · {}: 'РЕМЕНЬ A · {}'
   BELT B: 'РЕМЕНЬ B'
@@ -693,7 +698,6 @@ translations:
   'BLE write failed: {}': 'Не удалось записать по BLE: {}'
   BLTouch Controls: Управление BLTouch
   BLTouch did not respond: BLTouch не ответил
-  BLUETOOTH PRINTERS: BLUETOOTH-ПРИНТЕРЫ
   BLUETOOTH SCANNERS: BLUETOOTH-СКАНЕРЫ
   Back: Назад
   Back to start height: Вернуть стартовую высоту
@@ -882,16 +886,12 @@ translations:
   Bypass on macro: 'Макрос включения обхода'
   Bypass toggle failed: Не удалось переключить байпас
   C: К
-  CALIBRATION: КАЛИБРОВКА
-  CAMERA: "КАМЕРА"
   CANCELED: ОТМЕНЕНО
   CAPABILITIES: ВОЗМОЖНОСТИ
-  CARTOGRAPHER: CARTOGRAPHER
   CFS is busy: CFS занят
   CFS motor overloaded: Двигатель CFS перегружен
   CFS system error: Системная ошибка CFS
   CHAMBER AIR: 'ВОЗДУХ КАМЕРЫ'
-  CHAMBER LIGHT: 'ПОДСВЕТКА КАМЕРЫ'
   CHANGED FROM LAST SESSION: ИЗМЕНЕНО С ПРОШЛОЙ СЕССИИ
   CLOG: ЗАСОР
   COLOR SENSORS: ДАТЧИКИ ЦВЕТА
@@ -899,7 +899,6 @@ translations:
   Clipboard: "Буфер обмена"
   'Completed: {}': 'Завершено: {}'
   CONFIGURATION: КОНФИГУРАЦИЯ
-  CONNECTION TYPE: ТИП ПОДКЛЮЧЕНИЯ
   CONTROLLABLE FANS: УПРАВЛЯЕМЫЕ ВЕНТИЛЯТОРЫ
   Calibrate with this tool?: 'Калибровать с этим инструментом?'
   Could not switch timelapse to Hyperlapse: 'Не удалось переключить таймлапс на гиперлапс'
@@ -907,7 +906,6 @@ translations:
   CPU: CPU
   'CPU: ': 'CPU: '
   CRITICAL: КРИТИЧНО
-  CURRENT SELECTION: ТЕКУЩИЙ ВЫБОР
   CUSTOM IMAGES: СВОИ ИЗОБРАЖЕНИЯ
   Cache Dir: Директория кэша
   Calculator: Калькулятор
@@ -1390,7 +1388,6 @@ translations:
   Configure G10/G11 firmware retraction: Настроить аппаратный ретракт G10/G11
   Configure Graph: Настроить график
   Configure Moonraker: Настроить Moonraker
-  Configure Spoolman integration and weight sync settings.: Настройте интеграцию со Spoolman и синхронизацию веса.
   Configure WiFi for this device, or skip if you're using Ethernet: Настройте WiFi для этого устройства или пропустите, если используете Ethernet
   Configure devices in Moonraker: Настроить устройства в Moonraker
   Configure label printer and auto-discovery: Настройка принтера этикеток и автообнаружение
@@ -1703,11 +1700,9 @@ translations:
   Cutting filament...: Обрезка филамента...
   Cycle every tool: Перебрать все инструменты
   Cycling tools...: Перебор инструментов...
-  DETECTED USB PRINTERS: ОБНАРУЖЕННЫЕ USB-ПРИНТЕРЫ
   DEVICES: УСТРОЙСТВА
   DHCP: 'DHCP'
   DISABLED: ОТКЛЮЧЕНО
-  DISCOVERED PRINTERS: НАЙДЕННЫЕ ПРИНТЕРЫ
   DISPLAY: ДИСПЛЕЙ
   DNS server: 'DNS-сервер'
   DONE: ГОТОВО
@@ -1899,8 +1894,6 @@ translations:
   E-Stop: Авар. стоп
   E-Stop (M112): Авар. стоп (M112)
   E-Stop Confirmation: Подтверждение аварийной остановки
-  EDDY CURRENT: ВИХРЕТОКОВЫЙ ДАТЧИК
-  EDDY NG: EDDY NG
   EEPROM error on CFS unit: Ошибка EEPROM в блоке CFS
   ELECTRICITY: "ЭЛЕКТРИЧЕСТВО"
   ELECTRONICS & ACCESSORIES: 'ЭЛЕКТРОНИКА И АКСЕССУАРЫ'
@@ -2145,7 +2138,6 @@ translations:
   FILAMENT & TOOLHEAD: 'ФИЛАМЕНТ И ГОЛОВКА'
   FILAMENT PRICE PER KG: "ЦЕНА ФИЛАМЕНТА ЗА КГ"
   FILAMENTS: ФИЛАМЕНТЫ
-  FILTERS: ФИЛЬТРЫ
   Factory Reset: Сброс к заводским настройкам
   Fahrenheit (°F): Фаренгейт (°F)
   Failed: Ошибка
@@ -2502,7 +2494,6 @@ translations:
   Follow your manual to swap the nozzle or hotend.: "Замените сопло или хотенд по руководству."
   'For a first Z home: claim the tool you put on the head': 'Для первой парковки Z: закрепить инструмент, установленный на головку'
   For materials that need a warm enclosure, like ABS or ASA: 'Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA'
-  For prices that do not come from Spoolman: "Для цен, которые не берутся из Spoolman"
   'For: {}': 'Для: {}'
   Force the MMU fans off or on, or follow Fan Control: "Принудительно выключить или включить вентиляторы MMU, или следовать управлению вентилятором"
   Force/weight sensors: 'Датчики силы/веса'
@@ -2620,7 +2611,6 @@ translations:
   HEPA filter interval: 'Интервал HEPA-фильтра'
   HISTORY: ИСТОРИЯ
   HOST: HOST
-  HOST ACCESS: 'ДОСТУП К ХОСТУ'
   HOT: 'ГОРЯЧО'
   HTTP Code: Код HTTP
   'HTTP error: {} {}': 'Ошибка HTTP: {} {}'
@@ -3068,8 +3058,6 @@ translations:
   Just queued: 'Только что в очереди'
   Just right: Норма
   K so far: 'Текущее K'
-  KEYBOARD LAYOUT: РАСКЛАДКА КЛАВИАТУРЫ
-  KLICKY CONTROLS: УПРАВЛЕНИЕ KLICKY
   Kalico: 'Kalico'
   Keep: 'Оставить'
   Keep %s?: 'Оставить %s?'
@@ -3176,7 +3164,6 @@ translations:
   LOAD CELLS: 'ТЕНЗОДАТЧИКИ'
   LOADED: ЗАГРУЖЕН
   LOADING HEALTH: 'КАЧЕСТВО ЗАГРУЗКИ'
-  "LOCAL SPOOLS": "ЛОКАЛЬНЫЕ КАТУШКИ"
   LOCKED: ЗАБЛОКИРОВАНО
   LOT-2024-001: LOT-2024-001
   LOUD: 'ГРОМКО'
@@ -3432,10 +3419,7 @@ translations:
   M to toggle: M для переключения
   'MAC:': 'MAC:'
   MACHINE: МАШИНА
-  MACRO DEVICES: МАКРО-УСТРОЙСТВА
-  MAIN POWER BUTTON: ГЛАВНАЯ КНОПКА ПИТАНИЯ
   MAINTENANCE: ОБСЛУЖИВАНИЕ
-  MANUAL: ВРУЧНУЮ
   MB RAM: МБ ОЗУ
   MCU: MCU
   MCU bridge daemon is shut down: Служба моста MCU остановлена
@@ -3459,7 +3443,6 @@ translations:
   Macro Button: 'Кнопка макроса'
   Macro Buttons: Кнопки макросов
   'Macro failed: {}': 'Ошибка макроса: {}'
-  Macro for bed mesh calibration: Макрос для калибровки сетки стола
   Macro for chamber/bed heat soak: Макрос для прогрева камеры/стола
   Macro for physical bed leveling (QGL/Z-Tilt): Макрос для механического выравнивания стола (QGL/Z-Tilt)
   Macro handles heating: Макрос управляет нагревом
@@ -3467,14 +3450,7 @@ translations:
   Macro skipped while a job holds the printer: 'Макрос пропущен: задание печати занимает принтер'
   "Macro stopped: printer has no '{}' command": 'Макрос остановлен: у принтера нет команды «{}»'
   Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Макрос, который запускает кнопка «Смещение сопла» на панели управления. Кнопка скрыта, пока макрос не выбран'
-  Macro to cancel an active print: Макрос для отмены текущей печати
-  Macro to clean/wipe the nozzle: Макрос для очистки/протирки сопла
-  Macro to load filament into extruder: Макрос для загрузки филамента в экструдер
   Macro to park the toolhead at a safe position: 'Макрос для парковки печатающей головы в безопасное положение'
-  Macro to pause an active print: Макрос для паузы текущей печати
-  Macro to purge/prime the nozzle: Макрос для прочистки/подготовки сопла
-  Macro to resume a paused print: Макрос для возобновления приостановленной печати
-  Macro to unload filament from extruder: Макрос для выгрузки филамента из экструдера
   Macro {1} has a syntax error: Синтаксическая ошибка в макросе {1}
   Macro {} is not on this printer, so the preset did not run: Макрос {} отсутствует на этом принтере, поэтому пресет не был запущен
   Macros: Макросы
@@ -3781,7 +3757,6 @@ translations:
   No Filament Detected: Филамент не обнаружен
   No Hardware Issues: 'Проблем с оборудованием нет'
   No History: Нет истории
-  No LED macros detected on your printer. Add Klipper macros for LED control first.: На вашем принтере не обнаружены LED-макросы. Сначала добавьте макросы Klipper для управления LED.
   No LED macros detected. Type a macro name below.: LED-макросы не обнаружены. Введите название макроса ниже.
   No LED strips detected: 'LED-ленты не обнаружены'
   No LEDs found: Светодиоды не найдены
@@ -3841,7 +3816,6 @@ translations:
   No lane holds filament: 'Ни в одном канале нет филамента'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Ни в одном канале нет филамента, поэтому втянуть нечего. Очистка обрезает филамент в экструдере и извлекает его.'
   No lane to save to: 'Нет канала для сохранения'
-  No macro devices configured: Макро-устройства не настроены
   No macros available: Нет доступных макросов
   No matches in SpoolmanDB: 'Нет совпадений в SpoolmanDB'
   No matching prints: Нет совпадающих печатей
@@ -4221,7 +4195,6 @@ translations:
   PRINTER FIRMWARE: 'ПРОШИВКА ПРИНТЕРА'
   PRINTER SOFTWARE: 'ПРОГРАММЫ ПРИНТЕРА'
   PRINTER VISUALS: ВНЕШНИЙ ВИД ПРИНТЕРА
-  PRINTERS: ПРИНТЕРЫ
   PRINTING: 'ПЕЧАТЬ'
   PROBE SENSORS: ДАТЧИКИ ЗОНДА
   PTFE tube connection loose: Соединение трубки PTFE ослабло
@@ -5119,14 +5092,11 @@ translations:
   : 'Ошибка SAVE_CONFIG: {}. Смещение по Z применено, но не сохранено. Выполните SAVE_CONFIG вручную, иначе смещение будет потеряно при перезапуске.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG пытается сохранить '{2}' в секции [{1}], но этот параметр уже задан во включённом файле конфигурации.
   SCREEN: ЭКРАН
-  'SENSORS': 'ДАТЧИКИ'
   SERVICE COUNTERS: 'СЧЁТЧИКИ ОБСЛУЖИВАНИЯ'
-  SETTINGS: НАСТРОЙКИ
   SHIPPED IMAGES: ВСТРОЕННЫЕ ИЗОБРАЖЕНИЯ
   SOFTWARE: ПО
   SSH did not start although Root access is on: 'SSH не запустился, хотя root-доступ включён'
   STANDARD MACROS: СТАНДАРТНЫЕ МАКРОСЫ
-  STARTUP: ЗАПУСК
   STEP: "ШАГ"
   STOP: СТОП
   STYLE PROPERTIES: СВОЙСТВА СТИЛЯ
@@ -5250,7 +5220,6 @@ translations:
   Scan Spool QR Code: Сканировать QR-код катушки
   Scan Spool Tag: 'Сканировать метку катушки'
   Scan and select a Bluetooth printer first: Сначала найдите и выберите Bluetooth-принтер
-  Scan for Printers: Поиск принтеров
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Отсканируйте код камерой телефона, чтобы подключиться к «{}», или подключитесь с любого телефона или компьютера. Страница настройки откроется сама.'
   Scan the spool label with your barcode scanner: 'Отсканируйте этикетку катушки сканером штрих-кодов'
@@ -5276,7 +5245,6 @@ translations:
   Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.: Экрану не разрешено выключаться или перезагружаться. Перезапустите HelixScreen, чтобы исправить это.
   Screen reboot failed: Ошибка перезагрузки экрана
   Screen shutdown failed: Ошибка выключения экрана
-  Screen sleeps after the selected period of inactivity: Экран затемнится после выбранного периода простоя
   ScreenPower: ScreenPower
   Screensaver: Заставка
   Screensaver after: Заставка через
@@ -5327,10 +5295,6 @@ translations:
   Select a {}: 'Выберите {}'
   Select fan: Выберите вентилятор
   Select gate: 'Выбор шлюза'
-  Select macro for first button: Выберите макрос для первой кнопки
-  Select macro for fourth button: Выберите макрос для четвёртой кнопки
-  Select macro for second button: Выберите макрос для второй кнопки
-  Select macro for third button: Выберите макрос для третьей кнопки
   Select material to begin: Выберите материал для начала
   Select sensor: Выбрать датчик
   Select Slot: Выбрать слот
@@ -5340,7 +5304,6 @@ translations:
   Select which devices the home screen power button controls: Выберите устройства для кнопки питания на главном экране
   Select which sensor triggers pause on filament runout: Выберите датчик, который ставит на паузу при окончании филамента
   Select your preferred language: Выберите предпочитаемый язык
-  Selected: Выбрано
   Selecting: Выбор
   Selecting slot...: Выбор слота...
   SELECTOR: СЕЛЕКТОР
@@ -5411,7 +5374,6 @@ translations:
   Set the filament type for this head in the filament panel, then resume.: 'Задайте тип филамента для этой головки на панели филамента, затем продолжите.'
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Настройте яркость экрана и когда он отдыхает. Всё это можно изменить позже в Настройках.'
   Set the slot's filament information, or load the slot by hand.: Задайте сведения о филаменте слота или загрузите слот вручную.
-  Set this to Spoolman's currency if you use both.: "Если используете оба, выберите здесь валюту Spoolman."
   Set to {} in the config, outside this control's range: 'В конфигурации задано {}, вне диапазона этого регулятора'
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
@@ -5451,7 +5413,6 @@ translations:
   Show Sections: Показать разделы
   Show Touch Points: Показывать точки касания
   Show a confirmation dialog when tapping a macro: Показывать диалог подтверждения при нажатии на макрос
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'Показывает в разделе «Консоль» командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   Show and enter temperatures in Celsius or Fahrenheit: Показывать и вводить температуру в градусах Цельсия или Фаренгейта
   Show instead of dimming: Показывать вместо затемнения
   Show light controls for a light connected to this printer: 'Показывать управление подсветкой, подключённой к этому принтеру'
@@ -5581,8 +5542,6 @@ translations:
   Speed and flow overrides, with a tap to tune: 'Скорость и поток; нажмите для настройки'
   Speed multiplier for forward moves: 'Множитель скорости для прямых перемещений'
   Speed multiplier for reverse moves: 'Множитель скорости для обратных перемещений'
-  Speed of prime movement: Скорость движения подачи
-  Speed of retraction movement: Скорость ретракта
   Speed used to push filament out of the box (mm/s): Скорость выталкивания филамента из коробки (мм/с)
   Speeds to avoid: 'Скорости, которых следует избегать'
   Spool: Катушка
@@ -5857,7 +5816,6 @@ translations:
   Tangle prevention boosted: Защита от спутывания усилена
   'Tangle sensitivity': 'Чувствительность к спутыванию'
   Tap: 'Нажатие'
-  Tap + to add: Нажмите +, чтобы добавить
   Tap - or + to hold your own value; the ramp stops.: "Нажмите - или +, чтобы зафиксировать своё значение; рампа остановится."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Нажимайте «Ещё экструзия», пока из сопла не пойдёт чистый филамент, затем нажмите «Готово»."
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Нажмите «Перезапуск прошивки» для восстановления. На K2 это также перезапускает мост MCU rpi
@@ -6902,7 +6860,6 @@ translations:
   Touch anywhere to test calibration: Коснитесь в любом месте для проверки калибровки
   Touch anywhere to verify accuracy: Коснитесь в любом месте для проверки точности
   Touch input did not track the new calibration. Your previous settings were kept.: Сенсорный ввод не соответствовал новой калибровке. Прежние настройки сохранены.
-  Touch screen to wake from sleep: Коснитесь экрана для выхода из сна
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: Коснитесь цели (точка %1$d из 3) — касание %2$d из %3$d
   TouchCalibration: Калибровка сенсора
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: Башни печатаются с max_accel, {:.0f} мм/с². Задайте максимум, с которым вы печатаете.
@@ -7191,7 +7148,6 @@ translations:
   Volume {}%: Громкость {}%
   Voron Black and Red: 'Voron чёрный и красный'
   WAITING: "ОЖИДАНИЕ"
-  WEIGHT SYNC: СИНХРОНИЗАЦИЯ ВЕСА
   WIDTH SENSORS: ДАТЧИКИ ШИРИНЫ
   WLED Preset: Пресет WLED
   WPA/WPA2: 'WPA/WPA2'
@@ -7336,7 +7292,6 @@ translations:
   X: X
   X Axis: Ось X
   X Offset: Смещение X
-  X and Y jog feedrate: Скорость перемещения по осям X и Y
   X and Y must be homed before precise homing.: 'Перед точной парковкой X и Y должны быть запаркованы.'
   X axis: Ось X
   X axis applied, but Y axis failed: Ось X применена, но ось Y не удалась
@@ -7419,7 +7374,6 @@ translations:
   Z is at its limit ({}mm): Z на пределе ({}mm)
   Z is at the end of its travel: 'Ось Z в конце хода'
   Z is not measured.: Z не измеряется.
-  Z jog feedrate: Скорость перемещения по оси Z
   Z motor: "Мотор Z"
   Z motor calibration failed: Не удалась калибровка двигателя Z
   Z offset: 'Смещение по Z'

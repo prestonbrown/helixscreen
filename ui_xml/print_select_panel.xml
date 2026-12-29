@@ -97,6 +97,14 @@
       <text_small name="context_banner_text" text="Recently Printed"/>
     </lv_obj>
 
+    <!-- The last listing failed: what is shown below may be out of date -->
+    <lv_obj name="listing_failed_banner"
+            width="100%" height="content" style_pad_left="#space_md" style_pad_right="#space_md"
+            style_pad_top="#space_xxs" style_pad_bottom="#space_xxs" scrollable="false">
+      <bind_flag_if_eq subject="print_select_listing_failed" flag="hidden" ref_value="0"/>
+      <text_small text="Failed to refresh file list" style_text_color="#warning"/>
+    </lv_obj>
+
     <!-- Card view container (visible when view_mode == 0 and the directory lists files) -->
     <!-- Note: style_pad_gap controls spacing between cards, used by C++ layout calculations -->
     <lv_obj name="card_view_container"

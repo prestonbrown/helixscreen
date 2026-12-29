@@ -295,12 +295,11 @@ What OrcaSlicer reads today (checked against `OrcaSlicer/OrcaSlicer` main, 2026-
   on tool changes, overriding whatever the printer had. HelixScreen's activation apply runs
   before the print and never during one, so what the slicer sends wins for that print (see
   [Which value applies](#which-value-applies)).
-- Python plugins (merged in PR #14530, 2.5.0-alpha) get **read-only** preset access
-  (`orca.host` `config_value` / `current_filament_presets`); writing presets is only
-  proposed (PR #16518). Network access goes through a per-plugin permission prompt.
+- Python plugins (checked in 2.5.5) can edit the active filament, process and printer presets, left unsaved for the
+  user, and can add presets through a local bundle. Network access goes through a per-plugin permission
+  prompt. `docs/devel/printer-research/PRINTER_MEASURED_PROFILE_TUNING.md` § "What Orca allows".
 
-So a plugin today can only read the Moonraker key above and show it next to the
-filament's `pressure_advance`. Once presets become writable it needs: the printer's
+No HelixScreen plugin exists yet. To carry K into Orca one needs: the printer's
 Moonraker URL from the physical printer preset, one `GET` of the key, a match from the
 selected filament preset to `filaments[<id>]` (by Spoolman filament id if the preset
 records one) or `extruders[<name>]` / `last`, and a write of `pressure_advance` with

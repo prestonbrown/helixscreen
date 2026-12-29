@@ -521,7 +521,7 @@ The **Path Sensors** screen shows the reading of every sensor on the filament pa
 
 Each sensor has a row titled by where it stands, with the firmware's name for it under that: **Gate 2 entry** and **Gate 2 exit** (**Lane 2** on AFC), **Hub output**, **Extruder entry**, **Toolhead** and, on AFC, **Toolhead exit**. The state reads **Filament**, **Empty** or **Disabled**, or **Homing** while a homing move is seeking that sensor. A row in amber is the sensor that disagrees with where the system thinks the filament is, and a banner above the list says which way: **<sensor> reads empty, but the filament should be past it.** or **<sensor> sees filament the system does not expect there.**
 
-Tap the **(i)** for a short legend of those colors.
+Tap the **(i)** at the top of the screen for a short legend of those colors.
 
 A sensor the firmware lets you turn off has a switch on its row. A disabled sensor is ignored until you switch it back on, and Happy Hare remembers the choice. The switches appear on **Happy Hare 4**. Happy Hare 3 and AFC show the readings only.
 

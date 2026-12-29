@@ -13,8 +13,8 @@
   <view name="settings_panel"
         extends="lv_obj" width="100%" height="100%" style_bg_opa="0" style_border_width="0" style_pad_all="0"
         style_pad_gap="0" flex_flow="column" scrollable="true" style_bg_color="#screen_bg">
-    <!-- Panel Title (plain heading, not carded — this is the top-level menu) -->
-    <setting_section_header title="SETTINGS" icon="settings"/>
+    <!-- Keeps the first card off the top of the screen -->
+    <lv_obj width="100%" height="#space_md" scrollable="false"/>
     <setting_group name="group_screen">
       <setting_group_header title="SCREEN"/>
       <setting_action_row name="row_display"

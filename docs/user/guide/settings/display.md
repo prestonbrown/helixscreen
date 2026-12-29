@@ -144,6 +144,7 @@ Whichever you choose, a print that starts while the screen is asleep, dimmed or 
 Turns the chamber light off after the screen sleeps, and back on when the screen wakes. **Off** by default.
 
 - It acts only on an idle printer, never during a print or another busy operation.
+- While a heater is on, as in a heat soak, the light stays on. It goes off after the heaters do, if the screen is still asleep.
 - It only turns off a light that was on.
 - **Light Off Delay** sets how long after the screen sleeps the light goes off: immediately, after 1, 5 (the default), 10 or 30 minutes, or after an hour.
 - Both rows are hidden when the printer has no chamber light.

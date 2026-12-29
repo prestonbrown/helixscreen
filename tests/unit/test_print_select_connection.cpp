@@ -184,17 +184,7 @@ namespace {
 class LoginRefusedListFixture : private PrintSelectGlobalStateReset,
                                 public PrintSelectPanelFixture {
   public:
-    LoginRefusedListFixture() {
-        helix::ui::set_test_notification_event_hook(
-            [errors = errors_](const helix::ui::NotificationEvent& e) {
-                if (e.severity == ToastSeverity::ERROR) {
-                    errors->push_back(e.message);
-                }
-            });
-    }
-
     ~LoginRefusedListFixture() override {
-        helix::ui::set_test_notification_event_hook(nullptr);
         moonraker_auth::set_credential({});
     }
 
@@ -207,17 +197,23 @@ class LoginRefusedListFixture : private PrintSelectGlobalStateReset,
         REQUIRE(mock_client_.call_count("server.files.get_directory") > 0);
     }
 
-    std::shared_ptr<std::vector<std::string>> errors_ =
-        std::make_shared<std::vector<std::string>>();
+    bool failure_shown() {
+        lv_obj_t* banner = lv_obj_find_by_name(panel_obj_, "listing_failed_banner");
+        REQUIRE(banner != nullptr);
+        return !lv_obj_is_hidden(banner);
+    }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(LoginRefusedListFixture, "Print select: a failed listing reports a refresh error",
+TEST_CASE_METHOD(LoginRefusedListFixture,
+                 "Print select: a failed listing shows on the panel until one succeeds",
                  "[print_select][api-key]") {
-    errors_->clear();
     refresh_with_failed_listing();
-    CHECK(*errors_ == std::vector<std::string>{"Failed to refresh file list"});
+    CHECK(failure_shown());
+    panel_->refresh_files(/*force=*/true);
+    drain();
+    CHECK_FALSE(failure_shown());
 }
 
 TEST_CASE_METHOD(LoginRefusedListFixture,
@@ -227,9 +223,8 @@ TEST_CASE_METHOD(LoginRefusedListFixture,
     moonraker_auth::mark_unauthorized();
     REQUIRE(moonraker_auth::unauthorized());
 
-    errors_->clear();
     refresh_with_failed_listing();
-    CHECK(errors_->empty());
+    CHECK_FALSE(failure_shown());
 }
 
 // A metadata request lost with the connection is fetched again, never

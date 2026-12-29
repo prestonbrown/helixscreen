@@ -1,5 +1,15 @@
 locale: zh
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '在下方显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': '用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。'
+  'Applies to every price on this page': '适用于本页的所有价格'
+  Connection Type: '连接类型'
+  Keyboard Layout: '键盘布局'
+  'Macro Devices': '宏设备'
+  'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': '由 Klipper 宏控制的灯：开/关、切换或预设。请先在 Klipper 中添加宏。'
+  'Main Power Button': '主电源按钮'
+  'Selected scanner': '已选扫描器'
+  'Sleeps after this much idle time. A touch wakes it.': '闲置达到此时间后休眠。触摸即可唤醒。'
   No nozzle is mounted. Pick up a tool, then try again.: '未安装喷嘴。请先装上工具，然后重试。'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: '此喷嘴与其他喷嘴共用挤出机电机，无法单独为其中一个调整压力提前。'
   Ask if it's the same spool: '询问是否为同一料盘'
@@ -349,7 +359,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: 料盘可能缠绕，或驱动齿轮卡住
   "A spool needs a color.": "料盘需要指定颜色。"
   "A spool needs a material.": "料盘需要指定材料。"
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。'
@@ -404,7 +413,6 @@ translations:
   APPEARANCE: 外观
   ASA: "ASA"
   AUTO FANS: 自动风扇
-  AUTO STATE: 自动状态
   AVERAGE SWAP TIME: '平均换料时间'
   Abort: 中止
   Abort already in progress: 中止操作正在进行中
@@ -621,7 +629,6 @@ translations:
   Ask for parameters: '询问参数'
   Asked for: '要求'
   Assign: 分配
-  Assign Klipper macros to control LEDs via on/off, toggle, or presets: 分配 Klipper 宏通过开/关、切换或预设控制 LED
   Assign Spool: 分配料盘
   Assign a role to enable sensor monitoring: 分配角色以启用传感器监控
   Assign a slot first: '请先分配槽位'
@@ -659,7 +666,6 @@ translations:
   Auto-detect: 自动检测
   Auto-install only works on local Moonraker: 自动安装仅适用于本地 Moonraker
   Auto-lock: 自动锁定
-  Auto-poll for weight updates: 自动轮询重量更新
   Auto-probe or manually check screw heights: 自动探测或手动检查螺丝高度
   Auto-render video: 自动渲染视频
   Auto-tuning Shapers...: 正在自动校准整形器...
@@ -682,7 +688,6 @@ translations:
   Axis Rows: '按轴分行'
   Axis limits unknown: 轴限位未知
   BACK: 后侧
-  BEACON: BEACON
   BELT A: '皮带 A'
   BELT A · {}: '皮带A · {}'
   BELT B: '皮带 B'
@@ -693,7 +698,6 @@ translations:
   'BLE write failed: {}': 'BLE 写入失败: {}'
   BLTouch Controls: BLTouch 控制
   BLTouch did not respond: BLTouch 无响应
-  BLUETOOTH PRINTERS: 蓝牙打印机
   BLUETOOTH SCANNERS: 蓝牙扫描器
   Back: 返回
   Back to start height: 回到起始高度
@@ -882,16 +886,12 @@ translations:
   Bypass on macro: '开启旁路宏'
   Bypass toggle failed: 旁通切换失败
   C: 腔
-  CALIBRATION: 校准
-  CAMERA: "摄像头"
   CANCELED: 已取消
   CAPABILITIES: 功能
-  CARTOGRAPHER: CARTOGRAPHER
   CFS is busy: CFS 正忙
   CFS motor overloaded: CFS 电机过载
   CFS system error: CFS 系统错误
   CHAMBER AIR: '腔体空气'
-  CHAMBER LIGHT: '腔体灯'
   CHANGED FROM LAST SESSION: 与上次会话相比有更改
   CLOG: 堵料
   COLOR SENSORS: 颜色传感器
@@ -899,7 +899,6 @@ translations:
   Clipboard: "剪贴板"
   'Completed: {}': '已完成：{}'
   CONFIGURATION: 配置
-  CONNECTION TYPE: 连接类型
   CONTROLLABLE FANS: 可控风扇
   Calibrate with this tool?: '用这个工具校准？'
   Could not switch timelapse to Hyperlapse: '无法将延时摄影切换为超延时'
@@ -907,7 +906,6 @@ translations:
   CPU: CPU
   'CPU: ': 'CPU: '
   CRITICAL: 严重
-  CURRENT SELECTION: 当前选择
   CUSTOM IMAGES: 自定义图片
   Cache Dir: 缓存目录
   Calculator: 计算器
@@ -1390,7 +1388,6 @@ translations:
   Configure G10/G11 firmware retraction: 配置 G10/G11 固件回抽
   Configure Graph: 配置图表
   Configure Moonraker: 配置 Moonraker
-  Configure Spoolman integration and weight sync settings.: 配置 Spoolman 集成和重量同步设置。
   Configure WiFi for this device, or skip if you're using Ethernet: 为此设备配置 WiFi，如使用以太网可跳过
   Configure devices in Moonraker: 在 Moonraker 中配置设备
   Configure label printer and auto-discovery: 配置标签打印机及自动发现
@@ -1703,11 +1700,9 @@ translations:
   Cutting filament...: 正在切断耗材...
   Cycle every tool: 依次更换所有工具
   Cycling tools...: 正在依次更换工具...
-  DETECTED USB PRINTERS: 已检测到的 USB 打印机
   DEVICES: 设备
   DHCP: 'DHCP'
   DISABLED: 已禁用
-  DISCOVERED PRINTERS: 已发现的打印机
   DISPLAY: 显示
   DNS server: 'DNS 服务器'
   DONE: 完成
@@ -1899,8 +1894,6 @@ translations:
   E-Stop: 急停
   E-Stop (M112): 急停 (M112)
   E-Stop Confirmation: 急停确认
-  EDDY CURRENT: EDDY CURRENT
-  EDDY NG: EDDY NG
   EEPROM error on CFS unit: CFS 单元 EEPROM 错误
   ELECTRICITY: "电费"
   ELECTRONICS & ACCESSORIES: '电子设备与配件'
@@ -2145,7 +2138,6 @@ translations:
   FILAMENT & TOOLHEAD: '耗材与工具头'
   FILAMENT PRICE PER KG: "耗材每公斤价格"
   FILAMENTS: 耗材
-  FILTERS: 筛选
   Factory Reset: 恢复出厂设置
   Fahrenheit (°F): °F
   Failed: 失败
@@ -2502,7 +2494,6 @@ translations:
   Follow your manual to swap the nozzle or hotend.: "按手册更换喷嘴或热端。"
   'For a first Z home: claim the tool you put on the head': 首次Z轴归零时：登记您装在打印头上的工具
   For materials that need a warm enclosure, like ABS or ASA: '适用于需要温暖机箱的材料，如 ABS 或 ASA'
-  For prices that do not come from Spoolman: "用于不来自 Spoolman 的价格"
   'For: {}': '用于：{}'
   Force the MMU fans off or on, or follow Fan Control: "强制关闭或开启 MMU 风扇，或跟随风扇控制"
   Force/weight sensors: '力/重量传感器'
@@ -2620,7 +2611,6 @@ translations:
   HEPA filter interval: 'HEPA 过滤器间隔'
   HISTORY: 历史
   HOST: HOST
-  HOST ACCESS: '主机访问'
   HOT: '高温'
   HTTP Code: HTTP 代码
   'HTTP error: {} {}': 'HTTP 错误: {} {}'
@@ -3068,8 +3058,6 @@ translations:
   Just queued: '刚刚加入队列'
   Just right: 合适
   K so far: '当前 K 值'
-  KEYBOARD LAYOUT: 键盘布局
-  KLICKY CONTROLS: KLICKY 控制
   Kalico: 'Kalico'
   Keep: '保留'
   Keep %s?: '保留 %s？'
@@ -3176,7 +3164,6 @@ translations:
   LOAD CELLS: '称重传感器'
   LOADED: 已加载
   LOADING HEALTH: '加载质量'
-  "LOCAL SPOOLS": "本地料盘"
   LOCKED: 已锁定
   LOT-2024-001: LOT-2024-001
   LOUD: '噪音大'
@@ -3432,10 +3419,7 @@ translations:
   M to toggle: 按 M 切换
   'MAC:': MAC：
   MACHINE: 机器
-  MACRO DEVICES: 宏设备
-  MAIN POWER BUTTON: 主电源按钮
   MAINTENANCE: 维护
-  MANUAL: 手动
   MB RAM: MB 内存
   MCU: MCU
   MCU bridge daemon is shut down: MCU 桥接守护进程已关闭
@@ -3459,7 +3443,6 @@ translations:
   Macro Button: '宏按钮'
   Macro Buttons: 宏按钮
   'Macro failed: {}': '宏执行失败: {}'
-  Macro for bed mesh calibration: 热床网格校准宏
   Macro for chamber/bed heat soak: 腔体/热床预热浸泡宏
   Macro for physical bed leveling (QGL/Z-Tilt): 物理热床调平宏（QGL/Z-Tilt）
   Macro handles heating: 宏控制加热
@@ -3467,14 +3450,7 @@ translations:
   Macro skipped while a job holds the printer: 打印任务占用打印机，已跳过宏
   "Macro stopped: printer has no '{}' command": 宏已停止：打印机没有 '{}' 命令
   Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: “控制”面板中“喷嘴偏移”按钮运行的宏。选择宏之前该按钮保持隐藏
-  Macro to cancel an active print: 取消当前打印的宏
-  Macro to clean/wipe the nozzle: 清洁/擦拭喷嘴的宏
-  Macro to load filament into extruder: 将耗材加载到挤出机的宏
   Macro to park the toolhead at a safe position: '将工具头停靠到安全位置的宏'
-  Macro to pause an active print: 暂停当前打印的宏
-  Macro to purge/prime the nozzle: 排料/预挤喷嘴的宏
-  Macro to resume a paused print: 恢复暂停打印的宏
-  Macro to unload filament from extruder: 从挤出机卸载耗材的宏
   Macro {1} has a syntax error: 宏 {1} 有语法错误
   Macro {} is not on this printer, so the preset did not run: 此打印机上没有宏 {}，预设未运行
   Macros: 宏
@@ -3781,7 +3757,6 @@ translations:
   No Filament Detected: 未检测到耗材
   No Hardware Issues: '无硬件问题'
   No History: 无历史记录
-  No LED macros detected on your printer. Add Klipper macros for LED control first.: 未在打印机上检测到 LED 宏。请先添加用于 LED 控制的 Klipper 宏。
   No LED macros detected. Type a macro name below.: 未检测到 LED 宏。请在下方输入宏名称。
   No LED strips detected: '未检测到 LED 灯带'
   No LEDs found: 未找到 LED
@@ -3841,7 +3816,6 @@ translations:
   No lane holds filament: '没有耗材通道装有耗材'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: '没有耗材通道有耗材，所以无法回抽。清空会切断挤出机里的耗材并将其抽出。'
   No lane to save to: '没有可保存的耗材通道'
-  No macro devices configured: 未配置宏设备
   No macros available: 无可用宏
   No matches in SpoolmanDB: 'SpoolmanDB 中无匹配项'
   No matching prints: 没有匹配的打印
@@ -4221,7 +4195,6 @@ translations:
   PRINTER FIRMWARE: '打印机固件'
   PRINTER SOFTWARE: '打印机软件'
   PRINTER VISUALS: 打印机外观
-  PRINTERS: 打印机
   PRINTING: '打印'
   PROBE SENSORS: 探针传感器
   PTFE tube connection loose: PTFE 管接头松动
@@ -5119,14 +5092,11 @@ translations:
   : 'SAVE_CONFIG 失败：{}。Z 偏移已应用但未保存。请手动执行 SAVE_CONFIG，否则重启后偏移将丢失。'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG 要在段 [{1}] 中保存 '{2}'，但某个被包含的配置文件已经设置了它。
   SCREEN: 屏幕
-  'SENSORS': '传感器'
   SERVICE COUNTERS: '维护计数器'
-  SETTINGS: 设置
   SHIPPED IMAGES: 内置图片
   SOFTWARE: 软件
   SSH did not start although Root access is on: 'Root 访问已开启，但 SSH 未能启动'
   STANDARD MACROS: 标准宏
-  STARTUP: 启动
   STEP: "步进"
   STOP: 停止
   STYLE PROPERTIES: 样式属性
@@ -5250,7 +5220,6 @@ translations:
   Scan Spool QR Code: 扫描料盘 QR 码
   Scan Spool Tag: '扫描料盘标签'
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
-  Scan for Printers: 扫描打印机
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : '用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。'
   Scan the spool label with your barcode scanner: '请用条码扫描器扫描料盘标签'
@@ -5276,7 +5245,6 @@ translations:
   Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.: 屏幕没有关机或重启的权限。重启 HelixScreen 即可修复。
   Screen reboot failed: 屏幕重启失败
   Screen shutdown failed: 屏幕关机失败
-  Screen sleeps after the selected period of inactivity: 在选定的不活动时间后屏幕将变暗
   ScreenPower: ScreenPower
   Screensaver: 屏保
   Screensaver after: 屏保启动时间
@@ -5327,10 +5295,6 @@ translations:
   Select a {}: '请选择 {}'
   Select fan: 选择风扇
   Select gate: '选择通道'
-  Select macro for first button: 为第一个按钮选择宏
-  Select macro for fourth button: 为第四个按钮选择宏
-  Select macro for second button: 为第二个按钮选择宏
-  Select macro for third button: 为第三个按钮选择宏
   Select material to begin: 选择材料以开始
   Select sensor: 选择传感器
   Select Slot: 选择槽位
@@ -5340,7 +5304,6 @@ translations:
   Select which devices the home screen power button controls: 选择主页电源按钮控制的设备
   Select which sensor triggers pause on filament runout: 选择耗材用尽时触发暂停的传感器
   Select your preferred language: 选择您的首选语言
-  Selected: 已选择
   Selecting: 选择中
   Selecting slot...: 正在选择槽位...
   SELECTOR: 选择器
@@ -5411,7 +5374,6 @@ translations:
   Set the filament type for this head in the filament panel, then resume.: '请在耗材面板中为此工具头设置耗材类型，然后恢复。'
   Set the screen brightness and when it rests. You can change these later in Settings.: '设置屏幕亮度以及何时休眠。以后可在“设置”中更改。'
   Set the slot's filament information, or load the slot by hand.: 请设置该槽位的耗材信息，或手动加载该槽位。
-  Set this to Spoolman's currency if you use both.: "如果两者都使用，请在此设置为 Spoolman 的货币。"
   Set to {} in the config, outside this control's range: '配置中设为 {}，超出此控件的范围'
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
@@ -5451,7 +5413,6 @@ translations:
   Show Sections: 显示区段
   Show Touch Points: 显示触摸点
   Show a confirmation dialog when tapping a macro: 点击宏时显示确认对话框
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: '在“控制台”中显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
   Show and enter temperatures in Celsius or Fahrenheit: 以 °C 或 °F 显示和输入温度
   Show instead of dimming: 显示而非变暗
   Show light controls for a light connected to this printer: '显示连接到此打印机的灯的控制'
@@ -5581,8 +5542,6 @@ translations:
   Speed and flow overrides, with a tap to tune: '速度与流量,点按即可调整'
   Speed multiplier for forward moves: '正向移动速度倍率'
   Speed multiplier for reverse moves: '反向移动速度倍率'
-  Speed of prime movement: 预挤移动速度
-  Speed of retraction movement: 回抽移动速度
   Speed used to push filament out of the box (mm/s): 将耗材推出料盒的速度 (mm/s)
   Speeds to avoid: '应避开的速度'
   Spool: 料盘
@@ -5857,7 +5816,6 @@ translations:
   Tangle prevention boosted: 防打结已增强
   'Tangle sensitivity': '打结灵敏度'
   Tap: '点按'
-  Tap + to add: 点击 + 添加
   Tap - or + to hold your own value; the ramp stops.: "点按 - 或 + 以保持你自己的值；渐变将停止。"
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "点击“继续挤出”直到喷嘴流出干净的耗材，然后点击“完成”。"
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: 点按“重启固件”以恢复。在 K2 上这也会重启 rpi MCU 桥接
@@ -6902,7 +6860,6 @@ translations:
   Touch anywhere to test calibration: 触摸任意位置测试校准
   Touch anywhere to verify accuracy: 触摸任意位置验证精度
   Touch input did not track the new calibration. Your previous settings were kept.: 触摸输入未能跟随新的校准，已保留您之前的设置。
-  Touch screen to wake from sleep: 触摸屏幕唤醒
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: 触摸目标（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d
   TouchCalibration: 触摸校准
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: 测试塔以 max_accel 打印，{:.0f} mm/s²。请设为你打印时用的最高值。
@@ -7191,7 +7148,6 @@ translations:
   Volume {}%: 音量 {}%
   Voron Black and Red: 'Voron 黑红'
   WAITING: "等待中"
-  WEIGHT SYNC: 重量同步
   WIDTH SENSORS: 宽度传感器
   WLED Preset: WLED 预设
   WPA/WPA2: 'WPA/WPA2'
@@ -7336,7 +7292,6 @@ translations:
   X: X
   X Axis: X 轴
   X Offset: X 偏移
-  X and Y jog feedrate: X/Y 轴移动速度
   X and Y must be homed before precise homing.: '精确归位前必须先将 X 和 Y 归位。'
   X axis: X 轴
   X axis applied, but Y axis failed: X 轴已应用，但 Y 轴失败
@@ -7419,7 +7374,6 @@ translations:
   Z is at its limit ({}mm): Z 轴已到达限位 ({}mm)
   Z is at the end of its travel: 'Z 轴已到行程尽头'
   Z is not measured.: '不测量 Z。'
-  Z jog feedrate: Z 轴移动速度
   Z motor: "Z电机"
   Z motor calibration failed: Z 电机校准失败
   Z offset: 'Z 偏移'
