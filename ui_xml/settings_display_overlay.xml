@@ -101,9 +101,6 @@
                               callback="on_chamber_light_sleep_delay_changed">
           <bind_flag_if cond="settings_chamber_light_sleep eq 0 or led_controllable eq 0" flag="hidden"/>
         </setting_dropdown_row>
-        <!-- Info Note -->
-        <info_note icon="info"
-                   text="Touch screen to wake from sleep" style_pad_left="#space_lg" style_pad_right="#space_lg"/>
       </setting_group>
       <!-- Bottom padding for scroll -->
       <lv_obj width="100%" scrollable="false">

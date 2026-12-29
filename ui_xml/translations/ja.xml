@@ -343,7 +343,6 @@
   <translation tag="APPEARANCE" ja="外観"/>
   <translation tag="ASA" ja="ASA"/>
   <translation tag="AUTO FANS" ja="自動ファン"/>
-  <translation tag="AUTO STATE" ja="自動ステータス"/>
   <translation tag="AVERAGE SWAP TIME" ja="平均交換時間"/>
   <translation tag="Abort" ja="中止"/>
   <translation tag="Abort already in progress" ja="中止がすでに進行中です"/>
@@ -557,7 +556,6 @@
   <translation tag="Ask if it&apos;s the same spool" ja="同じスプールかを確認"/>
   <translation tag="Asked for" ja="指定量"/>
   <translation tag="Assign" ja="割り当て"/>
-  <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" ja="Klipper マクロを割り当ててオン/オフ、トグル、プリセットで LED を制御"/>
   <translation tag="Assign Spool" ja="スプールを割り当て"/>
   <translation tag="Assign a role to enable sensor monitoring" ja="センサー監視を有効にするには役割を割り当ててください"/>
   <translation tag="Assign a slot first" ja="先にスロットを割り当ててください"/>
@@ -596,7 +594,6 @@
   <translation tag="Auto-detect" ja="自動検出"/>
   <translation tag="Auto-install only works on local Moonraker" ja="自動インストールはローカルの Moonraker でのみ動作します"/>
   <translation tag="Auto-lock" ja="自動ロック"/>
-  <translation tag="Auto-poll for weight updates" ja="重量更新の自動ポーリング"/>
   <translation tag="Auto-probe or manually check screw heights" ja="自動プローブまたは手動でネジの高さを確認"/>
   <translation tag="Auto-render video" ja="動画を自動レンダリング"/>
   <translation tag="Auto-tuning Shapers..." ja="シェーパーを自動調整中..."/>
@@ -619,7 +616,6 @@
   <translation tag="Axis Rows" ja="軸ごとの列"/>
   <translation tag="Axis limits unknown" ja="軸の限界は不明です"/>
   <translation tag="BACK" ja="背面"/>
-  <translation tag="BEACON" ja="BEACON"/>
   <translation tag="BELT A" ja="ベルト A"/>
   <translation tag="BELT A · {}" ja="ベルトA · {}"/>
   <translation tag="BELT B" ja="ベルト B"/>
@@ -630,7 +626,6 @@
   <translation tag="BLE write failed: {}" ja="BLE 書き込みに失敗しました: {}"/>
   <translation tag="BLTouch Controls" ja="BLTouchコントロール"/>
   <translation tag="BLTouch did not respond" ja="BLTouch が応答しませんでした"/>
-  <translation tag="BLUETOOTH PRINTERS" ja="Bluetooth プリンター"/>
   <translation tag="BLUETOOTH SCANNERS" ja="Bluetooth スキャナー"/>
   <translation tag="Back" ja="戻る"/>
   <translation tag="Back to start height" ja="開始の高さに戻す"/>
@@ -824,26 +819,21 @@
   <translation tag="Bypass toggle failed" ja="バイパス切替に失敗しました"/>
   <translation tag="C" ja="C"/>
   <translation tag="CALIBRATION" ja="キャリブレーション"/>
-  <translation tag="CAMERA" ja="カメラ"/>
   <translation tag="CANCELED" ja="キャンセル済み"/>
   <translation tag="CAPABILITIES" ja="機能"/>
-  <translation tag="CARTOGRAPHER" ja="CARTOGRAPHER"/>
   <translation tag="CFS is busy" ja="CFS がビジー状態です"/>
   <translation tag="CFS motor overloaded" ja="CFS モーターが過負荷です"/>
   <translation tag="CFS system error" ja="CFS システムエラー"/>
   <translation tag="CHAMBER AIR" ja="チャンバー空気"/>
-  <translation tag="CHAMBER LIGHT" ja="チャンバーライト"/>
   <translation tag="CHANGED FROM LAST SESSION" ja="前回のセッションから変更"/>
   <translation tag="CLOG" ja="詰まり"/>
   <translation tag="COLOR SENSORS" ja="カラーセンサー"/>
   <translation tag="CONFIGURATION" ja="設定"/>
-  <translation tag="CONNECTION TYPE" ja="接続タイプ"/>
   <translation tag="CONSOLE" ja="コンソール"/>
   <translation tag="CONTROLLABLE FANS" ja="制御可能なファン"/>
   <translation tag="CPU" ja="CPU"/>
   <translation tag="CPU: " ja="CPU: "/>
   <translation tag="CRITICAL" ja="重大"/>
-  <translation tag="CURRENT SELECTION" ja="現在の選択"/>
   <translation tag="CUSTOM IMAGES" ja="カスタム画像"/>
   <translation tag="Cache Dir" ja="キャッシュディレクトリ"/>
   <translation tag="Calculator" ja="計算機"/>
@@ -1317,7 +1307,6 @@
   <translation tag="Configure G10/G11 firmware retraction" ja="G10/G11 ファームウェアリトラクションを設定"/>
   <translation tag="Configure Graph" ja="グラフを設定"/>
   <translation tag="Configure Moonraker" ja="Moonraker を設定"/>
-  <translation tag="Configure Spoolman integration and weight sync settings." ja="Spoolman 連携と重量同期設定を行います。"/>
   <translation tag="Configure WiFi for this device, or skip if you&apos;re using Ethernet" ja="WiFi を設定するか、イーサネットを使用する場合はスキップしてください"/>
   <translation tag="Configure devices in Moonraker" ja="Moonraker でデバイスを設定"/>
   <translation tag="Configure label printer and auto-discovery" ja="ラベルプリンターの設定と自動検出"/>
@@ -1577,11 +1566,9 @@
   <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." ja="このプリンターは電源が切れるとベッドまたはガントリーが傾くことがあるため、印刷を再開できません。"/>
   <translation tag="Cycle every tool" ja="全ツールを順に交換"/>
   <translation tag="Cycling tools..." ja="ツールを順に交換中..."/>
-  <translation tag="DETECTED USB PRINTERS" ja="検出されたUSBプリンター"/>
   <translation tag="DEVICES" ja="デバイス"/>
   <translation tag="DHCP" ja="DHCP"/>
   <translation tag="DISABLED" ja="無効"/>
-  <translation tag="DISCOVERED PRINTERS" ja="検出されたプリンター"/>
   <translation tag="DISPLAY" ja="ディスプレイ"/>
   <translation tag="DNS server" ja="DNSサーバー"/>
   <translation tag="DONE" ja="完了"/>
@@ -1769,8 +1756,6 @@
   <translation tag="E-Stop" ja="緊急停止"/>
   <translation tag="E-Stop (M112)" ja="緊急停止 (M112)"/>
   <translation tag="E-Stop Confirmation" ja="緊急停止の確認"/>
-  <translation tag="EDDY CURRENT" ja="EDDY CURRENT"/>
-  <translation tag="EDDY NG" ja="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" ja="CFS ユニットの EEPROM エラー"/>
   <translation tag="ELECTRICITY" ja="電気代"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" ja="電子機器とアクセサリー"/>
@@ -2014,7 +1999,6 @@
   <translation tag="FILAMENT &amp; TOOLHEAD" ja="フィラメントとツールヘッド"/>
   <translation tag="FILAMENT PRICE PER KG" ja="フィラメントのkg単価"/>
   <translation tag="FILAMENTS" ja="フィラメント"/>
-  <translation tag="FILTERS" ja="フィルター"/>
   <translation tag="Factory Reset" ja="工場出荷時リセット"/>
   <translation tag="Fahrenheit (°F)" ja="°F"/>
   <translation tag="Failed" ja="失敗"/>
@@ -2365,7 +2349,7 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." ja="マニュアルに従ってノズルまたはホットエンドを交換します。"/>
   <translation tag="For a first Z home: claim the tool you put on the head" ja="初回のZホーミング用：ヘッドに取り付けたツールを登録"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ja="ABSやASAなど、暖かいエンクロージャーが必要な材料向け"/>
-  <translation tag="For prices that do not come from Spoolman" ja="Spoolman 以外から来る価格に使います"/>
+  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." ja="ここに入力した価格に使います。両方を使う場合は Spoolman の通貨に合わせてください。"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ja="{0}では最初の層が{1}、その後{2}です。"/>
   <translation tag="For {0}, it is {1}." ja="{0}では{1}です。"/>
   <translation tag="For: {}" ja="対象: {}"/>
@@ -2926,7 +2910,6 @@
   <translation tag="Just right" ja="適正"/>
   <translation tag="K so far" ja="現在の K"/>
   <translation tag="KEYBOARD LAYOUT" ja="キーボードレイアウト"/>
-  <translation tag="KLICKY CONTROLS" ja="Klickyコントロール"/>
   <translation tag="Kalico" ja="Kalico"/>
   <translation tag="Keep" ja="保持"/>
   <translation tag="Keep %s?" ja="%s を保持しますか?"/>
@@ -3029,7 +3012,6 @@
   <translation tag="LOAD CELLS" ja="ロードセル"/>
   <translation tag="LOADED" ja="装填済み"/>
   <translation tag="LOADING HEALTH" ja="装填の状態"/>
-  <translation tag="LOCAL SPOOLS" ja="ローカルスプール"/>
   <translation tag="LOCKED" ja="ロック中"/>
   <translation tag="LOT-2024-001" ja="LOT-2024-001"/>
   <translation tag="LOUD" ja="大きな音"/>
@@ -3138,6 +3120,7 @@
   <translation tag="Light Off Delay" ja="ライト消灯までの時間"/>
   <translation tag="Light Off With Screen" ja="画面と連動してライトを消す"/>
   <translation tag="Light will switch when the current operation finishes" ja="現在の操作が完了したらライトを切り替えます"/>
+  <translation tag="Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first." ja="Klipper マクロで切り替えるライト：オン/オフ、トグル、プリセット。先に Klipper にマクロを追加してください。"/>
   <translation tag="Lights that follow the printer&apos;s state" ja="プリンターの状態に応じて変わるライト"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." ja="プリンターが制御できるライト。HelixScreenが使うものはLED設定で選べます。"/>
   <translation tag="Lin. adv." ja="Lin. Adv."/>
@@ -3289,10 +3272,7 @@
   <translation tag="M to toggle" ja="M で切り替え"/>
   <translation tag="MAC:" ja="MAC:"/>
   <translation tag="MACHINE" ja="マシン"/>
-  <translation tag="MACRO DEVICES" ja="マクロデバイス"/>
-  <translation tag="MAIN POWER BUTTON" ja="メイン電源ボタン"/>
   <translation tag="MAINTENANCE" ja="メンテナンス"/>
-  <translation tag="MANUAL" ja="手動"/>
   <translation tag="MB RAM" ja="MB RAM"/>
   <translation tag="MCU" ja="MCU"/>
   <translation tag="MCU bridge daemon is shut down" ja="MCU ブリッジのデーモンが停止しています"/>
@@ -3315,8 +3295,8 @@
   <translation tag="Macro Browser" ja="マクロブラウザ"/>
   <translation tag="Macro Button" ja="マクロボタン"/>
   <translation tag="Macro Buttons" ja="マクロボタン"/>
+  <translation tag="Macro Devices" ja="マクロデバイス"/>
   <translation tag="Macro failed: {}" ja="マクロの実行に失敗しました: {}"/>
-  <translation tag="Macro for bed mesh calibration" ja="ベッドメッシュキャリブレーション用マクロ"/>
   <translation tag="Macro for chamber/bed heat soak" ja="チャンバー/ベッドヒートソーク用マクロ"/>
   <translation tag="Macro for physical bed leveling (QGL/Z-Tilt)" ja="物理的ベッドレベリング用マクロ (QGL/Z-Tilt)"/>
   <translation tag="Macro handles heating" ja="マクロが加熱を制御"/>
@@ -3324,14 +3304,7 @@
   <translation tag="Macro skipped while a job holds the printer" ja="印刷ジョブがプリンターを使用中のため、マクロをスキップしました"/>
   <translation tag="Macro stopped: printer has no &apos;{}&apos; command" ja="マクロを停止しました: プリンターに &apos;{}&apos; コマンドがありません"/>
   <translation tag="Macro the Controls panel&apos;s Nozzle Offset button runs. The button stays hidden until one is set" ja="コントロール画面の「ノズルオフセット」ボタンが実行するマクロです。設定するまでボタンは非表示です"/>
-  <translation tag="Macro to cancel an active print" ja="アクティブな印刷をキャンセルするマクロ"/>
-  <translation tag="Macro to clean/wipe the nozzle" ja="ノズルを清掃/ワイプするマクロ"/>
-  <translation tag="Macro to load filament into extruder" ja="フィラメントをエクストルーダーに装填するマクロ"/>
   <translation tag="Macro to park the toolhead at a safe position" ja="ヘッドを安全な位置へ移動するマクロ"/>
-  <translation tag="Macro to pause an active print" ja="アクティブな印刷を一時停止するマクロ"/>
-  <translation tag="Macro to purge/prime the nozzle" ja="ノズルをパージ/プライムするマクロ"/>
-  <translation tag="Macro to resume a paused print" ja="一時停止した印刷を再開するマクロ"/>
-  <translation tag="Macro to unload filament from extruder" ja="エクストルーダーからフィラメントを排出するマクロ"/>
   <translation tag="Macro {1} has a syntax error" ja="マクロ {1} に構文エラーがあります"/>
   <translation tag="Macro {} is not on this printer, so the preset did not run" ja="マクロ {} はこのプリンターにないため、プリセットは実行されませんでした"/>
   <translation tag="Macros" ja="マクロ"/>
@@ -3340,6 +3313,7 @@
   <translation tag="Macros updated. Restart Klipper after the print to activate them." ja="マクロを更新しました。印刷後に Klipper を再起動すると有効になります。"/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." ja="マクロ、G-code コンソール、キャリブレーションツール（PID、入力シェイパー、Z オフセット）、ファームウェア更新、開発者向けユーティリティ。"/>
   <translation tag="Main LED Strip" ja="メインLEDストリップ"/>
+  <translation tag="Main Power Button" ja="メイン電源ボタン"/>
   <translation tag="Maintaining" ja="維持中"/>
   <translation tag="Maintenance" ja="メンテナンス"/>
   <translation tag="Maintenance Task" ja="メンテナンス項目"/>
@@ -3637,7 +3611,6 @@
   <translation tag="No Filament Detected" ja="フィラメント未検出"/>
   <translation tag="No Hardware Issues" ja="ハードウェアの問題なし"/>
   <translation tag="No History" ja="履歴なし"/>
-  <translation tag="No LED macros detected on your printer. Add Klipper macros for LED control first." ja="プリンターで LED マクロが検出されませんでした。先に LED 制御用の Klipper マクロを追加してください。"/>
   <translation tag="No LED macros detected. Type a macro name below." ja="LED マクロが検出されませんでした。下にマクロ名を入力してください。"/>
   <translation tag="No LED strips detected" ja="LEDストリップが検出されません"/>
   <translation tag="No LEDs found" ja="LEDが見つかりません"/>
@@ -3701,7 +3674,6 @@
   <translation tag="No lane holds filament" ja="フィラメントのあるレーンがありません"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." ja="フィラメントが入っているレーンがないため、引き戻せるレーンはありません。空にすると、エクストルーダー内のフィラメントを切断して引き抜きます。"/>
   <translation tag="No lane to save to" ja="保存できるレーンがありません"/>
-  <translation tag="No macro devices configured" ja="マクロデバイスが設定されていません"/>
   <translation tag="No macros available" ja="利用可能なマクロがありません"/>
   <translation tag="No matches in SpoolmanDB" ja="SpoolmanDB に一致なし"/>
   <translation tag="No matching prints" ja="一致する印刷なし"/>
@@ -4060,7 +4032,6 @@
   <translation tag="PRINTER FIRMWARE" ja="プリンターのファームウェア"/>
   <translation tag="PRINTER SOFTWARE" ja="プリンターのソフトウェア"/>
   <translation tag="PRINTER VISUALS" ja="プリンター表示"/>
-  <translation tag="PRINTERS" ja="プリンター"/>
   <translation tag="PRINTING" ja="印刷"/>
   <translation tag="PROBE SENSORS" ja="プローブセンサー"/>
   <translation tag="PTFE tube connection loose" ja="PTFE チューブの接続が緩んでいます"/>
@@ -4955,14 +4926,12 @@
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ja="SAVE_CONFIG がセクション [{1}] に &apos;{2}&apos; を保存しようとしましたが、インクルードされた設定ファイルですでに設定されています。"/>
   <translation tag="SCREEN" ja="画面"/>
   <translation tag="SELECTOR" ja="セレクター"/>
-  <translation tag="SENSORS" ja="センサー"/>
   <translation tag="SERVICE COUNTERS" ja="メンテナンスカウンター"/>
   <translation tag="SETTINGS" ja="設定"/>
   <translation tag="SHIPPED IMAGES" ja="付属画像"/>
   <translation tag="SOFTWARE" ja="ソフトウェア"/>
   <translation tag="SSH did not start although Root access is on" ja="ルートアクセスがオンですが、SSHが起動しませんでした"/>
   <translation tag="STANDARD MACROS" ja="標準マクロ"/>
-  <translation tag="STARTUP" ja="起動"/>
   <translation tag="STEP" ja="ステップ"/>
   <translation tag="STOP" ja="停止"/>
   <translation tag="STYLE PROPERTIES" ja="スタイルプロパティ"/>
@@ -5115,7 +5084,6 @@
   <translation tag="Screen lock and PIN settings" ja="画面ロックと PIN の設定"/>
   <translation tag="Screen reboot failed" ja="画面の再起動に失敗しました"/>
   <translation tag="Screen shutdown failed" ja="画面のシャットダウンに失敗しました"/>
-  <translation tag="Screen sleeps after the selected period of inactivity" ja="選択した時間操作がないと画面が減光します"/>
   <translation tag="ScreenPower" ja="ScreenPower"/>
   <translation tag="Screensaver" ja="スクリーンセーバー"/>
   <translation tag="Screensaver after" ja="スクリーンセーバー開始"/>
@@ -5166,10 +5134,6 @@
   <translation tag="Select a {}" ja="{}を選択してください"/>
   <translation tag="Select fan" ja="ファンを選択"/>
   <translation tag="Select gate" ja="ゲートを選択"/>
-  <translation tag="Select macro for first button" ja="最初のボタンのマクロを選択"/>
-  <translation tag="Select macro for fourth button" ja="4番目のボタンのマクロを選択"/>
-  <translation tag="Select macro for second button" ja="2番目のボタンのマクロを選択"/>
-  <translation tag="Select macro for third button" ja="3番目のボタンのマクロを選択"/>
   <translation tag="Select material to begin" ja="素材を選択して開始してください"/>
   <translation tag="Select sensor" ja="センサーを選択"/>
   <translation tag="Select slot failed" ja="スロットの選択に失敗しました"/>
@@ -5178,7 +5142,7 @@
   <translation tag="Select which devices the home screen power button controls" ja="ホーム画面の電源ボタンで制御するデバイスを選択"/>
   <translation tag="Select which sensor triggers pause on filament runout" ja="フィラメント切れ時に一時停止するセンサーを選択してください"/>
   <translation tag="Select your preferred language" ja="ご希望の言語を選択してください"/>
-  <translation tag="Selected" ja="選択済み"/>
+  <translation tag="Selected scanner" ja="選択中のスキャナー"/>
   <translation tag="Selecting" ja="選択中"/>
   <translation tag="Selecting slot..." ja="スロットを選択中..."/>
   <translation tag="Selector" ja="セレクター"/>
@@ -5248,7 +5212,6 @@
   <translation tag="Set the filament type for this head in the filament panel, then resume." ja="フィラメント画面でこのヘッドのフィラメントの種類を設定してから、再開してください。"/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." ja="画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。"/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." ja="スロットのフィラメント情報を設定するか、スロットに手動で装填してください。"/>
-  <translation tag="Set this to Spoolman&apos;s currency if you use both." ja="両方を使う場合は、ここを Spoolman の通貨に合わせてください。"/>
   <translation tag="Set to {} in the config, outside this control&apos;s range" ja="設定で{}に設定されています。この操作の範囲外です"/>
   <translation tag="Set up" ja="セットアップ"/>
   <translation tag="Set up your label printer in Settings" ja="設定でラベルプリンターをセットアップしてください"/>
@@ -5344,6 +5307,7 @@
   <translation tag="Sleep While Printing" ja="印刷中のスリープ"/>
   <translation tag="Sleep adjusted to match dim timeout" ja="スリープタイムアウトを調整しました"/>
   <translation tag="Sleep {} min" ja="{}分でスリープ"/>
+  <translation tag="Sleeps after this much idle time. A touch wakes it." ja="この時間操作がないとスリープします。タッチで解除します。"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." ja="取り付けたノズル径で再スライスするか、合うノズルを取り付けてください。"/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." ja="取り付けたノズルの種類で再スライスするか、画面でヘッドのノズルの種類を設定してください。"/>
   <translation tag="Slice it yourself" ja="自分でスライス"/>
@@ -5424,8 +5388,6 @@
   <translation tag="Speed and flow overrides, with a tap to tune" ja="速度とフロー。タップして調整"/>
   <translation tag="Speed multiplier for forward moves" ja="順方向移動の速度倍率"/>
   <translation tag="Speed multiplier for reverse moves" ja="逆方向移動の速度倍率"/>
-  <translation tag="Speed of prime movement" ja="プライム動作の速度"/>
-  <translation tag="Speed of retraction movement" ja="リトラクション動作の速度"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" ja="フィラメントをボックスから押し出す速度 (mm/s)"/>
   <translation tag="Speeds to avoid" ja="避けるべき速度"/>
   <translation tag="Spool" ja="スプール"/>
@@ -5692,7 +5654,6 @@
   <translation tag="Tangle prevention boosted" ja="絡み防止 強化中"/>
   <translation tag="Tangle sensitivity" ja="絡み検出の感度"/>
   <translation tag="Tap" ja="タップ"/>
-  <translation tag="Tap + to add" ja="+ をタップして追加"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." ja="- または + をタップして自分の値を保持します。ランプは停止します。"/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." ja="ノズルからきれいなフィラメントが出るまで「さらに押し出し」をタップし、「完了」をタップしてください。"/>
   <translation tag="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge" ja="「ファームウェア再起動」をタップして復旧してください。K2 では rpi MCU ブリッジも再起動されます"/>
@@ -6667,7 +6628,6 @@
   <translation tag="Touch anywhere to test calibration" ja="どこでもタッチしてキャリブレーションをテスト"/>
   <translation tag="Touch anywhere to verify accuracy" ja="どこかをタッチして精度を確認"/>
   <translation tag="Touch input did not track the new calibration. Your previous settings were kept." ja="タッチ入力が新しいキャリブレーションに追従しませんでした。以前の設定を維持しました。"/>
-  <translation tag="Touch screen to wake from sleep" ja="画面をタッチしてスリープ解除"/>
   <translation tag="Touch the target (point %1$d of 3) — touch %2$d of %3$d" ja="ターゲットをタッチ（ポイント %1$d / 3）— タッチ %2$d / %3$d"/>
   <translation tag="TouchCalibration" ja="タッチ調整"/>
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." ja="タワーは max_accel、{:.0f} mm/s² で印刷されます。実際に使う最も高い値に設定してください。"/>
@@ -6967,7 +6927,6 @@
   <translation tag="Volume {}%" ja="音量 {}%"/>
   <translation tag="Voron Black and Red" ja="Voron ブラック&amp;レッド"/>
   <translation tag="WAITING" ja="待機中"/>
-  <translation tag="WEIGHT SYNC" ja="重量同期"/>
   <translation tag="WIDTH SENSORS" ja="幅センサー"/>
   <translation tag="WLED Preset" ja="WLED プリセット"/>
   <translation tag="WPA/WPA2" ja="WPA/WPA2"/>
@@ -7120,7 +7079,6 @@
   <translation tag="X" ja="X"/>
   <translation tag="X Axis" ja="X軸"/>
   <translation tag="X Offset" ja="Xオフセット"/>
-  <translation tag="X and Y jog feedrate" ja="X/Y軸のジョグ移動速度"/>
   <translation tag="X and Y must be homed before precise homing." ja="精密ホーミングの前にXとYのホーミングが必要です。"/>
   <translation tag="X axis" ja="X軸"/>
   <translation tag="X axis applied, but Y axis failed" ja="X軸は適用されましたが、Y軸は失敗しました"/>
@@ -7208,7 +7166,6 @@
   <translation tag="Z is at its limit ({}mm)" ja="Z軸は限界に達しています ({}mm)"/>
   <translation tag="Z is at the end of its travel" ja="Zは可動範囲の端です"/>
   <translation tag="Z is not measured." ja="Z は測定されません。"/>
-  <translation tag="Z jog feedrate" ja="Z軸のジョグ移動速度"/>
   <translation tag="Z motor" ja="Zモーター"/>
   <translation tag="Z motor calibration failed" ja="Z モーターの校正に失敗しました"/>
   <translation tag="Z offset" ja="Zオフセット"/>

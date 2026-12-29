@@ -38,7 +38,7 @@ Go to **Settings > Printing > Spoolman > Label Printer**.
 
 ### Step 2: Choose the connection type
 
-Under **Connection Type**, set **Type**:
+Set **Type**, the first row on the page:
 
 | Type | Use it for |
 |------|------------|
@@ -48,9 +48,9 @@ Under **Connection Type**, set **Type**:
 
 ### Step 3: Select your printer
 
-**Network.** HelixScreen searches your network and lists what it finds under **Discovered Printers**. Pick yours and the address and port are filled in. You can also type the address and port by hand under **Manual** (the standard port for a Brother QL is 9100).
+**Network.** HelixScreen searches your network and lists what it finds in the **Printer** dropdown. Pick yours and the address and port are filled in. You can also type the address and port by hand (the standard port for a Brother QL is 9100).
 
-**USB.** Plug the printer in and pick it from **Detected USB Printers**.
+**USB.** Plug the printer in and pick it from the **Printer** dropdown.
 
 **Bluetooth.**
 
@@ -118,7 +118,7 @@ If you have no thermal label printer, HelixScreen can print spool labels onto Av
 ### Set it up
 
 1. Go to **Settings > Printing > Spoolman > Label Printer** and set **Type** to **Network**.
-2. Open the **Printer** dropdown under **Discovered Printers**. Office printers that support driverless printing show **[IPP]** after their name, for example `Office HP LaserJet (192.168.1.40) [IPP]`. Pick one of those. The port is set to 631 for you.
+2. Open the **Printer** dropdown. Office printers that support driverless printing show **[IPP]** after their name, for example `Office HP LaserJet (192.168.1.40) [IPP]`. Pick one of those. The port is set to 631 for you.
 3. Set **Label Size** to the sheet you loaded:
 
 | Sheet | Layout |

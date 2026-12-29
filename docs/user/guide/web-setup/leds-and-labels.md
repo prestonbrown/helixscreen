@@ -6,7 +6,7 @@ Two cards on the [Settings tab](settings-tab.md) cover pages that have more than
 
 ## LED Settings
 
-The **LED Settings** card is **Settings > Devices > LED Settings** in a browser: the **STARTUP**, **AUTO STATE** and **MACRO DEVICES** sections, with the same rows. [LED Settings](../settings/led-settings.md) explains what each one does.
+The **LED Settings** card is **Settings > Devices > LED Settings** in a browser, with the same rows. [LED Settings](../settings/led-settings.md) explains what each one does.
 
 - **LED on at Start** and **Startup Brightness**.
 - **Automatic LED Control**, the devices it **Applies to**, and an action for each printer state (**Idle**, **Heating**, **Printing**, **Paused**, **Error**, **Complete**). The actions offered are the ones your lights can do.
@@ -16,10 +16,10 @@ The **LED Settings** card is **Settings > Devices > LED Settings** in a browser:
 
 ### New G-code waits for you at the printer
 
-A macro device's fields hold G-code that the printer runs when you switch that light, and an **AUTO STATE** action runs a macro device every time the printer reaches that state. So G-code typed in a browser doesn't take effect until someone at the printer agrees to it:
+A macro device's fields hold G-code that the printer runs when you switch that light, and an **Automatic LED Control** action runs a macro device every time the printer reaches that state. So G-code typed in a browser doesn't take effect until someone at the printer agrees to it:
 
 1. You type a macro the printer doesn't already have, for example a new **On:** command, and press **Apply**.
-2. The browser shows **Waiting for someone to tap Save on the printer's screen.** Nothing has changed yet, and nothing from that **Apply** runs: no light button, no **AUTO STATE** action, no startup setting.
+2. The browser shows **Waiting for someone to tap Save on the printer's screen.** Nothing has changed yet, and nothing from that **Apply** runs: no light button, no **Automatic LED Control** action, no startup setting.
 3. The printer's screen shows **Save LED macros from a browser?** with the exact G-code lines, one per line.
 4. Tap **Save** on the printer to store everything from that **Apply**, or **Cancel** to throw all of it away. Tapping outside the dialog counts as **Cancel**.
 5. The browser shows the result: **Saved: Save was tapped on the printer.** or **Not saved: the printer's screen declined it.** If the LED settings changed on the printer while the question was up, so that your change no longer fits them, it says **Not saved: the printer's settings changed before Save was tapped.**
@@ -28,7 +28,7 @@ A macro device's fields hold G-code that the printer runs when you switch that l
 
 Read the lines before you tap **Save**. A macro you give a printer state runs each time the printer enters that state, so a macro that heats something, given to **Idle**, moves the printer to **Heating** and runs that state's action too.
 
-Only new G-code asks. Renaming a device, reordering devices, changing an **AUTO STATE** action to a device you already have, or changing the startup rows goes through as soon as you press **Apply**.
+Only new G-code asks. Renaming a device, reordering devices, changing an **Automatic LED Control** action to a device you already have, or changing the startup rows goes through as soon as you press **Apply**.
 
 While the browser is waiting, another **Apply** or **Revert** on this card says **The printer's screen is still asking about earlier G-code lines. Answer it there first.**
 

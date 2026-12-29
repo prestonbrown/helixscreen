@@ -36,10 +36,7 @@
                   style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
                   style_pad_gap="#space_sm">
             <icon src="axis_arrow" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Jog Speed XY"/>
-              <text_small text="X and Y jog feedrate"/>
-            </lv_obj>
+            <text_body text="Jog Speed XY"/>
           </lv_obj>
           <!-- Current value: tap to type an exact number -->
           <setting_value_field name="jog_speed_xy_field"
@@ -74,10 +71,7 @@
                   style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
                   style_pad_gap="#space_sm">
             <icon src="axis_z_arrow" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Jog Speed Z"/>
-              <text_small text="Z jog feedrate"/>
-            </lv_obj>
+            <text_body text="Jog Speed Z"/>
           </lv_obj>
           <!-- Current value: tap to type an exact number -->
           <setting_value_field name="jog_speed_z_field"

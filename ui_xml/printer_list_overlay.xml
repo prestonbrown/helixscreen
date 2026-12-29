@@ -18,11 +18,10 @@
                             callback="on_start_on_dashboard_changed"/>
       </setting_group>
       <setting_group name="group_printers">
-        <setting_group_header title="PRINTERS"/>
         <!-- Dynamic printer rows populated by C++ -->
         <lv_obj name="printer_list_container"
                 width="100%" height="content" flex_flow="column" style_pad_left="#space_md" style_pad_right="#space_md"
-                style_pad_top="#space_sm" style_pad_bottom="0" style_pad_gap="#space_sm" scrollable="false"/>
+                style_pad_top="#space_md" style_pad_bottom="0" style_pad_gap="#space_sm" scrollable="false"/>
         <!-- Add Printer button -->
         <lv_obj width="100%"
                 height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="#space_md"

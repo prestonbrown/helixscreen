@@ -254,9 +254,9 @@ A **power-cycle button** appears on the home panel when power devices are config
 1. Navigate to **Settings > Devices > Power Devices** (hidden when no power devices are detected)
 2. Toggle individual devices on/off with switches
 
-**Main Power Button section:**
+**Main Power Button:**
 
-At the top of the power panel, a **"Main Power Button"** section lets you choose which devices the home panel quick-toggle controls:
+At the top of the power panel, **Main Power Button** lets you choose which devices the home panel quick-toggle controls:
 
 - Selection chips appear for each discovered power device
 - Tap chips to include or exclude devices from the home button

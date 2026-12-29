@@ -6,7 +6,7 @@
        select_sleep_row() selects the stored value. -->
   <view name="row_display_sleep"
         extends="setting_dropdown_row" label="Display Sleep" icon="clock"
-        description="Screen sleeps after the selected period of inactivity"
+        description="Sleeps after this much idle time. A touch wakes it."
         options="Never&#10;1 minute&#10;5 minutes&#10;10 minutes&#10;20 minutes&#10;30 minutes&#10;1 hour"
         options_tag="Never&#10;1 minute&#10;5 minutes&#10;10 minutes&#10;20 minutes&#10;30 minutes&#10;1 hour"
         callback="on_sleep_changed"/>

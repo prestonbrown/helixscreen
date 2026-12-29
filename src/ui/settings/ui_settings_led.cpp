@@ -272,7 +272,6 @@ void LedSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING_N(macro_field_options_, macro_field_options_buf_.initial(),
                                 helix::ui::SizedOptions::kInitialCapacity, "",
                                 "led_macro_field_options", subjects_);
-    UI_MANAGED_SUBJECT_INT(macro_count_, 0, "led_macro_count", subjects_);
     UI_MANAGED_SUBJECT_INT(macro_discovered_count_, 0, "led_macro_discovered_count", subjects_);
 
     UI_MANAGED_SUBJECT_STRING(auto_action_options_, auto_action_options_buf_, "",
@@ -606,7 +605,6 @@ void LedSettingsOverlay::populate_macro_devices_impl() {
         clamp(macro_draft_preset_sel_pool_.at(p));
     }
     lv_subject_set_int(&macro_discovered_count_, static_cast<int>(discovered.size()));
-    lv_subject_set_int(&macro_count_, static_cast<int>(macros.size()));
 
     for (int i = 0; i < static_cast<int>(macros.size()); i++) {
         const auto& macro = macros[i];

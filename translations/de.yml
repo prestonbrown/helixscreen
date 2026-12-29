@@ -1,5 +1,11 @@
 locale: de
 translations:
+  'Macro Devices': 'Makro-Geräte'
+  'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Lichter, die Klipper-Makros schalten: Ein/Aus, Umschalten oder Voreinstellungen. Füge die Makros zuerst in Klipper hinzu.'
+  'Main Power Button': 'Hauptschalter'
+  'Selected scanner': 'Gewählter Scanner'
+  'For the prices entered here. Use Spoolman''s currency if you use both.': 'Für die hier eingegebenen Preise. Nimm die Währung von Spoolman, wenn du beides verwendest.'
+  'Sleeps after this much idle time. A touch wakes it.': 'Schläft nach dieser Zeit ohne Nutzung. Berühren weckt ihn auf.'
   No nozzle is mounted. Pick up a tool, then try again.: 'Keine Düse montiert. Nimm ein Werkzeug auf und versuche es erneut.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Diese Düse teilt sich den Extrudermotor mit anderen Düsen. Pressure Advance kann nicht für eine einzelne davon eingestellt werden.'
   Ask if it's the same spool: 'Fragen, ob es dieselbe Spule ist'
@@ -404,7 +410,6 @@ translations:
   APPEARANCE: ERSCHEINUNGSBILD
   ASA: "ASA"
   AUTO FANS: AUTO-LÜFTER
-  AUTO STATE: AUTO-STATUS
   AVERAGE SWAP TIME: 'DURCHSCHNITTLICHE WECHSELZEIT'
   Abort: Abbrechen
   Abort already in progress: Abbruch läuft bereits
@@ -621,7 +626,6 @@ translations:
   Ask for parameters: 'Nach Parametern fragen'
   Asked for: 'Angefordert'
   Assign: Zuweisen
-  Assign Klipper macros to control LEDs via on/off, toggle, or presets: Klipper-Makros zuweisen, um LEDs per Ein/Aus, Umschalten oder Voreinstellungen zu steuern
   Assign Spool: Spule zuweisen
   Assign a role to enable sensor monitoring: Rolle zuweisen, um Sensorüberwachung zu aktivieren
   Assign a slot first: 'Zuerst einen Slot zuweisen'
@@ -659,7 +663,6 @@ translations:
   Auto-detect: Auto-Erkennung
   Auto-install only works on local Moonraker: Auto-Installation funktioniert nur bei lokalem Moonraker
   Auto-lock: Auto-Sperre
-  Auto-poll for weight updates: Automatisch auf Gewichtsaktualisierungen prüfen
   Auto-probe or manually check screw heights: Automatisches Abtasten oder manuelle Prüfung der Schraubenhöhen
   Auto-render video: Video automatisch rendern
   Auto-tuning Shapers...: Shaper automatisch abstimmen...
@@ -682,7 +685,6 @@ translations:
   Axis Rows: 'Achsenreihen'
   Axis limits unknown: Achsgrenzen unbekannt
   BACK: HINTEN
-  BEACON: BEACON
   BELT A: 'RIEMEN A'
   BELT A · {}: 'RIEMEN A · {}'
   BELT B: 'RIEMEN B'
@@ -693,7 +695,6 @@ translations:
   'BLE write failed: {}': 'BLE-Schreibvorgang fehlgeschlagen: {}'
   BLTouch Controls: BLTouch-Steuerung
   BLTouch did not respond: BLTouch hat nicht reagiert
-  BLUETOOTH PRINTERS: BLUETOOTH-DRUCKER
   BLUETOOTH SCANNERS: BLUETOOTH-SCANNER
   Back: Zurück
   Back to start height: Zurück auf Starthöhe
@@ -883,15 +884,12 @@ translations:
   Bypass toggle failed: Bypass-Umschaltung fehlgeschlagen
   C: K
   CALIBRATION: KALIBRIERUNG
-  CAMERA: "KAMERA"
   CANCELED: ABGEBROCHEN
   CAPABILITIES: FÄHIGKEITEN
-  CARTOGRAPHER: CARTOGRAPHER
   CFS is busy: CFS ist beschäftigt
   CFS motor overloaded: CFS-Motor überlastet
   CFS system error: CFS-Systemfehler
   CHAMBER AIR: 'KAMMERLUFT'
-  CHAMBER LIGHT: 'KAMMERLICHT'
   CHANGED FROM LAST SESSION: SEIT LETZTER SITZUNG GEÄNDERT
   CLOG: VERSTOPFUNG
   COLOR SENSORS: FARBSENSOREN
@@ -899,7 +897,6 @@ translations:
   Clipboard: "Zwischenablage"
   'Completed: {}': 'Abgeschlossen: {}'
   CONFIGURATION: KONFIGURATION
-  CONNECTION TYPE: VERBINDUNGSTYP
   CONTROLLABLE FANS: STEUERBARE LÜFTER
   Calibrate with this tool?: 'Mit diesem Werkzeug kalibrieren?'
   Could not switch timelapse to Hyperlapse: 'Zeitraffer konnte nicht auf Hyperlapse umgestellt werden'
@@ -907,7 +904,6 @@ translations:
   CPU: CPU
   'CPU: ': 'CPU: '
   CRITICAL: KRITISCH
-  CURRENT SELECTION: AKTUELLE AUSWAHL
   CUSTOM IMAGES: EIGENE BILDER
   Cache Dir: Cache-Verzeichnis
   Calculator: Taschenrechner
@@ -1390,7 +1386,6 @@ translations:
   Configure G10/G11 firmware retraction: G10/G11 Firmware-Retraktion konfigurieren
   Configure Graph: Diagramm konfigurieren
   Configure Moonraker: Moonraker konfigurieren
-  Configure Spoolman integration and weight sync settings.: Spoolman-Integration und Gewichtssynchronisierung konfigurieren.
   Configure WiFi for this device, or skip if you're using Ethernet: WiFi für dieses Gerät konfigurieren, oder überspringen bei Ethernet-Nutzung
   Configure devices in Moonraker: Geräte in Moonraker konfigurieren
   Configure label printer and auto-discovery: Etikettendrucker und Auto-Erkennung konfigurieren
@@ -1703,11 +1698,9 @@ translations:
   Cutting filament...: Filament wird geschnitten...
   Cycle every tool: Alle Werkzeuge durchwechseln
   Cycling tools...: Werkzeuge werden durchgewechselt...
-  DETECTED USB PRINTERS: ERKANNTE USB-DRUCKER
   DEVICES: GERÄTE
   DHCP: 'DHCP'
   DISABLED: DEAKTIVIERT
-  DISCOVERED PRINTERS: GEFUNDENE DRUCKER
   DISPLAY: ANZEIGE
   DNS server: 'DNS-Server'
   DONE: FERTIG
@@ -1899,8 +1892,6 @@ translations:
   E-Stop: Notaus
   E-Stop (M112): Notaus (M112)
   E-Stop Confirmation: Notaus-Bestätigung
-  EDDY CURRENT: EDDY CURRENT
-  EDDY NG: EDDY NG
   EEPROM error on CFS unit: EEPROM-Fehler an der CFS-Einheit
   ELECTRICITY: "STROM"
   ELECTRONICS & ACCESSORIES: 'ELEKTRONIK & ZUBEHÖR'
@@ -2145,7 +2136,6 @@ translations:
   FILAMENT & TOOLHEAD: 'FILAMENT & WERKZEUGKOPF'
   FILAMENT PRICE PER KG: "FILAMENTPREIS PRO KG"
   FILAMENTS: FILAMENTE
-  FILTERS: FILTER
   Factory Reset: Werkseinstellungen
   Fahrenheit (°F): Fahrenheit (°F)
   Failed: Fehlgeschlagen
@@ -2502,7 +2492,6 @@ translations:
   Follow your manual to swap the nozzle or hotend.: "Düse oder Hotend laut Handbuch wechseln."
   'For a first Z home: claim the tool you put on the head': 'Für die erste Z-Referenzfahrt: das Werkzeug übernehmen, das Sie an den Kopf gesetzt haben'
   For materials that need a warm enclosure, like ABS or ASA: 'Für Materialien, die ein warmes Gehäuse brauchen, wie ABS oder ASA'
-  For prices that do not come from Spoolman: "Für Preise, die nicht aus Spoolman stammen"
   'For: {}': 'Für: {}'
   Force the MMU fans off or on, or follow Fan Control: "MMU-Lüfter erzwungen aus oder an, oder der Lüftersteuerung folgen"
   Force/weight sensors: 'Kraft-/Gewichtssensoren'
@@ -3069,7 +3058,6 @@ translations:
   Just right: Richtig
   K so far: 'Bisheriges K'
   KEYBOARD LAYOUT: TASTATURLAYOUT
-  KLICKY CONTROLS: KLICKY-STEUERUNG
   Kalico: 'Kalico'
   Keep: 'Behalten'
   Keep %s?: '%s behalten?'
@@ -3176,7 +3164,6 @@ translations:
   LOAD CELLS: 'WÄGEZELLEN'
   LOADED: GELADEN
   LOADING HEALTH: 'LADEQUALITÄT'
-  "LOCAL SPOOLS": "LOKALE SPULEN"
   LOCKED: GESPERRT
   LOT-2024-001: LOT-2024-001
   LOUD: 'LAUT'
@@ -3432,10 +3419,7 @@ translations:
   M to toggle: M zum Umschalten
   'MAC:': 'MAC:'
   MACHINE: MASCHINE
-  MACRO DEVICES: MAKRO-GERÄTE
-  MAIN POWER BUTTON: HAUPTSCHALTER
   MAINTENANCE: WARTUNG
-  MANUAL: MANUELL
   MB RAM: MB RAM
   MCU: MCU
   MCU bridge daemon is shut down: Der MCU-Bridge-Dienst ist beendet
@@ -3459,7 +3443,6 @@ translations:
   Macro Button: 'Makro-Schaltfläche'
   Macro Buttons: Makro-Tasten
   'Macro failed: {}': 'Makro fehlgeschlagen: {}'
-  Macro for bed mesh calibration: Makro für Bettnetz-Kalibrierung
   Macro for chamber/bed heat soak: Makro für Kammer/Bett-Aufwärmen
   Macro for physical bed leveling (QGL/Z-Tilt): Makro für physische Bettnivellierung (QGL/Z-Tilt)
   Macro handles heating: Makro übernimmt Heizen
@@ -3467,14 +3450,7 @@ translations:
   Macro skipped while a job holds the printer: Makro übersprungen, solange ein Druckauftrag den Drucker belegt
   "Macro stopped: printer has no '{}' command": "Makro gestoppt: Drucker kennt den Befehl '{}' nicht"
   Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: 'Makro, das die Schaltfläche „Düsen-Offset“ im Steuerungs-Bereich ausführt. Die Schaltfläche bleibt ausgeblendet, bis eines gewählt ist'
-  Macro to cancel an active print: Makro zum Abbrechen eines aktiven Drucks
-  Macro to clean/wipe the nozzle: Makro zum Reinigen/Wischen der Düse
-  Macro to load filament into extruder: Makro zum Laden von Filament in den Extruder
   Macro to park the toolhead at a safe position: 'Makro, um den Werkzeugkopf in eine sichere Position zu fahren'
-  Macro to pause an active print: Makro zum Pausieren eines aktiven Drucks
-  Macro to purge/prime the nozzle: Makro zum Spülen/Primen der Düse
-  Macro to resume a paused print: Makro zum Fortsetzen eines pausierten Drucks
-  Macro to unload filament from extruder: Makro zum Entladen von Filament aus dem Extruder
   Macro {1} has a syntax error: Makro {1} hat einen Syntaxfehler
   Macro {} is not on this printer, so the preset did not run: Makro {} ist auf diesem Drucker nicht vorhanden, das Preset wurde deshalb nicht gestartet
   Macros: Makros
@@ -3781,7 +3757,6 @@ translations:
   No Filament Detected: Kein Filament erkannt
   No Hardware Issues: 'Keine Hardware-Probleme'
   No History: Kein Verlauf
-  No LED macros detected on your printer. Add Klipper macros for LED control first.: Keine LED-Makros auf Ihrem Drucker erkannt. Fügen Sie zuerst Klipper-Makros zur LED-Steuerung hinzu.
   No LED macros detected. Type a macro name below.: Keine LED-Makros erkannt. Geben Sie unten einen Makronamen ein.
   No LED strips detected: 'Keine LED-Streifen erkannt'
   No LEDs found: Keine LEDs gefunden
@@ -3841,7 +3816,6 @@ translations:
   No lane holds filament: 'Keine Spur enthält Filament'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'Keine Spur enthält Filament, also kann keine zurückgezogen werden. Beim Leeren wird das Filament im Extruder abgeschnitten und herausgezogen.'
   No lane to save to: 'Keine Spur zum Speichern'
-  No macro devices configured: Keine Makro-Geräte konfiguriert
   No macros available: Keine Makros verfügbar
   No matches in SpoolmanDB: 'Keine Treffer in SpoolmanDB'
   No matching prints: Keine passenden Drucke
@@ -4221,7 +4195,6 @@ translations:
   PRINTER FIRMWARE: 'DRUCKER-FIRMWARE'
   PRINTER SOFTWARE: 'DRUCKER-SOFTWARE'
   PRINTER VISUALS: DRUCKERDARSTELLUNG
-  PRINTERS: DRUCKER
   PRINTING: 'DRUCKEN'
   PROBE SENSORS: TASTSENSOREN
   PTFE tube connection loose: PTFE-Schlauchverbindung lose
@@ -5119,14 +5092,12 @@ translations:
   : 'SAVE_CONFIG fehlgeschlagen: {}. Der Z-Offset wurde angewendet, aber nicht gespeichert. Führe SAVE_CONFIG manuell aus, sonst geht der Offset beim Neustart verloren.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG möchte '{2}' im Abschnitt [{1}] speichern, aber eine eingebundene Konfigurationsdatei setzt den Wert bereits.
   SCREEN: BILDSCHIRM
-  'SENSORS': 'SENSOREN'
   SERVICE COUNTERS: 'WARTUNGSZÄHLER'
   SETTINGS: EINSTELLUNGEN
   SHIPPED IMAGES: MITGELIEFERTE BILDER
   SOFTWARE: SOFTWARE
   SSH did not start although Root access is on: 'SSH wurde nicht gestartet, obwohl der Root-Zugriff aktiviert ist'
   STANDARD MACROS: STANDARD-MAKROS
-  STARTUP: START
   STEP: "SCHRITT"
   STOP: STOPP
   STYLE PROPERTIES: STIL-EIGENSCHAFTEN
@@ -5276,7 +5247,6 @@ translations:
   Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.: Der Bildschirm darf nicht herunterfahren oder neu starten. HelixScreen neu starten, um das zu beheben.
   Screen reboot failed: Neustart des Bildschirms fehlgeschlagen
   Screen shutdown failed: Herunterfahren des Bildschirms fehlgeschlagen
-  Screen sleeps after the selected period of inactivity: Bildschirm dimmt nach dem gewählten Inaktivitätszeitraum
   ScreenPower: ScreenPower
   Screensaver: Bildschirmschoner
   Screensaver after: Bildschirmschoner nach
@@ -5327,10 +5297,6 @@ translations:
   Select a {}: 'Wählen Sie {} aus'
   Select fan: Lüfter auswählen
   Select gate: 'Gate auswählen'
-  Select macro for first button: Makro für erste Taste auswählen
-  Select macro for fourth button: Makro für vierte Taste auswählen
-  Select macro for second button: Makro für zweite Taste auswählen
-  Select macro for third button: Makro für dritte Taste auswählen
   Select material to begin: Material auswählen, um zu beginnen
   Select sensor: Sensor auswählen
   Select Slot: Slot auswählen
@@ -5340,7 +5306,6 @@ translations:
   Select which devices the home screen power button controls: Wählen Sie, welche Geräte der Startbildschirm-Schalter steuert
   Select which sensor triggers pause on filament runout: Wählen Sie den Sensor, der bei Filamentende pausiert
   Select your preferred language: Wählen Sie Ihre bevorzugte Sprache
-  Selected: Ausgewählt
   Selecting: Auswählen
   Selecting slot...: Slot wird ausgewählt...
   SELECTOR: SELEKTOR
@@ -5411,7 +5376,6 @@ translations:
   Set the filament type for this head in the filament panel, then resume.: 'Filamenttyp für diesen Kopf im Filament-Bereich setzen, dann fortsetzen.'
   Set the screen brightness and when it rests. You can change these later in Settings.: 'Lege fest, wie hell der Bildschirm ist und wann er ruht. Du kannst alles später in den Einstellungen ändern.'
   Set the slot's filament information, or load the slot by hand.: Filamentinformationen des Slots setzen oder den Slot von Hand laden.
-  Set this to Spoolman's currency if you use both.: "Stelle hier die Währung von Spoolman ein, wenn du beides verwendest."
   Set to {} in the config, outside this control's range: 'In der Konfiguration auf {} gesetzt, außerhalb des Bereichs dieses Reglers'
   Set up: Einrichten
   Set up your label printer in Settings: Etikettendrucker in Einstellungen einrichten
@@ -5581,8 +5545,6 @@ translations:
   Speed and flow overrides, with a tap to tune: 'Geschwindigkeit und Fluss, zum Abstimmen antippen'
   Speed multiplier for forward moves: 'Geschwindigkeitsmultiplikator für Vorwärtsbewegungen'
   Speed multiplier for reverse moves: 'Geschwindigkeitsmultiplikator für Rückwärtsbewegungen'
-  Speed of prime movement: Geschwindigkeit der Prime-Bewegung
-  Speed of retraction movement: Geschwindigkeit der Rückzugsbewegung
   Speed used to push filament out of the box (mm/s): Geschwindigkeit zum Herausschieben des Filaments aus der Box (mm/s)
   Speeds to avoid: 'Zu meidende Geschwindigkeiten'
   Spool: Spule
@@ -5856,7 +5818,6 @@ translations:
   Tangle prevention boosted: Verwicklungsschutz verstärkt
   'Tangle sensitivity': 'Verwicklungsempfindlichkeit'
   Tap: 'Tippen'
-  Tap + to add: Zum Hinzufügen + tippen
   Tap - or + to hold your own value; the ramp stops.: "Tippe auf - oder +, um deinen eigenen Wert zu halten; die Rampe stoppt."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Tippe auf Weiter extrudieren, bis sauberes Filament aus der Düse kommt, dann auf Fertig."
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Zum Wiederherstellen auf Firmware-Neustart tippen. Beim K2 wird dabei auch die rpi-MCU-Bridge neu gestartet
@@ -6900,7 +6861,6 @@ translations:
   Touch anywhere to test calibration: Tippen Sie irgendwo, um die Kalibrierung zu testen
   Touch anywhere to verify accuracy: Berühren Sie irgendwo, um die Genauigkeit zu überprüfen
   Touch input did not track the new calibration. Your previous settings were kept.: Die Touch-Eingabe folgte der neuen Kalibrierung nicht. Ihre vorherigen Einstellungen wurden beibehalten.
-  Touch screen to wake from sleep: Touchscreen berühren zum Aufwecken
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: Ziel berühren (Punkt %1$d von 3) — Berührung %2$d von %3$d
   TouchCalibration: Touch-Kalibrierung
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: Türme drucken mit max_accel, {:.0f} mm/s². Setze es auf den höchsten Wert, mit dem du druckst.
@@ -7189,7 +7149,6 @@ translations:
   Volume {}%: Lautstärke {}%
   Voron Black and Red: 'Voron Schwarz und Rot'
   WAITING: "WARTET"
-  WEIGHT SYNC: GEWICHTSSYNCHRONISIERUNG
   WIDTH SENSORS: BREITENSENSOREN
   WLED Preset: WLED-Voreinstellung
   WPA/WPA2: 'WPA/WPA2'
@@ -7334,7 +7293,6 @@ translations:
   X: X
   X Axis: X-Achse
   X Offset: X-Offset
-  X and Y jog feedrate: Vorschub für die X- und Y-Bewegung
   X and Y must be homed before precise homing.: 'X und Y müssen vor dem präzisen Referenzieren referenziert sein.'
   X axis: X-Achse
   X axis applied, but Y axis failed: X-Achse angewendet, aber Y-Achse fehlgeschlagen
@@ -7417,7 +7375,6 @@ translations:
   Z is at its limit ({}mm): Z ist an seinem Limit ({}mm)
   Z is at the end of its travel: 'Z ist am Ende des Verfahrwegs'
   Z is not measured.: Z wird nicht gemessen.
-  Z jog feedrate: Vorschub für die Z-Bewegung
   Z motor: "Z-Motor"
   Z motor calibration failed: Kalibrierung des Z-Motors fehlgeschlagen
   Z offset: 'Z-Offset'

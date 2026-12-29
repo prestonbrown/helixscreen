@@ -343,7 +343,6 @@
   <translation tag="APPEARANCE" nl="WEERGAVE"/>
   <translation tag="ASA" nl="ASA"/>
   <translation tag="AUTO FANS" nl="AUTO-VENTILATOREN"/>
-  <translation tag="AUTO STATE" nl="AUTO-STATUS"/>
   <translation tag="AVERAGE SWAP TIME" nl="GEMIDDELDE WISSELTIJD"/>
   <translation tag="Abort" nl="Afbreken"/>
   <translation tag="Abort already in progress" nl="Afbreken is al bezig"/>
@@ -557,7 +556,6 @@
   <translation tag="Ask if it&apos;s the same spool" nl="Vragen of het dezelfde spoel is"/>
   <translation tag="Asked for" nl="Gevraagd"/>
   <translation tag="Assign" nl="Toewijzen"/>
-  <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" nl="Wijs Klipper-macro&apos;s toe om leds te bedienen via aan/uit, wisselen of presets"/>
   <translation tag="Assign Spool" nl="Spoel toewijzen"/>
   <translation tag="Assign a role to enable sensor monitoring" nl="Wijs een rol toe om sensorbewaking in te schakelen"/>
   <translation tag="Assign a slot first" nl="Wijs eerst een slot toe"/>
@@ -596,7 +594,6 @@
   <translation tag="Auto-detect" nl="Auto-detectie"/>
   <translation tag="Auto-install only works on local Moonraker" nl="Automatisch installeren werkt alleen met lokale Moonraker"/>
   <translation tag="Auto-lock" nl="Auto-vergrendeling"/>
-  <translation tag="Auto-poll for weight updates" nl="Automatisch controleren op gewichtsupdates"/>
   <translation tag="Auto-probe or manually check screw heights" nl="Automatisch proben of schroefhoogtes handmatig controleren"/>
   <translation tag="Auto-render video" nl="Video automatisch renderen"/>
   <translation tag="Auto-tuning Shapers..." nl="Shapers automatisch afstellen..."/>
@@ -619,7 +616,6 @@
   <translation tag="Axis Rows" nl="Rijen per as"/>
   <translation tag="Axis limits unknown" nl="Aslimieten onbekend"/>
   <translation tag="BACK" nl="TERUG"/>
-  <translation tag="BEACON" nl="BEACON"/>
   <translation tag="BELT A" nl="RIEM A"/>
   <translation tag="BELT A · {}" nl="RIEM A · {}"/>
   <translation tag="BELT B" nl="RIEM B"/>
@@ -630,7 +626,6 @@
   <translation tag="BLE write failed: {}" nl="BLE-schrijven mislukt: {}"/>
   <translation tag="BLTouch Controls" nl="BLTouch-bediening"/>
   <translation tag="BLTouch did not respond" nl="BLTouch reageerde niet"/>
-  <translation tag="BLUETOOTH PRINTERS" nl="BLUETOOTH-PRINTERS"/>
   <translation tag="BLUETOOTH SCANNERS" nl="BLUETOOTH-SCANNERS"/>
   <translation tag="Back" nl="Terug"/>
   <translation tag="Back to start height" nl="Terug naar starthoogte"/>
@@ -824,26 +819,21 @@
   <translation tag="Bypass toggle failed" nl="Bypass schakelen mislukt"/>
   <translation tag="C" nl="C"/>
   <translation tag="CALIBRATION" nl="KALIBRATIE"/>
-  <translation tag="CAMERA" nl="CAMERA"/>
   <translation tag="CANCELED" nl="GEANNULEERD"/>
   <translation tag="CAPABILITIES" nl="MOGELIJKHEDEN"/>
-  <translation tag="CARTOGRAPHER" nl="CARTOGRAPHER"/>
   <translation tag="CFS is busy" nl="CFS is bezig"/>
   <translation tag="CFS motor overloaded" nl="CFS-motor overbelast"/>
   <translation tag="CFS system error" nl="CFS-systeemfout"/>
   <translation tag="CHAMBER AIR" nl="KAMERLUCHT"/>
-  <translation tag="CHAMBER LIGHT" nl="KAMERVERLICHTING"/>
   <translation tag="CHANGED FROM LAST SESSION" nl="GEWIJZIGD SINDS VORIGE SESSIE"/>
   <translation tag="CLOG" nl="VERSTOPPING"/>
   <translation tag="COLOR SENSORS" nl="KLEURSENSOREN"/>
   <translation tag="CONFIGURATION" nl="CONFIGURATIE"/>
-  <translation tag="CONNECTION TYPE" nl="VERBINDINGSTYPE"/>
   <translation tag="CONSOLE" nl="CONSOLE"/>
   <translation tag="CONTROLLABLE FANS" nl="REGELBARE VENTILATOREN"/>
   <translation tag="CPU" nl="CPU"/>
   <translation tag="CPU: " nl="CPU: "/>
   <translation tag="CRITICAL" nl="KRITIEK"/>
-  <translation tag="CURRENT SELECTION" nl="HUIDIGE SELECTIE"/>
   <translation tag="CUSTOM IMAGES" nl="EIGEN AFBEELDINGEN"/>
   <translation tag="Cache Dir" nl="Cachemap"/>
   <translation tag="Calculator" nl="Rekenmachine"/>
@@ -1317,7 +1307,6 @@
   <translation tag="Configure G10/G11 firmware retraction" nl="G10/G11-firmwareretractie configureren"/>
   <translation tag="Configure Graph" nl="Grafiek configureren"/>
   <translation tag="Configure Moonraker" nl="Moonraker configureren"/>
-  <translation tag="Configure Spoolman integration and weight sync settings." nl="Configureer Spoolman-integratie en gewichtssynchronisatie."/>
   <translation tag="Configure WiFi for this device, or skip if you&apos;re using Ethernet" nl="Configureer WiFi voor dit apparaat, of sla over als je Ethernet gebruikt"/>
   <translation tag="Configure devices in Moonraker" nl="Apparaten in Moonraker configureren"/>
   <translation tag="Configure label printer and auto-discovery" nl="Labelprinter en automatische detectie configureren"/>
@@ -1577,11 +1566,9 @@
   <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." nl="Als de stroom uitvalt, kan het bed of de gantry van deze printer scheef zakken, dus een print kan niet worden hervat."/>
   <translation tag="Cycle every tool" nl="Elke tool doorlopen"/>
   <translation tag="Cycling tools..." nl="Tools doorlopen..."/>
-  <translation tag="DETECTED USB PRINTERS" nl="GEDETECTEERDE USB-PRINTERS"/>
   <translation tag="DEVICES" nl="APPARATEN"/>
   <translation tag="DHCP" nl="DHCP"/>
   <translation tag="DISABLED" nl="UITGESCHAKELD"/>
-  <translation tag="DISCOVERED PRINTERS" nl="GEVONDEN PRINTERS"/>
   <translation tag="DISPLAY" nl="SCHERM"/>
   <translation tag="DNS server" nl="DNS-server"/>
   <translation tag="DONE" nl="KLAAR"/>
@@ -1769,8 +1756,6 @@
   <translation tag="E-Stop" nl="Noodstop"/>
   <translation tag="E-Stop (M112)" nl="Noodstop (M112)"/>
   <translation tag="E-Stop Confirmation" nl="Noodstop bevestigen"/>
-  <translation tag="EDDY CURRENT" nl="EDDY CURRENT"/>
-  <translation tag="EDDY NG" nl="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" nl="EEPROM-fout op CFS-unit"/>
   <translation tag="ELECTRICITY" nl="STROOM"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" nl="ELEKTRONICA &amp; ACCESSOIRES"/>
@@ -2014,7 +1999,6 @@
   <translation tag="FILAMENT &amp; TOOLHEAD" nl="FILAMENT &amp; PRINTKOP"/>
   <translation tag="FILAMENT PRICE PER KG" nl="FILAMENTPRIJS PER KG"/>
   <translation tag="FILAMENTS" nl="FILAMENTEN"/>
-  <translation tag="FILTERS" nl="FILTERS"/>
   <translation tag="Factory Reset" nl="Fabrieksreset"/>
   <translation tag="Fahrenheit (°F)" nl="Fahrenheit (°F)"/>
   <translation tag="Failed" nl="Mislukt"/>
@@ -2365,7 +2349,7 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." nl="Volg je handleiding om de nozzle of hotend te wisselen."/>
   <translation tag="For a first Z home: claim the tool you put on the head" nl="Voor een eerste Z-home: claim de tool die je op de kop hebt gezet"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" nl="Voor materialen die een warme behuizing nodig hebben, zoals ABS of ASA"/>
-  <translation tag="For prices that do not come from Spoolman" nl="Voor prijzen die niet uit Spoolman komen"/>
+  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." nl="Voor de prijzen die je hier invoert. Gebruik de valuta van Spoolman als je beide gebruikt."/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." nl="Voor {0} is het {1} voor de eerste laag, daarna {2}."/>
   <translation tag="For {0}, it is {1}." nl="Voor {0} is het {1}."/>
   <translation tag="For: {}" nl="Voor: {}"/>
@@ -2926,7 +2910,6 @@
   <translation tag="Just right" nl="Goed"/>
   <translation tag="K so far" nl="K tot nu toe"/>
   <translation tag="KEYBOARD LAYOUT" nl="TOETSENBORDINDELING"/>
-  <translation tag="KLICKY CONTROLS" nl="KLICKY-BEDIENING"/>
   <translation tag="Kalico" nl="Kalico"/>
   <translation tag="Keep" nl="Behouden"/>
   <translation tag="Keep %s?" nl="%s behouden?"/>
@@ -3029,7 +3012,6 @@
   <translation tag="LOAD CELLS" nl="WEEGCELLEN"/>
   <translation tag="LOADED" nl="GELADEN"/>
   <translation tag="LOADING HEALTH" nl="LAADKWALITEIT"/>
-  <translation tag="LOCAL SPOOLS" nl="LOKALE SPOELEN"/>
   <translation tag="LOCKED" nl="VERGRENDELD"/>
   <translation tag="LOT-2024-001" nl="LOT-2024-001"/>
   <translation tag="LOUD" nl="LUID"/>
@@ -3138,6 +3120,7 @@
   <translation tag="Light Off Delay" nl="Vertraging licht uit"/>
   <translation tag="Light Off With Screen" nl="Licht uit met scherm"/>
   <translation tag="Light will switch when the current operation finishes" nl="Licht schakelt als de huidige handeling klaar is"/>
+  <translation tag="Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first." nl="Lampen die Klipper-macro&apos;s schakelen: aan/uit, wisselen of presets. Voeg de macro&apos;s eerst toe aan Klipper."/>
   <translation tag="Lights that follow the printer&apos;s state" nl="Lampen die de printerstatus volgen"/>
   <translation tag="Lights the printer can control. Choose which ones HelixScreen uses in the LED settings." nl="Lampen die de printer kan bedienen. Kies in de LED-instellingen welke HelixScreen gebruikt."/>
   <translation tag="Lin. adv." nl="Lin. adv."/>
@@ -3289,10 +3272,7 @@
   <translation tag="M to toggle" nl="M om te wisselen"/>
   <translation tag="MAC:" nl="MAC:"/>
   <translation tag="MACHINE" nl="MACHINE"/>
-  <translation tag="MACRO DEVICES" nl="MACRO-APPARATEN"/>
-  <translation tag="MAIN POWER BUTTON" nl="HOOFDSCHAKELAAR"/>
   <translation tag="MAINTENANCE" nl="ONDERHOUD"/>
-  <translation tag="MANUAL" nl="HANDMATIG"/>
   <translation tag="MB RAM" nl="MB RAM"/>
   <translation tag="MCU" nl="MCU"/>
   <translation tag="MCU bridge daemon is shut down" nl="MCU-bridge-daemon is uitgeschakeld"/>
@@ -3315,8 +3295,8 @@
   <translation tag="Macro Browser" nl="Macrobrowser"/>
   <translation tag="Macro Button" nl="Macroknop"/>
   <translation tag="Macro Buttons" nl="Macroknoppen"/>
+  <translation tag="Macro Devices" nl="Macro-apparaten"/>
   <translation tag="Macro failed: {}" nl="Macro mislukt: {}"/>
-  <translation tag="Macro for bed mesh calibration" nl="Macro voor bed mesh-kalibratie"/>
   <translation tag="Macro for chamber/bed heat soak" nl="Macro voor heat soak van kamer/bed"/>
   <translation tag="Macro for physical bed leveling (QGL/Z-Tilt)" nl="Macro voor fysiek bed levelen (QGL/Z-Tilt)"/>
   <translation tag="Macro handles heating" nl="Macro regelt verwarmen"/>
@@ -3324,14 +3304,7 @@
   <translation tag="Macro skipped while a job holds the printer" nl="Macro overgeslagen zolang een printopdracht de printer bezet"/>
   <translation tag="Macro stopped: printer has no &apos;{}&apos; command" nl="Macro gestopt: printer heeft geen commando &apos;{}&apos;"/>
   <translation tag="Macro the Controls panel&apos;s Nozzle Offset button runs. The button stays hidden until one is set" nl="Macro die de knop Nozzle-offset in het paneel Bediening uitvoert. De knop blijft verborgen tot er een is ingesteld"/>
-  <translation tag="Macro to cancel an active print" nl="Macro om een lopende print te annuleren"/>
-  <translation tag="Macro to clean/wipe the nozzle" nl="Macro om de nozzle te reinigen/af te vegen"/>
-  <translation tag="Macro to load filament into extruder" nl="Macro om filament in de extruder te laden"/>
   <translation tag="Macro to park the toolhead at a safe position" nl="Macro om de printkop op een veilige plek te parkeren"/>
-  <translation tag="Macro to pause an active print" nl="Macro om een lopende print te pauzeren"/>
-  <translation tag="Macro to purge/prime the nozzle" nl="Macro om de nozzle te purgen/primen"/>
-  <translation tag="Macro to resume a paused print" nl="Macro om een gepauzeerde print te hervatten"/>
-  <translation tag="Macro to unload filament from extruder" nl="Macro om filament uit de extruder te ontladen"/>
   <translation tag="Macro {1} has a syntax error" nl="Macro {1} bevat een syntaxfout"/>
   <translation tag="Macro {} is not on this printer, so the preset did not run" nl="Macro {} bestaat niet op deze printer, dus de preset is niet uitgevoerd"/>
   <translation tag="Macros" nl="Macro&apos;s"/>
@@ -3340,6 +3313,7 @@
   <translation tag="Macros updated. Restart Klipper after the print to activate them." nl="Macro&apos;s bijgewerkt. Herstart Klipper na de print om ze te activeren."/>
   <translation tag="Macros, G-code console, calibration tools (PID, input shaper, z-offset), firmware updates, and developer utilities." nl="Macro&apos;s, G-codeconsole, kalibratietools (PID, input shaper, Z-offset), firmware-updates en ontwikkelaarstools."/>
   <translation tag="Main LED Strip" nl="Hoofd-ledstrip"/>
+  <translation tag="Main Power Button" nl="Hoofdschakelaar"/>
   <translation tag="Maintaining" nl="Vasthouden"/>
   <translation tag="Maintenance" nl="Onderhoud"/>
   <translation tag="Maintenance Task" nl="Onderhoudstaak"/>
@@ -3637,7 +3611,6 @@
   <translation tag="No Filament Detected" nl="Geen filament gedetecteerd"/>
   <translation tag="No Hardware Issues" nl="Geen hardwareproblemen"/>
   <translation tag="No History" nl="Geen geschiedenis"/>
-  <translation tag="No LED macros detected on your printer. Add Klipper macros for LED control first." nl="Geen LED-macro&apos;s gevonden op je printer. Voeg eerst Klipper-macro&apos;s voor LED-bediening toe."/>
   <translation tag="No LED macros detected. Type a macro name below." nl="Geen LED-macro&apos;s gevonden. Typ hieronder een macronaam."/>
   <translation tag="No LED strips detected" nl="Geen ledstrips gedetecteerd"/>
   <translation tag="No LEDs found" nl="Geen LED&apos;s gevonden"/>
@@ -3701,7 +3674,6 @@
   <translation tag="No lane holds filament" nl="Geen baan bevat filament"/>
   <translation tag="No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it." nl="Geen baan bevat filament, dus er kan niets worden teruggetrokken. Vrijmaken knipt het filament in de extruder af en trekt het terug."/>
   <translation tag="No lane to save to" nl="Geen baan om op te slaan"/>
-  <translation tag="No macro devices configured" nl="Geen macro-apparaten geconfigureerd"/>
   <translation tag="No macros available" nl="Geen macro&apos;s beschikbaar"/>
   <translation tag="No matches in SpoolmanDB" nl="Geen resultaten in SpoolmanDB"/>
   <translation tag="No matching prints" nl="Geen overeenkomende prints"/>
@@ -4060,7 +4032,6 @@
   <translation tag="PRINTER FIRMWARE" nl="PRINTERFIRMWARE"/>
   <translation tag="PRINTER SOFTWARE" nl="PRINTERSOFTWARE"/>
   <translation tag="PRINTER VISUALS" nl="PRINTERWEERGAVE"/>
-  <translation tag="PRINTERS" nl="PRINTERS"/>
   <translation tag="PRINTING" nl="PRINTEN"/>
   <translation tag="PROBE SENSORS" nl="PROBESENSOREN"/>
   <translation tag="PTFE tube connection loose" nl="PTFE-slangverbinding los"/>
@@ -4955,14 +4926,12 @@
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." nl="SAVE_CONFIG wil &apos;{2}&apos; opslaan in sectie [{1}], maar een ingesloten configuratiebestand stelt het al in."/>
   <translation tag="SCREEN" nl="SCHERM"/>
   <translation tag="SELECTOR" nl="SELECTOR"/>
-  <translation tag="SENSORS" nl="SENSOREN"/>
   <translation tag="SERVICE COUNTERS" nl="ONDERHOUDSTELLERS"/>
   <translation tag="SETTINGS" nl="INSTELLINGEN"/>
   <translation tag="SHIPPED IMAGES" nl="MEEGELEVERDE AFBEELDINGEN"/>
   <translation tag="SOFTWARE" nl="SOFTWARE"/>
   <translation tag="SSH did not start although Root access is on" nl="SSH is niet gestart hoewel root-toegang aan staat"/>
   <translation tag="STANDARD MACROS" nl="STANDAARDMACRO&apos;S"/>
-  <translation tag="STARTUP" nl="OPSTARTEN"/>
   <translation tag="STEP" nl="STAP"/>
   <translation tag="STOP" nl="STOP"/>
   <translation tag="STYLE PROPERTIES" nl="STIJLEIGENSCHAPPEN"/>
@@ -5115,7 +5084,6 @@
   <translation tag="Screen lock and PIN settings" nl="Schermvergrendeling en pincode"/>
   <translation tag="Screen reboot failed" nl="Herstarten scherm mislukt"/>
   <translation tag="Screen shutdown failed" nl="Afsluiten scherm mislukt"/>
-  <translation tag="Screen sleeps after the selected period of inactivity" nl="Scherm gaat in slaapstand na de gekozen periode van inactiviteit"/>
   <translation tag="ScreenPower" nl="Schermstroom"/>
   <translation tag="Screensaver" nl="Schermbeveiliging"/>
   <translation tag="Screensaver after" nl="Schermbeveiliging na"/>
@@ -5166,10 +5134,6 @@
   <translation tag="Select a {}" nl="Kies een {}"/>
   <translation tag="Select fan" nl="Ventilator kiezen"/>
   <translation tag="Select gate" nl="Gate kiezen"/>
-  <translation tag="Select macro for first button" nl="Kies macro voor eerste knop"/>
-  <translation tag="Select macro for fourth button" nl="Kies macro voor vierde knop"/>
-  <translation tag="Select macro for second button" nl="Kies macro voor tweede knop"/>
-  <translation tag="Select macro for third button" nl="Kies macro voor derde knop"/>
   <translation tag="Select material to begin" nl="Kies een materiaal om te beginnen"/>
   <translation tag="Select sensor" nl="Sensor kiezen"/>
   <translation tag="Select slot failed" nl="Slot kiezen mislukt"/>
@@ -5178,7 +5142,7 @@
   <translation tag="Select which devices the home screen power button controls" nl="Kies welke apparaten de aan/uit-knop op het startscherm bedient"/>
   <translation tag="Select which sensor triggers pause on filament runout" nl="Kies welke sensor pauzeert bij filament-runout"/>
   <translation tag="Select your preferred language" nl="Kies je voorkeurstaal"/>
-  <translation tag="Selected" nl="Geselecteerd"/>
+  <translation tag="Selected scanner" nl="Gekozen scanner"/>
   <translation tag="Selecting" nl="Selecteren"/>
   <translation tag="Selecting slot..." nl="Slot selecteren..."/>
   <translation tag="Selector" nl="Selector"/>
@@ -5248,7 +5212,6 @@
   <translation tag="Set the filament type for this head in the filament panel, then resume." nl="Stel het filamenttype voor deze kop in via het filamentpaneel en hervat dan."/>
   <translation tag="Set the screen brightness and when it rests. You can change these later in Settings." nl="Stel de schermhelderheid in en wanneer het rust. Je kunt dit later wijzigen in Instellingen."/>
   <translation tag="Set the slot&apos;s filament information, or load the slot by hand." nl="Stel de filamentgegevens van het slot in, of laad het slot met de hand."/>
-  <translation tag="Set this to Spoolman&apos;s currency if you use both." nl="Stel dit in op de valuta van Spoolman als je beide gebruikt."/>
   <translation tag="Set to {} in the config, outside this control&apos;s range" nl="In de config ingesteld op {}, buiten het bereik van deze regelaar"/>
   <translation tag="Set up" nl="Instellen"/>
   <translation tag="Set up your label printer in Settings" nl="Stel je labelprinter in via Instellingen"/>
@@ -5344,6 +5307,7 @@
   <translation tag="Sleep While Printing" nl="Slaapstand tijdens printen"/>
   <translation tag="Sleep adjusted to match dim timeout" nl="Slaapstand aangepast aan dimtijd"/>
   <translation tag="Sleep {} min" nl="Slaapstand {} min"/>
+  <translation tag="Sleeps after this much idle time. A touch wakes it." nl="Gaat na deze tijd zonder gebruik in slaapstand. Een aanraking wekt het scherm."/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." nl="Slice opnieuw met de geplaatste nozzlemaat, of monteer de passende nozzle."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." nl="Slice opnieuw met het geplaatste nozzletype, of stel het nozzletype van de kop in op het scherm."/>
   <translation tag="Slice it yourself" nl="Zelf slicen"/>
@@ -5424,8 +5388,6 @@
   <translation tag="Speed and flow overrides, with a tap to tune" nl="Snelheid- en flow-overrides, tik om bij te stellen"/>
   <translation tag="Speed multiplier for forward moves" nl="Snelheidsfactor voor voorwaartse bewegingen"/>
   <translation tag="Speed multiplier for reverse moves" nl="Snelheidsfactor voor achterwaartse bewegingen"/>
-  <translation tag="Speed of prime movement" nl="Snelheid van de prime-beweging"/>
-  <translation tag="Speed of retraction movement" nl="Snelheid van de retractiebeweging"/>
   <translation tag="Speed used to push filament out of the box (mm/s)" nl="Snelheid om filament uit de box te duwen (mm/s)"/>
   <translation tag="Speeds to avoid" nl="Te vermijden snelheden"/>
   <translation tag="Spool" nl="Spoel"/>
@@ -5692,7 +5654,6 @@
   <translation tag="Tangle prevention boosted" nl="Knoopbeveiliging versterkt"/>
   <translation tag="Tangle sensitivity" nl="Knoopgevoeligheid"/>
   <translation tag="Tap" nl="Tik"/>
-  <translation tag="Tap + to add" nl="Tik op + om toe te voegen"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." nl="Tik op - of + om je eigen waarde vast te houden; de ramp stopt."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." nl="Tik op Meer extruderen tot er schoon filament uit de nozzle komt en tik dan op Klaar."/>
   <translation tag="Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge" nl="Tik op Firmware herstarten om te herstellen — op K2 herstart dit ook de rpi-MCU-bridge"/>
@@ -6667,7 +6628,6 @@
   <translation tag="Touch anywhere to test calibration" nl="Raak ergens aan om de kalibratie te testen"/>
   <translation tag="Touch anywhere to verify accuracy" nl="Raak ergens aan om de nauwkeurigheid te controleren"/>
   <translation tag="Touch input did not track the new calibration. Your previous settings were kept." nl="Aanraakinvoer volgde de nieuwe kalibratie niet. Je vorige instellingen zijn behouden."/>
-  <translation tag="Touch screen to wake from sleep" nl="Raak het scherm aan om uit de slaapstand te komen"/>
   <translation tag="Touch the target (point %1$d of 3) — touch %2$d of %3$d" nl="Raak het doel aan (punt %1$d van 3) — aanraking %2$d van %3$d"/>
   <translation tag="TouchCalibration" nl="Touchkalibratie"/>
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." nl="Torens printen op max_accel, {:.0f} mm/s². Stel dit in op de hoogste waarde waarmee je print."/>
@@ -6967,7 +6927,6 @@
   <translation tag="Volume {}%" nl="Volume {}%"/>
   <translation tag="Voron Black and Red" nl="Voron zwart en rood"/>
   <translation tag="WAITING" nl="WACHTEN"/>
-  <translation tag="WEIGHT SYNC" nl="GEWICHTSSYNC"/>
   <translation tag="WIDTH SENSORS" nl="BREEDTESENSOREN"/>
   <translation tag="WLED Preset" nl="WLED-preset"/>
   <translation tag="WPA/WPA2" nl="WPA/WPA2"/>
@@ -7120,7 +7079,6 @@
   <translation tag="X" nl="X"/>
   <translation tag="X Axis" nl="X-as"/>
   <translation tag="X Offset" nl="X-offset"/>
-  <translation tag="X and Y jog feedrate" nl="Verplaatssnelheid X en Y"/>
   <translation tag="X and Y must be homed before precise homing." nl="X en Y moeten gehomed zijn vóór precisie-homen."/>
   <translation tag="X axis" nl="X-as"/>
   <translation tag="X axis applied, but Y axis failed" nl="X-as toegepast, maar Y-as mislukt"/>
@@ -7208,7 +7166,6 @@
   <translation tag="Z is at its limit ({}mm)" nl="Z staat op zijn limiet ({}mm)"/>
   <translation tag="Z is at the end of its travel" nl="Z is aan het einde van zijn bereik"/>
   <translation tag="Z is not measured." nl="Z wordt niet gemeten."/>
-  <translation tag="Z jog feedrate" nl="Verplaatssnelheid Z"/>
   <translation tag="Z motor" nl="Z-motor"/>
   <translation tag="Z motor calibration failed" nl="Kalibratie Z-motor mislukt"/>
   <translation tag="Z offset" nl="Z-offset"/>

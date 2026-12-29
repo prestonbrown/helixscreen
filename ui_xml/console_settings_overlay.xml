@@ -14,7 +14,6 @@
       <!-- FILTERS SECTION -->
       <!-- ================================================================== -->
       <setting_group name="group_filters">
-        <setting_group_header title="FILTERS"/>
         <!-- Temperature reports filter -->
         <setting_toggle_row name="row_filter_temps"
                             label="Hide Temperature Reports" icon="thermometer"

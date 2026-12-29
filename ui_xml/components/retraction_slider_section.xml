@@ -26,7 +26,7 @@
             style_flex_cross_place="center">
       <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
         <text_body text="$title" translation_tag="$title_tag"/>
-        <text_small text="$description" translation_tag="$description_tag"/>
+        <text_small text="$description" translation_tag="$description_tag" hidden_if_empty="$description"/>
       </lv_obj>
       <!-- Current value: tap to type an exact number -->
       <setting_value_field name="${setting}_field"

@@ -11,19 +11,19 @@
                                    scrollable="true" flex_flow="column" style_pad_gap="#space_md">
       <!-- System info line (e.g. "System: AFC · v1.2.3") -->
       <text_muted name="system_info_label" width="100%" bind_text="ams_device_ops_system_info"/>
-      <!-- The nozzle size of each head lives with the machine's other toolhead settings -->
-      <setting_group name="toolhead_settings_group">
+      <!-- The pages this one opens -->
+      <setting_group name="linked_pages_group">
+        <!-- The nozzle size of each head lives with the machine's other toolhead settings -->
         <setting_action_row name="row_toolhead_settings"
                             label="Toolhead settings" icon="nozzle" bind_description="toolhead_settings_summary"
                             description_min_bp="0" callback="on_ams_device_ops_toolhead_settings"/>
-      </setting_group>
-      <!-- The filament path's sensors: their count, how many are off, amber when one contradicts the path -->
-      <setting_group name="path_sensors_group">
-        <bind_flag_if cond="ams_path_sensor_count eq 0" flag="hidden"/>
+        <!-- The filament path's sensors: their count, how many are off, amber when one contradicts the path -->
         <setting_action_row name="row_path_sensors"
                             label="Sensors" icon="filament_sensor" bind_description="ams_path_sensors_summary"
                             status_alert="ams_path_sensor_conflict" description_min_bp="0"
-                            callback="on_ams_device_ops_path_sensors"/>
+                            callback="on_ams_device_ops_path_sensors">
+          <bind_flag_if cond="ams_path_sensor_count eq 0" flag="hidden"/>
+        </setting_action_row>
       </setting_group>
       <!-- ================================================================== -->
       <!-- Card 1: Quick Actions & Behavior                                    -->

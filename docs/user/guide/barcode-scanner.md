@@ -26,7 +26,7 @@ Most USB barcode scanners present themselves as a plain keyboard, so no driver i
 
 1. Plug the scanner into any USB port.
 2. Open **Settings > Printing > Spoolman > Barcode Scanner**.
-3. Under **USB Devices**, tap your scanner to select it (a check mark shows the choice, and **Selected** at the top names it). Tap **Refresh** if it is not listed. **Auto-detect** ("Use first HID scanner found") is the default and picks a keyboard-like device for you, but choosing your scanner by name is more reliable.
+3. Under **USB Devices**, tap your scanner to select it (a check mark shows the choice, and **Selected scanner** at the top names it). Tap **Refresh** if it is not listed. **Auto-detect** ("Use first HID scanner found") is the default and picks a keyboard-like device for you, but choosing your scanner by name is more reliable.
 4. Open the scan screen as described above and scan a Spoolman label.
 
 ### Keyboard Layout
