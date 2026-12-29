@@ -21,7 +21,7 @@ HelixScreen uses GitHub Actions for continuous integration across multiple platf
 | Workflow | Runs on | Does |
 |----------|---------|------|
 | `build.yml` | push to `main`, `claude/**` (not `claude/report-*`), `release/**`; PRs to `main`, `release/**` | Linux and Android builds, sharded unit tests, shell tests, plugin and telemetry-worker tests |
-| `apple.yml` | as `build.yml` | macOS 15 and iOS simulator builds. Required by nothing |
+| `apple.yml` | daily on `main`, PRs, manual | macOS 15 and iOS simulator builds. Required by nothing |
 | `quality.yml` | pushes and PRs | Code quality checks via the shared script |
 | `server-tests.yml` | `server/**` changes | Cloudflare Worker suites and the analytics dashboard build |
 | `lint-xml.yml` | changes under `ui_xml/`, `src/ui/` | XML lint |
@@ -75,8 +75,8 @@ The build workflow runs parallel compile/test/build jobs on Ubuntu and Android, 
 **File:** `.github/workflows/apple.yml`
 
 `build-macos` (Build (macOS 15), artifact `helix-screen-macos-15`) and `build-ios` (Build (iOS
-simulator)). GitHub often has no Apple runner free and cancels the job, which fails the run, so
-nothing requires this workflow: not Build Status, CI Watch, the red-main check or
+simulator)). GitHub often has no Apple runner free and cancels the job, which fails the run, so it
+runs once a day instead of on every push (`gh workflow run apple.yml --ref <branch>` checks a branch), and nothing requires this workflow: not Build Status, CI Watch, the red-main check or
 `latest-green-sha.sh`. A compile failure shows as a red run of this workflow only.
 
 ### Server Tests Workflow
