@@ -3612,7 +3612,7 @@ A backend on the engine holds an `EngineDryer`, which answers all of these excep
 | Happy Hare | Heated and/or passive, per box or per gate | ✅ | `MMU_HEATER DRY=1 TEMP=<t> TIMER=<mins>` / `MMU_HEATER STOP=1` (TIMER is minutes; see [Happy Hare Specifics](#happy-hare-specifics)) |
 | QIDI Box | Heated, one per box | ✅ | `ENABLE_BOX_DRY BOX=<n> TEMP=<t> END_TIME=<h>` / `DISABLE_BOX_DRY BOX=<n>`; END_TIME is whole hours, rounded up. Without `box_extras`: the helper macros `HELIX_BOX_DRY BOX=<n> TEMP=<t> MINUTES=<m> END=<epoch>` / `HELIX_BOX_DRY_STOP`, and a start is refused until they are installed, since nothing else would end the heat. A stop always turns the heater off directly first |
 | CFS (Creality K2) | Passive, one per box | ❌ | No drying hardware - CFS reports temperature and humidity only |
-| AFC (Box Turtle / OpenAMS / ACE) | Heated, one per ACE unit; passive where a unit only reports climate | ✅ ACE units only | `AFC_ACE_DRY UNIT=<name> TEMP=<t> DURATION=<m>` / `AFC_ACE_DRY_STOP UNIT=<name>` ([FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md#ace-pro-units-afc_ace-name-afc_ace2-name)) |
+| AFC (Box Turtle / OpenAMS / ACE / Bambu AMS) | Heated, one per ACE unit and per Bambu AMS with a heater; passive where a unit only reports climate | ✅ ACE and Bambu AMS units | `AFC_ACE_DRY UNIT=<name> TEMP=<t> DURATION=<m>` / `AFC_ACE_DRY_STOP UNIT=<name>` ([ACE](FILAMENT_BACKEND_AFC.md#ace-pro-units-afc_ace-name-afc_ace2-name)); `AFC_BAMBU_HEATER_START UNIT=<name> TEMP=<t> TIME=<m> [ROTATE=1]` / `AFC_BAMBU_HEATER_STOP UNIT=<name>` ([Bambu AMS](FILAMENT_BACKEND_AFC.md#bambu-ams-units-afc_bambuams-name)) |
 | AD5X IFS | None | ❌ | Not supported |
 | Snapmaker U1 (SnapSwap) | None | ❌ | Not supported |
 | Tool Changer, INDX, Lane Status | None | ❌ | Not applicable |
@@ -3688,7 +3688,7 @@ that do not fit wrap under the others (`ContextMenu::decide_column_flow()`).
 | **Mark Available** | Tell the firmware a gate it marked empty has filament | `IGateSelector::gate_marked_empty()` (Happy Hare) |
 | **Pick up** / **Park** | Mount this tool, or dock it | Tool changers |
 | **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Feeds Tool and Runout Backup | Greyed until the lane records have been read (`ams_lane_records_ready`) |
-| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its New Spool list, or scan a label or tag, to put a spool in this slot | Select and QR with Spoolman; the tag with a tag reader |
+| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its New Spool list, or scan a label or tag, to put a spool in this slot | Select and QR with Spoolman; the tag with a tag reader: the lane's own where the backend has one (`IRfidScan`), else the printer's (`spool_tags_available`) |
 | **Remove** | Clear the slot's assignment | When the slot carries one. Greyed, with the reason, while a print draws from the lane or the backend refuses (`clear_spool_refusal()`) |
 
 Moving the selector to a gate is the selector menu's (`ams_selector_menu.xml`), not this one's.
@@ -4153,7 +4153,7 @@ refresh and poll as its slots:
 | Backend | Index | Store |
 |---------|-------|-------|
 | CFS | Fork: the payload's external slot (`T<that>` is what box.py registers), so `lane5` on one box. Stock: `lane17` (index 16, past every bay) | `lane_data`. The Fork index can be a bay of a box off the bus; a slot's record there is never overwritten or deleted |
-| AFC, Happy Hare | one past the lanes | the extras namespace (`helix-screen-afc-overrides`, `helix-screen-hh-overrides`): HelixScreen never writes `lane_data` on these, so slicers do not see the bypass spool there |
+| AFC, Happy Hare | Happy Hare: one past the lanes. AFC: `kNamedBypassIndex`, key `bypass`, since its lanes come and go | the extras namespace (`helix-screen-afc-overrides`, `helix-screen-hh-overrides`): HelixScreen never writes `lane_data` on these, so slicers do not see the bypass spool there |
 | ACE while the ACEPRO driver writes `lane_data` | one past the lanes | `helix-screen-ace-overrides`, for the same reason |
 | Every other `AmsSubscriptionBackend` (AD5X IFS, ACE, QIDI, Snapmaker U1, OpenAMS, tool changers, INDX) | one past the lanes | `lane_data` |
 | No filament backend | lane 0 (`lane1`) | `lane_data`, kept and polled by AmsState |
@@ -4639,6 +4639,9 @@ A caller spells out what a backend without the interface means: the sidebar's bu
   `park_active_tool()`, which runs through `AmsSubscriptionBackend::run_park_active_tool()` (print gate and
   claim). The tool changer, INDX, the Snapmaker U1, MultiACE and AFC implement it. Callers ask
   `helix::usable_tool_park()`, nullptr where the machine cannot park.
+- `ILoadHeadChoice` (`include/ams_load_head_choice.h`) -- The heads a slot can load into, the one it feeds now
+  first, and `load_into_head()` to load it into one of them. Two make the sidebar's Load ask which. AFC
+  implements it for a lane behind a filament switch. Without it a load goes where the slot feeds.
 - `IEditFollowUp` (`include/ams_edit_follow_up.h`) -- The question a slot edit raises about printer state it did
   not write, and the run on yes (§ Edit follow-ups). INDX and the Snapmaker U1 implement it. INDX's run goes through
   `AmsSubscriptionBackend::run_edit_follow_up()`, which refuses while a print holds the printer.

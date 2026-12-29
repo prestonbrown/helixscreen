@@ -4860,7 +4860,7 @@
   <translation tag="Right belt" nl="Rechterriem"/>
   <translation tag="Role:" nl="Rol:"/>
   <translation tag="Roomy" nl="Ruim"/>
-  <translation tag="Rotate" nl="Draaien"/>
+  <translation tag="Rotate spools" nl="Spoelen draaien"/>
   <translation tag="Rotating tips for using your printer" nl="Wisselende tips voor het gebruik van je printer"/>
   <translation tag="Rotation" nl="Rotatie"/>
   <translation tag="Rotation and flip for %s" nl="Draaien en spiegelen voor %s"/>
@@ -5613,6 +5613,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." nl="Overstappen op MPC vereist een configwijziging en herstart van Klipper."/>
   <translation tag="Switching to {}" nl="Wisselen naar {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." nl="Wisselen naar {}. De printer warmt op, purget en hervat dan de print."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" nl="Het wisselen van printkop duurde te lang, dus er is niets geladen"/>
   <translation tag="Sync" nl="Sync"/>
   <translation tag="Sync Feedback" nl="Sync-feedback"/>
   <translation tag="Sync during printing" nl="Synchroniseren tijdens printen"/>
@@ -5641,6 +5642,7 @@
   <translation tag="TZ V6 2.0" nl="TZ V6 2.0"/>
   <translation tag="Tab" nl="Tab"/>
   <translation tag="Tag Parts" nl="Onderdelen markeren"/>
+  <translation tag="Tag scan failed" nl="Tag scannen mislukt"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." nl="Haal hem eraf als hij koel is. De kant met de letter F is de voorkant."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." nl="Haal de PEI-plaat van het verwarmde bed en tik op Volgende. De printkoppen meten het kale bed."/>
   <translation tag="Take the build plate off first" nl="Haal eerst de bouwplaat van het bed"/>
@@ -5975,6 +5977,7 @@
   <translation tag="The hub is clear. {} can load now." nl="De hub is vrij. {} kan nu laden."/>
   <translation tag="The label didn&apos;t print: {}" nl="Het label is niet geprint: {}"/>
   <translation tag="The lane did not reach the toolhead" nl="De baan bereikte de printkop niet"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" nl="De baan is niet van printkop gewisseld, dus er is niets geladen"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." nl="De baan vergeet deze spoel. Er wordt niets ontladen."/>
   <translation tag="The lane is empty and ready for a new spool." nl="De baan is leeg en klaar voor een nieuwe spoel."/>
   <translation tag="The lane is loaded. Resume the print?" nl="De baan is geladen. Print hervatten?"/>
@@ -6443,6 +6446,7 @@
   <translation tag="This skew is saved. Prints run with it." nl="Deze scheefstand is opgeslagen. Prints gebruiken hem."/>
   <translation tag="This skew is too large to be real. Measure the ring again." nl="Deze scheefstand is te groot om te kloppen. Meet de ring opnieuw."/>
   <translation tag="This slot feeds no tool" nl="Dit slot voedt geen tool"/>
+  <translation tag="This spool can load into either toolhead." nl="Deze spoel kan in elk van beide printkoppen worden geladen."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." nl="Deze spoel is hier niet meer. Verwerp, plaats hem terug en bewerk hem daarna."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." nl="Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." nl="De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan."/>

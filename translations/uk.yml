@@ -5000,7 +5000,6 @@ translations:
   Right belt: ''
   'Role:': ''
   Roomy: ''
-  Rotate: ''
   Rotating tips for using your printer: ''
   Rotation: ''
   Rotation and flip for %s: ''
@@ -7934,3 +7933,8 @@ translations:
   Start Queue: ''
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : ''
+  This spool can load into either toolhead.: ''
+  Rotate spools: ''
+  Tag scan failed: ''
+  "Switching toolheads took too long, so nothing was loaded": ""
+  "The lane did not switch toolheads, so nothing was loaded": ""

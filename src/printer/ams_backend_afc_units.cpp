@@ -87,6 +87,15 @@ void AmsBackendAfc::apply_unit_environment() {
             unit.environment = ace->second.environment;
             has_unit_environment_ = true;
         }
+        const auto bambu = bambu_units_.find(unit.name);
+        if (bambu != bambu_units_.end()) {
+            const AfcBambuUnit& known = bambu->second;
+            const bool bmcu = afc::is_bmcu_firmware(known.fw_version, known.fw_model);
+            unit.model = bmcu ? "bmcu" : known.model;
+            // A BMCU has no sensor: the humidity it sends is a constant.
+            unit.environment = bmcu ? std::nullopt : known.environment;
+            has_unit_environment_ = has_unit_environment_ || unit.environment.has_value();
+        }
     }
     if (oams_env_.empty()) {
         return;
@@ -225,15 +234,19 @@ bool AmsBackendAfc::lane_in_applied_unit(const std::string& lane_name) const {
 }
 
 void AmsBackendAfc::rebuild_unit_map_when_complete() {
-    // Only once every unit has its lanes: earlier, the last unit would get empty slots.
+    // Units AFC listed as objects carry their lanes in the list itself.
+    if (unit_infos_.empty() && !no_units_listed_) {
+        return;
+    }
+    // The first time only once every unit has its lanes: that list fixes the slot order.
     int units_with_lanes = 0;
     for (const auto& ui : unit_infos_) {
         if (!ui.lanes.empty()) {
             units_with_lanes++;
         }
     }
-    if (units_with_lanes == static_cast<int>(unit_infos_.size())) {
-        spdlog::debug("[AMS AFC] All {}/{} units have lane data, triggering reorganize",
+    if (lane_order_ || units_with_lanes == static_cast<int>(unit_infos_.size())) {
+        spdlog::debug("[AMS AFC] {}/{} units have lane data, triggering reorganize",
                       units_with_lanes, unit_infos_.size());
         rebuild_unit_map_from_klipper();
     } else {
@@ -253,7 +266,7 @@ void AmsBackendAfc::rebuild_unit_map_from_klipper() {
         }
     }
 
-    if (!unit_lane_map_.empty()) {
+    if (!unit_lane_map_.empty() || lane_order_) {
         if (!slots_.is_initialized() && !discovered_lane_names_.empty()) {
             initialize_slots(discovered_lane_names_);
         }
@@ -476,6 +489,34 @@ bool AmsBackendAfc::apply_gcode_help_response(const nlohmann::json& response) {
 
 // Initial State Query
 
+void AmsBackendAfc::schedule_roster_refresh_locked(const char* reason) {
+    if (!client_) {
+        return;
+    }
+    if (roster_refresh_pending_) {
+        roster_refresh_again_ = true;
+        return;
+    }
+    roster_refresh_pending_ = true;
+    spdlog::info("[AMS AFC] Unit roster changed at runtime ({}), re-querying AFC objects", reason);
+    // Deferred: the caller holds mutex_ mid-frame, and the query names the units
+    // and slots that frame is still building.
+    lifetime_.token().defer("AmsBackendAfc::roster_refresh", [this]() { query_initial_state(); });
+}
+
+void AmsBackendAfc::finish_roster_refresh() {
+    bool again = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        again = roster_refresh_again_;
+        roster_refresh_again_ = false;
+        roster_refresh_pending_ = again;
+    }
+    if (again) {
+        query_initial_state();
+    }
+}
+
 void AmsBackendAfc::query_initial_state() {
     if (!client_) {
         spdlog::warn("[AMS AFC] Cannot query initial state: client is null");
@@ -536,10 +577,13 @@ void AmsBackendAfc::query_initial_state() {
                 } else {
                     spdlog::warn("[AMS AFC] Initial state query returned unexpected format");
                 }
+                finish_roster_refresh();
             });
         },
-        [](const MoonrakerError& err) {
+        [this, token](const MoonrakerError& err) {
             spdlog::warn("[AMS AFC] Failed to query initial state: {}", err.message);
+            token.defer("AmsBackendAfc::query_initial_state_error",
+                        [this]() { finish_roster_refresh(); });
         });
 }
 
@@ -912,6 +956,9 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     system_info_.units.clear();
     system_info_.units.push_back(unit);
     system_info_.total_slots = lane_count;
+    lane_order_.reset();
+    numbered_lanes_.clear();
+    name_record_lanes_locked();
     refresh_unit_toolhead_sensors_unlocked();
 
     // One tool per lane until the lanes' `map` says otherwise.
@@ -928,8 +975,7 @@ void AmsBackendAfc::initialize_slots(const std::vector<std::string>& lane_names)
     discovered_lane_names_.clear();
 }
 
-void AmsBackendAfc::reorder_slots_by_name_unlocked(
-    const std::vector<std::pair<std::string, std::vector<std::string>>>& unit_lanes) {
+void AmsBackendAfc::reorder_slots_by_name_unlocked(const UnitLanes& unit_lanes) {
     // The reorder moves lanes, so each stored index follows its lane's name. A negative one (none,
     // bypass) stays.
     std::array<int*, 3> indices = {&system_info_.current_slot, &system_info_.next_slot,
@@ -940,8 +986,18 @@ void AmsBackendAfc::reorder_slots_by_name_unlocked(
             names[i] = slots_.name_of(*indices[i]);
         }
     }
+    std::vector<std::pair<std::string, std::string>> backups;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        if (const int backup = slots_.backup_for_slot(i); backup >= 0) {
+            backups.emplace_back(slots_.name_of(i), slots_.name_of(backup));
+        }
+    }
 
     slots_.reorganize(unit_lanes);
+
+    for (const auto& [lane, backup] : backups) {
+        slots_.set_backup(slots_.index_of(lane), slots_.index_of(backup));
+    }
 
     for (size_t i = 0; i < indices.size(); ++i) {
         if (*indices[i] >= 0) {
@@ -950,24 +1006,186 @@ void AmsBackendAfc::reorder_slots_by_name_unlocked(
     }
 }
 
+bool AmsBackendAfc::extend_lane_order(UnitLanes& order, const UnitLanes& present) {
+    const auto unit_named = [](UnitLanes& units, const std::string& name) {
+        return std::find_if(units.begin(), units.end(),
+                            [&](const auto& unit) { return unit.first == name; });
+    };
+    const auto lists = [](const std::vector<std::string>& lanes, const std::string& lane) {
+        return std::find(lanes.begin(), lanes.end(), lane) != lanes.end();
+    };
+    for (const auto& [name, lanes] : present) {
+        auto known = unit_named(order, name);
+        if (known == order.end()) {
+            // The same lanes under another unit name.
+            known = std::find_if(order.begin(), order.end(), [&, &lanes = lanes](const auto& unit) {
+                return std::is_permutation(unit.second.begin(), unit.second.end(), lanes.begin(),
+                                           lanes.end());
+            });
+            if (known != order.end()) {
+                known->first = name;
+            }
+        }
+        std::vector<std::string> added;
+        for (const std::string& lane : lanes) {
+            if (known != order.end() && lists(known->second, lane)) {
+                continue;
+            }
+            if (std::any_of(order.begin(), order.end(),
+                            [&](const auto& unit) { return lists(unit.second, lane); })) {
+                return false;
+            }
+            added.push_back(lane);
+        }
+        if (known == order.end()) {
+            order.emplace_back(name, std::move(added));
+        } else if (!added.empty()) {
+            if (std::next(known) != order.end()) {
+                return false;
+            }
+            known->second.insert(known->second.end(), added.begin(), added.end());
+        }
+    }
+    return true;
+}
+
+void AmsBackendAfc::on_klipper_restarted() {
+    AmsEngineBackend::on_klipper_restarted();
+    std::lock_guard<std::mutex> lock(mutex_);
+    lane_order_.reset();
+    // The lists from before the restart would count as complete on the first frame after it.
+    for (AfcUnitInfo& unit : unit_infos_) {
+        unit.lanes.clear();
+    }
+    // numbered_lanes_ stays: records saved by slot number are still placed by the first numbering.
+}
+
+void AmsBackendAfc::clear_departed_unit_locked(const std::string& unit_name,
+                                               const std::vector<std::string>& lanes) {
+    spdlog::info("[AMS AFC] Unit '{}' left; its {} lanes keep their slots", unit_name,
+                 lanes.size());
+    ace_units_.erase(unit_name);
+    bambu_units_.erase(unit_name);
+    for (const std::string& lane : lanes) {
+        lane_sensors_.erase(lane);
+        lane_map_tools_.erase(lane);
+        lane_current_tool_.erase(lane);
+        firmware_mapped_lanes_.erase(lane);
+        cfs_lane_tags_.erase(lane);
+        const int slot = slots_.index_of(lane);
+        slots_.clear_tool_mapping(slot);
+        slots_.set_backup(slot, -1);
+        if (auto* entry = slots_.get_mut(slot)) {
+            entry->info.status = SlotStatus::EMPTY;
+            entry->info.error.reset();
+            entry->info.lane_tools.clear();
+        }
+    }
+}
+
+bool AmsBackendAfc::lane_released_locked(const std::string& lane_name) const {
+    return lane_order_ && (!unit_infos_.empty() || no_units_listed_) &&
+           !lane_in_applied_unit(lane_name);
+}
+
+void AmsBackendAfc::name_record_lanes_locked() {
+    if (override_store_) {
+        configure_lane_record_store_locked(*override_store_);
+    }
+}
+
+void AmsBackendAfc::configure_lane_record_store_locked(
+    helix::ams::FilamentSlotOverrideStore& store) {
+    ams::NamedLanes lanes;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        lanes.by_slot.push_back(slots_.name_of(i));
+    }
+    // An AFC that never completes its unit list keeps the slots as discovered.
+    lanes.by_number = lane_order_ ? numbered_lanes_ : lanes.by_slot;
+    store.name_lanes(std::move(lanes));
+}
+
+void AmsBackendAfc::on_lane_records_read_locked() {
+    // Provisional numbers may put a record on another lane.
+    if (lane_order_ && override_store_) {
+        override_store_->migrate_numbered_records();
+    }
+}
+
+int AmsBackendAfc::bypass_lane_index_locked() const {
+    return slots_.is_initialized() ? ams::kNamedBypassIndex : -1;
+}
+
+void AmsBackendAfc::refile_slot_locked(int slot_index) {
+    const ams::LaneId lane = lane_id(slot_index);
+    ams::reset_lane_to_machine_readings(lane);
+    ams::drop_lane_source(lane, ams::ObservationSource::Firmware);
+    ams::drop_lane_source(lane, ams::ObservationSource::Sensed);
+    overrides_.erase(slot_index);
+    auto* entry = slots_.get_mut(slot_index);
+    if (!entry) {
+        return;
+    }
+    if (const auto stated = lane_firmware_readings_.find(entry->backend_name);
+        stated != lane_firmware_readings_.end()) {
+        ams::ingest(lane, stated->second.cache);
+        ams::ingest(lane, stated->second.metered);
+    }
+    if (const auto present = slot_status_reports_filament(entry->info.status)) {
+        ams::Observation sensed(ams::ObservationSource::Sensed);
+        sensed.present = *present;
+        ams::ingest(lane, sensed);
+    }
+    paint_lane_locked(slot_index, entry->info);
+}
+
 /**
- * @brief Reorganize flat slot list into multi-unit structure using unit_lane_map_.
+ * @brief Rebuilds system_info_.units from unit_lane_map_ (unit_name -> [lane_names]).
  *
- * Called from apply_afc_state() after the "units" JSON array has been parsed.
- * Rebuilds system_info_.units from unit_lane_map_ (unit_name → [lane_names]),
- * preserving existing slot data (colors, materials, status) by matching lane names.
+ * Slot data (colors, materials, status) follows its lane by name.
  *
  * @pre mutex_ must be held by caller (via handle_status → apply_afc_state)
- * @pre slots_ must be initialized (slots exist in system_info_.units[0])
  */
 void AmsBackendAfc::reorganize_slots() {
-    if (unit_lane_map_.size() <= 1) {
-        if (!unit_lane_map_.empty() && !system_info_.units.empty()) {
-            const auto& map_name = unit_lane_map_.begin()->first;
-            system_info_.units[0].name = map_name;
+    // By lowest lane number, so the physical order is kept (e.g., the unit with lane0-3 before the
+    // one with lane12-15, regardless of unit name).
+    UnitLanes present(unit_lane_map_.begin(), unit_lane_map_.end());
+    for (auto& [name, lanes] : present) {
+        std::sort(lanes.begin(), lanes.end(), natural_less);
+    }
+    std::sort(present.begin(), present.end(), [](const auto& a, const auto& b) {
+        int min_a = a.second.empty() ? INT_MAX : trailing_number(a.second.front());
+        int min_b = b.second.empty() ? INT_MAX : trailing_number(b.second.front());
+        if (min_a != min_b)
+            return min_a < min_b;
+        return a.first < b.first;
+    });
+
+    std::vector<std::string> names_before;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        names_before.push_back(slots_.name_of(i));
+    }
+    // One unit keeps the registry as it stands, unless the registry holds a lane
+    // that unit does not list: a pooled spare bay (BridgeBox) is an AFC_lane from
+    // startup but belongs to no unit until a unit plugged in later claims it.
+    const bool one_unit_has_all =
+        present.size() == 1 && (!lane_order_ || lane_order_->size() == 1) &&
+        std::all_of(names_before.begin(), names_before.end(), [&](const std::string& lane) {
+            const auto& lanes = present.front().second;
+            return std::find(lanes.begin(), lanes.end(), lane) != lanes.end();
+        });
+    if ((present.empty() && !lane_order_) ||
+        (one_unit_has_all && !(system_info_.units.empty() || system_info_.units[0].absent))) {
+        if (one_unit_has_all) {
+            const std::string& unit_name = present.front().first;
+            lane_order_ = UnitLanes{{unit_name, names_before}};
+            if (numbered_lanes_.empty()) {
+                numbered_lanes_ = names_before;
+                name_record_lanes_locked();
+            }
+            system_info_.units[0].name = unit_name;
             for (const auto& uinfo : unit_infos_) {
-                std::string full_name = uinfo.type + " " + uinfo.name;
-                if (full_name == map_name) {
+                if (uinfo.type + " " + uinfo.name == unit_name) {
                     system_info_.units[0].display_name = uinfo.name;
                     break;
                 }
@@ -978,31 +1196,47 @@ void AmsBackendAfc::reorganize_slots() {
         return;
     }
 
-    // Sort units by their lowest lane number so physical order is preserved
-    // (e.g., unit with lane0-3 before unit with lane12-15, regardless of unit name)
-    std::vector<std::pair<std::string, std::vector<std::string>>> sorted_units(
-        unit_lane_map_.begin(), unit_lane_map_.end());
-    for (auto& [name, lanes] : sorted_units) {
-        std::sort(lanes.begin(), lanes.end(), natural_less);
+    if (!lane_order_) {
+        lane_order_ = present;
+    } else if (UnitLanes order = *lane_order_; extend_lane_order(order, present)) {
+        lane_order_ = std::move(order);
+    } else {
+        spdlog::warn("[AMS AFC] A lane moved to another unit; numbering the slots anew");
+        lane_order_ = present;
+        numbered_lanes_.clear();
     }
-    std::sort(sorted_units.begin(), sorted_units.end(), [](const auto& a, const auto& b) {
-        int min_a = a.second.empty() ? INT_MAX : trailing_number(a.second.front());
-        int min_b = b.second.empty() ? INT_MAX : trailing_number(b.second.front());
-        if (min_a != min_b)
-            return min_a < min_b;
-        return a.first < b.first;
-    });
-    reorder_slots_by_name_unlocked(sorted_units);
+    reorder_slots_by_name_unlocked(*lane_order_);
+    if (numbered_lanes_.empty()) {
+        for (int i = 0; i < slots_.slot_count(); ++i) {
+            numbered_lanes_.push_back(slots_.name_of(i));
+        }
+    }
 
     // Every unit is built anew. What is not derived again below is gone, because the parser that
-    // wrote it may not run again for minutes.
+    // wrote it may not run again for minutes. A unit that left keeps what described it.
+    const std::vector<AmsUnit> units_before = std::move(system_info_.units);
     system_info_.units.clear();
     int global_slot_offset = 0;
-    int unit_idx = 0;
 
-    for (const auto& [unit_name, lanes] : sorted_units) {
+    for (const auto& [unit_name, lanes] : *lane_order_) {
+        const auto before = std::find_if(
+            units_before.begin(), units_before.end(),
+            [&, &unit_name = unit_name](const auto& u) { return u.name == unit_name; });
+        const bool was_absent = before != units_before.end() && before->absent;
+        const bool absent = unit_lane_map_.count(unit_name) == 0;
+        if (absent && !was_absent) {
+            clear_departed_unit_locked(unit_name, lanes);
+        }
+
         AmsUnit unit;
-        unit.unit_index = unit_idx;
+        if (absent && before != units_before.end()) {
+            unit = *before;
+            unit.slots.clear();
+            unit.environment.reset();
+            unit.buffer_health.reset();
+        }
+        unit.absent = absent;
+        unit.unit_index = static_cast<int>(system_info_.units.size());
         unit.name = unit_name;
 
         // Set pretty display name: look up just the instance name from unit_infos_
@@ -1024,34 +1258,48 @@ void AmsBackendAfc::reorganize_slots() {
         // unit.
         unit.has_hub_sensor = false;
         unit.hub_sensor_triggered = false;
-        apply_unit_hub_sensor_locked(unit);
+        if (!absent) {
+            apply_unit_hub_sensor_locked(unit);
+        }
 
         // Populate slots from registry entries (preserves colors, materials, etc.)
         for (int i = 0; i < unit.slot_count; ++i) {
             int gi = global_slot_offset + i;
-            const auto* entry = slots_.get(gi);
-            if (entry) {
-                SlotInfo slot = entry->info;
-                slot.slot_index = i;
-                slot.global_index = gi;
-                unit.slots.push_back(slot);
-            } else {
-                SlotInfo slot;
-                slot.slot_index = i;
-                slot.global_index = gi;
-                slot.status = SlotStatus::UNKNOWN;
-                slot.mapped_tool = gi;
-                slot.color_rgb = kAmsDefaultSlotColor;
-                unit.slots.push_back(slot);
+            auto* entry = slots_.get_mut(gi);
+            if (!entry) {
+                continue;
             }
+            // Back again, the lane has yet to say what it holds: empty would make its spool look
+            // just inserted.
+            if (was_absent && !absent && entry->info.status == SlotStatus::EMPTY) {
+                entry->info.status = SlotStatus::UNKNOWN;
+            }
+            unit.slots.push_back(entry->info);
         }
 
-        system_info_.units.push_back(unit);
-        global_slot_offset += unit.slot_count;
-        ++unit_idx;
+        system_info_.units.push_back(std::move(unit));
+        global_slot_offset += static_cast<int>(lanes.size());
     }
 
     system_info_.total_slots = global_slot_offset;
+
+    name_record_lanes_locked();
+
+    // Only the provisional numbers move, and a slot that is new.
+    bool refiled = false;
+    const int slots = std::max(static_cast<int>(names_before.size()), slots_.slot_count());
+    for (int i = 0; i < slots; ++i) {
+        const std::string before =
+            i < static_cast<int>(names_before.size()) ? names_before[i] : std::string();
+        if (before != slots_.name_of(i)) {
+            refile_slot_locked(i);
+            refiled = true;
+        }
+    }
+    if (refiled && override_store_) {
+        lifetime_.token().defer("AmsBackendAfc::reread_records_of_moved_lanes",
+                                [this]() { reread_lane_records(); });
+    }
 
     // The buffer parser runs again only when a buffer changes.
     apply_buffer_health_to_units();

@@ -4860,7 +4860,7 @@
   <translation tag="Right belt" ja="右ベルト"/>
   <translation tag="Role:" ja="役割:"/>
   <translation tag="Roomy" ja="ゆったり"/>
-  <translation tag="Rotate" ja="回転"/>
+  <translation tag="Rotate spools" ja="スプールを回転"/>
   <translation tag="Rotating tips for using your printer" ja="プリンターの使い方のヒントを順に表示"/>
   <translation tag="Rotation" ja="回転"/>
   <translation tag="Rotation and flip for %s" ja="%s の回転と反転"/>
@@ -5613,6 +5613,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." ja="MPCへの切り替えには設定変更とKlipperの再起動が必要です。"/>
   <translation tag="Switching to {}" ja="{}に切り替えています"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." ja="{} に切り替え中です。プリンターが加熱とパージを行い、印刷を再開します。"/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" ja="ツールヘッドの切り替えに時間がかかりすぎたため、何もロードしていません"/>
   <translation tag="Sync" ja="同期"/>
   <translation tag="Sync Feedback" ja="同期フィードバック"/>
   <translation tag="Sync during printing" ja="印刷中に同期"/>
@@ -5641,6 +5642,7 @@
   <translation tag="TZ V6 2.0" ja="TZ V6 2.0"/>
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
+  <translation tag="Tag scan failed" ja="タグのスキャンに失敗しました"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ja="冷めたら取り外してください。文字Fのある側が手前です。"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ja="PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。"/>
   <translation tag="Take the build plate off first" ja="先にビルドプレートをベッドから外す"/>
@@ -5975,6 +5977,7 @@
   <translation tag="The hub is clear. {} can load now." ja="ハブが空きました。{}を装填できます。"/>
   <translation tag="The label didn&apos;t print: {}" ja="ラベルを印刷できませんでした: {}"/>
   <translation tag="The lane did not reach the toolhead" ja="レーンがツールヘッドに届きませんでした"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" ja="レーンのツールヘッドが切り替わらなかったため、何もロードしていません"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ja="レーンはこのスプールの情報を消去します。排出は行いません。"/>
   <translation tag="The lane is empty and ready for a new spool." ja="レーンは空で、新しいスプールを入れられます。"/>
   <translation tag="The lane is loaded. Resume the print?" ja="レーンを装填しました。印刷を再開しますか?"/>
@@ -6443,6 +6446,7 @@
   <translation tag="This skew is saved. Prints run with it." ja="このスキューは保存済みです。印刷に適用されます。"/>
   <translation tag="This skew is too large to be real. Measure the ring again." ja="このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。"/>
   <translation tag="This slot feeds no tool" ja="このスロットはどのツールにも供給しません"/>
+  <translation tag="This spool can load into either toolhead." ja="このスプールはどちらのツールヘッドにも装填できます。"/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ja="このスプールはもうここにありません。破棄して戻してから編集してください。"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ja="このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。"/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ja="このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。"/>

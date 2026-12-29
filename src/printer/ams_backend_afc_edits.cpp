@@ -43,8 +43,13 @@ bool AmsBackendAfc::firmware_owns_spool_retention() const {
 }
 
 bool AmsBackendAfc::every_lane_reports_remember_spool_locked() const {
-    return !lane_remember_spool_.empty() &&
-           static_cast<int>(lane_remember_spool_.size()) == slots_.slot_count();
+    // By lane: a spare lane no unit has claimed reports it too, and has no slot.
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        if (lane_remember_spool_.count(slots_.name_of(i)) == 0) {
+            return false;
+        }
+    }
+    return !lane_remember_spool_.empty();
 }
 
 AmsError AmsBackendAfc::set_firmware_spool_retention(bool keep) {
@@ -52,7 +57,9 @@ AmsError AmsBackendAfc::set_firmware_spool_retention(bool keep) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (int i = 0; i < slots_.slot_count(); ++i) {
-            lanes.push_back(slots_.name_of(i));
+            if (!system_info_.slot_absent(i)) {
+                lanes.push_back(slots_.name_of(i));
+            }
         }
     }
     // AFC saves the value per lane in its own config; the next status frame
@@ -561,6 +568,14 @@ AmsError AmsBackendAfc::apply_endless_spool_backup(int slot_index, int backup_sl
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        // The unit of either lane may have been unplugged since the editor opened.
+        for (const int slot : {slot_index, backup_slot}) {
+            if (slot >= 0) {
+                if (AmsError error = validate_slot_index_locked(slot); !error.success()) {
+                    return error;
+                }
+            }
+        }
         // A registry behind the slot count gives an empty name, which the check below refuses.
         lane_name = slots_.name_of(slot_index);
         if (backup_slot >= 0) {

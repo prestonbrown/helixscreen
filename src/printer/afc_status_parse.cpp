@@ -506,6 +506,8 @@ StateDelta parse_state(const nlohmann::json& afc) {
     if (lanes) {
         d.lanes = parse_lane_data(*lanes);
     }
+    const auto* lane_list = json_util::find_array(afc, "lanes");
+    d.no_lanes = lane_list != nullptr && lane_list->empty();
     const auto* units = json_util::find_array(afc, "units");
     if (units) {
         d.units = parse_units(*units);
@@ -743,9 +745,9 @@ parse_cfs_lane_tags(const nlohmann::json& data) {
     return out;
 }
 
-constexpr const char* kAceKeys[] = {"ace_dryer",          "ace_dryer_target", "ace_dryer_remain",
-                                    "ace_dryer_duration", "ace_temp",         "ace_humidity",
-                                    "ace_slots",          "ace_status",       "ace_action"};
+constexpr const char* kAceKeys[] = {
+    "ace_dryer",    "ace_dryer_target", "ace_dryer_remain", "ace_dryer_duration", "ace_temp",
+    "ace_humidity", "ace_slots",        "ace_status",       "ace_action",         "ace_dry_rotate"};
 
 std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     if (std::none_of(std::begin(kAceKeys), std::end(kAceKeys),
@@ -762,6 +764,7 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     if (const auto v = read_whole_number(data, "ace_dryer_duration")) {
         ace.dryer_duration_min = helix::ace::dryer_duration_minutes(*v);
     }
+    ace.dry_rotate = ams::read_field<bool>(data, "ace_dry_rotate");
     ace.temperature_c = ams::read_field<float>(data, "ace_temp");
     ace.humidity_pct = ams::read_field<float>(data, "ace_humidity");
     ace.status = ams::read_field<std::string>(data, "ace_status");
@@ -786,7 +789,90 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
     return ace;
 }
 
+constexpr const char* kBambuKeys[] = {"has_heater",    "dry_max_temp", "drying",     "dry_target",
+                                      "dry_remaining", "dry_minutes",  "dry_rotate", "temperature",
+                                      "humidity",      "ams_model",    "fw_version", "fw_model"};
+
+/// A cycle's time as a whole number of minutes, read from @p unit units of a
+/// second each and rounded up; null clears it.
+Clearable<int> read_minutes(const nlohmann::json& data, const char* key, int seconds_per_unit) {
+    const Clearable<float> v = read_clearable<float>(data, key);
+    if (!v || !*v) {
+        return v ? Clearable<int>{std::optional<int>{}} : std::nullopt;
+    }
+    const long seconds = std::lround(**v * static_cast<float>(seconds_per_unit));
+    return std::optional<int>{seconds <= 0 ? 0 : static_cast<int>((seconds + 59) / 60)};
+}
+
+std::optional<BambuUnitDelta> parse_bambu_unit(const nlohmann::json& data) {
+    if (std::none_of(std::begin(kBambuKeys), std::end(kBambuKeys),
+                     [&data](const char* key) { return json_util::has_member(data, key); })) {
+        return std::nullopt;
+    }
+    BambuUnitDelta bambu;
+    bambu.has_heater = ams::read_field<bool>(data, "has_heater");
+    bambu.dry_max_temp_c = ams::read_field<float>(data, "dry_max_temp");
+    bambu.drying = ams::read_field<bool>(data, "drying");
+    bambu.dry_target_c = read_clearable<float>(data, "dry_target");
+    bambu.dry_remaining_min = read_minutes(data, "dry_remaining", 1);
+    bambu.dry_duration_min = read_minutes(data, "dry_minutes", 60);
+    bambu.dry_rotate = read_clearable<int>(data, "dry_rotate");
+    bambu.temperature_c = read_clearable<float>(data, "temperature");
+    bambu.humidity_pct = read_clearable<float>(data, "humidity");
+    bambu.model = ams::read_field<std::string>(data, "ams_model");
+    bambu.fw_version = read_clearable<std::string>(data, "fw_version");
+    bambu.fw_model = read_clearable<std::string>(data, "fw_model");
+    return bambu;
+}
+
+/// @p obj[key] as a map of its string-valued members; a member of another type
+/// (null for an outlet with no extruder) is left out.
+std::optional<std::map<std::string, std::string>> read_string_map(const nlohmann::json& obj,
+                                                                  const char* key) {
+    const auto* it = json_util::find_object(obj, key);
+    if (it == nullptr) {
+        return std::nullopt;
+    }
+    std::map<std::string, std::string> out;
+    json_util::for_each_member(*it, [&](const std::string& name, const nlohmann::json& value) {
+        if (value.is_string() && !value.get<std::string>().empty()) {
+            out[name] = value.get<std::string>();
+        }
+    });
+    return out;
+}
+
 } // namespace
+
+bool is_bmcu_firmware(const std::string& version, const std::string& model) {
+    constexpr int kFirstBmcuMajor = 10;
+    return model == "AMS08" &&
+           (version == "00.00.00.00" ||
+            helix::text_io::parse_leading<int>(version).value_or(0) >= kFirstBmcuMajor);
+}
+
+SwitchDelta parse_switch(const nlohmann::json& data) {
+    SwitchDelta d;
+    d.answering = ams::read_field<bool>(data, "answering");
+    d.calibrated = ams::read_field<bool>(data, "calibrated");
+    d.outlets = read_string_map(data, "outlets");
+    d.lanes = read_string_map(data, "lanes");
+    return d;
+}
+
+std::optional<std::map<std::string, bool>> parse_rfid_scan_lanes(const nlohmann::json& data) {
+    const auto* lanes = json_util::find_object(data, "lanes");
+    if (lanes == nullptr) {
+        return std::nullopt;
+    }
+    std::map<std::string, bool> out;
+    json_util::for_each_member(*lanes, [&](const std::string& name, const nlohmann::json& value) {
+        if (!name.empty()) {
+            out[name] = value.is_boolean() && value.get<bool>();
+        }
+    });
+    return out;
+}
 
 std::optional<AceAction> parse_ace_action(std::string_view action) {
     action = helix::text_io::trim(action);
@@ -831,6 +917,7 @@ LaneDrive lane_drive(std::string_view lane_status, bool prep_staging,
 std::vector<std::string> unit_object_fields() {
     std::vector<std::string> fields = {"lanes", "extruders", "hubs", "buffers", "cfs"};
     fields.insert(fields.end(), std::begin(kAceKeys), std::end(kAceKeys));
+    fields.insert(fields.end(), std::begin(kBambuKeys), std::end(kBambuKeys));
     return fields;
 }
 
@@ -839,6 +926,7 @@ UnitObjectDelta parse_unit_object(const nlohmann::json& data) {
                       read_string_list(data, "hubs"), read_string_list(data, "buffers")};
     if (data.is_object()) {
         d.ace = parse_ace_unit(data);
+        d.bambu = parse_bambu_unit(data);
         d.cfs_lane_tags = parse_cfs_lane_tags(data);
     }
     return d;
@@ -943,6 +1031,10 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
             f.extruders[*ext] = parse_extruder_object(value);
         } else if (auto buf = object_name(key, "AFC_buffer ")) {
             f.buffers[*buf] = parse_buffer(value);
+        } else if (auto sw = object_name(key, "AFC_BridgeBox_switch ")) {
+            f.switches[*sw] = parse_switch(value);
+        } else if (key == "AFC_RFID_scan") {
+            f.rfid_scan_lanes = parse_rfid_scan_lanes(value);
         } else if (key.rfind("AFC_", 0) == 0 && key.find(' ') != std::string::npos) {
             f.units[key] = parse_unit_object(value);
         }

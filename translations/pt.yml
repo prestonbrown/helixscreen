@@ -5025,7 +5025,7 @@ translations:
   Right belt: "Correia direita"
   'Role:': 'Função:'
   Roomy: Amplo
-  Rotate: Girar
+  Rotate spools: Girar carretéis
   Rotating tips for using your printer: Dicas rotativas para sua impressora
   Rotation: Rotação
   Rotation and flip for %s: 'Rotação e inversão de %s'
@@ -5794,6 +5794,7 @@ translations:
   System detected: Sistema detectado
   System is {}: 'O sistema está: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: Falha ao ler a etiqueta
   TANGLE: EMARANHADO
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Detecção de cor de filamento TD-1
@@ -6673,6 +6674,7 @@ translations:
   This skew is saved. Prints run with it.: Este skew está salvo. As impressões o usam.
   This skew is too large to be real. Measure the ring again.: Este skew é grande demais para ser real. Meça o anel de novo.
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
+  This spool can load into either toolhead.: 'Este carretel pode ser carregado em qualquer um dos dois cabeçotes.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'
@@ -7998,3 +8000,5 @@ translations:
   Start Queue: Iniciar fila
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : A impressora faz o home e afasta a mesa do bico. Alguns carretéis amolecem e deformam com o calor. Nada se move a partir desta tela até você confirmar que os carretéis saíram da mesa. Impressões e macros enviadas de um computador não são bloqueadas.
+  "Switching toolheads took too long, so nothing was loaded": "A mudança de cabeçote demorou demais, por isso nada foi carregado"
+  "The lane did not switch toolheads, so nothing was loaded": "A lane não mudou de cabeçote, por isso nada foi carregado"

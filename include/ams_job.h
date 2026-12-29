@@ -44,6 +44,7 @@ struct JobRequest {
     /// (kActiveHeadSlot, kExternalSpoolSlot, AmsBackend::kClearToolheadSlot).
     int target = -1;
     std::vector<int> slots = {}; ///< LoadBatch and UnloadBatch, never empty
+    int head = -1;               ///< Load: the head the user picked, -1 for where the slot feeds
 };
 
 /// Who tells the user that Klipper rejected a job's script.
@@ -93,6 +94,11 @@ struct JobPlan {
     /// have stopped short each is sent again, as a command of its own.
     std::vector<std::string> unwind;
     RefusalReport refusal_report = RefusalReport::Both;
+    /// A script that goes ahead of gcode on its own, for firmware that can refuse it and still
+    /// answer ok. The backend's send_job() sends gcode only once it has seen this one take effect.
+    std::string first;
+    int first_head = -1;    ///< with `first`: the head first_lane has to feed before gcode may go
+    std::string first_lane; ///< with `first`: the firmware's name of the lane both scripts name
 };
 
 /// How a job's script ended.

@@ -25,6 +25,7 @@
 #include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_load_sensor_place.h"
+#include "ams_rfid_scan.h"
 #include "ams_state.h"
 #include "ams_tray_projection.h"
 #include "ams_tray_shell_draw.h"
@@ -1933,6 +1934,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
     case MenuAction::PARK:
     case MenuAction::CLEAR_FAULT:
     case MenuAction::MARK_AVAILABLE:
+    case MenuAction::SCAN_RFID:
         break;
     default:
         return false; // caller's own switch owns it
@@ -2021,6 +2023,16 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
                                : AmsErrorHelper::not_supported("Mark available not supported");
         if (error.result != AmsResult::SUCCESS) {
             notify_ams_error(error, lv_tr("Mark available failed"));
+        }
+        break;
+    }
+
+    case MenuAction::SCAN_RFID: {
+        IRfidScan* const rfid = backend->as<IRfidScan>();
+        AmsError error =
+            rfid ? rfid->scan_rfid_tag(slot) : AmsErrorHelper::not_supported("RFID scan");
+        if (error.result != AmsResult::SUCCESS) {
+            notify_ams_error(error, lv_tr("Tag scan failed"));
         }
         break;
     }

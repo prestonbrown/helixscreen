@@ -5001,7 +5001,7 @@ translations:
   Right belt: Right belt
   'Role:': 'Role:'
   Roomy: Roomy
-  Rotate: Rotate
+  Rotate spools: Rotate spools
   Rotating tips for using your printer: Rotating tips for using your printer
   Rotation: Rotation
   Rotation and flip for %s: Rotation and flip for %s
@@ -5767,6 +5767,7 @@ translations:
   System detected: System detected
   System is {}: System is {}
   T0, T1, T2: T0, T1, T2
+  Tag scan failed: Tag scan failed
   TANGLE: TANGLE
   TD {:.1f}: TD {:.1f}
   TD-1 filament color detection: TD-1 filament color detection
@@ -6636,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: This skew is saved. Prints run with it.
   This skew is too large to be real. Measure the ring again.: This skew is too large to be real. Measure the ring again.
   This slot feeds no tool: This slot feeds no tool
+  This spool can load into either toolhead.: This spool can load into either toolhead.
   This spool is no longer here. Discard, put it back, then edit it.: This spool is no longer here. Discard, put it back, then edit it.
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: This spool's details haven't loaded from Spoolman yet. Try Save again.
@@ -7936,3 +7938,5 @@ translations:
   Start Queue: Start Queue
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  "Switching toolheads took too long, so nothing was loaded": "Switching toolheads took too long, so nothing was loaded"
+  "The lane did not switch toolheads, so nothing was loaded": "The lane did not switch toolheads, so nothing was loaded"

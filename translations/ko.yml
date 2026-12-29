@@ -4998,7 +4998,7 @@ translations:
   Right belt: '오른쪽 벨트'
   'Role:': '역할:'
   Roomy: '넓게'
-  Rotate: '회전'
+  Rotate spools: '스풀 회전'
   Rotating tips for using your printer: '프린터 사용 팁 순환 표시'
   Rotation: '회전'
   Rotation and flip for %s: '%s의 회전 및 뒤집기'
@@ -5765,6 +5765,7 @@ translations:
   System detected: '시스템 감지됨'
   System is {}: '시스템 상태: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: '태그 스캔 실패'
   TANGLE: '엉킴'
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: 'TD-1 필라멘트 색상 감지'
@@ -6637,6 +6638,7 @@ translations:
   This skew is saved. Prints run with it.: '이 틀어짐은 저장되었습니다. 출력에 적용됩니다.'
   This skew is too large to be real. Measure the ring again.: '실제로 있을 수 없을 만큼 큰 틀어짐입니다. 링을 다시 측정하세요.'
   This slot feeds no tool: '이 슬롯은 어떤 툴에도 연결되어 있지 않습니다'
+  This spool can load into either toolhead.: '이 스풀은 두 툴헤드 중 어느 쪽에든 로드할 수 있습니다.'
   This spool is no longer here. Discard, put it back, then edit it.: '이 스풀은 더 이상 여기에 없습니다. 버리고 다시 넣은 뒤 편집하세요.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '이 스풀이 소진되어 CFS가 남은 필라멘트를 뒤로 되감을 수 없습니다.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Spoolman에서 이 스풀의 세부 정보를 아직 불러오지 못했습니다. 다시 저장을 시도하세요.'
@@ -7939,3 +7941,5 @@ translations:
   Start Queue: 대기열 시작
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : 프린터가 원점 복귀 후 플레이트를 노즐에서 멀리 이동합니다. 일부 스풀은 열에 물러져 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않습니다. 컴퓨터에서 보낸 출력과 매크로는 차단되지 않습니다.
+  "Switching toolheads took too long, so nothing was loaded": "툴헤드 전환이 너무 오래 걸려 아무것도 로드하지 않았습니다"
+  "The lane did not switch toolheads, so nothing was loaded": "레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"

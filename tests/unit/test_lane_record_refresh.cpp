@@ -143,8 +143,27 @@ namespace {
 /// An AFC backend on a mock Moonraker.
 class StartedAfc : public helix::AmsBackendAfc {
   public:
-    explicit StartedAfc(helix::IMoonrakerAPI* api) : helix::AmsBackendAfc(api, nullptr) {
-        helix::AfcTestAccess::initialize_slots(*this, std::vector<std::string>{"lane1", "lane2"});
+    explicit StartedAfc(helix::IMoonrakerAPI* api,
+                        const std::vector<std::string>& lanes = {"lane1", "lane2"})
+        : helix::AmsBackendAfc(api, nullptr) {
+        helix::AfcTestAccess::initialize_slots(*this, lanes);
+    }
+    void feed(const nlohmann::json& frame) {
+        const nlohmann::json update = {{"params", nlohmann::json::array({frame, 0.0})}};
+        helix::AfcTestAccess::handle_status_update(*this, update);
+    }
+    /// AFC lists @p units and no others; each has sent its lanes. @p lane3 is that lane's object.
+    void list_units(const std::vector<std::pair<std::string, std::vector<std::string>>>& units,
+                    const nlohmann::json& lane3) {
+        nlohmann::json frame = {{"AFC", {{"units", nlohmann::json::array()}}}};
+        for (const auto& [name, lanes] : units) {
+            frame["AFC"]["units"].push_back("BambuAMS " + name);
+            frame["AFC_BambuAMS " + name] = {{"lanes", lanes}};
+        }
+        frame["AFC_lane lane3"] = lane3;
+        feed(frame);
+        helix::AfcTestAccess::refresh_lane_records(*this);
+        settle();
     }
     /// Start once registered, so the lane ids the read files onto exist.
     void start_now() {
@@ -196,6 +215,73 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE_FALSE(helix::ams::lane_sources(reg.lane(0)).record.has_value());
     CHECK(reg->get_slot_info(0).brand.empty());
     CHECK(reg->get_slot_info(0).spool_name.empty());
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "AFC's extras record stays with its lane as units come and go",
+                 "[lane][refresh][extras][afc]") {
+    constexpr const char* kNs = "helix-screen-afc-overrides";
+    const std::vector<std::string> discovered = {"lane1", "lane2", "lane3", "lane4"};
+    const std::pair<std::string, std::vector<std::string>> first = {"A", {"lane1", "lane2"}};
+    const std::pair<std::string, std::vector<std::string>> second = {"B", {"lane3", "lane4"}};
+    // AFC forgets this lane's spool at an eject, and wipes the lane when its unit leaves.
+    const nlohmann::json loaded = {{"prep", true}, {"load", true}, {"remember_spool", false}};
+    const nlohmann::json wiped = {{"prep", false}, {"load", false}};
+    MockPrinter printer;
+    const auto stored = [&](const char* key) { return printer.client.mock_db_get(kNs, key); };
+    const auto edit_brand = [](StartedAfc& afc, int slot, const char* brand) {
+        const helix::SlotInfo original = afc.get_slot_info(slot);
+        helix::SlotInfo edited = original;
+        edited.brand = brand;
+        (void)afc.commit_user_edit(slot, original, edited);
+        settle();
+    };
+
+    // Two records keyed by slot number. With only unit B there, slot 0 is lane3's and there is no
+    // slot 8.
+    const nlohmann::json placed = {{"lane", "0"}, {"vendor_name", "Polymaker"}};
+    const nlohmann::json unplaced = {{"lane", "8"}, {"vendor_name", "Sunlu"}};
+    printer.client.mock_db_set(kNs, "lane1", placed);
+    printer.client.mock_db_set(kNs, "lane9", unplaced);
+    {
+        helix::test::RegisteredBackend<StartedAfc> reg(&printer.api, discovered);
+        reg->start_now();
+        // The units are not known, so whose record it is is not either.
+        CHECK(stored("lane1") == placed);
+
+        // The move stops halfway: the copy is there, the old record not deleted.
+        printer.client.fail_next("server.database.delete_item");
+        reg->list_units({second}, loaded);
+        CHECK(stored("name:lane3")["vendor_name"] == "Polymaker");
+        CHECK(stored("lane1") == placed);
+        CHECK(stored("lane9") == unplaced);
+        CHECK(reg->get_slot_info(0).brand == "Polymaker");
+    }
+    {
+        // The next connect finds both and has unit A as well, whose lanes sort first.
+        helix::test::RegisteredBackend<StartedAfc> reg(&printer.api, discovered);
+        reg->start_now();
+        reg->list_units({first, second}, loaded);
+        CHECK(reg->get_slot_info(2).brand == "Polymaker");
+        CHECK(reg->get_slot_info(0).brand.empty());
+        CHECK(stored("name:lane3")["vendor_name"] == "Polymaker");
+        CHECK(stored("lane1").is_null());
+        CHECK(stored("lane9") == unplaced);
+
+        edit_brand(*reg, 0, "eSUN");
+        CHECK(stored("name:lane1")["vendor_name"] == "eSUN");
+
+        // B leaves and comes back; its record is neither shown on A's lanes nor lost.
+        // The unit gives up its lanes a frame before AFC.units drops it.
+        reg->feed(
+            {{"AFC_BambuAMS B", {{"lanes", nlohmann::json::array()}}}, {"AFC_lane lane3", wiped}});
+        reg->list_units({first}, wiped);
+        CHECK(reg->get_slot_info(0).brand == "eSUN");
+        edit_brand(*reg, 1, "Prusament");
+        CHECK(stored("name:lane3")["vendor_name"] == "Polymaker");
+        reg->list_units({first, second}, loaded);
+        CHECK(reg->get_slot_info(2).brand == "Polymaker");
+        CHECK(reg->get_slot_info(0).brand == "eSUN");
+    }
 }
 
 namespace {
@@ -265,7 +351,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "an AFC edit writes only AFC's extras, never l
     settle();
 
     CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
-    const nlohmann::json extras = printer.client.mock_db_get("helix-screen-afc-overrides", "lane1");
+    const nlohmann::json extras =
+        printer.client.mock_db_get("helix-screen-afc-overrides", "name:lane1");
     REQUIRE(extras.is_object());
     CHECK(extras["vendor_name"] == "Polymaker");
     // AFC holds these itself; the extras record never states them.

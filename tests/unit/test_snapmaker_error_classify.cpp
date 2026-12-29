@@ -142,6 +142,29 @@ constexpr const char* kPrefsMessage =
 
 } // namespace
 
+TEST_CASE("AFC's spool-scan notice is not a fault here", "[snapmaker][fault-notify]") {
+    // AFC raises it for the stock screen beside an action prompt this screen shows.
+    const nlohmann::json scan = {{"id", 529},
+                                 {"index", 1},
+                                 {"code", 99},
+                                 {"level", 1},
+                                 {"message", "Spool Scanned: Bambu PLA Matte"},
+                                 {"is_persistent", 0}};
+    CHECK_FALSE(faultcodes::read_fault_notification(kPrefsMethod, scan).has_value());
+    const auto standing =
+        faultcodes::read_standing_faults(coded_firmware(), standing_frame({scan, prefs_entry()}));
+    REQUIRE(standing.has_value());
+    REQUIRE(standing->size() == 1);
+    CHECK((*standing)[0] == std::string("!! ") + kPrefsCode + " " + kPrefsMessage);
+    // A real 529 fault still reads, under the notice's own code too.
+    nlohmann::json bad = scan;
+    bad["message"] = "Unknown command";
+    CHECK(faultcodes::read_fault_notification(kPrefsMethod, bad).has_value());
+    bad["code"] = 8;
+    bad["level"] = 3;
+    CHECK(faultcodes::read_fault_notification(kPrefsMethod, bad).has_value());
+}
+
 TEST_CASE_METHOD(RouterFixture, "prose then its coded raise show only our wording",
                  "[snapmaker][fault-notify]") {
     // The console copy first: code-stripped, the generic classifier's to own.

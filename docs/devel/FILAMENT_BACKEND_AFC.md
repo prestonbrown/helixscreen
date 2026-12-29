@@ -26,7 +26,7 @@ AFC hardware types register as different Klipper object prefixes:
 
 The rows after Toolchanger are read from the unit templates on AFC's DEV branch; ACE, ACE 2
 and CFS are not in v1.2.0. HelixScreen needs no per-type code for them: every AFC object that
-is not a lane, hub, buffer, extruder or LED is subscribed as a unit and read for its `lanes`,
+is not a lane, hub, buffer, extruder, LED or filament switch is subscribed as a unit and read for its `lanes`,
 `extruders`, `hubs` and `buffers` arrays (`src/printer/ams_backend_afc.cpp#"required_status_objects(const std::vector<std::string>& afc_objects)"`).
 
 **Critical: OpenAMS uses `AFC_lane`, not `AFC_stepper`.** Both have the same JSON schema and are parsed through the same `apply_lane_status()` function. We subscribe to both object types.
@@ -75,6 +75,35 @@ the units' shared topology where they agree, `MIXED` where they do not, and `HUB
 unit object has been parsed (lane-only frames arrive first, and the object-format unit path
 never populates the roster). A single Box Turtle in toolchanger mode therefore reports
 `PARALLEL` system-wide and draws four toolheads rather than one nozzle behind a hub.
+
+### Units that join at runtime
+
+`AFC.units` can grow while Klipper runs: BridgeBox keeps pooled spare bays (an
+`AFC_BambuAMS` object and its `AFC_lane` objects from startup, in neither `AFC.units` nor
+`AFC.lanes`) and fills one when a unit is plugged in. A lane no unit lists is not a slot,
+so a spare's lanes stay off screen until its unit claims them. When `AFC.units` changes,
+each unit keeps the lanes, extruders, hubs and buffers its object last sent, since
+Moonraker never resends an unchanged object. A unit that joins, or a unit object that
+brings in new lanes, makes `schedule_roster_refresh_locked()` query every AFC object once
+the frame is done: the joined unit's object may have landed before `AFC.units` named it,
+and its lanes' state before they were slots.
+
+**A lane keeps its slot number while the app is connected.** Edits, waiting loads and open
+dialogs hold slot numbers, so `reorganize_slots()` never moves a lane once the numbers are set.
+
+- Until AFC has listed its units and every one of them has sent its lanes, the numbers are
+  provisional: one slot per discovered lane, spares included. That first complete list sets
+  them, units ordered by their lowest lane number (`lane_order_`). An empty `units` beside an
+  empty `lanes` counts too: no slots.
+- A unit that joins later goes after the existing ones, wherever its lanes would sort.
+- A unit that leaves keeps its slots and is marked `AmsUnit::absent`, as a missing CFS box is:
+  its bays read EMPTY, carry no tool, and take no commands. Back again, it has its old numbers.
+  AFC wipes a released lane's spool; those frames are skipped (`lane_released_locked()`), so
+  they are not read as an eject.
+- The next connect builds a new backend, which puts the units in lane order again. A unit
+  removed from the config stays absent until then: a Klipper restart keeps the backend.
+- Only a lane that moves to another unit, or a unit other than the last that gains lanes, still
+  numbers the slots anew. BridgeBox does neither: a bay's lanes are fixed.
 
 ### The `map` Field Problem
 
@@ -284,7 +313,8 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   an empty id clears it. HelixScreen never writes `lane_data`: AFC publishes the id itself.
 - **Fields AFC cannot hold** (color name, catalog pick, total weight, and the vendor and name
   above where AFC cannot take them) go to HelixScreen's extras namespace
-  `helix-screen-afc-overrides`, read by the same 10 s poll as every lane record; a spool id,
+  `helix-screen-afc-overrides`, one record per lane name (`docs/devel/FILAMENT_SLOT_METADATA.md`),
+  read by the same 10 s poll as every lane record; a spool id,
   material or color found there is ignored.
 - **No Spoolman on AFC** (its status `spoolman` is `false` or null): `SET_SPOOL_ID` does nothing
   and still answers OK (in AFC's AFC_spool.py, cmd_SET_SPOOL_ID runs only with Spoolman configured), so a
@@ -1101,7 +1131,7 @@ absent from `src/` and `include/`, and is recorded here so the reasoning is not 
 | Bypass Mode | Yes | Hardware sensor (auto-detect on Box Turtle) |
 | Spoolman | Yes | -- |
 | Auto-Heat on Load | Yes | AFC uses `default_material_temps` from config |
-| Dryer | ACE units only | `AFC_ACE_DRY` / `AFC_ACE_DRY_STOP` on AFC's DEV branch (AFC #879; see [ACE Pro units](#ace-pro-units-afc_ace-name-afc_ace2-name)) |
+| Dryer | ACE and Bambu AMS units | `AFC_ACE_DRY` / `AFC_ACE_DRY_STOP` on AFC's DEV branch (AFC #879; see [ACE Pro units](#ace-pro-units-afc_ace-name-afc_ace2-name)); `AFC_BAMBU_HEATER_START` / `AFC_BAMBU_HEATER_STOP` (see [Bambu AMS units](#bambu-ams-units-afc_bambuams-name)) |
 | Device Actions | Yes | Setup, Speed, Toolhead, Maintenance, Hub & Cutter, Purge & Wipe, Print Behavior (see [Device Operations Overlay](FILAMENT_MANAGEMENT.md#device-operations-overlay)) |
 | Tip forming tuning | `ITipForming`, with `[AFC_form_tip]` and `form_tip_cmd: AFC` | `SET_TIP_FORMING` at runtime, `AFC_TOGGLE_MACRO FORM_TIP=` for unloads, AFC.cfg written on Save (`src/printer/ams_backend_afc_tip_forming.cpp`; the tuner is in [CALIBRATION.md](CALIBRATION.md#the-tip-forming-tuner)) |
 | Hub & Cutter settings | `cut`, `cut_dist`, `afc_bowden_length`, `assisted_retract` of the hub the bowden slider sets (`bowden_hub_unlocked`) | Read from and saved, one key at a time, to the file holding that hub's `[AFC_hub <name>]`: AFC.cfg, else any other `AFC/*.cfg`. AFC's installer puts it in the unit's own `AFC/AFC_<unit>.cfg` (templates/AFC_Turtle_1.cfg), reached through printer.cfg's `[include AFC/*.cfg]`, so HelixScreen lists `AFC/` rather than following AFC.cfg's includes (`src/printer/ams_backend_afc_config_files.cpp`) |
@@ -1193,12 +1223,74 @@ backend is an `IDryer`: `get_dryer_info(unit)` answers for the ACE units that ha
 
 | Action | Command |
 |--------|---------|
-| Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. Refused while anything is under way (`src/printer/ams_backend_afc_jobs.cpp#dryer_start_gcode_locked`); a stop is not. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` is not offered |
+| Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. Refused while anything is under way (`src/printer/ams_backend_afc_jobs.cpp#dryer_start_gcode_locked`); a stop is not. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` with the overlay's Rotate on, offered where the unit publishes `ace_dry_rotate` |
 | Stop | `AFC_ACE_DRY_STOP UNIT=<name>` |
 | Change temp or time | Stop, then start again with what is left (`src/ui/filament/ui_ams_environment_overlay.cpp#restart_cycle`) |
 
 AFC also registers a `temperature_ace` sensor type for `[temperature_sensor]` sections; such
 a sensor is an ordinary Klipper temperature sensor and needs nothing AFC-specific.
+
+#### Bambu AMS units (`AFC_BambuAMS <name>`)
+
+A Bambu AMS run through AFC by a BridgeBox (AFC_BambuAMS.py on the `BridgeBox`
+branch of [J0eB0l/AFC-Klipper-Add-On](https://github.com/J0eB0l/AFC-Klipper-Add-On)) is a
+unit of type `BambuAMS` whose lanes are `AFC_lane` objects. Its unit object adds the AMS's
+dryer and climate:
+
+| Field | Meaning | Lands on |
+|-------|---------|----------|
+| `has_heater` | Whether the unit can dry: true on an AMS 2 Pro or AMS HT, false on an AMS or AMS lite. Its key is what makes the unit read as a Bambu AMS | `DryerInfo::supported`, with `dry_max_temp` above 0 |
+| `dry_max_temp` | The hottest it dries at, °C: 65 on an AMS 2 Pro, 85 on an AMS HT | `DryerInfo::max_temp_c` |
+| `drying` | A cycle runs | `DryerInfo::active` |
+| `dry_target` | The cycle's setpoint, °C; null with no cycle | `DryerInfo::target_temp_c` |
+| `dry_remaining` / `dry_minutes` | Time left in seconds, rounded up to minutes, and the cycle's length in minutes; null with no cycle | `DryerInfo::remaining_min` / `duration_min` |
+| `dry_rotate` | 1 while the cycle turns the spools | `DryerInfo::rotating`: the overlay shows Rotate on, so a cycle it restarts still turns them |
+| `temperature` / `humidity` | The box's readings | `AmsUnit::environment`; the temperature is also `DryerInfo::current_temp_c` |
+| `ams_model` | The hardware: `ams1`, `ams2`, `ht`, `lite`, or `boxed` for an AMS of unknown generation | `AmsUnit::model`, which picks the unit's drawing |
+| `fw_version` / `fw_model` | The firmware the unit reports; null until it answers. A BMCU runs as an `ams1`, but its firmware is `AMS08` at version 10 or later, or at 00.00.00.00 (`afc::is_bmcu_firmware`) | `AmsUnit::model` reads `bmcu` |
+
+`afc::parse_unit_object` reads them into `afc::BambuUnitDelta`, and
+`AmsBackendAfc::apply_bambu_unit` keeps them per unit. A unit with no heater still
+publishes its climate, so it shows as a passive box. A null `temperature` or `humidity` drops
+the reading. The dryer takes 35 °C up to `dry_max_temp` and up to 24 hours: AFC refuses a `TIME`
+over 1440 minutes, while the 35 °C floor is HelixScreen's own (AFC takes any `TEMP` from 0).
+
+| Action | Command |
+|--------|---------|
+| Start | `AFC_BAMBU_HEATER_START UNIT=<name> TEMP=<°C> TIME=<minutes>`, and `ROTATE=1` with the overlay's Rotate on. The unit turns every spool free to spin (AFC drops the flag while a lane has filament in the feeder), so the dryer reports `supports_rotation` without `supports_gate_selection` and the overlay offers Rotate with no lane chips |
+| Stop | `AFC_BAMBU_HEATER_STOP UNIT=<name>` |
+| Change temp or time | The overlay stops the cycle and starts it again with what it shows |
+
+#### Filament switches (`AFC_BridgeBox_switch <name>`)
+
+A filament switch (AFC_BridgeBox_switch.py on the `BridgeBox-Switch` branch of the
+same fork) routes the lanes of the units on its two inlets to either of two extruders, its
+outlets. It is not a unit: `required_status_objects()` subscribes it for `answering`,
+`calibrated`, `outlets` (outlet letter to AFC extruder) and `lanes` (lane to the AFC
+extruder it loads into now), which `afc::parse_switch` reads.
+
+Through `ILoadHeadChoice`, `AmsBackendAfc::load_heads_for_slot()` offers a lane on a switch that answers and is
+calibrated both outlets' heads, the one the lane feeds now first. It offers nothing where an
+outlet is on no head the backend knows. With two heads offered, the AMS panel's Load
+(`AmsOperationSidebar::handle_load_with_preheat`) asks which before anything moves, and
+`load_into_head()` runs that one load with the pick in its `JobRequest`, so nothing of it is left
+for a later load, refused or not. Picking the other head sends two scripts:
+
+```
+AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=<lane> EXTRUDER=<extruder> UNLOAD=1
+CHANGE_TOOL LANE=<lane>
+```
+
+The assign moves the lane to that extruder, unloading it first where it is loaded, and AFC
+keeps the choice outside a print. Outside a print a refused assign raises, which ends the load.
+In a paused print AFC reports the refusal as its own error and still answers ok
+(AFC_BridgeBox_switch.py `_refuse`), so Klipper's answer proves nothing: `AmsBackendAfc::send_job()`
+sends the assign alone, asks for the switch's `lanes`, and sends the `CHANGE_TOOL` only when they
+show the lane on the picked head's extruder. Otherwise the load ends in ERROR and nothing is
+loaded. The assign can take minutes, so the print state is checked again before the `CHANGE_TOOL`:
+a print that runs, or a Resume this screen has sent (`PrinterPrintState::resume_sent()`), ends the
+load the same way, and so does an assign that outlasts its command timeout, once Klipper is through
+it. Picking the head the lane feeds now sends the load alone.
 
 #### Spool tags from ACE and CFS units
 

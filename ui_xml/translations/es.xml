@@ -4860,7 +4860,7 @@
   <translation tag="Right belt" es="Correa derecha"/>
   <translation tag="Role:" es="Rol:"/>
   <translation tag="Roomy" es="Amplio"/>
-  <translation tag="Rotate" es="Girar"/>
+  <translation tag="Rotate spools" es="Girar bobinas"/>
   <translation tag="Rotating tips for using your printer" es="Consejos rotativos para tu impresora"/>
   <translation tag="Rotation" es="Rotación"/>
   <translation tag="Rotation and flip for %s" es="Rotación y volteo de %s"/>
@@ -5613,6 +5613,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." es="Cambiar a MPC requiere modificar la configuración y reiniciar Klipper."/>
   <translation tag="Switching to {}" es="Cambiando a {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." es="Cambiando a {}. La impresora lo calienta y purga, y luego reanuda la impresión."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" es="El cambio de cabezal tardó demasiado, por lo que no se cargó nada"/>
   <translation tag="Sync" es="Sinc."/>
   <translation tag="Sync Feedback" es="Retroalimentación de sincronización"/>
   <translation tag="Sync during printing" es="Sincronizar durante la impresión"/>
@@ -5641,6 +5642,7 @@
   <translation tag="TZ V6 2.0" es="TZ V6 2.0"/>
   <translation tag="Tab" es="Tab"/>
   <translation tag="Tag Parts" es="Marcar Componentes"/>
+  <translation tag="Tag scan failed" es="Error al escanear la etiqueta"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." es="Retíralo cuando esté frío. El lado con la letra F es el frontal."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." es="Retira la lámina PEI de la cama caliente y pulsa Siguiente. Los cabezales miden sobre la cama desnuda."/>
   <translation tag="Take the build plate off first" es="Primero retira la placa de impresión de la cama"/>
@@ -5975,6 +5977,7 @@
   <translation tag="The hub is clear. {} can load now." es="El hub está libre. {} ya puede cargar."/>
   <translation tag="The label didn&apos;t print: {}" es="La etiqueta no se imprimió: {}"/>
   <translation tag="The lane did not reach the toolhead" es="El carril no llegó al cabezal"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" es="El carril no cambió de cabezal, por lo que no se cargó nada"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." es="El carril olvida esta bobina. No se descarga nada."/>
   <translation tag="The lane is empty and ready for a new spool." es="El carril está vacío y listo para una bobina nueva."/>
   <translation tag="The lane is loaded. Resume the print?" es="El carril está cargado. ¿Reanudar la impresión?"/>
@@ -6443,6 +6446,7 @@
   <translation tag="This skew is saved. Prints run with it." es="Este descuadre está guardado. Las impresiones lo usan."/>
   <translation tag="This skew is too large to be real. Measure the ring again." es="Este descuadre es demasiado grande para ser real. Vuelve a medir el anillo."/>
   <translation tag="This slot feeds no tool" es="Esta ranura no alimenta ninguna herramienta"/>
+  <translation tag="This spool can load into either toolhead." es="Esta bobina puede cargarse en cualquiera de los dos cabezales."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." es="Esta bobina ya no está aquí. Descarte, vuelva a ponerla y luego edítela."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." es="Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." es="Los detalles de esta bobina aún no se han cargado desde Spoolman. Vuelve a pulsar Guardar."/>

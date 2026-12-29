@@ -91,7 +91,8 @@ class AmsContextMenu : public ContextMenu {
         CLEAR_FAULT,      ///< Clear a fault the firmware still latches on this slot
         MARK_AVAILABLE,   ///< Tell the firmware a gate it marked empty has filament
         CALIBRATE_PA,     ///< Measure pressure advance for the filament at the nozzle
-        FEED_FILAMENT     ///< Jog an empty lane whose unit has no prep sensor, to its load sensor
+        FEED_FILAMENT,    ///< Jog an empty lane whose unit has no prep sensor, to its load sensor
+        SCAN_RFID         ///< Read this slot's spool tag again
     };
 
     using ActionCallback = std::function<void(MenuAction action, int slot_index)>;
@@ -281,6 +282,9 @@ class AmsContextMenu : public ContextMenu {
     static helix::Subject slot_load_measured_subject_;
     // Eject beside Unload on the loaded lane: 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_eject_shown_subject_;
+    /// Scan Spool Tag on the lane's own reader: 0 hidden (no reader), 1 disabled (busy, or the
+    /// reader refuses now), 2 shown. Above 0 it replaces the printer-wide tag reader's entry.
+    static helix::Subject slot_scan_rfid_subject_;
     // 1 = the slot carries an assignment, so Clear Spool is offered.
     static helix::Subject slot_clear_shown_subject_;
     // Spoolman rows, 1 = shown. Snapshotted per show so the card is measured
@@ -320,6 +324,7 @@ class AmsContextMenu : public ContextMenu {
     void handle_eject();
     void handle_gate_check();
     void handle_load_measured();
+    void handle_scan_rfid();
     void handle_preload();
     void handle_feed_filament();
     void handle_mount();
@@ -470,6 +475,7 @@ class AmsContextMenu : public ContextMenu {
     static void on_eject_cb(lv_event_t* e);
     static void on_gate_check_cb(lv_event_t* e);
     static void on_load_measured_cb(lv_event_t* e);
+    static void on_scan_rfid_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
     static void on_feed_filament_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);

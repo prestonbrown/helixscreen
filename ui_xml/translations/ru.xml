@@ -4932,7 +4932,7 @@
   <translation tag="Right belt" ru="Правый ремень"/>
   <translation tag="Role:" ru="Тип:"/>
   <translation tag="Roomy" ru="Просторно"/>
-  <translation tag="Rotate" ru="Вращать"/>
+  <translation tag="Rotate spools" ru="Вращать катушки"/>
   <translation tag="Rotating tips for using your printer" ru="Сменяющиеся советы по печати"/>
   <translation tag="Rotation" ru="Поворот"/>
   <translation tag="Rotation and flip for %s" ru="Поворот и отражение: %s"/>
@@ -5685,6 +5685,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." ru="Переход на MPC требует изменения конфига и перезапуска Klipper."/>
   <translation tag="Switching to {}" ru="Переключение на {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." ru="Переключение на {}. Принтер нагревает и прочищает его, затем возобновляет печать."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" ru="Переключение печатающей головки заняло слишком много времени, поэтому ничего не загружено"/>
   <translation tag="Sync" ru="Синхр."/>
   <translation tag="Sync Feedback" ru="Обратная связь синхронизации"/>
   <translation tag="Sync during printing" ru="Синхронизация во время печати"/>
@@ -5713,6 +5714,7 @@
   <translation tag="TZ V6 2.0" ru="TZ V6 2.0"/>
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
+  <translation tag="Tag scan failed" ru="Не удалось считать метку"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ru="Снимите, когда остынет. Сторона с буквой F — передняя."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ru="Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу."/>
   <translation tag="Take the build plate off first" ru="Сначала снимите печатную пластину со стола"/>
@@ -6047,6 +6049,7 @@
   <translation tag="The hub is clear. {} can load now." ru="Хаб свободен. {} теперь можно загрузить."/>
   <translation tag="The label didn&apos;t print: {}" ru="Этикетка не напечатана: {}"/>
   <translation tag="The lane did not reach the toolhead" ru="Канал не дошёл до печатающей головки"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" ru="Канал не переключился на другую печатающую головку, поэтому ничего не загружено"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ru="Канал забудет эту катушку. Ничего не выгружается."/>
   <translation tag="The lane is empty and ready for a new spool." ru="Канал пуст и готов к новой катушке."/>
   <translation tag="The lane is loaded. Resume the print?" ru="Канал загружен. Продолжить печать?"/>
@@ -6515,6 +6518,7 @@
   <translation tag="This skew is saved. Prints run with it." ru="Этот перекос сохранён. Печать идёт с ним."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ru="Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова."/>
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
+  <translation tag="This spool can load into either toolhead." ru="Эту катушку можно загрузить в любую из двух печатающих головок."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ru="Этой катушки здесь больше нет. Отмените, верните её на место, затем измените."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ru="Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз."/>

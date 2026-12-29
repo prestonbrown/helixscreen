@@ -494,7 +494,7 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
                     (*copies)[idx] = value;
                 return;
             }
-            const bool canonical = (key == format_lane_key(idx, key_style));
+            const bool canonical = key == format_lane_key(idx, key_style) || key == kBypassLaneName;
             auto seen = canonical_seen.find(idx);
             if (seen == canonical_seen.end() || (canonical && !seen->second)) {
                 if (seen != canonical_seen.end()) {
@@ -506,6 +506,138 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
                 canonical_seen[idx] = canonical;
             }
         });
+    return records;
+}
+
+namespace {
+
+constexpr std::string_view kNamedKeyPrefix = "name:";
+
+/// The key of @p lane's record. Moonraker reads a dot in a key as a path.
+std::string named_lane_key(const std::string& lane) {
+    std::string key(kNamedKeyPrefix);
+    for (const char c : lane) {
+        if (c == '.') {
+            key += "%2E";
+        } else if (c == '%') {
+            key += "%25";
+        } else {
+            key += c;
+        }
+    }
+    return key;
+}
+
+std::string named_record_key(const NamedLanes& lanes, int slot_index) {
+    if (slot_index == kNamedBypassIndex) {
+        return kBypassLaneName;
+    }
+    return slot_index >= 0 && slot_index < static_cast<int>(lanes.by_slot.size())
+               ? named_lane_key(lanes.by_slot[static_cast<size_t>(slot_index)])
+               : std::string();
+}
+
+/// Delete @p keys one after the other, then call @p done with the first failure, if any. A key
+/// already gone is no failure.
+void delete_keys(IMoonrakerAPI* api, const std::string& ns, std::vector<std::string> keys,
+                 std::optional<MoonrakerError> failure,
+                 const helix::SharedCallback<void(const std::optional<MoonrakerError>&)>& done) {
+    if (keys.empty()) {
+        done(failure);
+        return;
+    }
+    const std::string key = std::move(keys.back());
+    keys.pop_back();
+    api->database_delete_item(
+        ns, key, [api, ns, keys, failure, done]() { delete_keys(api, ns, keys, failure, done); },
+        [api, ns, keys, failure, done](const MoonrakerError& err) {
+            const bool keep = failure.has_value() || err.is_not_found();
+            delete_keys(api, ns, keys, keep ? failure : std::optional<MoonrakerError>(err), done);
+        });
+}
+
+} // namespace
+
+std::unordered_map<int, LaneDataRecord> parse_named_records(const nlohmann::json& namespace_doc,
+                                                            const NamedLanes& lanes,
+                                                            const std::string& log_tag) {
+    std::unordered_map<int, LaneDataRecord> records;
+    std::unordered_map<std::string, int> slot_of_key;
+    std::unordered_map<std::string, int> slot_of_name;
+    for (int i = 0; i < static_cast<int>(lanes.by_slot.size()); ++i) {
+        slot_of_key[named_record_key(lanes, i)] = i;
+        slot_of_name[lanes.by_slot[static_cast<size_t>(i)]] = i;
+    }
+    std::vector<std::pair<std::string, const nlohmann::json*>> named_records;
+    helix::json_util::for_each_member(namespace_doc,
+                                      [&](const std::string& key, const nlohmann::json& value) {
+                                          if (key.rfind(kNamedKeyPrefix, 0) == 0) {
+                                              named_records.emplace_back(key, &value);
+                                          }
+                                      });
+    std::vector<int> cut_short;
+    const auto slot_with_key = [&](const std::string& key) {
+        const auto named = slot_of_key.find(key);
+        return named != slot_of_key.end() ? named->second : -1;
+    };
+    const auto written = [](const nlohmann::json& wire) {
+        return helix::json_util::safe_string(wire, "scan_time");
+    };
+    helix::json_util::for_each_member(
+        namespace_doc, [&](const std::string& key, const nlohmann::json& value) {
+            if (!value.is_object() || is_firmware_copy(value)) {
+                return;
+            }
+            const auto parsed = from_lane_data_record(value);
+            if (!parsed) {
+                spdlog::debug("[FilamentSlotOverrideStore:{}] unreadable record under {}", log_tag,
+                              key);
+                return;
+            }
+            int slot = -1;
+            bool numbered = false;
+            const auto moved_to =
+                std::find_if(named_records.begin(), named_records.end(), [&](const auto& named) {
+                    return named.first != key && *named.second == value;
+                });
+            if (is_bypass_record(value)) {
+                slot = kNamedBypassIndex;
+                numbered = key != kBypassLaneName;
+            } else if (key.rfind(kNamedKeyPrefix, 0) == 0) {
+                slot = slot_with_key(key);
+            } else if (moved_to != named_records.end()) {
+                numbered = true;
+                slot = slot_with_key(moved_to->first);
+            } else if (parsed->first < static_cast<int>(lanes.by_number.size())) {
+                numbered = true;
+                const auto named =
+                    slot_of_name.find(lanes.by_number[static_cast<size_t>(parsed->first)]);
+                slot = named != slot_of_name.end() ? named->second : -1;
+            }
+            if (slot < 0) {
+                return;
+            }
+            LaneDataRecord& entry = records[slot];
+            // The named one takes a tie: an interrupted move leaves two equal records.
+            const bool wins =
+                entry.wire.is_null() || (numbered ? written(value) > written(entry.wire)
+                                                  : written(value) >= written(entry.wire));
+            if (numbered) {
+                entry.numbered_keys.push_back(key);
+            }
+            if (numbered && moved_to != named_records.end()) {
+                cut_short.push_back(slot);
+            }
+            if (wins) {
+                entry.move_due = numbered;
+                entry.record = parsed->second;
+                entry.wire = value;
+                entry.key = key;
+            }
+        });
+    for (const int slot : cut_short) {
+        records[slot].move_due = true;
+    }
     return records;
 }
 
@@ -625,9 +757,11 @@ void FilamentSlotOverrideStore::reload_async(ReloadCallback cb,
     const std::string ns = namespace_;
     const bool extras = holds_extras_only();
     ExtrasFields fields;
+    std::shared_ptr<const NamedLanes> lanes;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         fields = extras_fields_;
+        lanes = lanes_;
     }
     const auto narrowed = [extras, fields](std::unordered_map<int, LaneDataRecord> records) {
         if (extras) {
@@ -639,7 +773,7 @@ void FilamentSlotOverrideStore::reload_async(ReloadCallback cb,
     };
     api_->database_get_namespace(
         namespace_,
-        [style, id, cb, on_failure, narrowed](const nlohmann::json& value) {
+        [style, id, cb, on_failure, narrowed, lanes](const nlohmann::json& value) {
             if (!value.is_object()) {
                 if (on_failure) {
                     on_failure();
@@ -647,7 +781,8 @@ void FilamentSlotOverrideStore::reload_async(ReloadCallback cb,
                 return;
             }
             FirmwareCopies copies;
-            auto records = narrowed(parse_namespace_document(value, style, id, &copies));
+            auto records = narrowed(lanes ? parse_named_records(value, *lanes, id)
+                                          : parse_namespace_document(value, style, id, &copies));
             cb(std::move(records), std::move(copies));
         },
         [id, ns, cb, on_failure](const MoonrakerError& err) {
@@ -670,19 +805,59 @@ void FilamentSlotOverrideStore::adopt_read(const std::unordered_map<int, LaneDat
     std::lock_guard<std::mutex> held(clock_->mutex);
     clock_->held.clear();
     clock_->keys.clear();
+    clock_->numbered.clear();
+    clock_->move_due.clear();
     for (const auto& [slot, entry] : records) {
         clock_->held[slot] = entry.wire;
+        if (!entry.numbered_keys.empty()) {
+            clock_->numbered[slot] = entry.numbered_keys;
+        }
+        if (entry.move_due) {
+            clock_->move_due.insert(slot);
+        }
         if (!entry.key.empty()) {
             clock_->keys[slot] = entry.key;
         }
     }
 }
 
+void FilamentSlotOverrideStore::name_lanes(NamedLanes lanes) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    lanes_ = std::make_shared<const NamedLanes>(std::move(lanes));
+    ++lanes_named_;
+}
+
+void FilamentSlotOverrideStore::migrate_numbered_records() {
+    std::vector<std::pair<int, nlohmann::json>> moving;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::lock_guard<std::mutex> held(clock_->mutex);
+        for (const int slot : clock_->move_due) {
+            if (migrated_.insert(slot).second) {
+                moving.emplace_back(slot, clock_->held[slot]);
+            }
+        }
+    }
+    for (auto& [slot, record] : moving) {
+        spdlog::info("[FilamentSlotOverrideStore:{}] moving the record of slot {} to its lane's "
+                     "name",
+                     backend_id_, slot);
+        write_record(slot, std::move(record), WriteCause::User, nullptr);
+    }
+}
+
 FilamentSlotOverrideStore::ReadTicket FilamentSlotOverrideStore::read_ticket() const {
-    return ReadTicket{clock_->landed.load(), clock_->in_flight.load() == 0};
+    std::lock_guard<std::mutex> lock(mutex_);
+    return ReadTicket{clock_->landed.load(), clock_->in_flight.load() == 0, lanes_named_};
 }
 
 bool FilamentSlotOverrideStore::read_still_current(const ReadTicket& ticket) const {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (ticket.lanes_named != lanes_named_) {
+            return false;
+        }
+    }
     return ticket.no_write_in_flight && clock_->in_flight.load() == 0 &&
            clock_->landed.load() == ticket.writes_landed;
 }
@@ -716,12 +891,22 @@ std::string FilamentSlotOverrideStore::writer_refusal(int slot_index) const {
 void FilamentSlotOverrideStore::save_async(int slot_index, const FilamentSlotOverride& ovr,
                                            SaveCallback cb, WriteCause cause) {
     ExtrasFields fields;
+    std::shared_ptr<const NamedLanes> lanes;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         fields = extras_fields_;
+        lanes = lanes_;
     }
+    // An older HelixScreen goes by the number, and has the bypass record one past the lanes.
+    const int number = lanes && slot_index == kNamedBypassIndex
+                           ? static_cast<int>(lanes->by_slot.size())
+                           : slot_index;
     nlohmann::json record = to_lane_data_record(
-        slot_index, holds_extras_only() ? extras_only(ovr, fields) : ovr, key_style_);
+        number, holds_extras_only() ? extras_only(ovr, fields) : ovr, key_style_);
+    if (lanes && !ovr.external_mirror && slot_index >= 0 &&
+        slot_index < static_cast<int>(lanes->by_slot.size())) {
+        record["lane_name"] = lanes->by_slot[static_cast<size_t>(slot_index)];
+    }
     record["scan_time"] = format_iso8601(std::chrono::system_clock::now());
     write_record(slot_index, std::move(record), cause, std::move(cb));
 }
@@ -779,13 +964,30 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
     // One key per slot: no read-modify-write, so edits on different slots
     // cannot race. Callbacks carry copies only; the store may be gone first.
     std::string key = format_lane_key(slot_index, key_style_);
+    bool named = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (lanes_) {
+            named = true;
+            key = named_record_key(*lanes_, slot_index);
+        }
+    }
+    if (key.empty()) {
+        if (cb)
+            cb(false, "no lane has this slot");
+        return;
+    }
+    std::vector<std::string> numbered;
     ++clock_->in_flight;
     std::uint64_t turn = 0;
     {
         std::lock_guard<std::mutex> held(clock_->mutex);
         turn = ++clock_->turns[slot_index];
-        if (const auto read = clock_->keys.find(slot_index); read != clock_->keys.end()) {
+        if (const auto read = clock_->keys.find(slot_index); !named && read != clock_->keys.end()) {
             key = read->second;
+        }
+        if (const auto old = clock_->numbered.find(slot_index); old != clock_->numbered.end()) {
+            numbered = old->second;
         }
         if (const auto was = clock_->held.find(slot_index); was != clock_->held.end()) {
             carry_foreign_keys(was->second, record);
@@ -812,8 +1014,15 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
             on_failed(slot_index);
     };
     auto send = [api = api_, ns = namespace_, key, record, slot_index, clock = clock_, settled,
-                 failed]() {
-        auto landed = [clock, slot_index, record, settled]() {
+                 failed, named, numbered]() {
+        auto landed = [clock, slot_index, record, key, settled]() {
+            {
+                std::lock_guard<std::mutex> held(clock->mutex);
+                clock->numbered.erase(slot_index);
+                if (!record.is_null()) {
+                    clock->keys[slot_index] = key;
+                }
+            }
             {
                 std::lock_guard<std::mutex> held(clock->mutex);
                 if (record.is_null()) {
@@ -825,7 +1034,29 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
             }
             settled();
         };
-        if (record.is_null()) {
+        // A record under the lane's number goes with the one under its name. On a clear it goes
+        // first and on a save last, so one that stops halfway never brings an old record back or
+        // loses one.
+        if (named && record.is_null()) {
+            std::vector<std::string> keys = numbered;
+            keys.insert(keys.begin(), key);
+            delete_keys(api, ns, std::move(keys), std::nullopt,
+                        [landed, failed](const std::optional<MoonrakerError>& failure) {
+                            if (failure) {
+                                failed(*failure);
+                            } else {
+                                landed();
+                            }
+                        });
+        } else if (!numbered.empty()) {
+            api->database_post_item(
+                ns, key, record,
+                [api, ns, numbered, landed]() {
+                    delete_keys(api, ns, numbered, std::nullopt,
+                                [landed](const std::optional<MoonrakerError>&) { landed(); });
+                },
+                failed);
+        } else if (record.is_null()) {
             api->database_delete_item(ns, key, landed, failed);
         } else {
             api->database_post_item(ns, key, record, landed, failed);

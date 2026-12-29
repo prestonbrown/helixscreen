@@ -124,12 +124,21 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
             probe_feature_level(k);
         }
 
+        // Before the lanes: whether one still belongs to a unit decides how its frame is read.
+        for (auto& unit_info : unit_infos_) {
+            if (auto it = frame.units.find(unit_info.klipper_key);
+                lane_order_ && it != frame.units.end() && it->second.lanes) {
+                unit_info.lanes = *it->second.lanes;
+            }
+        }
+
         // Parse AFC_stepper lane objects for sensor states
         // Keys like "AFC_stepper lane1", "AFC_stepper lane2", etc.
         bool lanes_updated = false;
         for (int i = 0; i < slots_.slot_count(); ++i) {
             std::string lane_name = slots_.name_of(i);
-            if (auto it = frame.stepper_lanes.find(lane_name); it != frame.stepper_lanes.end()) {
+            if (auto it = frame.stepper_lanes.find(lane_name);
+                it != frame.stepper_lanes.end() && !lane_released_locked(lane_name)) {
                 apply_lane_status(i, lane_name, it->second);
                 state_changed = true;
                 lanes_updated = true;
@@ -138,7 +147,8 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
 
         for (int i = 0; i < slots_.slot_count(); ++i) {
             std::string lane_name = slots_.name_of(i);
-            if (auto it = frame.lane_lanes.find(lane_name); it != frame.lane_lanes.end()) {
+            if (auto it = frame.lane_lanes.find(lane_name);
+                it != frame.lane_lanes.end() && !lane_released_locked(lane_name)) {
                 apply_lane_status(i, lane_name, it->second);
                 state_changed = true;
                 lanes_updated = true;
@@ -228,11 +238,16 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
 
         // Before anything that places a lane in a unit: units first, or every buffer of the first
         // frame lands on unit 0.
+        const int slots_before_units =
+            slots_.is_initialized() ? system_info_.present_slot_count() : -1;
         for (auto& unit_info : unit_infos_) {
             if (auto it = frame.units.find(unit_info.klipper_key); it != frame.units.end()) {
                 apply_unit_object(unit_info, it->second);
                 if (it->second.ace) {
                     apply_ace_unit(unit_info, *it->second.ace);
+                }
+                if (it->second.bambu) {
+                    apply_bambu_unit(unit_info, *it->second.bambu);
                 }
                 if (it->second.cfs_lane_tags) {
                     for (const auto& [lane, tag] : *it->second.cfs_lane_tags) {
@@ -244,6 +259,28 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
                     }
                 }
                 state_changed = true;
+            }
+        }
+
+        // The lane objects were applied above against the slots as they stood, so
+        // the lanes a unit just brought in missed this frame's state.
+        if (slots_before_units >= 0 && system_info_.present_slot_count() > slots_before_units) {
+            schedule_roster_refresh_locked("a unit brought in new lanes");
+        }
+
+        if (frame.rfid_scan_lanes) {
+            rfid_scan_lanes_ = *frame.rfid_scan_lanes;
+        }
+
+        for (const auto& [name, delta] : frame.switches) {
+            AfcSwitch& sw = switches_[name];
+            sw.answering = delta.answering.value_or(sw.answering);
+            sw.calibrated = delta.calibrated.value_or(sw.calibrated);
+            if (delta.outlets) {
+                sw.outlets = *delta.outlets;
+            }
+            if (delta.lanes) {
+                sw.lanes = *delta.lanes;
             }
         }
 
@@ -630,11 +667,28 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
     }
 
     if (afc.units) {
-        // Capture unit-to-lane mapping for multi-unit reorganization
-        unit_lane_map_ = afc.units->lane_map;
+        // Each unit keeps what its own object last said: Moonraker sends only changed keys, so
+        // a unit whose object did not change never resends its lanes.
+        no_units_listed_ = afc.units->entries.empty();
+        std::vector<AfcUnitInfo> previous_units = std::move(unit_infos_);
+        std::vector<std::string> previous_keys;
+        for (const auto& unit : previous_units) {
+            previous_keys.push_back(unit.klipper_key);
+        }
         unit_infos_.clear();
+        bool unit_joined = false;
         for (const auto& ref : afc.units->refs) {
             AfcUnitInfo info;
+            const auto prev = std::find_if(
+                previous_units.begin(), previous_units.end(),
+                [&](const AfcUnitInfo& p) { return p.klipper_key == ref.klipper_key; });
+            if (prev != previous_units.end()) {
+                info = std::move(*prev);
+            } else {
+                // With no unit before it too: what never changes in its objects (a dryer, the
+                // model) went out before AFC listed it, and is not sent again.
+                unit_joined = units_received_;
+            }
             info.type = ref.type;
             info.name = ref.name;
             info.klipper_key = ref.klipper_key;
@@ -642,7 +696,16 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
                           info.name, info.klipper_key);
             unit_infos_.push_back(std::move(info));
         }
+        units_received_ = true;
+        const bool unit_left =
+            std::any_of(previous_keys.begin(), previous_keys.end(), [&](const std::string& key) {
+                return std::none_of(unit_infos_.begin(), unit_infos_.end(),
+                                    [&](const AfcUnitInfo& u) { return u.klipper_key == key; });
+            });
         refresh_carriage_can_be_empty_locked();
+        if (unit_joined) {
+            schedule_roster_refresh_locked("AFC.units gained a unit");
+        }
 
         // Update existing unit names and connection status (object format)
         const auto& entries = afc.units->entries;
@@ -659,7 +722,16 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         }
 
         // Runs under mutex_, held by handle_status().
-        if (!unit_lane_map_.empty()) {
+        if (unit_left || (no_units_listed_ && lane_order_)) {
+            rebuild_unit_map_when_complete();
+        } else if (no_units_listed_ && afc.no_lanes && slots_.is_initialized()) {
+            // Every lane is a spare: no slots until a unit claims some.
+            lane_order_.emplace();
+            unit_lane_map_.clear();
+            reorganize_slots();
+        }
+        if (!afc.units->lane_map.empty()) {
+            unit_lane_map_ = afc.units->lane_map;
             if (!slots_.is_initialized() && !discovered_lane_names_.empty()) {
                 initialize_slots(discovered_lane_names_);
             }
@@ -829,6 +901,10 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
         spdlog::trace("[AMS AFC] Invalid slot index {} for lane: {}", slot_index, lane_name);
         return;
     }
+    if (system_info_.slot_absent(slot_index)) {
+        // Its unit is back in this frame. What it holds was there before we saw it.
+        entry->info.status = SlotStatus::UNKNOWN;
+    }
 
     auto& sensors = lane_sensors_for(lane_name);
     // The first lane frame states what was staged before we connected; a delta after it
@@ -847,6 +923,9 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     }
     if (data.loaded_to_hub) {
         sensors.loaded_to_hub = *data.loaded_to_hub;
+    }
+    if (data.tool_loaded) {
+        sensors.tool_loaded = *data.tool_loaded;
     }
     if (data.buffer_status) {
         sensors.buffer_status = *data.buffer_status;
@@ -944,10 +1023,12 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
 
     const SlotStatus status_at_frame_start = slot.status;
 
-    // A frame that says nothing about presence leaves the status alone.
+    // A frame that says nothing about presence leaves the status alone. It carries only the
+    // fields that changed, so tool_loaded is the lane's last reading: AFC can move a tooled
+    // lane's status to "Loaded" and send that alone.
     if (data.presence_reading) {
-        slot.status = afc::lane_slot_status(data.tool_loaded.value_or(false),
-                                            data.status.value_or(""), sensors.prep, sensors.load);
+        slot.status = afc::lane_slot_status(sensors.tool_loaded, data.status.value_or(""),
+                                            sensors.prep, sensors.load);
     }
 
     // The empty -> loaded edge. Both LOADED (toolhead) and AVAILABLE (hub) mean filament is
@@ -1218,6 +1299,11 @@ void AmsBackendAfc::apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceU
         ace.has_dryer = true;
         ace.dryer.active = afc::ace_dryer_running(*data.dryer_status);
     }
+    if (data.dry_rotate) {
+        // AFC_ACE_DRY ROTATE=1 turns every spool free to spin, one heater for the box.
+        ace.dryer.supports_rotation = true;
+        ace.dryer.rotating = *data.dry_rotate;
+    }
     if (data.dryer_target_c) {
         ace.dryer.target_temp_c = *data.dryer_target_c;
     }
@@ -1249,6 +1335,82 @@ void AmsBackendAfc::apply_ace_unit(const AfcUnitInfo& unit_info, const afc::AceU
             env.has_humidity = true;
         }
         ace.environment = env;
+    }
+    apply_unit_environment();
+}
+
+void AmsBackendAfc::apply_bambu_unit(const AfcUnitInfo& unit_info,
+                                     const afc::BambuUnitDelta& data) {
+    const std::string key = unit_info.type + " " + unit_info.name;
+    auto it = bambu_units_.find(key);
+    if (it == bambu_units_.end()) {
+        // A unit is one once it has said whether it has a heater; any other
+        // unit object can carry a `temperature` or `drying` of its own.
+        if (!data.has_heater) {
+            return;
+        }
+        it = bambu_units_.emplace(key, AfcBambuUnit{}).first;
+        it->second.name = unit_info.name;
+        // AFC takes any TEMP from 0 up, so the floor is this screen's own. It
+        // refuses a TIME over 24 hours (DRY_TIME_MAX in AFC_BambuAMS.py).
+        it->second.dryer.min_temp_c = 35.0f;
+        it->second.dryer.max_duration_min = 24 * 60;
+        it->second.dryer.allows_during_print = true;
+        // The unit turns every spool free to spin, one heater for the box.
+        it->second.dryer.supports_rotation = true;
+    }
+    AfcBambuUnit& bambu = it->second;
+    DryerInfo& dryer = bambu.dryer;
+    if (data.has_heater) {
+        bambu.has_heater = *data.has_heater;
+    }
+    if (data.dry_max_temp_c) {
+        dryer.max_temp_c = *data.dry_max_temp_c;
+    }
+    dryer.supported = bambu.has_heater && dryer.max_temp_c > 0.0f;
+    if (data.drying) {
+        dryer.active = *data.drying;
+    }
+    if (data.dry_target_c) {
+        dryer.target_temp_c = data.dry_target_c->value_or(0.0f);
+    }
+    if (data.dry_remaining_min) {
+        dryer.remaining_min = data.dry_remaining_min->value_or(0);
+    }
+    if (data.dry_duration_min) {
+        dryer.duration_min = data.dry_duration_min->value_or(0);
+    }
+    if (data.dry_rotate) {
+        dryer.rotating = data.dry_rotate->value_or(0) != 0;
+    }
+    if (data.model) {
+        bambu.model = helix::text_io::to_lower(*data.model);
+    }
+    if (data.fw_version) {
+        bambu.fw_version = data.fw_version->value_or("");
+    }
+    if (data.fw_model) {
+        bambu.fw_model = data.fw_model->value_or("");
+    }
+    if (!dryer.active) {
+        dryer.target_temp_c = 0.0f;
+        dryer.remaining_min = 0;
+        dryer.rotating = false;
+    }
+    if (data.temperature_c || data.humidity_pct) {
+        EnvironmentData env = bambu.environment.value_or(EnvironmentData{});
+        if (data.temperature_c) {
+            env.temperature_c = data.temperature_c->value_or(0.0f);
+            dryer.current_temp_c = env.temperature_c;
+        }
+        if (data.humidity_pct) {
+            env.humidity_pct = data.humidity_pct->value_or(0.0f);
+            env.has_humidity = data.humidity_pct->has_value();
+        }
+        bambu.environment.reset();
+        if (env.has_temperature() || env.has_humidity) {
+            bambu.environment = env;
+        }
     }
     apply_unit_environment();
 }
@@ -1501,7 +1663,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
 
     for (int i = 0; i < slots_.slot_count(); ++i) {
         const afc::LaneDataRecord* record = slot_records[i];
-        if (record == nullptr) {
+        if (record == nullptr || lane_released_locked(slots_.name_of(i))) {
             continue;
         }
         auto* entry = slots_.get_mut(i);

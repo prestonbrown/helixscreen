@@ -4860,7 +4860,7 @@
   <translation tag="Right belt"/>
   <translation tag="Role:"/>
   <translation tag="Roomy"/>
-  <translation tag="Rotate"/>
+  <translation tag="Rotate spools"/>
   <translation tag="Rotating tips for using your printer"/>
   <translation tag="Rotation"/>
   <translation tag="Rotation and flip for %s"/>
@@ -5613,6 +5613,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart."/>
   <translation tag="Switching to {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded"/>
   <translation tag="Sync"/>
   <translation tag="Sync Feedback"/>
   <translation tag="Sync during printing"/>
@@ -5641,6 +5642,7 @@
   <translation tag="TZ V6 2.0"/>
   <translation tag="Tab"/>
   <translation tag="Tag Parts"/>
+  <translation tag="Tag scan failed"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed."/>
   <translation tag="Take the build plate off first"/>
@@ -5975,6 +5977,7 @@
   <translation tag="The hub is clear. {} can load now."/>
   <translation tag="The label didn&apos;t print: {}"/>
   <translation tag="The lane did not reach the toolhead"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded."/>
   <translation tag="The lane is empty and ready for a new spool."/>
   <translation tag="The lane is loaded. Resume the print?"/>
@@ -6443,6 +6446,7 @@
   <translation tag="This skew is saved. Prints run with it."/>
   <translation tag="This skew is too large to be real. Measure the ring again."/>
   <translation tag="This slot feeds no tool"/>
+  <translation tag="This spool can load into either toolhead."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again."/>

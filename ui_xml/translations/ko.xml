@@ -4860,7 +4860,7 @@
   <translation tag="Right belt" ko="오른쪽 벨트"/>
   <translation tag="Role:" ko="역할:"/>
   <translation tag="Roomy" ko="넓게"/>
-  <translation tag="Rotate" ko="회전"/>
+  <translation tag="Rotate spools" ko="스풀 회전"/>
   <translation tag="Rotating tips for using your printer" ko="프린터 사용 팁 순환 표시"/>
   <translation tag="Rotation" ko="회전"/>
   <translation tag="Rotation and flip for %s" ko="%s의 회전 및 뒤집기"/>
@@ -5613,6 +5613,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." ko="MPC로 전환하려면 구성 변경 및 Klipper 재시작이 필요합니다."/>
   <translation tag="Switching to {}" ko="{}(으)로 전환 중"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." ko="{}(으)로 전환하는 중입니다. 가열 및 퍼지 후 출력을 재개합니다."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" ko="툴헤드 전환이 너무 오래 걸려 아무것도 로드하지 않았습니다"/>
   <translation tag="Sync" ko="동기화"/>
   <translation tag="Sync Feedback" ko="동기화 피드백"/>
   <translation tag="Sync during printing" ko="출력 중 동기화"/>
@@ -5641,6 +5642,7 @@
   <translation tag="TZ V6 2.0" ko="TZ V6 2.0"/>
   <translation tag="Tab" ko="탭"/>
   <translation tag="Tag Parts" ko="파트 태그 지정"/>
+  <translation tag="Tag scan failed" ko="태그 스캔 실패"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ko="식으면 떼어내세요. 글자 F가 있는 쪽이 앞쪽입니다."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ko="히팅 베드에서 PEI 시트를 제거한 후 다음을 누르세요. 툴헤드가 베드 표면을 직접 프로빙합니다."/>
   <translation tag="Take the build plate off first" ko="먼저 빌드 플레이트를 베드에서 제거하세요"/>
@@ -5975,6 +5977,7 @@
   <translation tag="The hub is clear. {} can load now." ko="허브가 비었습니다. 이제 {}을(를) 로드할 수 있습니다."/>
   <translation tag="The label didn&apos;t print: {}" ko="라벨이 인쇄되지 않았습니다: {}"/>
   <translation tag="The lane did not reach the toolhead" ko="레인의 필라멘트가 툴헤드에 도달하지 못했습니다"/>
+  <translation tag="The lane did not switch toolheads, so nothing was loaded" ko="레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ko="레인에서 이 스풀 정보를 해제합니다. 언로드는 하지 않습니다."/>
   <translation tag="The lane is empty and ready for a new spool." ko="레인이 비어 있으며 새 스풀을 장착할 수 있습니다."/>
   <translation tag="The lane is loaded. Resume the print?" ko="레인이 로드되었습니다. 출력을 재개할까요?"/>
@@ -6443,6 +6446,7 @@
   <translation tag="This skew is saved. Prints run with it." ko="이 틀어짐은 저장되었습니다. 출력에 적용됩니다."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ko="실제로 있을 수 없을 만큼 큰 틀어짐입니다. 링을 다시 측정하세요."/>
   <translation tag="This slot feeds no tool" ko="이 슬롯은 어떤 툴에도 연결되어 있지 않습니다"/>
+  <translation tag="This spool can load into either toolhead." ko="이 스풀은 두 툴헤드 중 어느 쪽에든 로드할 수 있습니다."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ko="이 스풀은 더 이상 여기에 없습니다. 버리고 다시 넣은 뒤 편집하세요."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ko="이 스풀이 소진되어 CFS가 남은 필라멘트를 뒤로 되감을 수 없습니다."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ko="Spoolman에서 이 스풀의 세부 정보를 아직 불러오지 못했습니다. 다시 저장을 시도하세요."/>

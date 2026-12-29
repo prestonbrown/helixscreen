@@ -5025,7 +5025,7 @@ translations:
   Right belt: "Cinghia destra"
   'Role:': 'Ruolo:'
   Roomy: Ampio
-  Rotate: Ruota
+  Rotate spools: Ruota bobine
   Rotating tips for using your printer: Suggerimenti a rotazione per l'uso
   Rotation: Rotazione
   Rotation and flip for %s: 'Rotazione e ribaltamento di %s'
@@ -5794,6 +5794,7 @@ translations:
   System detected: Sistema rilevato
   System is {}: 'Il sistema è: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: Scansione del tag non riuscita
   TANGLE: GROVIGLIO
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Rilevamento colore filamento TD-1
@@ -6673,6 +6674,7 @@ translations:
   This skew is saved. Prints run with it.: Questo fuorisquadro è salvato. Le stampe lo usano.
   This skew is too large to be real. Measure the ring again.: Questo fuorisquadro è troppo grande per essere reale. Rimisura l'anello.
   This slot feeds no tool: 'Questo slot non alimenta alcuno strumento'
+  This spool can load into either toolhead.: 'Questa bobina può essere caricata in una qualsiasi delle due testine.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Questa bobina non è più qui. Scarta, rimettila al suo posto, poi modificala.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva.'
@@ -7998,3 +8000,5 @@ translations:
   Start Queue: Avvia coda
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : La stampante esegue l'homing e allontana il piano dall'ugello. Alcune bobine si ammorbidiscono e si deformano con il calore. Da questa schermata non si muove nulla finché non confermi che le bobine non sono più sul piano. Le stampe e le macro inviate da un computer non vengono bloccate.
+  "Switching toolheads took too long, so nothing was loaded": "Il cambio di testina ha richiesto troppo tempo, quindi non è stato caricato nulla"
+  "The lane did not switch toolheads, so nothing was loaded": "La corsia non ha cambiato testina, quindi non è stato caricato nulla"
