@@ -20,7 +20,7 @@ translations:
   Uses your printer's {} and {} macros.: Använder skrivarens makron {} och {}.
   'Clear the bed: this replaces the readings typed so far.': 'Töm byggplattan: detta ersätter de mätvärden du har angett hittills.'
   Clear the bed, then clean the plate and the nozzle tip.: Töm byggplattan och rengör sedan plattan och munstyckets spets.
-  Clear the bed and load {}.: Töm byggplattan och ladda {}.
+  Clear the bed and load {}.: Töm byggplattan och mata in {}.
   Clear the bed, then stay and watch each strip.: Töm byggplattan och stanna sedan kvar och kontrollera varje remsa.
   Say whose macros a test print follows, and ask before it starts: Ange vems makron testutskrifterna följer och be om bekräftelse innan de startar
   Slice it yourself: Skiva modellen själv
@@ -30,7 +30,7 @@ translations:
   The cube does not fit this bed.: Kuben får inte plats på den här byggplattan.
   The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.: Kuben kan bara skrivas ut med munstycken på 0,2, 0,4, 0,6 och 0,8 mm.
   The cube is made for 1.75 mm filament.: Kuben är avsedd för filament på 1,75 mm.
-  The cube needs filament in the toolhead. Load it first.: Kuben kräver filament i skrivhuvudet. Ladda det först.
+  The cube needs filament in the toolhead. Load it first.: Kuben kräver filament i skrivhuvudet. Mata in det först.
   Print the cube?: Skriva ut kuben?
   Print the cube: Skriv ut kuben
   Test cube: Testkub
@@ -102,7 +102,7 @@ translations:
   '%s: %.0fg of %.0fg needed': '%s: %.0fg av %.0fg som behövs'
   '%u layers': '%u lager'
   '%zu events queued': '%zu köade händelser'
-  '%zu plugins failed to load': '%zu insticksmoduler kunde inte läsas in'
+  '%zu plugins failed to load': '%zu tillägg kunde inte läsas in'
   ? 'A browser wants to save these G-code lines as LED macros. The printer runs them when its lights are switched or its state changes:'
   : 'En webbläsare vill spara dessa G-kodsrader som LED-makron. Skrivaren kör dem när belysningen slås om eller dess tillstånd ändras:'
   Auto Belt Tension: Automatisk remspänning
@@ -256,7 +256,7 @@ translations:
   = Tighten: = Dra åt
   A: A
   ? A 0.2 mm nozzle can't print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you'll need to set it again.
-  : Ett munstycke på 0,2 mm kan inte skriva ut alla filament, bland annat PA, PC, TPU och kol- eller glasfyllda material. Om något av dem är laddat i det här huvudet rensar skrivaren filamentinformationen och du måste ange den igen.
+  : Ett munstycke på 0,2 mm kan inte skriva ut alla filament, bland annat PA, PC, TPU och kol- eller glasfyllda material. Om något av dem är inmatat i det här huvudet rensar skrivaren filamentinformationen och du måste ange den igen.
   A blob was still molten. More cooling strokes and a cooler cool-down.: En plastklump var fortfarande smält. Gör fler kylrörelser och kyl ned till en lägre temperatur.
   A board could not keep up with its timing and shut down.: Ett kretskort hann inte med tidskraven och stängdes av.
   A board stopped answering while the printer was running.: Ett kretskort slutade svara medan skrivaren kördes.
@@ -301,7 +301,7 @@ translations:
   A large file can take a minute.: En stor fil kan ta en minut.
   A left, B right: A till vänster, B till höger
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: En lätt knackning med knogen mäter skrivhuvudets egen resonans så att den aldrig förväxlas med en rem. Du kan hoppa över detta.
-  A load was asked for while the toolhead holds filament the Box has no record of.: En laddning begärdes trots att skrivhuvudet innehåller filament som Box inte har någon uppgift om.
+  A load was asked for while the toolhead holds filament the Box has no record of.: En inmatning begärdes trots att skrivhuvudet innehåller filament som Box inte har någon uppgift om.
   A lower, B upper: A nedre, B övre
   ? 'A macro already sets a skew of its own. Remove that line, then try again.
 
@@ -508,12 +508,12 @@ translations:
   Advanced: Avancerat
   Advancing: Matar fram
   After: Efter
-  'After a restart, the slot saved as loaded no longer exists: the Box was removed or the number of Boxes changed.': 'Efter omstart finns inte längre den plats som sparades som laddad: Box har tagits bort eller antalet Box-enheter har ändrats.'
+  'After a restart, the slot saved as loaded no longer exists: the Box was removed or the number of Boxes changed.': 'Efter omstart finns inte längre den plats som sparades som inmatad: Box har tagits bort eller antalet Box-enheter har ändrats.'
   After an error: Efter ett fel
   ? 'After backing off, the {1} endstop still reads as triggered: the switch is stuck, its signal is inverted, or the retract distance is too short.'
   : 'Efter tillbakadragning anges {1}-ändlägesbrytaren fortfarande som utlöst: brytaren har fastnat, signalen är inverterad eller avståndet för tillbakadragning är för kort.'
   After connecting the {}, we recommend recalibrating input shaping to ensure print quality.: När du har anslutit {} rekommenderar vi att du kalibrerar vibrationskompensationen igen för att säkerställa utskriftskvaliteten.
-  After load: Efter laddning
+  After load: Efter inmatning
   After parking, the head does not read as docked.: Efter parkeringen anges huvudet inte som dockat.
   After running the commands, tap Check Again below.: När kommandona har körts trycker du på Kontrollera igen nedan.
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
@@ -568,12 +568,12 @@ translations:
   An emergency stop or a shutdown request stopped the printer.: Ett nödstopp eller en begäran om avstängning stoppade skrivaren.
   An endstop or the probe did not trigger as expected while homing.: En ändlägesbrytare eller proben utlöstes inte som väntat vid referenskörningen.
   An error occurred during calibration.: Ett fel inträffade under kalibreringen.
-  An error occurred during filament loading.: Ett fel inträffade när filamentet laddades.
+  An error occurred during filament loading.: Ett fel inträffade när filamentet matades in.
   An error occurred during probing.: Ett fel inträffade under mätningen.
-  An error occurred while loading filament.: Ett fel inträffade vid laddning av filament.
+  An error occurred while loading filament.: Ett fel inträffade vid inmatning av filament.
   An error occurred.: Ett fel inträffade.
   ? An internal error occurred. The app continues running. Please send a debug bundle from Settings > Help & About if it repeats.
-  : Ett internt fel inträffade. Appen fortsätter att köras. Om felet återkommer, skicka felsökningspaketet från Inställningar > Hjälp och om.
+  : Ett internt fel inträffade. Appen fortsätter att köras. Om felet återkommer, skicka felsökningspaketet från Inställningar > Hjälp och programinformation.
   An unexpected internal error stopped the printer from starting.: Ett oväntat internt fel hindrade skrivaren från att starta.
   An unexpected printer error occurred.: Ett oväntat skrivarfel inträffade.
   An unknown error occurred.: Ett okänt fel uppstod.
@@ -594,7 +594,7 @@ translations:
   Another extruder found. Is it a tool?: En annan extruder hittades. Är det ett verktyg?
   Another filament is already in the toolhead, so the Box will not feed {}.: Ett annat filament finns redan i skrivhuvudet, så Box matar inte fram {}.
   Another filament operation is heating the nozzle.: En annan filamentåtgärd värmer upp munstycket.
-  Another lane is loaded. Feed in steps of 20 mm or less.: En annan kanal är laddad. Mata fram i steg på högst 20 mm.
+  Another lane is loaded. Feed in steps of 20 mm or less.: En annan kanal är inmatad. Mata fram i steg på högst 20 mm.
   Another print is in progress.: En annan utskrift pågår.
   Another tool was selected.: Ett annat verktyg valdes.
   Another toolhead is active: Ett annat skrivhuvud är aktivt
@@ -642,7 +642,7 @@ translations:
   Assign Spool: Tilldela spole
   Assign a role to enable sensor monitoring: Tilldela en roll för att aktivera sensorövervakning
   Assign a slot first: Tilldela en plats först
-  Assign to next load failed: Det gick inte att tilldela nästa laddning
+  Assign to next load failed: Det gick inte att tilldela nästa inmatning
   Assigned Tool: Tilldelat verktyg
   Assigned {}: Tilldelat {}
   Assisted Retract: Assisterad indragning
@@ -660,9 +660,9 @@ translations:
   Auto Fans: Automatiska fläktar
   'Auto adds no clearance: the laps stay inside the travel and over the bed.': Auto lägger inte till någon frigång. Varven hålls inom rörelseområdet och över byggplattan.
   Auto keeps {:.0f} mm clear of this AWD printer's front motors.: Auto håller {:.0f} mm fritt från de främre motorerna på den här AWD-skrivaren.
-  Auto loading: Automatisk laddning
-  Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: Automatisk laddning är avstängd för det här skrivhuvudet. Aktivera den under Utskriftsbeteende eller ladda filamentet för hand.
-  Auto loading is off; turn it on under Print Behavior: Automatisk laddning är avstängd. Aktivera den under Utskriftsbeteende
+  Auto loading: Automatisk inmatning
+  Auto loading is off for this toolhead. Turn it on under Print Behavior, or load the filament by hand.: Automatisk inmatning är avstängd för det här skrivhuvudet. Aktivera den under Utskriftsbeteende eller mata in filamentet för hand.
+  Auto loading is off; turn it on under Print Behavior: Automatisk inmatning är avstängd. Aktivera den under Utskriftsbeteende
   'Auto refill could not start: the buffer sensor is empty or there is no next slot.': Automatisk påfyllning kunde inte starta. Buffertsensorn känner inte av något filament eller så saknas en nästa plats.
   Auto refill failed: Automatisk påfyllning misslyckades
   Auto refill found no other slot with the same vendor, color and type.: Automatisk påfyllning hittade ingen annan plats med samma tillverkare, färg och typ.
@@ -670,7 +670,7 @@ translations:
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: Auto roterar skärmen med enheten. Landskap eller Stående låser riktningen.
   Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: Auto använder skrivarens kamera och sänker byggplattan. En annan kamera hålls mot spolen.
   Auto-Detect: Upptäck automatiskt
-  Auto-Heat on Load: Värm automatiskt vid laddning
+  Auto-Heat on Load: Värm automatiskt vid inmatning
   Auto-Replenish: Fyll på automatiskt
   Auto-Replenish is turned on for this switch and off again after.: Automatisk påfyllning aktiveras för det här bytet och stängs av igen efteråt.
   Auto-detect: Upptäck automatiskt
@@ -728,8 +728,8 @@ translations:
   Barcode Scanner: Streckkodsläsare
   Base: Bas
   Based on the newest {} prints: Baserat på de senaste {} utskrifterna
-  Batch load failed: Inläsningen av partiet misslyckades
-  Batch unload failed: Utmatningen av partiet misslyckades
+  Batch load failed: Gruppinmatningen misslyckades
+  Batch unload failed: Grupputmatningen misslyckades
   Bauhaus: Bauhaus
   Beacon auto-calibrate sent: Automatisk Beacon-kalibrering skickad
   Beacon calibrate sent: Beacon-kalibrering skickad
@@ -806,7 +806,7 @@ translations:
   Big steps first, then 0.01.: Ta stora steg först, sedan 0,01.
   Big steps first, then 0.01. Never force the nozzle into the bed.: Ta stora steg först, sedan 0,01. Tvinga aldrig munstycket mot byggplattan.
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Ta stora steg tills papperet precis börjar ge motstånd, sedan 0,01. Tvinga aldrig munstycket mot byggplattan.
-  'Big steps: keep a finger on Back up one step.': 'Stora steg: håll ett finger på Backa ett steg.'
+  'Big steps: keep a finger on Back up one step.': 'Stora steg: håll ett finger på Gå tillbaka ett steg.'
   Black: Svart
   Blade change and parking: Byte och parkering av blad
   Blob: Klump
@@ -886,9 +886,9 @@ translations:
   Bypass enabled: Förbikoppling aktiverad
   Bypass failed: Förbikopplingen misslyckades
   Bypass filament is at the toolhead. Unload it before turning off bypass.: Filament från förbikopplingen finns vid skrivhuvudet. Mata ut det innan du stänger av förbikopplingen.
-  Bypass filament is loaded: Förbikopplat filament är laddat
+  Bypass filament is loaded: Förbikopplat filament är inmatat
   ? Bypass is active, but this print uses AMS slots. The printer may refuse to load a slot while bypass filament is in the toolhead. Remove the filament and turn bypass off before printing. Start anyway?
-  : Förbikopplingen är aktiv, men utskriften använder AMS-platser. Skrivaren kan vägra ladda en plats medan förbikopplat filament finns i skrivhuvudet. Ta bort filamentet och stäng av förbikopplingen före utskrift. Starta ändå?
+  : Förbikopplingen är aktiv, men utskriften använder AMS-platser. Skrivaren kan vägra mata in från en plats medan förbikopplat filament finns i skrivhuvudet. Ta bort filamentet och stäng av förbikopplingen före utskrift. Starta ändå?
   Bypass is still changing: Förbikopplingen ändras fortfarande
   Bypass mode is not currently active: Förbikopplingsläget är inte aktivt just nu
   Bypass mode is on: Förbikopplingsläget är på
@@ -929,7 +929,7 @@ translations:
   Calibrate Gates: Kalibrera portarna
   Calibrate Gear: Kalibrera drivhjulet
   Calibrate PA: Kalibrera tryckkompensation
-  Calibrate Purge Chute: Kalibrera spolrännan
+  Calibrate Purge Chute: Kalibrera rensrännan
   Calibrate Toolhead: Kalibrera skrivhuvudet
   Calibrate Toolhead Offsets: Kalibrera skrivhuvudens förskjutningar
   Calibrate X: Kalibrera X
@@ -1035,7 +1035,7 @@ translations:
   Cancel Print: Avbryt utskrift
   Cancel Scheduled Pause: Avbryt schemalagd paus
   Cancel macro not configured: Avbrottsmakrot är inte konfigurerat
-  Cancel next load failed: Det gick inte att avbryta nästa laddning
+  Cancel next load failed: Det gick inte att avbryta nästa inmatning
   Cancel print: Avbryt utskrift
   Cancel sent. The printer finishes its start sequence, then stops before printing.: Avbrott skickat. Skrivaren slutför startsekvensen och stannar sedan före utskriften.
   Cancel stops listening; the toolhead finishes its lap first. The E-stop stops it at once.: När du avbryter slutar den lyssna, men skrivhuvudet slutför först sitt varv. Nödstoppet stoppar det direkt.
@@ -1147,7 +1147,7 @@ translations:
   Check that fan and its connector. If the printer shut down, restart the firmware.: Kontrollera fläkten och dess kontakt. Om skrivaren stängdes av, starta om den fasta programvaran.
   Check that fan for a loose plug, debris or a failed motor.: Kontrollera om fläktens kontakt sitter löst, om det finns skräp eller om motorn är trasig.
   Check that motor power is on and its connectors are tight, then restart the firmware.: Kontrollera att motorns ström är på och att kontakterna sitter ordentligt. Starta sedan om den fasta programvaran.
-  Check that nothing blocks the toolhead or the head's dock, then load the head again.: Kontrollera att inget blockerar skrivhuvudet eller dess docka och ladda sedan skrivhuvudet igen.
+  Check that nothing blocks the toolhead or the head's dock, then load the head again.: Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in i skrivhuvudet igen.
   ? Check that nothing blocks the toolhead, then unload the head again. If the filament is stuck, heat the nozzle and pull it out by hand.
   : Kontrollera att inget blockerar skrivhuvudet och mata sedan ut filamentet ur huvudet igen. Om filamentet har fastnat, värm munstycket och dra ut filamentet för hand.
   Check that only one filament path is active: Kontrollera att bara en filamentbana är aktiv
@@ -1158,7 +1158,7 @@ translations:
   Check that the cutter mechanism is properly installed: Kontrollera att skärmekanismen är rätt monterad
   Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: Kontrollera att extrudern griper tag i filamentet, att munstycket inte är igensatt och att motorn går åt rätt håll.
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
-  : Kontrollera att modellen ryms på byggplattan och att skivningsprogrammets plattstorlek motsvarar skrivarens. Kontrollera även makron som parkerar eller spolar ur filament.
+  : Kontrollera att modellen ryms på byggplattan och att skivningsprogrammets plattstorlek motsvarar skrivarens. Kontrollera även makron som parkerar eller rensar ut filament.
   Check that the nozzle sits just above the print.: Kontrollera att munstycket sitter precis ovanför utskriften.
   Check that the printer is powered on and connected to the network: Kontrollera att skrivaren är påslagen och ansluten till nätverket
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: Kontrollera att spolen snurrar fritt och att röret till kanal {1} inte är vikt. Ta bort skräp från klämrullen.
@@ -1202,15 +1202,15 @@ translations:
   ? Check the sensor's wiring and connector, and that the room is not colder than the sensor's minimum. Let the printer cool, then restart the firmware.
   : Kontrollera sensorns kablar och kontakt samt att rumstemperaturen inte understiger sensorns minimum. Låt skrivaren svalna och starta sedan om den fasta programvaran.
   Check the spool and the filament path for a jam, then retry: Kontrollera om spolen eller filamentbanan är blockerad och försök sedan igen
-  Check the spool for a tangle and the feed tube for a kink or a loose fitting, then load the head again.: Kontrollera om spolen är trasslad och om matningsröret är vikt eller har en lös anslutning. Ladda sedan huvudet igen.
+  Check the spool for a tangle and the feed tube for a kink or a loose fitting, then load the head again.: Kontrollera om spolen är trasslad och om matningsröret är vikt eller har en lös anslutning. Mata sedan in i huvudet igen.
   Check the spool for a tangle or a stuck spool, clear the filament path, then resume.: Kontrollera om filamentet är trasslat eller spolen har fastnat. Frigör filamentbanan och återuppta sedan.
-  Check the spool, the feeder and the feed tube to this head, then load the head again.: Kontrollera spolen, mataren och matningsröret till det här huvudet. Ladda sedan huvudet igen.
+  Check the spool, the feeder and the feed tube to this head, then load the head again.: Kontrollera spolen, mataren och matningsröret till det här huvudet. Mata sedan in i huvudet igen.
   ? Check the switch with QUERY_ENDSTOPS (or QUERY_PROBE) and its wiring and pin. For sensorless homing, tune the driver's stall threshold.
   : Kontrollera brytaren med QUERY_ENDSTOPS (eller QUERY_PROBE) samt dess kablar och stift. Vid sensorlös referenskörning justerar du drivstegets tröskel för motorstopp.
   Check the tension of the motion belts: Kontrollera spänningen i rörelseremmarna
   Check the tool on the head: Kontrollera verktyget på huvudet
   ? Check this head's feeder for jammed filament, then load the head again. Restart the printer if the motor still does not turn.
-  : Kontrollera om filament har fastnat i huvudets matare och ladda sedan huvudet igen. Starta om skrivaren om motorn fortfarande inte snurrar.
+  : Kontrollera om filament har fastnat i huvudets matare och mata sedan in i huvudet igen. Starta om skrivaren om motorn fortfarande inte snurrar.
   Check your heater's rating (typically 40-60W for hotends): Kontrollera värmarens märkeffekt (vanligen 40–60 W för hotend)
   Checked {} · finds the speeds that leave fine vertical lines: Kontrollerat {} · hittar hastigheterna som ger tydliga vertikala linjer
   Checked {} · shows how far to turn each screw: Kontrollerat {} · visar hur mycket varje skruv ska vridas
@@ -1222,10 +1222,10 @@ translations:
   Checking file…: Kontrollerar filen…
   Checking filament...: Kontrollerar filamentet...
   Checking for ffmpeg...: Söker efter ffmpeg...
-  Checking for plugin...: Söker efter insticksmodulen...
+  Checking for plugin...: Söker efter tillägget...
   Checking for updates...: Söker efter uppdateringar...
   Checking for webcam...: Söker efter webbkameran...
-  Checking plugin: Kontrollerar insticksmodulen
+  Checking plugin: Kontrollerar tillägget
   Checking slots...: Kontrollerar platserna...
   Checking that the printer restarted...: Kontrollerar att skrivaren startade om...
   Checking the PEI sheet is off...: Kontrollerar att PEI-skivan är borttagen...
@@ -1291,7 +1291,7 @@ translations:
   Clear Lane?: Rensa kanalen?
   Clear and clean the build plate, then resume.: Töm och rengör byggplattan och återuppta sedan.
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: Ta bort skräp från vagnen och huvudets spärr. Sätt tillbaka huvudet, referenskör och återuppta sedan.
-  Clear any filament from around the nozzle and the purge area, then load the head again.: Ta bort filament runt munstycket och vid spolrännan och ladda sedan huvudet igen.
+  Clear any filament from around the nozzle and the purge area, then load the head again.: Ta bort filament runt munstycket och vid rensrännan och mata sedan in i huvudet igen.
   Clear every Endless Spool backup: Rensa alla reserver i Endless Spool
   Clear extruder only: Rensa bara extrudern
   Clear failed: Rensningen misslyckades
@@ -1306,7 +1306,7 @@ translations:
   Clear the clog in head T{1} (a cold pull works), then resume.: Rensa stoppet i huvud T{1} (ett kallt utdrag fungerar) och återuppta sedan.
   Clear the extruder?: Rensa extrudern?
   Clear the nozzle and the part, then restart the firmware.: Rensa munstycket och ta bort detaljen. Starta sedan om den fasta programvaran.
-  Clear the nozzle and the purge chute, load {}, then resume.: Rensa munstycket och spolrännan, ladda {} och återuppta sedan.
+  Clear the nozzle and the purge chute, load {}, then resume.: Rensa munstycket och rensrännan, mata in {} och återuppta sedan.
   Clear {}?: Rensa {}?
   Cleared: Rensat
   Cleared from settings — system unpair failed, may need OS Bluetooth: Borttaget från inställningarna – systemet kunde inte ta bort parkopplingen. Det kan behöva göras i operativsystemets Bluetooth-inställningar.
@@ -1521,12 +1521,12 @@ translations:
   Correct and Reprint: Korrigera och skriv ut igen
   Correct the value in the printer's configuration, then restart Klipper.: Korrigera värdet i skrivarens konfiguration och starta sedan om Klipper.
   Correction (Ki): Korrigering (Ki)
-  Could not add the timelapse plugin to Moonraker.: Kunde inte lägga till insticksmodulen för timelapse i Moonraker.
+  Could not add the timelapse plugin to Moonraker.: Kunde inte lägga till tillägget för timelapse i Moonraker.
   Could not add to queue: Kunde inte lägga till i kön
   Could not analyze PRINT_START macro. Some print options may be unavailable.: Kunde inte analysera makrot PRINT_START. Vissa utskriftsalternativ kan vara otillgängliga.
   Could not answer the connection request: Kunde inte besvara anslutningsbegäran
   Could not check {} - it stays in the queue: Kunde inte kontrollera {}. Den ligger kvar i kön
-  Cut: Klipp ut
+  Cut: Klipp av
   'During Print: ': 'Under utskrift: '
   ? During a print, see a chip for each heater, fan, and light, a checklist of the start sequence, and progress with controls in one strip.
   : Under utskriften visas en ruta för varje värmare, fläkt och lampa, en checklista för startsekvensen samt förloppet med reglage i ett gemensamt fält.
@@ -1592,7 +1592,7 @@ translations:
   Could not copy the printer's layout: Kunde inte kopiera skrivarens layout
   'Could not copy {} from USB: {}': 'Kunde inte kopiera {} från USB: {}'
   Could not disconnect from WiFi: Kunde inte koppla från wifi
-  Could not download the timelapse plugin. Check the printer's internet connection.: Kunde inte hämta pluginmodulen för timelapse. Kontrollera skrivarens internetanslutning.
+  Could not download the timelapse plugin. Check the printer's internet connection.: Kunde inte hämta tillägget för timelapse. Kontrollera skrivarens internetanslutning.
   'Could not extract plate {} of {}: {}': 'Kunde inte extrahera platta {} av {}: {}'
   Could not forget device: Kunde inte glömma enheten
   Could not free space: Kunde inte frigöra utrymme
@@ -1704,7 +1704,7 @@ translations:
   'Cutter calibration failed: {}': 'Kalibreringen av skäraren misslyckades: {}'
   Cutter jam: Skäraren har fastnat
   Cutter position: Skärarens position
-  Cutting: Skär
+  Cutting: Klipper av
   Cutting filament: Kapning av filament
   Cutting filament...: Kapar filament...
   Cycle every tool: Växla mellan alla verktyg
@@ -1949,8 +1949,8 @@ translations:
   Emergency stop pressed: Nödstopp tryckt
   Empty: Tom
   Empty slots disable the associated functionality: Tomma platser inaktiverar den tillhörande funktionen
-  'Empty: feed filament to load': 'Tom: mata in filament för att ladda'
-  'Empty: insert filament to load': 'Tom: för in filament för att ladda'
+  'Empty: feed filament to load': 'Tom: mata in filament för inmatning'
+  'Empty: insert filament to load': 'Tom: för in filament för inmatning'
   Enable: Aktivera
   Enable Brush Wipe: Aktivera avtorkning med borste
   Enable Bypass: Aktivera förbikoppling
@@ -1970,7 +1970,7 @@ translations:
   Enable failed: Aktiveringen misslyckades
   Enable it to use its lanes.: Aktivera den för att använda dess kanaler.
   Enable or disable the hub cutter: Aktivera eller inaktivera navets skärare
-  Enable plugin?: Aktivera tilläggsmodulen?
+  Enable plugin?: Aktivera tillägget?
   Enable purging during tool changes: Aktivera rensning vid verktygsbyten
   Enable/disable quiet operation mode: Aktivera eller inaktivera tyst driftläge
   Enabled: Aktiverad
@@ -1994,7 +1994,7 @@ translations:
   Endless Spool is turned off: Automatiskt spolbyte är avstängt
   Endless Spool is turned off on this MMU: Automatiskt spolbyte är avstängt på denna MMU
   Endless Spool state unknown: Status för automatiskt spolbyte är okänd
-  Endstop {1} is stuck triggered: Ändlägesgivare {1} har fastnat i utlöst läge
+  Endstop {1} is stuck triggered: Ändlägesbrytare {1} har fastnat i utlöst läge
   Ensure Happy Hare or AFC is installed and configured: Kontrollera att Happy Hare eller AFC är installerat och konfigurerat
   Enter 0 for no cap, or at least {} mm³/s: Ange 0 för obegränsat eller minst {} mm³/s
   Enter API Key: Ange API-nyckel
@@ -2192,7 +2192,7 @@ translations:
   Failed to load fan configuration screen: Kunde inte läsa in fläktens konfigurationsskärm
   Failed to load fan control overlay: Kunde inte läsa in fläktreglagets överlägg
   Failed to load filament sensor configuration screen. Please restart the application.: Kunde inte läsa in konfigurationsskärmen för filamentsensorn. Starta om programmet.
-  'Failed to load filament: {}': 'Kunde inte läsa in filament: {}'
+  'Failed to load filament: {}': 'Kunde inte mata in filamentet: {}'
   Failed to load file details: Kunde inte läsa in filuppgifterna
   Failed to load history: Kunde inte läsa in historiken
   Failed to load overlay: Kunde inte läsa in överlägget
@@ -2502,7 +2502,7 @@ translations:
   FlowGuard: FlowGuard
   FlowGuard tripped: FlowGuard utlöstes
   Flowguard: FlowGuard
-  Flushing Filament...: Spolar ur filamentet...
+  Flushing Filament...: Rensar ut filamentet...
   Flying Toasters: Flying Toasters
   Focused: Fokuserad
   Follow active tool: Följ aktivt verktyg
@@ -2535,7 +2535,7 @@ translations:
   Frame: Ram
   Framerate: Bildfrekvens
   Free space unknown: Ledigt utrymme okänt
-  Free the spool and pull the filament out of {} by hand, then try again.: Lossa rullen och dra ut filamentet ur {} för hand. Försök sedan igen.
+  Free the spool and pull the filament out of {} by hand, then try again.: Frigör spolen och dra ut filamentet ur {} för hand. Försök sedan igen.
   Freed {}: Frigjorde {}
   Freed {}, but some files could not be deleted: Frigjorde {}, men vissa filer kunde inte tas bort
   From Buffer: Från buffert
@@ -2587,7 +2587,7 @@ translations:
   Gates: Portar
   Gateway: Gateway
   Gear Buffer Speed: Buffertväxelns hastighet
-  Gear Spool Speed: Rullväxelns hastighet
+  Gear Spool Speed: Kugghjulsspolens hastighet
   Gear Unload Speed: Utmatningsväxelns hastighet
   Gear motor synced: Växelmotorn är synkroniserad
   Gear ratio {}: Utväxling {}
@@ -2744,8 +2744,8 @@ translations:
   Heatsink height: Kylflänsens höjd
   Heightmap and flatness of the active bed mesh: Höjdkarta och planhet för den aktiva höjdkartan
   Held at {}: Hålls vid {}
-  HelixPrint Plugin: HelixPrint-plugin
-  HelixPrint plugin updated.: HelixPrint-pluginen uppdaterades.
+  HelixPrint Plugin: HelixPrint-tillägget
+  HelixPrint plugin updated.: HelixPrint-tillägget uppdaterades.
   HelixScreen: HelixScreen
   HelixScreen Crashed: HelixScreen kraschade
   HelixScreen Macros: HelixScreen-makron
@@ -2755,12 +2755,12 @@ translations:
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: HelixScreen kan inte starta om Moonraker på den här skrivaren. Stäng av och slå på skrivaren igen.
   HelixScreen is detecting your display orientation: HelixScreen identifierar skärmens orientering
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
-  : HelixScreen tar bort sina [include helix-plr/*.cfg]-rader från printer.cfg. En säkerhetskopia sparas bredvid printer.cfg och Klipper måste startas om för att ändringen ska träda i kraft. Vid återupptagning används sedan skrivarens standardprofil för bäddnätet.
+  : HelixScreen tar bort sina [include helix-plr/*.cfg]-rader från printer.cfg. En säkerhetskopia sparas bredvid printer.cfg och Klipper måste startas om för att ändringen ska träda i kraft. Vid återupptagning används sedan skrivarens standardprofil för höjdkartan.
   HelixScreen restarts when you press Next, to apply the new size.: HelixScreen startas om när du trycker på Nästa för att tillämpa den nya storleken.
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen integreras med filamentbytaren för utskrifter med flera spolar och färger.
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen skriver detta till printer.cfg och startar om Klipper. Skrivaren kopplas från en kort stund.
   HelixScreen {} is available — tap Update: HelixScreen {} är tillgänglig. Tryck på Uppdatera
-  HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: HelixScreens Moonraker-plugin är installerad och används för alternativen före utskrift. Hantera den på skärmen Avancerat.
+  HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: HelixScreens Moonraker-tillägg är installerat och används för alternativen före utskrift. Hantera det på skärmen Avancerat.
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: HelixScreens hjälpmakron finns i skrivarens konfiguration. Installera uppdateringar på skärmen Avancerat.
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: HelixScreens hjälpmakron finns i skrivarens konfiguration. Uppdatera eller ta bort dem på skärmen Avancerat.
   Help & About: Hjälp och programinformation
@@ -2805,12 +2805,12 @@ translations:
   Home layout copied from the printer's screen: Startsidans layout kopierades från skrivarens skärm
   Home position calibration failed: Kalibreringen av referensläget misslyckades
   Home printer first?: Referensköra skrivaren först?
-  Home Selector: Val av startsida
-  Home the printer again so a toolhead is picked up, then retry.: Referenskör skrivaren igen så att ett verktygshuvud hämtas och försök sedan igen.
-  Home the printer again so it detects the toolheads, then retry.: Referenskör skrivaren igen så att den upptäcker verktygshuvudena och försök sedan igen.
+  Home Selector: Referenskör väljaren
+  Home the printer again so a toolhead is picked up, then retry.: Referenskör skrivaren igen så att ett skrivhuvud hämtas och försök sedan igen.
+  Home the printer again so it detects the toolheads, then retry.: Referenskör skrivaren igen så att den upptäcker skrivhuvudena och försök sedan igen.
   Home the printer first: Referenskör skrivaren först
   'Home the printer first: the calibration needs X, Y and Z homed': Referenskör skrivaren först. Kalibreringen kräver att X, Y och Z har referenskörts
-  Home the printer so every toolhead is docked, then retry.: Referenskör skrivaren så att alla verktygshuvuden dockas och försök sedan igen.
+  Home the printer so every toolhead is docked, then retry.: Referenskör skrivaren så att alla skrivhuvuden dockas och försök sedan igen.
   Home the printer, check that the head moves freely in its dock, then try again.: Referenskör skrivaren, kontrollera att huvudet rör sig fritt i dockan och försök sedan igen.
   Homes X and Y: Referenskör X och Y
   Homes X and Y if needed: Referenskör X och Y vid behov
@@ -2824,7 +2824,7 @@ translations:
   Homing XY...: Referenskör XY...
   Homing Y...: Referenskör Y...
   Homing Z...: Referenskör Z...
-  Homing across two boards (a toolhead board's endstop and the mainboard's motors) lost contact over USB or CAN.: Referenskörning över två kort (verktygshuvudets gränslägesgivare och huvudkortets motorer) förlorade kontakten via USB eller CAN.
+  Homing across two boards (a toolhead board's endstop and the mainboard's motors) lost contact over USB or CAN.: Referenskörning över två kort (skrivhuvudets ändlägesbrytare och huvudkortets motorer) förlorade kontakten via USB eller CAN.
   Homing all axes...: Referenskör alla axlar...
   Homing and moving the plate...: Referenskör och flyttar plattan...
   Homing axes...: Referenskör axlarna...
@@ -2837,10 +2837,10 @@ translations:
   Homing is disabled while a print is in progress: Referenskörning är avstängd medan en utskrift pågår
   Homing lost contact between boards: Kontakten mellan korten bröts under referenskörningen
   Homing may still be running — response timed out: Referenskörningen kan fortfarande pågå. Svaret tog för lång tid
-  Homing selector: Val av referenskörning
+  Homing selector: Referenskör väljaren
   Homing stopped at {}: Referenskörningen stoppades vid {}
   Homing stopped by a shutdown: Referenskörningen stoppades av en avstängning
-  'Homing stopped: toolhead state': 'Referenskörningen stoppades: verktygshuvudets tillstånd'
+  'Homing stopped: toolhead state': 'Referenskörningen stoppades: skrivhuvudets tillstånd'
   Homing timed out: Referenskörningen tog för lång tid
   Homing timed out — printer may still be homing: Referenskörningen tog för lång tid. Skrivaren kan fortfarande referensköra
   Homing, then probing...: Referenskör och mäter sedan...
@@ -2965,7 +2965,7 @@ translations:
   Input shaping reduces vibration artifacts (ringing) in your prints.: Vibrationskompensation minskar vibrationsmärken (ringningar) i utskrifterna.
   'Input: ': 'Inmatning: '
   InputShaper: InputShaper
-  Insert a USB stick with the {} firmware file in its top folder.: Sätt i ett USB-minne med firmwarefilen {} i rotmappen.
+  Insert a USB stick with the {} firmware file in its top folder.: Sätt i ett USB-minne med filen med fast programvara för {} i rotmappen.
   Insert filament: För in filament
   Insert filament before resuming: För in filament innan du återupptar
   Insert filament into lane {1} until the IFS grabs it, then load again.: För in filament i kanal {1} tills IFS greppar det och mata sedan in igen.
@@ -2973,20 +2973,20 @@ translations:
   Insert the filament again and read the tag again.: För in filamentet igen och läs av taggen på nytt.
   Inspecting bed...: Inspekterar byggplattan...
   Install: Installera
-  Install HelixPrint Plugin: Installera HelixPrint-plugin
+  Install HelixPrint Plugin: Installera HelixPrint-tillägget
   Install Helper Macros: Installera hjälpmakron
   Install Helper Macros?: Installera hjälpmakron?
   Install Older Version?: Installera äldre version?
-  Install Plugin: Installera plugin
+  Install Plugin: Installera tillägg
   Install Root: Installera Root
   Install Update: Installera uppdatering
   Install overnight: Installera över natten
   Install overnight restarts the screen at 3 AM when the printer is idle: Installation över natten startar om skärmen kl. 3 när skrivaren är ledig
-  Install plugin: Installera plugin
+  Install plugin: Installera tillägg
   Install script not found. Use the remote install command instead.: Installationsskriptet hittades inte. Använd fjärrinstallationskommandot i stället.
-  'Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:': 'Installera HelixPrint-pluginen för att möjliggöra snabba G-kodsändringar. Kör detta kommando via SSH på skrivaren:'
-  Install the plugin it belongs to, or rename or remove the section, then restart Klipper.: Installera pluginmodulen som den tillhör, eller byt namn på eller ta bort avsnittet, och starta sedan om Klipper.
-  Install the plugin, or remove the duplicate or unknown section, then restart Klipper.: Installera pluginmodulen eller ta bort det dubblerade eller okända avsnittet och starta sedan om Klipper.
+  'Install the HelixPrint plugin to enable fast G-code modifications. Run this command via SSH on your printer:': 'Installera HelixPrint-tillägget för att möjliggöra snabba G-kodsändringar. Kör detta kommando via SSH på skrivaren:'
+  Install the plugin it belongs to, or rename or remove the section, then restart Klipper.: Installera tillägget som den tillhör, eller byt namn på eller ta bort avsnittet, och starta sedan om Klipper.
+  Install the plugin, or remove the duplicate or unknown section, then restart Klipper.: Installera tillägget eller ta bort det dubblerade eller okända avsnittet och starta sedan om Klipper.
   ? 'Install the timelapse plugin via SSH,
 
     then tap "Check Again".'
@@ -3124,11 +3124,11 @@ translations:
   Klipper already reports the ACE slots.: Klipper rapporterar redan ACE-platserna.
   ? 'Klipper could not connect to this board at startup: a wrong serial path or CAN UUID in the configuration, the board unpowered or not flashed, or its cable unplugged.'
   : Klipper kunde inte ansluta till det här kortet vid start. Orsaken kan vara fel seriell sökväg eller CAN-UUID i konfigurationen, att kortet saknar ström eller fast programvara, eller att kabeln är urdragen.
-  'Klipper could not load a module the configuration asks for: a plugin that is not installed, or a section defined twice.': Klipper kunde inte läsa in en modul som konfigurationen begär. En pluginmodul saknas eller ett avsnitt har definierats två gånger.
+  'Klipper could not load a module the configuration asks for: a plugin that is not installed, or a section defined twice.': Klipper kunde inte läsa in en modul som konfigurationen begär. Ett tillägg saknas eller ett avsnitt har definierats två gånger.
   Klipper could not load its configuration. Fix the setting below in the printer's config files, then restart Klipper.: Klipper kunde inte läsa in konfigurationen. Rätta inställningen nedan i skrivarens konfigurationsfiler och starta sedan om Klipper.
   Klipper could not read the template of {1}. Klipper's message names the line and the problem.: Klipper kunde inte läsa mallen för {1}. Klippers meddelande anger raden och problemet.
   Klipper disconnected: Klipper frånkopplad
-  'Klipper does not know the section [{1}]: a typo, or a plugin that is not installed.': Klipper känner inte igen avsnittet [{1}]. Det är ett skrivfel eller en pluginmodul som inte är installerad.
+  'Klipper does not know the section [{1}]: a typo, or a plugin that is not installed.': Klipper känner inte igen avsnittet [{1}]. Det är ett skrivfel eller ett tillägg som inte är installerat.
   ? 'Klipper does not know the setting ''{1}'' in section [{2}]: a typo, an option renamed in a Klipper update, or an option from another firmware.'
   : Klipper känner inte igen inställningen '{1}' i avsnitt [{2}]. Det kan vara ett skrivfel, ett alternativ som bytt namn i en Klipper-uppdatering eller ett alternativ från en annan fast programvara.
   Klipper failed to start with the skip macros, so they were removed: Klipper kunde inte starta med makrona för överhoppning, så de togs bort
@@ -3237,7 +3237,7 @@ translations:
   ? 'Layer takes a frame at each layer change. Your slicer''s layer change G-code must run:
 
     TIMELAPSE_TAKE_FRAME'
-  : 'Lager tar en bild vid varje lagerbyte. Skivarens G-kod för lagerbyte måste köra:
+  : 'Lager tar en bild vid varje lagerbyte. Skivningsprogrammets G-kod för lagerbyte måste köra:
 
     TIMELAPSE_TAKE_FRAME'
   ? 'Layer takes one frame at each layer change, but only when the print runs the macro below; without it the video stays nearly empty.
@@ -3250,12 +3250,12 @@ translations:
     Hyperlapse takes a frame on a timer and needs no slicer setup, but each frame catches the head wherever it is.'
   : 'Lager tar en bild vid varje lagerbyte, men bara om utskriften kör makrot nedan. Annars blir videon nästan tom.
 
-    Lägg till det i skivarens G-kod för lagerbyte:
+    Lägg till det i skivningsprogrammets G-kod för lagerbyte:
 
     TIMELAPSE_TAKE_FRAME
 
 
-    Hyperlapse tar en bild med jämna mellanrum och kräver ingen inställning i skivaren, men varje bild fångar huvudet där det befinner sig.'
+    Hyperlapse tar en bild med jämna mellanrum och kräver ingen inställning i skivningsprogrammet, men varje bild fångar huvudet där det befinner sig.'
   Layer {} of {} · {:.1f} mm: Lager {} av {} · {:.1f} mm
   Layer {} of {} · {:.2f} mm: Lager {} av {} · {:.2f} mm
   Layer {} of {}.: Lager {} av {}.
@@ -3331,7 +3331,7 @@ translations:
   Line the nozzle up with the purge chute so purged filament drops straight in.: Rikta munstycket mot rensrännan så att filamentet faller rakt ned i den.
   Line {} calls {}, which this printer treats as an emergency stop. Re-slice the file with a profile made for this printer.: Rad {} anropar {}, vilket skrivaren behandlar som nödstopp. Skiva om filen med en profil för den här skrivaren.
   Linear K: Linjärt K
-  Linear advance: Linjär tryckkompensering
+  Linear advance: Linjär tryckkompensation
   ? 'Linear advance {}
 
     Nonlinear offset {}
@@ -3339,7 +3339,7 @@ translations:
     Velocity {:.1f}
 
     Time offset {}'
-  : 'Linjär tryckkompensering {}
+  : 'Linjär tryckkompensation {}
 
     Icke-linjär förskjutning {}
 
@@ -3391,7 +3391,7 @@ translations:
   Load filament, then resume.: Mata in filamentet och återuppta sedan.
   Load filament, then start the print again.: Mata in filamentet och starta sedan utskriften igen.
   Load into which tool?: Mata in i vilket verktyg?
-  Push filament into the toolhead by hand, then tap Resume.: Skjut in filament i verktygshuvudet för hand och tryck sedan på Återuppta.
+  Push filament into the toolhead by hand, then tap Resume.: Skjut in filament i skrivhuvudet för hand och tryck sedan på Återuppta.
   Load it in the filament panel, then tap Resume.: Mata in det i filamentpanelen och tryck sedan på Återuppta.
   'Load not sent: the printer reported an error while it waited': Inmatningen skickades inte. Skrivaren rapporterade ett fel under väntan
   Load or unload filament.: Mata in eller ut filament.
@@ -3404,7 +3404,7 @@ translations:
   Loaded: Inmatat
   Loaded filament not recognized: Det inmatade filamentet känns inte igen
   Loaded from T{}: Inmatat från T{}
-  Loading: Läser in
+  Loading: Matar in
   Loading Bed Mesh...: Läser in höjdkartan...
   Loading Error: Inläsningsfel
   Loading Filament...: Matar in filament...
@@ -3421,7 +3421,7 @@ translations:
   Loading the lane: Matar in kanalen
   Loading vendors...: Läser in leverantörer...
   Loading...: Läser in...
-  Loads: Läser in
+  Loads: Inmatningar
   'Local network access is off: allow HelixScreen''s Nearby devices permission in Android settings.': Åtkomst till det lokala nätverket är avstängd. Tillåt HelixScreens behörighet för enheter i närheten i Androids inställningar.
   Locale: Språkregion
   'Locale: ': 'Språkregion: '
@@ -3628,7 +3628,7 @@ translations:
   Measure {} of {}: Mät {} av {}
   Measured: Uppmätt
   Measured (shaper off): Uppmätt (vibrationskompensation av)
-  Measured by the HelixPrint plugin: Uppmätt av HelixPrint-pluginen
+  Measured by the HelixPrint plugin: Uppmätt av HelixPrint-tillägget
   Measured filament diameter: Uppmätt filamentdiameter
   Measured from the printer's file list: Uppmätt från skrivarens fillista
   Measured offsets, read-only: Uppmätta förskjutningar, skrivskyddade
@@ -3664,7 +3664,7 @@ translations:
   Mode: Läge
   Modified: Ändrad
   Modifying G-code is not available on this device. Printing original file.: Ändring av G-kod är inte tillgänglig på den här enheten. Originalfilen skrivs ut.
-  Modifying G-code needs the HelixPrint plugin. Printing original file.: Ändring av G-kod kräver HelixPrint-pluginen. Originalfilen skrivs ut.
+  Modifying G-code needs the HelixPrint plugin. Printing original file.: Ändring av G-kod kräver HelixPrint-tillägget. Originalfilen skrivs ut.
   Monitor for print abnormalities (K2 Plus camera-based): Övervaka utskriftsavvikelser (K2 Plus, kamera)
   Monitor for print abnormalities (camera-based): Övervaka utskriftsavvikelser (kamera)
   Monitoring: Övervakning
@@ -3818,7 +3818,7 @@ translations:
   'New Spool: Step {} of {}': 'Ny spole: steg {} av {}'
   New Version Available: Ny version tillgänglig
   New fan name: Nytt fläktnamn
-  'New plugin available: {}. Enable it in Settings > Plugins.': 'Ny pluginmodul tillgänglig: {}. Aktivera den under Inställningar > Tillägg.'
+  'New plugin available: {}. Enable it in Settings > Plugins.': 'Nytt tillägg tillgängligt: {}. Aktivera det under Inställningar > Tillägg.'
   New printer successfully added: Ny skrivare tillagd
   New profile name: Nytt profilnamn
   New rotation distance: Nytt rotationsavstånd
@@ -3998,9 +3998,9 @@ translations:
   None (disable): Ingen (inaktivera)
   None of these: Ingen av dessa
   Nonlinear: Icke-linjär
-  Nonlinear Pressure Advance: Icke-linjär tryckkompensering
+  Nonlinear Pressure Advance: Icke-linjär tryckkompensation
   Nonlinear offset: Icke-linjär förskjutning
-  Nonlinear pressure advance saved: Icke-linjär tryckkompensering sparad
+  Nonlinear pressure advance saved: Icke-linjär tryckkompensation sparad
   Normal: Normal
   Not Connected: Inte ansluten
   Not Enough Filament: För lite filament
@@ -4365,7 +4365,7 @@ translations:
   Peak Freq: Toppfrekvens
   'Peak:': 'Topp:'
   Peaks {} Hz: Toppar {} Hz
-  Pending spool: Väntande rulle
+  Pending spool: Väntande spole
   Perfect: Perfekt
   Performance: Prestanda
   Permission denied. Check printer configuration.: Åtkomst nekad. Kontrollera skrivarens konfiguration.
@@ -4492,7 +4492,7 @@ translations:
   Preload: Förmata
   Preload failed: Förmatningen misslyckades
   Preloading: Förmatar
-  Prepare the toolhead: Förbered verktygshuvudet
+  Prepare the toolhead: Förbered skrivhuvudet
   Prepared: Förberedd
   Preparing: Förbereder
   Preparing Print: Förbereder utskrift
@@ -4509,20 +4509,20 @@ translations:
   Press Abort to stop: Tryck på Avbryt för att stoppa
   Press Scan to search: Tryck på Skanna för att söka
   Pressure Advance Tuning: Justering av tryckkompensation
-  Pressure advance: tryckkompensation
-  Pressure advance by material: tryckkompensation per material
-  Pressure advance from the nozzle sensor: tryckkompensation från munstyckssensorn
-  Pressure advance keeps corners sharp and lines even.: tryckkompensation håller hörnen skarpa och linjerna jämna.
-  Pressure advance per lane: tryckkompensation per kanal
+  Pressure advance: Tryckkompensation
+  Pressure advance by material: Tryckkompensation per material
+  Pressure advance from the nozzle sensor: Tryckkompensation från munstyckssensorn
+  Pressure advance keeps corners sharp and lines even.: Tryckkompensation håller hörnen skarpa och linjerna jämna.
+  Pressure advance per lane: Tryckkompensation per kanal
   Pressure advance tuning: Justering av tryckkompensation
-  Pressure advance {} is written to the {} section.: tryckkompensation {} skrivs till avsnittet {}.
+  Pressure advance {} is written to the {} section.: Tryckkompensation {} skrivs till avsnittet {}.
   Pressure on the bed: Tryck på byggplattan
   'Pressure:': 'Tryck:'
   Press {}'s lever and pull the filament out.: Tryck på spaken för {} och dra ut filamentet.
   Press {}'s lever on {} and pull the filament out.: Tryck på spaken för {} på {} och dra ut filamentet.
   Pressed: Intryckt
   Pressure Adv.: Tryckkomp.
-  Pressure Advance: tryckkompensation
+  Pressure Advance: Tryckkompensation
   Pressure Advance Calibration: Kalibrering av tryckkompensation
   Preview: Förhandsvisning
   Preview Sounds: Förhandsvisa ljud
@@ -4627,7 +4627,7 @@ translations:
   Printer Shutdown: Skrivaren stängdes av
   Printer State: Skrivartillstånd
   Printer Type: Skrivartyp
-  Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Skrivaren tog emot jobbet men skriver inte ut. Kontrollera luckan, papperet och etikettypen (firmwarestatus=0x{:02X} fel=0x{:02X})
+  Printer accepted job but isn't printing — check cover, paper, and label type (firmware status=0x{:02X} error=0x{:02X}): Skrivaren tog emot jobbet men skriver inte ut. Kontrollera luckan, papperet och etikettypen (programvarustatus=0x{:02X} fel=0x{:02X})
   'Printer command ''{}'' failed: {}': 'Skrivarkommandot ''{}'' misslyckades: {}'
   Printer command '{}' timed out after {}ms: Tidsgränsen för skrivarkommandot '{}' nåddes efter {} ms
   Printer configuration error: Fel i skrivarkonfigurationen
@@ -4639,7 +4639,7 @@ translations:
   Printer error: Skrivarfel
   Printer event: Skrivarhändelse
   Printer events: Skrivarhändelser
-  Printer events need the HelixPrint plugin on this screen: Skrivarhändelser kräver HelixPrint-pluginen på den här skärmen
+  Printer events need the HelixPrint plugin on this screen: Skrivarhändelser kräver HelixPrint-tillägget på den här skärmen
   Printer firmware switches the chamber light off after this long idle: Skrivarens fasta programvara släcker kammarbelysningen efter den här tiden utan aktivitet
   Printer hardware detected: Skrivarmaskinvara upptäckt
   Printer image set to auto-detect: Skrivarbild inställd för automatisk identifiering
@@ -4691,8 +4691,8 @@ translations:
   Probe the bed: Mät byggplattan
   Probe the screws: Mät vid skruvarna
   Probe triggered too early: Givaren utlöstes för tidigt
-  Probing Bed Mesh: Mäter bäddnät
-  Probing Bed Mesh...: Mäter bäddnät...
+  Probing Bed Mesh: Mäter höjdkarta
+  Probing Bed Mesh...: Mäter höjdkarta...
   Probing Bed Screws...: Mäter vid bäddskruvarna...
   Probing Bed...: Mäter byggplattan...
   Probing Failed: Mätningen misslyckades
@@ -4730,7 +4730,7 @@ translations:
   Pull now: Dra nu
   Pull out by hand: Dra ut för hand
   Pull the External filament out by hand, then load the slot again.: Dra ut det externa filamentet för hand och mata sedan in filament i platsen igen.
-  Pull the External filament out by hand, then load {} again.: Dra ut det externa filamentet för hand och ladda sedan {} igen.
+  Pull the External filament out by hand, then load {} again.: Dra ut det externa filamentet för hand och mata sedan in {} igen.
   Pull the filament out by hand: Dra ut filamentet för hand
   Pull the filament out of the toolhead by hand, then load again.: Dra ut filamentet ur skrivhuvudet för hand och mata sedan in det igen.
   ? Pull the strand out of the unit if it is not out already, and look at its end. Cut the formed end off, then put the strand back into its lane so the unit loads it for the next pass.
@@ -4835,7 +4835,7 @@ translations:
   Re-test: Testa igen
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: Når {:g} mm från mitten, utanför skrivarens radie på {:g} mm.
   'Reader error: {}': 'Läsarfel: {}'
-  Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Avläsning av en plats RFID-tagg flyttar filamentet, och skrivhuvudet är fortfarande laddat.
+  Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: Avläsning av en plats RFID-tagg flyttar filamentet, och skrivhuvudet är fortfarande inmatat.
   Reading the config: Läser konfigurationen
   Reading the current settings...: Läser aktuella inställningar...
   Reading {}: Läser {}
@@ -4876,7 +4876,7 @@ translations:
   Reconnect: Återanslut
   Record Timelapse: Spela in timelapse
   Record timelapses of your prints: Spela in tidsförlopp av dina utskrifter
-  Recorded by the HelixPrint plugin: Inspelat av HelixPrint-pluginen
+  Recorded by the HelixPrint plugin: Inspelat av HelixPrint-tillägget
   Recorded by this screen while connected: Inspelat av den här skärmen när den är ansluten
   Recorded timelapses will appear here: Inspelade timelapse-videor visas här
   Recording Mode: Inspelningsläge
@@ -4990,8 +4990,8 @@ translations:
   Requires a filament system with bypass: Kräver ett filamentsystem med förbikoppling
   Requires a filament pressure sensor or sync feedback: Kräver en filamenttryckssensor eller synkroniseringsåterkoppling
   Requires a clog detector or filament motion sensor: Kräver en stoppsensor eller rörelsesensor för filament
-  Requires a newer HelixPrint plugin: Kräver en nyare version av HelixPrint-pluginen
-  Requires the HelixPrint plugin: Kräver HelixPrint-pluginen
+  Requires a newer HelixPrint plugin: Kräver en nyare version av HelixPrint-tillägget
+  Requires the HelixPrint plugin: Kräver HelixPrint-tillägget
   Resend write failed at chunk {}: Omsändningen misslyckades vid del {}
   Reset: Återställ
   Reset Blade Counter: Återställ bladets räknare
@@ -5594,7 +5594,7 @@ translations:
   Sleep {} min: Vila i {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: Skiva om med den monterade munstycksstorleken eller montera det matchande munstycket.
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: Skiva om med den monterade munstyckstypen eller ange huvudets munstyckstyp på skärmen.
-  'Slice older files again: they keep the last print''s offset. A stored mesh for a material replaces the printer''s own mesh.': Skiva om äldre filer. De behåller förskjutningen från föregående utskrift. Ett sparat bäddnät för ett material ersätter skrivarens eget nät.
+  'Slice older files again: they keep the last print''s offset. A stored mesh for a material replaces the printer''s own mesh.': Skiva om äldre filer. De behåller förskjutningen från föregående utskrift. En sparad höjdkarta för ett material ersätter skrivarens egen.
   Slice the file again and send the print again.: Skiva om filen och skicka utskriften igen.
   Slice the file again with the U1 profile and check that the model fits on the plate.: Skiva om filen med U1-profilen och kontrollera att modellen ryms på plattan.
   Slice the file again with the U1 profile, or fix the macro or command you sent.: Skiva om filen med U1-profilen eller rätta makrot eller kommandot du skickade.
@@ -5828,7 +5828,7 @@ translations:
 
 
     Detta kan inte ångras efter 5 sekunder.'
-  Stop reloading the saved bed mesh?: Stoppa inläsningen av det sparade bäddnätet?
+  Stop reloading the saved bed mesh?: Stoppa inläsningen av det sparade höjdkartan?
   Stop the check?: Stoppa kontrollen?
   Stop the printer at once: Stoppa skrivaren omedelbart
   Stop the running cycle before starting another: Stoppa den pågående cykeln innan du startar en annan
@@ -5855,7 +5855,7 @@ translations:
   Storage report: Lagringsrapport
   Stow: Lägg undan
   Straighten the PTFE tube for that slot and read the tag again.: Räta ut PTFE-röret för den här platsen och läs av taggen igen.
-  'Stretched thin: pull a little colder. Snapped: pull a little warmer. The pull temperature is on the setup step.': Brast
+  'Stretched thin: pull a little colder. Snapped: pull a little warmer. The pull temperature is on the setup step.': 'Uttänjd: dra lite kallare. Brast: dra lite varmare. Dragtemperaturen finns i förberedelsesteget.'
   Strip {} of {}: Remsa {} av {}
   Subnet mask: Nätmask
   Subtle: Diskret
@@ -6072,10 +6072,10 @@ translations:
   The CFS runout on {} cleared. Printing continues normally.: Filamentslutet i CFS för {} har åtgärdats. Utskriften fortsätter normalt.
   The DNS server is not a valid address.: DNS-servern är inte en giltig adress.
   ? The HelixPrint plugin enables fast G-code modifications directly on your printer—like skipping bed mesh for quick reprints.
-  : HelixPrint-pluginen möjliggör snabba G-kodsändringar direkt på skrivaren, som att hoppa över bäddnätet vid snabba omutskrifter.
-  The HelixPrint plugin has to come from your printer's firmware, which manages HelixScreen's software.: HelixPrint-pluginen måste komma från skrivarens fasta programvara, som hanterar HelixScreens programvara.
-  The HelixPrint plugin is managed by your printer's firmware.: HelixPrint-pluginen hanteras av skrivarens fasta programvara.
-  The HelixPrint plugin moves old PRINT_START calls to the hidden names.: HelixPrint-pluginen flyttar gamla PRINT_START-anrop till de dolda namnen.
+  : HelixPrint-tillägget möjliggör snabba G-kodsändringar direkt på skrivaren, som att hoppa över höjdkartan vid snabba omutskrifter.
+  The HelixPrint plugin has to come from your printer's firmware, which manages HelixScreen's software.: HelixPrint-tillägget måste komma från skrivarens fasta programvara, som hanterar HelixScreens programvara.
+  The HelixPrint plugin is managed by your printer's firmware.: HelixPrint-tillägget hanteras av skrivarens fasta programvara.
+  The HelixPrint plugin moves old PRINT_START calls to the hidden names.: HelixPrint-tillägget flyttar gamla PRINT_START-anrop till de dolda namnen.
   'The IFS board did not reply in time: a cable problem, a board that hung, or the native screen using the same port.': IFS-kortet svarade inte i tid. Det kan bero på en kabel, ett låst kort eller att originalskärmen använder samma port.
   The IFS board reported a driver error on every retry.: IFS-kortet rapporterade ett drivrutinsfel vid varje försök.
   The IFS did not answer: IFS svarade inte
@@ -6115,7 +6115,7 @@ translations:
   The bed heater. Set its temperature and watch its graph on the bed temperature screen.: Bäddvärmaren. Ställ in temperaturen och följ grafen på skärmen för bäddtemperatur.
   The bed is too small for the test strips, or its size is unknown.: Bädden är för liten för testremsorna, eller så är storleken okänd.
   The bed is too small for the test tower, or its size is unknown.: Bädden är för liten för testtornet, eller så är storleken okänd.
-  The bed mesh profile '{1}' was never saved on this printer.: Bäddnätsprofilen '{1}' har aldrig sparats på den här skrivaren.
+  The bed mesh profile '{1}' was never saved on this printer.: Höjdkartsprofilen '{1}' har aldrig sparats på den här skrivaren.
   The bed no longer matches the saved mesh: Bädden stämmer inte längre med det sparade nätet
   The bed temperature asked for is outside the allowed range.: Den begärda bäddtemperaturen är utanför tillåtet intervall.
   'The bed temperature reading is out of range: its sensor is loose or damaged.': Bäddens temperaturvärde är utanför intervallet. Sensorn sitter löst eller är skadad.
@@ -6435,7 +6435,7 @@ translations:
   ? The printer heats the nozzle, extrudes a few short test moves in a corner of the plate, and measures them itself. It repeats until the readings agree, then reports one number.
   : Skrivaren värmer munstycket, extruderar några korta teströrelser i ett hörn av plattan och mäter dem själv. Den upprepar tills mätvärdena stämmer och rapporterar sedan ett tal.
   ? The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
-  : Motorerna frikopplas
+  : Skrivaren referenskör X och Y, flyttar skrivhuvudet till mitten av byggplattan och ställer in varje rem med dess spännare. Motorerna frikopplas när den är klar, så referenskör innan du flyttar skrivaren. Frigör först byggplattan.
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: Skrivaren referenskör och sveper med skäraren (cirka 1 minut). Håll filamentbanan fri.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: Skrivaren referenskör vid behov och hittar sedan skärarens position. Håll filamentbanan fri.
   The printer homes, then probes each screw position.: Skrivaren referenskör och mäter sedan vid varje skruvposition.
@@ -6493,7 +6493,7 @@ translations:
   The printer stayed busy long after the step failed, so the remaining steps did not run.: Skrivaren förblev upptagen långt efter att steget misslyckades, så de återstående stegen kördes inte.
   The printer still waits for this calibration. Restart Klipper before running it again.: Skrivaren väntar fortfarande på den här kalibreringen. Starta om Klipper innan du kör den igen.
   The printer stopped answering: Skrivaren slutade svara
-  The printer stopped itself for safety; the firmware gave no specific reason.: Skrivaren stannade av säkerhetsskäl.
+  The printer stopped itself for safety; the firmware gave no specific reason.: Skrivaren stannade av säkerhetsskäl. Den fasta programvaran angav ingen närmare orsak.
   ? The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back.
   : Skrivaren startas om med Snapmaker-skärmen och HelixScreen startas inte längre. HelixScreen-inställningarna finns kvar på skrivaren. Kör installationsprogrammet igen för att återgå.
   The printer restarts when the update finishes.: Skrivaren startas om när uppdateringen är klar.
@@ -6557,7 +6557,7 @@ translations:
   The temperature was changed elsewhere.: Temperaturen ändrades någon annanstans.
   The tensioners pull each belt to its target: Spännarna drar varje rem till sitt målvärde
   The test tower is not in the printer's config yet.: Testtornet finns ännu inte i skrivarens konfiguration.
-  The test tower needs filament in the toolhead. Load it from the Filament panel, then start again.: Testtornet kräver filament i skrivhuvudet. Ladda det från filamentpanelen och starta sedan igen.
+  The test tower needs filament in the toolhead. Load it from the Filament panel, then start again.: Testtornet kräver filament i skrivhuvudet. Mata in det från filamentpanelen och starta sedan igen.
   The thermocouple or PT100 amplifier reported a fault or a reading out of range.: Termoelementet eller PT100-förstärkaren rapporterade ett fel eller ett värde utanför intervallet.
   The time, date, and system uptime: Tid, datum och systemets drifttid
   The timelapse could not be downloaded: Tidsförloppsvideon kunde inte hämtas
@@ -6574,16 +6574,16 @@ translations:
   : Verktygskartan på skrivaren ändrades sedan du öppnade detta. Tillämpa ersätter den med din. Läs in på nytt börjar om från skrivarens karta.
   The toolhead drives into the cutter to find its position: Skrivhuvudet kör in i skäraren för att hitta dess position
   The toolhead drives into the cutter. Unload the filament first.: Skrivhuvudet kör in i skäraren. Mata ut filamentet först.
-  The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är laddat. Dra ut det för hand före utskrift. Starta ändå?
+  The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är inmatat. Dra ut det för hand före utskrift. Starta ändå?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
-  : Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är laddat. Skrivaren kan vägra ladda en plats tills det har avlägsnats. Starta ändå?
+  : Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är inmatat. Skrivaren kan vägra mata in från en plats tills det har avlägsnats. Starta ändå?
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
-  : Skrivhuvudet söker vid behov sitt hemläge, kör ett varv längs remmarna och parkerar där remmarna mäts. Motorerna förblir på, så varje rem svänger på sitt eget spann. Håll händerna borta.
-  The toolhead is already loaded: Skrivhuvudet är redan laddat
-  The toolhead is not homed, so this would home into the print: Skrivhuvudet har inte sökt sitt hemläge, så det skulle köra in i utskriften
-  The toolhead is not loaded: Skrivhuvudet är inte laddat
+  : Skrivhuvudet referenskörs vid behov, kör ett varv längs remmarna och parkerar där remmarna mäts. Motorerna förblir på, så varje rem svänger på sitt eget spann. Håll händerna borta.
+  The toolhead is already loaded: Skrivhuvudet är redan inmatat
+  The toolhead is not homed, so this would home into the print: Skrivhuvudet är inte referenskört, så det skulle köra in i utskriften
+  The toolhead is not loaded: Skrivhuvudet är inte inmatat
   The toolhead is unloaded: Filamentet har matats ut ur skrivhuvudet
-  The toolhead may home and park first. Keep your hands clear until the strand is out.: Skrivhuvudet kan först söka sitt hemläge och parkera. Håll händerna borta tills filamentet är ute.
+  The toolhead may home and park first. Keep your hands clear until the strand is out.: Skrivhuvudet kan först referensköras och parkera. Håll händerna borta tills filamentet är ute.
   The toolhead may still be at the chute. Move it away before printing.: Skrivhuvudet kan fortfarande vara vid utkastaren. Flytta bort det före utskrift.
   The toolhead moves. Keep hands clear.: Skrivhuvudet rör sig. Håll händerna borta.
   The toolhead on the carriage is not the one the printer expected.: Skrivhuvudet på vagnen är inte det som skrivaren förväntade sig.
@@ -6591,11 +6591,11 @@ translations:
   : Skrivhuvudet kör fram och tillbaka med hastigheter från 20 till 300 mm/s medan accelerometern mäter hur kraftigt varje motor skakar. Det tar cirka {0} minuter och låter högt. Undvik de hastigheter som ger mest skakningar för ytterväggarna.
   ? The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from.
   : Skrivhuvudet kör fram och tillbaka med hastigheter från 20 till 300 mm/s medan accelerometern mäter hur kraftigt varje motor skakar. Undvik de hastigheter som ger mest skakningar för ytterväggarna.
-  The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Sensor i skrivhuvudet anger att filament redan är laddat. Fortsätt ladda ändå?
-  The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Sensorn i skrivhuvudet anger att inget filament finns. Fortsätt lossa ändå?
-  The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Sensorn i skrivhuvudet blev tom och inget annat spår innehåller samma typ och färg, eller så är reservfunktionen avstängd.
+  The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Sensorn i skrivhuvudet anger att filament redan är inmatat. Fortsätt mata in ändå?
+  The toolhead sensor indicates no filament is present. Proceed with unload anyway?: Sensorn i skrivhuvudet anger att inget filament finns. Fortsätt mata ut ändå?
+  The toolhead sensor went empty, and no other lane holds the same type and color, or backup is off.: Sensorn i skrivhuvudet blev tom och ingen annan kanal innehåller samma typ och färg, eller så är reservfunktionen avstängd.
   The toolhead shakes along each belt path and the two responses are compared. Hands off.: Skrivhuvudet skakar längs varje rems bana och de två svaren jämförs. Rör det inte.
-  The toolhead this lane loads into: Skrivhuvudet som detta spår matar till
+  The toolhead this lane loads into: Skrivhuvudet som denna kanal matar till
   The toolhead's pogo pins are not making contact.: Fjäderstiften på skrivhuvudet har inte kontakt.
   The toolheads have changed enough times since their last maintenance.: Skrivhuvudena har bytts tillräckligt många gånger sedan senaste underhållet.
   The toolheads' docked and picked-up states do not add up.: Tillstånden för dockade och hämtade skrivhuvuden stämmer inte överens.
@@ -6606,13 +6606,13 @@ translations:
   The unit whose drawing to set: Enheten vars ritning ska anges
   The unit's onboard storage has failed. The CFS mainboard needs replacing: Enhetens interna lagring har gått sönder. CFS-huvudkortet måste bytas
   'The unload did not start: unload by hand, then start again': Utmatningen startade inte. Mata ut för hand och starta sedan igen.
-  The unload finishes on its own, but the plate will not move.: Lossningen slutförs automatiskt, men byggplattan rör sig inte.
+  The unload finishes on its own, but the plate will not move.: Utmatningen slutförs automatiskt, men byggplattan rör sig inte.
   The update ended, but the printer still offers it. Check the printer before using it.: Uppdateringen avslutades, men skrivaren erbjuder den fortfarande. Kontrollera skrivaren innan du använder den.
   The update failed: Uppdateringen misslyckades
   The updater couldn't download or verify the release. Try again later.: Uppdateraren kunde inte hämta eller verifiera versionen. Försök igen senare.
   The updater couldn't join WiFi. Try again when it's back.: Uppdateraren kunde inte ansluta till Wi-Fi. Försök igen när det är tillbaka.
   The updater stopped. Try the update again.: Uppdateraren stannade. Försök uppdatera igen.
-  The weight was saved on the lane, but not in the spool registry.: Vikten sparades på spåret men inte i spolregistret.
+  The weight was saved on the lane, but not in the spool registry.: Vikten sparades på kanalen men inte i spolregistret.
   'The {0} motor was not measured: {1}.': 'Motorn {0} mättes inte: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': Uppdateringen slutade rapportera. Resultatet är okänt. Kontrollera skrivaren innan du använder den.
   The update's result is unknown: Uppdateringens resultat är okänt
@@ -6636,10 +6636,10 @@ translations:
   Thermocouple reader fault: Fel i termoelementläsaren
   These differ by more than 0.10 mm. Take one more.: Dessa skiljer sig med mer än 0,10 mm. Ta en mätning till.
   These readings aren't repeatable, so tuning can't be steered. Check the mechanics first.: Dessa mätningar går inte att upprepa, så justeringen kan inte styras. Kontrollera mekaniken först.
-  'These tools have a different filament grade loaded:': 'Dessa verktyg har en annan filamentkvalitet laddad:'
-  'These tools have incompatible materials loaded:': 'Dessa verktyg har inkompatibla material laddade:'
-  'These tools have no filament loaded:': 'Dessa verktyg har inget filament laddat:'
-  'These tools have no matching filament loaded:': 'Dessa verktyg har inget matchande filament laddat:'
+  'These tools have a different filament grade loaded:': 'Dessa verktyg har en annan filamentkvalitet inmatad:'
+  'These tools have incompatible materials loaded:': 'Dessa verktyg har inkompatibla material inmatade:'
+  'These tools have no filament loaded:': 'Dessa verktyg har inget filament inmatat:'
+  'These tools have no matching filament loaded:': 'Dessa verktyg har inget matchande filament inmatat:'
   These would explain the result. Saving restarts Klipper.: Dessa skulle förklara resultatet. När du sparar startar Klipper om.
   Third: Tredje
   This .3mf has no sliced plate to print.: Den här .3mf-filen innehåller ingen färdigskivad platta att skriva ut.
@@ -6657,7 +6657,7 @@ translations:
   The printer's motors are calibrated. The switch is saved on the printer.: Skrivarens motorer är kalibrerade. Omkopplaren sparas på skrivaren.
   The printer's state could no longer be read, so the remaining steps did not run.: Skrivarens tillstånd kunde inte längre läsas, så de återstående stegen kördes inte.
   The printer's status isn't known yet, so a print may be running.: Skrivarens status är ännu inte känd, så en utskrift kan pågå.
-  The probe was used before the printer was homed.: referenskörts
+  The probe was used before the printer was homed.: Givaren användes innan skrivaren hade referenskörts.
   The queue prints this .3mf's default plate. Print this plate from here instead.: Kön skriver ut .3mf-filens standardplatta. Skriv ut denna platta härifrån i stället.
   The plugin that drives this dryer stopped. A cycle already running continues on the dryer.: Tillägget som styr torkaren stannade. En pågående cykel fortsätter i torkaren.
   The pre-print steps you turned off cannot be applied to this .3mf. Turn them back on to print it.: Förberedelsestegen som du stängde av kan inte tillämpas på denna .3mf-fil. Slå på dem igen för att skriva ut den.
@@ -6669,7 +6669,7 @@ translations:
   This CFS firmware exposes no external spool slot: Denna CFS-fasta programvara visar ingen plats för extern spole
   This Happy Hare system does not support bypass mode: Detta Happy Hare-system stöder inte förbikopplingsläge
   Needs a bigger tile: Kräver en större ruta
-  Needs a newer Moonraker to hold uploads.: hantera väntande uppladdningar
+  Needs a newer Moonraker to hold uploads.: Kräver en nyare Moonraker för att hålla tillbaka uppladdningar.
   This also stops the running cycle.: Detta stoppar också den pågående cykeln.
   This applies now. Klipper's extrusion limit follows at its next restart.: Detta gäller nu. Klippers extruderingsgräns uppdateras vid nästa omstart.
   This button controls: Denna knapp styr
@@ -6691,7 +6691,7 @@ translations:
     Varje svep tar några minuter och flyttar skrivhuvudet. Håll dig undan skrivaren medan det körs.'
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Detta rensar alla reserver för automatiskt spolbyte. Utskriften stannar när filamentet tar slut tills du ställer in automatiskt spolbyte igen.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
-  : Detta kalldrag använder filamentet som är laddat i skrivhuvudet. Extrudern och den övre delen av filamentbanan måste gå att nå för hand.
+  : Detta kalldrag använder filamentet som är inmatat i skrivhuvudet. Extrudern och den övre delen av filamentbanan måste gå att nå för hand.
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Enheten saknar kabelansluten nätverksanslutning. Om du stänger av Wi-Fi kan det bara slås på igen från denna skärm.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Enheten har bara {} MB RAM. Resonanskalibrering kräver mycket minne och kan få skrivarens fasta programvara att rapportera felet "Timer Too Close" eller starta om mitt i testet. Fortsätta ändå?
@@ -6702,17 +6702,17 @@ translations:
   This doesn't match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?: Detta matchar inte den länkade Spoolman-spolen. Uppdatera den i Spoolman eller ta bort länken och behåll den på denna plats?
   This doesn't match the linked spool. Update it, or unlink and keep it on this slot?: Detta matchar inte den länkade spolen. Uppdatera den eller ta bort länken och behåll den på denna plats?
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: Torkaren kan inte ändra en pågående cykel. Den stannar och startar sedan igen vid {} i {} h.
-  This dryer cannot run while filament from the unit is loaded: Torkaren kan inte köras medan filament från enheten är laddat
+  This dryer cannot run while filament from the unit is loaded: Torkaren kan inte köras medan filament från enheten är inmatat
   Failed to start. See the Moonraker log.: Det gick inte att starta. Se Moonraker-loggen.
-  This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: Linjär tryckkompensation
+  This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: Extrudern kör den olinjära modellen, så tornet sveper dess linear advance, inte ett klassiskt K.
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': Extrudern kör den olinjära modellen. Ett klassiskt K-torn skulle skriva över en del av den. Använd den olinjära justeraren.
   This feature requires different hardware or configuration: Funktionen kräver annan maskinvara eller konfiguration
   Stopped. Restart Moonraker to start it again.: Stoppad. Starta om Moonraker för att starta den igen.
   This filament system does not report buffer or flow data.: Filamentsystemet rapporterar inga data om buffert eller flöde.
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: Filen skriver ut {0} och {1} genom ett munstycke. {0} kan brännas och täppa till munstycket vid temperaturerna för {1}.
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: Filen skriver ut {0} och {1} tillsammans. Värmen i kammaren och bädden som {1} kräver kan mjuka upp {0} och blockera dess munstycke.
-  This file was sliced for {} but {} is loaded.: Filen skivades för {} men {} är laddat.
-  This file was sliced for {}, but {} is loaded. It will print slower and hotter than the loaded spool needs.: Filen skivades för {}, men {} är laddat. Den kommer att skrivas ut långsammare och varmare än den laddade spolen behöver.
+  This file was sliced for {} but {} is loaded.: Filen skivades för {} men {} är inmatat.
+  This file was sliced for {}, but {} is loaded. It will print slower and hotter than the loaded spool needs.: Filen skivades för {}, men {} är inmatat. Den kommer att skrivas ut långsammare och varmare än den inmatade spolen behöver.
   ? 'This file won''t capture timelapse frames. Layer mode takes a frame only when the file runs this line at each layer change, and your slicer did not add it:
 
     TIMELAPSE_TAKE_FRAME
@@ -6723,12 +6723,12 @@ translations:
     TIMELAPSE_TAKE_FRAME
 
     Hyperlapse tar i stället bilder med jämna mellanrum.'
-  This firmware can only switch slots by loading them: Denna fasta programvara kan bara byta plats genom att ladda den
+  This firmware can only switch slots by loading them: Denna fasta programvara kan bara byta plats genom att mata in från den
   'The filament system still reports an error: {}. Print anyway?': 'Filamentsystemet rapporterar fortfarande ett fel: {}. Skriva ut ändå?'
   The filament system went away: Filamentsystemet försvann
   The filament took too long to reach the feeder's sensor.: Filamentet tog för lång tid på sig att nå matarens sensor.
-  The filament went into the toolhead past its feeder. Load it by hand.: Filamentet gick in i skrivhuvudet förbi mataren. Ladda det för hand.
-  This toolhead has no automatic feeder. Load the filament by hand.: Skrivhuvudet har ingen automatisk matare. Ladda filamentet för hand.
+  The filament went into the toolhead past its feeder. Load it by hand.: Filamentet gick in i skrivhuvudet förbi mataren. Mata in det för hand.
+  This toolhead has no automatic feeder. Load the filament by hand.: Skrivhuvudet har ingen automatisk matare. Mata in filamentet för hand.
   This head until a tool change; Save after the print to apply it to every head: Gäller detta huvud fram till ett verktygsbyte. Spara efter utskriften för att tillämpa det på alla huvuden
   This icon keeps its own colors.: Denna ikon behåller sina egna färger.
   ? This installs the HelixScreen helper macros on the printer and adds them to printer.cfg. A print is running, so Klipper restarts after it finishes.
@@ -6741,7 +6741,7 @@ translations:
   This is exactly the data that will be sent: Detta är exakt de data som kommer att skickas
   This is what data would be sent if enabled: Detta är de data som skulle skickas om det var aktiverat
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
-  : Spåret visas fortfarande som laddat, men filamentet är ute ur munstycket. Tryck tillbaka det genom extrudern och extrudera tills det flödar före utskrift.
+  : Kanalen visas fortfarande som inmatad, men filamentet är ute ur munstycket. Tryck tillbaka det genom extrudern och extrudera tills det flödar före utskrift.
   This light chip controls: Detta ljuschip styr
   This looks like a {}: Detta ser ut som en {}
   This looks like a {}, but it is set up as a {}: Detta ser ut som en {}, men är konfigurerat som en {}
@@ -6772,7 +6772,7 @@ translations:
   This printer has no IFS.: Skrivaren har ingen IFS.
   This printer has no INDX LOAD_FILAMENT macro: Skrivaren har inget INDX LOAD_FILAMENT-makro
   This printer has no [save_variables] store yet. Update the helper macros to add one, then restart Klipper.: Skrivaren har ännu inget [save_variables]-lager. Uppdatera hjälpmakrona för att lägga till ett och starta sedan om Klipper.
-  This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Skrivaren saknar automatisk lossning. Klipp filamentet vid huvudet och dra ut det för hand.
+  This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Skrivaren saknar automatisk utmatning. Klipp av filamentet vid huvudet och dra ut det för hand.
   This printer has no nozzle force sensor.: Skrivaren har ingen kraftsensor för munstycket.
   This printer has no such toolhead: Skrivaren har inget sådant skrivhuvud
   This printer has no timelapse recording: Skrivaren har ingen inspelning av tidsförlopp
@@ -6783,7 +6783,7 @@ translations:
   : Skrivaren ser ut som en {} ({}% säkerhet), men är konfigurerad som en {}. Fel typ tillämpar felaktiga alternativ och förinställningar före utskrift.
   This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: Skrivaren ser ut som en {} ({}% säkerhet). När du väljer modellen aktiveras dess alternativ och förinställningar före utskrift.
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
-  : Linjär tryckkompensation
+  : Skrivaren kör en olinjär modell för tryckkompensation och ett klassiskt K-torn skulle skriva över en del av den. Använd den olinjära justeraren.
   'This printer''s INDX macros are missing: {}': 'Skrivarens INDX-makron saknas: {}'
   This printer's Klipper build can't resume a print safely.: Skrivarens Klipper-version kan inte återuppta en utskrift säkert.
   This printer's Klipper build can't start a file partway through, so the print can't be resumed.: Skrivarens Klipper-version kan inte starta en fil en bit in, så utskriften kan inte återupptas.
@@ -6840,7 +6840,7 @@ translations:
   This video could not be played: Videon kunde inte spelas upp
   'This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart.': Denna väntan slutar först vid måltemperaturen. För att avbryta krävs nödstopp och omstart av den fasta programvaran.
   ? This will apply the Z-offset to your endstop and restart Klipper to save the configuration. The printer will briefly disconnect.
-  : Detta tillämpar Z-förskjutningen på ändlägesgivaren och startar om Klipper för att spara konfigurationen. Kontakten med skrivaren bryts kort.
+  : Detta tillämpar Z-förskjutningen på ändlägesbrytaren och startar om Klipper för att spara konfigurationen. Kontakten med skrivaren bryts kort.
   ? This will apply the Z-offset to your probe and restart Klipper to save the configuration. The printer will briefly disconnect.
   : Detta tillämpar Z-förskjutningen på mätgivaren och startar om Klipper för att spara konfigurationen. Kontakten med skrivaren bryts kort.
   ? This will collect system info, logs, settings, and printer data to help diagnose issues. No passwords or sensitive data will be included.
@@ -6925,7 +6925,7 @@ translations:
 
 
     Det tar bara en stund att installera tillägget och ingen omstart behövs.'
-  To use the lanes, pull the filament out of the toolhead by hand.: Dra ut filamentet ur skrivhuvudet för hand för att använda spåren.
+  To use the lanes, pull the filament out of the toolhead by hand.: Dra ut filamentet ur skrivhuvudet för hand för att använda kanalerna.
   'Today: {} · last tuned {}': 'I dag: {} · senast justerad {}'
   Toggle: Växla
   Toggle (fire-and-forget): Växla (utan att invänta svar)
@@ -6996,11 +6996,11 @@ translations:
   Toolhead not found: Skrivhuvudet hittades inte
   Toolhead offset calibration: Kalibrering av skrivhuvudets förskjutning
   Toolhead offsets out of range: Skrivhuvudets förskjutningar ligger utanför intervallet
-  Toolhead position and homing, with a plate view and Home All: Skrivhuvudets position och referenssökning, med plattvy och Sök alla
+  Toolhead position and homing, with a plate view and Home All: Skrivhuvudets position och referenskörning, med plattvy och Referenskör alla
   Toolhead position unknown: Skrivhuvudets position är okänd
   Toolhead sensors disagree: Skrivhuvudets sensorer ger olika besked
   Toolhead settings: Inställningar för skrivhuvud
-  Toolhead unloaded: Filamentet lossat från skrivhuvudet
+  Toolhead unloaded: Filamentet utmatat ur skrivhuvudet
   Toolheads: Skrivhuvuden
   Tools: Verktyg
   Tools Used: Verktyg som använts
@@ -7068,7 +7068,7 @@ translations:
   Turn off arc fitting in the slicer and slice the file again.: Stäng av båganpassning i skivningsprogrammet och skiva filen igen.
   Turn off arc fitting in the slicer, then slice the file again.: Stäng av båganpassning i skivningsprogrammet och skiva sedan filen igen.
   Turn off bed check: Stäng av bäddkontrollen
-  Turn off bypass mode to load from a lane: Stäng av förbikopplingsläget för att ladda från ett spår
+  Turn off bypass mode to load from a lane: Stäng av förbikopplingsläget för att mata in från en kanal
   Turn off detection: Stäng av identifieringen
   Turn off flow calibration for this print, or use a larger nozzle.: Stäng av flödeskalibrering för denna utskrift eller använd ett större munstycke.
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: Stäng av om skrivhuvudet inte kan köra runt bädden säkert. Justera först remmarna själv, exempelvis med motors-sync.
@@ -7076,7 +7076,7 @@ translations:
   Turn on the lights your light buttons control. Off leaves them as they are.: Slå på den belysning som belysningsknapparna styr. Av lämnar den som den är.
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Vänd skjutmåttet. Sätt varje liten käft i sitt spår och lägg balken plant på de två nedre stängerna.
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Släck kammarljuset när skärmen somnar och tänd det när den vaknar. Endast när skrivaren är i vila.
-  Turn the extruder heater off after a load or unload finishes: Stäng av extruderns värmare när laddning eller lossning är klar
+  Turn the extruder heater off after a load or unload finishes: Stäng av extruderns värmare när in- eller utmatningen är klar
   Turn the nozzle heater off first: Stäng först av munstyckets värmare
   Turn the pairing code off on the printer's own screen.: Stäng av parkopplingskoden på skrivarens egen skärm.
   Turn the picture to match how the screen is mounted. Applies after restart.: Vrid bilden så att den motsvarar skärmens montering. Gäller efter omstart.
@@ -7099,7 +7099,7 @@ translations:
   UI Scale: Gränssnittsskala
   UI Sounds: Gränssnittsljud
   UI scale applies after restart: Gränssnittsskalan gäller efter omstart
-  Unload all stopped: Lossa alla stoppade
+  Unload all stopped: Utmatningen av alla stoppades
   USB: USB
   USB DEVICES: USB-ENHETER
   USB drive connected: USB-enhet ansluten
@@ -7151,31 +7151,31 @@ translations:
   Unload lane {} with its own tip values: Mata ut från kanal {} med dess egna spetsvärden
   Unload macro not configured: Utmatningsmakrot är inte konfigurerat
   Unload the CFS filament before enabling bypass: Mata ut CFS-filamentet innan du aktiverar förbikoppling
-  Unload the current filament first, then load {}.: Mata först ut det aktuella filamentet och ladda sedan {}
-  Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: Lossa det aktuella filamentet och fortsätt sedan. Extrudern och den övre delen av filamentbanan måste gå att nå för hand.
-  Unload the filament: Lossa filamentet
-  Unload the filament first. The printer is power cycled halfway through.: Lossa filamentet först. Skrivarens ström slås av och på mitt i processen.
-  Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Lossa filamentet från skrivhuvudet för hand och anslut sedan boxen igen eller starta om.
-  Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: Lossa huvudet eller dra ut det kvarvarande filamentet ur matarröret och ladda sedan huvudet igen.
-  Unload the lane first. This needs a loose piece of filament fed by hand.: Lossa spåret först. Detta kräver en lös filamentbit som matas för hand.
-  Unload the toolhead by hand, then load again.: Lossa skrivhuvudet för hand och ladda sedan igen.
-  Unload the toolhead first: Lossa skrivhuvudet först
-  Unload the toolhead first, then eject the slot.: Lossa skrivhuvudet först och mata sedan ut platsen.
-  Unload the toolhead when a print ends: Lossa skrivhuvudet när en utskrift är klar
-  Unload this unit first: Lossa denna enhet först
-  Unload which tool?: Vilket verktyg ska lossas?
-  Unload, then read the tag again.: Lossa och läs sedan taggen igen.
-  Unload...: Lossar...
-  Unloaded: Lossat
-  Unloading: Lossning pågår
-  Unloading before bypass...: Lossar före förbikoppling...
-  Unloading filament: Lossar filament
-  Unloading filament before drying...: Lossar filament före torkning...
-  Unloading filament...: Lossar filament...
-  Unloading the other lane: Lossar det andra spåret
-  Unloads: Lossningar
-  Unloads After Print: Lossar efter utskrift
-  Unloads cut the filament, so no formed tip comes out to tune.: Vid lossning skärs filamentet av, så ingen formad spets kommer ut att justera.
+  Unload the current filament first, then load {}.: Mata först ut det aktuella filamentet och mata sedan in {}.
+  Unload the current filament, then continue. The extruder and the top of its filament path must be reachable by hand.: Mata ut det aktuella filamentet och fortsätt sedan. Extrudern och den övre delen av filamentbanan måste gå att nå för hand.
+  Unload the filament: Mata ut filamentet
+  Unload the filament first. The printer is power cycled halfway through.: Mata ut filamentet först. Skrivarens ström slås av och på mitt i processen.
+  Unload the filament from the toolhead by hand, then reconnect the Box or restart.: Mata ut filamentet från skrivhuvudet för hand och anslut sedan boxen igen eller starta om.
+  Unload the head, or pull the leftover filament out of its feed tube, then load the head again.: Mata ut ur huvudet eller dra ut det kvarvarande filamentet ur matarröret och mata sedan in i huvudet igen.
+  Unload the lane first. This needs a loose piece of filament fed by hand.: Mata ut kanalen först. Detta kräver en lös filamentbit som matas för hand.
+  Unload the toolhead by hand, then load again.: Mata ut ur skrivhuvudet för hand och mata sedan in igen.
+  Unload the toolhead first: Mata ut ur skrivhuvudet först
+  Unload the toolhead first, then eject the slot.: Mata ut ur skrivhuvudet först och mata sedan ut platsen.
+  Unload the toolhead when a print ends: Mata ut ur skrivhuvudet när en utskrift är klar
+  Unload this unit first: Mata ut ur denna enhet först
+  Unload which tool?: Vilket verktyg ska matas ut?
+  Unload, then read the tag again.: Mata ut och läs sedan taggen igen.
+  Unload...: Matar ut...
+  Unloaded: Utmatat
+  Unloading: Matar ut
+  Unloading before bypass...: Matar ut före förbikoppling...
+  Unloading filament: Matar ut filament
+  Unloading filament before drying...: Matar ut filament före torkning...
+  Unloading filament...: Matar ut filament...
+  Unloading the other lane: Matar ut den andra kanalen
+  Unloads: Utmatningar
+  Unloads After Print: Matar ut efter utskrift
+  Unloads cut the filament, so no formed tip comes out to tune.: Vid utmatning skärs filamentet av, så ingen formad spets kommer ut att justera.
   Unlock: Lås upp
   Unmapped: Inte mappad
   Unmount: Avmontera
@@ -7254,11 +7254,11 @@ translations:
   Use New Address: Använd ny adress
   Use Settings Instead: Använd inställningar i stället
   Use This Height: Använd denna höjd
-  Use Unload before Eject: Använd Lossa före utmatning
+  Use Unload before Eject: Använd Mata ut före utmatning
   Use an existing spool?: Använd en befintlig spole?
   Use as bypass: Använd som förbikoppling
   Use first HID scanner found: Använd den första HID-skannern som hittas
-  Use for Next Load: Använd vid nästa laddning
+  Use for Next Load: Använd vid nästa inmatning
   Use printer type to select image: Använd skrivartypen för att välja bild
   Use Scan: Använd skanning
   Use the default: Använd standardvärdet
@@ -7388,9 +7388,9 @@ translations:
   When this spool runs out, the print pauses.: När denna spole tar slut pausas utskriften.
   Where UI sounds play: Var gränssnittsljud spelas upp
   Where sides converge: Där sidorna möts
-  Where this pressure advance came from: Varifrån detta tryckkompensation kommer
+  Where this pressure advance came from: Varifrån denna tryckkompensation kommer
   Where to look: Var du ska titta
-  Whether filament is loaded: Huruvida filament är laddat
+  Whether filament is loaded: Huruvida filament är inmatat
   Which macro switches the ACE path back on: Vilket makro som återaktiverar ACE-banan
   Which macro switches the ACE path off for bypass: Vilket makro som stänger av ACE-banan för förbikoppling
   Which macro the Close feeder button sends: Vilket makro som knappen Stäng matare skickar
@@ -7553,7 +7553,7 @@ translations:
   Z offset not set: Z-förskjutning inte inställd
   Z offset now: Z-förskjutning nu
   Z offset, 0.01 mm steps: Z-förskjutning, steg om 0,01 mm
-  Z probes for bed leveling and mesh generation: Z mäter för bäddutjämning och skapande av bäddkarta
+  Z probes for bed leveling and mesh generation: Z-givare för bäddutjämning och skapande av höjdkarta
   Z tilt: Z-lutning
   Z {:.2f} mm: Z {:.2f} mm
   Z {}, will lift to {}mm: Z {}, höjs till {} mm
@@ -7598,7 +7598,7 @@ translations:
   about {} min left · you can leave: cirka {} min kvar · du kan gå
   accelerometer: accelerometer
   all done: allt klart
-  already loaded: redan laddat
+  already loaded: redan inmatat
   and the heater power: och värmarens effekt
   assign without adding to Spoolman: tilldela utan att lägga till i Spoolman
   at last time’s drag point: vid punkten där papperet tog emot förra gången
@@ -7694,7 +7694,7 @@ translations:
   'last turn: {:.1f} Hz closer': 'senaste varvet: {:.1f} Hz närmare'
   layers: lager
   left: vänster
-  loaded: laddad
+  loaded: inmatad
   locked: låst
   loud: högt
   matched: matchad
@@ -7720,7 +7720,7 @@ translations:
   no tone: ingen ton
   none: ingen
   not detected: inte upptäckt
-  not loaded: inte laddad
+  not loaded: inte inmatad
   not set: inte inställd
   nozzle: munstycke
   of: av
@@ -7752,7 +7752,7 @@ translations:
   prints: skriver ut
   pulling...: drar...
   range {:.3f} mm: intervall {:.3f} mm
-  ready to load: redo att laddas
+  ready to load: redo att matas in
   reference: referens
   reference, previous measurement: referens, föregående mätning
   remaining: återstår
@@ -7824,7 +7824,7 @@ translations:
   : '{0} är öppna. {1} skrivs ut bäst i ett varmt, stängt hölje. En öppen dörr kyler kammaren och kan orsaka skevhet eller lagersprickor. Stäng dem eller starta ändå.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} är öppen. {1} skrivs ut bäst i ett varmt, stängt hölje. En öppen dörr kyler kammaren och kan orsaka skevhet eller lagersprickor. Stäng den eller starta ändå.'
-  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} har slut på filament. Skjut in nytt filament i {1} och tryck sedan på Ladda och återuppta.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} har slut på filament. Skjut in nytt filament i {1} och tryck sedan på Mata in och återuppta.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': '{0}-motor, kompensation på: {1:.0f} mm/s ({2} av {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': '{0}-motor: {1:.0f} mm/s ({2} av {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7861,9 +7861,9 @@ translations:
   '{} Settings': '{} inställningar'
   '{} Tools': '{} verktyg'
   '{} accelerometers': '{} accelerometrar'
-  '{} already has filament recorded. Load it on its own.': '{} har redan registrerat filament. Ladda det separat.'
-  '{} has no material set. Load it on its own to choose one.': '{} har inget material inställt. Ladda det separat för att välja ett.'
-  '{} has no material set. Pick what you are loading.': '{} har inget material inställt. Välj det du laddar.'
+  '{} already has filament recorded. Load it on its own.': '{} har redan registrerat filament. Mata in det separat.'
+  '{} has no material set. Load it on its own to choose one.': '{} har inget material inställt. Mata in det separat för att välja ett.'
+  '{} has no material set. Pick what you are loading.': '{} har inget material inställt. Välj det du matar in.'
   '{} and {}': '{} och {}'
   '{} and {} are both mapped here': '{} och {} är båda mappade hit'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'
@@ -7886,13 +7886,13 @@ translations:
   '{} complete': '{} klart'
   '{} configured item not found': '{} konfigurerad post hittades inte'
   '{} configured items not found': '{} konfigurerade poster hittades inte'
-  '{} could not load': '{} kunde inte laddas'
-  '{} could not load its filament': '{} kunde inte ladda sitt filament'
+  '{} could not load': '{} kunde inte matas in'
+  '{} could not load its filament': '{} kunde inte mata in sitt filament'
   '{} could not preload its filament': '{} kunde inte förladda sitt filament'
   '{} could not unload': '{} kunde inte matas ut'
   '{} could not unload its filament': '{} kunde inte mata ut sitt filament'
-  '{} couldn''t load: filament is still in the hub.': '{} kunde inte laddas: filament finns fortfarande i navet.'
-  '{} couldn''t load: {}''s filament is still in the hub.': '{} kunde inte laddas: filamentet för {} finns fortfarande i navet.'
+  '{} couldn''t load: filament is still in the hub.': '{} kunde inte matas in: filament finns fortfarande i navet.'
+  '{} couldn''t load: {}''s filament is still in the hub.': '{} kunde inte matas in: filamentet för {} finns fortfarande i navet.'
   '{} critical': '{} kritiska'
   '{} critical hardware issues': '{} kritiska maskinvaruproblem'
   '{} d': '{} d'
@@ -7906,8 +7906,8 @@ translations:
   '{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}.': '{} bytte inte till {}. Utskriften är fortfarande pausad och {} har nu filamentetiketten för {}.'
   '{} did not switch to {}. The print is still paused.': '{} bytte inte till {}. Utskriften är fortfarande pausad.'
   '{} didn''t feed': '{} matade inte'
-  '{} didn''t load': '{} laddades inte'
-  '{} didn''t load. Check that its hotend is seated and do a test extrude before resuming.': '{} laddades inte. Kontrollera att dess hotend sitter på plats och provextrudera innan du fortsätter.'
+  '{} didn''t load': '{} matades inte in'
+  '{} didn''t load. Check that its hotend is seated and do a test extrude before resuming.': '{} matades inte in. Kontrollera att dess hotend sitter på plats och provextrudera innan du fortsätter.'
   '{} didn''t unload': '{} matades inte ut'
   '{} disabled': '{} avstängd'
   '{} disconnected': '{} frånkopplad'
@@ -7931,7 +7931,7 @@ translations:
   '{} h of {} h': '{} h av {} h'
   '{} h {} min': '{} h {} min'
   '{} hand feed did not finish': Handmatningen av {} slutfördes inte
-  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} har filament igen. Tryck på Ladda och återuppta för att ladda det och fortsätta utskriften.'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} har filament igen. Tryck på Mata in och återuppta för att mata in det och fortsätta utskriften.'
   '{} has no filament': '{} har inget filament'
   '{} has no filament type set': '{} har ingen filamenttyp inställd'
   '{} has no hotend': '{} har ingen hotend'
@@ -7966,11 +7966,11 @@ translations:
   '{} is too large to search for [{}]': '{} är för stort för att söka efter [{}]'
   '{} is too slow on this printer, so the screen goes black instead. Press Test Screensaver in Display settings to retry.': '{} är för långsamt på denna skrivare, så skärmen blir svart i stället. Tryck på Testa skärmsläckare i skärminställningarna för att försöka igen.'
   '{} is too slow on this printer, so {} shows instead. Press Test Screensaver in Display settings to retry.': '{} är för långsamt på denna skrivare, så {} visas i stället. Tryck på Testa skärmsläckare i skärminställningarna för att försöka igen.'
-  '{} isn''t loaded. The print will pause when it needs it.': '{} är inte laddat. Utskriften pausas när det behövs.'
+  '{} isn''t loaded. The print will pause when it needs it.': '{} är inte inmatat. Utskriften pausas när det behövs.'
   '{} kept changing while saving': '{} fortsatte att ändras medan det sparades'
   '{} kept crashing the panel; pick a printer to connect': '{} fick panelen att krascha upprepade gånger. Välj en skrivare att ansluta till.'
   '{} linked to Spoolman spool #{} from its tag': '{} länkades till Spoolman-spole #{} från dess tagg'
-  '{} loads': '{} laddningar'
+  '{} loads': '{} inmatningar'
   '{} local spools are not in Spoolman yet': '{} lokala spolar finns ännu inte i Spoolman'
   '{} m': '{} m'
   '{} macro not configured': '{}-makrot är inte konfigurerat'
@@ -8012,7 +8012,7 @@ translations:
   '{} ran out': '{} tog slut'
   '{} ran out of filament': '{} fick slut på filament'
   '{} ran out of filament during the print, and auto refill is off.': '{} fick slut på filament under utskriften och automatisk påfyllning är avstängd.'
-  '{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament.': '{} fick slut på {}. Välj ett laddat skrivhuvud för att slutföra utskriften. Det behåller temperaturerna från skivningen för det ursprungliga filamentet.'
+  '{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament.': '{} fick slut på {}. Välj ett skrivhuvud med filament för att slutföra utskriften. Det behåller temperaturerna från skivningen för det ursprungliga filamentet.'
   '{} ran out, and the printer has not said what it was printing.': '{} tog slut och skrivaren har inte angett vad den skrev ut.'
   ? '{} runs a nonlinear model, so this value was not applied: a classic K would replace only part of it. To use {} as linear_advance, enter it in the extruder''s config section.'
   : '{} kör en olinjär modell, så värdet tillämpades inte. Ett klassiskt K skulle bara ersätta en del av den. För att använda {} som linear_advance, ange det i extruderns konfigurationsavsnitt.'
@@ -8054,7 +8054,7 @@ translations:
   '{} · {} firmware': '{} · {} fast programvara'
   '{} · {} · {}': '{} · {} · {}'
   '{} — response timed out': '{} – svaret tog för lång tid'
-  '{} → {}: no filament loaded.': '{} → {}: inget filament laddat.'
+  '{} → {}: no filament loaded.': '{} → {}: inget filament inmatat.'
   '{}''s nozzle is still heating': Munstycket för {} värms fortfarande upp
   '{}, add after the line "{}":': '{}, lägg till efter raden "{}":'
   '{}, add as its first line:': '{}, lägg till som första rad:'
