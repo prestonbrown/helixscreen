@@ -125,7 +125,7 @@ The HelixScreen and GrumpyScreen memory figures were measured on the same Elegoo
 
 GrumpyScreen is an actively developed fork of GuppyScreen, built specifically for Simple AF and OpenCentauri COSMOS. Like its parent it uses LVGL 8, and it supports Spoolman and the AFC and Happy Hare multi-material systems. It uses about half the memory HelixScreen does and has fewer features.
 
-HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and an interface translated into German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese and Korean, with English in both US and UK spelling.
+HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and an interface translated into German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Ukrainian, Swedish, Chinese, Japanese and Korean, with English in both US and UK spelling.
 
 ---
 
