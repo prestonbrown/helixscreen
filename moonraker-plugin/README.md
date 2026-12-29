@@ -148,7 +148,7 @@ Response:
     "symlink_dir": ".helix_print",
     "cleanup_delay": 86400,
     "active_prints": 0,
-    "version": "1.5.9",
+    "version": "1.5.10",
     "convert_3mf": true,
     "start_3mf_on_upload": true,
     "api": 2,
@@ -1177,6 +1177,9 @@ After installation:
 ```
 
 Then remove the `[helix_print]` section from `moonraker.conf` and restart Moonraker.
+
+This also removes the Klipper modules the plugin copied into Klipper's `klippy/extras`, the
+`helix_companions` config directory and its `[include]` in printer.cfg.
 
 If a HelixScreen before 1.1 had instrumented PRINT_START (the "detailed print
 preparation tracking" prompt), uninstalling also removes those marker blocks

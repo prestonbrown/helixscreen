@@ -1377,6 +1377,46 @@ moonraker-plugin/tests/test_helix_signal_migration.py`.
 
 ---
 
+## Klipper Companions (`klipper_companions` v1)
+
+Features that need code inside Klipper (`pa_gauge`, `lane_pa`) ship a klippy extras module under
+`moonraker-plugin/klippy/`. `moonraker-plugin/helix_companions.py#CompanionManager` installs it when the
+feature is on and the printer has the hardware, running as Moonraker's user, at Klippy started
+and ready and when a feature switch changes.
+
+| Written | What |
+|---|---|
+| `<klipper>/klippy/extras/helix_*.py` | a copy of each module file |
+| `<config>/helix_companions/<name>.cfg` | the section that loads it |
+| `<config>/helix_companions/.links.json` | the paths of the module files, for the uninstall and for older versions |
+| `printer.cfg` | `[include helix_companions/*.cfg]`, with a backup; never under firmware management |
+
+**Copies, never links into the install folder.** Klipper refuses to start on a section whose
+module is missing. HelixScreen 1.1 ships no `klippy/` folder, so installing it over 1.2 would
+leave links dangling, and so would moving or deleting the install folder. A copy keeps loading.
+Without the 1.2 app it does nothing: `helix_lane_pa` applies only rows it was sent since Klipper
+started, and `helix_pa_gauge` runs only on its commands.
+
+- **Update.** A copy that differs from the shipped file is replaced, and a Klipper restart is
+  offered. A link left by 1.2.0-beta.2 to beta.6 is replaced by a copy at the first sync after
+  the update, once Moonraker runs the new plugin; the bytes on disk stay the same, so no restart
+  is asked for.
+- **Module not in this plugin folder** (Moonraker still runs the old code after a downgrade):
+  installed copies stay; a section whose module is gone is removed.
+- **Recovery.** Klippy in `error` on one of our modules, absent (`not a valid config section`)
+  or not importable (`No module named`): the module is copied again and Klipper restarted.
+- **Uninstall.** `install.sh --uninstall` and `--uninstall-auto` remove the include, the
+  `helix_companions` directory and every path in `<config>/helix_companions/.links.json`. A HelixScreen 1.1 uninstall
+  does not know the companions and leaves the working copies behind.
+
+`helix_print.py` in Moonraker's components stays a link. Moonraker loads it as an optional
+component: a dangling one is logged as failed and Moonraker starts without it. Its sibling
+modules are loaded from the link's target, never placed in Moonraker's tree.
+
+**Testing.** `pytest moonraker-plugin/tests/test_helix_companions.py`.
+
+---
+
 ## Companion Status (`companion_status` v1)
 
 A relay for companion displays on the same printer (helix-knomi). They want HelixScreen's own

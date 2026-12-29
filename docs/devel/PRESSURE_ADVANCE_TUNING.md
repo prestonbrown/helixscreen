@@ -134,7 +134,8 @@ keeps the ramp going, and the Tune overlay shows a Tuner button while a run is a
 Five sources can set an extruder's pressure advance. The higher one wins whenever both apply. The
 app's decision is `src/printer/lane_pressure_advance.cpp#decide_activation`, the job's table is
 `src/printer/lane_pressure_advance.cpp#build_table`, sent by
-`src/printer/lane_pa_applier.cpp#send_table`; the Klipper side is the `helix_lane_pa` companion.
+`src/printer/lane_pa_applier.cpp#send_table`; the Klipper side is the `helix_lane_pa` companion,
+copied into Klipper's extras by the plugin (`docs/devel/HELIXPRINT_PLUGIN.md` § Klipper Companions).
 
 | # | Source | Stored in | Written by | Applied | Blocked by |
 |---|---|---|---|---|---|
