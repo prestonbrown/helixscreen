@@ -52,6 +52,12 @@ ifneq ($(SYSTEMD_LIBS),)
     endif
 endif
 
+# Where the program carries its own C++ library (mk/cross.mk), so does the plugin, with none of
+# it exported: loading the shared one here would clash with ARM's GPU driver just the same.
+ifneq ($(filter pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both,$(PLATFORM_TARGET)),)
+    BT_LDFLAGS += -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL
+endif
+
 # The plugin objects' compiler and flags, without -c and -o; $(1) takes what the
 # recipe adds. print-compile-command (Makefile) prints it for src/bluetooth/.
 BT_COMPILE = $(CXX) $(BT_CXXFLAGS) $(1)
