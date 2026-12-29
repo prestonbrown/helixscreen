@@ -5087,7 +5087,6 @@
   <translation tag="Scan Cal" ja="スキャンキャリブレーション"/>
   <translation tag="Scan Label" ja="ラベルをスキャン"/>
   <translation tag="Scan QR Code" ja="QR コードをスキャン"/>
-  <translation tag="Scan RFID Tag" ja="RFIDタグをスキャン"/>
   <translation tag="Scan Spool QR Code" ja="スプール QR コードをスキャン"/>
   <translation tag="Scan Spool Tag" ja="スプールのタグをスキャン"/>
   <translation tag="Scan and select a Bluetooth printer first" ja="先に Bluetooth プリンターをスキャンして選択してください"/>

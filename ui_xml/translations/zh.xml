@@ -5087,7 +5087,6 @@
   <translation tag="Scan Cal" zh="扫描校准"/>
   <translation tag="Scan Label" zh="扫描标签"/>
   <translation tag="Scan QR Code" zh="扫描 QR 码"/>
-  <translation tag="Scan RFID Tag" zh="扫描 RFID 标签"/>
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
   <translation tag="Scan Spool Tag" zh="扫描料盘标签"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>

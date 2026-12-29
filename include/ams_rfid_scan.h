@@ -6,7 +6,8 @@
  * @brief Capability of a filament system that can read a lane's spool tag on request
  *
  * Reached with AmsBackend::as<IRfidScan>(). AFC implements it with AFC_RFID_SCAN,
- * one command for every lane that has a reader. The slot menu offers Scan RFID Tag.
+ * one command for every lane that has a reader. On those lanes the slot menu's
+ * Scan Spool Tag runs it, ahead of a printer-wide tag reader's scan.
  */
 
 #pragma once

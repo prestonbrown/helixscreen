@@ -3688,7 +3688,7 @@ that do not fit wrap under the others (`ContextMenu::decide_column_flow()`).
 | **Mark Available** | Tell the firmware a gate it marked empty has filament | `IGateSelector::gate_marked_empty()` (Happy Hare) |
 | **Pick up** / **Park** | Mount this tool, or dock it | Tool changers |
 | **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Feeds Tool and Runout Backup | Greyed until the lane records have been read (`ams_lane_records_ready`) |
-| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its New Spool list, or scan a label or tag, to put a spool in this slot | Select and QR with Spoolman; the tag with a tag reader |
+| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its New Spool list, or scan a label or tag, to put a spool in this slot | Select and QR with Spoolman; the tag with a tag reader: the lane's own where the backend has one (`IRfidScan`), else the printer's (`spool_tags_available`) |
 | **Remove** | Clear the slot's assignment | When the slot carries one. Greyed, with the reason, while a print draws from the lane or the backend refuses (`clear_spool_refusal()`) |
 
 Moving the selector to a gate is the selector menu's (`ams_selector_menu.xml`), not this one's.

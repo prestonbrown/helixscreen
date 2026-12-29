@@ -312,7 +312,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC ACE unit: the subscription carries the cl
     CHECK(zones[0].label == "Ace2 1");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AFC: AFC_RFID_scan lists the lanes Scan RFID Tag reads",
+TEST_CASE_METHOD(LVGLTestFixture, "AFC: AFC_RFID_scan lists the lanes Scan Spool Tag reads",
                  "[afc][afc_rfid][ams]") {
     helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
     AfcAceHelper& afc = *reg;

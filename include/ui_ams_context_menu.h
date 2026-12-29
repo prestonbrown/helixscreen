@@ -282,7 +282,8 @@ class AmsContextMenu : public ContextMenu {
     static helix::Subject slot_load_measured_subject_;
     // Eject beside Unload on the loaded lane: 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_eject_shown_subject_;
-    /// Scan RFID Tag: 0 hidden (no reader), 1 disabled (busy, or the reader refuses now), 2 shown.
+    /// Scan Spool Tag on the lane's own reader: 0 hidden (no reader), 1 disabled (busy, or the
+    /// reader refuses now), 2 shown. Above 0 it replaces the printer-wide tag reader's entry.
     static helix::Subject slot_scan_rfid_subject_;
     // 1 = the slot carries an assignment, so Clear Spool is offered.
     static helix::Subject slot_clear_shown_subject_;

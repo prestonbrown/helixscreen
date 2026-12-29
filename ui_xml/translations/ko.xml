@@ -5087,7 +5087,6 @@
   <translation tag="Scan Cal" ko="스캔 보정"/>
   <translation tag="Scan Label" ko="라벨 스캔"/>
   <translation tag="Scan QR Code" ko="QR 코드 스캔"/>
-  <translation tag="Scan RFID Tag" ko="RFID 태그 스캔"/>
   <translation tag="Scan Spool QR Code" ko="스풀 QR 코드 스캔"/>
   <translation tag="Scan Spool Tag" ko="스풀 태그 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
