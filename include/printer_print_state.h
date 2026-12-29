@@ -87,7 +87,8 @@ class PrinterPrintState {
         last_gcode_z_mm_ = 0.0;
         have_gcode_z_ = false;
         print_clock_s_ = 0.0;
-        height_layer_pending_ = {};
+        print_filament_mm_ = 0.0;
+        height_layer_ = {};
         layer_z_derived_ = false;
         has_real_layer_data_ = false;
         // A sticky printer capability, kept across prints but not across printers.
@@ -1523,13 +1524,13 @@ class PrinterPrintState {
     // carries virtual_sdcard). Reset per-print (motion belongs to the print).
     double last_gcode_z_mm_ = 0.0;
     bool have_gcode_z_ = false;
-    // print_stats.print_duration unrounded: the clock the Z-derived layer's
-    // dwell runs on. It is the printer's own print time, so it stands still
+    // print_stats.print_duration and filament_used unrounded, for the Z-derived
+    // layer. The duration is the printer's own print time, so it stands still
     // while paused (a pause park never becomes a layer) and follows the mock's
     // --sim-speed. Reset per-print.
     double print_clock_s_ = 0.0;
-    // A Z-derived layer waiting out kHeightLayerDwellSeconds. Reset per-print.
-    HeightLayerPending height_layer_pending_;
+    double print_filament_mm_ = 0.0;
+    HeightLayerTracker height_layer_;
 
     // Print time tracking subjects (in seconds)
     helix::Subject print_duration_{};      // Extrusion-only elapsed time (Moonraker print_duration)

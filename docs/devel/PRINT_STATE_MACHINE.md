@@ -294,6 +294,13 @@ one-object-at-a-time prints restart `;LAYER:N` per object), a status decrease ag
 status-sourced value stands, and the first real value supersedes an estimate even when
 it is lower. `reset_for_new_print()` resets the tracked source back to `Estimate`.
 
+The Z-height derivation reads commanded Z only while the file is being printed: the file
+position moved on and filament was fed between two status readings
+(`include/height_layer_dwell.h#track_height_layer`). A macro is one line of the file, so a
+start sequence or tool change that lifts the head and purges leaves the layer alone. The
+layer stays 0 until the first 1.5 s of printing. A print joined while paused shows the
+progress estimate until it resumes.
+
 ### Always accepted
 
 These are never guarded and update in all states:

@@ -20,6 +20,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -430,6 +431,7 @@ void PrinterPrintState::apply_print_counters(const nlohmann::json& stats,
 
     // Track filament usage (Moonraker reports in mm)
     if (const auto it = helix::json_util::read_field<double>(stats, "filament_used")) {
+        print_filament_mm_ = *it;
         lv_subject_set_int(&print_filament_used_, static_cast<int>(*it));
     }
 
@@ -693,7 +695,8 @@ void PrinterPrintState::estimate_layer_from_progress(int file_progress_pct) {
     // when the layer height IS known, derive_layer_from_z() owns the
     // estimate (it tracks real geometry instead of the byte/time progress
     // fraction, which drifts high early in a print). This tier stays for
-    // non-sliced jobs / prints with no height metadata.
+    // non-sliced jobs / prints with no height metadata, and for a paused print
+    // Z has given no layer for: one joined during the pause.
     //
     // Gated on print_duration > 0: Klipper advances print_duration only
     // once real print/extrusion moves execute — never during PRINT_START
@@ -702,11 +705,12 @@ void PrinterPrintState::estimate_layer_from_progress(int file_progress_pct) {
     // so without this gate a fabricated layer appears (and self-corrects
     // only once printing begins). Deferring until print_duration > 0 shows
     // the pre-print default instead of a bogus number.
-    if (!(!printer_reports_layers_ && layer_height_ <= 0.0 &&
-          lv_subject_get_int(&print_duration_) > 0)) {
+    const auto current_state = static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_));
+    const bool z_gives_layer =
+        layer_height_ > 0.0 && (layer_z_derived_ || get_print_lifecycle() != PrintState::Paused);
+    if (printer_reports_layers_ || z_gives_layer || lv_subject_get_int(&print_duration_) <= 0) {
         return;
     }
-    const auto current_state = static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_));
     if (job_has_ended(current_state) || file_progress_pct <= 0) {
         return;
     }
@@ -750,10 +754,9 @@ void PrinterPrintState::derive_layer_from_z() {
     // For printers whose slicer never reports a layer number, derive the layer
     // from commanded Z instead of the byte/time progress fraction. Progress is
     // unrelated to layer count and drifts high early (12% of 75 layers => ~9
-    // while the true layer is 5); layer_from_z() states the formula. A Z-hop
-    // lifts Z several layers for each travel move, so a new layer is shown
-    // only once Z has held it for kHeightLayerDwellSeconds of print time
-    // (decide_height_layer()); the first derived layer of a print shows at once.
+    // while the true layer is 5); layer_from_z() states the formula. Z-hops,
+    // start sequences and tool changes lift Z off the layer, so
+    // track_height_layer() reads it only where the file is being printed.
     //
     // Gated on the STICKY printer_reports_layers_ (a printer that ever reports a
     // real layer field must never fabricate one), known geometry, and a cached
@@ -780,20 +783,25 @@ void PrinterPrintState::derive_layer_from_z() {
     if (job_has_ended(current_state) || total <= 0) {
         return;
     }
-    const int derived =
-        helix::layer_from_z(last_gcode_z_mm_, first_layer_height_, layer_height_, total);
-    const int shown = lv_subject_get_int(&print_layer_current_);
-    const HeightLayerDecision decision = decide_height_layer(!layer_z_derived_, shown, derived,
-                                                             height_layer_pending_, print_clock_s_);
-    height_layer_pending_ = decision.pending;
+    const int shown = layer_z_derived_ ? lv_subject_get_int(&print_layer_current_) : 0;
+    const int layer = track_height_layer(
+        height_layer_,
+        {print_clock_s_, reported_file_progress_, print_filament_mm_,
+         helix::layer_from_z(last_gcode_z_mm_, first_layer_height_, layer_height_, total)},
+        shown);
+    if (layer == 0) {
+        estimate_layer_from_progress(
+            helix::units::to_percent(std::max(reported_file_progress_, 0.0)));
+        return;
+    }
     // Mark the source BEFORE writing the subject so the label observer
     // reads the correct accuracy state on the change it triggers.
     layer_z_derived_ = true;
-    if (decision.show != shown) {
+    if (layer != shown) {
         spdlog::debug("[LayerTracker] Derived layer {}/{} from Z={:.3f}mm "
                       "(first={:.3f}, height={:.3f})",
-                      decision.show, total, last_gcode_z_mm_, first_layer_height_, layer_height_);
-        apply_layer_current(decision.show, LayerSource::Estimate, "z-height derivation");
+                      layer, total, last_gcode_z_mm_, first_layer_height_, layer_height_);
+        apply_layer_current(layer, LayerSource::Estimate, "z-height derivation");
     }
 }
 
