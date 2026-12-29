@@ -39,6 +39,34 @@ OrcaSlicer profiles made for that printer.
    "Helix Fast" and "Helix Ludicrous" as separate profiles. The user's own profile is never changed. The rules live
    here, because only the plugin sees the open profile.
 
+## The path, start to finish (Preston, 2026-12-29)
+
+One path runs from the first calibration to the new profile, in the order each result feeds the next:
+
+rotation distance > heaters > Z offset > bed mesh > belts > input shaper > **max flow** > flow ratio > pressure
+advance > **wall speed** > **slicer profiles** > test cube
+
+- **Start anywhere.** Each step shows its result and date. The path opens at the first step without one; any step can be opened on its own.
+  It spans days, so progress is stored, never held in the open screen.
+- **Mark as done.** For a step tuned elsewhere. It asks for the value when the profile needs one, and shows as
+  "Marked done", never as measured. Marked done without a value: the profile keeps its own setting and says so.
+- **Automate wherever the hardware can.** A step is measured when the printer has the sensor, else read by the user off a labeled print.
+  Works today: input shaper with an accelerometer, Gauge PA with a nozzle force sensor. To test: max flow
+  from a force sensor or a filament motion sensor, and reading a print by camera.
+- **Suggest a repeat** when what a result depends on changed: nozzle, hotend, belts, filament.
+
+Builds on the catalog, the Calibration screen and `CalibrationHistory`. New: only the guided run writes the history today,
+so steps run on their own, and steps marked done, must write it too; and the guided run drives four steps, all unattended after
+the first, while test prints need a clear bed and an answer from the user.
+
+## No guesswork (Preston, 2026-12-29: "EVERYTHING needs clear measurement/labels")
+
+- Every test print carries its values, units and orientation in the plastic, joined to the part so they stay with it.
+- The screen shows the same picture with the same labels, and what good and bad look like. The user taps what they see.
+- Never ask for a ruler, a formula, a count of layers, or a number the printer already knows.
+- Every shown value has its unit and its source: measured, marked done or generic, with the date.
+- "None of them are good" and "all of them are good" are answers too, each with a next step.
+
 ## Rules that keep it honest
 
 - Suggest only from a fact. No fact: keep the profile's value and say which test would supply it.
