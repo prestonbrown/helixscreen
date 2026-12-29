@@ -510,7 +510,7 @@ and `SlotInfo::assign_filament_fields` carries it through an edit.
 ### Lane Status Surface tag readers
 
 A tag reader on a Lane Status Surface printer reports only a tag's identity, per
-lane: `lane_status.tags` from the producer, or a `lane_tags <name>` object from a
+lane, under `tags`: in `lane_status` from the producer, or in a `lane_tags <name>` object from a
 reader that is not the producer (lane-status-spec SPEC.md §2.4). Every filament
 system subscribes each `lane_tags <name>` object on the object list
 (`AmsBackend::required_status_objects`), and `AmsSubscriptionBackend` folds every
