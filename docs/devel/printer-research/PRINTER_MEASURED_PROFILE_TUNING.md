@@ -52,7 +52,14 @@ Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2)
 - If it holds, driver tuning cannot remove these lines, and the Vertical Artifact Check does not look for them: it
   follows 1x, 2x and 4x of the 0.8 mm electrical cycle only.
 - Acceleration: 8,000 was weaker in all four pairs on F, in two of four on D. Not settled.
-- The lines next to the corners were not separable from edge shading in these photos.
+- The lines next to the corners were not separable from edge shading in these photos. By eye they vary from
+  corner to corner and with speed. That fits ringing: each corner pushes the head in a different direction, so it
+  excites X and Y differently, and the spacing is speed / resonance (at 66-80 Hz: 1.3-1.5 mm at 100 mm/s,
+  2.5-3.0 mm at 200). Belt-tooth lines keep one spacing at every speed.
+- **Untested rule:** teeth pass at speed / 2 mm on straight CoreXY walls and speed / 1.41 mm on 45-degree walls, so
+  lines should peak where that meets the frame resonance the input shaper already measured. For this V0
+  (66-80 Hz): 133-160 mm/s straight, 94-113 at 45 degrees. The 45-degree result fits. The first print, where straight
+  walls seemed to improve from 140 up, may not. If the rule holds, shaper results alone could suggest a wall speed.
 
 ## The idea
 
