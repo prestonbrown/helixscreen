@@ -16,7 +16,7 @@ holds the machine itself and what differs between firmware versions.
 | Graphics | fbdev only; `/dev/disp` refuses an unprivileged user |
 | Touch | `gt9xx_ts`, listed as two input devices with raw range 480x854. `HELIX_TOUCH_DEVICE` picks one |
 | Backlight | GPIO PH3, switched by `/usr/bin/lcd_bl_ctrl 0\|1` (needs root). On or off, no known dimming. Nothing under `/sys/class/backlight`, no Klipper object |
-| Sound | No beeper in the stock Klipper config, and ALSA's `default` device does not open. Whether the board has a sound card or a speaker is not known. With neither, the Sound settings stay hidden |
+| Sound | No beeper in the stock Klipper config, and the board has no sound card (`/proc/asound/cards` is empty), so the Sound settings stay hidden |
 | Lights | `output_pin main_led` (chamber), `neopixel feed_neopixel` (feeder) |
 | Stock screen | service `sovol_ui` |
 
