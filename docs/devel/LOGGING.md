@@ -8,7 +8,7 @@ This document defines the logging standards for HelixScreen. All new code should
 |-------|----------|---------|----------|
 | **ERROR** | (always) | Unrecoverable failures | "Failed to connect", "NULL pointer" |
 | **WARN** | (always) | Recoverable issues, guards | "Double init detected", "Fallback used" |
-| **INFO** | (production default), `-v` | User-visible milestones | "Connected to Moonraker", "Setup complete" |
+| **INFO** | (default), `-v` | User-visible milestones | "Connected to Moonraker", "Setup complete" |
 | **DEBUG** | `-vv` | Troubleshooting info | Component init summaries, state changes |
 | **TRACE** | `-vvv` | Wire-level details | Per-item loops, JSON-RPC protocol, observer plumbing |
 
@@ -193,7 +193,7 @@ The runtime target is set by precedence (highest → lowest):
 1. `--log-dest=<dest>` CLI flag (passed through by `helix-launcher.sh`)
 2. `HELIX_LOG_DEST` env var — read **twice, independently**: `helix-launcher.sh` translates it into `--log-dest=`, and `Application::init_logging()` also reads it directly via `helix::logging::log_env_override()`. The direct read is what makes the variable work under a systemd unit's `Environment=`, a hand-run binary, or a third-party init script that execs helix-screen without our launcher (#1249). An unrecognized value warns and is ignored — never fatal, because a typo in `helixscreen.env` must not crash-loop an appliance.
 3. `/log_dest` in `settings.json`
-4. `LogTarget::Auto` (default) → resolved by `detect_best_target()`:
+4. `LogTarget::Auto` (default) → resolved by `resolve_target()`: under `--test`, `Console` alone, so mock and test runs never fill the host's journal (`--log-dest=journal` still asks for it; Android keeps logcat). Otherwise `detect_best_target()`:
    - **`HELIX_PLATFORM_ANDROID`** → `Android` (`__android_log_print`)
    - **Linux with `HELIX_HAS_SYSTEMD` AND `/run/systemd/journal/socket` exists** → `Journal` (`systemd_sink_mt`)
    - **Other Linux** → `Syslog` (`syslog_sink_mt` via `libc syslog()`)
@@ -409,7 +409,7 @@ HELIX_LOG_DEST=auto    # auto, journal, syslog, file, console
 HELIX_LOG_FILE=        # path; only used when HELIX_LOG_DEST=file
 ```
 
-Precedence: `--log-*` CLI flag > `HELIX_LOG_*` env > `/log_*` in `settings.json` > defaults (production: `info`; test mode: `debug`). libhv's own logger stays at `warn` or quieter whatever the app level (`libhv_level_for()`), because it fsyncs every line into its own file in the working directory.
+Precedence: `--log-*` CLI flag > `HELIX_LOG_*` env > `/log_*` in `settings.json` > the default, `info`, with or without `--test`. Add `-vv` only for a run whose debug lines you will read. libhv's own logger stays at `warn` or quieter whatever the app level (`libhv_level_for()`), because it fsyncs every line into its own file in the working directory.
 
 The env tier is enforced in C++ (`Application::init_logging()` → `helix::logging::log_env_override()` / `resolve_log_setting()`), not just by the launcher's flag translation, so it holds however the binary was started. Validation is shared with the CLI parser (`is_valid_log_target()` / `is_valid_log_level()` in `logging_init.h`) so the accepted sets cannot drift, but the two disagree on what to do with a bad value on purpose: a bad **flag** is fatal (the user is at a prompt and can retry), a bad **env value** logs a warning and falls through to the next tier (a typo in `helixscreen.env` must not turn every boot of an appliance into a crash-loop).
 
