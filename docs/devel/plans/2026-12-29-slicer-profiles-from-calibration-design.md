@@ -41,6 +41,11 @@ OrcaSlicer profiles made for that printer.
 
 - Suggest only from a fact. No fact: keep the profile's value and say which test would supply it.
 - Wall speed changes only after the user's own wall test, until other printers confirm a rule that predicts it.
+- Travel speed, travel acceleration and infill acceleration go to 90% of Klipper's `max_velocity` and `max_accel`
+  (Preston, 2026-12-29). Walls stay at the shaper limit. Never lower a value the profile already has.
+- Klipper's limits are what the owner typed, not what the machine was proven to do, and a skipped step ruins a print. A
+  profile goes to them only for a printer whose limits have been run at speed; a skip test (home, fast moves, home
+  again, compare) is a candidate step.
 - A profile whose real gain is tiny says so.
 - The facts are untrusted input: anyone on the LAN can write Moonraker's database. The plugin checks type and range of
   every value, writes only settings from a fixed list, and never copies text from the printer into G-code fields.
