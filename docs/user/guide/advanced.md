@@ -8,7 +8,7 @@ The panel groups its rows into sections. A row that does not apply to your print
 
 | Section | Rows |
 |---------|------|
-| **CONSOLE** | **Macro Browser**, **G-code Console**, the **Host Terminal** switch and, once it is on, the **Host Terminal** row |
+| **CONSOLE** | **Macro Browser**, **G-code Console**, the **Host Terminal** switch and, once it is on, the **Open Terminal** row |
 | **MAINTENANCE** | **Calibration**, **Probe Management**, **Filament Management** (it reads **Spoolman**, **Not configured** when your printer has neither a Spoolman server nor a local spool registry), **Cold Pull**, **Dry Filament** |
 | **HISTORY** | **Print History**, **Notification History**, **Timelapse Videos** |
 | **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
@@ -85,13 +85,13 @@ The feature does not exist on Android, and it is missing from builds that leave 
 
 1. Open **Advanced**. The **Host Terminal** switch is under **CONSOLE**.
 2. Switch it on.
-3. The **Host Terminal** row, described as "A shell on the machine running this screen", now appears right below the switch.
+3. The **Open Terminal** row, described as "A shell on the machine running this screen", now appears right below the switch.
 
 Switch it off in the same place to hide the row again.
 
 **Using it**
 
-1. Tap the **Host Terminal** row below the switch.
+1. Tap the **Open Terminal** row below the switch.
 2. The first time, a warning names the user the shell runs as. Tap **Open Terminal** to continue. It does not ask again.
 3. Tap the terminal to bring up the keyboard and type. Everything you type goes straight to the shell.
 4. Above the terminal, while the on-screen keyboard is up, a row of keys covers what the keyboard lacks: **Ctrl**, **Esc**, **Tab** and the four arrow keys. **Ctrl** latches for the next key you type, so tap **Ctrl** and then **c** to stop a running command. With a hardware keyboard the row is hidden and you type as usual.

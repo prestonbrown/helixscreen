@@ -41,7 +41,7 @@
           <bind_flag_if_eq subject="platform_console_supported" flag="hidden" ref_value="0"/>
           <event_cb trigger="clicked" callback="on_console_row_clicked"/>
         </setting_action_row>
-        <!-- The opt-in for the Host Terminal row below. Off by default: the shell runs
+        <!-- The opt-in for the Open Terminal row below. Off by default: the shell runs
              as the user HelixScreen runs as, which is root on most printer firmware. -->
         <setting_toggle_row name="row_host_terminal_enabled"
                             label="Host Terminal" icon="console"
@@ -52,7 +52,7 @@
         <!-- Host Terminal (#1573): a shell on the machine HelixScreen runs on. Offered only
              where it can run and once the owner turns on the switch above. -->
         <setting_action_row name="row_host_terminal"
-                            label="Host Terminal" icon="console"
+                            label="Open Terminal" icon="console"
                             description="A shell on the machine running this screen">
           <bind_flag_if cond="platform_host_terminal_supported eq 0 or host_terminal_enabled eq 0" flag="hidden"/>
           <event_cb trigger="clicked" callback="on_host_terminal_row_clicked"/>
