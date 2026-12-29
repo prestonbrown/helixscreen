@@ -129,7 +129,25 @@ Slicer runs (Orca 2.5.5, V0 Fast profile, 20 mm tall solid blocks, 10% infill, 3
 - Two small real parts (4 g and 9 g) got 2-9% slower with Quality and did not win it back with faster infill.
 - The bigger the part, the bigger the win. Owners of 300 mm and larger printers gain most.
 - Infill at 225 mm/s already sits at the 18 mm^3/s limit, so faster infill does little without more flow.
-- **Not measured:** whether the V0 can do 25 mm^3/s.
+- **The V0 cannot do 25 mm^3/s with this ASA at 260 C** (next section), so its real gains are the flow 18 columns.
+
+### Flow ceiling, first run (V0, black ASA, 260 C, 0.4 mm nozzle)
+
+Eight single-layer patches, each 205 mm of filament (0.51 g), 0.9 x 0.4 mm lines, printed in mixed order. Judged from
+a photo; not weighed.
+
+| Flow, mm^3/s | 12 | 14 | 16 | 18 | 22 | 24 | 26 | 28 |
+|---|---|---|---|---|---|---|---|---|
+| Result | clean | clean | clean | clean | 3 gaps | about 10 gaps, wavy lines | many gaps | gaps throughout |
+
+- Highest clean value 18, first failure 22; 20 was not tested. Skips were audible around the 26 patch.
+- The nozzle stayed within 1.5 C of its target and the heater peaked at 88%, so heater power was not the limit.
+- The first lines of each failing patch are good: plastic melted during the 10 s pause hides the limit briefly. A test
+  patch must be long enough to use it up.
+- A photo misses slight under-extrusion, and a clean patch says nothing about layer strength.
+- Orca's `filament_max_volumetric_speed` includes the filament flow ratio (checked in sliced G-code), so a result from
+  this test can be entered as it is.
+- Flat patches need no scale to find a gross failure, and cannot be hit by the toolhead as tall blobs can.
 
 ### Speed-first profile (sliced, not printed)
 
