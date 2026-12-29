@@ -1,0 +1,66 @@
+# Slicer profiles from calibration (1.2)
+
+Status: Preston decided 2026-12-29 that this ships in 1.2. Scope and phases below are a proposal.
+Evidence: `docs/devel/printer-research/PRINTER_MEASURED_PROFILE_TUNING.md`.
+
+## Intent
+
+Calibration today ends on the printer. The slicer never hears about it, so a well-calibrated printer is still
+driven by a generic profile. This is the last step of calibration: the printer's measurements become
+OrcaSlicer profiles made for that printer.
+
+## How it fits the 1.2 calibration work
+
+| 1.2 already has | What it gives the profile | Missing |
+|---|---|---|
+| Input shaper | Wall acceleration limit, from the weaker axis | Compute and publish it |
+| Max flow, stored per material and head | Speed cap for every line type | **A test that measures it** |
+| Pressure advance per lane | K. Orca's own value overrides the lane's at print start | Turn it off or match it in a Helix filament profile |
+| Flow ratio, skew and shrinkage | Filament profile values | Publish them |
+| Rotation distance | Nothing directly; it must be right before a flow test | A prerequisite line |
+| Vertical Artifact Check | Wall speeds to avoid | Follows motor ripple only. The V0's stripes match belt teeth, and its measure ranked speeds wrongly there |
+| Test cube | The same part before and after | Print it with the new profile |
+| Shared test print rules (`add_test_print_commands()`) | Start, end, fan and flow for the new prints | Use them; no second copy |
+| Calibration screen and step catalog | The place for the new tiles | Two or three catalog rows |
+
+## Pieces
+
+1. **Printer facts.** One versioned document in Moonraker's database, built by one function from the stores that already
+   exist. Every fact has a value, unit, source (measured, typed, generic), date and conditions (material,
+   temperature, nozzle). Not a second copy of the calibration history, whose only writer is the guided run.
+2. **Max flow test**, a new calibration step: one plate of labeled patches, then tap the last clean one. The result saves to
+   the existing max flow setting, so the PA towers and purges gain from it too, even for people without Orca.
+3. **Wall speed test**, a new step: the small labeled octagon, then tap the best band.
+4. **Slicer profiles tile**, last on the Calibration screen: which facts are known, which test would add the most, and how to
+   get the plugin (QR code). No new row on a shared settings page.
+5. **Orca plugin**: reads the facts and the open profile, applies the rules, shows old, new and why, and adds
+   "Helix Fast" and "Helix Ludicrous" as separate profiles. The user's own profile is never changed. The rules live
+   here, because only the plugin sees the open profile.
+
+## Rules that keep it honest
+
+- Suggest only from a fact. No fact: keep the profile's value and say which test would supply it.
+- Wall speed changes only after the user's own wall test, until other printers confirm a rule that predicts it.
+- A profile whose real gain is tiny says so.
+- The facts are untrusted input: anyone on the LAN can write Moonraker's database. The plugin checks type and range of
+  every value, writes only settings from a fixed list, and never copies text from the printer into G-code fields.
+
+## Phases
+
+| Phase | What | Gate |
+|---|---|---|
+| 1 | Rules as a pure script, run on V0 and K2 data; plugin prototype adding profiles | Answers look right to Preston |
+| 2 | Printer facts, max flow test, acceleration limit | V0 and K2 |
+| 3 | Slicer profiles tile and the plugin, first public beta | One real part printed with each profile on two printers |
+| 4 | Wall speed test | Useful on a CoreXY and a bed slinger |
+| 1.3 | Strength bars, measuring a photo, print history suggestions, opt-in sharing of results | |
+
+Phases 1 to 3 are the 1.2 feature. Phase 4 joins if it is ready before the release candidate, when features freeze.
+
+## Open
+
+- Where the plugin lives, how it updates, and who signs it.
+- Oldest supported Orca: 2.5.5 is the only version tested. Other slicers and Orca forks are out for 1.2.
+- Printers whose Moonraker needs an API key, and more than one printer in Orca.
+- How filament values (max flow, K, flow ratio, shrinkage) map to a filament profile when one profile serves two printers.
+- Correct or relabel the Vertical Artifact Check before its result feeds a profile.
