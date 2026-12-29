@@ -26,13 +26,15 @@ READ_DEPFILES := $(filter-out $(DEPFILE_FREE_GOALS),$(or $(MAKECMDGOALS),all))
 # source compiles afresh, and an object whose source list entry is gone finds
 # no rule and still fails loudly.
 #
-# The scan reads each file only up to its first prerequisite, about 10ms per
-# thousand .d files. A source name with nothing after it may be a .d still
-# being written, so it is never taken as stale.
-STALE_DEPFILE_SCAN := awk '{ for (i = 1; i <= NF; i++) { w = $$i; \
-    if (w == "\\" || w ~ /:$$/) continue; \
-    if ((i < NF || (getline more) > 0) && (getline junk < w) < 0) print FILENAME; \
-    else close(w); nextfile } }'
+# The scan judges a source name once something follows it: a name with nothing
+# after it may be a .d still being written, so it is never taken as stale. It
+# uses neither nextfile nor getline on the main input: mawk 1.3.4 20200120, the
+# awk of the toolchain images, aborts on the two together.
+STALE_DEPFILE_SCAN := awk 'FNR == 1 { w = ""; done = 0 } done { next } \
+    w == "" { for (i = 1; i <= NF; i++) \
+                  if ($$i != "\\" && $$i !~ /:$$/) { w = $$i; break } \
+              if (w == "" || i == NF) next } \
+    { done = 1; if ((getline junk < w) < 0) print FILENAME; else close(w) }'
 
 # depfiles <glob>: the .d files the glob matches, less the stale ones.
 # depfiles_under <dir>: the same for every .d below <dir>.
