@@ -228,6 +228,26 @@ Same line size, 1 to 2 mm^3/s steps, two temperatures, patches 28 lines of 40 mm
 - Rules script since: max flow 21 with a 10% margin, outer wall 200, and the outer line stays narrow when a wide one
   would not let the wall reach its best speed.
 
+### Printed parts: fit and top surface (V0, black ASA, 260 C, 12-29)
+
+Orca's Tolerance Test, one part per row, fit judged by hand with the part's own 6 mm key. `linear_advance` was 0 instead of the
+configured 0.0183 on the first three, left behind by the flow test, so those compare only with each other.
+
+| Profile | 0.05 mm hole | 0.1 | 0.2 | Print time |
+|---|---|---|---|---|
+| Preston's Fast, 0.20 | no | tight | easy | 11:57 |
+| Helix Fast, 0.20 | goes in, except the key's elephant foot | not reported | not reported | 11:45 |
+| Helix Draft, 0.28 | very tight | tight | fine | 8:32 |
+| Draft V2: flow 0.95, top 50 mm/s, advance restored | tight, goes in | not reported | not reported | 8:31 |
+
+- Draft fits about as well as the normal profile and takes 29% less time on this part.
+- Top surface pads, 0.28 mm layers, flow ratio 0.90 / 0.95 / 1.00 / 1.05: at 60 mm/s 0.95 is the most even and 1.05 ripples; at 150 mm/s
+  every pad is uneven and 1.00 already ripples. Read from photos.
+- Every pad has a coarser band about 3 mm wide along its walls at both speeds. Cause unknown.
+- **Pinholes where thin walls meet** are partly the slicer's: Orca plans 82% of the needed plastic at the necks between the holes
+  (73% with Classic walls), 97% where the hole walls meet the back wall, 100% on a plain wall. A K2 Plus with a 0.6 mm nozzle shows
+  them too. On the V0 they closed with `linear_advance` at 0, so pressure advance probably widens them.
+
 ### Speed-first profile (sliced, not printed)
 
 Thicker, wider lines reach the flow limit at a lower speed, so the speed can stay in a quiet window

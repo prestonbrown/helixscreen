@@ -33,9 +33,12 @@ OrcaSlicer profiles made for that printer.
    then tap the last clean one. Our own design, not a copy of Orca's ramped tower. The result saves to
    the existing max flow setting, so the PA towers and purges gain from it too, even for people without Orca.
 3. **Wall speed test**, a new step: the small labeled octagon, then tap the best band.
-4. **Slicer profiles tile**, last on the Calibration screen: which facts are known, which test would add the most, and how to
+4. **Flow ratio and top speed test** (candidate): eight labeled pads, four flow ratios at two top speeds, whole pad at its ratio.
+   One V0 print showed that speed mattered more than flow. The result goes to the filament's flow ratio, which also
+   changes the walls, and to the profile's top speed.
+5. **Slicer profiles tile**, last on the Calibration screen: which facts are known, which test would add the most, and how to
    get the plugin (QR code). No new row on a shared settings page.
-5. **Orca plugin**: reads the facts and the open profile, applies the rules, shows old, new and why, and adds
+6. **Orca plugin**: reads the facts and the open profile, applies the rules, shows old, new and why, and adds
    "Helix Fast" and "Helix Draft" as separate profiles. The user's own profile is never changed. The rules live
    here, because only the plugin sees the open profile.
 
@@ -43,8 +46,12 @@ OrcaSlicer profiles made for that printer.
 
 One path runs from the first calibration to the new profile, in the order each result feeds the next:
 
-rotation distance > heaters > Z offset > bed mesh > belts > input shaper > **max flow** > flow ratio > pressure
-advance > **wall speed** > **slicer profiles** > test cube
+rotation distance > heaters > Z offset > bed mesh > belts > input shaper > **max flow** > pressure advance > **flow ratio and
+top speed** > **wall speed** > **slicer profiles** > tolerance part
+
+Max flow comes first because its patches run at a steady flow, where pressure advance hardly matters, and the pressure advance
+towers pick their speeds from it. Pressure advance comes before anything judged on short lines or corners: on the V0, tops and
+hole fits judged with it wrong had to be printed again.
 
 - **Start anywhere.** Each step shows its result and date. The path opens at the first step without one; any step can be opened on its own.
   It spans days, so progress is stored, never held in the open screen.
@@ -65,6 +72,8 @@ the first, while test prints need a clear bed and an answer from the user.
 - The screen shows the same picture with the same labels, and what good and bad look like. The user taps what they see.
 - Never ask for a ruler, a formula, a count of layers, or a number the printer already knows.
 - Every shown value has its unit and its source: measured, marked done or generic, with the date.
+- A test print that changes a printer setting puts it back at the end, and after a cancel or an error.
+- Small pinholes where thin walls meet are the slicer's, not the profile's. They never count against a result.
 - "None of them are good" and "all of them are good" are answers too, each with a next step.
 
 ## What the plugin prototype settled (2026-12-29, Orca 2.5.5)
@@ -154,5 +163,8 @@ The V0 has done both by hand: 12 to 28 found 18 clean and 22 bad, and the next r
   Check on a real desktop before shipping: it is how the user runs the plugin.
 - Oldest supported Orca: 2.5.5 is the only version tested. Other slicers and Orca forks are out for 1.2.
 - Printers whose Moonraker needs an API key, and more than one printer in Orca.
+- Printers with a nonlinear pressure advance (Kalico `tanh`/`recipr`) already adapt it to flow. Orca's own value, fixed or
+  adaptive, sends a bare `ADVANCE=`, which replaces one term and keeps the tuned offset. The Helix filament profile must leave
+  Orca's pressure advance off there.
 - How filament values (max flow, K, flow ratio, shrinkage) map to a filament profile when one profile serves two printers.
 - Label the Vertical Artifact Check as motor ripple only, or add belt teeth, before its result feeds a profile.
