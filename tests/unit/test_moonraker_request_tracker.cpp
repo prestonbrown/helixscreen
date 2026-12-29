@@ -151,9 +151,7 @@ PendingRequest make_timed_out_request(const std::string& method, bool silent,
     req.id = 0; // caller supplies the map key
     req.method = method;
     req.timeout_ms = 1; // 1ms so is_timed_out() returns true immediately
-    // Timeout suppression keys off intent.silent alone; surfaces_errors is
-    // irrelevant to check_timeouts() and stays at its default.
-    req.intent.silent = silent;
+    req.intent = {silent, /*surfaces_errors=*/true}; // what a caller with an error_cb gets
     // Timestamp in the past, is_timed_out() compares elapsed vs timeout_ms.
     req.timestamp = std::chrono::steady_clock::now() - std::chrono::seconds(10);
     req.error_callback = [error_cb_fired](const MoonrakerError&) { error_cb_fired->store(true); };
@@ -246,6 +244,10 @@ TEST_CASE("check_timeouts handles a mix of silent and non-silent timeouts in one
     MoonrakerRequestTrackerTestAccess::inject_request(
         tracker,
         /*id=*/1, make_timed_out_request("silent.op", /*silent=*/true, silent_fired));
+    // A read whose caller takes the error is that caller's to report; a command is not.
+    MoonrakerRequestTrackerTestAccess::inject_request(
+        tracker, /*id=*/3,
+        make_timed_out_request("server.files.get_directory", false, silent_fired));
     // A handler may go back to the tracker: callbacks run outside its lock.
     PendingRequest loud = make_timed_out_request("loud.op", /*silent=*/false, loud_fired);
     loud.error_callback = [&tracker, loud_fired](const MoonrakerError&) {

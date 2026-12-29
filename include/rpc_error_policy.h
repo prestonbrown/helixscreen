@@ -120,4 +120,33 @@ constexpr Decision decide(const CallerIntent& intent, const RequestFacts& facts)
                     /*record_for_dedup=*/intent.surfaces_errors || emit_generic_toast};
 }
 
+/// True when @p method only reads: repeating it, or getting no answer, changes
+/// nothing on the printer. Every caller of these shows its own failure or has a
+/// fallback, which is what a method needs to be listed here.
+constexpr bool method_is_read(std::string_view method) {
+    constexpr std::string_view kReads[] = {
+        "printer.info",          "printer.objects.list",       "printer.objects.query",
+        "server.info",           "server.files.get_directory", "server.files.list",
+        "server.files.metadata", "server.files.roots",
+    };
+    for (const std::string_view read : kReads) {
+        if (method == read) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * @brief Whether an unanswered request gets the tracker's own timeout toast.
+ *
+ * A read follows decide(). A command that got no answer may still have run, and
+ * Klipper broadcasts nothing about a timeout, so it is reported unless the caller
+ * is `silent`: many command callbacks only log.
+ */
+constexpr bool emit_timeout_toast(const CallerIntent& intent, std::string_view method) {
+    return method_is_read(method) ? decide(intent, RequestFacts{}).emit_generic_toast
+                                  : !intent.silent;
+}
+
 } // namespace helix::rpc_error_policy
