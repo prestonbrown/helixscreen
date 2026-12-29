@@ -1,6 +1,7 @@
 # Slicer profiles from calibration (1.2)
 
-Status: Preston decided 2026-12-29 that this ships in 1.2. Scope and phases below are a proposal.
+Status: agreed with Preston 2026-12-29, ships in 1.2: phases 1 to 3, and phase 4 if it is ready before the release
+candidate.
 Evidence: `docs/devel/printer-research/PRINTER_MEASURED_PROFILE_TUNING.md`.
 
 ## Intent
@@ -28,7 +29,8 @@ OrcaSlicer profiles made for that printer.
 1. **Printer facts.** One versioned document in Moonraker's database, built by one function from the stores that already
    exist. Every fact has a value, unit, source (measured, typed, generic), date and conditions (material,
    temperature, nozzle). Not a second copy of the calibration history, whose only writer is the guided run.
-2. **Max flow test**, a new calibration step: one plate of labeled patches, then tap the last clean one. The result saves to
+2. **Max flow test**, a new calibration step: one layer of flat, labeled patches, each at one steady flow, in mixed order,
+   then tap the last clean one. Our own design, not a copy of Orca's ramped tower. The result saves to
    the existing max flow setting, so the PA towers and purges gain from it too, even for people without Orca.
 3. **Wall speed test**, a new step: the small labeled octagon, then tap the best band.
 4. **Slicer profiles tile**, last on the Calibration screen: which facts are known, which test would add the most, and how to
@@ -61,6 +63,15 @@ OrcaSlicer profiles made for that printer.
 | 1.3 | Strength bars, measuring a photo, print history suggestions, opt-in sharing of results | |
 
 Phases 1 to 3 are the 1.2 feature. Phase 4 joins if it is ready before the release candidate, when features freeze.
+
+## Max flow test: ours against Orca's
+
+Orca (2.5.5, `Plater::calib_max_vol_speed`) prints a one-wall spiral whose speed rises with height; the user measures the
+height of the first fault and converts it. Ours holds each flow steady, so no measuring or math, and mixed order keeps
+slow heat drift from looking like a flow limit. Ours has gaps too: it steps 2 mm^3/s or more where Orca ramps in
+small steps, and one layer pressed onto the bed says nothing about layer bonding. A finer second pass around the
+first bad patch covers the first; the 1.3 strength bars cover the second. They have not been run side by side: do that
+on the V0, same spool and temperature, before claiming ours is better.
 
 ## Open
 
