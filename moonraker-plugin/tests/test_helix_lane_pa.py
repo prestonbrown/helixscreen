@@ -483,16 +483,20 @@ def test_a_new_k_for_the_applied_lane_applies():
     ("paused", "no_command", 1),
     ("standby", "no_command", 0),
     ("printing", "command", 1),
+    ("printing", "before_table", 1),
 ])
 def test_a_newly_loaded_lanes_row_goes_out_once(state, how, sent):
     printer, companion = make(state=state)
-    load_row(printer, lane="lane1", pa=0.04)
-    load_row(printer, lane="lane2", pa=0.06)
-    tick(printer, companion)
-    assert printer.gcode.scripts == []
-    if how == "command":
+    if how == "before_table":
         printer.gcode.run("CHANGE_TOOL", LANE="lane2")
-    else:
+    load_row(printer, lane="lane1", pa=0.04)
+    assert printer.gcode.scripts == []
+    load_row(printer, lane="lane2", pa=0.06)
+    if how == "command":
+        tick(printer, companion)
+        printer.gcode.run("CHANGE_TOOL", LANE="lane2")
+    elif how == "no_command":
+        tick(printer, companion)
         printer.objects["AFC"].status["current_load"] = "lane2"
     tick(printer, companion)
     tick(printer, companion)

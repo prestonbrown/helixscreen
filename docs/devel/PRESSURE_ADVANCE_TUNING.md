@@ -155,8 +155,10 @@ between them), and a K saved while the job runs resends only its row. A row that
 lane the job has loaded applies at once, once per lane and K. A print the screen starts waits for the table's acknowledgment
 (at most 4 seconds) before it sends the start, so `PRINT_START` sees the rows; it applies the
 loaded lane's row there whether or not the material-PA switch is on, which governs only the
-material fallback (rung 4). A job started elsewhere (Mainsail, a macro) loads its table once it begins,
-after `PRINT_START`; its lanes apply at the first lane change.
+material fallback (rung 4). A job started elsewhere (Mainsail, Orca, a macro) loads its table once it
+begins, usually after `PRINT_START`. A lane change that ran before the table came, such as the
+file's opening `T0`, gets its row when the table arrives; with no change command in the file, lanes
+apply at the first lane change.
 
 Mid-print, the companion applies a row on a lane change through the backend's change command
 (`CHANGE_TOOL`, `MMU_CHANGE_TOOL`, `SELECT_TOOL`, `ACE_CHANGE_TOOL`), and its job watch applies
@@ -175,7 +177,7 @@ Examples:
   to lane 2 apply 0.045 from the material entry.
 - *A job started from Mainsail, lane 2 has K 0.032, PLA has a material entry 0.045.* The table
   loads after `PRINT_START` ran, so the start applies the material entry's 0.045 to the first
-  lane; the first lane change applies each lane's own K.
+  lane, until the file's `T` command or the first lane change applies each lane's own K.
 - *A lane with no K, no Spoolman K, no material entry.* The config's `pressure_advance`.
 
 The Tune PA row says which source set the K now running (`src/printer/pa_source.cpp#classify`):
