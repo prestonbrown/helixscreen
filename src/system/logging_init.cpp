@@ -554,6 +554,14 @@ StdoutKind classify_stdout() {
     return StdoutKind::Other;
 }
 
+LogTarget resolve_target(LogTarget configured, bool test_mode) {
+    if (configured != LogTarget::Auto)
+        return configured;
+    const LogTarget best = detect_best_target();
+    // Android's logcat is where a --test run is read; stdout is invisible there.
+    return test_mode && best != LogTarget::Android ? LogTarget::Console : best;
+}
+
 bool should_add_console(LogTarget effective_target, bool enable_console, bool force_console,
                         bool test_mode, StdoutKind stdout_kind) {
     if (!enable_console)
@@ -606,8 +614,7 @@ void init(const LogConfig& config) {
     std::vector<spdlog::sink_ptr> sinks;
 
     // Resolve auto-detection first so we can decide about console
-    LogTarget effective_target =
-        (config.target == LogTarget::Auto) ? detect_best_target() : config.target;
+    const LogTarget effective_target = resolve_target(config.target, config.test_mode);
 
     // Snapshot for effective_destination() — recorded before sink construction
     // so the About panel reflects the same target the sinks are built from.
@@ -1017,8 +1024,8 @@ void set_runtime_level(spdlog::level::level_enum level) {
 }
 #endif
 
-spdlog::level::level_enum resolve_log_level(int cli_verbosity, const std::string& config_level_str,
-                                            bool test_mode) {
+spdlog::level::level_enum resolve_log_level(int cli_verbosity,
+                                            const std::string& config_level_str) {
     // Precedence: CLI verbosity > config file > defaults
 
     // CLI verbosity takes top precedence
@@ -1032,8 +1039,7 @@ spdlog::level::level_enum resolve_log_level(int cli_verbosity, const std::string
         return parse_level(config_level_str, spdlog::level::warn);
     }
 
-    // Defaults: test mode = debug, production = info
-    return test_mode ? spdlog::level::debug : spdlog::level::info;
+    return spdlog::level::info;
 }
 
 } // namespace logging

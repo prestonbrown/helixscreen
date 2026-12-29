@@ -19,7 +19,7 @@ reference you return to; each topic lives in exactly one place:
 
 ```bash
 make -j
-./build/bin/helix-screen --test -vv  # Mock printer + DEBUG logs
+./build/bin/helix-screen --test  # Mock printer, INFO logs (-vv for DEBUG)
 ```
 
 Environment setup and dependencies per OS: → [ONBOARDING.md](ONBOARDING.md).

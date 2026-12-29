@@ -51,7 +51,7 @@ BIN="$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")"
 export SDL_VIDEODRIVER=dummy
 
 info "Booting $BIN headless (socket $SOCK)"
-"$BIN" --test -vv --remote-socket "$SOCK" > "$LOG" 2>&1 &
+"$BIN" --test --remote-socket "$SOCK" > "$LOG" 2>&1 &
 APP_PID=$!
 
 # Wait for the control socket rather than sleeping a fixed amount — CI runners

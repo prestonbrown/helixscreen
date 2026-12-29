@@ -188,39 +188,10 @@ TEST_CASE("libhv log lines reach spdlog tagged [libhv]", "[logging][config][libh
 // resolve_log_level() tests
 // ============================================================================
 
-TEST_CASE("resolve_log_level: precedence rules", "[logging][config]") {
-    SECTION("CLI verbosity takes precedence over config") {
-        // CLI says -vv (debug), config says "error"
-        auto level = resolve_log_level(2, "error", false);
-        REQUIRE(level == spdlog::level::debug);
-    }
-
-    SECTION("config file used when no CLI verbosity") {
-        auto level = resolve_log_level(0, "trace", false);
-        REQUIRE(level == spdlog::level::trace);
-    }
-
-    SECTION("test_mode defaults to debug when no CLI or config") {
-        auto level = resolve_log_level(0, "", true);
-        REQUIRE(level == spdlog::level::debug);
-    }
-
-    SECTION("production defaults to info when no CLI or config") {
-        auto level = resolve_log_level(0, "", false);
-        REQUIRE(level == spdlog::level::info);
-    }
-
-    SECTION("CLI verbosity beats test_mode default") {
-        // CLI says -v (info), test mode would default to debug
-        auto level = resolve_log_level(1, "", true);
-        REQUIRE(level == spdlog::level::info);
-    }
-
-    SECTION("config beats test_mode default") {
-        // Config says warn, test mode would default to debug
-        auto level = resolve_log_level(0, "warn", true);
-        REQUIRE(level == spdlog::level::warn);
-    }
+TEST_CASE("resolve_log_level: CLI, then config, then info", "[logging][config]") {
+    CHECK(resolve_log_level(2, "error") == spdlog::level::debug);
+    CHECK(resolve_log_level(0, "trace") == spdlog::level::trace);
+    CHECK(resolve_log_level(0, "") == spdlog::level::info);
 }
 
 // ============================================================================
@@ -239,6 +210,12 @@ TEST_CASE("parse_log_target: defaults to Auto for unknown", "[logging][config]")
     REQUIRE(parse_log_target("unknown") == LogTarget::Auto);
     REQUIRE(parse_log_target("") == LogTarget::Auto);
     REQUIRE(parse_log_target("CONSOLE") == LogTarget::Auto); // case sensitive
+}
+
+TEST_CASE("resolve_target: --test writes to the host's journal only when asked to",
+          "[logging][config]") {
+    CHECK(resolve_target(LogTarget::Auto, true) == LogTarget::Console);
+    CHECK(resolve_target(LogTarget::Journal, true) == LogTarget::Journal);
 }
 
 TEST_CASE("log_target_name: round-trip", "[logging][config]") {
