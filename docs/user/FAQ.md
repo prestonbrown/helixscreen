@@ -347,7 +347,7 @@ Yes. Tap the printer picture on the Home screen to open the Printer Manager, the
 
 ### What languages are supported?
 
-English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Ukrainian can be chosen too, and reads in English until its translation arrives. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
+English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Swedish, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Ukrainian can be chosen too, and reads in English until its translation arrives. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
 
 ### Does HelixScreen collect any data?
 

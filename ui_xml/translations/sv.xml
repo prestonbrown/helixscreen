@@ -12,26 +12,34 @@
   <translation tag="&quot;After&quot; is compensation as your printer applies it, with its factory settings." sv="”Efter” är kompensationen som skrivaren tillämpar med fabriksinställningarna."/>
   <translation tag="%d additional fan" sv="%d extra fläkt"/>
   <translation tag="%d additional fans" sv="%d extra fläktar"/>
+  <translation tag="%d additional fans_one" sv="%d extra fläkt"/>
   <translation tag="%d feeder" sv="%d matare"/>
   <translation tag="%d feeders" sv="%d matare"/>
+  <translation tag="%d feeders_one" sv="%d matare"/>
   <translation tag="%d gate" sv="%d port"/>
   <translation tag="%d gates" sv="%d portar"/>
+  <translation tag="%d gates_one" sv="%d port"/>
   <translation tag="%d lane" sv="%d kanal"/>
   <translation tag="%d lanes" sv="%d kanaler"/>
+  <translation tag="%d lanes_one" sv="%d kanal"/>
   <translation tag="%d min" sv="%d min"/>
   <translation tag="%d min left" sv="%d min kvar"/>
   <translation tag="%d mm/s" sv="%d mm/s"/>
   <translation tag="%d more sensors" sv="%d ytterligare sensorer"/>
+  <translation tag="%d more sensors_one" sv="%d ytterligare sensor"/>
   <translation tag="%d objects" sv="%d objekt"/>
   <translation tag="%d of %d printing" sv="%d av %d skrivs ut"/>
   <translation tag="%d profiles" sv="%d profiler"/>
   <translation tag="%d skipped" sv="%d överhoppade"/>
   <translation tag="%d slot" sv="%d plats"/>
   <translation tag="%d slots" sv="%d platser"/>
+  <translation tag="%d slots_one" sv="%d plats"/>
   <translation tag="%d tool" sv="%d verktyg"/>
   <translation tag="%d toolhead" sv="%d skrivhuvud"/>
   <translation tag="%d toolheads" sv="%d skrivhuvuden"/>
+  <translation tag="%d toolheads_one" sv="%d skrivhuvud"/>
   <translation tag="%d tools" sv="%d verktyg"/>
+  <translation tag="%d tools_one" sv="%d verktyg"/>
   <translation tag="%d units" sv="%d enheter"/>
   <translation tag="%d-%d" sv="%d–%d"/>
   <translation tag="%d:%02d left" sv="%d:%02d kvar"/>
@@ -43,11 +51,13 @@
   <translation tag="%dm %02ds" sv="%dm %02ds"/>
   <translation tag="%ds" sv="%ds"/>
   <translation tag="%lu days ago" sv="för %lu dagar sedan"/>
+  <translation tag="%lu days ago_one" sv="för %lu dag sedan"/>
   <translation tag="%lu disabled" sv="%lu inaktiverade"/>
   <translation tag="%lu hours ago" sv="för %lu timmar sedan"/>
   <translation tag="%lu min ago" sv="för %lu min sedan"/>
   <translation tag="%lu sensor" sv="%lu sensor"/>
   <translation tag="%lu sensors" sv="%lu sensorer"/>
+  <translation tag="%lu sensors_one" sv="%lu sensor"/>
   <translation tag="%s Dryer" sv="%s Torkare"/>
   <translation tag="%s Filament" sv="%s Filament"/>
   <translation tag="%s Humidity" sv="%s Luftfuktighet"/>
@@ -63,12 +73,16 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." sv="%s använder %s, som har filament men inget material angivet. En kalibrering som utskriften kör behöver det."/>
   <translation tag="%s: %.0fg of %.0fg needed" sv="%s: %.0fg av %.0fg som behövs"/>
   <translation tag="%u layers" sv="%u lager"/>
+  <translation tag="%u layers_one" sv="%u lager"/>
   <translation tag="%zu Spool" sv="%zu spole"/>
   <translation tag="%zu Spools" sv="%zu spolar"/>
+  <translation tag="%zu Spools_one" sv="%zu spole"/>
   <translation tag="%zu events queued" sv="%zu köade händelser"/>
+  <translation tag="%zu events queued_one" sv="%zu köad händelse"/>
   <translation tag="%zu plugins failed to load" sv="%zu insticksmoduler kunde inte läsas in"/>
   <translation tag="%zu/%zu Spool" sv="%zu/%zu spole"/>
   <translation tag="%zu/%zu Spools" sv="%zu/%zu spolar"/>
+  <translation tag="%zu/%zu Spools_one" sv="%zu/%zu spole"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" sv="&apos;{}&apos; finns redan. Ersätta det sparade nätet?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" sv="&apos;{}&apos; och &apos;{}&apos; finns redan. Ersätta de sparade näten?"/>
   <translation tag="(Auto: {})" sv="(Automatiskt: {})"/>
@@ -89,6 +103,7 @@
   <translation tag="+1 tool" sv="+1 verktyg"/>
   <translation tag="+{} more" sv="+{} till"/>
   <translation tag="+{} tools" sv="+{} verktyg"/>
+  <translation tag="+{} tools_one" sv="+{} verktyg"/>
   <translation tag=", also {}" sv=", även {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" sv="- Kontrollera [resonance_tester] i printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected" sv="- Kontrollera att ADXL345 är ansluten"/>
@@ -570,6 +585,7 @@
   <translation tag="At {} the tower needs {}, over the {} limit of {}. It prints at {}." sv="Vid {} behöver tornet {}, vilket överskrider gränsen {} på {}. Det skrivs ut vid {}."/>
   <translation tag="At {} the walls need {}, over the {} limit of {}. They print at {}." sv="Vid {} behöver väggarna {}, vilket överskrider gränsen {} på {}. De skrivs ut vid {}."/>
   <translation tag="At {}, about {} minutes." sv="Vid {}, cirka {} minuter."/>
+  <translation tag="At {}, about {} minutes._one" sv="Vid {}, cirka {} minut."/>
   <translation tag="Authentication failed" sv="Autentiseringen misslyckades"/>
   <translation tag="Auto" sv="Automatiskt"/>
   <translation tag="Auto Bed Mesh" sv="Automatisk höjdkarta"/>
@@ -632,6 +648,7 @@
   <translation tag="Back up one step" sv="Gå tillbaka ett steg"/>
   <translation tag="Background" sv="Bakgrund"/>
   <translation tag="Backtrace: {} frames" sv="Stackspårning: {} stackramar"/>
+  <translation tag="Backtrace: {} frames_one" sv="Stackspårning: {} stackram"/>
   <translation tag="Backup Feeder" sv="Reservmatare"/>
   <translation tag="Backup Gate" sv="Reservport"/>
   <translation tag="Backup Lane" sv="Reservkanal"/>
@@ -1282,6 +1299,7 @@
   <translation tag="Completed" sv="Slutförd"/>
   <translation tag="Completed in %d probe" sv="Slutfört med %d mätning"/>
   <translation tag="Completed in %d probes" sv="Slutfört med %d mätningar"/>
+  <translation tag="Completed in %d probes_one" sv="Slutfört med %d mätning"/>
   <translation tag="Completed just now" sv="Slutförd nyss"/>
   <translation tag="Completed prints will appear here" sv="Slutförda utskrifter visas här"/>
   <translation tag="Completed {}d ago" sv="Slutförd för {} dygn sedan"/>
@@ -1412,6 +1430,7 @@
   <translation tag="Copied 1 spool to Spoolman" sv="Kopierade 1 spole till Spoolman"/>
   <translation tag="Copied to clipboard!" sv="Kopierat till urklipp!"/>
   <translation tag="Copied {} spools to Spoolman" sv="Kopierade {} spolar till Spoolman"/>
+  <translation tag="Copied {} spools to Spoolman_one" sv="Kopierade {} spole till Spoolman"/>
   <translation tag="Copy" sv="Kopiera"/>
   <translation tag="Copy Command" sv="Kopiera kommando"/>
   <translation tag="Copy Layout From Printer?" sv="Kopiera layout från skrivaren?"/>
@@ -2368,6 +2387,7 @@
   <translation tag="Forward" sv="Framåt"/>
   <translation tag="Forward Multiplier" sv="Framåtmultiplikator"/>
   <translation tag="Found %zu printers" sv="Hittade %zu skrivare"/>
+  <translation tag="Found %zu printers_one" sv="Hittade %zu skrivare"/>
   <translation tag="Found 1 printer" sv="Hittade 1 skrivare"/>
   <translation tag="Found {} at {}." sv="Hittade {} vid {}."/>
   <translation tag="Four dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside." sv="Fyra punkter avviker från de andra. Kontrollera om det finns en tråd eller klump där och mät sedan igen, på utsidan och insidan."/>
@@ -4219,7 +4239,9 @@
   <translation tag="Preheat PLA" sv="Förvärm PLA"/>
   <translation tag="Preheat canceled" sv="Förvärmningen avbröts"/>
   <translation tag="Preheat: all {} tools + bed set" sv="Förvärmning: alla {} verktyg och byggplattan inställda"/>
+  <translation tag="Preheat: all {} tools + bed set_one" sv="Förvärmning: {} verktyg och byggplattan inställda"/>
   <translation tag="Preheat: all {} tools set" sv="Förvärmning: alla {} verktyg inställda"/>
+  <translation tag="Preheat: all {} tools set_one" sv="Förvärmning: {} verktyg inställt"/>
   <translation tag="Preheat: {} + bed set" sv="Förvärmning: {} och byggplattan inställda"/>
   <translation tag="Preheat: {} set" sv="Förvärmning: {} inställt"/>
   <translation tag="Preheating and homing..." sv="Förvärmer och referenskör..."/>
@@ -4344,6 +4366,7 @@
   <translation tag="Print timed out waiting for completion" sv="Tidsgränsen nåddes i väntan på att utskriften skulle slutföras"/>
   <translation tag="Printed %d time" sv="Skrev ut %d gång"/>
   <translation tag="Printed %d times" sv="Skrev ut %d gånger"/>
+  <translation tag="Printed %d times_one" sv="Skrev ut %d gång"/>
   <translation tag="Printer" sv="Skrivare"/>
   <translation tag="Printer Error" sv="Skrivarfel"/>
   <translation tag="Printer Events" sv="Skrivarhändelser"/>
@@ -4445,6 +4468,7 @@
   <translation tag="Probing the bed point by point" sv="Mäter byggplattan punkt för punkt"/>
   <translation tag="Probing was asked for before homing." sv="Mätning begärdes före referenskörning."/>
   <translation tag="Probing... ({} points)" sv="Mäter... ({} punkter)"/>
+  <translation tag="Probing... ({} points)_one" sv="Mäter... ({} punkt)"/>
   <translation tag="Problem found" sv="Problem hittat"/>
   <translation tag="Proceed" sv="Fortsätt"/>
   <translation tag="Processing..." sv="Bearbetar..."/>
@@ -7271,6 +7295,7 @@
   <translation tag="extruder" sv="extruder"/>
   <translation tag="extruder(s)" sv="extruder(er)"/>
   <translation tag="extruders" sv="extrudrar"/>
+  <translation tag="extruders_one" sv="extruder"/>
   <translation tag="fans" sv="fläktar"/>
   <translation tag="fast" sv="snabb"/>
   <translation tag="faulted" sv="felaktig"/>
@@ -7501,6 +7526,7 @@
   <translation tag="{} complete" sv="{} klart"/>
   <translation tag="{} configured item not found" sv="{} konfigurerad post hittades inte"/>
   <translation tag="{} configured items not found" sv="{} konfigurerade poster hittades inte"/>
+  <translation tag="{} configured items not found_one" sv="{} konfigurerad post hittades inte"/>
   <translation tag="{} could not be checked from Home - review it and tap Print" sv="{} kunde inte kontrolleras från startsidan. Granska det och tryck på Skriv ut"/>
   <translation tag="{} could not load" sv="{} kunde inte laddas"/>
   <translation tag="{} could not load its filament" sv="{} kunde inte ladda sitt filament"/>
@@ -7511,6 +7537,7 @@
   <translation tag="{} couldn&apos;t load: {}&apos;s filament is still in the hub." sv="{} kunde inte laddas: filamentet för {} finns fortfarande i navet."/>
   <translation tag="{} critical" sv="{} kritiska"/>
   <translation tag="{} critical hardware issues" sv="{} kritiska maskinvaruproblem"/>
+  <translation tag="{} critical hardware issues_one" sv="{} kritiskt maskinvaruproblem"/>
   <translation tag="{} d" sv="{} d"/>
   <translation tag="{} days" sv="{} dagar"/>
   <translation tag="{} detected" sv="{} upptäckta"/>
@@ -7591,6 +7618,7 @@
   <translation tag="{} linked to Spoolman spool #{} from its tag" sv="{} länkades till Spoolman-spole #{} från dess tagg"/>
   <translation tag="{} loads" sv="{} laddningar"/>
   <translation tag="{} local spools are not in Spoolman yet" sv="{} lokala spolar finns ännu inte i Spoolman"/>
+  <translation tag="{} local spools are not in Spoolman yet_one" sv="{} lokal spole finns ännu inte i Spoolman"/>
   <translation tag="{} m" sv="{} m"/>
   <translation tag="{} macro not configured" sv="{}-makrot är inte konfigurerat"/>
   <translation tag="{} maintenance tasks are due" sv="{} underhållsuppgifter är förfallna"/>
@@ -7607,6 +7635,7 @@
   <translation tag="{} mm ring" sv="{} mm ring"/>
   <translation tag="{} mm was extruded. Measure from the same point to the mark." sv="{} mm extruderades. Mät från samma punkt till markeringen."/>
   <translation tag="{} more taps to {} beta features" sv="{} tryck till för att {} betafunktioner"/>
+  <translation tag="{} more taps to {} beta features_one" sv="{} tryck till för att {} betafunktioner"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." sv="{} behöver kontrolleras: INDX vet inte om det sitter på huvudet. Kontrollera det för hand."/>
   <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." sv="{} behöver ett värde för {} som saknas i en testutskrift. Ange ett standardvärde i makrot."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." sv="{} kräver HelixPrint-tillägget. Skriver ut originalfilen."/>
@@ -7615,6 +7644,8 @@
   <translation tag="{} new item found" sv="{} ny post hittades"/>
   <translation tag="{} new items" sv="{} nya poster"/>
   <translation tag="{} new items found" sv="{} nya poster hittades"/>
+  <translation tag="{} new items found_one" sv="{} ny post hittades"/>
+  <translation tag="{} new items_one" sv="{} ny post"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." sv="{} nya tillägg tillgängliga. Aktivera dem under Inställningar &gt; Tillägg."/>
   <translation tag="{} now holds {}; your changes to {} were not saved." sv="{} innehåller nu {}. Dina ändringar av {} sparades inte."/>
   <translation tag="{} nozzle" sv="{} munstycke"/>
@@ -7628,7 +7659,9 @@
   <translation tag="{} plucks agree, {} heard" sv="{} knäppningar stämmer överens, {} uppmätta"/>
   <translation tag="{} preset" sv="{} förinställning"/>
   <translation tag="{} presets" sv="{} förinställningar"/>
+  <translation tag="{} presets_one" sv="{} förinställning"/>
   <translation tag="{} prints" sv="{} utskrifter"/>
+  <translation tag="{} prints_one" sv="{} utskrift"/>
   <translation tag="{} queued" sv="{} köade"/>
   <translation tag="{} ran out" sv="{} tog slut"/>
   <translation tag="{} ran out of filament" sv="{} fick slut på filament"/>
@@ -7642,6 +7675,7 @@
   <translation tag="{} set to {}" sv="{} inställt på {}"/>
   <translation tag="{} set to {} {}" sv="{} inställt på {} {}"/>
   <translation tag="{} slots" sv="{} platser"/>
+  <translation tag="{} slots_one" sv="{} plats"/>
   <translation tag="{} spool cleared" sv="{} spole rensad"/>
   <translation tag="{} started" sv="{} startad"/>
   <translation tag="{} stays in the unit until you remove it." sv="{} stannar i enheten tills du tar bort det."/>
