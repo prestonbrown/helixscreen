@@ -236,9 +236,17 @@ Orca has one flow limit per filament, so a lower limit for walls has to be set t
 - `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
   the window and leave it unsaved. Filament and printer presets have the same calls.
   `docs/devel/PRESSURE_ADVANCE_TUNING.md` § OrcaSlicer still says preset access is read-only.
-- **A plugin can add new profiles.** It writes preset files to `<data dir>/user/<folder>/_local/<bundle id>/` and calls
-  `orca.host.preset.bundles.reload_local(bundle_id)`; Orca ships a demo, `sandboxes/orca_reload_local_bundle_demo.py`.
-  Preferred over editing the user's profile: a separate "Helix Fast" or "Helix Ludicrous" that inherits from it.
+- **A plugin can add new profiles** (run in 2.5.5). It writes preset files to
+  `<data dir>/user/<folder>/_local/<bundle id>/process/` and calls `orca.host.preset.bundles.reload_local(bundle_id)`.
+  They appear under "Bundle presets > HelixScreen", survive a restart with the plugin off, and a second run updates them.
+  The user's own preset files stayed byte-identical.
+- **Such a profile can only inherit a system preset.** Orca loads local bundles before user presets, so a child of a user
+  preset vanishes at the next start, with only a log line. The plugin inherits the system parent and copies the
+  user's settings: a snapshot, which later edits to the user's preset do not reach until the plugin runs again.
+- **The filament preset's flow limit caps every speed.** With Generic PLA (12 mm^3/s) Ludicrous printed its outer wall
+  at 112 mm/s, not the 164 shown, and saved 1 minute of 14.6. A process profile alone cannot use a measured flow.
+- A plugin cannot start a slice or read its time estimate in 2.5.5 (source). Bundle presets do not sync to the user's
+  Orca account (source).
 - Runs only from a Script capability, on its worker thread.
 - `outer_wall_speed` is a list, one entry per nozzle variant.
 - Return `skipped()` for an expected problem. `failure()` unloads the plugin until it is reactivated.

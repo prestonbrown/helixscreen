@@ -67,6 +67,14 @@ the first, while test prints need a clear bed and an answer from the user.
 - Every shown value has its unit and its source: measured, marked done or generic, with the date.
 - "None of them are good" and "all of them are good" are answers too, each with a next step.
 
+## What the plugin prototype settled (2026-12-29, Orca 2.5.5)
+
+- Adding profiles works, and never touches the user's own.
+- They are snapshots of the open profile, so the plugin says when the original has changed since, and offers to update them.
+- **It must add a filament profile too,** with the measured flow limit. Without one Orca keeps its own lower limit and
+  Ludicrous gains almost nothing. The table shows speeds after both limits, never a speed Orca will not reach.
+- It cannot show a time saved, since a plugin cannot slice. The user compares after slicing.
+
 ## Rules that keep it honest
 
 - Suggest only from a fact. No fact: keep the profile's value and say which test would supply it.
