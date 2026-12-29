@@ -2974,6 +2974,9 @@ void AmsBackendAfc::parse_afc_stepper(int slot_index, const std::string& lane_na
     if (auto v = ams::read_field<bool>(data, "loaded_to_hub")) {
         sensors.loaded_to_hub = *v;
     }
+    if (auto v = ams::read_field<bool>(data, "tool_loaded")) {
+        sensors.tool_loaded = *v;
+    }
     if (auto v = ams::read_field<std::string>(data, "buffer_status")) {
         sensors.buffer_status = std::move(*v);
     }
@@ -3240,7 +3243,6 @@ void AmsBackendAfc::parse_afc_stepper(int slot_index, const std::string& lane_na
         has_tool_loaded || has_status || data.contains("prep") || data.contains("load");
 
     if (has_presence_reading) {
-        bool tool_loaded = has_tool_loaded && data["tool_loaded"].get<bool>();
         std::string status_str = has_status ? data["status"].get<std::string>() : "";
 
         // The lane `status` vocabulary is closed: AFCLaneState in
@@ -3257,7 +3259,9 @@ void AmsBackendAfc::parse_afc_stepper(int slot_index, const std::string& lane_na
         // There is no "Ready" lane status in any AFC version. That belongs to
         // the SEPARATE `filament_status` field, whose vocabulary is
         // In Tool / Ready / Prep / Not Ready (AFC_functions.py:407-414).
-        if (tool_loaded || status_str == "Tooled" || status_str == "Tool Loaded") {
+        // The frame carries only the fields that changed, so tool_loaded is the lane's last
+        // reading: AFC can move a tooled lane's status to "Loaded" and send that alone.
+        if (sensors.tool_loaded || status_str == "Tooled" || status_str == "Tool Loaded") {
             slot.status = SlotStatus::LOADED;
         } else if (status_str == "Loaded" || sensors.prep || sensors.load) {
             slot.status = SlotStatus::AVAILABLE;

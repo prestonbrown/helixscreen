@@ -125,6 +125,15 @@ TEST_CASE("Per-slot load authority is opt-in at the AmsBackend seam", "[ams][afc
     }
 }
 
+TEST_CASE("AFC lane stays at the toolhead when a frame only moves its status", "[ams][afc][1194]") {
+    AfcPerSlotLoadedHelper afc;
+    afc.feed_stepper("lane1", tooled_lane());
+    // Moonraker sends what changed: AFC moving a tooled lane to "Loaded"
+    // leaves tool_loaded, still true, out of the frame.
+    afc.feed_stepper("lane1", {{"status", "Loaded"}});
+    CHECK(afc.get_slot_info(0).status == SlotStatus::LOADED);
+}
+
 // ============================================================================
 // slot_is_actively_loaded — per-lane tool_loaded outranks the aggregate
 // ============================================================================
