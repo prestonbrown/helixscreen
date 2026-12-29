@@ -59,8 +59,11 @@ TEST_CASE_METHOD(PrintStatusPanelFixture,
     state().print_state().set_print_layer_total(6);
     state().print_state().set_print_layer_heights(0.2, 0.3);
     helix::ui::UpdateQueue::instance().drain();
-    state().update_from_status({{"print_stats", {{"print_duration", 30.0}}},
-                                {"gcode_move", {{"gcode_position", {10.0, 10.0, 0.5, 0.0}}}}});
+    for (const double t : {30.0, 31.0, 33.0}) { // the file feeding filament at layer 2
+        state().update_from_status({{"print_stats", {{"print_duration", t}, {"filament_used", t}}},
+                                    {"virtual_sdcard", {{"progress", t / 100.0}}},
+                                    {"gcode_move", {{"gcode_position", {10.0, 10.0, 0.5, 0.0}}}}});
+    }
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(subject_text("print_layer_text") == "2 / 6 · 0.5mm");
 

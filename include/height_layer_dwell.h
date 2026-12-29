@@ -8,58 +8,81 @@
  * @brief When a layer number derived from commanded Z may be shown.
  *
  * Pure logic: no LVGL, no clock of its own. Commanded Z equals the layer
- * height only while the nozzle prints. A Z-hop lifts it several layers for the
- * length of a travel move (a 0.4mm hop over 0.13mm layers is three layers), so a
- * layer read straight off Z flips up and back on every travel. A new candidate
- * is therefore shown only once Z has held it for a dwell: longer than any travel
- * move, shorter than any printed layer.
+ * height only while the nozzle prints. Travel moves lift it, and a start
+ * sequence or tool change can hold it lifted for a minute and purge there. Two
+ * readings tell printing apart from all of those, on any firmware:
+ *
+ *  - the file position moves on. A macro is a single line of the file, so the
+ *    position stands still for as long as the macro runs, purge included;
+ *  - filament is fed. A travel or a parked head feeds none.
+ *
+ * Only an interval with both counts as printing, and Z means nothing in any other.
  */
+
+#include <algorithm>
+#include <utility>
 
 namespace helix {
 
-/// How long commanded Z must hold a new layer before it is shown, in seconds of
-/// the caller's clock.
+/// How long printing must go on away from the shown layer before the number
+/// moves, in seconds of print time. Longer than one frame, because the end of a
+/// macro's purge and the file's next line can share a frame.
 inline constexpr double kHeightLayerDwellSeconds = 1.5;
 
-/// A derived layer waiting out the dwell.
-struct HeightLayerPending {
-    int layer = 0;        ///< 0 when nothing is pending
-    double since_s = 0.0; ///< clock reading when this candidate was first derived
+/// One status reading.
+struct HeightLayerSample {
+    double clock_s = 0.0;       ///< print time
+    double file_position = 0.0; ///< any unit that grows along the file
+    double filament_mm = 0.0;   ///< filament used by the print
+    int layer = 0;              ///< the layer commanded Z sits on
 };
 
-struct HeightLayerDecision {
-    int show = 0;               ///< the layer to display
-    HeightLayerPending pending; ///< state to pass to the next call
+/// What the rule remembers between readings. Reset per print.
+struct HeightLayerTracker {
+    bool have_last = false;
+    HeightLayerSample last;
+    int candidate = 0; ///< lowest layer printed since since_s; 0 when none waits
+    double since_s = 0.0;
 };
 
 /**
- * @brief Debounce one Z-derived layer reading.
+ * @brief The layer to show after one reading.
  *
- * @param first     no Z-derived layer has been shown this print; it applies at once
- * @param shown     the layer currently displayed
- * @param candidate the layer commanded Z derives now
- * @param pending   the state the previous call returned
- * @param now_s     the caller's clock, monotonic within a print
- * @param dwell_s   how long a candidate must hold before it is shown
+ * @param shown the layer displayed now, 0 when Z has given none for this print
  *
- * A candidate equal to the shown layer cancels anything pending, so a hop that
- * lands back where it took off leaves no trace. A candidate that changes before
- * the dwell ends restarts it, so the layer reached after a hop's descent waits
- * the full dwell from the moment Z settled on it.
+ * Printing at the shown layer drops a waiting candidate. A lift only ever
+ * raises Z, so the lower end of an interval is where it printed, and the lowest
+ * layer seen while waiting is the one to show. A Z that keeps rising (spiral
+ * vase) therefore moves the number on instead of restarting the wait.
  */
-[[nodiscard]] inline HeightLayerDecision
-decide_height_layer(bool first, int shown, int candidate, HeightLayerPending pending, double now_s,
-                    double dwell_s = kHeightLayerDwellSeconds) {
-    if (first || candidate == shown) {
-        return {candidate, {}};
+[[nodiscard]] inline int track_height_layer(HeightLayerTracker& tracker,
+                                            const HeightLayerSample& now, int shown) {
+    if (tracker.have_last && now.clock_s == tracker.last.clock_s) {
+        return shown; // same print_stats reading, or paused
     }
-    if (candidate != pending.layer) {
-        return {shown, {candidate, now_s}};
+    const HeightLayerSample before = tracker.last;
+    const bool printed = tracker.have_last && now.file_position > before.file_position &&
+                         now.filament_mm > before.filament_mm;
+    tracker.last = now;
+    tracker.have_last = true;
+    if (!printed) {
+        return shown;
     }
-    if (now_s - pending.since_s >= dwell_s) {
-        return {candidate, {}};
+    const int layer = std::min(before.layer, now.layer);
+    if (layer == shown) {
+        tracker.candidate = 0;
+        return shown;
     }
-    return {shown, pending};
+    if (tracker.candidate == 0) {
+        tracker.candidate = layer;
+        tracker.since_s = now.clock_s;
+        return shown;
+    }
+    tracker.candidate = std::min(tracker.candidate, layer);
+    if (now.clock_s - tracker.since_s < kHeightLayerDwellSeconds) {
+        return shown;
+    }
+    return std::exchange(tracker.candidate, 0);
 }
 
 } // namespace helix
