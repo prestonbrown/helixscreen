@@ -123,8 +123,7 @@ doing: ask, and never merge, rebase or delete on an unanswered message.
 ## Several agents or sessions on one batch
 
 Write each brief to disk with the Write tool, never through the shell (root `CLAUDE.md`), and start
-the agents only once the files exist. Every brief that runs the app says: leave the log level at its
-INFO default; add `-vv` only to a run whose debug lines you will read.
+the agents only once the files exist.
 
 One test plan, owned by one session. The orchestrator writes it into every brief (with the
 verification cadence table from root `CLAUDE.md`, because agents default to over-verifying);

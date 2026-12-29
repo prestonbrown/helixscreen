@@ -18,8 +18,8 @@
 
 ```bash
 make                                 # Build ONLY the program binary (NOT tests)
-./build/bin/helix-screen --test  # Mock printer, INFO logs; -vv (DEBUG) or -vvv (TRACE) only for a run whose lines you will read
-HELIX_MOCK_AUTO_PRINT=1 ./build/bin/helix-screen --test --sim-speed 6
+./build/bin/helix-screen --test -vv  # Mock printer + DEBUG logs (-v INFO, -vv DEBUG, -vvv TRACE; default WARN)
+HELIX_MOCK_AUTO_PRINT=1 ./build/bin/helix-screen --test --sim-speed 6 -vv
 #   ACTIVE PRINT: 4-10x reaches Printing in ~15s; 50x+ also finishes it in ~8s (completion only).
 make t F='[tag]'                     # Build, then run ONE tag or case (the inner loop)
 make land-gate                       # THE pre-landing gate: ONCE per batch (procedure: helix-ops skill)
@@ -39,7 +39,7 @@ scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never En
 > TREE=$(basename "$(git rev-parse --show-toplevel)")
 > export HELIX_SOCK="/tmp/helix-$TREE.sock" HELIX_CONFIG_DIR="/tmp/helix-config-$TREE"
 > mkdir -p "$HELIX_CONFIG_DIR"   # must exist: the app aborts otherwise
-> ./build/bin/helix-screen --test --remote-socket "$HELIX_SOCK" > /tmp/helix-$TREE.log 2>&1 &
+> ./build/bin/helix-screen --test -vv --remote-socket "$HELIX_SOCK" > /tmp/helix-$TREE.log 2>&1 &
 > ./build/bin/helix-screen ctl -s "$HELIX_SOCK" navigate settings
 > ```
 > **Keep `--test`.** An empty config dir restores settings from `~/.helixscreen/settings.json.backup`,
@@ -150,7 +150,7 @@ Doc index: `docs/devel/CLAUDE.md` (loads in `docs/devel/`). Start with `docs/dev
 
 ## Debugging
 
-Debug with `-vv` minimum (every other run stays at the INFO default); impossible values in the log mean the bug is upstream.
+Debug with `-vv` minimum; impossible values in the log mean the bug is upstream.
 
 **A plain `> file` redirect drops the console log, except under `--test`.** A non-`--test` background run needs `2>&1 | tee /tmp/x.log` or `HELIX_LOG_DEST=console`. `docs/devel/LOGGING.md` § "Console sink".
 
