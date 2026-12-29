@@ -64,15 +64,17 @@ class Detail:
     bolder: float   # added to each side of the wordmark's strokes
     stroke: float   # of the axis letters
     tick: float     # of the Z marks, up the cube
+    sunk: float     # depth of the wordmark. A letter's top edge prints over it, so it stays well
+                    # under a line's width
 
 
 RIBBON_OUT = 0.04
 RIBBON_IN = 0.06
 DETAIL = {
-    "0.2": Detail(ribbon=20.5, slits=3, slit=0.56, fold=0.56, taper=True, bolder=0.0, stroke=1.05, tick=0.5),
-    "0.4": Detail(ribbon=20.5, slits=3, slit=0.55, fold=0.55, taper=False, bolder=0.0, stroke=1.05, tick=0.5),
-    "0.6": Detail(ribbon=19.8, slits=3, slit=0.76, fold=0.76, taper=False, bolder=0.05, stroke=1.25, tick=0.6),
-    "0.8": Detail(ribbon=19.2, slits=2, slit=0.95, fold=0.95, taper=False, bolder=0.05, stroke=1.5, tick=0.8),
+    "0.2": Detail(ribbon=20.5, slits=3, slit=0.56, fold=0.56, taper=True, bolder=0.0, stroke=1.05, tick=0.5, sunk=0.7),
+    "0.4": Detail(ribbon=20.5, slits=3, slit=0.55, fold=0.55, taper=False, bolder=0.0, stroke=1.05, tick=0.5, sunk=0.7),
+    "0.6": Detail(ribbon=19.8, slits=3, slit=0.76, fold=0.76, taper=False, bolder=0.05, stroke=1.25, tick=0.6, sunk=0.4),
+    "0.8": Detail(ribbon=19.2, slits=2, slit=0.95, fold=0.95, taper=False, bolder=0.05, stroke=1.5, tick=0.8, sunk=0.45),
 }
 
 
@@ -222,7 +224,7 @@ def sides(detail):
     helix, screen = wordmark()
 
     def word(shape):
-        return on_side(bevel(shape.buffer(detail.bolder + 0.06).buffer(-0.06), 0.7, 0.17, 0.1), 0)
+        return on_side(bevel(shape.buffer(detail.bolder + 0.06).buffer(-0.06), detail.sunk, 0.17, 0.1), 0)
 
     def letter(name, center, side):
         return on_side(bevel(axis_letter(name, 6.4, center, detail.stroke), 0.75, 0.2, 0.3), side)
