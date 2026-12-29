@@ -124,6 +124,19 @@ Shipped flow limits are often conservative, so the stored limit is where A start
 
 The V0 has done both by hand: 12 to 28 found 18 clean and 22 bad, and the next run covers 18 to 21.
 
+## Orca data, refreshed every release (Preston, 2026-12-29)
+
+`make regen-filaments` already imports temperatures, flow limits and ids from pinned Orca tags. The pin is v2.4.1; Orca is at
+2.5.5, and no release step ever moves it.
+
+- **Add per printer model:** the flow limit per material at each nozzle size. Facts only, as the importer does now: no Orca profile
+  file is copied or shipped, and `_attribution` names the tag.
+- **When:** on main during each release's beta, never at the release candidate or in a point release.
+- **How:** move both pins to the newest stable Orca tag, regenerate, and review a short report of what changed: values
+  that moved by more than 20%, products added, products gone. Hand-added rows and existing ids must survive (#2026).
+- **A user's own value or test result always wins** over a refreshed default.
+- `make release-gate` warns when the pin is behind the newest stable Orca tag. It never blocks.
+
 ## Open
 
 - Where the plugin lives, how it updates, and who signs it.
