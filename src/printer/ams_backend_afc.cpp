@@ -855,26 +855,8 @@ std::vector<int> AmsBackendAfc::load_heads_for_slot(int slot) const {
     return heads;
 }
 
-AmsError AmsBackendAfc::set_load_head(int slot, int head) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto* entry = slot < 0 ? nullptr : slots_.get(slot);
-    if (entry == nullptr) {
-        return AmsErrorHelper::invalid_slot(lane_noun(), slot, system_info_.total_slots - 1);
-    }
-    const std::vector<std::string> extruders = switch_extruders_locked(entry->backend_name);
-    for (size_t i = 0; i < extruders.size(); ++i) {
-        if (head_of_extruder_unlocked(extruders[i]) != head) {
-            continue;
-        }
-        // The first is where the lane loads already.
-        if (i == 0) {
-            load_extruders_.erase(entry->backend_name);
-        } else {
-            load_extruders_[entry->backend_name] = extruders[i];
-        }
-        return AmsErrorHelper::success();
-    }
-    return AmsErrorHelper::invalid_parameter("head " + std::to_string(head));
+AmsError AmsBackendAfc::load_into_head(int slot, int head) {
+    return run_load_into_head(slot, head);
 }
 
 std::optional<bool> AmsBackendAfc::rfid_scan_ready(int slot) const {

@@ -301,6 +301,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     /// Each runs its job. Overridden by a backend that sequences some of them itself.
     AmsError do_load_filament(int slot_index) override;
+    AmsError do_load_into_head(int slot_index, int head) override;
     AmsError do_load_filament_measured(int slot_index) override;
     AmsError do_unload_filament(int slot_index) override;
     AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;

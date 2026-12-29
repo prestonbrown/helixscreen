@@ -429,6 +429,10 @@ AmsError AmsEngineBackend::do_load_filament(int slot_index) {
     return run_job({JobKind::Load, slot_index});
 }
 
+AmsError AmsEngineBackend::do_load_into_head(int slot_index, int head) {
+    return run_job({JobKind::Load, slot_index, {}, head});
+}
+
 AmsError AmsEngineBackend::do_load_filament_measured(int slot_index) {
     return run_job({JobKind::LoadMeasured, slot_index});
 }

@@ -314,10 +314,9 @@ void dispatch_backend_load(int slot_index, FilamentOpTicket ticket, bool waited,
         if (head) {
             spdlog::info("[AmsSidebar] Slot {} loads into head {}", plan.ams_arg, *head);
             auto* chooser = backend->as<helix::ILoadHeadChoice>();
-            error = chooser ? chooser->set_load_head(plan.ams_arg, *head)
+            error = chooser ? chooser->load_into_head(plan.ams_arg, *head)
                             : AmsErrorHelper::not_supported("Choosing the head a load feeds");
-        }
-        if (error.success()) {
+        } else {
             spdlog::info("[AmsSidebar] Loading slot {} directly", plan.ams_arg);
             error = backend->load_filament(plan.ams_arg);
         }
@@ -2395,9 +2394,9 @@ void AmsOperationSidebar::handle_load_with_preheat(int slot_index, std::optional
     }
     if (plan.ams_call == helix::ui::AmsCall::Load &&
         helix::ui::ask_load_material(backend, slot_index,
-                                     [this, token = lifetime_.token(), slot_index]() {
+                                     [this, token = lifetime_.token(), slot_index, head]() {
                                          if (!token.expired()) { // L081_OK: a tap, main thread
-                                             handle_load_with_preheat(slot_index);
+                                             handle_load_with_preheat(slot_index, head);
                                          }
                                      })) {
         return;

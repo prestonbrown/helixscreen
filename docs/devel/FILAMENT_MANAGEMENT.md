@@ -4640,7 +4640,7 @@ A caller spells out what a backend without the interface means: the sidebar's bu
   claim). The tool changer, INDX, the Snapmaker U1, MultiACE and AFC implement it. Callers ask
   `helix::usable_tool_park()`, nullptr where the machine cannot park.
 - `ILoadHeadChoice` (`include/ams_load_head_choice.h`) -- The heads a slot can load into, the one it feeds now
-  first, and `set_load_head()` to send its next load to another. Two make the sidebar's Load ask which. AFC
+  first, and `load_into_head()` to load it into one of them. Two make the sidebar's Load ask which. AFC
   implements it for a lane behind a filament switch. Without it a load goes where the slot feeds.
 - `IEditFollowUp` (`include/ams_edit_follow_up.h`) -- The question a slot edit raises about printer state it did
   not write, and the run on yes (§ Edit follow-ups). INDX and the Snapmaker U1 implement it. INDX's run goes through

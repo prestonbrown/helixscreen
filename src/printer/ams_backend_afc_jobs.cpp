@@ -173,7 +173,7 @@ void AmsBackendAfc::cool_lane_nozzle_locked(int slot_index, JobPlan& plan) const
 AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
     switch (want.kind) {
     case JobKind::Load:
-        return plan_load_locked(want.target, plan);
+        return plan_load_locked(want, plan);
     case JobKind::Unload: {
         // filament_loaded speaks only for the mounted head: a named lane seated in another head
         // unloads too.
@@ -229,7 +229,8 @@ AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) c
     return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendAfc::plan_load_locked(int slot_index, JobPlan& plan) const {
+AmsError AmsBackendAfc::plan_load_locked(const JobRequest& want, JobPlan& plan) const {
+    const int slot_index = want.target;
     if (AmsError refusal = lane_load_refusal_locked(); !refusal) {
         return refusal;
     }
@@ -244,18 +245,32 @@ AmsError AmsBackendAfc::plan_load_locked(int slot_index, JobPlan& plan) const {
     // By lane on every machine: AFC finds the lane's extruder and swaps to that head itself. A
     // T number is no name for a lane, since SET_MAP moves it and several lanes can feed a head.
     plan.gcode = "CHANGE_TOOL LANE=" + lane;
-    if (const auto chosen = load_extruders_.find(lane); chosen != load_extruders_.end()) {
-        if (!IMoonrakerAPI::is_safe_gcode_param(chosen->second)) {
-            return AmsErrorHelper::invalid_parameter("extruder " + chosen->second);
-        }
-        // The switch moves the lane to the chosen extruder first, unloading it where it is
-        // loaded. One script: a refused move stops the load.
-        plan.gcode = fmt::format("AFC_BRIDGEBOX_SWITCH_ASSIGN LANE={} EXTRUDER={} UNLOAD=1\n{}",
-                                 lane, chosen->second, plan.gcode);
-    }
     plan.action = AmsAction::LOADING;
     plan.target_slot = slot_index;
     cool_lane_nozzle_locked(slot_index, plan);
+    if (want.head >= 0) {
+        const std::vector<std::string> extruders = switch_extruders_locked(lane);
+        const auto chosen =
+            std::find_if(extruders.begin(), extruders.end(), [&](const std::string& extruder) {
+                return head_of_extruder_unlocked(extruder) == want.head;
+            });
+        if (chosen == extruders.end()) {
+            return AmsErrorHelper::invalid_parameter("head " + std::to_string(want.head));
+        }
+        // The first is where the lane loads already.
+        if (chosen != extruders.begin()) {
+            if (!IMoonrakerAPI::is_safe_gcode_param(*chosen)) {
+                return AmsErrorHelper::invalid_parameter("extruder " + *chosen);
+            }
+            // The switch moves the lane to the chosen extruder first, unloading it where it is
+            // loaded. One script: a refused move stops the load, except in a paused print, where
+            // AFC reports the refusal without failing the command.
+            plan.gcode = fmt::format("AFC_BRIDGEBOX_SWITCH_ASSIGN LANE={} EXTRUDER={} UNLOAD=1\n{}",
+                                     lane, *chosen, plan.gcode);
+            const std::string& heater = heads_[static_cast<size_t>(want.head)].klipper;
+            plan.heater = helix::tool_number_for_extruder(heater) ? heater : std::string();
+        }
+    }
     plan.firmware_phases = true;
     plan.home_first = true;
     return AmsErrorHelper::success();
@@ -292,13 +307,6 @@ AmsError AmsBackendAfc::plan_bypass_locked(bool on, JobPlan& plan) const {
                              system_info_.has_hardware_bypass_sensor ? "bypass" : "virtual_bypass",
                              on ? 1 : 0);
     return AmsErrorHelper::success();
-}
-
-void AmsBackendAfc::on_job_started_locked(const JobRequest& want, const JobPlan& /*plan*/) {
-    // The head picked for a load holds for that one load.
-    if (want.kind == JobKind::Load) {
-        load_extruders_.erase(slots_.name_of(want.target));
-    }
 }
 
 void AmsBackendAfc::on_job_ended_locked(JobKind kind, const JobPlan& /*plan*/, JobOutcome outcome) {

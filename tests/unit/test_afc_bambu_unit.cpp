@@ -139,7 +139,7 @@ TEST_CASE("AFC unit object: a Bambu AMS's dryer parses, and null clears the cycl
     // Seconds round up to the minute; the length is published in minutes.
     CHECK(drying.bambu->dry_remaining_min == afc::Clearable<int>(61));
     CHECK(drying.bambu->dry_duration_min == afc::Clearable<int>(240));
-    CHECK(drying.bambu->temperature_c == std::optional<float>(51.5f));
+    CHECK(drying.bambu->temperature_c == afc::Clearable<float>(51.5f));
 
     const auto idle = afc::parse_unit_object({{"dry_target", nullptr}, {"dry_remaining", nullptr}});
     REQUIRE(idle.bambu.has_value());
@@ -331,23 +331,29 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(chooser->load_heads_for_slot(4).empty());
 
     SECTION("the other head moves the lane over in the load's own script") {
-        REQUIRE(chooser->set_load_head(0, 1).success());
-        REQUIRE(afc.load_filament(0).success());
+        REQUIRE(chooser->load_into_head(0, 1).success());
         CHECK(afc.gcodes ==
               std::vector<std::string>{
                   "AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=lane1 EXTRUDER=extruder1 UNLOAD=1\n"
                   "CHANGE_TOOL LANE=lane1"});
     }
     SECTION("the head it feeds now loads it as it is") {
-        REQUIRE(chooser->set_load_head(0, 1).success());
-        REQUIRE(chooser->set_load_head(0, 0).success());
+        REQUIRE(chooser->load_into_head(0, 0).success());
+        CHECK(afc.gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane1"});
+    }
+    SECTION("a refused load takes its head with it: the next load goes where the lane feeds") {
+        afc.feed({{"AFC_lane lane1", {{"prep", false}, {"load", false}, {"status", "None"}}}});
+        REQUIRE_FALSE(chooser->load_into_head(0, 1).success());
+        REQUIRE(afc.gcodes.empty());
+        afc.feed({{"AFC_lane lane1", {{"prep", true}, {"load", true}, {"status", "Loaded"}}}});
         REQUIRE(afc.load_filament(0).success());
         CHECK(afc.gcodes == std::vector<std::string>{"CHANGE_TOOL LANE=lane1"});
     }
     SECTION("an uncalibrated switch offers no choice") {
         afc.feed({{"AFC_BridgeBox_switch Switch_1", {{"calibrated", false}}}});
         CHECK(chooser->load_heads_for_slot(0).empty());
-        CHECK_FALSE(chooser->set_load_head(0, 1).success());
+        CHECK_FALSE(chooser->load_into_head(0, 1).success());
+        CHECK(afc.gcodes.empty());
     }
 }
 

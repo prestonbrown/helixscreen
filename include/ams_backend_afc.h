@@ -257,9 +257,9 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// the one it feeds now first. Empty for a lane on no switch, and while the
     /// switch does not answer, is not calibrated or has an outlet on no head.
     [[nodiscard]] std::vector<int> load_heads_for_slot(int slot) const override;
-    /// The next load of @p slot moves its lane to @p head's extruder first
+    /// Loads @p slot, moving its lane to @p head's extruder first where it feeds another
     /// (`AFC_BRIDGEBOX_SWITCH_ASSIGN ... UNLOAD=1`, in the same script).
-    AmsError set_load_head(int slot, int head) override;
+    AmsError load_into_head(int slot, int head) override;
 
     // IRfidScan: AFC_RFID_SCAN, for every lane `AFC_RFID_scan` lists.
     /// nullopt for a lane AFC lists no reader for; else whether AFC says it reads now.
@@ -496,7 +496,6 @@ class AmsBackendAfc : public AmsEngineBackend,
                              helix::JobOutcome outcome) override;
     [[nodiscard]] std::chrono::seconds action_budget(AmsAction action) const override;
     void expire_action_locked() override;
-    void on_job_started_locked(const helix::JobRequest& want, const helix::JobPlan& plan) override;
     /// Also drops the ejects still waiting. RESET_FAILURE goes out only for what AFC is doing.
     AmsError do_cancel() override;
     [[nodiscard]] AmsSystemInfo system_info_locked() const override;
@@ -702,7 +701,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// line ahead of it.
     void report_afc_state_locked(std::optional<AmsAction> stated, const std::string& detail_before);
 
-    [[nodiscard]] AmsError plan_load_locked(int slot_index, helix::JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_load_locked(const helix::JobRequest& want,
+                                            helix::JobPlan& plan) const;
     [[nodiscard]] AmsError plan_tool_change_locked(int tool_number, helix::JobPlan& plan) const;
     /// @p plan is done with the nozzle of the head @p slot_index feeds.
     void cool_lane_nozzle_locked(int slot_index, helix::JobPlan& plan) const;
@@ -1261,8 +1261,6 @@ class AmsBackendAfc : public AmsEngineBackend,
     std::map<std::string, AfcSwitch> switches_;
     /// `AFC_RFID_scan` lanes: lane -> AFC_RFID_SCAN can read it now.
     std::map<std::string, bool> rfid_scan_lanes_;
-    /// Lane -> the AFC extruder its next load moves it to, from set_load_head().
-    std::unordered_map<std::string, std::string> load_extruders_;
     /// The AFC extruders @p lane_name's switch can route it to, the one it
     /// loads into now first; empty where there is no choice. Caller holds mutex_.
     [[nodiscard]] std::vector<std::string>

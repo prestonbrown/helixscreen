@@ -28,11 +28,12 @@ class ILoadHeadChoice {
     [[nodiscard]] virtual std::vector<int> load_heads_for_slot(int slot) const = 0;
 
     /**
-     * @brief Send the next load of @p slot to @p head, one of load_heads_for_slot(@p slot)
+     * @brief AmsBackend::load_filament() of @p slot into @p head, one of
+     *        load_heads_for_slot(@p slot)
      *
-     * The choice holds until that load, so set it just before the load is sent.
+     * The head is part of this one load: refused or not, no later load follows it.
      */
-    virtual AmsError set_load_head(int slot, int head) = 0;
+    virtual AmsError load_into_head(int slot, int head) = 0;
 
   protected:
     ~ILoadHeadChoice() = default;

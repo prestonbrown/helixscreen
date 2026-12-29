@@ -1229,12 +1229,13 @@ dryer and climate:
 | `dry_rotate` | 1 while the cycle turns the spools | `DryerInfo::rotating`: the overlay shows Rotate on, so a cycle it restarts still turns them |
 | `temperature` / `humidity` | The box's readings | `AmsUnit::environment`; the temperature is also `DryerInfo::current_temp_c` |
 | `ams_model` | The hardware: `ams1`, `ams2`, `ht`, `lite`, or `boxed` for an AMS of unknown generation | `AmsUnit::model`, which picks the unit's drawing |
-| `fw_version` / `fw_model` | The firmware the unit reports; null until it answers. A BMCU runs as an `ams1`, but its firmware is `AMS08` at version 10 or later (`afc::is_bmcu_firmware`) | `AmsUnit::model` reads `bmcu` |
+| `fw_version` / `fw_model` | The firmware the unit reports; null until it answers. A BMCU runs as an `ams1`, but its firmware is `AMS08` at version 10 or later, or at 00.00.00.00 (`afc::is_bmcu_firmware`) | `AmsUnit::model` reads `bmcu` |
 
 `afc::parse_unit_object` reads them into `afc::BambuUnitDelta`, and
 `AmsBackendAfc::apply_bambu_unit` keeps them per unit. A unit with no heater still
-publishes its climate, so it shows as a passive box. The dryer takes 35 °C up to
-`dry_max_temp` and up to 48 hours.
+publishes its climate, so it shows as a passive box. A null `temperature` or `humidity` drops
+the reading. The dryer takes 35 °C up to `dry_max_temp` and up to 24 hours: AFC refuses a `TIME`
+over 1440 minutes, while the 35 °C floor is HelixScreen's own (AFC takes any `TEMP` from 0).
 
 | Action | Command |
 |--------|---------|
@@ -1254,8 +1255,9 @@ Through `ILoadHeadChoice`, `AmsBackendAfc::load_heads_for_slot()` offers a lane 
 calibrated both outlets' heads, the one the lane feeds now first. It offers nothing where an
 outlet is on no head the backend knows. With two heads offered, the AMS panel's Load
 (`AmsOperationSidebar::handle_load_with_preheat`) asks which before anything moves, and
-`set_load_head()` holds the pick for that slot's next load. Picking the other head makes
-`plan_load_locked()` send one script:
+`load_into_head()` runs that one load with the pick in its `JobRequest`, so nothing of it is left
+for a later load, refused or not. Picking the other head makes `plan_load_locked()` send one
+script:
 
 ```
 AFC_BRIDGEBOX_SWITCH_ASSIGN LANE=<lane> EXTRUDER=<extruder> UNLOAD=1
@@ -1264,7 +1266,9 @@ CHANGE_TOOL LANE=<lane>
 
 The assign moves the lane to that extruder, unloading it first where it is loaded, and AFC
 keeps the choice outside a print. A refused assign raises, which ends the script before the
-load. Picking the head the lane feeds now sends the load alone.
+load. In a paused print AFC reports the refusal as its own error without raising
+(AFC_BridgeBox_switch.py `_refuse`), so the `CHANGE_TOOL` still runs, into the extruder the lane
+fed before. Picking the head the lane feeds now sends the load alone.
 
 #### Spool tags from ACE and CFS units
 

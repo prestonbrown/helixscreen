@@ -44,6 +44,7 @@ struct JobRequest {
     /// (kActiveHeadSlot, kExternalSpoolSlot, AmsBackend::kClearToolheadSlot).
     int target = -1;
     std::vector<int> slots = {}; ///< LoadBatch and UnloadBatch, never empty
+    int head = -1;               ///< Load: the head the user picked, -1 for where the slot feeds
 };
 
 /// Who tells the user that Klipper rejected a job's script.
