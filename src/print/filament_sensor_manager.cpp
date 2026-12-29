@@ -1588,6 +1588,15 @@ int FilamentSensorManager::missing_holder_lane(const SensorEntry& holder,
     return lane_index_for_sensor(holder);
 }
 
+bool FilamentSensorManager::covers_missing_locked(const SensorEntry& present,
+                                                  const SensorEntry& holder,
+                                                  const std::string& saved,
+                                                  bool single_toolhead) const {
+    const int gone = missing_holder_lane(holder, saved);
+    const int lane = lane_index_for_sensor(present);
+    return gone >= 0 || lane >= 0 ? gone == lane : single_toolhead;
+}
+
 int FilamentSensorManager::lane_index_for_sensor(const SensorEntry& sensor) const {
     if (const auto lane = lanes_.find(sensor.klipper_name);
         lane != lanes_.end() && lane->second >= 0) {

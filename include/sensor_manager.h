@@ -137,6 +137,10 @@ class SensorManager {
     /// sensor comes back or the user moves the role: a sensor may return after a
     /// Klipper restart. Empty until discover() has run for this printer.
     [[nodiscard]] std::vector<SensorEntry> missing_role_holders() const;
+    /// The missing_role_holders() whose role no listed sensor does in their place:
+    /// the ones worth telling the user about. @p single_toolhead: the printer has
+    /// one head, so a role cannot belong to another.
+    [[nodiscard]] std::vector<SensorEntry> uncovered_role_holders(bool single_toolhead) const;
 
     /// Translation key of role @p id's label; nullptr for an unknown role.
     [[nodiscard]] const char* role_label_key(uint8_t id) const;
@@ -222,6 +226,15 @@ class SensorManager {
     [[nodiscard]] std::vector<SensorEntry>& entries_locked();
     [[nodiscard]] const std::vector<SensorEntry>& entries_locked() const;
     [[nodiscard]] const Options& options() const;
+
+    /// Mutex held: whether @p present does the job of missing holder @p holder
+    /// (@p saved: its saved settings object, dumped). Same role is already true.
+    [[nodiscard]] virtual bool covers_missing_locked(const SensorEntry& /*present*/,
+                                                     const SensorEntry& /*holder*/,
+                                                     const std::string& /*saved*/,
+                                                     bool single_toolhead) const {
+        return single_toolhead;
+    }
 
     /// Mutex held: give missing holder @p klipper_name @p role, dropping it for
     /// none. False when no missing holder has that name.

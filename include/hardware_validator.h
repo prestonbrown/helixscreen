@@ -140,7 +140,8 @@ struct HardwareValidationResult {
     /// Every inventory row, present or not, for the All hardware list
     std::vector<helix::inventory::Item> items;
 
-    /// Sensor roles held by a sensor discovery does not list (SensorManager::missing_role_holders)
+    /// Sensor roles held by a sensor discovery does not list
+    /// (SensorManager::uncovered_role_holders)
     std::vector<helix::MissingSensorRole> missing_sensor_roles;
 
     /// Recorded New by this discovery: the one notice they earn
