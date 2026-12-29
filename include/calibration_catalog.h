@@ -43,6 +43,7 @@ enum class StepKind : uint8_t {
     RotationDistance,      ///< filament fed per extruder turn, measured with a caliper
     SkewRing,              ///< XY skew and shrinkage from a printed ring's caliper readings
     TestCube,              ///< a 25 mm cube to measure and look at
+    MaxFlow,               ///< the most the hotend melts, read off a test print
 };
 
 /// How much a step matters on this printer. Order is significance: Required first.
@@ -123,6 +124,8 @@ struct CatalogInputs {
     bool skew_ring_fits = false;
     /// The test cube fits the bed.
     bool test_cube_fits = false;
+    /// The max flow test's patches fit the bed.
+    bool max_flow_test_fits = false;
     /// A Z offset calibrated by hand would not hold
     /// (PrinterProfileState::z_offset_cal_refused()). Hides the Z offset step.
     bool z_offset_cal_refused = false;
@@ -155,7 +158,7 @@ struct CatalogInputs {
 /// How many firmware routines calibration_routines.h knows.
 inline constexpr size_t kRoutineCount = 5;
 /// How many steps the catalog knows: the firmware routines, then its own.
-inline constexpr size_t kStepCount = kRoutineCount + 16;
+inline constexpr size_t kStepCount = kRoutineCount + 17;
 /// Every step id the catalog knows, in run order, whatever the printer has.
 [[nodiscard]] const std::array<const char*, kStepCount>& all_step_ids();
 /// The untranslated English name of the step @p id, or nullptr for an unknown id.

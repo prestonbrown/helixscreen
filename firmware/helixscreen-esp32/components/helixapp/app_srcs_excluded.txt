@@ -500,6 +500,7 @@ src/ui/calibration/skew_ring_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/skew_save_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/macro_edit_ui.cpp  # the config reader and preview wording of the screens that edit a macro
 src/ui/calibration/toolpath_printer.cpp  # prints the shipped toolpaths, which the image leaves out
+src/ui/calibration/ui_max_flow_test_overlay.cpp  # the max flow test print; not in the v1 cut
 src/ui/calibration/ui_test_cube_overlay.cpp  # prints the shipped toolpaths, which the image leaves out
 src/ui/calibration/ui_skew_ring_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_skew_ring_sketch.cpp  # not in the v1 Core+AMS cut

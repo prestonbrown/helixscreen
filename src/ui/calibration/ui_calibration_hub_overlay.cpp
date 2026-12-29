@@ -18,6 +18,7 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_max_flow_test_overlay.h"
 #include "ui_test_cube_overlay.h"
 
 #include "rotation_distance_runner.h"
@@ -43,6 +44,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::PressureAdvance:
     case StepKind::PressureAdvanceTuning:
     case StepKind::FirstLayerCoach:
+    case StepKind::MaxFlow:
         return true;
     // A result per axis, belt, screw, tool or band: the step's own screen shows it.
     case StepKind::InputShaper:
@@ -257,6 +259,12 @@ void init_calibration_hub_row_handler() {
          [](lv_event_t*) {
 #if !defined(HELIX_PLATFORM_ESP32)
              open_test_cube_overlay();
+#endif
+         }},
+        {"on_max_flow_test_clicked",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             open_max_flow_test_overlay();
 #endif
          }},
         {"on_guided_calibration_clicked",

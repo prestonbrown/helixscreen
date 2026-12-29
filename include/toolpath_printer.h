@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Prints a shipped toolpath (toolpath_print.h) on this printer: which filament it prints
-// from, whether the printer can print it now, writing the file, uploading it, starting it
-// and following its job. Whoever owns one decides what each event means to its screen.
-// Main thread only.
+// Prints a shipped toolpath (toolpath_print.h), or a file its owner generates, on this printer:
+// which filament it prints from, whether the printer can print it now, writing the file, uploading
+// it, starting it and following its job. Whoever owns one decides what each event means to its
+// screen. Main thread only.
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
@@ -90,6 +90,9 @@ class ToolpathPrinter {
         std::string asset;           ///< the toolpath, under the data root
         std::string thumbnail_asset; ///< its thumbnail comment block; empty for none
         std::string filename;        ///< uploaded and printed under this name
+        /// Writes the whole file for a print made on the printer's own numbers, in place of
+        /// model, asset and thumbnail. Runs off the main thread: it must own what it uses.
+        std::function<std::string(const toolpath::PrintJob&)> generate;
         bool clear_skew = false;
         /// Keep the uploaded file once its print has ended.
         bool keep_file = false;
@@ -160,6 +163,8 @@ class ToolpathPrinter {
   private:
     [[nodiscard]] bool job_holds() const;
     void write(const toolpath::PrintJob& job, const std::string& dir);
+    void write_generated(const toolpath::PrintJob& job, const std::string& out);
+    void written(bool ok, uint64_t gen, const std::string& local_path);
     void upload(const std::string& local_path);
     void start();
     void fail(const std::string& reason);

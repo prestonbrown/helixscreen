@@ -18,6 +18,10 @@
 
 namespace helix::flow_test {
 
+/// The acceleration the patches print with, unless the printer's own is lower. Pressure advance
+/// stays as the printer has it: a print cut short would leave a changed one behind.
+inline constexpr double kAccelMmS2 = 5000.0;
+
 inline constexpr int kPatches = 8;
 /// Each patch of the wide test melts this much more than the one before it.
 inline constexpr double kWideFactor = 1.3;
@@ -44,11 +48,6 @@ struct PrintParams : tuning::MachineSetup {
     double safe_flow_mm3_s = 8.0;
     /// The start macro already purged: no prime line of our own.
     bool skip_prime = false;
-    /// Turns pressure advance off for the patches, and puts it back. A change of speed at the
-    /// end of a line would otherwise push the extruder past the flow the patch tests. Both or
-    /// neither: without a value to put back, the file leaves pressure advance alone.
-    std::string advance_off_gcode;
-    std::string advance_restore_gcode;
     /// The printer's acceleration, put back at the end; 0: unknown, and the file sets none.
     double max_accel_mm_s2 = 0.0;
 };

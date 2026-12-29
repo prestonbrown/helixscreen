@@ -122,6 +122,9 @@
         <calibration_hub_tile name="cal_tile_test_cube"
                               step="test_cube" icon="cube_outline" icon_hidden="false" label="Test cube"
                               callback="on_test_cube_clicked"/>
+        <calibration_hub_tile name="cal_tile_max_flow"
+                              step="max_flow" icon="water" icon_hidden="false" label="Max flow"
+                              callback="on_max_flow_test_clicked"/>
       </lv_obj>
     </overlay_panel-overlay_content>
   </view>

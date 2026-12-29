@@ -34,7 +34,8 @@ constexpr double kRetractMm = tuning::kPrimeRetractMm;
 /// Before each patch: the melt left from the patch before it gets time to even out.
 constexpr int kSettleMs = 10000;
 /// Low enough that a first layer's line ends hold, on a printer of any speed.
-constexpr double kAccel = 5000.0;
+/// A slow material gets shorter patches, so its slowest one ends in about this long.
+constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kLabelSpeedMmS = 20.0;
 constexpr double kFlowTextMm = 6.0;
@@ -214,7 +215,9 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
     }
     const double w = line_width_mm(p);
     const double width = std::floor(std::min(room_x, kMaxPatchWidthMm) / w) * w;
-    const double length = std::min(room_y, kMaxPatchLengthMm);
+    const double timed = kSlowestPatchSeconds * *std::min_element(flows.begin(), flows.end()) /
+                         (width * layer_height_mm(p));
+    const double length = std::min({room_y, kMaxPatchLengthMm, std::max(timed, kMinPatchLengthMm)});
     const double block_x = kColumns * width + (kColumns - 1) * kGapMm;
     const double block_y = rows * (length + kTabMm) + (rows - 1) * kGapMm;
     const double x0 = (p.area.x_min + p.area.x_max - block_x) / 2.0;
@@ -322,12 +325,9 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
         }
         retracted = true;
     }
-    const bool own_advance = !p.advance_off_gcode.empty() && !p.advance_restore_gcode.empty();
-    if (own_advance) {
-        line(p.advance_off_gcode);
-    }
     if (p.max_accel_mm_s2 > 0.0) {
-        line(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}", std::min(kAccel, p.max_accel_mm_s2)));
+        line(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}",
+                         std::min(kAccelMmS2, p.max_accel_mm_s2)));
     }
 
     /// Retract, lift and go to (x, y); down(z) then puts the nozzle on the part, primed.
@@ -400,9 +400,6 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
 
     line(fmt::format("G1 E-{} F2100", kRetractMm));
     line(fmt::format("G1 Z{:.3f} F600", kTravelZMm));
-    if (own_advance) {
-        line(p.advance_restore_gcode);
-    }
     if (p.max_accel_mm_s2 > 0.0) {
         line(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}", p.max_accel_mm_s2));
     }

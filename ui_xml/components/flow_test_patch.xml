@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One patch of the max flow test, where it lies on the bed: ridges like the print's own
+     lines, and its flow on the tab in front. A tap picks it. MaxFlowTestOverlay publishes
+     flow_test_patch_<index>, flow_test_count and flow_test_picked. -->
+<component>
+  <api>
+    <prop name="index" type="string" default="0"/>
+  </api>
+  <styles>
+    <style name="patch_plain" border_color="#border"/>
+    <style name="patch_picked" border_color="#primary" bg_color="#primary" bg_opa="60"/>
+  </styles>
+  <view extends="lv_obj"
+        width="0" height="100%" flex_grow="1" style_radius="#border_radius_small" style_border_width="2"
+        style_bg_opa="0" style_pad_all="#space_xxs" style_pad_gap="0" flex_flow="column" scrollable="false"
+        clickable="true">
+    <style name="patch_plain"/>
+    <style name="styles.press_wash" selector="pressed"/>
+    <bind_style_if_eq name="patch_picked" subject="flow_test_picked" ref_value="$index"/>
+    <!-- Invisible, not hidden: a short front row keeps its patches where they lie on the bed. -->
+    <bind_style_if name="styles.invisible" cond="flow_test_count le ${index}"/>
+    <event_cb trigger="clicked" callback="on_flow_test_patch" user_data="$index"/>
+    <lv_obj width="100%"
+            height="0" flex_grow="1" style_pad_all="0" style_pad_gap="1" style_bg_opa="0" style_border_width="0"
+            flex_flow="row" scrollable="false" clickable="false">
+      <repeat count="6">
+        <lv_obj width="0"
+                height="100%" flex_grow="1" style_bg_color="#text_muted" style_bg_opa="60" style_border_width="0"
+                style_radius="0" scrollable="false" clickable="false"/>
+      </repeat>
+    </lv_obj>
+    <text_body name="flow_test_patch_label"
+               width="100%" bind_text="flow_test_patch_${index}" style_text_font="#cal_font_name_bold"
+               style_text_align="center"/>
+  </view>
+</component>

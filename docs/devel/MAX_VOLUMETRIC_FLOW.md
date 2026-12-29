@@ -144,6 +144,33 @@ diameter is the printer's `[extruder] filament_diameter`.
 Not capped: the Extrude button (the user's own speed setting), the generic load fallback's
 slow push (`filament_load_fallback_gcode()`, 5 mm/s into the melt zone, not a purge).
 
+## Measuring it: the max flow test
+
+Calibration > Max flow prints up to eight labeled patches, each at one steady flow, and the user
+taps the highest one without gaps. Saving writes the material's limit, the first source in the
+table above.
+
+| File | Role |
+|---|---|
+| `include/max_flow_test.h`, `src/calibration/max_flow_test.cpp` | The flows, the layout and the print file. Pure |
+| `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml` | The screen; publishes `flow_test_*` |
+| `ToolpathPrinter::Request::generate` | Uploads, starts and follows the generated file like any test print |
+
+- **Wide test**: from the start value / 1.2, each patch 1.3 times the one before, none over
+  100 mm³/s. The start value is the limit in use, and the user can change it.
+- **Finer steps**: the same print between the picked patch and the next one up.
+- **One flow per patch, out of order**: nothing has to be measured on the part, and a nozzle that
+  drifts does not look like a limit. The two highest print last, so a skipping extruder spoils
+  nothing before them. Lines are as tall as the nozzle and 2.25 times as wide, which keeps the
+  speed moderate at a high flow.
+- **The tabs and labels print after every patch**, at a safe flow. A canceled print may have none;
+  the pick screen shows the patches where they lie on the bed, lowest at the back left.
+- **Pressure advance is left alone.** A print cut short would leave a changed value behind.
+  Acceleration is changed, and `ToolpathAccelLimit` puts it back after a cancel too.
+- **What was printed is stored** in the printer's Moonraker database (`helix-screen` /
+  `max_flow_test`), so the pick can wait, or happen after a restart of the app.
+- A head's own cap still wins over a higher saved limit; saving then says so.
+
 ## Limitations
 
 - The limit does not depend on temperature.

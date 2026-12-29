@@ -71,6 +71,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
      true, false, true, true, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
     {StepKind::TestCube, "test_cube", TR_NOOP("Test cube"), Tier::OnRequest, 15,
      true, false, true, false, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
+    {StepKind::MaxFlow, "max_flow", TR_NOOP("Max flow"), Tier::OnRequest, 15,
+     true, false, true, true, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
 }};
 // clang-format on
 
@@ -137,6 +139,8 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
         return in.skew_ring_fits;
     case StepKind::TestCube:
         return in.test_cube_fits;
+    case StepKind::MaxFlow:
+        return in.max_flow_test_fits;
     }
     return false;
 }
