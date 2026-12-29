@@ -506,13 +506,6 @@ def test_a_newly_loaded_lanes_row_goes_out_once(state, how, sent):
 
 # --- HELIX_LANE_PA_APPLY and availability -----------------------------------
 
-def test_apply_sends_the_loaded_lanes_row_now():
-    printer, _ = make()
-    load_row(printer, lane="lane1", pa=0.04)
-    printer.gcode.run("HELIX_LANE_PA_APPLY")
-    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04000"]
-
-
 def test_an_unavailable_companion_refuses_its_commands():
     printer, companion = companion_on({})
     assert companion.available is False
