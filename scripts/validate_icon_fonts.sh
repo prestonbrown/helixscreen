@@ -134,8 +134,8 @@ XML_DIR="ui_xml"
 
 # Extract all icon names from XML files (icon="name" attributes)
 # - Exclude XML comments (lines containing <!--)
-# - Exclude *_icon="..." patterns (like hide_action_button_icon="true")
-# - Exclude $var patterns (component props like icon="$action_button_icon")
+# - Exclude *_icon="..." patterns (like hide_icon="true")
+# - Exclude $var patterns (component props like icon="$icon")
 extract_xml_icons() {
     grep -h 'icon="' "$XML_DIR"/*.xml 2>/dev/null |
     grep -v '<!--' |

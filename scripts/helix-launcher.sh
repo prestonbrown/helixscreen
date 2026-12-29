@@ -1561,8 +1561,7 @@ cleanup() {
     # A launch running under the rollback guard is a child launcher with its
     # own processes.
     if [ -n "${RB_CHILD_PID:-}" ]; then
-        helix_stop_children_of "${RB_CHILD_PID}"
-        kill "${RB_CHILD_PID}" 2>/dev/null || true
+        helix_rollback_stop_child "${RB_CHILD_PID}"
     fi
     # Remove the GUI pidfile we advertised (CC1 gui-switcher) so a stale PID
     # can't be signalled after we exit, unless a successor's live watchdog has
@@ -1903,10 +1902,11 @@ helix_rollback_clear_trial_markers() {
     fi
 }
 
-# helix_rollback_stop_child PID: end a guarded launch.
+# helix_rollback_stop_child PID: end a guarded launch. The child launcher is
+# signaled first: one still starting then starts nothing the sweep would miss.
 helix_rollback_stop_child() {
-    helix_stop_children_of "$1"
     kill "$1" 2>/dev/null || true
+    helix_stop_children_of "$1"
 }
 
 # Runs in the background beside one guarded launch, as a subshell of this
@@ -2030,6 +2030,8 @@ while :; do
         # This shell's working directory is the tree it started in, which the
         # swap moved to the kept copy; the app resolves config/ against it.
         cd "${INSTALL_DIR}" 2>/dev/null || true
+        # A stop that came before RB_CHILD_PID is set found no child to end.
+        [ "${HELIX_SHUTTING_DOWN}" != "1" ] || { helix_rollback_refund_start; break; }
         HELIX_ROLLBACK_SUPERVISOR=$$ "${INSTALL_DIR}/bin/helix-launcher.sh" "$@" &
         RB_CHILD_PID=$!
         helix_rollback_watch $$ "${RB_CHILD_PID}" &
@@ -2087,10 +2089,13 @@ while :; do
 
     _run_start=$(date +%s 2>/dev/null || echo 0)
     EXIT_CODE=0
+    [ "${USE_WATCHDOG}" != "1" ] || log "Starting via watchdog supervisor"
+    # The trap returns here, and its sweep saw no app yet: after a stop, an app
+    # started now would run with nothing left to stop it or read its healthy report.
+    [ "${HELIX_SHUTTING_DOWN}" != "1" ] || break
     if [ "${USE_WATCHDOG}" = "1" ]; then
         # Watchdog supervises helix-screen and manages splash lifecycle
         # Watchdog and splash auto-detect resolution from display hardware
-        log "Starting via watchdog supervisor"
         # shellcheck disable=SC2086
         "${WATCHDOG_BIN}" ${SPLASH_ARGS} -- \
             "${MAIN_BIN}" ${EXTRA_FLAGS} ${PASSTHROUGH_ARGS} || EXIT_CODE=$?

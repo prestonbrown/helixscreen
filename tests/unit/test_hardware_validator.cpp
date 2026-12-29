@@ -454,7 +454,6 @@ TEST_CASE_METHOD(ValidatorFixture, "A role picked on a missing holder takes it f
     ScopedFilamentPrinter scoped;
     const bool per_lane = GENERATE(true, false);
     CAPTURE(per_lane);
-    // Per lane, e3 held RUNOUT when it was last seen, as each live lane does.
     const std::vector<std::string> live =
         per_lane ? std::vector<std::string>{"filament_switch_sensor e0_filament",
                                             "filament_switch_sensor e1_filament",
@@ -478,6 +477,8 @@ TEST_CASE_METHOD(ValidatorFixture, "A role picked on a missing holder takes it f
         CHECK(role_of(name) == runout);
     }
     CHECK(missing_holds(gone, FilamentSensorRole::RUNOUT));
+    const auto verdict = HardwareValidator().validate(&config, client.hardware());
+    CHECK(verdict.missing_sensor_roles.empty() != per_lane); // only the same head covers it
 
     if (per_lane) {
         // Giving RUNOUT to a live lane keeps the other lane's missing holder.
@@ -486,7 +487,6 @@ TEST_CASE_METHOD(ValidatorFixture, "A role picked on a missing holder takes it f
         CHECK(role_of(live[1]) == runout);
     }
 
-    // None drops the missing holder and nothing else.
     fsm.set_role(gone, 0);
     CHECK(fsm.missing_role_holders().empty());
     CHECK(role_of(live[0]) == runout);

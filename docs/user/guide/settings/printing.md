@@ -201,11 +201,11 @@ Once connected, the page shows your Spoolman server and two buttons: **Change** 
 
 ### Sync with Spoolman
 
-Turn this on to keep spool weights up to date ("Auto-poll for weight updates"). HelixScreen asks Spoolman for new weights regularly and shows the filament left on the Home and Filament screens. Weights are also updated when a print starts, pauses or finishes.
+Turn this on to keep spool weights up to date. HelixScreen asks Spoolman for new weights regularly and shows the filament left on the Home and Filament screens. Weights are also updated when a print starts, pauses or finishes.
 
 ### Refresh Interval
 
-How often HelixScreen asks Spoolman for new weights: **30s**, **1 min**, **2 min** or **5 min**. Shorter is more up to date but uses more network traffic.
+Shown while **Sync with Spoolman** is on. How often HelixScreen asks Spoolman for new weights: **30s**, **1 min**, **2 min** or **5 min**. Shorter is more up to date but uses more network traffic.
 
 ### Spool switching at each tool change
 

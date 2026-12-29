@@ -360,9 +360,13 @@ class HelixLanePa:
 
     def _send_row(self, gcmd, provider):
         rows = self._job_rows()
-        if not rows:
-            return False
         lane = self._loaded_lane(provider)
+        if not rows:
+            # A print started outside HelixScreen can change lanes before the
+            # app has sent the table: the lane's row applies when it arrives.
+            if self._print_stats()[0] in ACTIVE_JOB_STATES:
+                self.awaiting[provider.name] = lane
+            return False
         self.followed[provider.name] = lane
         row = rows.get(lane) if lane is not None else None
         if row is None:

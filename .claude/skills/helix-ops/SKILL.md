@@ -122,6 +122,9 @@ doing: ask, and never merge, rebase or delete on an unanswered message.
 
 ## Several agents or sessions on one batch
 
+Write each brief to disk with the Write tool, never through the shell (root `CLAUDE.md`), and start
+the agents only once the files exist.
+
 One test plan, owned by one session. The orchestrator writes it into every brief (with the
 verification cadence table from root `CLAUDE.md`, because agents default to over-verifying);
 agents on one feature or batch syntax-check, commit and hand back, never tag runs, builds,

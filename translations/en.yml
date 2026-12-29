@@ -1,5 +1,15 @@
 locale: en
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Show a shell on this machine below. Anyone at the screen can then run commands on it.'
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.'
+  'Applies to every price on this page': 'Applies to every price on this page'
+  Connection Type: 'Connection Type'
+  Keyboard Layout: 'Keyboard Layout'
+  'Macro Devices': 'Macro Devices'
+  'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.'
+  'Main Power Button': 'Main Power Button'
+  'Selected scanner': 'Selected scanner'
+  'Sleeps after this much idle time. A touch wakes it.': 'Sleeps after this much idle time. A touch wakes it.'
   No nozzle is mounted. Pick up a tool, then try again.: 'No nozzle is mounted. Pick up a tool, then try again.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'This nozzle shares its extruder motor with other nozzles. Pressure advance can''t be tuned for one of them alone.'
   Ask if it's the same spool: 'Ask if it''s the same spool'
@@ -347,7 +357,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: A spool may be tangled or the drive gear is jammed
   A spool needs a color.: A spool needs a color.
   A spool needs a material.: A spool needs a material.
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: A spool's own price in Spoolman is used when it has one. These prices cover every other spool.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
@@ -406,7 +415,6 @@ translations:
   APPEARANCE: APPEARANCE
   ASA: ASA
   AUTO FANS: AUTO FANS
-  AUTO STATE: AUTO STATE
   AVERAGE SWAP TIME: AVERAGE SWAP TIME
   Abort: Abort
   Abort already in progress: Abort already in progress
@@ -626,7 +634,6 @@ translations:
   Ask for parameters: Ask for parameters
   Asked for: Asked for
   Assign: Assign
-  Assign Klipper macros to control LEDs via on/off, toggle, or presets: Assign Klipper macros to control LEDs via on/off, toggle, or presets
   Assign Spool: Assign Spool
   Assign a role to enable sensor monitoring: Assign a role to enable sensor monitoring
   Assign a slot first: Assign a slot first
@@ -664,7 +671,6 @@ translations:
   Auto-detect: Auto-detect
   Auto-install only works on local Moonraker: Auto-install only works on local Moonraker
   Auto-lock: Auto-lock
-  Auto-poll for weight updates: Auto-poll for weight updates
   Auto-probe or manually check screw heights: Auto-probe or manually check screw heights
   Auto-render video: Auto-render video
   'Auto-tuning Shapers...': 'Auto-tuning Shapers...'
@@ -687,7 +693,6 @@ translations:
   Axis Rows: Axis Rows
   Axis limits unknown: Axis limits unknown
   BACK: BACK
-  BEACON: BEACON
   BELT A: BELT A
   BELT A · {}: BELT A · {}
   BELT B: BELT B
@@ -698,7 +703,6 @@ translations:
   'BLE write failed: {}': 'BLE write failed: {}'
   BLTouch Controls: BLTouch Controls
   BLTouch did not respond: BLTouch did not respond
-  BLUETOOTH PRINTERS: BLUETOOTH PRINTERS
   BLUETOOTH SCANNERS: BLUETOOTH SCANNERS
   Back: Back
   Back to start height: Back to start height
@@ -887,16 +891,12 @@ translations:
   Bypass on macro: Bypass on macro
   Bypass toggle failed: Bypass toggle failed
   C: C
-  CALIBRATION: CALIBRATION
-  CAMERA: CAMERA
   CANCELED: CANCELED
   CAPABILITIES: CAPABILITIES
-  CARTOGRAPHER: CARTOGRAPHER
   CFS is busy: CFS is busy
   CFS motor overloaded: CFS motor overloaded
   CFS system error: CFS system error
   CHAMBER AIR: CHAMBER AIR
-  CHAMBER LIGHT: CHAMBER LIGHT
   CHANGED FROM LAST SESSION: CHANGED FROM LAST SESSION
   CLOG: CLOG
   COLOR SENSORS: COLOR SENSORS
@@ -904,7 +904,6 @@ translations:
   Clipboard: Clipboard
   'Completed: {}': 'Completed: {}'
   CONFIGURATION: CONFIGURATION
-  CONNECTION TYPE: CONNECTION TYPE
   CONTROLLABLE FANS: CONTROLLABLE FANS
   Calibrate with this tool?: 'Calibrate with this tool?'
   Could not switch timelapse to Hyperlapse: Could not switch timelapse to Hyperlapse
@@ -912,7 +911,6 @@ translations:
   CPU: CPU
   'CPU: ': 'CPU: '
   CRITICAL: CRITICAL
-  CURRENT SELECTION: CURRENT SELECTION
   CUSTOM IMAGES: CUSTOM IMAGES
   Cache Dir: Cache Dir
   Calculator: Calculator
@@ -1393,7 +1391,6 @@ translations:
   Configure G10/G11 firmware retraction: Configure G10/G11 firmware retraction
   Configure Graph: Configure Graph
   Configure Moonraker: Configure Moonraker
-  Configure Spoolman integration and weight sync settings.: Configure Spoolman integration and weight sync settings.
   Configure WiFi for this device, or skip if you're using Ethernet: Configure WiFi for this device, or skip if you're using Ethernet
   Configure devices in Moonraker: Configure devices in Moonraker
   Configure label printer and auto-discovery: Configure label printer and auto-discovery
@@ -1703,11 +1700,9 @@ translations:
   Cutting filament...: Cutting filament...
   Cycle every tool: Cycle every tool
   Cycling tools...: Cycling tools...
-  DETECTED USB PRINTERS: DETECTED USB PRINTERS
   DEVICES: DEVICES
   DHCP: DHCP
   DISABLED: DISABLED
-  DISCOVERED PRINTERS: DISCOVERED PRINTERS
   DISPLAY: DISPLAY
   DNS server: DNS server
   DONE: DONE
@@ -1894,8 +1889,6 @@ translations:
   E-Stop: E-Stop
   E-Stop (M112): E-Stop (M112)
   E-Stop Confirmation: E-Stop Confirmation
-  EDDY CURRENT: EDDY CURRENT
-  EDDY NG: EDDY NG
   EEPROM error on CFS unit: EEPROM error on CFS unit
   ELECTRICITY: ELECTRICITY
   ELECTRONICS & ACCESSORIES: ELECTRONICS & ACCESSORIES
@@ -2138,7 +2131,6 @@ translations:
   FILAMENT & TOOLHEAD: FILAMENT & TOOLHEAD
   FILAMENT PRICE PER KG: FILAMENT PRICE PER KG
   FILAMENTS: FILAMENTS
-  FILTERS: FILTERS
   Factory Reset: Factory Reset
   Fahrenheit (°F): Fahrenheit (°F)
   Failed: Failed
@@ -2493,7 +2485,6 @@ translations:
   Follow your manual to swap the nozzle or hotend.: Follow your manual to swap the nozzle or hotend.
   'For a first Z home: claim the tool you put on the head': 'For a first Z home: claim the tool you put on the head'
   For materials that need a warm enclosure, like ABS or ASA: For materials that need a warm enclosure, like ABS or ASA
-  For prices that do not come from Spoolman: For prices that do not come from Spoolman
   'For: {}': 'For: {}'
   Force the MMU fans off or on, or follow Fan Control: Force the MMU fans off or on, or follow Fan Control
   Force/weight sensors: Force/weight sensors
@@ -2611,7 +2602,6 @@ translations:
   HEPA filter interval: HEPA filter interval
   HISTORY: HISTORY
   HOST: HOST
-  HOST ACCESS: HOST ACCESS
   HOT: HOT
   HTTP Code: HTTP Code
   'HTTP error: {} {}': 'HTTP error: {} {}'
@@ -3056,8 +3046,6 @@ translations:
   Just queued: Just queued
   Just right: Just right
   K so far: K so far
-  KEYBOARD LAYOUT: KEYBOARD LAYOUT
-  KLICKY CONTROLS: KLICKY CONTROLS
   Kalico: Kalico
   Keep: Keep
   Keep %s?: Keep %s?
@@ -3163,7 +3151,6 @@ translations:
   LOAD CELLS: LOAD CELLS
   LOADED: LOADED
   LOADING HEALTH: LOADING HEALTH
-  LOCAL SPOOLS: LOCAL SPOOLS
   LOCKED: LOCKED
   LOT-2024-001: LOT-2024-001
   LOUD: LOUD
@@ -3409,10 +3396,7 @@ translations:
   M to toggle: M to toggle
   'MAC:': 'MAC:'
   MACHINE: MACHINE
-  MACRO DEVICES: MACRO DEVICES
-  MAIN POWER BUTTON: MAIN POWER BUTTON
   MAINTENANCE: MAINTENANCE
-  MANUAL: MANUAL
   MB RAM: MB RAM
   MCU: MCU
   MCU bridge daemon is shut down: MCU bridge daemon is shut down
@@ -3436,7 +3420,6 @@ translations:
   Macro Button: Macro Button
   Macro Buttons: Macro Buttons
   'Macro failed: {}': 'Macro failed: {}'
-  Macro for bed mesh calibration: Macro for bed mesh calibration
   Macro for chamber/bed heat soak: Macro for chamber/bed heat soak
   Macro for physical bed leveling (QGL/Z-Tilt): Macro for physical bed leveling (QGL/Z-Tilt)
   Macro handles heating: Macro handles heating
@@ -3444,14 +3427,7 @@ translations:
   Macro skipped while a job holds the printer: Macro skipped while a job holds the printer
   "Macro stopped: printer has no '{}' command": "Macro stopped: printer has no '{}' command"
   Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set
-  Macro to cancel an active print: Macro to cancel an active print
-  Macro to clean/wipe the nozzle: Macro to clean/wipe the nozzle
-  Macro to load filament into extruder: Macro to load filament into extruder
   Macro to park the toolhead at a safe position: Macro to park the toolhead at a safe position
-  Macro to pause an active print: Macro to pause an active print
-  Macro to purge/prime the nozzle: Macro to purge/prime the nozzle
-  Macro to resume a paused print: Macro to resume a paused print
-  Macro to unload filament from extruder: Macro to unload filament from extruder
   Macro {1} has a syntax error: Macro {1} has a syntax error
   Macro {} is not on this printer, so the preset did not run: Macro {} is not on this printer, so the preset did not run
   Macros: Macros
@@ -3760,7 +3736,6 @@ translations:
   No Filament Detected: No Filament Detected
   No Hardware Issues: No Hardware Issues
   No History: No History
-  No LED macros detected on your printer. Add Klipper macros for LED control first.: No LED macros detected on your printer. Add Klipper macros for LED control first.
   No LED macros detected. Type a macro name below.: No LED macros detected. Type a macro name below.
   No LED strips detected: No LED strips detected
   No LEDs found: No LEDs found
@@ -3820,7 +3795,6 @@ translations:
   No lane holds filament: No lane holds filament
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.
   No lane to save to: No lane to save to
-  No macro devices configured: No macro devices configured
   No macros available: No macros available
   No matches in SpoolmanDB: No matches in SpoolmanDB
   No matching prints: No matching prints
@@ -4197,7 +4171,6 @@ translations:
   PRINTER FIRMWARE: PRINTER FIRMWARE
   PRINTER SOFTWARE: PRINTER SOFTWARE
   PRINTER VISUALS: PRINTER VISUALS
-  PRINTERS: PRINTERS
   PRINTING: PRINTING
   PROBE SENSORS: PROBE SENSORS
   PTFE tube connection loose: PTFE tube connection loose
@@ -5028,7 +5001,7 @@ translations:
   Right belt: Right belt
   'Role:': 'Role:'
   Roomy: Roomy
-  Rotate: Rotate
+  Rotate spools: Rotate spools
   Rotating tips for using your printer: Rotating tips for using your printer
   Rotation: Rotation
   Rotation and flip for %s: Rotation and flip for %s
@@ -5094,14 +5067,11 @@ translations:
   : 'SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart.'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.
   SCREEN: SCREEN
-  SENSORS: SENSORS
   SERVICE COUNTERS: SERVICE COUNTERS
-  SETTINGS: SETTINGS
   SHIPPED IMAGES: SHIPPED IMAGES
   SOFTWARE: SOFTWARE
   SSH did not start although Root access is on: SSH did not start although Root access is on
   STANDARD MACROS: STANDARD MACROS
-  STARTUP: STARTUP
   STEP: STEP
   STOP: STOP
   STYLE PROPERTIES: STYLE PROPERTIES
@@ -5228,7 +5198,6 @@ translations:
   Scan Spool QR Code: Scan Spool QR Code
   Scan Spool Tag: Scan Spool Tag
   Scan and select a Bluetooth printer first: Scan and select a Bluetooth printer first
-  Scan for Printers: Scan for Printers
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   Scan the spool label with your barcode scanner: Scan the spool label with your barcode scanner
@@ -5254,7 +5223,6 @@ translations:
   Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.: Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.
   Screen reboot failed: Screen reboot failed
   Screen shutdown failed: Screen shutdown failed
-  Screen sleeps after the selected period of inactivity: Screen sleeps after the selected period of inactivity
   ScreenPower: ScreenPower
   Screensaver: Screensaver
   Screensaver after: Screensaver after
@@ -5305,10 +5273,6 @@ translations:
   Select a {}: Select a {}
   Select fan: Select fan
   Select gate: Select gate
-  Select macro for first button: Select macro for first button
-  Select macro for fourth button: Select macro for fourth button
-  Select macro for second button: Select macro for second button
-  Select macro for third button: Select macro for third button
   Select material to begin: Select material to begin
   Select sensor: Select sensor
   Select Slot: Select Slot
@@ -5318,7 +5282,6 @@ translations:
   Select which devices the home screen power button controls: Select which devices the home screen power button controls
   Select which sensor triggers pause on filament runout: Select which sensor triggers pause on filament runout
   Select your preferred language: Select your preferred language
-  Selected: Selected
   Selecting: Selecting
   Selecting slot...: Selecting slot...
   SELECTOR: SELECTOR
@@ -5389,7 +5352,6 @@ translations:
   Set the filament type for this head in the filament panel, then resume.: Set the filament type for this head in the filament panel, then resume.
   Set the screen brightness and when it rests. You can change these later in Settings.: Set the screen brightness and when it rests. You can change these later in Settings.
   Set the slot's filament information, or load the slot by hand.: Set the slot's filament information, or load the slot by hand.
-  Set this to Spoolman's currency if you use both.: Set this to Spoolman's currency if you use both.
   Set to {} in the config, outside this control's range: Set to {} in the config, outside this control's range
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
@@ -5429,7 +5391,6 @@ translations:
   Show Sections: Show Sections
   Show Touch Points: Show Touch Points
   Show a confirmation dialog when tapping a macro: Show a confirmation dialog when tapping a macro
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: Show a shell on this machine under Console. Anyone at the screen can then run commands on it.
   Show and enter temperatures in Celsius or Fahrenheit: Show and enter temperatures in Celsius or Fahrenheit
   Show instead of dimming: Show instead of dimming
   Show light controls for a light connected to this printer: 'Show light controls for a light connected to this printer'
@@ -5559,8 +5520,6 @@ translations:
   Speed and flow overrides, with a tap to tune: Speed and flow overrides, with a tap to tune
   Speed multiplier for forward moves: Speed multiplier for forward moves
   Speed multiplier for reverse moves: Speed multiplier for reverse moves
-  Speed of prime movement: Speed of prime movement
-  Speed of retraction movement: Speed of retraction movement
   Speed used to push filament out of the box (mm/s): Speed used to push filament out of the box (mm/s)
   Speeds to avoid: Speeds to avoid
   Spool: Spool
@@ -5808,6 +5767,7 @@ translations:
   System detected: System detected
   System is {}: System is {}
   T0, T1, T2: T0, T1, T2
+  Tag scan failed: Tag scan failed
   TANGLE: TANGLE
   TD {:.1f}: TD {:.1f}
   TD-1 filament color detection: TD-1 filament color detection
@@ -5829,7 +5789,6 @@ translations:
   Tangle prevention boosted: Tangle prevention boosted
   'Tangle sensitivity': 'Tangle sensitivity'
   Tap: Tap
-  Tap + to add: Tap + to add
   Tap - or + to hold your own value; the ramp stops.: Tap - or + to hold your own value; the ramp stops.
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tap Extrude more until clean filament comes out of the nozzle, then tap Done.
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge
@@ -6678,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: This skew is saved. Prints run with it.
   This skew is too large to be real. Measure the ring again.: This skew is too large to be real. Measure the ring again.
   This slot feeds no tool: This slot feeds no tool
+  This spool can load into either toolhead.: This spool can load into either toolhead.
   This spool is no longer here. Discard, put it back, then edit it.: This spool is no longer here. Discard, put it back, then edit it.
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: This spool's details haven't loaded from Spoolman yet. Try Save again.
@@ -6863,7 +6823,6 @@ translations:
   Touch anywhere to test calibration: Touch anywhere to test calibration
   Touch anywhere to verify accuracy: Touch anywhere to verify accuracy
   Touch input did not track the new calibration. Your previous settings were kept.: Touch input did not track the new calibration. Your previous settings were kept.
-  Touch screen to wake from sleep: Touch screen to wake from sleep
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: Touch the target (point %1$d of 3) — touch %2$d of %3$d
   TouchCalibration: TouchCalibration
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.
@@ -6920,7 +6879,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: Turn off flow calibration for this print, or use a larger nozzle.
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.
   Turn off when idle: Turn off when idle
-  Turn on the lights your light buttons control: Turn on the lights your light buttons control
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Turn on the lights your light buttons control. Off leaves them as they are.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.
   Turn the extruder heater off after a load or unload finishes: Turn the extruder heater off after a load or unload finishes
@@ -7158,7 +7117,6 @@ translations:
   Volume {}%: Volume {}%
   Voron Black and Red: Voron Black and Red
   WAITING: WAITING
-  WEIGHT SYNC: WEIGHT SYNC
   WIDTH SENSORS: WIDTH SENSORS
   WLED Preset: WLED Preset
   WPA/WPA2: WPA/WPA2
@@ -7303,7 +7261,6 @@ translations:
   X: X
   X Axis: X Axis
   X Offset: X Offset
-  X and Y jog feedrate: X and Y jog feedrate
   X and Y must be homed before precise homing.: X and Y must be homed before precise homing.
   X axis: X axis
   X axis applied, but Y axis failed: X axis applied, but Y axis failed
@@ -7386,7 +7343,6 @@ translations:
   Z is at its limit ({}mm): Z is at its limit ({}mm)
   Z is at the end of its travel: Z is at the end of its travel
   Z is not measured.: Z is not measured.
-  Z jog feedrate: Z jog feedrate
   Z motor: Z motor
   Z motor calibration failed: Z motor calibration failed
   Z offset: Z offset
@@ -7982,3 +7938,5 @@ translations:
   Start Queue: Start Queue
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  "Switching toolheads took too long, so nothing was loaded": "Switching toolheads took too long, so nothing was loaded"
+  "The lane did not switch toolheads, so nothing was loaded": "The lane did not switch toolheads, so nothing was loaded"

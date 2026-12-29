@@ -8,13 +8,10 @@ The panel groups its rows into sections. A row that does not apply to your print
 
 | Section | Rows |
 |---------|------|
-| **CONSOLE** | **Macro Browser**, **G-code Console**, **Host Terminal** (once it is turned on under **HOST ACCESS**) |
-| **MAINTENANCE** | **Cold Pull**, **Dry Filament** |
-| **FILAMENT** | **Spoolman** (it reads **Not configured** when your printer has no Spoolman server) |
+| **CONSOLE** | **Macro Browser**, **G-code Console**, the **Host Terminal** switch and, once it is on, the **Open Terminal** row |
+| **MAINTENANCE** | **Calibration**, **Probe Management**, **Filament Management** (it reads **Spoolman**, **Not configured** when your printer has neither a Spoolman server nor a local spool registry), **Cold Pull**, **Dry Filament** |
 | **HISTORY** | **Print History**, **Notification History**, **Timelapse Videos** |
 | **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
-| **CALIBRATION** | **Calibration**, **Probe Management** |
-| **HOST ACCESS** | The **Host Terminal** switch |
 | **POWER** | **Shutdown**, **Reboot** |
 
 Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
@@ -82,19 +79,19 @@ Turn a filter **off** if you want to see that output — for example, turn off "
 
 The Host Terminal is a command-line shell on the computer that runs HelixScreen: the Raspberry Pi, the printer's own board, or the desktop. Use it to check a log, edit a file or run a command without an ssh session. It is off until you turn it on, because anyone at the screen can then run commands there. The shell runs as the user HelixScreen runs as, which is root on most printer firmware, so it can change or break the system, including the printer's firmware.
 
-The feature does not exist on Android, and it is missing from builds that leave it out. Where it is unavailable, neither the **HOST ACCESS** section nor the **Host Terminal** row appears.
+The feature does not exist on Android, and it is missing from builds that leave it out. Where it is unavailable, neither the **Host Terminal** switch nor its row appears.
 
 **Turning it on**
 
-1. Open **Advanced** and scroll to the **HOST ACCESS** section.
-2. Switch **Host Terminal** on.
-3. The **Host Terminal** row, described as "A shell on the machine running this screen", now appears under **CONSOLE**, next to **G-code Console**.
+1. Open **Advanced**. The **Host Terminal** switch is under **CONSOLE**.
+2. Switch it on.
+3. The **Open Terminal** row, described as "A shell on the machine running this screen", now appears right below the switch.
 
 Switch it off in the same place to hide the row again.
 
 **Using it**
 
-1. Tap **Host Terminal** under **CONSOLE**.
+1. Tap the **Open Terminal** row below the switch.
 2. The first time, a warning names the user the shell runs as. Tap **Open Terminal** to continue. It does not ask again.
 3. Tap the terminal to bring up the keyboard and type. Everything you type goes straight to the shell.
 4. Above the terminal, while the on-screen keyboard is up, a row of keys covers what the keyboard lacks: **Ctrl**, **Esc**, **Tab** and the four arrow keys. **Ctrl** latches for the next key you type, so tap **Ctrl** and then **c** to stop a running command. With a hardware keyboard the row is hidden and you type as usual.
@@ -102,7 +99,7 @@ Switch it off in the same place to hide the row again.
 
 When you leave the shell with `exit`, the screen says **The shell exited. Tap the terminal to start a new one.** Tap the terminal to start a fresh shell. If the shell cannot start at all, the message **The shell could not start** gives the reason.
 
-![The HOST ACCESS switch on the Advanced screen](../../images/user/advanced-host-access.png)
+![The Host Terminal switch on the Advanced screen](../../images/user/advanced-host-access.png)
 
 ![The Host Terminal with its key row](../../images/user/advanced-host-terminal.png)
 
@@ -254,9 +251,9 @@ A **power-cycle button** appears on the home panel when power devices are config
 1. Navigate to **Settings > Devices > Power Devices** (hidden when no power devices are detected)
 2. Toggle individual devices on/off with switches
 
-**Main Power Button section:**
+**Main Power Button:**
 
-At the top of the power panel, a **"Main Power Button"** section lets you choose which devices the home panel quick-toggle controls:
+At the top of the power panel, **Main Power Button** lets you choose which devices the home panel quick-toggle controls:
 
 - Selection chips appear for each discovered power device
 - Tap chips to include or exclude devices from the home button

@@ -9,43 +9,19 @@
                                    style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
                                    flex_flow="column">
 
-      <!-- Camera for scanning labels -->
-      <setting_group name="group_scan_camera">
-        <setting_group_header title="CAMERA"/>
+      <!-- What reads the labels: the camera, the scanner picked below and its key layout -->
+      <setting_group name="group_scan_sources">
         <setting_dropdown_row name="row_scan_camera"
                               label="Camera for scanning labels" icon="webcam" dropdown_width="45%"
                               description="Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool."
                               bind_options="scanner_camera_options" bind_selected="scanner_camera_selected"
                               callback="on_bs_scan_camera_changed"/>
-      </setting_group>
-
-      <!-- Current Selection -->
-      <setting_group name="group_current_selection">
-        <setting_group_header title="CURRENT SELECTION"/>
-        <lv_obj width="100%"
-                height="content" flex_flow="row" style_flex_cross_place="center" style_pad_left="#space_lg"
-                style_pad_right="#space_lg" style_pad_top="#space_md" style_pad_bottom="#space_md"
-                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
-          <text_body width="content" text="Selected"/>
-          <text_muted name="current_device_label"
-                      bind_text="scanner_current_device_label" flex_grow="1" style_text_align="right"/>
-        </lv_obj>
-      </setting_group>
-
-      <!-- Keyboard Layout -->
-      <setting_group name="group_keyboard_layout">
-        <setting_group_header title="KEYBOARD LAYOUT"/>
-        <lv_obj width="100%"
-                height="content" flex_flow="row" style_flex_cross_place="center" style_pad_left="#space_lg"
-                style_pad_right="#space_lg" style_pad_top="#space_sm" style_pad_bottom="#space_sm"
-                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
-          <text_body name="keymap_label" text="Layout" flex_grow="1"/>
-          <lv_dropdown name="keymap_dropdown"
-                       width="45%" height="content" options="US QWERTY&#10;German QWERTZ&#10;French AZERTY"
-                       bind_value="scanner_keymap_index" style_radius="#border_radius">
-            <event_cb trigger="value_changed" callback="on_bs_keymap_changed"/>
-          </lv_dropdown>
-        </lv_obj>
+        <setting_info_row name="row_selected_scanner"
+                          label="Selected scanner" icon="qrcode_scan" bind_value="scanner_current_device_label"/>
+        <setting_dropdown_row name="row_keyboard_layout"
+                              label="Keyboard Layout" icon="keyboard" dropdown_width="45%"
+                              options="US QWERTY&#10;German QWERTZ&#10;French AZERTY"
+                              bind_selected="scanner_keymap_index" callback="on_bs_keymap_changed"/>
       </setting_group>
 
       <!-- USB Devices -->
@@ -80,13 +56,14 @@
             <spinner name="bt_scan_spinner" size="sm" hidden="true">
               <bind_flag_if_eq subject="scanner_bt_discovering" flag="hidden" ref_value="0"/>
             </spinner>
-            <ui_button name="btn_bt_scan" width="#button_width_action" text="Scan" icon="magnify_scan">
+            <!-- Equal shares of the row, so all three fit the narrowest screens -->
+            <ui_button name="btn_bt_scan" width="1" flex_grow="1" text="Scan" icon="magnify_scan">
               <event_cb trigger="clicked" callback="on_bs_scan_bluetooth"/>
             </ui_button>
-            <ui_button name="btn_bt_pair" width="#button_width_action" text="Pair" icon="bluetooth" disabled="true">
+            <ui_button name="btn_bt_pair" width="1" flex_grow="1" text="Pair" icon="bluetooth" disabled="true">
               <event_cb trigger="clicked" callback="on_bs_bt_pair"/>
             </ui_button>
-            <ui_button name="btn_bt_forget" width="#button_width_action" text="Forget" icon="delete" disabled="true">
+            <ui_button name="btn_bt_forget" width="1" flex_grow="1" text="Forget" icon="delete" disabled="true">
               <event_cb trigger="clicked" callback="on_bs_bt_forget"/>
             </ui_button>
           </lv_obj>

@@ -10,6 +10,11 @@
 
 namespace helix::led {
 
+namespace {
+/// The shortest wait before a heating printer is looked at again.
+constexpr int kHeatingRecheckSec = 60;
+} // namespace
+
 int chamber_light_sleep_delay_sec(int index) {
     return kChamberLightSleepDelaysSec[std::clamp(index, 0, kChamberLightSleepDelayCount - 1)];
 }
@@ -55,6 +60,12 @@ void ChamberLightSleepFollower::fire() {
     }
     armed_ = false;
     if (!ports_.enabled() || ports_.printer_busy() || ports_.light_held()) {
+        return;
+    }
+    if (ports_.heating()) {
+        armed_ = true;
+        ports_.schedule(static_cast<uint32_t>(std::max(kHeatingRecheckSec, ports_.delay_sec())) *
+                        1000u);
         return;
     }
     const std::string light = ports_.light();

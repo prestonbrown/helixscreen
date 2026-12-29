@@ -1,0 +1,282 @@
+# Tuning a slicer profile from what the printer measured
+
+Research record, 2026-12-28, measured on a Voron V0 with OrcaSlicer 2.5.5. A plugin prototype works;
+no feature is approved or scheduled. **Next gate:** the printed wall test below. If walls that differ in measured vibration look the
+same, the wall speed part is dropped. The flow part does not depend on it.
+
+## Result of the first wall print: the vibration measure was wrong
+
+By eye, one ASA print, face orientation not marked: every band looked good. Vertical artifacts got finer
+from band 5 (140 mm/s) up and were finest in bands 7-8 (170), on faces in both directions. The 170 bands
+showed one or two stronger lines next to the left end of each face.
+
+**The main prediction failed.** 170 has the highest measured acceleration on straight walls and looked best.
+Likely reason (fitted after seeing the result, so not yet proven): a wall shows how far the nozzle moved, not
+how hard it shook. Ripple frequency rises with speed, so the same acceleration moves the nozzle by
+1/speed^2 as much. Relative movement, X/Y wall at 100 mm/s = 100:
+
+| Wall | 60 | 80 | 100 | 120 | 140 | 170 | 200 |
+|---|---|---|---|---|---|---|---|
+| X/Y | 281 | 207 | 100 | 73 | 58 | 64 | 34 |
+| 45 degrees | 265 | 107 | 78 | 96 | 49 | 41 | 31 |
+
+This assumes all the shaking is ripple locked to motor speed; the recordings are broadband.
+
+- **Do not use the acceleration-based speed suggestions in section 1** (104 mm/s as "quality", 160-185 as speeds
+  to avoid). By movement, 140 and up is better, and slow walls are the worst.
+- The Vertical Artifact Check thresholds are also in acceleration. It flags about 166-179 mm/s on a Voron, close to
+  the speed that looked finest here. Worth checking against a print before trusting its warning.
+- The lines after the corners fit ringing or the 4.8 mm the head needs to reach 170 at 3,000 mm/s^2. The left
+  end is where the nozzle enters each face. Measure their spacing: about 2.1-2.6 mm means ringing.
+- Next print: smaller, faces marked, 100 to 200 mm/s, with the acceleration varied separately.
+
+## Second wall print: faster is smoother, and the stripes match the belt teeth
+
+Labeled octagon, 25 mm faces, 100/140/170/200 mm/s at 3,000 and 8,000 mm/s^2, equal layer time. Measured from
+photos of two 45-degree faces (D, F): face flattened, brightness averaged down each band, and only patterns
+that repeat through the band's height counted. No straight face has been measured yet.
+
+Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2):
+
+| Face | 100 | 140 | 170 | 200 |
+|---|---|---|---|---|
+| D | 7.9 / 6.4 | 1.3 / 1.6 | 0.7 / 0.0 | 0.0 / 1.1 |
+| F | 3.7 / 2.2 | 2.6 / 1.5 | 1.2 / 0.6 | 0.8 / 0.0 |
+
+- Predicted before printing: 200 finest, 100 worst. That held on both faces. 170 and 200 are too close to rank.
+  Values near 1 are about the noise level, and light angle affects contrast, so compare within a face only.
+- The strongest spacing at 100 and 140 is about 1.4-1.5 mm at either speed, so it is fixed to the belt path, not to
+  time. GT2 teeth are 2 mm apart, and a 45-degree wall moves one belt 1.41 times the wall length: 2 / 1.41 = 1.41 mm.
+  **Belt teeth meshing on pulleys or idlers is the likely source**, not yet proven.
+- Test of that: a straight wall should show 2.0 mm spacing.
+- If it holds, driver tuning cannot remove these lines, and the Vertical Artifact Check does not look for them: it
+  follows 1x, 2x and 4x of the 0.8 mm electrical cycle only.
+- Acceleration: 8,000 was weaker in all four pairs on F, in two of four on D. Not settled.
+- The lines next to the corners were not separable from edge shading in these photos. By eye they vary from
+  corner to corner and with speed. That fits ringing: each corner pushes the head in a different direction, so it
+  excites X and Y differently, and the spacing is speed / resonance (at 66-80 Hz: 1.3-1.5 mm at 100 mm/s,
+  2.5-3.0 mm at 200). Belt-tooth lines keep one spacing at every speed.
+- **Untested rule:** teeth pass at speed / 2 mm on straight CoreXY walls and speed / 1.41 mm on 45-degree walls, so
+  lines should peak where that meets the frame resonance the input shaper already measured. For this V0
+  (66-80 Hz): 133-160 mm/s straight, 94-113 at 45 degrees. The 45-degree result fits. The first print, where straight
+  walls seemed to improve from 140 up, may not. If the rule holds, shaper results alone could suggest a wall speed.
+
+## The idea
+
+A printer knows things its slicer profile does not: which speeds shake, how much acceleration its
+input shaper can take, how much its hotend can melt. HelixScreen measures or stores some of this,
+and Orca plugins can edit the active profile. Together: "tune my profile for this printer", for
+**speed**, for **quality**, or for both.
+
+Rules for the feature:
+- Suggest only what was measured, or estimated from real prints, and label each line as one of
+  measured, estimated, or not measured yet (with an offer to run the missing test).
+- Show old value -> new value, the reason and a checkbox for every change.
+- Compare with the profile that is open, never with the print history's average.
+- Leave the change unsaved in Orca. The user saves it.
+- Show the real time difference for the open model. It depends heavily on part size (below).
+
+## Evidence labels
+
+- **Measured**: read from an accelerometer or a slicer run.
+- **Predicted**: calculated from measurements. No print has confirmed it.
+
+All printer numbers are from ONE machine, a Voron V0 (CoreXY, TMC2209, 0.64 A run current).
+
+## 1. Vibration and wall speed
+
+**Speeds convert by wall angle on a CoreXY.** An X- or Y-aligned wall at `v` turns both motors at
+belt speed `v`. A 45-degree wall turns one motor at `1.41 v`. So one wall speed has two or more
+vibration levels, and a check that only considers X/Y walls misses the diagonal peak.
+`src/printer/print_start_checks.cpp#gate_outer_wall_speed` judges X/Y walls only.
+
+**Model** (predicted): `vib = sqrt(A^2 + B^2 - floor^2)`, with A and B the measured vibration of each
+motor's direction at its belt speed, and floor 190 mm/s^2.
+
+| Predicted vibration | 100 mm/s | 120 | 140 | 144 | 170 |
+|---|---|---|---|---|---|
+| X/Y wall | 1723 | 1821 | 1942 | 2012 | 3199 (loudest) |
+| 45-degree wall | 1407 | 2263 (loudest) | 1642 | | |
+
+**Recent prints** (21 Orca files, 426 m of outer wall): 58% of the length within 10 degrees of X or
+Y, 13% near 45 degrees, 28% between. Only 64% printed at the profile speed; Orca slowed the rest for
+small loops, overhangs and layer time.
+
+| Outer wall speed | Predicted vibration | Outer-wall time |
+|---|---|---|
+| 100 | -11.3% | +15% |
+| 104 (quietest from 80 up) | -12.6% | +12% |
+| 120 | -1.7% | +4% |
+| 140 | -0.3% | -3% |
+| 160 | +14.1% | -8% |
+
+These compare with what was printed, a mix of 120 and 144 mm/s profiles.
+
+**Limit of this analysis.** Speeds allow for acceleration but not for slowing at corners, so small detailed
+parts are overstated. A K2 Plus toolpath simulation averaged 25-32 mm/s inside small lettering with walls
+set to 100. A real feature needs the planner's actual speed.
+
+**Little history.** Compared with the choice from all 21 files, the choice from 2 random files was
+within 0.4% in 9 of 10 draws, and from 1 file within 3.1%. With no history, taking the speed whose
+worst wall direction is lowest also gave 104. Weighting all angles equally did badly (picked 80, 12%
+worse). Wording: "Not enough print history yet, but we suggest ...".
+
+## 2. Motor driver (chopper) tuning
+
+Tool: [chopper-autotune](https://github.com/anton-vinogradov/chopper-autotune) 1.1.0, unsaved run.
+Values are tbl/toff/hstrt/hend.
+
+- Motor A best 1/2/3/3, motor B best 1/4/3/5: 7.3% and 6.4% below Klipper's defaults.
+- Against the 1/1/5/3 that klipper_tmc_autotune had set, by Shake&Tune (before, tuned, before):
+  -26% at 2-30 mm/s, -13% at 32-60, -4% at 62-100, no change above. Repeat scatter about 2%.
+- Predicted on real outer walls: about 5% less vibration, against 13% for the speed change alone.
+- **Untested:** Klipper's defaults may give most of the gain over klipper_tmc_autotune's values.
+- `[autotune_tmc]` rewrites the registers at every Klipper start, so a saved tune needs it removed.
+- A run took about 74 minutes here, not the 32 the tool estimated.
+
+## 3. Acceleration
+
+From Klipper's own smoothing formula at 0.12 mm, square corner velocity 5 (calculated):
+X (MZV 79.8 Hz) 18,760 mm/s^2, Y (EI 66.4 Hz) **8,212**. The Fast profile uses 10,000 for inner walls
+and 17,000 by default, so it is over the Y limit on walls.
+
+## 4. Flow decides how much time can be won
+
+**HelixScreen has no max flow test.** It stores a limit per material and per head
+(`docs/devel/MAX_VOLUMETRIC_FLOW.md`), typed in or taken from Orca's generic profiles.
+
+Slicer runs (Orca 2.5.5, V0 Fast profile, 20 mm tall solid blocks, 10% infill, 3 walls):
+
+| Block | Now | Quality | Both | Both, flow limit 25 |
+|---|---|---|---|---|
+| 40 x 40 | 13m 41s | +5.2% | +4.9% | +1.5% |
+| 80 x 80 | 40m 26s | +3.4% | +1.3% | -4.1% |
+| 110 x 110 | 70m 04s | +2.7% | +0.1% | -6.1% |
+| 160 x 160 | 136m 48s | +2.0% | -1.1% | -8.1% |
+| 220 x 220 | 246m 41s | +1.5% | -1.9% | -9.4% (23 min) |
+
+- Quality: outer wall 104, wall acceleration 8,000. Both: outer wall 104, outer 5,000 and inner 6,000
+  acceleration, sparse and solid infill 400 mm/s. Flow limit 18 mm^3/s unless stated.
+- Two small real parts (4 g and 9 g) got 2-9% slower with Quality and did not win it back with faster infill.
+- The bigger the part, the bigger the win. Owners of 300 mm and larger printers gain most.
+- Infill at 225 mm/s already sits at the 18 mm^3/s limit, so faster infill does little without more flow.
+- **The V0 cannot do 25 mm^3/s with this ASA at 260 C** (next section), so its real gains are the flow 18 columns.
+
+### Flow ceiling, first run (V0, black ASA, 260 C, 0.4 mm nozzle)
+
+Eight single-layer patches, each 205 mm of filament (0.51 g), 0.9 x 0.4 mm lines, printed in mixed order. Judged from
+a photo; not weighed.
+
+| Flow, mm^3/s | 12 | 14 | 16 | 18 | 22 | 24 | 26 | 28 |
+|---|---|---|---|---|---|---|---|---|
+| Result | clean | clean | clean | clean | 3 gaps | about 10 gaps, wavy lines | many gaps | gaps throughout |
+
+- Highest clean value 18, first failure 22; 20 was not tested. Skips were audible around the 26 patch.
+- The nozzle stayed within 1.5 C of its target and the heater peaked at 88%, so heater power was not the limit.
+- The first lines of each failing patch are good: plastic melted during the 10 s pause hides the limit briefly. A test
+  patch must be long enough to use it up.
+- A photo misses slight under-extrusion, and a clean patch says nothing about layer strength.
+- Orca's `filament_max_volumetric_speed` includes the filament flow ratio (checked in sliced G-code), so a result from
+  this test can be entered as it is.
+- Flat patches need no scale to find a gross failure, and cannot be hit by the toolhead as tall blobs can.
+
+### Speed-first profile (sliced, not printed)
+
+Thicker, wider lines reach the flow limit at a lower speed, so the speed can stay in a quiet window
+while the hotend runs at its limit. Speed that reaches 18 / 25 mm^3/s: 0.2 x 0.4 mm line 252 / 350 mm/s,
+0.28 x 0.45 mm line 165 / 229, 0.3 x 0.5 mm line 138 / 191.
+
+| Part | Fast now | 0.2 mm, flow 18 | 0.2 mm, flow 25 | 0.28 mm, flow 18 | 0.28 mm, flow 25 |
+|---|---|---|---|---|---|
+| 4 g part | 8m 44s | 8m 15s | 8m 03s | 6m 40s | 6m 15s |
+| 9 g part | 26m 49s | 24m 52s | 24m 31s | 19m 33s | 18m 46s |
+| 110 x 110 x 20 block | 70m 04s | 65m 32s | 59m 47s | 58m 19s | 50m 48s |
+| 220 x 220 x 20 block | 246m 41s | 230m 15s | 208m 50s | 206m 33s | 179m 08s |
+
+All four variants: outer wall 140 mm/s at 8,000 mm/s^2, inner walls and infill 500 mm/s requested (the
+flow limit sets the real speed), inner wall acceleration 17,000, top surface 250 mm/s.
+
+- Layer height wins more than flow: 0.28 mm at the present limit saves 16-27%, on small parts too.
+- Outer walls avoid 160-185 mm/s: an X/Y wall peaks at 170 (3199). 140 (1942) is the fast end of the quiet
+  range. Near 200 it falls to 2344, a possible second window. The sweep ends at belt speed 283 mm/s.
+- Infill is hidden, so resonance there matters little for looks. Noise and lost steps are untested.
+- 17,000 on inner walls is over the Y shaper limit and may show through the outer wall.
+
+### Max flow test, two stages (proposed)
+
+1. **Ceiling.** Purge a fixed length at rising flow and weigh each blob. The weight falls when the
+   extruder starts to slip. Per filament, temperature and nozzle. Needs a 0.01 g scale.
+2. **Strength.** Print upright bars at several flows below the ceiling and snap them across the
+   layers with a hanging scale. Bonding may weaken before the weight falls. Layer time and fan must
+   be the same for every bar, or the test measures cooling.
+
+Use the lower result with a margin. Test temperature too: hotter may allow more flow.
+Orca has one flow limit per filament, so a lower limit for walls has to be set through wall speeds.
+
+### Rules script, first run (sliced, nothing printed)
+
+`rules.py` in the raw data turns facts and a profile into changes with reasons. Results on the V0 and K2 Plus profiles:
+
+- With no facts it changes no speed or acceleration, and names the test for each gap.
+- Ludicrous on the V0: outer wall 156 mm/s, not 170, because 18 mm^3/s less a 5% margin caps a 0.45 x 0.28 mm line.
+- K2 Plus, 0.6 mm nozzle, Hyper PLA at Orca's stock 23 mm^3/s, from "0.24mm Optimal - Strength":
+
+| Part | Now | Hidden lines at the flow limit | 0.42 mm layers, wider lines | 0.42 mm and flow 40 |
+|---|---|---|---|---|
+| 9 g at 0.2 mm (`d`) | 29m17 | 29m01 | **20m43** | 19m14 |
+| 110 mm block | 1h31 | 1h22 | **1h11** | 53m |
+
+- So thicker layers help even near the flow limit, and that K2 profile leaves 11% on a large part by running inner walls and
+  infill below it. Fast therefore raises those too.
+- The block uses 11% more filament at 0.42 mm. The table shown to the user needs a filament column.
+- Wall acceleration for the K2 comes from an older Y shaper result (MZV 39.6 Hz, 4,620 mm/s^2). No K2 print has checked it.
+
+## 5. What Orca allows (2.5.5)
+
+- `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
+  the window and leave it unsaved. Filament and printer presets have the same calls.
+  `docs/devel/PRESSURE_ADVANCE_TUNING.md` § OrcaSlicer still says preset access is read-only.
+- **A plugin can add new profiles** (run in 2.5.5). It writes preset files to
+  `<data dir>/user/<folder>/_local/<bundle id>/process/` and calls `orca.host.preset.bundles.reload_local(bundle_id)`.
+  They appear under "Bundle presets > HelixScreen", survive a restart with the plugin off, and a second run updates them.
+  The user's own preset files stayed byte-identical.
+- **Such a profile can only inherit a system preset.** Orca loads local bundles before user presets, so a child of a user
+  preset vanishes at the next start, with only a log line. The plugin inherits the system parent and copies the
+  user's settings: a snapshot, which later edits to the user's preset do not reach until the plugin runs again.
+- **The filament preset's flow limit caps every speed.** With Generic PLA (12 mm^3/s) Ludicrous printed its outer wall
+  at 112 mm/s, not the 164 shown, and saved 1 minute of 14.6. A process profile alone cannot use a measured flow.
+- A plugin cannot start a slice or read its time estimate in 2.5.5 (source). Bundle presets do not sync to the user's
+  Orca account (source).
+- Runs only from a Script capability, on its worker thread.
+- `outer_wall_speed` is a list, one entry per nozzle variant.
+- Return `skipped()` for an expected problem. `failure()` unloads the plugin until it is reactivated.
+- The network permission covers a host on all ports. The printer preset's `print_host` is readable
+  (seen in source, not run). The host must be known when the plugin loads, or be granted at run time.
+- **Unknown:** whether a plugin can start a slice and read the time estimate.
+
+Prototype proven on a virtual desktop: choices shown, 104 applied and marked modified, preset file
+unchanged on disk, thin-history wording, and no change when the server is down or sends 900 mm/s.
+
+## 6. The wall test print
+
+`v0_wall_speed_test_ASA.gcode`: a 40 mm tall octagon ring, eight 5 mm bands with a groove between.
+From the bottom: 120, 100, 140, 170 mm/s, each with current then tuned driver registers.
+
+Predictions to check, written before the result was known:
+- The 170 bands look worst on the straight faces. If they do not, vibration does not limit wall quality.
+- On the 45-degree faces the 120 bands look worst, and 140 looks better than 120.
+- Current against tuned drivers is hard or impossible to see at these speeds.
+
+## Order of work, if it goes ahead
+
+1. Judge the wall print. 2. Max flow test. 3. Wall speed and acceleration in the plugin, against the
+open profile. 4. Speeds that follow from flow. 5. Pressure advance and flow ratio into the filament
+profile. 6. Repeat on a second, larger printer before trusting any default.
+
+Left out until something measures them: retraction, cooling, temperature.
+
+## Raw data
+
+Scripts, the per-speed measurements, Shake&Tune images, the test file, the plugin and its
+screenshots: `.claude/scratchpad/profile-tuning-2026-12-28/` in the main checkout on thelio, with a
+copy on zeus under `~/helix-research/profile-tuning-2026-12-28/`.

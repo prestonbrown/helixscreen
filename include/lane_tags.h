@@ -23,8 +23,9 @@ namespace helix::lane_tags {
 /// The prefix of a tag reader's own Klipper object (`lane_tags <name>`).
 inline constexpr std::string_view kObjectPrefix = "lane_tags ";
 
-/// The key of `lane_status` a producer's own readers publish under.
-inline constexpr const char* kLaneStatusKey = "tags";
+/// The key of `lane_status` and of a reader object that holds its readers' tags
+/// (SPEC.md §2.4).
+inline constexpr const char* kTagsKey = "tags";
 
 /// The key of `lane_status` and of a reader object that says its publisher switches
 /// Moonraker's active spool (SPEC.md §6.3).
@@ -105,11 +106,10 @@ reader_objects(const std::vector<std::string>& printer_objects);
 
 /// Every source's tags, folded frame by frame.
 ///
-/// A source is `lane_status` (its `tags` key) or a `lane_tags <name>` object.
-/// Klipper sends each changed top-level field of an object whole: a frame's
-/// `lane_status.tags` replaces that source's tags, and a reader object's
-/// `readers`, `lanes` or `pending` replaces that part, a part it leaves out
-/// keeping its last value. Not thread-safe; the owner serializes access.
+/// A source is `lane_status` or a `lane_tags <name>` object; both hold their tags
+/// under `tags`. Klipper sends each changed top-level field of an object whole, so a
+/// frame's `tags` replaces that source's, and a frame without it keeps them. Not
+/// thread-safe; the owner serializes access.
 class Board {
   public:
     /// Fold one status frame (object name to changed fields). Returns true when
@@ -148,10 +148,6 @@ class Board {
     void clear();
 
   private:
-    /// Fold @p fields into @p source's tags: each of `readers`, `lanes` and
-    /// `pending` present replaces its part, and an absent one keeps it.
-    bool fold(const std::string& source, const nlohmann::json& fields);
-
     /// Take @p source's switches_active_spool from @p fields. A frame without the key
     /// keeps the last value; anything but a JSON true reads false.
     void fold_switcher(const std::string& source, const nlohmann::json& fields);

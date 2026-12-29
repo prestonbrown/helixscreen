@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Reusable info note component (icon + text) for informational messages -->
-<!-- Usage: <info_note icon="info_outline" text="Touch screen to wake from sleep" translation_tag="Touch screen to wake from sleep"/> -->
+<!-- Usage: <info_note icon="info_outline" text="Assign a role to enable sensor monitoring"/> -->
 <component>
   <api>
     <prop name="icon" type="string" default="info_outline"/>

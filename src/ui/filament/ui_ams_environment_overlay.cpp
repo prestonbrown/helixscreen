@@ -218,8 +218,8 @@ void AmsEnvironmentOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(dry_gate_count_subject_, 0, "env_dry_gate_count", subjects_);
         UI_MANAGED_SUBJECT_INT(dry_rotate_visible_subject_, 0, "env_dry_rotate_visible", subjects_);
         UI_MANAGED_SUBJECT_INT(dry_rotate_on_subject_, 0, "env_dry_rotate_on", subjects_);
-        UI_MANAGED_SUBJECT_STRING(dry_rotate_label_subject_, dry_rotate_label_buf_, lv_tr("Rotate"),
-                                  "env_dry_rotate_label", subjects_);
+        UI_MANAGED_SUBJECT_STRING(dry_rotate_label_subject_, dry_rotate_label_buf_,
+                                  lv_tr("Rotate spools"), "env_dry_rotate_label", subjects_);
     });
 }
 
@@ -645,7 +645,7 @@ void AmsEnvironmentOverlay::publish_dry_gates() {
         lv_subject_set_int(&dry_gate_count_subject_, static_cast<int>(n));
     }
 
-    snprintf(dry_rotate_label_buf_, sizeof(dry_rotate_label_buf_), "%s", lv_tr("Rotate"));
+    snprintf(dry_rotate_label_buf_, sizeof(dry_rotate_label_buf_), "%s", lv_tr("Rotate spools"));
     lv_subject_set_string(&dry_rotate_label_subject_, dry_rotate_label_buf_);
     snprintf(keep_dry_label_buf_, sizeof(keep_dry_label_buf_), "%s", lv_tr("Keep dry"));
     lv_subject_set_string(&keep_dry_label_subject_, keep_dry_label_buf_);
@@ -979,14 +979,16 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_string(&queued_banner_subject_, queued_banner_buf_);
 
     // Update temperature display (current temp always in temp_text, target in target_temp_text)
-    float display_temp = (dryer.active && dryer.current_temp_c > 0) ? dryer.current_temp_c : temp_c;
+    const bool from_dryer =
+        dryer.current_temp_c > 0.0f && (dryer.active || !zone.env.has_temperature());
+    const float display_temp = from_dryer ? dryer.current_temp_c : temp_c;
+    const bool has_temp = from_dryer || zone.env.has_temperature();
     snprintf(temp_text_buf_, sizeof(temp_text_buf_), "%s",
-             helix::units::format_display_temp(display_temp).c_str());
+             has_temp ? helix::units::format_display_temp(display_temp).c_str() : "--");
     lv_subject_set_string(&temp_text_subject_, temp_text_buf_);
     // A standalone zone with nothing reported (or an offline one) shows no temperature
-    // rather than 0.
-    const bool show_temp =
-        filament_system || (!stale && (zone.env.has_temperature() || dryer.current_temp_c > 0.0f));
+    // at all.
+    const bool show_temp = filament_system || (!stale && has_temp);
     lv_subject_set_int(&temp_visible_subject_, show_temp ? 1 : 0);
 
     // Target temp (shown via XML visibility binding when drying_active=1)
@@ -1572,6 +1574,12 @@ DryingRequest AmsEnvironmentOverlay::request_from_inputs(const DryerInfo& dryer,
 }
 
 void AmsEnvironmentOverlay::show_cycle_in_inputs(const DryerInfo& dryer) {
+    // An edit restarts the cycle with what the page shows, so a cycle that turns the
+    // spools shows Rotate on.
+    if (dryer.rotating && !dry_rotate_) {
+        dry_rotate_ = true;
+        publish_dry_gates();
+    }
     char buf[16] = "";
     if (temp_input_ && dryer.target_temp_c > 0.0f) {
         snprintf(buf, sizeof(buf), "%d",

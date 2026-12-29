@@ -5,7 +5,6 @@
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "gcode_response_lines.h"
-#include "height_layer_dwell.h"
 #include "layer_pause.h"
 #include "moonraker_manager.h"
 #include "printer_print_state.h"
@@ -55,6 +54,25 @@ struct LayerFixture {
     void progress(double fraction) {
         feed({{"virtual_sdcard", {{"progress", fraction}}}});
     }
+    /// Slice geometry known and no layer reported, so commanded Z gives the layer.
+    void slice(int total) {
+        set_total(total);
+        state.print_state().set_print_layer_heights(0.2, 0.2);
+        UpdateQueue::instance().drain();
+    }
+    /// Print time at height @p z in Klipper's 0.25s frames: whether the file
+    /// moves on (a macro is one line of it) and whether filament is fed.
+    void run(double seconds, double z, bool file_moves = true, bool feeds = true) {
+        for (const double end = clock_s + seconds; clock_s < end;) {
+            clock_s += 0.25;
+            position += file_moves ? 0.0001 : 0.0;
+            fed_mm += feeds ? 0.4 : 0.0;
+            feed({{"print_stats", {{"print_duration", clock_s}, {"filament_used", fed_mm}}},
+                  {"virtual_sdcard", {{"progress", position}}},
+                  {"gcode_move", {{"gcode_position", {10.0, 10.0, z, 0.0}}}}});
+        }
+    }
+    double clock_s = 1.0, position = 0.5, fed_mm = 0.0;
     int layer() {
         return lv_subject_get_int(state.print_state().get_print_layer_current_subject());
     }
@@ -189,91 +207,67 @@ TEST_CASE_METHOD(LayerFixture,
     }
 }
 
-// PRINT_START ETA gate: the remaining-time smoother must not seed from
-// progress-extrapolation while print_duration==0.
-//
-// The EMA smoother (smoothed_remaining_) seeds on the first extrapolation and
-// converges slowly (alpha ~0.06 at low progress). If it seeds on PRINT_START
-// noise — high file progress while print_duration is still 0 — it latches onto a
-// bogus estimate and "gets stuck". The extrapolation branch already requires
-// print_duration > 0; while print_duration==0 the slicer-estimate fallback is
-// used instead, so the ETA is a sane full-print estimate rather than a latched
-// noise value. This locks that invariant (mutation: dropping print_duration > 0
-// from the extrapolation branch seeds the smoother and this REQUIRE fails).
+// The remaining-time smoother converges slowly, so a seed taken while PRINT_START
+// streams the file header (progress climbing, print_duration 0) would stick.
+TEST_CASE_METHOD(LayerFixture,
+                 "ETA: smoother not seeded from extrapolation while print_duration==0",
+                 "[layer_tracking][eta][print_start]") {
+    state.print_state().set_estimated_print_time(3600);
+    UpdateQueue::instance().drain();
+    print_stats({{"state", "printing"}});
+    progress(0.10); // its own frame: the estimate reads the previous frame's progress
+    print_stats({{"print_duration", 0}, {"total_duration", 45}});
 
-TEST_CASE("ETA: smoother not seeded from extrapolation while print_duration==0",
-          "[layer_tracking][eta][print_start]") {
-    lv_init_safe();
-
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    // Slicer estimate known from metadata; real printing not started yet.
-    state.print_state().set_estimated_print_time(3600); // 60 min
-    helix::ui::UpdateQueue::instance().drain();
-    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
-
-    // PRINT_START noise: file-position progress already at 10% (macro streamed the
-    // header) while print_duration is still 0. Establish progress in its own
-    // update — the remaining-time calc reads print_progress_ from the PRIOR value
-    // (virtual_sdcard is parsed AFTER the print_stats block within one update).
-    state.update_from_status({{"virtual_sdcard", {{"progress", 0.10}}}});
-
-    // total_duration present so the remaining-time block runs; print_duration 0.
-    state.update_from_status({{"print_stats", {{"print_duration", 0}, {"total_duration", 45}}}});
-
-    // With print_duration==0 the noisy extrapolation is NOT used and the smoother
-    // is NOT seeded. The slicer-estimate fallback applies: 3600 * (100-10)/100.
+    // The slicer estimate applies: 3600 * (100-10)/100.
     REQUIRE(lv_subject_get_int(state.print_state().get_print_time_left_subject()) == 3240);
 }
 
-TEST_CASE("Layer tracking: a cancelled print's layer line drops the park height",
-          "[layer_tracking][layer_line_z]") {
-    lv_init_safe();
+TEST_CASE_METHOD(LayerFixture,
+                 "Layer tracking: Z gives the layer only where the file prints (#2477)",
+                 "[layer_tracking][zhop]") {
+    start_printing(1);
+    slice(18);
 
-    PrinterState& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    state.update_from_status({{"print_stats", {{"state", "printing"}, {"print_duration", 30}}}});
-    state.print_state().set_print_layer_total(6);
-    state.print_state().set_print_layer_heights(0.2, 0.25);
-    helix::ui::UpdateQueue::instance().drain();
-    state.update_from_status({{"gcode_move", {{"gcode_position", {10.0, 10.0, 0.45, 0.0}}}}});
-    const int layer = lv_subject_get_int(state.print_state().get_print_layer_current_subject());
-    REQUIRE(layer == 2);
-    REQUIRE(state.print_state().layer_line_z_centimm(layer, 45) == 45);
-
-    // The cancel parks the head at 110.2mm; the line keeps layer 2's height.
-    state.update_from_status({{"print_stats", {{"state", "cancelled"}}},
-                              {"gcode_move", {{"gcode_position", {10.0, 10.0, 110.2, 0.0}}}}});
-    REQUIRE(state.print_state().layer_line_z_centimm(layer, 11020) == 45);
-}
-
-// When a layer derived from commanded Z may be shown, and which layer each fabricated tier
-// lands on. A 0.4mm Z-hop over 0.13mm layers reads three layers high for under a second.
-
-using helix::decide_height_layer;
-using helix::HeightLayerDecision;
-
-using helix::kHeightLayerDwellSeconds;
-
-TEST_CASE("Height layer dwell: a layer reached through a hop waits from where Z settled",
-          "[layer_tracking][zhop]") {
-    // Layer change with a hop: up to 41 at t=300, down onto 39 at t=300.8.
-    HeightLayerDecision d = decide_height_layer(false, 38, 41, {}, 300.0);
-    d = decide_height_layer(false, 38, 39, d.pending, 300.8);
-    REQUIRE(d.show == 38);
-    REQUIRE(d.pending.layer == 39);
-    REQUIRE(d.pending.since_s == 300.8);
-
-    // 1.5s after the hop began but not after Z settled on 39.
-    d = decide_height_layer(false, 38, 39, d.pending, 301.6);
-    REQUIRE(d.show == 38);
-
-    d = decide_height_layer(false, 38, 39, d.pending, 300.8 + kHeightLayerDwellSeconds);
-    REQUIRE(d.show == 39);
+    SECTION("a start macro, a tool change and Z-hops leave the layer alone") {
+        run(60, 10.2, false, true); // the start macro purges with the head up
+        CHECK(layer() == 0);
+        run(0.25, 10.2); // its last purge and the file's next line share a frame
+        CHECK(layer() == 0);
+        run(2, 0.2);
+        CHECK(layer() == 1);
+        run(2, 0.4);
+        run(20, 5.0, false, true); // the tool change primes with the head up
+        run(0.25, 5.0);
+        run(3, 5.0, true, false); // and travels back
+        CHECK(layer() == 2);
+        for (int hop = 0; hop < 8; ++hop) {
+            run(0.5, 0.6);
+            run(0.25, 1.4, true, false);
+        }
+        CHECK(layer() == 3);
+    }
+    SECTION("joined mid-print, then a second object starts from the bed") {
+        run(2, 2.0);
+        CHECK(layer() == 10);
+        run(1, 3.4, true, false);
+        run(2, 0.2);
+        CHECK(layer() == 1);
+    }
+    SECTION("a spiral vase faster than the dwell is followed") {
+        double z = 0.2;
+        for (; z < 3.0; z += 0.05) { // a layer a second
+            run(0.25, z);
+        }
+        CHECK(layer() >= 13);
+        CHECK(layer() <= 15);
+    }
+    SECTION("joined while paused, the file position stands in for the parked head") {
+        print_stats({{"state", "paused"}});
+        feed({{"virtual_sdcard", {{"progress", 0.5}}},
+              {"gcode_move", {{"gcode_position", {10.0, 10.0, 50.0, 0.0}}}}});
+        CHECK(layer() == 9);
+        CHECK_FALSE(state.print_state().layer_is_accurate());
+    }
 }
 
 // Tests for scheduling a pause into a running print (#1703).

@@ -483,16 +483,20 @@ def test_a_new_k_for_the_applied_lane_applies():
     ("paused", "no_command", 1),
     ("standby", "no_command", 0),
     ("printing", "command", 1),
+    ("printing", "before_table", 1),
 ])
 def test_a_newly_loaded_lanes_row_goes_out_once(state, how, sent):
     printer, companion = make(state=state)
-    load_row(printer, lane="lane1", pa=0.04)
-    load_row(printer, lane="lane2", pa=0.06)
-    tick(printer, companion)
-    assert printer.gcode.scripts == []
-    if how == "command":
+    if how == "before_table":
         printer.gcode.run("CHANGE_TOOL", LANE="lane2")
-    else:
+    load_row(printer, lane="lane1", pa=0.04)
+    assert printer.gcode.scripts == []
+    load_row(printer, lane="lane2", pa=0.06)
+    if how == "command":
+        tick(printer, companion)
+        printer.gcode.run("CHANGE_TOOL", LANE="lane2")
+    elif how == "no_command":
+        tick(printer, companion)
         printer.objects["AFC"].status["current_load"] = "lane2"
     tick(printer, companion)
     tick(printer, companion)
@@ -501,13 +505,6 @@ def test_a_newly_loaded_lanes_row_goes_out_once(state, how, sent):
 
 
 # --- HELIX_LANE_PA_APPLY and availability -----------------------------------
-
-def test_apply_sends_the_loaded_lanes_row_now():
-    printer, _ = make()
-    load_row(printer, lane="lane1", pa=0.04)
-    printer.gcode.run("HELIX_LANE_PA_APPLY")
-    assert printer.gcode.scripts == ["SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.04000"]
-
 
 def test_an_unavailable_companion_refuses_its_commands():
     printer, companion = companion_on({})

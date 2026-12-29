@@ -1,5 +1,15 @@
 locale: ja
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
+  'Applies to every price on this page': 'このページのすべての価格に適用されます'
+  Connection Type: '接続タイプ'
+  Keyboard Layout: 'キーボードレイアウト'
+  'Macro Devices': 'マクロデバイス'
+  'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Klipper マクロで切り替えるライト：オン/オフ、トグル、プリセット。先に Klipper にマクロを追加してください。'
+  'Main Power Button': 'メイン電源ボタン'
+  'Selected scanner': '選択中のスキャナー'
+  'Sleeps after this much idle time. A touch wakes it.': 'この時間操作がないとスリープします。タッチで解除します。'
   No nozzle is mounted. Pick up a tool, then try again.: 'ノズルが装着されていません。ツールを装着してから、もう一度お試しください。'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'このノズルはエクストルーダーモーターを他のノズルと共有しています。1つのノズルだけの Pressure Advance は調整できません。'
   Ask if it's the same spool: '同じスプールかを確認'
@@ -349,7 +359,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: スプールが絡まっているか、駆動ギアが詰まっている可能性があります
   "A spool needs a color.": "スプールには色が必要です。"
   "A spool needs a material.": "スプールには素材が必要です。"
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolmanのスプールに価格がある場合はその価格を使います。それ以外のスプールにはこれらの価格を使います。"
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。'
@@ -404,7 +413,6 @@ translations:
   APPEARANCE: 外観
   ASA: "ASA"
   AUTO FANS: 自動ファン
-  AUTO STATE: 自動ステータス
   AVERAGE SWAP TIME: '平均交換時間'
   Abort: 中止
   Abort already in progress: 中止がすでに進行中です
@@ -621,7 +629,6 @@ translations:
   Ask for parameters: 'パラメータを確認する'
   Asked for: '指定量'
   Assign: 割り当て
-  Assign Klipper macros to control LEDs via on/off, toggle, or presets: Klipper マクロを割り当ててオン/オフ、トグル、プリセットで LED を制御
   Assign Spool: スプールを割り当て
   Assign a role to enable sensor monitoring: センサー監視を有効にするには役割を割り当ててください
   Assign a slot first: '先にスロットを割り当ててください'
@@ -659,7 +666,6 @@ translations:
   Auto-detect: 自動検出
   Auto-install only works on local Moonraker: 自動インストールはローカルの Moonraker でのみ動作します
   Auto-lock: 自動ロック
-  Auto-poll for weight updates: 重量更新の自動ポーリング
   Auto-probe or manually check screw heights: 自動プローブまたは手動でネジの高さを確認
   Auto-render video: 動画を自動レンダリング
   Auto-tuning Shapers...: シェーパーを自動調整中...
@@ -682,7 +688,6 @@ translations:
   Axis Rows: '軸ごとの列'
   Axis limits unknown: 軸の限界は不明です
   BACK: 背面
-  BEACON: BEACON
   BELT A: 'ベルト A'
   BELT A · {}: 'ベルトA · {}'
   BELT B: 'ベルト B'
@@ -693,7 +698,6 @@ translations:
   'BLE write failed: {}': 'BLE 書き込みに失敗しました: {}'
   BLTouch Controls: BLTouchコントロール
   BLTouch did not respond: BLTouch が応答しませんでした
-  BLUETOOTH PRINTERS: Bluetooth プリンター
   BLUETOOTH SCANNERS: Bluetooth スキャナー
   Back: 戻る
   Back to start height: 開始の高さに戻す
@@ -882,16 +886,12 @@ translations:
   Bypass on macro: 'バイパスオンのマクロ'
   Bypass toggle failed: バイパス切替に失敗しました
   C: C
-  CALIBRATION: キャリブレーション
-  CAMERA: "カメラ"
   CANCELED: キャンセル済み
   CAPABILITIES: 機能
-  CARTOGRAPHER: CARTOGRAPHER
   CFS is busy: CFS がビジー状態です
   CFS motor overloaded: CFS モーターが過負荷です
   CFS system error: CFS システムエラー
   CHAMBER AIR: 'チャンバー空気'
-  CHAMBER LIGHT: 'チャンバーライト'
   CHANGED FROM LAST SESSION: 前回のセッションから変更
   CLOG: 詰まり
   COLOR SENSORS: カラーセンサー
@@ -899,7 +899,6 @@ translations:
   Clipboard: "クリップボード"
   'Completed: {}': '完了: {}'
   CONFIGURATION: 設定
-  CONNECTION TYPE: 接続タイプ
   CONTROLLABLE FANS: 制御可能なファン
   Calibrate with this tool?: 'このツールで校正しますか？'
   Could not switch timelapse to Hyperlapse: 'タイムラプスをハイパーラプスに切り替えられませんでした'
@@ -907,7 +906,6 @@ translations:
   CPU: CPU
   'CPU: ': 'CPU: '
   CRITICAL: 重大
-  CURRENT SELECTION: 現在の選択
   CUSTOM IMAGES: カスタム画像
   Cache Dir: キャッシュディレクトリ
   Calculator: 計算機
@@ -1390,7 +1388,6 @@ translations:
   Configure G10/G11 firmware retraction: G10/G11 ファームウェアリトラクションを設定
   Configure Graph: グラフを設定
   Configure Moonraker: Moonraker を設定
-  Configure Spoolman integration and weight sync settings.: Spoolman 連携と重量同期設定を行います。
   Configure WiFi for this device, or skip if you're using Ethernet: WiFi を設定するか、イーサネットを使用する場合はスキップしてください
   Configure devices in Moonraker: Moonraker でデバイスを設定
   Configure label printer and auto-discovery: ラベルプリンターの設定と自動検出
@@ -1703,11 +1700,9 @@ translations:
   Cutting filament...: フィラメントを切断中...
   Cycle every tool: 全ツールを順に交換
   Cycling tools...: ツールを順に交換中...
-  DETECTED USB PRINTERS: 検出されたUSBプリンター
   DEVICES: デバイス
   DHCP: 'DHCP'
   DISABLED: 無効
-  DISCOVERED PRINTERS: 検出されたプリンター
   DISPLAY: ディスプレイ
   DNS server: 'DNSサーバー'
   DONE: 完了
@@ -1899,8 +1894,6 @@ translations:
   E-Stop: 緊急停止
   E-Stop (M112): 緊急停止 (M112)
   E-Stop Confirmation: 緊急停止の確認
-  EDDY CURRENT: EDDY CURRENT
-  EDDY NG: EDDY NG
   EEPROM error on CFS unit: CFS ユニットの EEPROM エラー
   ELECTRICITY: "電気代"
   ELECTRONICS & ACCESSORIES: '電子機器とアクセサリー'
@@ -2145,7 +2138,6 @@ translations:
   FILAMENT & TOOLHEAD: 'フィラメントとツールヘッド'
   FILAMENT PRICE PER KG: "フィラメントのkg単価"
   FILAMENTS: フィラメント
-  FILTERS: フィルター
   Factory Reset: 工場出荷時リセット
   Fahrenheit (°F): °F
   Failed: 失敗
@@ -2502,7 +2494,6 @@ translations:
   Follow your manual to swap the nozzle or hotend.: "マニュアルに従ってノズルまたはホットエンドを交換します。"
   'For a first Z home: claim the tool you put on the head': 初回のZホーミング用：ヘッドに取り付けたツールを登録
   For materials that need a warm enclosure, like ABS or ASA: 'ABSやASAなど、暖かいエンクロージャーが必要な材料向け'
-  For prices that do not come from Spoolman: "Spoolman 以外から来る価格に使います"
   'For: {}': '対象: {}'
   Force the MMU fans off or on, or follow Fan Control: "MMU ファンを強制オフ／オンにするか、ファン制御に従う"
   Force/weight sensors: '力/重量センサー'
@@ -2620,7 +2611,6 @@ translations:
   HEPA filter interval: 'HEPAフィルターの間隔'
   HISTORY: 履歴
   HOST: HOST
-  HOST ACCESS: 'ホストへのアクセス'
   HOT: '高温'
   HTTP Code: HTTP コード
   'HTTP error: {} {}': 'HTTP エラー: {} {}'
@@ -3068,8 +3058,6 @@ translations:
   Just queued: 'たった今キューへ追加'
   Just right: 適正
   K so far: '現在の K'
-  KEYBOARD LAYOUT: キーボードレイアウト
-  KLICKY CONTROLS: Klickyコントロール
   Kalico: 'Kalico'
   Keep: '保持'
   Keep %s?: '%s を保持しますか?'
@@ -3176,7 +3164,6 @@ translations:
   LOAD CELLS: 'ロードセル'
   LOADED: 装填済み
   LOADING HEALTH: '装填の状態'
-  "LOCAL SPOOLS": "ローカルスプール"
   LOCKED: ロック中
   LOT-2024-001: LOT-2024-001
   LOUD: '大きな音'
@@ -3432,10 +3419,7 @@ translations:
   M to toggle: M で切り替え
   'MAC:': 'MAC:'
   MACHINE: マシン
-  MACRO DEVICES: マクロデバイス
-  MAIN POWER BUTTON: メイン電源ボタン
   MAINTENANCE: メンテナンス
-  MANUAL: 手動
   MB RAM: MB RAM
   MCU: MCU
   MCU bridge daemon is shut down: MCU ブリッジのデーモンが停止しています
@@ -3459,7 +3443,6 @@ translations:
   Macro Button: 'マクロボタン'
   Macro Buttons: マクロボタン
   'Macro failed: {}': 'マクロの実行に失敗しました: {}'
-  Macro for bed mesh calibration: ベッドメッシュキャリブレーション用マクロ
   Macro for chamber/bed heat soak: チャンバー/ベッドヒートソーク用マクロ
   Macro for physical bed leveling (QGL/Z-Tilt): 物理的ベッドレベリング用マクロ (QGL/Z-Tilt)
   Macro handles heating: マクロが加熱を制御
@@ -3467,14 +3450,7 @@ translations:
   Macro skipped while a job holds the printer: 印刷ジョブがプリンターを使用中のため、マクロをスキップしました
   "Macro stopped: printer has no '{}' command": "マクロを停止しました: プリンターに '{}' コマンドがありません"
   Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set: コントロール画面の「ノズルオフセット」ボタンが実行するマクロです。設定するまでボタンは非表示です
-  Macro to cancel an active print: アクティブな印刷をキャンセルするマクロ
-  Macro to clean/wipe the nozzle: ノズルを清掃/ワイプするマクロ
-  Macro to load filament into extruder: フィラメントをエクストルーダーに装填するマクロ
   Macro to park the toolhead at a safe position: 'ヘッドを安全な位置へ移動するマクロ'
-  Macro to pause an active print: アクティブな印刷を一時停止するマクロ
-  Macro to purge/prime the nozzle: ノズルをパージ/プライムするマクロ
-  Macro to resume a paused print: 一時停止した印刷を再開するマクロ
-  Macro to unload filament from extruder: エクストルーダーからフィラメントを排出するマクロ
   Macro {1} has a syntax error: マクロ {1} に構文エラーがあります
   Macro {} is not on this printer, so the preset did not run: マクロ {} はこのプリンターにないため、プリセットは実行されませんでした
   Macros: マクロ
@@ -3781,7 +3757,6 @@ translations:
   No Filament Detected: フィラメント未検出
   No Hardware Issues: 'ハードウェアの問題なし'
   No History: 履歴なし
-  No LED macros detected on your printer. Add Klipper macros for LED control first.: プリンターで LED マクロが検出されませんでした。先に LED 制御用の Klipper マクロを追加してください。
   No LED macros detected. Type a macro name below.: LED マクロが検出されませんでした。下にマクロ名を入力してください。
   No LED strips detected: 'LEDストリップが検出されません'
   No LEDs found: LEDが見つかりません
@@ -3841,7 +3816,6 @@ translations:
   No lane holds filament: 'フィラメントのあるレーンがありません'
   No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.: 'フィラメントが入っているレーンがないため、引き戻せるレーンはありません。空にすると、エクストルーダー内のフィラメントを切断して引き抜きます。'
   No lane to save to: '保存できるレーンがありません'
-  No macro devices configured: マクロデバイスが設定されていません
   No macros available: 利用可能なマクロがありません
   No matches in SpoolmanDB: 'SpoolmanDB に一致なし'
   No matching prints: 一致する印刷なし
@@ -4221,7 +4195,6 @@ translations:
   PRINTER FIRMWARE: 'プリンターのファームウェア'
   PRINTER SOFTWARE: 'プリンターのソフトウェア'
   PRINTER VISUALS: プリンター表示
-  PRINTERS: プリンター
   PRINTING: '印刷'
   PROBE SENSORS: プローブセンサー
   PTFE tube connection loose: PTFE チューブの接続が緩んでいます
@@ -5052,7 +5025,7 @@ translations:
   Right belt: "右ベルト"
   'Role:': '役割:'
   Roomy: ゆったり
-  Rotate: 回転
+  Rotate spools: スプールを回転
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
   Rotation and flip for %s: '%s の回転と反転'
@@ -5119,14 +5092,11 @@ translations:
   : 'SAVE_CONFIG に失敗しました: {}。Zオフセットは適用されましたが保存されていません。SAVE_CONFIG を手動で実行しないと、再起動時にオフセットが失われます。'
   SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.: SAVE_CONFIG がセクション [{1}] に '{2}' を保存しようとしましたが、インクルードされた設定ファイルですでに設定されています。
   SCREEN: 画面
-  'SENSORS': 'センサー'
   SERVICE COUNTERS: 'メンテナンスカウンター'
-  SETTINGS: 設定
   SHIPPED IMAGES: 付属画像
   SOFTWARE: ソフトウェア
   SSH did not start although Root access is on: 'ルートアクセスがオンですが、SSHが起動しませんでした'
   STANDARD MACROS: 標準マクロ
-  STARTUP: 起動
   STEP: "ステップ"
   STOP: 停止
   STYLE PROPERTIES: スタイルプロパティ
@@ -5250,7 +5220,6 @@ translations:
   Scan Spool QR Code: スプール QR コードをスキャン
   Scan Spool Tag: 'スプールのタグをスキャン'
   Scan and select a Bluetooth printer first: 先に Bluetooth プリンターをスキャンして選択してください
-  Scan for Printers: プリンターをスキャン
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'スマートフォンのカメラでコードをスキャンして「{}」に接続するか、任意のスマートフォンやパソコンから接続してください。設定ページは自動で開きます。'
   Scan the spool label with your barcode scanner: 'バーコードスキャナーでスプールのラベルをスキャンしてください'
@@ -5276,7 +5245,6 @@ translations:
   Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.: 画面にはシャットダウンや再起動の権限がありません。HelixScreen を再起動すると修正されます。
   Screen reboot failed: 画面の再起動に失敗しました
   Screen shutdown failed: 画面のシャットダウンに失敗しました
-  Screen sleeps after the selected period of inactivity: 選択した時間操作がないと画面が減光します
   ScreenPower: ScreenPower
   Screensaver: スクリーンセーバー
   Screensaver after: スクリーンセーバー開始
@@ -5327,10 +5295,6 @@ translations:
   Select a {}: '{}を選択してください'
   Select fan: ファンを選択
   Select gate: 'ゲートを選択'
-  Select macro for first button: 最初のボタンのマクロを選択
-  Select macro for fourth button: 4番目のボタンのマクロを選択
-  Select macro for second button: 2番目のボタンのマクロを選択
-  Select macro for third button: 3番目のボタンのマクロを選択
   Select material to begin: 素材を選択して開始してください
   Select sensor: センサーを選択
   Select Slot: スロットを選択
@@ -5340,7 +5304,6 @@ translations:
   Select which devices the home screen power button controls: ホーム画面の電源ボタンで制御するデバイスを選択
   Select which sensor triggers pause on filament runout: フィラメント切れ時に一時停止するセンサーを選択してください
   Select your preferred language: ご希望の言語を選択してください
-  Selected: 選択済み
   Selecting: 選択中
   Selecting slot...: スロットを選択中...
   SELECTOR: セレクター
@@ -5411,7 +5374,6 @@ translations:
   Set the filament type for this head in the filament panel, then resume.: 'フィラメント画面でこのヘッドのフィラメントの種類を設定してから、再開してください。'
   Set the screen brightness and when it rests. You can change these later in Settings.: '画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。'
   Set the slot's filament information, or load the slot by hand.: スロットのフィラメント情報を設定するか、スロットに手動で装填してください。
-  Set this to Spoolman's currency if you use both.: "両方を使う場合は、ここを Spoolman の通貨に合わせてください。"
   Set to {} in the config, outside this control's range: '設定で{}に設定されています。この操作の範囲外です'
   Set up: セットアップ
   Set up your label printer in Settings: 設定でラベルプリンターをセットアップしてください
@@ -5451,7 +5413,6 @@ translations:
   Show Sections: セクションを表示
   Show Touch Points: タッチポイントを表示
   Show a confirmation dialog when tapping a macro: マクロをタップした際に確認ダイアログを表示
-  Show a shell on this machine under Console. Anyone at the screen can then run commands on it.: 'コンソールにこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
   Show and enter temperatures in Celsius or Fahrenheit: 温度を°Cまたは°Fで表示・入力します
   Show instead of dimming: 暗くする代わりに表示
   Show light controls for a light connected to this printer: 'このプリンターに接続したライトの操作を表示'
@@ -5581,8 +5542,6 @@ translations:
   Speed and flow overrides, with a tap to tune: '速度とフロー。タップして調整'
   Speed multiplier for forward moves: '順方向移動の速度倍率'
   Speed multiplier for reverse moves: '逆方向移動の速度倍率'
-  Speed of prime movement: プライム動作の速度
-  Speed of retraction movement: リトラクション動作の速度
   Speed used to push filament out of the box (mm/s): フィラメントをボックスから押し出す速度 (mm/s)
   Speeds to avoid: '避けるべき速度'
   Spool: スプール
@@ -5835,6 +5794,7 @@ translations:
   System detected: システムを検出しました
   System is {}: 'システムの状態: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: タグのスキャンに失敗しました
   TANGLE: 絡み
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1 フィラメント色検出
@@ -5856,7 +5816,6 @@ translations:
   Tangle prevention boosted: 絡み防止 強化中
   'Tangle sensitivity': '絡み検出の感度'
   Tap: 'タップ'
-  Tap + to add: + をタップして追加
   Tap - or + to hold your own value; the ramp stops.: "- または + をタップして自分の値を保持します。ランプは停止します。"
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "ノズルからきれいなフィラメントが出るまで「さらに押し出し」をタップし、「完了」をタップしてください。"
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: 「ファームウェア再起動」をタップして復旧してください。K2 では rpi MCU ブリッジも再起動されます
@@ -6715,6 +6674,7 @@ translations:
   This skew is saved. Prints run with it.: 'このスキューは保存済みです。印刷に適用されます。'
   This skew is too large to be real. Measure the ring again.: 'このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。'
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
+  This spool can load into either toolhead.: 'このスプールはどちらのツールヘッドにも装填できます。'
   This spool is no longer here. Discard, put it back, then edit it.: 'このスプールはもうここにありません。破棄して戻してから編集してください。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'
@@ -6900,7 +6860,6 @@ translations:
   Touch anywhere to test calibration: どこでもタッチしてキャリブレーションをテスト
   Touch anywhere to verify accuracy: どこかをタッチして精度を確認
   Touch input did not track the new calibration. Your previous settings were kept.: タッチ入力が新しいキャリブレーションに追従しませんでした。以前の設定を維持しました。
-  Touch screen to wake from sleep: 画面をタッチしてスリープ解除
   Touch the target (point %1$d of 3) — touch %2$d of %3$d: ターゲットをタッチ（ポイント %1$d / 3）— タッチ %2$d / %3$d
   TouchCalibration: タッチ調整
   Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.: タワーは max_accel、{:.0f} mm/s² で印刷されます。実際に使う最も高い値に設定してください。
@@ -6957,7 +6916,7 @@ translations:
   Turn off flow calibration for this print, or use a larger nozzle.: 'この印刷のフローキャリブレーションをオフにするか、より大きいノズルを使ってください。'
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'ツールヘッドが安全にベッドを周回できない場合はオフにします。先にmotors-syncなどで自分でベルトをなじませてください。'
   Turn off when idle: 'アイドル時に消灯'
-  Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'ライトボタンが操作するライトを点灯します。オフの場合は現在の状態のままです。'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: 'ノギスを裏返します。小さいジョウをそれぞれスロットに入れ、ノギス本体を2本の低いバーの上に平らに置きます。'
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。'
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします
@@ -7189,7 +7148,6 @@ translations:
   Volume {}%: 音量 {}%
   Voron Black and Red: 'Voron ブラック&レッド'
   WAITING: "待機中"
-  WEIGHT SYNC: 重量同期
   WIDTH SENSORS: 幅センサー
   WLED Preset: WLED プリセット
   WPA/WPA2: 'WPA/WPA2'
@@ -7334,7 +7292,6 @@ translations:
   X: X
   X Axis: X軸
   X Offset: Xオフセット
-  X and Y jog feedrate: X/Y軸のジョグ移動速度
   X and Y must be homed before precise homing.: '精密ホーミングの前にXとYのホーミングが必要です。'
   X axis: X軸
   X axis applied, but Y axis failed: X軸は適用されましたが、Y軸は失敗しました
@@ -7417,7 +7374,6 @@ translations:
   Z is at its limit ({}mm): Z軸は限界に達しています ({}mm)
   Z is at the end of its travel: 'Zは可動範囲の端です'
   Z is not measured.: 'Z は測定されません。'
-  Z jog feedrate: Z軸のジョグ移動速度
   Z motor: "Zモーター"
   Z motor calibration failed: Z モーターの校正に失敗しました
   Z offset: 'Zオフセット'
@@ -8044,3 +8000,5 @@ translations:
   Start Queue: キューを開始
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : プリンターはホームに戻り、ベッドをノズルから離します。熱で柔らかくなり変形するスプールもあります。スプールをベッドから取り出したことを確認するまで、この画面からは何も動きません。コンピューターから送られた印刷やマクロはブロックされません。
+  "Switching toolheads took too long, so nothing was loaded": "ツールヘッドの切り替えに時間がかかりすぎたため、何もロードしていません"
+  "The lane did not switch toolheads, so nothing was loaded": "レーンのツールヘッドが切り替わらなかったため、何もロードしていません"

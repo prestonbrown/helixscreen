@@ -41,16 +41,15 @@ class MoonrakerPerformanceSource : public IPerformanceSource {
     /// host sample stream at this cadence instead of adding a timer.
     static constexpr std::chrono::seconds kDiskPollInterval{60};
 
-    /// Whether a disk read should go out now: never without a consumer, never while one is
-    /// in flight and recent, and otherwise when forced or the poll interval has passed.
-    static constexpr bool disk_read_due(bool wanted, bool in_flight,
+    /// Whether a disk read should go out now: never without a consumer or while one is in
+    /// flight, and otherwise when forced or the poll interval has passed. The read lists the
+    /// whole gcodes folder, so each miss in a row doubles the interval, up to 8 times it.
+    static constexpr bool disk_read_due(bool wanted, bool in_flight, int misses,
                                         std::chrono::steady_clock::duration since_last,
                                         bool force) {
-        if (!wanted)
+        if (!wanted || in_flight)
             return false;
-        if (in_flight && since_last < kDiskPollInterval)
-            return false;
-        return force || since_last >= kDiskPollInterval;
+        return force || since_last >= kDiskPollInterval * (1 << (misses < 3 ? misses : 3));
     }
 
     /// Reads that return no usable disk usage in a row. The third clears the published

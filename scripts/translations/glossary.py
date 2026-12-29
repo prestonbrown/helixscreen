@@ -18,7 +18,7 @@ import yaml
 from .locale_variants import AWAITING_TRANSLATION
 
 # Locales in column order (en is the key, so it is not a column).
-LOCALES = ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "uk", "zh"]
+LOCALES = ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "tr", "uk", "zh"]
 
 # Curated anchor terms grouped by theme. Each entry is an English key that
 # exists in the YAML; its committed translations define the canonical rendering.

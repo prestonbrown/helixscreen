@@ -313,6 +313,14 @@ class AmsSubscriptionBackend : public AmsBackend, public helix::IActiveSpoolSwit
         (void)slot_index;
         return AmsErrorHelper::not_supported("Measured load");
     }
+    /// For a backend that implements ILoadHeadChoice: load_filament() into @p head, checked and
+    /// claimed the same way.
+    AmsError run_load_into_head(int slot_index, int head);
+    virtual AmsError do_load_into_head(int slot_index, int head) {
+        (void)slot_index;
+        (void)head;
+        return AmsErrorHelper::not_supported("Choosing the head a load feeds");
+    }
     virtual AmsError do_unload_filament(int slot_index) = 0;
     virtual AmsError do_select_slot(int slot_index) = 0;
     virtual AmsError do_change_tool(int tool_number) = 0;
@@ -724,8 +732,9 @@ class AmsSubscriptionBackend : public AmsBackend, public helix::IActiveSpoolSwit
     };
 
     /// Check, claim, then call the hook. With @p batch the hook is do_filament_batch() and @p arg
-    /// is ignored.
-    AmsError run_filament_op(FilamentOp op, int arg, const std::vector<int>* batch = nullptr);
+    /// is ignored. A Load with @p head goes to do_load_into_head().
+    AmsError run_filament_op(FilamentOp op, int arg, const std::vector<int>* batch = nullptr,
+                             std::optional<int> head = std::nullopt);
 
     /// From a claim until the do_* hook returns. The action is set later, inside the hook or by the
     /// firmware's next frame; this covers the time until then without holding mutex_ across the

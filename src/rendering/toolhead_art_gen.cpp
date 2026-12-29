@@ -37,8 +37,9 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::ELEGOO_NEPTUNE4, "elegoo_neptune4", 0.7819f, 0.3315f, 0.9926f, 1.1209f, 0.4749f, 0.1016f},
     {ToolheadStyle::SOVOL_SV06, "sovol_sv06", 0.8164f, 0.4157f, 0.9920f, 1.1071f, 0.5423f, 0.2073f},
     {ToolheadStyle::SOVOL_SV07, "sovol_sv07", 0.9910f, 0.3646f, 0.9918f, 1.1807f, 0.5331f, 0.1507f},
+    {ToolheadStyle::SOVOL_M1D, "sovol_m1d", 0.4947f, 0.3479f, 0.9936f, 1.1103f, 0.6311f, 0.0131f},
     {ToolheadStyle::DEFAULT, "default", 0.6612f, 0.3890f, 0.9935f, 0.9224f, 0.4962f, 0.0739f},
 };
-const int kToolheadArtCount = 31;
+const int kToolheadArtCount = 32;
 
 } // namespace helix::ui

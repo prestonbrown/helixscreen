@@ -149,8 +149,11 @@ class AmsOperationSidebar {
      * The heat and the dispatch outlive this sidebar: closing the AMS panel
      * mid-preheat releases the stepper's held action, and the load still runs
      * once the nozzle is hot.
+     *
+     * @param head the head the user picked for a slot that can feed several
+     *        (ILoadHeadChoice::load_heads_for_slot()); unset asks first
      */
-    void handle_load_with_preheat(int slot_index);
+    void handle_load_with_preheat(int slot_index, std::optional<int> head = std::nullopt);
 
     /**
      * @brief Handle unload of a specific slot from the context menu.
@@ -195,6 +198,9 @@ class AmsOperationSidebar {
     static void register_callbacks_static();
 
   private:
+    /// Ask which of @p heads @p slot_index loads into, then load it there.
+    void ask_load_head(int slot_index, const std::vector<int>& heads);
+
     // Dependencies
     PrinterState& printer_state_;
 

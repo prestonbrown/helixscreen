@@ -50,22 +50,21 @@ static int spdlog_level_to_index(spdlog::level::level_enum level) {
 }
 
 // Language options - codes and display names
-// Order: en, en-GB, de, fr, es, ru, pt, it, pl, tr, nl, uk, zh, ja, ko (indices 0-14). A regional
-// variant sits right after its base language and is named in it ("English (UK)").
-// The CJK trio comes last so the ESP32 firmware (HELIX_HAS_CJK=0) drops it by
-// shortening the list, and every other index keeps its meaning: it ships no CJK
-// font and no zh/ja/ko pack (scripts/esp32_stage_assets.py, CJK_LOCALES). A saved
-// zh/ja/ko there reads as English. Settings store the code, so an index is
-// never persisted.
+// Order: en, en-GB, de, fr, es, ru, pt, it, pl, tr, nl, uk, sv, zh, ja, ko (indices 0-15). A
+// regional variant sits right after its base language and is named in it ("English (UK)"). The CJK
+// trio comes last so the ESP32 firmware (HELIX_HAS_CJK=0) drops it by shortening the list, and
+// every other index keeps its meaning: it ships no CJK font and no zh/ja/ko pack
+// (scripts/esp32_stage_assets.py, CJK_LOCALES). A saved zh/ja/ko there reads as English. Settings
+// store the code, so an index is never persisted.
 static const char* kLanguageCodes[] = {"en", "en-GB", "de", "fr", "es", "ru", "pt", "it",
-                                       "pl", "tr",    "nl", "uk", "zh", "ja", "ko"};
-static const int kLanguageCount = HELIX_HAS_CJK ? 15 : 12;
+                                       "pl", "tr",    "nl", "uk", "sv", "zh", "ja", "ko"};
+static const int kLanguageCount = HELIX_HAS_CJK ? 16 : 13;
 static const char* kLanguageOptionsText =
     HELIX_HAS_CJK
         ? "English\nEnglish (UK)\nDeutsch\nFrançais\nEspañol\nРусский\nPortuguês\nItaliano"
-          "\nPolski\nTürkçe\nNederlands\nУкраїнська\n中文\n日本語\n한국어"
+          "\nPolski\nTürkçe\nNederlands\nУкраїнська\nSvenska\n中文\n日本語\n한국어"
         : "English\nEnglish (UK)\nDeutsch\nFrançais\nEspañol\nРусский\nPortuguês\nItaliano"
-          "\nPolski\nTürkçe\nNederlands\nУкраїнська";
+          "\nPolski\nTürkçe\nNederlands\nУкраїнська\nSvenska";
 
 using settings::Scope;
 // Row order is SystemSettingsManager::Key.

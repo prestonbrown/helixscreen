@@ -401,7 +401,8 @@ TEST_CASE_METHOD(WizardLanguageUIFixture, "Each language row picks its language 
     const std::pair<const char*, const char*> rows[] = {
         {"lang_item_en_gb", "en-GB"}, {"lang_item_de", "de"}, {"lang_item_fr", "fr"},
         {"lang_item_es", "es"},       {"lang_item_ru", "ru"}, {"lang_item_pt", "pt"},
-        {"lang_item_it", "it"},       {"lang_item_uk", "uk"}, {"lang_item_en", "en"},
+        {"lang_item_it", "it"},       {"lang_item_uk", "uk"}, {"lang_item_sv", "sv"},
+        {"lang_item_en", "en"},
     };
     lv_obj_t* previous = nullptr;
     for (const auto& [name, code] : rows) {

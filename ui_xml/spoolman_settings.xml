@@ -9,10 +9,6 @@
     <overlay_panel-overlay_content style_pad_top="0"
                                    style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
                                    flex_flow="column">
-      <!-- Description text -->
-      <text_small name="description"
-                  width="100%" text="Configure Spoolman integration and weight sync settings."
-                  style_pad_left="#space_md" style_pad_right="#space_md" style_pad_bottom="#space_sm"/>
       <setting_group name="group_server">
         <!-- ================================================================== -->
         <!-- Server Setup (shown when Spoolman NOT configured, or while the      -->
@@ -96,69 +92,35 @@
             </ui_button>
           </lv_obj>
         </lv_obj>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- Local spools: copied into Spoolman once it is configured            -->
-      <!-- ================================================================== -->
-      <setting_group name="group_local_spools">
-        <bind_flag_if_eq subject="spool_export_shown" flag="hidden" ref_value="0"/>
-        <setting_group_header title="LOCAL SPOOLS"/>
+        <!-- Local spools: copied into Spoolman once it is configured -->
         <setting_action_row name="row_copy_local_spools"
                             label="Copy local spools to Spoolman" icon="content_copy"
-                            bind_description="spool_export_text" callback="on_spool_export_clicked"/>
+                            bind_description="spool_export_text" callback="on_spool_export_clicked">
+          <bind_flag_if_eq subject="spool_export_shown" flag="hidden" ref_value="0"/>
+        </setting_action_row>
       </setting_group>
       <!-- ================================================================== -->
-      <!-- Sync Settings                                                       -->
+      <!-- Weight sync                                                         -->
       <!-- ================================================================== -->
       <setting_group name="group_weight_sync">
-        <setting_group_header title="WEIGHT SYNC"/>
-        <lv_obj name="sync_card"
-                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"
-                style_pad_hor="#space_lg" flex_flow="row" style_flex_cross_place="center" style_pad_gap="0"
-                scrollable="false">
-          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
-          <!-- Sync toggle -->
-          <lv_obj height="content"
-                  flex_grow="1" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
-                  style_flex_cross_place="center" scrollable="false">
-            <lv_obj height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
-              <text_body text="Sync with Spoolman"/>
-              <text_small text="Auto-poll for weight updates"/>
-            </lv_obj>
-            <ui_switch name="sync_toggle" size="small">
-              <bind_state_if_eq subject="ams_spoolman_sync_enabled" state="checked" ref_value="1"/>
-              <event_cb trigger="value_changed" callback="on_ams_spoolman_sync_toggled"/>
-            </ui_switch>
-          </lv_obj>
-          <!-- Vertical divider -->
-          <divider_vertical style_margin_left="#space_md" style_margin_right="#space_md"/>
-          <!-- Refresh interval -->
-          <lv_obj height="content"
-                  flex_grow="1" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
-                  style_flex_cross_place="center" scrollable="false">
-            <text_body text="Refresh Interval"/>
-            <lv_dropdown name="interval_dropdown"
-                         width="100" height="36" options="30s&#10;1 min&#10;2 min&#10;5 min"
-                         options_tag="30s&#10;1 min&#10;2 min&#10;5 min" style_pad_left="#space_sm"
-                         style_pad_right="#space_sm">
-              <event_cb trigger="value_changed" callback="on_ams_spoolman_interval_changed"/>
-            </lv_dropdown>
-          </lv_obj>
-        </lv_obj>
-        <!-- ================================================================== -->
-        <!-- Info Note                                                          -->
-        <!-- ================================================================== -->
-        <lv_obj name="info_note"
-                width="100%" height="content" style_pad_all="#space_sm" style_pad_left="#space_lg"
-                style_pad_right="#space_lg" flex_flow="row" style_flex_main_place="start"
-                style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
-          <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
-          <icon src="info" size="sm" variant="secondary"/>
-          <text_small width="100%"
-                      flex_grow="1"
-                      text="Weight data is synced from Spoolman to display remaining filament. Changes are also synced when prints start, pause, or complete."
-                      style_text_color="#text_muted"/>
-        </lv_obj>
+        <bind_flag_if_eq subject="printer_has_spoolman" flag="hidden" ref_value="0"/>
+        <setting_row name="row_weight_sync"
+                     label="Sync with Spoolman" icon="refresh"
+                     description="Weight data is synced from Spoolman to display remaining filament. Changes are also synced when prints start, pause, or complete.">
+          <ui_switch name="sync_toggle" size="small">
+            <bind_state_if_eq subject="ams_spoolman_sync_enabled" state="checked" ref_value="1"/>
+            <event_cb trigger="value_changed" callback="on_ams_spoolman_sync_toggled"/>
+          </ui_switch>
+        </setting_row>
+        <setting_row name="row_sync_interval" label="Refresh Interval" icon="clock">
+          <bind_flag_if_eq subject="ams_spoolman_sync_enabled" flag="hidden" ref_value="0"/>
+          <lv_dropdown name="interval_dropdown"
+                       width="100" height="36" options="30s&#10;1 min&#10;2 min&#10;5 min"
+                       options_tag="30s&#10;1 min&#10;2 min&#10;5 min" style_pad_left="#space_sm"
+                       style_pad_right="#space_sm">
+            <event_cb trigger="value_changed" callback="on_ams_spoolman_interval_changed"/>
+          </lv_dropdown>
+        </setting_row>
       </setting_group>
       <!-- ================================================================== -->
       <!-- Label Printer + Barcode Scanner (open sub-panels)                  -->

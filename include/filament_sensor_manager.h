@@ -439,6 +439,12 @@ class FilamentSensorManager : public sensors::SensorManager {
     bool parse_status(const nlohmann::json& status) override;
     void on_discovered(const PrinterDiscovery& hw) override;
     void on_entries_changed() override;
+    /// Sensors with a lane cover only their own lane; without one, only on a
+    /// single-head printer.
+    [[nodiscard]] bool covers_missing_locked(const sensors::SensorEntry& present,
+                                             const sensors::SensorEntry& holder,
+                                             const std::string& saved,
+                                             bool single_toolhead) const override;
     void on_printer_forgotten() override;
     void read_entry_extra(sensors::SensorEntry& entry, const nlohmann::json& saved) override;
     void write_entry_extra(const sensors::SensorEntry& entry, nlohmann::json& out) const override;

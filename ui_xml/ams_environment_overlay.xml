@@ -51,14 +51,14 @@
              The chips name lanes the way the tabs above do. Every chip starts
              selected, which is the whole unit. Each chip is a full finger target; the
              room comes from the comfort list, which wraps while the chips show.
-             Rotate turns the selected spools while they dry; a dryer with one shared
-             heater shows Rotate alone. A unit has chips or not in every state, so the
-             row never moves the unit's picture. -->
+             A unit has chips or not in every state, so the row never moves the unit's
+             picture. Rotate sits with the controls, so a shared-heater dryer that only
+             rotates keeps the picture's full height. -->
         <lv_obj name="dry_gate_row"
                 width="100%" height="content" flex_flow="row" style_flex_main_place="center"
                 style_flex_cross_place="center" style_flex_track_place="center" style_pad_all="0"
                 style_pad_gap="#space_sm" scrollable="false" hidden="true">
-          <bind_flag_if cond="env_dry_gate_count eq 0 and env_dry_rotate_visible eq 0" flag="hidden"/>
+          <bind_flag_if_eq subject="env_dry_gate_count" flag="hidden" ref_value="0"/>
           <!-- Its own container, so the subject-bound repeat is the sole child. -->
           <lv_obj name="dry_gate_chips"
                   width="content" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
@@ -69,14 +69,6 @@
                            label_subject="env_dry_gate_label_${i}" radius="#border_radius" min_width="#touch_target_min"
                            pad_hor="#space_md"/>
             </repeat>
-          </lv_obj>
-          <lv_obj name="dry_rotate_wrap"
-                  width="content" height="content" style_pad_all="0" scrollable="false" hidden="true">
-            <bind_flag_if_eq subject="env_dry_rotate_visible" flag="hidden" ref_value="0"/>
-            <choice_chip name="dry_rotate_chip"
-                         height="#touch_target_min" callback="on_env_dry_rotate_clicked"
-                         selected_subject="env_dry_rotate_on" label_subject="env_dry_rotate_label"
-                         radius="#border_radius" min_width="#touch_target_min" pad_hor="#space_md"/>
           </lv_obj>
         </lv_obj>
 
@@ -210,6 +202,16 @@
                 <bind_flag_if_not_eq subject="env_zone_state" flag="hidden" ref_value="1"/>
                 <icon src="progress_clock" size="sm" variant="secondary"/>
                 <text_small name="queued_banner_label" flex_grow="1" bind_text="env_queued_banner_text" long_mode="wrap"/>
+              </lv_obj>
+
+              <!-- Rotate turns the selected spools while they dry. -->
+              <lv_obj name="dry_rotate_wrap"
+                      width="content" height="content" style_pad_all="0" scrollable="false" hidden="true">
+                <bind_flag_if_eq subject="env_dry_rotate_visible" flag="hidden" ref_value="0"/>
+                <choice_chip name="dry_rotate_chip"
+                             height="#touch_target_min" callback="on_env_dry_rotate_clicked"
+                             selected_subject="env_dry_rotate_on" label_subject="env_dry_rotate_label"
+                             radius="#border_radius" min_width="#touch_target_min" pad_hor="#space_md"/>
               </lv_obj>
 
               <!-- While a cycle runs, the preset and the fields show its values and stay

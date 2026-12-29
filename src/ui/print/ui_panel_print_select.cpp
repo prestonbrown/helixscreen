@@ -340,6 +340,7 @@ void PrintSelectPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(files_empty_subject_, 0, "print_select_files_empty", subjects_);
     UI_MANAGED_SUBJECT_INT(context_banner_shown_subject_, 0, "print_select_context_banner_shown",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(listing_failed_subject_, 0, "print_select_listing_failed", subjects_);
 
     // Initialize can print subject (1 = can print, 0 = print in progress)
     // XML binding disables print button when value is 0
@@ -521,6 +522,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
         self->last_populated_path_ = self->current_path_;
         self->file_list_loaded_ = true;
         self->update_empty_state();
+        self->note_listing_result(true);
     });
 
     // Initialize file data provider for Moonraker files
@@ -566,6 +568,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                           panel->get_name(), c->files.size());
 
             panel->refresh_guard_.release();
+            panel->note_listing_result(true);
             helix::format_unfetched_print_times(c->files);
 
             // Snapshot previous file list (filename + modified time, in sorted
@@ -737,10 +740,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                     self->refresh_files(/*force=*/true);
                     return;
                 }
-                // A printer refusing our login says why in its own message.
-                if (!helix::moonraker_auth::unauthorized()) {
-                    NOTIFY_ERROR(lv_tr("Failed to refresh file list"));
-                }
+                self->note_listing_result(false);
             });
         });
 
@@ -1015,6 +1015,17 @@ void PrintSelectPanel::hide_context_banner() {
     lv_subject_set_int(&context_banner_shown_subject_, 0);
 }
 
+void PrintSelectPanel::note_listing_result(bool ok) {
+    // A USB listing on screen is not the one that failed, and a printer refusing
+    // our login says why in its own message.
+    const bool usb_shown = usb_source_ && usb_source_->is_usb_active();
+    const bool show = !ok && !usb_shown && !helix::moonraker_auth::unauthorized();
+    lv_subject_set_int(&listing_failed_subject_, show ? 1 : 0);
+    if (file_poll_timer_) {
+        lv_timer_set_period(file_poll_timer_, ok ? kFilePollIntervalMs : kFilePollFailedIntervalMs);
+    }
+}
+
 void PrintSelectPanel::refresh_files(bool force) {
     // Listing, metadata and thumbnail traffic waits for the first visit; every
     // caller before it (setup, set_api, connect edges) is superseded by the
@@ -1038,7 +1049,9 @@ void PrintSelectPanel::refresh_files(bool force) {
         return;
     }
 
-    const auto acquire = refresh_guard_.try_acquire(force);
+    // A listing under way for another folder does not answer for this one; the
+    // provider drops it when it lands.
+    const auto acquire = refresh_guard_.try_acquire(force || current_path_ != requested_path_);
     if (acquire == helix::InFlightGuard::AcquireResult::Skipped) {
         spdlog::debug("[{}] refresh_files() skipped: previous request still in-flight", get_name());
         return;
@@ -1050,6 +1063,8 @@ void PrintSelectPanel::refresh_files(bool force) {
                      "response as lost and retrying",
                      get_name(), refresh_guard_.stuck_threshold().count());
     }
+
+    requested_path_ = current_path_;
 
     // The listing coming back may order the files differently: a read under
     // way would answer for a card that has moved.

@@ -6446,6 +6446,7 @@
     },
     {
       "id": "sovol_m1d",
+      "toolhead_style": "sovol_m1d",
       "name": "Sovol M1D Essential",
       "aliases": [
         "Sovol M1D"
@@ -6508,6 +6509,7 @@
     },
     {
       "id": "sovol_m1d_advanced",
+      "toolhead_style": "sovol_m1d",
       "name": "Sovol M1D Advanced",
       "manufacturer": "Sovol",
       "image": "sovol-m1d-enclosed.png",

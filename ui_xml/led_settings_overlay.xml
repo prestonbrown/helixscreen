@@ -10,14 +10,10 @@
     <overlay_panel-overlay_content style_pad_top="0"
                                    style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
                                    flex_flow="column">
-      <!-- ================================================================== -->
-      <!-- STARTUP SECTION -->
-      <!-- ================================================================== -->
-      <setting_group name="group_startup">
-        <setting_group_header title="STARTUP" icon="power" hide_icon="false"/>
+      <setting_group name="group_led">
         <setting_toggle_row name="row_led_on_at_start"
                             label="LED on at Start" icon="light"
-                            description="Turn on the lights your light buttons control"
+                            description="Turn on the lights your light buttons control. Off leaves them as they are."
                             subject="led_on_at_start_enabled" callback="on_led_on_at_start_changed"/>
         <setting_slider_row name="row_startup_brightness"
                             label="Startup Brightness" icon="lightbulb_on_50"
@@ -27,12 +23,6 @@
                             commit_callback="on_startup_brightness_commit">
           <bind_flag_if_eq subject="led_on_at_start_enabled" flag="hidden" ref_value="0"/>
         </setting_slider_row>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- CHAMBER LIGHT SECTION -->
-      <!-- ================================================================== -->
-      <setting_group name="group_chamber_light">
-        <setting_group_header title="CHAMBER LIGHT" icon="light" hide_icon="false"/>
         <setting_toggle_row name="row_keep_light_after_failure"
                             label="Keep light on after a failed print" icon="lightbulb_on"
                             description="Hold the chamber light on after a pause, error or cancel"
@@ -47,12 +37,6 @@
                               callback="on_led_idle_timer_changed">
           <bind_flag_if_eq subject="led_idle_timer_visible" flag="hidden" ref_value="0"/>
         </setting_dropdown_row>
-      </setting_group>
-      <!-- ================================================================== -->
-      <!-- AUTO STATE SECTION -->
-      <!-- ================================================================== -->
-      <setting_group name="group_auto_state">
-        <setting_group_header title="AUTO STATE" icon="tune" hide_icon="false"/>
         <setting_toggle_row name="row_auto_state_enabled"
                             label="Automatic LED Control" icon="tune_variant"
                             description="Change LED color based on printer state" subject="led_auto_state_enabled"
@@ -83,35 +67,18 @@
             <led_auto_state_row index="5" key="complete" label="Complete" icon="check_circle"/>
           </if>
         </lv_obj>
+        <setting_row name="row_macro_devices"
+                     label="Macro Devices" icon="code_braces"
+                     description="Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.">
+          <ui_button name="btn_add_macro_device" height="#button_height_sm" icon="plus" text="Add">
+            <event_cb trigger="clicked" callback="on_add_macro_device"/>
+          </ui_button>
+        </setting_row>
       </setting_group>
-      <!-- ================================================================== -->
-      <!-- MACRO DEVICES SECTION (kept on setting_section_header: uses Add action button) -->
-      <!-- ================================================================== -->
-      <setting_section_header title="MACRO DEVICES"
-                              icon="code_braces" action_button_text="Add" action_button_icon="plus"
-                              action_button_callback="on_add_macro_device" hide_action_button="false"
-                              hide_action_button_icon="false"/>
-      <setting_info_row name="macro_devices_empty"
-                        label="No macro devices configured" icon="code_braces" value="Tap + to add">
-        <bind_flag_if_not_eq subject="led_macro_count" flag="hidden" ref_value="0"/>
-      </setting_info_row>
-      <text_body name="macro_devices_none_detected"
-                 width="100%" text="No LED macros detected on your printer. Add Klipper macros for LED control first."
-                 long_mode="wrap" style_text_color="#text_subtle" style_pad_left="#space_xl" style_pad_right="#space_xl">
-        <bind_flag_if cond="led_macro_count gt 0 or led_macro_discovered_count gt 0" flag="hidden"/>
-      </text_body>
       <!-- One setting_macro_card per configured device, created by C++ -->
       <lv_obj name="macro_devices_container"
               width="100%" height="content" flex_flow="column" style_pad_gap="#space_sm" style_bg_opa="0"
-              style_border_width="0" style_pad_all="0" scrollable="false"/>
-      <!-- Info note about macro devices -->
-      <lv_obj width="100%"
-              height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_md" style_pad_bottom="#space_lg" flex_flow="row" style_flex_cross_place="center"
-              style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0">
-        <icon src="info" size="xs" variant="secondary"/>
-        <text_small text="Assign Klipper macros to control LEDs via on/off, toggle, or presets"/>
-      </lv_obj>
+              style_border_width="0" style_pad_ver="0" style_pad_hor="#space_sm" scrollable="false"/>
     </overlay_panel-overlay_content>
   </view>
 </component>

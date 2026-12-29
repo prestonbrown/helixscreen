@@ -45,8 +45,7 @@
       <!-- RETRACT SPEED SECTION -->
       <!-- ================================================================== -->
       <retraction_slider_section name="retract_speed_section"
-                                 setting="retract_speed" title="Retract Speed"
-                                 description="Speed of retraction movement" field_user_data="1" min="10" max="80"
+                                 setting="retract_speed" title="Retract Speed" field_user_data="1" min="10" max="80"
                                  value="35" min_label="10" min_label_width="30" max_label="80" max_label_width="30"/>
       <!-- Divider -->
       <divider_horizontal/>
@@ -63,9 +62,8 @@
       <!-- UNRETRACT SPEED SECTION -->
       <!-- ================================================================== -->
       <retraction_slider_section name="unretract_speed_section"
-                                 setting="unretract_speed" title="Unretract Speed" description="Speed of prime movement"
-                                 field_user_data="3" min="10" max="60" value="35" min_label="10" min_label_width="30"
-                                 max_label="60" max_label_width="30"/>
+                                 setting="unretract_speed" title="Unretract Speed" field_user_data="3" min="10" max="60"
+                                 value="35" min_label="10" min_label_width="30" max_label="60" max_label_width="30"/>
       <!-- Spacer to push info to bottom -->
       <lv_obj width="100%" flex_grow="1" scrollable="false"/>
       <!-- Info Note at bottom -->

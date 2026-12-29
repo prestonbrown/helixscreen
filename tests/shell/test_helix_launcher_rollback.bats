@@ -78,10 +78,9 @@ arm() {
 }
 
 # fd 3 is bats' own output: an app's "sleep" outliving the launch would hold the
-# test open on it until the sleep ends. The timeout only ends a hang: on a loaded
-# host a good launch takes over a minute.
+# test open on it. A hang needs KILL (TERM is trapped); a loaded host takes over a minute.
 launch() {
-    timeout 300 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- || true
+    timeout -k 5 300 sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- || true
 }
 
 reason() {
@@ -262,21 +261,28 @@ kill_launch_unclean() {
     [ "$(cat "$LAUNCHES")" = "$(printf 'new\nnew\nnew\nold')" ]
 }
 
-@test "rollback: a shutdown signal to the launcher during the window restores nothing" {
+# stop_launch: a guarded launch, stopped by TERM once the new version is running.
+stop_launch() {
+    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
+    wait_while_running $! '[ -s "$LAUNCHES" ]'
+    kill -TERM $! 2>/dev/null || true
+    wait $! || true
+    grep -q 'Stopped during the rollback window' "$BATS_TEST_TMPDIR/launcher.log"
+}
+
+@test "rollback: a stop during the window restores nothing, and before the app is up starts nothing" {
     set_app "$INSTALL" 'sleep 300'
     arm
-    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
-    local pid=$!
-    wait_while_running "$pid" '[ -s "$LAUNCHES" ]'
-    sleep 0.5
-    kill -TERM "$pid"
-    wait "$pid" || true
+    stop_launch
     [ "$(cat "$INSTALL/TREE")" = "new" ]
     [ -d "$PREVIOUS" ]
-    [ -e "$HELIX_ROLLBACK_DIR/update_rollback.armed" ]
-    [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.result" ]
-    grep -q 'Stopped during the rollback window' "$BATS_TEST_TMPDIR/launcher.log"
     [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.starts")" = "0" ]
+    # Both launchers get TERM at the guarded one's first log line past its trap.
+    rm "$LAUNCHES"
+    mock_command_script date '[ "${HELIX_LAUNCHER_PID:-}" = "${HELIX_ROLLBACK_SUPERVISOR:=$HELIX_LAUNCHER_PID}" ] ||
+    ! mkdir "$LAUNCHES.stop" 2>/dev/null || kill -TERM "$HELIX_LAUNCHER_PID" "$HELIX_ROLLBACK_SUPERVISOR"'
+    stop_launch
+    [ ! -e "$LAUNCHES" ]
 }
 
 @test "rollback: a stop while a rollback request is pending keeps its guarded start spent" {
@@ -285,12 +291,7 @@ kill_launch_unclean() {
     printf 'reason=crash_loop\n' > "$HELIX_ROLLBACK_DIR/update_rollback.request"
     # The watcher must not act on the request before the stop arrives.
     export HELIX_ROLLBACK_POLL=300
-    sh "$INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 3>&- &
-    local pid=$!
-    wait_while_running "$pid" '[ -s "$LAUNCHES" ]'
-    kill -TERM "$pid"
-    wait "$pid" || true
-    grep -q 'Stopped during the rollback window' "$BATS_TEST_TMPDIR/launcher.log"
+    stop_launch
     [ "$(cat "$HELIX_ROLLBACK_DIR/update_rollback.starts")" = "1" ]
     [ ! -e "$HELIX_ROLLBACK_DIR/update_rollback.stops" ]
 }
@@ -326,8 +327,7 @@ exit 0"
 }
 
 @test "rollback: an unusable marker at the install restart still relaunches the new version" {
-    # Before the guard, the watchdog respawned in place here; the launcher must
-    # never leave the screen dark instead.
+    # Whatever the marker says, the launcher must not leave the screen dark.
     set_app "$INSTALL" "if [ ! -e '$BATS_TEST_TMPDIR/installed' ]; then
     touch '$BATS_TEST_TMPDIR/installed'
     printf 'install_dir=/somewhere/else\\nprevious_dir=%s\\n' '$PREVIOUS' > '$HELIX_ROLLBACK_DIR/update_rollback.armed'

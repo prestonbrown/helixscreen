@@ -95,6 +95,17 @@ std::vector<std::string> led_action_types() {
     return types;
 }
 
+helix::led::LedStateAction led_shown_action(const std::string& state_key,
+                                            const std::vector<std::string>& types) {
+    const auto* mapping = helix::led::LedAutoState::instance().get_mapping(state_key);
+    helix::led::LedStateAction action = mapping ? *mapping : helix::led::LedStateAction{};
+    if (action.action_type == "color" &&
+        std::find(types.begin(), types.end(), "color") == types.end()) {
+        action.action_type = "brightness";
+    }
+    return action;
+}
+
 const char* led_action_label(const std::string& type) {
     if (type == "off")
         return "Off";
@@ -261,7 +272,6 @@ void LedSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING_N(macro_field_options_, macro_field_options_buf_.initial(),
                                 helix::ui::SizedOptions::kInitialCapacity, "",
                                 "led_macro_field_options", subjects_);
-    UI_MANAGED_SUBJECT_INT(macro_count_, 0, "led_macro_count", subjects_);
     UI_MANAGED_SUBJECT_INT(macro_discovered_count_, 0, "led_macro_discovered_count", subjects_);
 
     UI_MANAGED_SUBJECT_STRING(auto_action_options_, auto_action_options_buf_, "",
@@ -595,7 +605,6 @@ void LedSettingsOverlay::populate_macro_devices_impl() {
         clamp(macro_draft_preset_sel_pool_.at(p));
     }
     lv_subject_set_int(&macro_discovered_count_, static_cast<int>(discovered.size()));
-    lv_subject_set_int(&macro_count_, static_cast<int>(macros.size()));
 
     for (int i = 0; i < static_cast<int>(macros.size()); i++) {
         const auto& macro = macros[i];
@@ -1010,7 +1019,6 @@ void LedSettingsOverlay::populate_auto_state_rows() {
     if (!overlay_root_)
         return;
 
-    auto& auto_state = helix::led::LedAutoState::instance();
     publish_auto_color_presets();
 
     // Capability-filtered action types, shared by every row's dropdown
@@ -1045,8 +1053,7 @@ void LedSettingsOverlay::populate_auto_state_rows() {
     lv_subject_set_int(&auto_macro_count_, static_cast<int>(macros.size()));
 
     for (size_t row = 0; row < kStateRowCount; ++row) {
-        const auto* mapping = auto_state.get_mapping(kStateRows[row].key);
-        publish_auto_state_row(row, mapping ? *mapping : helix::led::LedStateAction{});
+        publish_auto_state_row(row, led_shown_action(kStateRows[row].key, action_type_options_));
     }
 
     spdlog::debug("[{}] Auto-state rows populated ({} states)", get_name(), kStateRowCount);

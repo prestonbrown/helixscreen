@@ -26,8 +26,8 @@ using json = nlohmann::json;
 
 namespace {
 
-/// A reader object's first status: every key present (SPEC.md §2.2).
-json reader_status() {
+/// A source's first `tags`: every key present (SPEC.md §2.2).
+json reader_tags() {
     return {{"readers",
              {{"front", {{"type", "pn532"}, {"alive", true}, {"lanes", {"E1"}}}},
               {"rear", {{"type", "pn532"}, {"alive", true}, {"lanes", {"E2"}}}},
@@ -113,20 +113,22 @@ TEST_CASE("a tag that changes on a lane tells the UI once", "[ams][lane_tags]") 
     changer.set_event_callback([&](const std::string& event, const std::string&) {
         changes += event == helix::AmsBackend::EVENT_STATE_CHANGED;
     });
-    changer.feed(json{{"lane_tags front", reader_status()}});
+    changer.feed(json{{"lane_tags front", {{"tags", reader_tags()}}}});
     CHECK(changes == 1);
-    changer.feed(json{{"lane_tags front", reader_status()}});
+    changer.feed(json{{"lane_tags front", {{"tags", reader_tags()}}}});
     CHECK(changes == 1);
 }
 
 TEST_CASE("a lane reads the source that has a tag on it", "[ams][lane_tags]") {
     Board board;
-    board.apply({{"lane_tags a", {{"lanes", {{"E1", {{"present", false}, {"uid", "OLD"}}}}}}},
-                 {"lane_tags b", {{"lanes", {{"E1", {{"present", true}, {"uid", "NEW"}}}}}}}});
+    board.apply(
+        {{"lane_tags a", {{"tags", {{"lanes", {{"E1", {{"present", false}, {"uid", "OLD"}}}}}}}}},
+         {"lane_tags b", {{"tags", {{"lanes", {{"E1", {{"present", true}, {"uid", "NEW"}}}}}}}}}});
     CHECK(board.lane("E1") == LaneTag{true, "NEW"});
 
     // With no tag present anywhere, the first source by name answers.
-    board.apply({{"lane_tags b", {{"lanes", {{"E1", {{"present", false}, {"uid", "NEW"}}}}}}}});
+    board.apply(
+        {{"lane_tags b", {{"tags", {{"lanes", {{"E1", {{"present", false}, {"uid", "NEW"}}}}}}}}}});
     CHECK(board.lane("E1") == LaneTag{false, "OLD"});
 
     CHECK_FALSE(board.lane("E9").has_value());
@@ -135,11 +137,12 @@ TEST_CASE("a lane reads the source that has a tag on it", "[ams][lane_tags]") {
 TEST_CASE("a lane whose reader serves other lanes is marked shared", "[ams][lane_tags]") {
     Board board;
     board.apply({{"lane_tags desk",
-                  {{"readers", {{"r", {{"lanes", {"E1", "E2"}}}}, {"own", {{"lanes", {"E3"}}}}}},
-                   {"lanes",
-                    {{"E1", {{"present", true}, {"uid", "04AA"}}},
-                     {"E2", {{"present", true}, {"uid", "04AA"}}},
-                     {"E3", {{"present", true}, {"uid", "04BB"}}}}}}}});
+                  {{"tags",
+                    {{"readers", {{"r", {{"lanes", {"E1", "E2"}}}}, {"own", {{"lanes", {"E3"}}}}}},
+                     {"lanes",
+                      {{"E1", {{"present", true}, {"uid", "04AA"}}},
+                       {"E2", {{"present", true}, {"uid", "04AA"}}},
+                       {"E3", {{"present", true}, {"uid", "04BB"}}}}}}}}}});
     CHECK(board.lane("E1")->shared_reader);
     CHECK(board.lane("E2")->shared_reader);
     CHECK_FALSE(board.lane("E3")->shared_reader);
@@ -147,7 +150,7 @@ TEST_CASE("a lane whose reader serves other lanes is marked shared", "[ams][lane
 
 TEST_CASE("lane_status tags arrive whole and null clears them", "[ams][lane_tags]") {
     Board board;
-    CHECK(board.apply({{"lane_status", {{"tags", reader_status()}}}}));
+    CHECK(board.apply({{"lane_status", {{"tags", reader_tags()}}}}));
     CHECK(board.lane("E1") == LaneTag{true, "04A1B2C3D4E580"});
 
     // A lane_status frame without `tags` leaves them alone.
@@ -166,12 +169,13 @@ TEST_CASE("lane_status tags arrive whole and null clears them", "[ams][lane_tags
 
 TEST_CASE("each source's pending tag is kept by source", "[ams][lane_tags]") {
     Board board;
-    board.apply({{"lane_tags desk", {{"pending", {{"uid", "04AA"}, {"spool", nullptr}}}}}});
+    board.apply(
+        {{"lane_tags desk", {{"tags", {{"pending", {{"uid", "04AA"}, {"spool", nullptr}}}}}}}});
     const auto pending = board.pending();
     REQUIRE(pending.size() == 1);
     CHECK(pending.at("lane_tags desk").uid == "04AA");
 
-    board.apply({{"lane_tags desk", {{"pending", nullptr}}}});
+    board.apply({{"lane_tags desk", {{"tags", {{"pending", nullptr}}}}}});
     CHECK(board.pending().empty());
 }
 
@@ -179,7 +183,7 @@ TEST_CASE_METHOD(HelixTestFixture, "a backend reports each lane's tag by the lan
                  "[ams][lane_tags][lane_status]") {
     LaneStatusHarness b;
     b.feed({{"lane_status", lane_status_with_lanes({"E1", "E2", "E3"})},
-            {"lane_tags front", reader_status()}});
+            {"lane_tags front", {{"tags", reader_tags()}}}});
 
     CHECK(b.lane_tag(0) == LaneTag{true, "04A1B2C3D4E580"});
     CHECK(b.lane_tag(1) == LaneTag{false, "04F1E2D3C4B580"});
@@ -187,16 +191,11 @@ TEST_CASE_METHOD(HelixTestFixture, "a backend reports each lane's tag by the lan
     // An index with no lane has no name a reader could report it by.
     CHECK_FALSE(b.lane_tag(3).has_value());
 
-    SECTION("a later frame moves the reading") {
-        b.feed({{"lane_tags front", {{"lanes", {{"E2", {{"present", true}, {"uid", "04BB"}}}}}}}});
-        CHECK(b.lane_tag(1) == LaneTag{true, "04BB"});
-        CHECK_FALSE(b.lane_tag(0).has_value());
-    }
-    SECTION("the producer's own tags read the same way") {
-        b.feed({{"lane_status",
-                 {{"tags", {{"lanes", {{"E3", {{"present", true}, {"uid", "04CC"}}}}}}}}}});
-        CHECK(b.lane_tag(2) == LaneTag{true, "04CC"});
-    }
+    // A later frame moves the reading.
+    b.feed({{"lane_tags front",
+             {{"tags", {{"lanes", {{"E2", {{"present", true}, {"uid", "04BB"}}}}}}}}}});
+    CHECK(b.lane_tag(1) == LaneTag{true, "04BB"});
+    CHECK_FALSE(b.lane_tag(0).has_value());
 }
 
 TEST_CASE("a filament system finds and subscribes every tag reader object",

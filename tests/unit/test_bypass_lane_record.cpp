@@ -309,7 +309,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a filament system that arrives takes over the
     AmsState::instance().sync_from_backend();
     settle();
 
-    const json moved = printer.client.mock_db_get("helix-screen-afc-overrides", "lane3");
+    const json moved = printer.client.mock_db_get("helix-screen-afc-overrides", "bypass");
     REQUIRE(moved.is_object());
     CHECK(moved["lane_name"] == "bypass");
     CHECK(moved["filament_type"] == "ASA");
@@ -447,7 +447,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     AmsState::instance().sync_from_backend();
     settle();
     REQUIRE(afc->publishes_ == 1); // the handover, refused
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3").is_null());
+    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "bypass").is_null());
     CHECK(printer.client.mock_db_get("lane_data", "lane1").is_object());
     auto spool = AmsState::instance().get_external_spool_info();
     REQUIRE(spool.has_value());
@@ -468,7 +468,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     const std::string material = edited ? "PETG" : "ASA";
     CHECK(afc->publishes_ == 2);
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3")["filament_type"] ==
+    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "bypass")["filament_type"] ==
           material);
     // Shown by the holder now, so AmsState's copy goes.
     CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());

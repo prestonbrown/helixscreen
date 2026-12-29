@@ -213,6 +213,7 @@ struct StateDelta {
     std::optional<Message> message;
     std::optional<std::vector<LaneDataRecord>> lanes;
     std::optional<UnitsDelta> units;
+    bool no_lanes = false; ///< `lanes` present and an empty list
     std::optional<std::vector<std::string>> hubs;
     std::optional<std::vector<std::string>> buffers;
     std::optional<std::vector<std::string>> extruders;
@@ -308,8 +309,11 @@ struct AceUnitDelta {
     std::optional<float> dryer_target_c;    ///< `ace_dryer_target`
     std::optional<int> dryer_remaining_min; ///< `ace_dryer_remain`
     std::optional<int> dryer_duration_min;  ///< `ace_dryer_duration`
-    std::optional<float> temperature_c;     ///< `ace_temp`, the box's ambient reading
-    std::optional<float> humidity_pct;      ///< `ace_humidity` (ACE 2 only)
+    /// `ace_dry_rotate`: the cycle turns the spools (AFC_ACE_DRY ROTATE=1). Its
+    /// key says the AFC in use can rotate an ACE's spools at all.
+    std::optional<bool> dry_rotate;
+    std::optional<float> temperature_c; ///< `ace_temp`, the box's ambient reading
+    std::optional<float> humidity_pct;  ///< `ace_humidity` (ACE 2 only)
     /// `ace_slots`, by ACE slot (0-based): each slot's tag, nullopt where the
     /// ACE has no tag read for it (no tag, a read in progress, no spool).
     std::optional<std::vector<std::optional<ams::TagReading>>> slot_tags;
@@ -350,6 +354,33 @@ struct AceAction {
 /// are AFC_ACE.py's `_DRYER_IDLE`.
 [[nodiscard]] bool ace_dryer_running(const std::string& status);
 
+/// The dryer and climate a Bambu AMS run through AFC publishes on its
+/// `AFC_BambuAMS <name>` object (AFC_BambuAMS.py get_status). The cycle's
+/// numbers go null when no cycle runs, which clears them.
+struct BambuUnitDelta {
+    /// `has_heater`: false on a unit that cannot dry (AMS, AMS lite). Its key is
+    /// what says the unit is one.
+    std::optional<bool> has_heater;
+    std::optional<float> dry_max_temp_c; ///< `dry_max_temp`: the hottest it dries at
+    std::optional<bool> drying;          ///< `drying`
+    Clearable<float> dry_target_c;       ///< `dry_target`
+    Clearable<int> dry_remaining_min;    ///< `dry_remaining`, published in seconds
+    Clearable<int> dry_duration_min;     ///< `dry_minutes`
+    Clearable<int> dry_rotate;           ///< `dry_rotate`: 1 while the cycle turns the spools
+    Clearable<float> temperature_c;      ///< `temperature`; null while the box reports none
+    Clearable<float> humidity_pct;       ///< `humidity`; null while the box reports none
+    /// `ams_model`, the hardware: ams1, ams2 (AMS 2 Pro), ht, lite, or boxed
+    /// (an AMS whose generation is unknown).
+    std::optional<std::string> model;
+    /// `fw_version` and `fw_model`, the unit's answer to the version query; null until it answers.
+    Clearable<std::string> fw_version;
+    Clearable<std::string> fw_model;
+};
+
+/// Whether a unit's firmware is a BMCU's. A BMCU answers as an AMS and AFC lists it as one, but
+/// its version is 10 or later or all zeros, which no AMS firmware is (AFC's is_bmcu()).
+[[nodiscard]] bool is_bmcu_firmware(const std::string& version, const std::string& model);
+
 /// One unit-level object (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid, AFC_ACE, ...).
 struct UnitObjectDelta {
     std::optional<std::vector<std::string>> lanes;
@@ -358,6 +389,8 @@ struct UnitObjectDelta {
     std::optional<std::vector<std::string>> buffers;
     /// Set when the object carries any `ace_` hardware field.
     std::optional<AceUnitDelta> ace;
+    /// Set when the object carries any of a Bambu AMS's dryer or climate fields.
+    std::optional<BambuUnitDelta> bambu;
     /// A CFS unit's `cfs.lanes.<lane>.tag`, by lane name: the decoded tag, or
     /// nullopt for a lane whose last read found none (AFC_CFS.py, AFC DEV).
     std::optional<std::map<std::string, std::optional<ams::TagReading>>> cfs_lane_tags;
@@ -412,6 +445,26 @@ struct OamsEnvironmentReading {
 [[nodiscard]] std::vector<OamsEnvironmentReading>
 parse_oams_environment(const nlohmann::json& params);
 
+/// A filament switch (`AFC_BridgeBox_switch <name>`): one box that routes the
+/// lanes of the units on its inlets to either of two extruders, its outlets.
+struct SwitchDelta {
+    std::optional<bool> answering;  ///< `answering`: the switch reports its state
+    std::optional<bool> calibrated; ///< `calibrated`
+    /// `outlets`: the AFC extruder each outlet feeds, by outlet letter; an outlet
+    /// that feeds none is left out.
+    std::optional<std::map<std::string, std::string>> outlets;
+    /// `lanes`: the AFC extruder each lane through the switch loads into now,
+    /// by lane name.
+    std::optional<std::map<std::string, std::string>> lanes;
+};
+
+[[nodiscard]] SwitchDelta parse_switch(const nlohmann::json& data);
+
+/// `AFC_RFID_scan`'s `lanes`: every lane with a tag reader, by lane name, true
+/// where AFC_RFID_SCAN can read it now. nullopt where the object says nothing.
+[[nodiscard]] std::optional<std::map<std::string, bool>>
+parse_rfid_scan_lanes(const nlohmann::json& data);
+
 /// The `toolchanger` object, as the AFC backend reads it.
 struct ToolchangerDelta {
     std::optional<int> tool_number; ///< Only an integer counts
@@ -427,11 +480,13 @@ struct StatusFrame {
     std::optional<StateDelta> afc_legacy; ///< `afc`, published by older AFC versions
     /// The first object-valued `AFC_stepper ` or `AFC_lane ` key, in frame order.
     std::optional<std::string> first_lane_key;
-    std::map<std::string, LaneStatusDelta> stepper_lanes; ///< `AFC_stepper <lane>`
-    std::map<std::string, LaneStatusDelta> lane_lanes;    ///< `AFC_lane <lane>` (OpenAMS)
-    std::map<std::string, HubDelta> hubs;                 ///< `AFC_hub <hub>`
-    std::map<std::string, ExtruderObjectDelta> extruders; ///< `AFC_extruder <extruder>`
-    std::map<std::string, BufferDelta> buffers;           ///< `AFC_buffer <buffer>`
+    std::map<std::string, LaneStatusDelta> stepper_lanes;       ///< `AFC_stepper <lane>`
+    std::map<std::string, LaneStatusDelta> lane_lanes;          ///< `AFC_lane <lane>` (OpenAMS)
+    std::map<std::string, HubDelta> hubs;                       ///< `AFC_hub <hub>`
+    std::map<std::string, ExtruderObjectDelta> extruders;       ///< `AFC_extruder <extruder>`
+    std::map<std::string, BufferDelta> buffers;                 ///< `AFC_buffer <buffer>`
+    std::map<std::string, SwitchDelta> switches;                ///< `AFC_BridgeBox_switch <name>`
+    std::optional<std::map<std::string, bool>> rfid_scan_lanes; ///< `AFC_RFID_scan` lanes
     /// Any other `AFC_<type> <name>` object, keyed by the whole status key
     /// (unit_klipper_key()).
     std::map<std::string, UnitObjectDelta> units;

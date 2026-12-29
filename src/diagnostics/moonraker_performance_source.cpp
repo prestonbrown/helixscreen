@@ -142,7 +142,8 @@ void MoonrakerPerformanceSource::note_disk_read(bool ok) {
 
 void MoonrakerPerformanceSource::fetch_disk_usage(bool force) {
     const auto now = std::chrono::steady_clock::now();
-    if (!disk_read_due(disk_wanted_, disk_request_in_flight_, now - last_disk_request_, force))
+    if (!disk_read_due(disk_wanted_, disk_request_in_flight_, disk_misses_.misses,
+                       now - last_disk_request_, force))
         return;
     disk_request_in_flight_ = true;
     last_disk_request_ = now;

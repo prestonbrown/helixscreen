@@ -328,7 +328,7 @@ TEST_CASE("Every line the pluck view writes fits its buffer in every language",
         compare_pluck_belts(75.0f, 70.0f), compare_pluck_belts(62.7f, 78.1f),
         compare_pluck_belts(78.1f, 62.7f)};
     for (const char* lang :
-         {"en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "zh"}) {
+         {"en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "zh"}) {
         helix::ScopedLanguage scoped(lang);
         for (const auto& line : lines) {
             const std::string text = lv_tr(line.key);

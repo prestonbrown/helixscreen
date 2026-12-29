@@ -122,7 +122,7 @@ TEST_CASE_METHOD(NotificationRowFixture,
     }
 }
 TEST_CASE_METHOD(NotificationRowFixture,
-                 "Host Terminal row shows where it runs once its HOST ACCESS switch is on",
+                 "Host Terminal row shows where it runs once its switch is on",
                  "[advanced][host_terminal]") {
     auto& settings = SettingsManager::instance();
     settings.init_subjects();

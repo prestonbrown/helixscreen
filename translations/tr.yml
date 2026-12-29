@@ -1,5 +1,15 @@
 locale: tr
 translations:
+  'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Bu cihazda aşağıda bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir.'
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman''da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin.'
+  'Applies to every price on this page': 'Bu sayfadaki tüm fiyatlar için geçerlidir'
+  Connection Type: 'Bağlantı türü'
+  Keyboard Layout: 'Klavye düzeni'
+  'Macro Devices': 'Makro cihazları'
+  'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Klipper makrolarıyla kontrol edilen ışıklar: açma/kapama, değiştirme veya ön ayarlar. Önce makroları Klipper’a ekleyin.'
+  'Main Power Button': 'Ana güç düğmesi'
+  'Selected scanner': 'Seçili okuyucu'
+  'Sleeps after this much idle time. A touch wakes it.': 'Bu süre boyunca kullanılmazsa uykuya geçer. Dokununca uyanır.'
   No nozzle is mounted. Pick up a tool, then try again.: 'Takılı nozul yok. Bir takım takın ve yeniden deneyin.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Bu nozul, ekstruder motorunu diğer nozullarla paylaşıyor. Pressure Advance yalnızca biri için ayarlanamaz.'
   Ask if it's the same spool: 'Aynı makara olup olmadığını sor'
@@ -347,7 +357,6 @@ translations:
   "A spool may be tangled or the drive gear is jammed": "Filament dolaşmış veya sürücü dişlisi sıkışmış olabilir"
   "A spool needs a color.": "Makara için bir renk gerekir."
   "A spool needs a material.": "Makara için bir malzeme gerekir."
-  "A spool's own price in Spoolman is used when it has one. These prices cover every other spool.": "Spoolman’da makaraya özel fiyat tanımlıysa o kullanılır. Buradaki fiyatlar diğer makaralara uygulanır."
   "A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.": "{:.0f} Hz frekansındaki sürekli uğultu kayış frekansıyla çakışıyor (fan olabilir). En net ölçüm için fanları kapatın."
   ? "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."
   : "Baskı kafasına birden fazla filament sağlayan sistemdir; yuva sayısıyla gösterilir. Yuvaları Filament Sistemi ekranından yönetin."
@@ -406,7 +415,6 @@ translations:
   "APPEARANCE": "GÖRÜNÜM"
   "ASA": "ASA"
   "AUTO FANS": "OTOMATİK FANLAR"
-  "AUTO STATE": "OTOMATİK DURUM"
   AVERAGE SWAP TIME: 'ORTALAMA DEĞİŞİM SÜRESİ'
   "Abort": "İptal et"
   "Abort already in progress": "İptal işlemi zaten sürüyor"
@@ -621,7 +629,6 @@ translations:
   "Ask for parameters": "Parametreleri sor"
   Asked for: 'İstenen'
   "Assign": "Ata"
-  "Assign Klipper macros to control LEDs via on/off, toggle, or presets": "LED’leri açma, kapama, değiştirme veya ön ayarlarla kontrol etmek için Klipper makroları ata"
   "Assign Spool": "Makara Ata"
   "Assign a role to enable sensor monitoring": "Sensör izlemeyi etkinleştirmek için rol ata"
   "Assign a slot first": "Önce bir yuva ata"
@@ -659,7 +666,6 @@ translations:
   "Auto-detect": "Otomatik algıla"
   "Auto-install only works on local Moonraker": "Otomatik kurulum yalnızca yerel Moonraker ile çalışır"
   "Auto-lock": "Otomatik kilit"
-  "Auto-poll for weight updates": "Ağırlık güncellemelerini otomatik sorgula"
   "Auto-probe or manually check screw heights": "Vida yüksekliklerini otomatik ölç veya elle kontrol et"
   "Auto-render video": "Videoyu otomatik oluştur"
   "Auto-tuning Shapers...": "Titreşim filtreleri otomatik ayarlanıyor..."
@@ -682,7 +688,6 @@ translations:
   "Axis Rows": "Eksen Satırları"
   "Axis limits unknown": "Eksen sınırları bilinmiyor"
   "BACK": "GERİ"
-  "BEACON": "BEACON"
   "BELT A": "KAYIŞ A"
   "BELT A · {}": "KAYIŞ A · {}"
   "BELT B": "KAYIŞ B"
@@ -693,7 +698,6 @@ translations:
   "BLE write failed: {}": "BLE yazma başarısız: {}"
   "BLTouch Controls": "BLTouch Kontrolleri"
   "BLTouch did not respond": "BLTouch yanıt vermedi"
-  "BLUETOOTH PRINTERS": "BLUETOOTH YAZICILAR"
   "BLUETOOTH SCANNERS": "BLUETOOTH TARAYICILAR"
   "Back": "Geri"
   Background: 'Arka plan'
@@ -879,16 +883,12 @@ translations:
   "Bypass on macro": "Baypas açma makrosu"
   "Bypass toggle failed": "Harici besleme değiştirilemedi"
   "C": "C"
-  "CALIBRATION": "KALİBRASYON"
-  CAMERA: "KAMERA"
   "CANCELED": "İPTAL EDİLDİ"
   "CAPABILITIES": "ÖZELLİKLER"
-  "CARTOGRAPHER": "CARTOGRAPHER"
   "CFS is busy": "CFS meşgul"
   "CFS motor overloaded": "CFS motoru aşırı yüklendi"
   "CFS system error": "CFS sistem hatası"
   "CHAMBER AIR": "KABİN HAVASI"
-  CHAMBER LIGHT: 'HAZNE IŞIĞI'
   "CHANGED FROM LAST SESSION": "SON OTURUMDAN BERİ DEĞİŞTİ"
   "CLOG": "TIKANMA"
   "COLOR SENSORS": "RENK SENSÖRLERİ"
@@ -896,7 +896,6 @@ translations:
   "Clipboard": "Pano"
   "Completed: {}": "Tamamlandı: {}"
   "CONFIGURATION": "YAPILANDIRMA"
-  "CONNECTION TYPE": "BAĞLANTI TÜRÜ"
   "CONTROLLABLE FANS": "KONTROL EDİLEBİLİR FANLAR"
   "Calibrate with this tool?": "Bu kafayla kalibre edilsin mi?"
   "Could not switch timelapse to Hyperlapse": "Hızlandırılmış video Hyperlapse moduna geçirilemedi"
@@ -904,7 +903,6 @@ translations:
   "CPU": "CPU"
   "CPU: ": "CPU: "
   "CRITICAL": "KRİTİK"
-  "CURRENT SELECTION": "GEÇERLİ SEÇİM"
   "CUSTOM IMAGES": "ÖZEL GÖRSELLER"
   "Cache Dir": "Önbellek Dizini"
   "Calculator": "Hesap Makinesi"
@@ -1383,7 +1381,6 @@ translations:
   "Configure G10/G11 firmware retraction": "G10/G11 firmware geri çekme ayarlarını yapılandırın"
   "Configure Graph": "Grafiği yapılandır"
   "Configure Moonraker": "Moonraker’ı Yapılandır"
-  "Configure Spoolman integration and weight sync settings.": "Spoolman entegrasyonunu ve ağırlık eşitlemesini yapılandırın."
   "Configure WiFi for this device, or skip if you're using Ethernet": "Bu cihaz için Wi-Fi'yi ayarlayın; Ethernet kullanıyorsanız atlayın"
   "Configure devices in Moonraker": "Moonraker cihazlarını yapılandır"
   "Configure label printer and auto-discovery": "Etiket yazıcısını ve otomatik keşfi yapılandır"
@@ -1692,11 +1689,9 @@ translations:
   "Cutting filament...": "Filament kesiliyor..."
   "Cycle every tool": "Tüm kafaları sırayla değiştir"
   "Cycling tools...": "Kafalar sırayla değiştiriliyor..."
-  "DETECTED USB PRINTERS": "ALGILANAN USB YAZICILAR"
   "DEVICES": "CİHAZLAR"
   "DHCP": "DHCP"
   "DISABLED": "DEVRE DIŞI"
-  "DISCOVERED PRINTERS": "BULUNAN YAZICILAR"
   "DISPLAY": "EKRAN"
   "DNS server": "DNS sunucusu"
   "DONE": "TAMAMLANDI"
@@ -1880,8 +1875,6 @@ translations:
   E-Stop: Acil Stop
   "E-Stop (M112)": "Acil Durdurma (M112)"
   "E-Stop Confirmation": "Acil Durdurma Onayı"
-  "EDDY CURRENT": "GİRDAP AKIMI"
-  EDDY NG: EDDY NG
   "EEPROM error on CFS unit": "CFS ünitesinde EEPROM hatası"
   "ELECTRICITY": "ELEKTRİK"
   "ELECTRONICS & ACCESSORIES": "ELEKTRONİK VE AKSESUARLAR"
@@ -2124,7 +2117,6 @@ translations:
   "FILAMENT & TOOLHEAD": "FİLAMENT VE BASKI KAFASI"
   "FILAMENT PRICE PER KG": "KG BAŞINA FİLAMENT FİYATI"
   "FILAMENTS": "FİLAMENTLER"
-  "FILTERS": "FİLTRELER"
   "Factory Reset": "Fabrika Ayarlarına Sıfırla"
   "Fahrenheit (°F)": "Fahrenhayt (°F)"
   "Failed": "Başarısız"
@@ -2471,7 +2463,6 @@ translations:
   "Follow your manual to swap the nozzle or hotend.": "Nozul veya sıcak ucu değiştirmek için kullanım kılavuzunu izleyin."
   "For a first Z home: claim the tool you put on the head": "İlk Z referanslaması için kafaya taktığınız takımı seçin"
   "For materials that need a warm enclosure, like ABS or ASA": "ABS veya ASA gibi sıcak kabin gerektiren malzemeler için"
-  "For prices that do not come from Spoolman": "Spoolman'dan alınmayan fiyatlar için"
   "For: {}": "Şunun için: {}"
   "Force the MMU fans off or on, or follow Fan Control": "MMU fanlarını zorla aç/kapat veya Fan Kontrolünü izle"
   "Force/weight sensors": "Kuvvet/Ağırlık Sensörleri"
@@ -2589,7 +2580,6 @@ translations:
   "HEPA filter interval": "HEPA filtresi bakım aralığı"
   "HISTORY": "GEÇMİŞ"
   "HOST": "Ana Sistem"
-  "HOST ACCESS": "SUNUCU ERİŞİMİ"
   "HOT": "SICAK"
   "HTTP Code": "HTTP Kodu"
   "HTTP error: {} {}": "HTTP hatası: {} {}"
@@ -3032,8 +3022,6 @@ translations:
   "Just queued": "Az önce sıraya eklendi"
   Just right: Doğru
   "K so far": "Şimdiye kadarki K"
-  "KEYBOARD LAYOUT": "KLAVYE DÜZENİ"
-  "KLICKY CONTROLS": "KLICKY KONTROLLERİ"
   "Kalico": "Kalico"
   "Keep": "Koru"
   "Keep %s?": "%s korunsun mu?"
@@ -3136,7 +3124,6 @@ translations:
   "LOAD CELLS": "YÜK HÜCRELERİ"
   "LOADED": "YÜKLÜ"
   LOADING HEALTH: 'YÜKLEME KALİTESİ'
-  "LOCAL SPOOLS": "YEREL MAKARALAR"
   "LOCKED": "KİLİTLİ"
   "LOT-2024-001": "LOT-2024-001"
   "LOUD": "YÜKSEK SES"
@@ -3380,10 +3367,7 @@ translations:
   "M to toggle": "Değiştirmek için M"
   "MAC:": "MAC:"
   "MACHINE": "MAKİNE"
-  "MACRO DEVICES": "MAKRO CİHAZLARI"
-  "MAIN POWER BUTTON": "ANA GÜÇ DÜĞMESİ"
   "MAINTENANCE": "BAKIM"
-  "MANUAL": "ELLE"
   "MB RAM": "MB RAM"
   "MCU": "MCU"
   "MCU bridge daemon is shut down": "MCU köprü servisi kapalı"
@@ -3407,7 +3391,6 @@ translations:
   "Macro Button": "Makro Düğmesi"
   "Macro Buttons": "Makro Düğmeleri"
   "Macro failed: {}": "Makro başarısız: {}"
-  "Macro for bed mesh calibration": "Tabla yüzey haritası kalibrasyonu makrosu"
   "Macro for chamber/bed heat soak": "Kabin/tabla ısıl dengeleme makrosu"
   "Macro for physical bed leveling (QGL/Z-Tilt)": "Fiziksel tabla seviyeleme makrosu (QGL/Z-Tilt)"
   "Macro handles heating": "Isıtmayı makro yönetiyor"
@@ -3415,14 +3398,7 @@ translations:
   "Macro skipped while a job holds the printer": "Yazıcı bir işle meşgul olduğu için makro atlandı"
   "Macro stopped: printer has no '{}' command": "Makro durduruldu: yazıcıda '{}' komutu yok"
   "Macro the Controls panel's Nozzle Offset button runs. The button stays hidden until one is set": "Kontroller panelindeki Nozzle Ofseti düğmesinin çalıştıracağı makro. Makro ayarlanana kadar düğme gizli kalır"
-  "Macro to cancel an active print": "Etkin baskıyı iptal eden makro"
-  "Macro to clean/wipe the nozzle": "Nozulu temizleme/silme makrosu"
-  "Macro to load filament into extruder": "Ekstrüdere filament yükleme makrosu"
   "Macro to park the toolhead at a safe position": "Baskı kafasını güvenli konuma park eden makro"
-  "Macro to pause an active print": "Etkin baskıyı duraklatma makrosu"
-  "Macro to purge/prime the nozzle": "Nozuldan filament akıtma/hazırlama makrosu"
-  "Macro to resume a paused print": "Duraklatılan baskıyı sürdürme makrosu"
-  "Macro to unload filament from extruder": "Ekstrüderden filament boşaltma makrosu"
   "Macro {1} has a syntax error": "{1} makrosunda sözdizimi hatası var"
   "Macro {} is not on this printer, so the preset did not run": "{} makrosu bu yazıcıda bulunmadığından ön ayar çalıştırılamadı"
   "Macros": "Makrolar"
@@ -3726,7 +3702,6 @@ translations:
   "No Filament Detected": "Filament Algılanmadı"
   "No Hardware Issues": "Donanım Sorunu Yok"
   "No History": "Geçmiş Yok"
-  "No LED macros detected on your printer. Add Klipper macros for LED control first.": "Yazıcıda LED makrosu algılanmadı. Önce LED kontrolü için Klipper makrolarını ekleyin."
   "No LED macros detected. Type a macro name below.": "LED makrosu algılanmadı. Aşağıya makro adı yazın."
   "No LED strips detected": "LED şeridi algılanmadı"
   "No LEDs found": "LED bulunamadı"
@@ -3786,7 +3761,6 @@ translations:
   "No lane holds filament": "Hiçbir kanalda filament yok"
   "No lane holds filament, so none can be pulled back. Clearing cuts the filament in the extruder and withdraws it.": "Hiçbir kanalda filament yok; bu nedenle geri çekilecek filament bulunmuyor. Temizleme işlemi, ekstrüderdeki filamenti kesip geri çeker."
   No lane to save to: 'Kaydedilecek kanal yok'
-  "No macro devices configured": "Yapılandırılmış makro cihazı yok"
   "No macros available": "Kullanılabilir makro yok"
   "No matches in SpoolmanDB": "SpoolmanDB'de eşleşme bulunamadı"
   "No matching prints": "Eşleşen baskı bulunamadı"
@@ -4161,7 +4135,6 @@ translations:
   "PRINTER FIRMWARE": "YAZICI FIRMWARE'İ"
   "PRINTER SOFTWARE": "YAZICI YAZILIMI"
   "PRINTER VISUALS": "YAZICI GÖRÜNÜMÜ"
-  "PRINTERS": "YAZICILAR"
   "PRINTING": "YAZDIRILIYOR"
   "PROBE SENSORS": "PROB SENSÖRLERİ"
   "PTFE tube connection loose": "PTFE tüp bağlantısı gevşek"
@@ -4988,7 +4961,7 @@ translations:
   "Right belt": "Sağ kayış"
   "Role:": "Rol:"
   Roomy: Geniş
-  "Rotate": "Döndür"
+  Rotate spools: 'Makaraları döndür'
   "Rotating tips for using your printer": "Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"
   "Rotation": "Döndürme"
   Rotation and flip for %s: '%s için döndürme ve çevirme'
@@ -5052,14 +5025,11 @@ translations:
   : "SAVE_CONFIG başarısız: {}. Z ofseti uygulandı ancak kaydedilmedi. SAVE_CONFIG komutunu elle çalıştırın; aksi hâlde yeniden başlatıldığında kaybolur."
   "SAVE_CONFIG wants to save '{2}' in section [{1}], but an included configuration file already sets it.": "SAVE_CONFIG, [{1}] bölümündeki '{2}' ayarını kaydetmek istiyor; ancak bu ayar dahil edilen bir yapılandırma dosyasında zaten tanımlı."
   "SCREEN": "EKRAN"
-  'SENSORS': 'SENSÖRLER'
   SERVICE COUNTERS: 'BAKIM SAYAÇLARI'
-  "SETTINGS": "AYARLAR"
   "SHIPPED IMAGES": "DAĞITIMLA GELEN GÖRSELLER"
   "SOFTWARE": "YAZILIM"
   "SSH did not start although Root access is on": "Root erişimi açık olmasına rağmen SSH başlamadı"
   "STANDARD MACROS": "STANDART MAKROLAR"
-  "STARTUP": "BAŞLANGIÇ"
   "STEP": "ADIM"
   "STOP": "DUR"
   "STYLE PROPERTIES": "STİL ÖZELLİKLERİ"
@@ -5185,7 +5155,6 @@ translations:
   "Scan Spool QR Code": "Makara QR Kodunu Tara"
   Scan Spool Tag: "Makara etiketini tara"
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
-  "Scan for Printers": "Yazıcıları Tara"
   ? Scan the code with your phone's camera to join "{}", or join it from any phone or computer. The setup page opens by itself.
   : 'Telefonunuzun kamerasıyla kodu tarayarak "{}" ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır.'
   "Scan the spool label with your barcode scanner": "Makara etiketini barkod okuyucunuzla tarayın"
@@ -5211,7 +5180,6 @@ translations:
   "Screen is not permitted to shut down or reboot. Restart HelixScreen to fix it.": "Ekranın kapatılmasına veya yeniden başlatılmasına izin verilmiyor. Düzeltmek için HelixScreen'i yeniden başlatın."
   "Screen reboot failed": "Ekran yeniden başlatılamadı"
   "Screen shutdown failed": "Ekran kapatılamadı"
-  "Screen sleeps after the selected period of inactivity": "Belirlenen süre boyunca işlem yapılmazsa ekran uykuya geçer"
   "ScreenPower": "ScreenPower"
   "Screensaver": "Ekran Koruyucu"
   "Screensaver after": "Ekran Koruyucu Başlama Süresi"
@@ -5262,10 +5230,6 @@ translations:
   "Select a {}": "Bir {} seçin"
   "Select fan": "Fan seç"
   "Select gate": "Geçit seç"
-  "Select macro for first button": "Birinci düğme için makro seç"
-  "Select macro for fourth button": "Dördüncü düğme için makro seç"
-  "Select macro for second button": "İkinci düğme için makro seç"
-  "Select macro for third button": "Üçüncü düğme için makro seç"
   "Select material to begin": "Başlamak için malzeme seç"
   "Select sensor": "Sensör seç"
   "Select Slot": "Yuva seç"
@@ -5275,7 +5239,6 @@ translations:
   "Select which devices the home screen power button controls": "Ana ekranın güç düğmesinin kontrol edeceği cihazları seçin"
   "Select which sensor triggers pause on filament runout": "Filament bittiğinde baskıyı duraklatacak sensörü seçin"
   "Select your preferred language": "Tercih ettiğiniz dili seçin"
-  "Selected": "Seçildi"
   "Selecting": "Seçiliyor"
   "Selecting slot...": "Yuva seçiliyor..."
   "SELECTOR": "SEÇİCİ"
@@ -5344,7 +5307,6 @@ translations:
   "Set the filament type for this head in the filament panel, then resume.": "Filament panelinden bu kafanın filament türünü belirleyip baskıyı sürdürün."
   "Set the screen brightness and when it rests. You can change these later in Settings.": "Parlaklık ve uyku süresini ayarlayın. Daha sonra değiştirilebilir."
   "Set the slot's filament information, or load the slot by hand.": "Yuvanın filament bilgilerini belirleyin veya yuvaya filamenti elle yükleyin."
-  "Set this to Spoolman's currency if you use both.": "Her ikisini de kullanıyorsanız bu birimi Spoolman'ın para birimiyle eşleştirin."
   Set to {} in the config, outside this control's range: 'Yapılandırmada {} olarak ayarlı, bu kontrolün aralığı dışında'
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
@@ -5384,7 +5346,6 @@ translations:
   "Show Sections": "Bölümleri göster"
   "Show Touch Points": "Dokunma noktalarını göster"
   "Show a confirmation dialog when tapping a macro": "Makroya dokunulduğunda onay penceresi göster"
-  "Show a shell on this machine under Console. Anyone at the screen can then run commands on it.": "Bu cihazda Konsol altında bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir."
   "Show and enter temperatures in Celsius or Fahrenheit": "Sıcaklıkları Celsius veya Fahrenheit cinsinden göster ve gir"
   "Show instead of dimming": "Karartmak yerine göster"
   "Show light controls for a light connected to this printer": "Bu yazıcıya bağlı ışık için kontrolleri göster"
@@ -5514,8 +5475,6 @@ translations:
   "Speed and flow overrides, with a tap to tune": "Hız ve akış geçersiz kılma ayarları; dokunarak düzenleyin"
   "Speed multiplier for forward moves": "İleri hareketler için hız çarpanı"
   "Speed multiplier for reverse moves": "Geri hareketler için hız çarpanı"
-  "Speed of prime movement": "Filament besleme hareketinin hızı"
-  "Speed of retraction movement": "Geri çekme hareketinin hızı"
   "Speed used to push filament out of the box (mm/s)": "Filamenti besleyiciden dışarı itme hızı (mm/s)"
   "Speeds to avoid": "Kaçınılacak hızlar"
   "Spool": "Makara"
@@ -5760,6 +5719,7 @@ translations:
   "System detected": "Sistem algılandı"
   "System is {}": "Sistem durumu: {}"
   "T0, T1, T2": "T0, T1, T2"
+  Tag scan failed: 'Etiket taraması başarısız'
   "TANGLE": "DOLAŞMA"
   TD {:.1f}: 'TD {:.1f}'
   "TD-1 filament color detection": "TD-1 filament color detection"
@@ -5781,7 +5741,6 @@ translations:
   "Tangle prevention boosted": "Dolanma önleme güçlendirildi"
   "Tangle sensitivity": "Dolanma hassasiyeti"
   Tap: 'Dokunma'
-  "Tap + to add": "Eklemek için + düğmesine dokunun"
   "Tap - or + to hold your own value; the ramp stops.": "Kendi değerinizi sabitlemek için - veya + düğmesine dokunun; kademeli artış durur."
   "Tap Extrude more until clean filament comes out of the nozzle, then tap Done.": "Nozuldan temiz filament çıkana kadar Daha fazla ekstrüde et düğmesine dokunun, ardından Bitti'yi seçin."
   "Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge": "Kurtarmak için Firmware'i Yeniden Başlat'a dokunun — K2'de bu işlem rpi MCU köprüsünü de yeniden başlatır"
@@ -6601,6 +6560,7 @@ translations:
   This skew is saved. Prints run with it.: "Bu eğiklik kaydedildi. Baskılarda kullanılıyor."
   This skew is too large to be real. Measure the ring again.: "Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."
   "This slot feeds no tool": "Bu yuva hiçbir baskı kafasına filament beslemiyor"
+  This spool can load into either toolhead.: 'Bu makara iki baskı kafasından herhangi birine yüklenebilir.'
   "This spool is no longer here. Discard, put it back, then edit it.": "Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."
   "This spool ran out, so the CFS cannot pull the leftover filament back.": "Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."
   "This spool's details haven't loaded from Spoolman yet. Try Save again.": "Bu makaranın bilgileri Spoolman'dan henüz yüklenmedi. Yeniden Kaydet'i deneyin."
@@ -6779,7 +6739,6 @@ translations:
   "Touch anywhere to test calibration": "Kalibrasyonu denemek için ekrana dokunun"
   "Touch anywhere to verify accuracy": "Doğruluğu denetlemek için herhangi bir yere dokunun"
   "Touch input did not track the new calibration. Your previous settings were kept.": "Dokunmatik giriş yeni kalibrasyona uyum sağlamadı. Önceki ayarlar korundu."
-  "Touch screen to wake from sleep": "Uyku modundan çıkmak için ekrana dokunun"
   "Touch the target (point %1$d of 3) — touch %2$d of %3$d": "Hedefe dokunun (3 noktadan %1$d.) — %3$d dokunuştan %2$d."
   "TouchCalibration": "Dokunmatik kalibrasyonu"
   "Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with.": "Kuleler max_accel değerinde, {:.0f} mm/sn² ile basılır. Bu değeri kullandığınız en yüksek baskı ivmesine ayarlayın."
@@ -6832,7 +6791,7 @@ translations:
   "Turn off flow calibration for this print, or use a larger nozzle.": "Bu baskı için akış kalibrasyonunu kapatın veya daha büyük bir nozul kullanın."
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: 'Kafa tablayı güvenle dolaşamıyorsa kapatın. Kayışları önce kendiniz oturtun, örneğin motors-sync ile.'
   Turn off when idle: 'Boşta kalınca kapat'
-  "Turn on the lights your light buttons control": "Işık düğmelerinin kontrol ettiği ışıkları açın"
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Işık düğmelerinin kontrol ettiği ışıkları açar. Kapalıyken ışıklar olduğu gibi kalır.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: "Kumpası ters çevirin. Her küçük çeneyi yuvasına indirin ve cetveli iki alçak çubuğa düz yaslayın."
   "Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.": "Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."
   "Turn the extruder heater off after a load or unload finishes": "Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"
@@ -7070,7 +7029,6 @@ translations:
   "Volume {}%": "Ses düzeyi %{}"
   "Voron Black and Red": "Voron Black and Red"
   "WAITING": "BEKLENİYOR"
-  "WEIGHT SYNC": "AĞIRLIK EŞİTLEME"
   "WIDTH SENSORS": "ÇAP SENSÖRLERİ"
   "WLED Preset": "WLED Ön Ayarı"
   "WPA/WPA2": "WPA/WPA2"
@@ -7215,7 +7173,6 @@ translations:
   "X": "X"
   "X Axis": "X Ekseni"
   "X Offset": "X Ofseti"
-  "X and Y jog feedrate": "X ve Y elle hareket hızı"
   "X and Y must be homed before precise homing.": "Hassas referanslama öncesinde X ve Y eksenleri referanslanmalıdır."
   "X axis": "X ekseni"
   "X axis applied, but Y axis failed": "X ekseni ayarlandı ancak Y ekseni başarısız oldu"
@@ -7296,7 +7253,6 @@ translations:
   "Z is at its limit ({}mm)": "Z sınırında ({} mm)"
   Z is at the end of its travel: 'Z hareket aralığının sonunda'
   Z is not measured.: "Z ölçülmez."
-  "Z jog feedrate": "Z elle hareket hızı"
   "Z motor": "Z motoru"
   "Z motor calibration failed": "Z motoru kalibrasyonu başarısız"
   "Z offset": "Z ofseti"
@@ -7982,3 +7938,5 @@ translations:
   Start Queue: Kuyruğu Başlat
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : Yazıcı eksenleri referanslar ve tablayı nozuldan uzaklaştırır. Bazı makaralar ısıda yumuşayıp şekil bozar. Makaraların tabladan alındığını onaylayana kadar bu ekrandan hiçbir şey hareket etmez. Bilgisayardan gönderilen baskılar ve makrolar engellenmez.
+  "Switching toolheads took too long, so nothing was loaded": "Baskı kafası değişimi çok uzun sürdü, bu yüzden hiçbir şey yüklenmedi"
+  "The lane did not switch toolheads, so nothing was loaded": "Kanal baskı kafasını değiştirmedi, bu yüzden hiçbir şey yüklenmedi"

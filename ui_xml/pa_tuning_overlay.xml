@@ -104,7 +104,7 @@
                           scrollable="false">
                     <bind_style_if_eq name="nl_words_side" subject="ui_is_portrait" ref_value="0"/>
                     <bind_style_if_eq name="nl_words_full" subject="ui_is_portrait" ref_value="1"/>
-                    <text_body width="100%" bind_text="pa_tune_nl_pass_${i}" long_mode="dots">
+                    <text_body width="100%" bind_text="pa_tune_nl_pass_${i}" long_mode="wrap">
                       <bind_style_if_ge name="card_title" subject="ui_breakpoint" ref_value="1"/>
                       <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
                     </text_body>
@@ -113,11 +113,11 @@
                     </text_small>
                     <text_small width="100%"
                                 bind_text="pa_tune_nl_look_${i}" style_text_color="#text_muted" long_mode="wrap">
-                      <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1" flag="hidden"/>
+                      <bind_flag_if cond="ui_breakpoint le 1 or ui_is_portrait eq 1" flag="hidden"/>
                     </text_small>
                     <text_small width="100%"
                                 bind_text="pa_tune_nl_look_short_${i}" style_text_color="#text_muted" long_mode="dots">
-                      <bind_flag_if cond="ui_breakpoint ge 1 or ui_is_portrait eq 1" flag="hidden"/>
+                      <bind_flag_if cond="ui_breakpoint ge 2 or ui_is_portrait eq 1" flag="hidden"/>
                     </text_small>
                   </lv_obj>
                 </lv_obj>
@@ -130,11 +130,11 @@
             <style name="plain_row"/>
             <bind_flag_if_eq subject="pa_tune_nl_available" flag="hidden" ref_value="0"/>
             <cal_intro_chip name="pa_model_linear"
-                            label="Linear K" no_detail="true" label_align="center" choice="pa_tune_nl_mode" value="0"
-                            index="0" callback="on_pa_tune_model"/>
+                            grow="2" style_pad_hor="#space_xxs" label="Linear K" no_detail="true" label_align="center"
+                            choice="pa_tune_nl_mode" value="0" index="0" callback="on_pa_tune_model"/>
             <cal_intro_chip name="pa_model_nonlinear"
-                            label="Nonlinear" no_detail="true" label_align="center" choice="pa_tune_nl_mode" value="1"
-                            index="1" callback="on_pa_tune_model"/>
+                            grow="3" style_pad_hor="#space_xxs" label="Nonlinear" no_detail="true" label_align="center"
+                            choice="pa_tune_nl_mode" value="1" index="1" callback="on_pa_tune_model"/>
           </lv_obj>
           <lv_obj name="pa_tool_row" flex_flow="row" style_pad_gap="#space_xs" scrollable="false">
             <style name="plain_row"/>
@@ -147,6 +147,8 @@
           </lv_obj>
           <lv_obj flex_flow="row" style_flex_cross_place="center" scrollable="false">
             <style name="plain_row"/>
+            <!-- 480x272 has no height for the caption beside the note below. -->
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
             <cal_intro_section_label text="Material"/>
             <text_small width="0"
                         flex_grow="1" bind_text="pa_tune_material_temps" style_text_align="right"
@@ -163,7 +165,7 @@
                               choice="pa_tune_preset_selected_${i}" value="1" index="$i" callback="on_pa_tune_preset"/>
             </repeat>
           </lv_obj>
-          <!-- Nonlinear: the narrower column takes two by two, each with its temperatures. -->
+          <!-- Nonlinear: the narrower column takes two by two, with temperatures where a chip has room. -->
           <lv_obj name="pa_preset_grid_nl"
                   flex_flow="row_wrap" style_pad_gap="#space_xs" scrollable="false" hidden="true">
             <style name="plain_row"/>
@@ -171,8 +173,8 @@
             <repeat count="4">
               <cal_intro_chip name="pa_preset_nl_${i}"
                               width="48%" grow="0" bind_label="preset_material_${i}_name"
-                              bind_detail="pa_tune_preset_temp_${i}" choice="pa_tune_preset_selected_${i}" value="1"
-                              index="$i" callback="on_pa_tune_preset"/>
+                              bind_detail="pa_tune_preset_temp_${i}" detail_cond="ui_breakpoint ge 2"
+                              choice="pa_tune_preset_selected_${i}" value="1" index="$i" callback="on_pa_tune_preset"/>
             </repeat>
           </lv_obj>
           <!-- The choices name themselves where height is short. -->
@@ -182,11 +184,11 @@
           <lv_obj name="pa_kind_row" flex_flow="row" style_pad_gap="#space_xs" scrollable="false">
             <style name="plain_row"/>
             <cal_intro_chip name="pa_kind_direct"
-                            label="Direct drive" no_detail="true" label_align="center" choice="pa_tune_kind" value="0"
-                            index="0" callback="on_pa_tune_kind"/>
+                            grow="3" style_pad_hor="#space_xxs" label="Direct drive" no_detail="true"
+                            label_align="center" choice="pa_tune_kind" value="0" index="0" callback="on_pa_tune_kind"/>
             <cal_intro_chip name="pa_kind_bowden"
-                            label="Bowden" no_detail="true" label_align="center" choice="pa_tune_kind" value="1"
-                            index="1" callback="on_pa_tune_kind"/>
+                            grow="2" style_pad_hor="#space_xxs" label="Bowden" no_detail="true" label_align="center"
+                            choice="pa_tune_kind" value="1" index="1" callback="on_pa_tune_kind"/>
           </lv_obj>
           <!-- Linear K: the sweep. -->
           <lv_obj name="pa_sweep" flex_flow="column" style_pad_gap="#space_xs" scrollable="false">

@@ -416,7 +416,8 @@ void PrinterPrintState::reset_for_new_print() {
     have_gcode_z_ = false;
     last_gcode_z_mm_ = 0.0;
     print_clock_s_ = 0.0;
-    height_layer_pending_ = {};
+    print_filament_mm_ = 0.0;
+    height_layer_ = {};
     layer_z_derived_ = false;
     slicer_progress_ = 0.0;
     slicer_progress_active_ = false;

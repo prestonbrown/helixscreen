@@ -49,6 +49,11 @@ const std::vector<LedStateRow>& led_state_rows();
 /// always; color, effect, WLED preset and macro where the devices it applies to can.
 std::vector<std::string> led_action_types();
 
+/// What a state does, as its row shows it. A color on lights that have none only sets their
+/// brightness, so it reads as brightness there.
+helix::led::LedStateAction led_shown_action(const std::string& state_key,
+                                            const std::vector<std::string>& types);
+
 /// The dropdown's English label for an action type ("" for none).
 const char* led_action_label(const std::string& type);
 
@@ -232,7 +237,6 @@ class LedSettingsOverlay : public OverlayBase {
     /// Detected LED macros plus "Custom...", one per line: every macro field's options.
     helix::Subject macro_field_options_{};
     helix::ui::SizedOptions macro_field_options_buf_;
-    helix::Subject macro_count_{};
     helix::Subject macro_discovered_count_{};
     /// Automatic LED Control's rows (led_auto_state_row.xml), one slot per
     /// kStateRows entry: the action dropdown's row, which controls show, and

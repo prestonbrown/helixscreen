@@ -163,7 +163,7 @@ spoolman           navigate advanced; click row_spoolman
 history-dashboard  navigate advanced; click row_print_history
 macros             navigate advanced; click row_macros
 console            navigate advanced; click row_console
-host-access        navigate advanced; click row_host_terminal_enabled; wait_idle; scroll group_host_access
+host-access        navigate advanced; click row_host_terminal_enabled; wait_idle; scroll row_host_terminal
 host-terminal      navigate advanced; click row_host_terminal_enabled; wait_idle; click row_host_terminal; wait_idle; click btn_primary; wait_idle; click terminal_view; wait_idle
 
 # Sample-data / event-only screens (need programmatic setup — see demo command)

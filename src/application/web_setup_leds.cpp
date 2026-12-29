@@ -320,7 +320,8 @@ SetupReply LedsEndpoint::get() const {
         devices.push_back({{"id", s.id}, {"name", led::device_display_name(s)}});
     }
     nlohmann::json actions = nlohmann::json::array();
-    for (const auto& t : settings::led_action_types()) {
+    const auto types = settings::led_action_types();
+    for (const auto& t : types) {
         actions.push_back({{"key", t}, {"label", translate(settings::led_action_label(t))}});
     }
     nlohmann::json effects = nlohmann::json::array();
@@ -333,10 +334,9 @@ SetupReply LedsEndpoint::get() const {
     }
     nlohmann::json states = nlohmann::json::array();
     for (const auto& r : settings::led_state_rows()) {
-        const auto* m = as.get_mapping(r.key);
         states.push_back({{"key", r.key},
                           {"label", translate(r.label)},
-                          {"action", action_json(m ? *m : led::LedStateAction{})}});
+                          {"action", action_json(settings::led_shown_action(r.key, types))}});
     }
     nlohmann::json macro_devices = nlohmann::json::array();
     for (const auto& d : settings::saved_macro_devices()) {

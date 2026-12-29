@@ -35,7 +35,7 @@ json AmsBackendLaneStatus::required_status_objects(const PrinterDiscovery& hw) {
         objects[lane_status::kObject] =
             json::array({"spec_version", "producer", "kind", "wraps", "capabilities", "automap",
                          "compat_profiles", "units", "lanes", "current_lane", "state", "error",
-                         lane_tags::kLaneStatusKey, lane_tags::kSwitchesActiveSpoolKey});
+                         lane_tags::kTagsKey, lane_tags::kSwitchesActiveSpoolKey});
     }
     return objects;
 }

@@ -1179,7 +1179,8 @@ void AmsSubscriptionBackend::release_filament_op_claim() {
 }
 
 AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
-                                                 const std::vector<int>* batch) {
+                                                 const std::vector<int>* batch,
+                                                 std::optional<int> head) {
     // The refusals in the order the user should read them: not started, busy, printing.
     if (auto e = claim_filament_op(op); !e.success()) {
         return e;
@@ -1209,7 +1210,7 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
     }
     switch (op) {
     case FilamentOp::Load:
-        return do_load_filament(arg);
+        return head ? do_load_into_head(arg, *head) : do_load_filament(arg);
     case FilamentOp::LoadMeasured:
         return do_load_filament_measured(arg);
     case FilamentOp::Unload:
@@ -1234,6 +1235,10 @@ AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
 
 AmsError AmsSubscriptionBackend::load_filament(int slot_index) {
     return run_filament_op(FilamentOp::Load, slot_index);
+}
+
+AmsError AmsSubscriptionBackend::run_load_into_head(int slot_index, int head) {
+    return run_filament_op(FilamentOp::Load, slot_index, nullptr, head);
 }
 
 AmsError AmsSubscriptionBackend::load_filament_measured(int slot_index) {

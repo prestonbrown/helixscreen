@@ -7,6 +7,7 @@
 #include "hardware_inventory.h"
 #include "hardware_role_registry.h"
 #include "i18n_plural.h"
+#include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "notice.h"
 #include "printer_discovery.h"
@@ -111,8 +112,9 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
     }
     result.fresh_new_count = recorded_new.size();
 
+    const bool single_toolhead = helix::count_extruder_names(hardware.heaters()) <= 1;
     for (const auto* manager : helix::sensors::sensor_managers()) {
-        for (const auto& holder : manager->missing_role_holders()) {
+        for (const auto& holder : manager->uncovered_role_holders(single_toolhead)) {
             // A filament system's own sensor is its backend's, never reported missing.
             const auto kind = inv::kind_of(holder.klipper_name);
             if (kind && inv::is_ams_owned(holder.klipper_name, *kind, hardware)) {

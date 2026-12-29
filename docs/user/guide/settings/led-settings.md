@@ -1,6 +1,6 @@
 # Settings: LED Settings
 
-Go to **Settings > Devices** and tap **LED Settings** to open the LED configuration screen. It has four sections: **STARTUP** (turn lights on when the printer starts), **CHAMBER LIGHT** (keep the light on when a print stops, and how long it stays on when idle), **AUTO STATE** (change lights with what the printer is doing) and **MACRO DEVICES** (lights driven by your own macros). The row only appears when HelixScreen finds a light; if your printer declares a light that isn't fitted, see [Chamber light fitted](devices.md#chamber-light-fitted).
+Go to **Settings > Devices** and tap **LED Settings** to open the LED configuration screen. From top to bottom: turn lights on when the printer starts (**LED on at Start**), keep the chamber light on when a print stops and how long it stays on when idle, change lights with what the printer is doing (**Automatic LED Control**), and lights driven by your own macros (**Macro Devices**). The row only appears when HelixScreen finds a light; if your printer declares a light that isn't fitted, see [Chamber light fitted](devices.md#chamber-light-fitted).
 
 > **Tip:** Each **Light** button on the Home Panel controls one light of your choosing, or every light at once. Tap the gear icon on a Light button in Edit Mode to pick which one; see [Home Panel > LED Controls](../home-widgets-controls.md#led-controls). A Light button sized 2x1 or larger also has an arrow that opens full color, brightness, and effects for its light in the LEDs overlay; the separate **LED Controls** widget always opens straight to that overlay.
 
@@ -36,7 +36,7 @@ A newly detected light shows up as its own tab in the LEDs overlay as soon as it
 
 ### LED on at Start
 
-Turns on your lights when Klipper becomes ready: every light your Home Panel Light buttons control, or the chamber light if you haven't placed a button. Useful for chamber lights that should always be on when the printer is powered up. If a button controls a WLED strip, HelixScreen waits up to 5 seconds for WLED to answer before it falls back to the chamber light.
+Turns on your lights when Klipper becomes ready: every light your Home Panel Light buttons control, or the chamber light if you haven't placed a button. Useful for chamber lights that should always be on when the printer is powered up. When it's off, HelixScreen leaves your lights as it finds them, on or off. If a button controls a WLED strip, HelixScreen waits up to 5 seconds for WLED to answer before it falls back to the chamber light.
 
 ### Startup Brightness
 
@@ -139,13 +139,13 @@ An On/Off or Toggle device is treated as a light: it gets its own tab in the LED
 
 ### Adding a Macro Device
 
-1. Tap **Add** next to **MACRO DEVICES**.
+1. Tap **Add** next to **Macro Devices**.
 2. Enter a **Name** (for example "Cabinet Light").
 3. Choose the **Type**.
 4. Choose the macro or macros from the dropdowns. For a Preset device, tap **+ Add Preset** for each preset.
 5. Save.
 
-To change a device, tap the pencil icon on its card. To remove it, tap the trash icon. Until you add one, the section reads "No macro devices configured" and "Tap + to add". If HelixScreen found no LED macros on the printer, it also says so and asks you to add Klipper macros for LED control first.
+To change a device, tap the pencil icon on its card. To remove it, tap the trash icon. The macros have to be in your Klipper config before you can pick them.
 
 **Example:** with macros `LIGHTS_CABINET_ON` and `LIGHTS_CABINET_OFF` in your Klipper config, create an **On/Off** device named "Cabinet Light" and pick each macro. It gets its own tab in the LEDs overlay, with On and Off buttons where a slider would normally sit.
 
@@ -213,7 +213,7 @@ Effects show up on that strip's tab in the LEDs overlay and as Auto-State Lighti
 For lights controlled via G-code macros (relay-switched enclosure lights, Klipper macros wrapping custom commands, etc.):
 
 1. Define your macros in Klipper (include "led", "light" or "lamp" in the name for auto-discovery)
-2. Go to **Settings > Devices > LED Settings** and add a device under **MACRO DEVICES**
+2. Go to **Settings > Devices > LED Settings** and tap **Add** next to **Macro Devices**
 3. Pick the macros
 4. An On/Off or Toggle device gets its own tab in the LEDs overlay, alongside your other lights
 

@@ -9,17 +9,14 @@
                                    style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
                                    flex_flow="column">
       <text_small width="100%"
-                  text="A spool's own price in Spoolman is used when it has one. These prices cover every other spool."
+                  text="Used for spools without a price in Spoolman. Set the same currency Spoolman uses."
                   long_mode="wrap" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_bottom="#space_sm"/>
       <setting_group name="group_currency">
         <setting_dropdown_row name="row_cost_currency"
-                              label="Currency" icon="cash" description="For prices that do not come from Spoolman"
+                              label="Currency" icon="cash" description="Applies to every price on this page"
                               options="USD&#10;EUR&#10;GBP&#10;JPY&#10;CAD&#10;AUD&#10;CHF&#10;SEK&#10;NOK&#10;DKK&#10;PLN&#10;CZK&#10;CNY&#10;KRW&#10;INR&#10;BRL&#10;MXN&#10;NZD&#10;ZAR"
                               bind_selected="print_cost_currency" callback="on_print_cost_currency_changed"/>
       </setting_group>
-      <info_note icon_variant="muted"
-                 text="Set this to Spoolman's currency if you use both." style_pad_left="#space_md"
-                 style_pad_right="#space_md"/>
       <setting_group name="group_filament_prices">
         <setting_group_header title="FILAMENT PRICE PER KG"/>
         <setting_value_row name="row_cost_price_default"

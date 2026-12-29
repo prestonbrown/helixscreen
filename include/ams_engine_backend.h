@@ -132,6 +132,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
                               helix::SharedCallback<void(const MoonrakerError&)> not_sent,
                               helix::SharedCallback<bool()> still_wanted);
 
+    /// Waits until Klipper is through the scripts it holds, such as one whose answer timed out:
+    /// sends M400, which its G-code queue answers only after them, again for as long as that times
+    /// out too. @p on_ended runs once they are over, however they went; @p on_error when the
+    /// printer went away. Both on the main thread. Call without mutex_.
+    void wait_out_script(helix::SharedCallback<void()> on_ended,
+                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
+
     /// Load also takes kExternalSpoolSlot, which names no slot of the unit.
     [[nodiscard]] virtual bool loads_external_spool_locked() const {
         return false;
@@ -301,6 +308,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     /// Each runs its job. Overridden by a backend that sequences some of them itself.
     AmsError do_load_filament(int slot_index) override;
+    AmsError do_load_into_head(int slot_index, int head) override;
     AmsError do_load_filament_measured(int slot_index) override;
     AmsError do_unload_filament(int slot_index) override;
     AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
@@ -327,13 +335,6 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     };
 
     AmsError run_job(const JobRequest& want);
-    /// For a script whose answer timed out, which Klipper may still be running: sends M400, which
-    /// its G-code queue answers only after that script, again for as long as that times out too.
-    /// @p on_ended runs once the script is over, however it went; @p on_error when the printer
-    /// went away. Both on the main thread. Call without mutex_.
-    void wait_out_script(helix::SharedCallback<void()> on_ended,
-                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
-
     void finish_job(uint64_t id, JobKind kind, const JobPlan& plan, JobOutcome outcome,
                     const std::string& why);
     /// Puts the lane, its record and its spool back as @p undo has them, withdraws the pending

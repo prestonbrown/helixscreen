@@ -201,13 +201,14 @@ void AmsZoneOverviewOverlay::rebuild_rows() {
         slots_pool_.set_string(i, slots);
         slots_hidden_pool_.set_int(i, slots.empty() ? 1 : 0);
 
+        // A box with no thermometer has no temperature to list, not 0 degrees.
+        const std::string temp =
+            z.env.has_temperature() ? helix::units::format_display_temp(z.env.temperature_c) : "--";
         char reading[32] = {};
         if (z.env.has_humidity) {
-            snprintf(reading, sizeof(reading), "%.0f%%  %s", z.env.humidity_pct,
-                     helix::units::format_display_temp(z.env.temperature_c).c_str());
+            snprintf(reading, sizeof(reading), "%.0f%%  %s", z.env.humidity_pct, temp.c_str());
         } else {
-            snprintf(reading, sizeof(reading), "%s",
-                     helix::units::format_display_temp(z.env.temperature_c).c_str());
+            snprintf(reading, sizeof(reading), "%s", temp.c_str());
         }
         reading_pool_.set_string(i, reading);
 

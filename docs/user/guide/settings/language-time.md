@@ -10,7 +10,7 @@ On the Settings screen, the **Language & Time** row shows your choices, for exam
 
 ## Language
 
-The language for everything on screen. The list shows each language in its own name: English, English (UK), Deutsch, Français, Español, Русский, Português, Italiano, Polski, Türkçe, Nederlands, Українська, 中文, 日本語 and 한국어. English (UK) is British English: British spellings, with day-month-year dates and a 24-hour clock until you pick otherwise. The screen switches as soon as you pick one. No restart needed. Ukrainian is waiting for its translation, so its text reads in English for now.
+The language for everything on screen. The list shows each language in its own name: English, English (UK), Deutsch, Français, Español, Русский, Português, Italiano, Polski, Türkçe, Nederlands, Українська, Svenska, 中文, 日本語 and 한국어. English (UK) is British English: British spellings, with day-month-year dates and a 24-hour clock until you pick otherwise. The screen switches as soon as you pick one. No restart needed. Ukrainian is waiting for its translation, so its text reads in English for now.
 
 ![The Language & Time page](../../../images/user/language-time-rows.png)
 

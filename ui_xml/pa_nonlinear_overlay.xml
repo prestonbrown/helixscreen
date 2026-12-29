@@ -19,7 +19,9 @@
     <!-- The pass labels: styles, so the bound ones outrank the plain one. -->
     <style name="label_todo" text_color="#text_subtle"/>
     <style name="label_done" text_color="#text_muted"/>
-    <style name="label_now" text_color="#text" text_font="#font_body_bold"/>
+    <!-- The current pass takes twice the width: its name is the one being read. -->
+    <style name="label_now" text_color="#text" text_font="#font_body_bold" flex_grow="2"/>
+    <style name="label_grow" flex_grow="1"/>
     <style name="warn_card"
            bg_color="#warning" bg_opa="25" border_width="1" border_color="#warning" border_opa="110"
            radius="#border_radius" pad_all="#space_md"/>
@@ -52,8 +54,9 @@
                 height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0"
                 flex_flow="row" scrollable="false">
           <repeat count="4">
-            <text_small width="0" flex_grow="1" bind_text="pa_nl_pass_label_${i}" long_mode="dots">
+            <text_small width="0" bind_text="pa_nl_pass_label_${i}" long_mode="dots">
               <style name="label_todo"/>
+              <style name="label_grow"/>
               <bind_flag_if cond="pa_nl_pass_count le ${i}" flag="hidden"/>
               <bind_style_if name="label_done" cond="pa_nl_pass_index gt ${i}"/>
               <bind_style_if name="label_now" cond="pa_nl_pass_index eq ${i}"/>
@@ -71,22 +74,25 @@
         <lv_obj width="100%"
                 height="0" flex_grow="1" style_pad_all="0" style_pad_bottom="#space_sm" style_bg_opa="0"
                 style_border_width="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">
+          <!-- Portrait is too narrow for a tower beside the words; the card shows the spots. -->
           <pa_tower name="pa_nl_ready_tower" width="#pa_tower_w" height="100%" clickable="false">
-            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+            <bind_flag_if cond="ui_breakpoint eq 0 or ui_is_portrait eq 1" flag="hidden"/>
           </pa_tower>
           <lv_obj flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
             <style name="side_column"/>
+            <!-- The pass steps name the pass too; with the values to show, the heading gives its height. -->
             <text_heading name="pa_nl_title" width="100%" bind_text="pa_nl_pass_title" long_mode="dots">
-              <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="1"/>
+              <bind_flag_if cond="ui_breakpoint ge 1 or pa_nl_has_tower eq 1" flag="hidden"/>
             </text_heading>
             <pa_reference name="pa_nl_ready_reference"
                           tower_name="pa_nl_ready_ref_tower" caption="You will judge" bind_look="pa_nl_look"
                           bind_src0="pa_nl_ref_src_0" bind_src1="pa_nl_ref_src_1" bind_src2="pa_nl_ref_src_2">
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
             </pa_reference>
+            <!-- The two smallest sizes have no height for the card beside the values. -->
             <text_body name="pa_nl_look_micro"
                        width="100%" bind_text="pa_nl_look" long_mode="wrap" style_text_color="#text_muted">
-              <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="1"/>
+              <bind_flag_if_ge subject="ui_breakpoint" flag="hidden" ref_value="2"/>
             </text_body>
             <text_small name="pa_nl_tower_note"
                         width="100%" long_mode="wrap" style_text_color="#warning" hidden="true"
@@ -96,6 +102,8 @@
             <lv_obj name="pa_nl_ready_values"
                     width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
                     flex_flow="column" style_pad_gap="0" scrollable="false">
+              <!-- With the tower still to be added, its note takes the height these rows need. -->
+              <bind_flag_if cond="pa_nl_has_tower eq 0 and ui_is_portrait eq 0" flag="hidden"/>
               <pa_value_row label="Nonlinear offset" bind_value="pa_nl_value_0" hl_subject="pa_nl_value_hl" hl_value="0"/>
               <pa_value_row label="Linear advance" bind_value="pa_nl_value_1" hl_subject="pa_nl_value_hl" hl_value="1"/>
               <pa_value_row label="Time offset" bind_value="pa_nl_value_2" hl_subject="pa_nl_value_hl" hl_value="2"/>
