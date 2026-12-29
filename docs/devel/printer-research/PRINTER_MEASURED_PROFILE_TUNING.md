@@ -101,6 +101,28 @@ Slicer runs (Orca 2.5.5, V0 Fast profile, 20 mm tall solid blocks, 10% infill, 3
 - Infill at 225 mm/s already sits at the 18 mm^3/s limit, so faster infill does little without more flow.
 - **Not measured:** whether the V0 can do 25 mm^3/s.
 
+### Speed-first profile (sliced, not printed)
+
+Thicker, wider lines reach the flow limit at a lower speed, so the speed can stay in a quiet window
+while the hotend runs at its limit. Speed that reaches 18 / 25 mm^3/s: 0.2 x 0.4 mm line 252 / 350 mm/s,
+0.28 x 0.45 mm line 165 / 229, 0.3 x 0.5 mm line 138 / 191.
+
+| Part | Fast now | 0.2 mm, flow 18 | 0.2 mm, flow 25 | 0.28 mm, flow 18 | 0.28 mm, flow 25 |
+|---|---|---|---|---|---|
+| 4 g part | 8m 44s | 8m 15s | 8m 03s | 6m 40s | 6m 15s |
+| 9 g part | 26m 49s | 24m 52s | 24m 31s | 19m 33s | 18m 46s |
+| 110 x 110 x 20 block | 70m 04s | 65m 32s | 59m 47s | 58m 19s | 50m 48s |
+| 220 x 220 x 20 block | 246m 41s | 230m 15s | 208m 50s | 206m 33s | 179m 08s |
+
+All four variants: outer wall 140 mm/s at 8,000 mm/s^2, inner walls and infill 500 mm/s requested (the
+flow limit sets the real speed), inner wall acceleration 17,000, top surface 250 mm/s.
+
+- Layer height wins more than flow: 0.28 mm at the present limit saves 16-27%, on small parts too.
+- Outer walls avoid 160-185 mm/s: an X/Y wall peaks at 170 (3199). 140 (1942) is the fast end of the quiet
+  range. Near 200 it falls to 2344, a possible second window. The sweep ends at belt speed 283 mm/s.
+- Infill is hidden, so resonance there matters little for looks. Noise and lost steps are untested.
+- 17,000 on inner walls is over the Y shaper limit and may show through the outer wall.
+
 ### Max flow test, two stages (proposed)
 
 1. **Ceiling.** Purge a fixed length at rising flow and weigh each blob. The weight falls when the
