@@ -55,6 +55,10 @@ small loops, overhangs and layer time.
 
 These compare with what was printed, a mix of 120 and 144 mm/s profiles.
 
+**Limit of this analysis.** Speeds allow for acceleration but not for slowing at corners, so small detailed
+parts are overstated. A K2 Plus toolpath simulation averaged 25-32 mm/s inside small lettering with walls
+set to 100. A real feature needs the planner's actual speed.
+
 **Little history.** Compared with the choice from all 21 files, the choice from 2 random files was
 within 0.4% in 9 of 10 draws, and from 1 file within 3.1%. With no history, taking the speed whose
 worst wall direction is lowest also gave 104. Weighting all angles equally did badly (picked 80, 12%
