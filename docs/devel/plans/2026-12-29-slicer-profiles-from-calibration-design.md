@@ -97,9 +97,24 @@ Phases 1 to 3 are the 1.2 feature. Phase 4 joins if it is ready before the relea
 Orca (2.5.5, `Plater::calib_max_vol_speed`) prints a one-wall spiral whose speed rises with height; the user measures the
 height of the first fault and converts it. Ours holds each flow steady, so no measuring or math, and mixed order keeps
 slow heat drift from looking like a flow limit. Ours has gaps too: it steps 2 mm^3/s or more where Orca ramps in
-small steps, and one layer pressed onto the bed says nothing about layer bonding. A finer second pass around the
-first bad patch covers the first; the 1.3 strength bars cover the second. They have not been run side by side: do that
+small steps, and one layer pressed onto the bed says nothing about layer bonding. Test B below covers the first; the 1.3 strength bars cover the second. They have not been run side by side: do that
 on the V0, same spool and temperature, before claiming ours is better.
+
+### Two tests: A finds the area, B the number (Preston, 2026-12-29)
+
+Shipped flow limits are often conservative, so the stored limit is where A starts, never its ceiling.
+
+- **A, wide.** Eight patches, each about 30% above the one before, from a little under the stored limit to several times it.
+  For a stored 12: 10, 13, 17, 22, 28, 37, 48, 62. The top is cut to what the heater and extruder could plausibly do.
+- **B, fine, optional.** Evenly spaced patches between A's last clean one and its first bad one, both included, so B also
+  checks A. Offered with its time and what it could gain.
+- **Stopping after A is fine.** The result is A's last clean value, which is safe and maybe low.
+- All clean: offer A again, higher. None clean: offer it lower, and point at temperature, a partial clog or rotation distance.
+- Every patch must last long enough to outrun the heat already in the nozzle, so faster patches get more filament. The time
+  needed is not measured yet; the V0 patches ran 16 to 40 seconds.
+- The profile uses the result less a margin. The size of the margin waits for the strength bars.
+
+The V0 has done both by hand: 12 to 28 found 18 clean and 22 bad, and the next run covers 18 to 21.
 
 ## Open
 
