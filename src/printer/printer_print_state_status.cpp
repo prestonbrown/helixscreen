@@ -707,7 +707,7 @@ void PrinterPrintState::estimate_layer_from_progress(int file_progress_pct) {
     // the pre-print default instead of a bogus number.
     const auto current_state = static_cast<PrintJobState>(lv_subject_get_int(&print_state_enum_));
     const bool z_gives_layer =
-        layer_height_ > 0.0 && (layer_z_derived_ || current_state != PrintJobState::PAUSED);
+        layer_height_ > 0.0 && (layer_z_derived_ || get_print_lifecycle() != PrintState::Paused);
     if (printer_reports_layers_ || z_gives_layer || lv_subject_get_int(&print_duration_) <= 0) {
         return;
     }
