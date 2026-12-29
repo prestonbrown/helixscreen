@@ -4892,6 +4892,7 @@
   <translation tag="Role:" ja="役割:"/>
   <translation tag="Roomy" ja="ゆったり"/>
   <translation tag="Rotate" ja="回転"/>
+  <translation tag="Rotate Spool(s)" ja="スプールを回転"/>
   <translation tag="Rotating tips for using your printer" ja="プリンターの使い方のヒントを順に表示"/>
   <translation tag="Rotation" ja="回転"/>
   <translation tag="Rotation and flip for %s" ja="%s の回転と反転"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" ja="スキャンキャリブレーション"/>
   <translation tag="Scan Label" ja="ラベルをスキャン"/>
   <translation tag="Scan QR Code" ja="QR コードをスキャン"/>
+  <translation tag="Scan RFID Tag" ja="RFIDタグをスキャン"/>
   <translation tag="Scan Spool QR Code" ja="スプール QR コードをスキャン"/>
   <translation tag="Scan Spool Tag" ja="スプールのタグをスキャン"/>
   <translation tag="Scan and select a Bluetooth printer first" ja="先に Bluetooth プリンターをスキャンして選択してください"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" ja="TZ V6 2.0"/>
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
+  <translation tag="Tag scan failed" ja="タグのスキャンに失敗しました"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ja="冷めたら取り外してください。文字Fのある側が手前です。"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ja="PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。"/>
   <translation tag="Take the build plate off first" ja="先にビルドプレートをベッドから外す"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." ja="このスキューは保存済みです。印刷に適用されます。"/>
   <translation tag="This skew is too large to be real. Measure the ring again." ja="このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。"/>
   <translation tag="This slot feeds no tool" ja="このスロットはどのツールにも供給しません"/>
+  <translation tag="This spool can load into either toolhead." ja="このスプールはどちらのツールヘッドにも装填できます。"/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ja="このスプールはもうここにありません。破棄して戻してから編集してください。"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ja="このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。"/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ja="このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。"/>

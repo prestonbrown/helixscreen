@@ -5053,6 +5053,7 @@ translations:
   'Role:': 角色：
   Roomy: 宽松
   Rotate: 旋转
+  Rotate Spool(s): 旋转料盘
   Rotating tips for using your printer: 轮播的打印机使用提示
   Rotation: 旋转
   Rotation and flip for %s: '%s 的旋转和翻转'
@@ -5247,6 +5248,7 @@ translations:
   Scan Cal: 扫描校准
   Scan Label: 扫描标签
   Scan QR Code: 扫描 QR 码
+  Scan RFID Tag: 扫描 RFID 标签
   Scan Spool QR Code: 扫描料盘 QR 码
   Scan Spool Tag: '扫描料盘标签'
   Scan and select a Bluetooth printer first: 请先扫描并选择蓝牙打印机
@@ -5835,6 +5837,7 @@ translations:
   System detected: 检测到系统
   System is {}: '系统状态: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: 标签扫描失败
   TANGLE: 打结
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: TD-1 耗材颜色检测
@@ -6715,6 +6718,7 @@ translations:
   This skew is saved. Prints run with it.: '此偏斜值已保存。打印时会应用。'
   This skew is too large to be real. Measure the ring again.: '此偏斜值过大，不可能属实。请重新测量圆环。'
   This slot feeds no tool: '此槽位不向任何工具供料'
+  This spool can load into either toolhead.: '此料盘可以加载到任一工具头。'
   This spool is no longer here. Discard, put it back, then edit it.: '此料盘已不在这里。请先丢弃，放回后再编辑。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'

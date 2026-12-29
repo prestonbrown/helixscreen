@@ -4989,6 +4989,7 @@ translations:
   "Role:": "Rol:"
   Roomy: Geniş
   "Rotate": "Döndür"
+  Rotate Spool(s): 'Makaraları döndür'
   "Rotating tips for using your printer": "Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"
   "Rotation": "Döndürme"
   Rotation and flip for %s: '%s için döndürme ve çevirme'
@@ -5182,6 +5183,7 @@ translations:
   "Scan Cal": "Tarama Kalibrasyonu"
   "Scan Label": "Etiketi tara"
   "Scan QR Code": "QR Kodu Tara"
+  Scan RFID Tag: 'RFID etiketini tara'
   "Scan Spool QR Code": "Makara QR Kodunu Tara"
   Scan Spool Tag: "Makara etiketini tara"
   "Scan and select a Bluetooth printer first": "Önce bir Bluetooth yazıcı tarayıp seçin"
@@ -5760,6 +5762,7 @@ translations:
   "System detected": "Sistem algılandı"
   "System is {}": "Sistem durumu: {}"
   "T0, T1, T2": "T0, T1, T2"
+  Tag scan failed: 'Etiket taraması başarısız'
   "TANGLE": "DOLAŞMA"
   TD {:.1f}: 'TD {:.1f}'
   "TD-1 filament color detection": "TD-1 filament color detection"
@@ -6601,6 +6604,7 @@ translations:
   This skew is saved. Prints run with it.: "Bu eğiklik kaydedildi. Baskılarda kullanılıyor."
   This skew is too large to be real. Measure the ring again.: "Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."
   "This slot feeds no tool": "Bu yuva hiçbir baskı kafasına filament beslemiyor"
+  This spool can load into either toolhead.: 'Bu makara iki baskı kafasından herhangi birine yüklenebilir.'
   "This spool is no longer here. Discard, put it back, then edit it.": "Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."
   "This spool ran out, so the CFS cannot pull the leftover filament back.": "Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."
   "This spool's details haven't loaded from Spoolman yet. Try Save again.": "Bu makaranın bilgileri Spoolman'dan henüz yüklenmedi. Yeniden Kaydet'i deneyin."

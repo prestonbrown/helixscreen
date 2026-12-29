@@ -321,6 +321,24 @@ TEST_CASE_METHOD(AfcBypassOn, "AFC refuses a lane load while bypass mode is on",
     }
 }
 
+// A toolchanger whose mounted head holds nothing reads as not loaded, but a lane
+// seated in another head still unloads: TOOL_UNLOAD LANE= picks that tool up.
+TEST_CASE_METHOD(AfcFourRunningLanes,
+                 "AFC unload_filament unloads a seated lane while the mounted head is empty",
+                 "[ams][afc][toolchanger]") {
+    helper.setup_toolchanger(4);
+    helper.feed_afc_stepper("lane2", {{"prep", true}, {"load", true}, {"tool_loaded", true}});
+    helper.set_filament_loaded(false);
+    helper.captured_gcodes.clear();
+
+    // A lane seated nowhere is still refused.
+    CHECK(helper.unload_filament(0).result == AmsResult::WRONG_STATE);
+    CHECK(helper.captured_gcodes.empty());
+
+    REQUIRE(helper.unload_filament(1));
+    CHECK(helper.has_gcode("TOOL_UNLOAD LANE=lane2"));
+}
+
 // The filament panel's Unload reads current_slot and filament_loaded for the
 // bypass target, and Moonraker sends deltas, so each can arrive alone.
 TEST_CASE_METHOD(AfcFourRunningLanes,

@@ -145,6 +145,15 @@ TEST_CASE("AFC per-lane loaded and at-toolhead answers come from the lane and it
     }
 }
 
+TEST_CASE("AFC lane stays at the toolhead when a frame only moves its status", "[ams][afc][1194]") {
+    AfcPerSlotLoadedHelper afc;
+    afc.feed_stepper("lane1", tooled_lane());
+    // Moonraker sends what changed: AFC moving a tooled lane to "Loaded"
+    // leaves tool_loaded, still true, out of the frame.
+    afc.feed_stepper("lane1", {{"status", "Loaded"}});
+    CHECK(afc.get_slot_info(0).status == SlotStatus::LOADED);
+}
+
 // A tool changer's only load signal is toolchanger.tool_number, the tool on the
 // carriage (#1199). `tool <name>.mounted` arrives on another object and is not it.
 

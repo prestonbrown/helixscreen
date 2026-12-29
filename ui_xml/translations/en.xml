@@ -4892,6 +4892,7 @@
   <translation tag="Role:" en="Role:"/>
   <translation tag="Roomy" en="Roomy"/>
   <translation tag="Rotate" en="Rotate"/>
+  <translation tag="Rotate Spool(s)" en="Rotate Spool(s)"/>
   <translation tag="Rotating tips for using your printer" en="Rotating tips for using your printer"/>
   <translation tag="Rotation" en="Rotation"/>
   <translation tag="Rotation and flip for %s" en="Rotation and flip for %s"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" en="Scan Cal"/>
   <translation tag="Scan Label" en="Scan Label"/>
   <translation tag="Scan QR Code" en="Scan QR Code"/>
+  <translation tag="Scan RFID Tag" en="Scan RFID Tag"/>
   <translation tag="Scan Spool QR Code" en="Scan Spool QR Code"/>
   <translation tag="Scan Spool Tag" en="Scan Spool Tag"/>
   <translation tag="Scan and select a Bluetooth printer first" en="Scan and select a Bluetooth printer first"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" en="TZ V6 2.0"/>
   <translation tag="Tab" en="Tab"/>
   <translation tag="Tag Parts" en="Tag Parts"/>
+  <translation tag="Tag scan failed" en="Tag scan failed"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." en="Take it off when it is cool. The side with the letter F is the front."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." en="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed."/>
   <translation tag="Take the build plate off first" en="Take the build plate off first"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." en="This skew is saved. Prints run with it."/>
   <translation tag="This skew is too large to be real. Measure the ring again." en="This skew is too large to be real. Measure the ring again."/>
   <translation tag="This slot feeds no tool" en="This slot feeds no tool"/>
+  <translation tag="This spool can load into either toolhead." en="This spool can load into either toolhead."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." en="This spool is no longer here. Discard, put it back, then edit it."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." en="This spool ran out, so the CFS cannot pull the leftover filament back."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again."/>

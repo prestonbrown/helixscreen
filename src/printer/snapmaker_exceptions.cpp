@@ -883,6 +883,10 @@ std::optional<ActiveException> read_exception_entry(const nlohmann::json& entry)
     return active;
 }
 
+bool is_afc_spool_notice(const ExceptionCode& code) {
+    return code.level == 1 && code.id == 529 && code.code == 99;
+}
+
 std::string coded_line(const ActiveException& fault) {
     return fmt::format("!! {} {}", snapmaker::format_exception_code(fault.code), fault.message);
 }

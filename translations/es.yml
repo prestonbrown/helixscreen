@@ -5053,6 +5053,7 @@ translations:
   'Role:': 'Rol:'
   Roomy: Amplio
   Rotate: Girar
+  Rotate Spool(s): Girar bobina(s)
   Rotating tips for using your printer: Consejos rotativos para tu impresora
   Rotation: Rotación
   Rotation and flip for %s: 'Rotación y volteo de %s'
@@ -5247,6 +5248,7 @@ translations:
   Scan Cal: Cal Escaneo
   Scan Label: Escanear etiqueta
   Scan QR Code: Escanear Código QR
+  Scan RFID Tag: Escanear etiqueta RFID
   Scan Spool QR Code: Escanear Código QR de Bobina
   Scan Spool Tag: 'Escanear etiqueta de bobina'
   Scan and select a Bluetooth printer first: Escanee y seleccione una impresora Bluetooth primero
@@ -5835,6 +5837,7 @@ translations:
   System detected: Sistema detectado
   System is {}: 'El sistema está: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: Error al escanear la etiqueta
   TANGLE: ENREDO
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Detección de color de filamento TD-1
@@ -6715,6 +6718,7 @@ translations:
   This skew is saved. Prints run with it.: Este descuadre está guardado. Las impresiones lo usan.
   This skew is too large to be real. Measure the ring again.: Este descuadre es demasiado grande para ser real. Vuelve a medir el anillo.
   This slot feeds no tool: 'Esta ranura no alimenta ninguna herramienta'
+  This spool can load into either toolhead.: 'Esta bobina puede cargarse en cualquiera de los dos cabezales.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Esta bobina ya no está aquí. Descarte, vuelva a ponerla y luego edítela.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Los detalles de esta bobina aún no se han cargado desde Spoolman. Vuelve a pulsar Guardar.'

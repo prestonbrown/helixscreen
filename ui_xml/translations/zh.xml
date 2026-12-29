@@ -4892,6 +4892,7 @@
   <translation tag="Role:" zh="角色："/>
   <translation tag="Roomy" zh="宽松"/>
   <translation tag="Rotate" zh="旋转"/>
+  <translation tag="Rotate Spool(s)" zh="旋转料盘"/>
   <translation tag="Rotating tips for using your printer" zh="轮播的打印机使用提示"/>
   <translation tag="Rotation" zh="旋转"/>
   <translation tag="Rotation and flip for %s" zh="%s 的旋转和翻转"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" zh="扫描校准"/>
   <translation tag="Scan Label" zh="扫描标签"/>
   <translation tag="Scan QR Code" zh="扫描 QR 码"/>
+  <translation tag="Scan RFID Tag" zh="扫描 RFID 标签"/>
   <translation tag="Scan Spool QR Code" zh="扫描料盘 QR 码"/>
   <translation tag="Scan Spool Tag" zh="扫描料盘标签"/>
   <translation tag="Scan and select a Bluetooth printer first" zh="请先扫描并选择蓝牙打印机"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" zh="TZ V6 2.0"/>
   <translation tag="Tab" zh="Tab"/>
   <translation tag="Tag Parts" zh="标记部件"/>
+  <translation tag="Tag scan failed" zh="标签扫描失败"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." zh="冷却后取下。带字母 F 的一侧为正面。"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." zh="从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。"/>
   <translation tag="Take the build plate off first" zh="先将打印板从热床上取下"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." zh="此偏斜值已保存。打印时会应用。"/>
   <translation tag="This skew is too large to be real. Measure the ring again." zh="此偏斜值过大，不可能属实。请重新测量圆环。"/>
   <translation tag="This slot feeds no tool" zh="此槽位不向任何工具供料"/>
+  <translation tag="This spool can load into either toolhead." zh="此料盘可以加载到任一工具头。"/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." zh="此料盘已不在这里。请先丢弃，放回后再编辑。"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." zh="此料盘已用完，CFS 无法将剩余耗材抽回。"/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." zh="此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。"/>

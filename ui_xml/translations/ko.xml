@@ -4892,6 +4892,7 @@
   <translation tag="Role:" ko="역할:"/>
   <translation tag="Roomy" ko="넓게"/>
   <translation tag="Rotate" ko="회전"/>
+  <translation tag="Rotate Spool(s)" ko="스풀 회전"/>
   <translation tag="Rotating tips for using your printer" ko="프린터 사용 팁 순환 표시"/>
   <translation tag="Rotation" ko="회전"/>
   <translation tag="Rotation and flip for %s" ko="%s의 회전 및 뒤집기"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" ko="스캔 보정"/>
   <translation tag="Scan Label" ko="라벨 스캔"/>
   <translation tag="Scan QR Code" ko="QR 코드 스캔"/>
+  <translation tag="Scan RFID Tag" ko="RFID 태그 스캔"/>
   <translation tag="Scan Spool QR Code" ko="스풀 QR 코드 스캔"/>
   <translation tag="Scan Spool Tag" ko="스풀 태그 스캔"/>
   <translation tag="Scan and select a Bluetooth printer first" ko="먼저 Bluetooth 프린터를 스캔하고 선택하세요"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" ko="TZ V6 2.0"/>
   <translation tag="Tab" ko="탭"/>
   <translation tag="Tag Parts" ko="파트 태그 지정"/>
+  <translation tag="Tag scan failed" ko="태그 스캔 실패"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ko="식으면 떼어내세요. 글자 F가 있는 쪽이 앞쪽입니다."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ko="히팅 베드에서 PEI 시트를 제거한 후 다음을 누르세요. 툴헤드가 베드 표면을 직접 프로빙합니다."/>
   <translation tag="Take the build plate off first" ko="먼저 빌드 플레이트를 베드에서 제거하세요"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." ko="이 틀어짐은 저장되었습니다. 출력에 적용됩니다."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ko="실제로 있을 수 없을 만큼 큰 틀어짐입니다. 링을 다시 측정하세요."/>
   <translation tag="This slot feeds no tool" ko="이 슬롯은 어떤 툴에도 연결되어 있지 않습니다"/>
+  <translation tag="This spool can load into either toolhead." ko="이 스풀은 두 툴헤드 중 어느 쪽에든 로드할 수 있습니다."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ko="이 스풀은 더 이상 여기에 없습니다. 버리고 다시 넣은 뒤 편집하세요."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ko="이 스풀이 소진되어 CFS가 남은 필라멘트를 뒤로 되감을 수 없습니다."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ko="Spoolman에서 이 스풀의 세부 정보를 아직 불러오지 못했습니다. 다시 저장을 시도하세요."/>

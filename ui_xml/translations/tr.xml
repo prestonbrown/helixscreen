@@ -4892,6 +4892,7 @@
   <translation tag="Role:" tr="Rol:"/>
   <translation tag="Roomy" tr="Geniş"/>
   <translation tag="Rotate" tr="Döndür"/>
+  <translation tag="Rotate Spool(s)" tr="Makaraları döndür"/>
   <translation tag="Rotating tips for using your printer" tr="Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"/>
   <translation tag="Rotation" tr="Döndürme"/>
   <translation tag="Rotation and flip for %s" tr="%s için döndürme ve çevirme"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" tr="Tarama Kalibrasyonu"/>
   <translation tag="Scan Label" tr="Etiketi tara"/>
   <translation tag="Scan QR Code" tr="QR Kodu Tara"/>
+  <translation tag="Scan RFID Tag" tr="RFID etiketini tara"/>
   <translation tag="Scan Spool QR Code" tr="Makara QR Kodunu Tara"/>
   <translation tag="Scan Spool Tag" tr="Makara etiketini tara"/>
   <translation tag="Scan and select a Bluetooth printer first" tr="Önce bir Bluetooth yazıcı tarayıp seçin"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" tr="TZ V6 2.0"/>
   <translation tag="Tab" tr="Sekme"/>
   <translation tag="Tag Parts" tr="Etiket parçaları"/>
+  <translation tag="Tag scan failed" tr="Etiket taraması başarısız"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." tr="Soğuyunca çıkarın. F harfli taraf öndür."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." tr="PEI plakayı ısıtmalı tabladan çıkarın, ardından İleri&apos;ye dokunun. Baskı kafaları çıplak tablada ölçüm yapacak."/>
   <translation tag="Take the build plate off first" tr="Önce baskı plakasını yataktan çıkarın"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." tr="Bu eğiklik kaydedildi. Baskılarda kullanılıyor."/>
   <translation tag="This skew is too large to be real. Measure the ring again." tr="Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."/>
   <translation tag="This slot feeds no tool" tr="Bu yuva hiçbir baskı kafasına filament beslemiyor"/>
+  <translation tag="This spool can load into either toolhead." tr="Bu makara iki baskı kafasından herhangi birine yüklenebilir."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." tr="Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." tr="Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." tr="Bu makaranın bilgileri Spoolman&apos;dan henüz yüklenmedi. Yeniden Kaydet&apos;i deneyin."/>

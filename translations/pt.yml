@@ -5053,6 +5053,7 @@ translations:
   'Role:': 'Função:'
   Roomy: Amplo
   Rotate: Girar
+  Rotate Spool(s): Girar carretel(is)
   Rotating tips for using your printer: Dicas rotativas para sua impressora
   Rotation: Rotação
   Rotation and flip for %s: 'Rotação e inversão de %s'
@@ -5247,6 +5248,7 @@ translations:
   Scan Cal: Cal de Scan
   Scan Label: Escanear Etiqueta
   Scan QR Code: Escanear Código QR
+  Scan RFID Tag: Ler etiqueta RFID
   Scan Spool QR Code: Escanear Código QR da Bobina
   Scan Spool Tag: 'Ler etiqueta do carretel'
   Scan and select a Bluetooth printer first: Escaneie e selecione uma impressora Bluetooth primeiro
@@ -5835,6 +5837,7 @@ translations:
   System detected: Sistema detectado
   System is {}: 'O sistema está: {}'
   T0, T1, T2: 'T0, T1, T2'
+  Tag scan failed: Falha ao ler a etiqueta
   TANGLE: EMARANHADO
   TD {:.1f}: 'TD {:.1f}'
   TD-1 filament color detection: Detecção de cor de filamento TD-1
@@ -6715,6 +6718,7 @@ translations:
   This skew is saved. Prints run with it.: Este skew está salvo. As impressões o usam.
   This skew is too large to be real. Measure the ring again.: Este skew é grande demais para ser real. Meça o anel de novo.
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
+  This spool can load into either toolhead.: 'Este carretel pode ser carregado em qualquer um dos dois cabeçotes.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'

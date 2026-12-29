@@ -4964,6 +4964,7 @@
   <translation tag="Role:" ru="Тип:"/>
   <translation tag="Roomy" ru="Просторно"/>
   <translation tag="Rotate" ru="Вращать"/>
+  <translation tag="Rotate Spool(s)" ru="Вращать катушки"/>
   <translation tag="Rotating tips for using your printer" ru="Сменяющиеся советы по печати"/>
   <translation tag="Rotation" ru="Поворот"/>
   <translation tag="Rotation and flip for %s" ru="Поворот и отражение: %s"/>
@@ -5159,6 +5160,7 @@
   <translation tag="Scan Cal" ru="Кал. скана"/>
   <translation tag="Scan Label" ru="Сканировать этикетку"/>
   <translation tag="Scan QR Code" ru="Сканировать QR-код"/>
+  <translation tag="Scan RFID Tag" ru="Сканировать RFID-метку"/>
   <translation tag="Scan Spool QR Code" ru="Сканировать QR-код катушки"/>
   <translation tag="Scan Spool Tag" ru="Сканировать метку катушки"/>
   <translation tag="Scan and select a Bluetooth printer first" ru="Сначала найдите и выберите Bluetooth-принтер"/>
@@ -5755,6 +5757,7 @@
   <translation tag="TZ V6 2.0" ru="TZ V6 2.0"/>
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
+  <translation tag="Tag scan failed" ru="Не удалось считать метку"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ru="Снимите, когда остынет. Сторона с буквой F — передняя."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ru="Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу."/>
   <translation tag="Take the build plate off first" ru="Сначала снимите печатную пластину со стола"/>
@@ -6558,6 +6561,7 @@
   <translation tag="This skew is saved. Prints run with it." ru="Этот перекос сохранён. Печать идёт с ним."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ru="Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова."/>
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
+  <translation tag="This spool can load into either toolhead." ru="Эту катушку можно загрузить в любую из двух печатающих головок."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." ru="Этой катушки здесь больше нет. Отмените, верните её на место, затем измените."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ru="Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз."/>

@@ -4892,6 +4892,7 @@
   <translation tag="Role:" de="Rolle:"/>
   <translation tag="Roomy" de="Geräumig"/>
   <translation tag="Rotate" de="Drehen"/>
+  <translation tag="Rotate Spool(s)" de="Spule(n) drehen"/>
   <translation tag="Rotating tips for using your printer" de="Wechselnde Tipps zu Ihrem Drucker"/>
   <translation tag="Rotation" de="Drehung"/>
   <translation tag="Rotation and flip for %s" de="Drehung und Spiegelung für %s"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" de="Scan-Kal."/>
   <translation tag="Scan Label" de="Etikett scannen"/>
   <translation tag="Scan QR Code" de="QR-Code scannen"/>
+  <translation tag="Scan RFID Tag" de="RFID-Tag scannen"/>
   <translation tag="Scan Spool QR Code" de="Spulen-QR-Code scannen"/>
   <translation tag="Scan Spool Tag" de="Spulen-Tag scannen"/>
   <translation tag="Scan and select a Bluetooth printer first" de="Zuerst Bluetooth-Drucker suchen und auswählen"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" de="TZ V6 2.0"/>
   <translation tag="Tab" de="Tab"/>
   <translation tag="Tag Parts" de="Bauteile markieren"/>
+  <translation tag="Tag scan failed" de="Tag-Scan fehlgeschlagen"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." de="Nimm ihn ab, wenn er kühl ist. Die Seite mit dem Buchstaben F ist vorne."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." de="Nimm die PEI-Platte vom Heizbett und tippe dann auf Weiter. Die Werkzeugköpfe tasten das blanke Bett ab."/>
   <translation tag="Take the build plate off first" de="Zuerst die Druckplatte vom Bett nehmen"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." de="Diese Schräglage ist gespeichert. Drucke laufen damit."/>
   <translation tag="This skew is too large to be real. Measure the ring again." de="Diese Schräglage ist zu groß, um echt zu sein. Miss den Ring erneut."/>
   <translation tag="This slot feeds no tool" de="Dieser Slot versorgt kein Werkzeug"/>
+  <translation tag="This spool can load into either toolhead." de="Diese Spule kann in jeden der beiden Werkzeugköpfe geladen werden."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." de="Diese Spule ist nicht mehr hier. Verwerfen Sie, legen Sie sie zurück und bearbeiten Sie sie dann."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." de="Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." de="Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern."/>

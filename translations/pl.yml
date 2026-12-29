@@ -1567,6 +1567,7 @@ translations:
   Print hours between rail cleaning and lubrication. Off hides this meter.: Godziny druku między czyszczeniem i smarowaniem prowadnic. Wył. ukrywa ten wskaźnik.
   Print hours this week and lifetime totals: Godziny druku w tym tygodniu i łącznie
   Setup, navigation and gestures: Konfiguracja, nawigacja i gesty
+  Tag scan failed: Skanowanie tagu nie powiodło się
   Tap a slot to load or unload it, pick a spool, or edit its details. Your edits stay in step with the printer and Spoolman.: Dotknij slotu, aby go załadować lub rozładować, wybrać szpulę albo edytować dane. Zmiany są zsynchronizowane z drukarką i Spoolman.
   Unload stopped: Rozładowanie zatrzymane
   Use {:.1f} mm: Użyj {:.1f} mm
@@ -5142,6 +5143,7 @@ translations:
   'Role:': 'Rola:'
   Roomy: Przestronny
   Rotate: Obróć
+  Rotate Spool(s): Obróć szpulę(e)
   Rotating tips for using your printer: Zmieniające się wskazówki korzystania z drukarki
   Rotation: Obrót
   Rotation and flip for %s: 'Obrót i odbicie: %s'
@@ -5338,6 +5340,7 @@ translations:
   Scan Cal: Kal. skanu
   Scan Label: Skanuj etykietę
   Scan QR Code: Skanuj kod QR
+  Scan RFID Tag: Skanuj tag RFID
   Scan Spool QR Code: Skanuj kod QR szpuli
   Scan Spool Tag: 'Skanuj tag szpuli'
   Scan and select a Bluetooth printer first: Najpierw wyszukaj i wybierz drukarkę Bluetooth
@@ -6812,6 +6815,7 @@ translations:
   This skew is saved. Prints run with it.: Ten przekos jest zapisany. Wydruki go używają.
   This skew is too large to be real. Measure the ring again.: Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie.
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
+  This spool can load into either toolhead.: 'Tę szpulę można załadować do dowolnej z dwóch głowic.'
   This spool is no longer here. Discard, put it back, then edit it.: 'Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie.

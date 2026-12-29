@@ -395,8 +395,11 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
          "tool_end", "tool_end_status", "tool_sensor_after_extruder", "tool_start",
          "tool_start_status", "tool_stn", "tool_stn_unload"});
     // Unit-level objects (AFC_BoxTurtle, AFC_OpenAMS, AFC_ACE2, ...): topology arrays,
-    // plus an ACE's dryer and climate and a CFS unit's lane tags.
+    // plus an ACE's or a Bambu AMS's dryer and climate and a CFS unit's lane tags.
     static const json unit_fields = afc::unit_object_fields();
+    // Every key parse_switch() reads: which lanes a filament switch can route where.
+    static const json switch_fields =
+        helix::json_util::string_array({"answering", "calibrated", "outlets", "lanes"});
 
     json objects = json::object();
     for (const auto& name : afc::distinct_status_objects(afc_objects)) {
@@ -412,6 +415,11 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
             objects[name] = extruder_fields;
         } else if (name.rfind("AFC_led ", 0) == 0) {
             continue;
+        } else if (name.rfind("AFC_BridgeBox_switch ", 0) == 0) {
+            objects[name] = switch_fields;
+        } else if (name == "AFC_RFID_scan") {
+            // AFC_RFID_SCAN's lanes: every lane with a tag reader, and whether it reads now.
+            objects[name] = helix::json_util::string_array({"lanes"});
         } else {
             objects[name] = unit_fields;
         }
@@ -796,6 +804,103 @@ int AmsBackendAfc::filament_head_count() const {
 std::optional<int> AmsBackendAfc::head_for_slot(int slot) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return head_of_slot_unlocked(slot);
+}
+
+std::optional<int> AmsBackendAfc::head_of_extruder_unlocked(const std::string& extruder) const {
+    for (size_t h = 0; h < heads_.size(); ++h) {
+        if (names_extruder_unlocked(extruder, heads_[h].section)) {
+            return static_cast<int>(h);
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<std::string>
+AmsBackendAfc::switch_extruders_locked(const std::string& lane_name) const {
+    for (const auto& [name, sw] : switches_) {
+        const auto lane = sw.lanes.find(lane_name);
+        if (lane == sw.lanes.end()) {
+            continue;
+        }
+        // Uncalibrated, the switch cannot route a load anywhere it does not already go.
+        if (!sw.answering || !sw.calibrated) {
+            return {};
+        }
+        std::vector<std::string> extruders{lane->second};
+        for (const auto& [letter, extruder] : sw.outlets) {
+            if (extruder != lane->second) {
+                extruders.push_back(extruder);
+            }
+        }
+        return extruders.size() > 1 ? extruders : std::vector<std::string>{};
+    }
+    return {};
+}
+
+std::vector<int> AmsBackendAfc::load_heads_for_slot(int slot) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto* entry = slot < 0 ? nullptr : slots_.get(slot);
+    if (entry == nullptr) {
+        return {};
+    }
+    std::vector<int> heads;
+    for (const auto& extruder : switch_extruders_locked(entry->backend_name)) {
+        const auto head = head_of_extruder_unlocked(extruder);
+        // An outlet on no head this screen knows offers nothing it could name.
+        if (!head) {
+            return {};
+        }
+        heads.push_back(*head);
+    }
+    return heads;
+}
+
+AmsError AmsBackendAfc::set_load_head(int slot, int head) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto* entry = slot < 0 ? nullptr : slots_.get(slot);
+    if (entry == nullptr) {
+        return AmsErrorHelper::invalid_slot(lane_noun(), slot, system_info_.total_slots - 1);
+    }
+    const std::vector<std::string> extruders = switch_extruders_locked(entry->backend_name);
+    for (size_t i = 0; i < extruders.size(); ++i) {
+        if (head_of_extruder_unlocked(extruders[i]) != head) {
+            continue;
+        }
+        // The first is where the lane loads already.
+        if (i == 0) {
+            load_extruders_.erase(entry->backend_name);
+        } else {
+            load_extruders_[entry->backend_name] = extruders[i];
+        }
+        return AmsErrorHelper::success();
+    }
+    return AmsErrorHelper::invalid_parameter("head " + std::to_string(head));
+}
+
+std::optional<bool> AmsBackendAfc::rfid_scan_ready(int slot) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string lane = slots_.name_of(slot);
+    const auto it = lane.empty() ? rfid_scan_lanes_.end() : rfid_scan_lanes_.find(lane);
+    if (it == rfid_scan_lanes_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+AmsError AmsBackendAfc::scan_rfid_tag(int slot) {
+    std::string lane;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lane = slots_.name_of(slot);
+        if (lane.empty() || rfid_scan_lanes_.count(lane) == 0) {
+            return AmsErrorHelper::not_supported("RFID scan");
+        }
+    }
+    if (!IMoonrakerAPI::is_safe_gcode_param(lane)) {
+        return AmsErrorHelper::invalid_parameter("lane name " + lane);
+    }
+    spdlog::info("[AMS AFC] Scanning the RFID tag of {}", lane);
+    return execute_gcode("AFC_RFID_SCAN LANE=" + lane);
 }
 
 std::optional<int> AmsBackendAfc::head_source_slot(int head, const AmsSystemInfo& info) const {

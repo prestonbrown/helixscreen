@@ -4964,6 +4964,7 @@
   <translation tag="Role:" pl="Rola:"/>
   <translation tag="Roomy" pl="Przestronny"/>
   <translation tag="Rotate" pl="Obróć"/>
+  <translation tag="Rotate Spool(s)" pl="Obróć szpulę(e)"/>
   <translation tag="Rotating tips for using your printer" pl="Zmieniające się wskazówki korzystania z drukarki"/>
   <translation tag="Rotation" pl="Obrót"/>
   <translation tag="Rotation and flip for %s" pl="Obrót i odbicie: %s"/>
@@ -5159,6 +5160,7 @@
   <translation tag="Scan Cal" pl="Kal. skanu"/>
   <translation tag="Scan Label" pl="Skanuj etykietę"/>
   <translation tag="Scan QR Code" pl="Skanuj kod QR"/>
+  <translation tag="Scan RFID Tag" pl="Skanuj tag RFID"/>
   <translation tag="Scan Spool QR Code" pl="Skanuj kod QR szpuli"/>
   <translation tag="Scan Spool Tag" pl="Skanuj tag szpuli"/>
   <translation tag="Scan and select a Bluetooth printer first" pl="Najpierw wyszukaj i wybierz drukarkę Bluetooth"/>
@@ -5755,6 +5757,7 @@
   <translation tag="TZ V6 2.0" pl="TZ V6 2.0"/>
   <translation tag="Tab" pl="Karta"/>
   <translation tag="Tag Parts" pl="Oznacz części"/>
+  <translation tag="Tag scan failed" pl="Skanowanie tagu nie powiodło się"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." pl="Zdejmij go, gdy ostygnie. Strona z literą F to przód."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." pl="Zdejmij płytę PEI z podgrzewanego stołu, potem dotknij Dalej. Głowice zmierzą goły stół."/>
   <translation tag="Take the build plate off first" pl="Najpierw zdejmij płytę roboczą ze stołu"/>
@@ -6558,6 +6561,7 @@
   <translation tag="This skew is saved. Prints run with it." pl="Ten przekos jest zapisany. Wydruki go używają."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pl="Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie."/>
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
+  <translation tag="This spool can load into either toolhead." pl="Tę szpulę można załadować do dowolnej z dwóch głowic."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." pl="Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>

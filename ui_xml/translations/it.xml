@@ -4892,6 +4892,7 @@
   <translation tag="Role:" it="Ruolo:"/>
   <translation tag="Roomy" it="Ampio"/>
   <translation tag="Rotate" it="Ruota"/>
+  <translation tag="Rotate Spool(s)" it="Ruota bobina/e"/>
   <translation tag="Rotating tips for using your printer" it="Suggerimenti a rotazione per l&apos;uso"/>
   <translation tag="Rotation" it="Rotazione"/>
   <translation tag="Rotation and flip for %s" it="Rotazione e ribaltamento di %s"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" it="Cal. scan"/>
   <translation tag="Scan Label" it="Scansiona etichetta"/>
   <translation tag="Scan QR Code" it="Scansiona codice QR"/>
+  <translation tag="Scan RFID Tag" it="Scansiona tag RFID"/>
   <translation tag="Scan Spool QR Code" it="Scansiona codice QR bobina"/>
   <translation tag="Scan Spool Tag" it="Scansiona tag bobina"/>
   <translation tag="Scan and select a Bluetooth printer first" it="Prima scansiona e seleziona una stampante Bluetooth"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" it="TZ V6 2.0"/>
   <translation tag="Tab" it="Tab"/>
   <translation tag="Tag Parts" it="Contrassegna componenti"/>
+  <translation tag="Tag scan failed" it="Scansione del tag non riuscita"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." it="Staccalo quando è freddo. Il lato con la lettera F è il davanti."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." it="Rimuovi il foglio PEI dal piano riscaldato, poi tocca Avanti. Le testine sondano il piano nudo."/>
   <translation tag="Take the build plate off first" it="Prima rimuovi il piano di stampa dal piatto"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." it="Questo fuorisquadro è salvato. Le stampe lo usano."/>
   <translation tag="This skew is too large to be real. Measure the ring again." it="Questo fuorisquadro è troppo grande per essere reale. Rimisura l&apos;anello."/>
   <translation tag="This slot feeds no tool" it="Questo slot non alimenta alcuno strumento"/>
+  <translation tag="This spool can load into either toolhead." it="Questa bobina può essere caricata in una qualsiasi delle due testine."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." it="Questa bobina non è più qui. Scarta, rimettila al suo posto, poi modificala."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." it="Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." it="I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva."/>

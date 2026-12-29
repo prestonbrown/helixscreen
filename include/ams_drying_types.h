@@ -77,6 +77,7 @@ struct DryerInfo {
     /// numbers are not the unit positions. -1 is the unit position.
     int cycle_id = -1;
     DryingPhase phase = DryingPhase::Unknown; ///< Meaningful only while active
+    bool rotating = false; ///< The running cycle turns the spools, where the backend knows it
 
     // Hardware capabilities
     float min_temp_c = 35.0f;          ///< Minimum settable temperature

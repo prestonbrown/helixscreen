@@ -15,12 +15,14 @@
 #include "ams_lane_faults.h"
 #include "ams_lane_move.h"
 #include "ams_lane_recovery.h"
+#include "ams_load_head_choice.h"
 #include "ams_load_sensor_place.h"
 #include "ams_loaded_lane_key.h"
 #include "ams_narration_matcher.h"
 #include "ams_next_spool.h"
 #include "ams_one_lane_per_spool.h"
 #include "ams_path_sensors.h"
+#include "ams_rfid_scan.h"
 #include "ams_spool_retention.h"
 #include "ams_statistics_source.h"
 #include "ams_tip_forming.h"
@@ -55,6 +57,7 @@ struct AfcLaneSensors {
     bool prep = false;               ///< <lane>_prep optical sensor
     bool load = false;               ///< <lane>_load optical sensor
     bool loaded_to_hub = false;      ///< Latched at prep; cannot distinguish hub from prepped-once
+    bool tool_loaded = false;        ///< Loaded into its toolhead, as AFC last published it
     bool has_selector = false;       ///< Whether `selector` was ever seen (HTLF, QuattroBox only)
     bool selector = false;           ///< Physical selector position sensor
     std::string buffer_status;       ///< Lane's buffer state (advance/trailing endstop wording)
@@ -149,6 +152,8 @@ class AmsBackendAfc : public AmsEngineBackend,
 #if HELIX_HAS_AMS_STATISTICS
                       public helix::IAmsStatistics,
 #endif
+                      public helix::ILoadHeadChoice,
+                      public helix::IRfidScan,
                       public helix::ITipForming,
                       public helix::ISkewSupport {
   public:
@@ -167,6 +172,12 @@ class AmsBackendAfc : public AmsEngineBackend,
         }
         if (tag == helix::type_tag<helix::ILoadSensorPlace>()) {
             return static_cast<helix::ILoadSensorPlace*>(this);
+        }
+        if (tag == helix::type_tag<helix::ILoadHeadChoice>()) {
+            return static_cast<helix::ILoadHeadChoice*>(this);
+        }
+        if (tag == helix::type_tag<helix::IRfidScan>()) {
+            return static_cast<helix::IRfidScan*>(this);
         }
         if (tag == helix::type_tag<helix::ILaneRecovery>()) {
             return static_cast<helix::ILaneRecovery*>(this);
@@ -240,6 +251,21 @@ class AmsBackendAfc : public AmsEngineBackend,
     void refresh_statistics() override;
     AmsError reset_counter(const std::string& id) override;
 #endif
+
+    // ILoadHeadChoice: a lane behind a filament switch.
+    /// The extruders a filament switch can route @p slot's lane to, as heads,
+    /// the one it feeds now first. Empty for a lane on no switch, and while the
+    /// switch does not answer, is not calibrated or has an outlet on no head.
+    [[nodiscard]] std::vector<int> load_heads_for_slot(int slot) const override;
+    /// The next load of @p slot moves its lane to @p head's extruder first
+    /// (`AFC_BRIDGEBOX_SWITCH_ASSIGN ... UNLOAD=1`, in the same script).
+    AmsError set_load_head(int slot, int head) override;
+
+    // IRfidScan: AFC_RFID_SCAN, for every lane `AFC_RFID_scan` lists.
+    /// nullopt for a lane AFC lists no reader for; else whether AFC says it reads now.
+    [[nodiscard]] std::optional<bool> rfid_scan_ready(int slot) const override;
+    /// `AFC_RFID_SCAN LANE=<lane>`; refused for a lane with no reader.
+    AmsError scan_rfid_tag(int slot) override;
 
     // ITipForming: [AFC_form_tip] (ams_backend_afc_tip_forming.cpp).
     [[nodiscard]] std::string tip_forming_unavailable_reason() const override;
@@ -470,6 +496,7 @@ class AmsBackendAfc : public AmsEngineBackend,
                              helix::JobOutcome outcome) override;
     [[nodiscard]] std::chrono::seconds action_budget(AmsAction action) const override;
     void expire_action_locked() override;
+    void on_job_started_locked(const helix::JobRequest& want, const helix::JobPlan& plan) override;
     /// Also drops the ejects still waiting. RESET_FAILURE goes out only for what AFC is doing.
     AmsError do_cancel() override;
     [[nodiscard]] AmsSystemInfo system_info_locked() const override;
@@ -479,7 +506,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     [[nodiscard]] std::function<void()>
     on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
 
-    /// An ACE unit's dryer, from its first `ace_dryer` on. No other AFC unit has one.
+    /// An ACE unit's dryer, from its first `ace_dryer` on, or a Bambu AMS's, once it has published
+    /// a heater with a drying limit. No other AFC unit has one.
     [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
     [[nodiscard]] AmsError dryer_start_gcode_locked(const helix::DryingRequest& request,
                                                     std::string& gcode) const override;
@@ -681,8 +709,10 @@ class AmsBackendAfc : public AmsEngineBackend,
     [[nodiscard]] AmsError plan_bypass_locked(bool on, helix::JobPlan& plan) const;
     /// The edit makes AFC read the spool from Spoolman.
     [[nodiscard]] static bool edit_fetches_spool(const SlotInfo& before, const SlotInfo& edited);
-    [[nodiscard]] AmsError ace_dryer_gcode_locked(int unit, const char* command,
-                                                  std::string& gcode) const;
+    /// @p ace_command or @p bambu_command, whichever drives @p unit's dryer, naming the unit.
+    [[nodiscard]] AmsError unit_dryer_gcode_locked(int unit, const char* ace_command,
+                                                   const char* bambu_command,
+                                                   std::string& gcode) const;
     /// Every lane's RFID tag into tag_readings_, which goes by slot and so follows a reorder.
     void refresh_tag_readings_locked();
 
@@ -703,6 +733,9 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     /// For asking again: the subscription's first response brings the state at startup.
     void query_initial_state();
+
+    /// A roster refresh's query answered: run the one asked for meanwhile, if any.
+    void finish_roster_refresh();
 
     /// The lane_data namespace: AFC's color, material and spool per lane.
     void query_lane_data();
@@ -777,7 +810,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// their units. Returns true when there was one. @pre mutex_ held.
     bool apply_oams_environment(const std::vector<afc::OamsEnvironmentReading>& readings);
 
-    /// Lay oams_env_ on the units it belongs to; reorganize_slots() rebuilds them. mutex_ held.
+    /// Lay oams_env_, and an ACE's or a Bambu AMS's climate and model, on their units;
+    /// reorganize_slots() rebuilds them. mutex_ held.
     void apply_unit_environment();
 
     /// True when AFC publishes a `Toolchanger` unit: its heads are mounted by
@@ -826,6 +860,12 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     /// rebuild_unit_map_from_klipper() once every known unit has lanes.
     void rebuild_unit_map_when_complete();
+
+    /// Query every AFC object again once the frame in hand is done: a unit that joins at
+    /// runtime (a pooled spare BridgeBox claims for a unit plugged in) may have sent its object
+    /// before AFC.units named it, and its lanes' state before they had slots, and Moonraker
+    /// resends neither. One query covers a claim's several frames.
+    void schedule_roster_refresh_locked(const char* reason);
 
     void rebuild_unit_map_from_klipper();
 
@@ -1188,6 +1228,48 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// The ACE unit behind @p unit, or nullptr. Caller holds mutex_.
     [[nodiscard]] const AfcAceUnit* ace_unit_locked(int unit) const;
 
+    /// A Bambu AMS unit's dryer and climate (AFC_BambuAMS), keyed like ace_units_.
+    struct AfcBambuUnit {
+        std::string name; ///< AFC's unit name, the `UNIT=` of AFC_BAMBU_HEATER_START
+        DryerInfo dryer;  ///< supported once it publishes a heater with a drying limit
+        bool has_heater = false;
+        std::optional<EnvironmentData> environment;
+        std::string model;      ///< `ams_model`, which picks the unit's drawing; empty until sent
+        std::string fw_version; ///< `fw_version`, with `fw_model` what tells a BMCU from an AMS
+        std::string fw_model;
+    };
+    std::unordered_map<std::string, AfcBambuUnit> bambu_units_;
+    /// Folds one Bambu AMS unit object's dryer and climate in. Caller holds mutex_.
+    void apply_bambu_unit(const AfcUnitInfo& unit_info, const afc::BambuUnitDelta& data);
+
+    /// The dryer behind @p unit and the AFC unit name its commands take.
+    struct UnitDryer {
+        std::string name;
+        DryerInfo dryer;
+        bool bambu = false; ///< Driven by AFC_BAMBU_HEATER_*, else AFC_ACE_DRY*
+    };
+    /// The dryer behind @p unit, or nullopt where it has none. Caller holds mutex_.
+    [[nodiscard]] std::optional<UnitDryer> unit_dryer_locked(int unit) const;
+
+    /// A filament switch's routing (`AFC_BridgeBox_switch <name>`), by switch name.
+    struct AfcSwitch {
+        bool answering = false;
+        bool calibrated = false;
+        std::map<std::string, std::string> outlets; ///< outlet letter -> AFC extruder
+        std::map<std::string, std::string> lanes;   ///< lane -> AFC extruder it loads into
+    };
+    std::map<std::string, AfcSwitch> switches_;
+    /// `AFC_RFID_scan` lanes: lane -> AFC_RFID_SCAN can read it now.
+    std::map<std::string, bool> rfid_scan_lanes_;
+    /// Lane -> the AFC extruder its next load moves it to, from set_load_head().
+    std::unordered_map<std::string, std::string> load_extruders_;
+    /// The AFC extruders @p lane_name's switch can route it to, the one it
+    /// loads into now first; empty where there is no choice. Caller holds mutex_.
+    [[nodiscard]] std::vector<std::string>
+    switch_extruders_locked(const std::string& lane_name) const;
+    /// The head driving AFC extruder @p extruder, or nullopt. Caller holds mutex_.
+    [[nodiscard]] std::optional<int> head_of_extruder_unlocked(const std::string& extruder) const;
+
     /// What AFC itself has said about each lane, by lane name. A frame carries only changes and an
     /// observation is filed whole, so it adds up here. Never from SlotInfo, which holds the user's
     /// values too.
@@ -1217,6 +1299,10 @@ class AmsBackendAfc : public AmsEngineBackend,
         extruders_; ///< Per-extruder info (populated from system.extruders)
 
     std::vector<AfcUnitInfo> unit_infos_; ///< Parsed from flat string "Type Name" units
+    /// A roster refresh query is queued or in flight.
+    bool roster_refresh_pending_ = false;
+    /// The roster changed again while one was: query once more after it.
+    bool roster_refresh_again_ = false;
 
     /// Section names, which are object keys and G-code keys, not Klipper's extruder names:
     /// klipper_extruder_name_unlocked().

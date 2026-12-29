@@ -4900,6 +4900,7 @@
   <translation tag="Role:" fr="Rôle :"/>
   <translation tag="Roomy" fr="Aéré"/>
   <translation tag="Rotate" fr="Tourner"/>
+  <translation tag="Rotate Spool(s)" fr="Tourner la/les bobine(s)"/>
   <translation tag="Rotating tips for using your printer" fr="Conseils variés pour votre imprimante"/>
   <translation tag="Rotation" fr="Rotation"/>
   <translation tag="Rotation and flip for %s" fr="Rotation et retournement de %s"/>
@@ -5095,6 +5096,7 @@
   <translation tag="Scan Cal" fr="Cal balayage"/>
   <translation tag="Scan Label" fr="Scanner l&apos;étiquette"/>
   <translation tag="Scan QR Code" fr="Scanner le QR code"/>
+  <translation tag="Scan RFID Tag" fr="Scanner le tag RFID"/>
   <translation tag="Scan Spool QR Code" fr="Scanner le QR code de la bobine"/>
   <translation tag="Scan Spool Tag" fr="Scanner l&apos;étiquette de bobine"/>
   <translation tag="Scan and select a Bluetooth printer first" fr="Scannez et sélectionnez d&apos;abord une imprimante Bluetooth"/>
@@ -5691,6 +5693,7 @@
   <translation tag="TZ V6 2.0" fr="TZ V6 2.0"/>
   <translation tag="Tab" fr="Tab"/>
   <translation tag="Tag Parts" fr="Repérer les éléments"/>
+  <translation tag="Tag scan failed" fr="Échec du scan du tag"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." fr="Retirez-le une fois froid. Le côté avec la lettre F est l&apos;avant."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." fr="Retirez la plaque PEI du plateau chauffant, puis appuyez sur Suivant. Les têtes d&apos;outil palpent le plateau nu."/>
   <translation tag="Take the build plate off first" fr="Retirez d&apos;abord la plaque d&apos;impression du plateau"/>
@@ -6494,6 +6497,7 @@
   <translation tag="This skew is saved. Prints run with it." fr="Cet équerrage est enregistré. Les impressions l&apos;utilisent."/>
   <translation tag="This skew is too large to be real. Measure the ring again." fr="Cet écart d&apos;équerrage est trop grand pour être réel. Remesurez l&apos;anneau."/>
   <translation tag="This slot feeds no tool" fr="Ce slot n&apos;alimente aucun outil"/>
+  <translation tag="This spool can load into either toolhead." fr="Cette bobine peut être chargée dans l&apos;une ou l&apos;autre tête d&apos;outil."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." fr="Cette bobine n’est plus là. Abandonnez, remettez-la, puis modifiez-la."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." fr="Cette bobine est épuisée, le CFS ne peut donc pas retirer le filament restant."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." fr="Les détails de cette bobine ne sont pas encore chargés depuis Spoolman. Appuyez à nouveau sur Enregistrer."/>

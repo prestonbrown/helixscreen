@@ -125,6 +125,11 @@ struct ActiveException {
 /// use the same field shape. nullopt when the entry is not an object.
 [[nodiscard]] std::optional<ActiveException> read_exception_entry(const nlohmann::json& entry);
 
+/// AFC's spool-scan notice for the U1's stock screen (`0001-0529-<channel>-0099`,
+/// "Spool Scanned: <name>"). AFC also opens an action prompt with the tag's
+/// details, which this screen shows, so the notice is not a fault here. Pure.
+[[nodiscard]] bool is_afc_spool_notice(const ExceptionCode& code);
+
 /// The console-equivalent line for one fault, `!! LLLL-IIII-XXXX-CCCC <msg>`
 /// in the same format the classify path parses, so a fault read off any
 /// channel feeds through the same pipe a console line takes. Pure.

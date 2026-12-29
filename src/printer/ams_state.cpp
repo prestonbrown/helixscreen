@@ -1552,10 +1552,14 @@ AmsState::UnitEnvIndicator AmsState::compute_unit_env_indicator(AmsBackend* back
                                                                 const AmsUnit& unit) {
     UnitEnvIndicator out;
     const bool has_env = unit.environment.has_value();
+    // No temperature reading is an em-dash: a drying-capable unit's indicator stays
+    // tappable, and a unit with only a humidity sensor does not read as 0 degrees.
+    out.temp_text =
+        has_env && unit.environment->has_temperature()
+            ? units::format_display_temp(static_cast<int>(unit.environment->temperature_c))
+            : "\xE2\x80\x94";
     char buf[kEnvIndTextBufSize];
     if (has_env) {
-        out.temp_text =
-            units::format_display_temp(static_cast<int>(unit.environment->temperature_c));
         snprintf(buf, sizeof(buf), "%d%%", static_cast<int>(unit.environment->humidity_pct));
         out.humidity_text = buf;
         if (unit.environment->has_humidity)
@@ -1584,10 +1588,6 @@ AmsState::UnitEnvIndicator AmsState::compute_unit_env_indicator(AmsBackend* back
             else if (humidity_pct > most_restrictive_good)
                 out.humidity_status = 1;
         }
-    } else {
-        // No live reading: an em-dash keeps a drying-capable unit's indicator
-        // tappable instead of showing a blank temperature.
-        out.temp_text = "\xE2\x80\x94";
     }
 
     // Reachable with live environment data OR a supported dryer: a dryer-capable

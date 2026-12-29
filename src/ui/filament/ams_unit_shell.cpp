@@ -32,6 +32,8 @@ struct ShellRow {
     /// unit_name_part names the model alone: the unit's name is the user's own,
     /// and says nothing about the hardware.
     bool model_only = false;
+    /// Match only units whose model is exactly this, lowercase; nullptr for any.
+    const char* model = nullptr;
 };
 
 [[maybe_unused]] std::string unit_name_key(const AmsUnit& unit) {
@@ -83,6 +85,15 @@ constexpr ShellRow kShellRows[] = {
     {"afc", "htlf ", "htlf", nullptr, 0},
     // AFC types the HTLF 2 "Claymore"; its enclosed shell has its own drawing.
     {"afc", "\nclaymore ", "claymore", nullptr, 0},
+    // AFC_BambuAMS publishes the hardware as `ams_model`; "boxed" is an AMS of unknown
+    // generation, and the backend reports a unit on BMCU firmware as "bmcu". Without a model,
+    // the single-lane unit is the AMS HT.
+    {"afc", "\nbambuams ", "bmcu", nullptr, 0, false, -1, nullptr, false, false, "bmcu"},
+    {"afc", "\nbambuams ", "ams_2_pro", nullptr, 0, false, -1, nullptr, false, false, "ams2"},
+    {"afc", "\nbambuams ", "ams_ht", nullptr, 0, false, -1, nullptr, false, false, "ht"},
+    {"afc", "\nbambuams ", "ams_lite", nullptr, 0, false, -1, nullptr, false, false, "lite"},
+    {"afc", "\nbambuams ", "ams_ht", nullptr, 1, false, -1, nullptr, true},
+    {"afc", "\nbambuams ", "ams", nullptr, 0},
     // Ahead of the Box Turtle row: AFC names read "<type> <instance>", and an instance may
     // be called anything.
     unreported_openams("afc", "openams", true),
@@ -206,6 +217,7 @@ const ShellRow* row_for(const AmsSystemInfo& info, int unit_index) {
             (row.only_lanes == 0 || unit.slot_count == row.only_lanes) &&
             (!row.selector_rail || unit.topology == PathTopology::LINEAR) &&
             (!row.model_unreported || unit.model.empty()) &&
+            (!row.model || helix::text_io::to_lower(unit.model) == row.model) &&
             (row.nth_named < 0 || named_before(row, info, unit_index) == row.nth_named))
             return &row;
     }

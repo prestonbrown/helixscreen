@@ -4892,6 +4892,7 @@
   <translation tag="Role:" pt="Função:"/>
   <translation tag="Roomy" pt="Amplo"/>
   <translation tag="Rotate" pt="Girar"/>
+  <translation tag="Rotate Spool(s)" pt="Girar carretel(is)"/>
   <translation tag="Rotating tips for using your printer" pt="Dicas rotativas para sua impressora"/>
   <translation tag="Rotation" pt="Rotação"/>
   <translation tag="Rotation and flip for %s" pt="Rotação e inversão de %s"/>
@@ -5087,6 +5088,7 @@
   <translation tag="Scan Cal" pt="Cal de Scan"/>
   <translation tag="Scan Label" pt="Escanear Etiqueta"/>
   <translation tag="Scan QR Code" pt="Escanear Código QR"/>
+  <translation tag="Scan RFID Tag" pt="Ler etiqueta RFID"/>
   <translation tag="Scan Spool QR Code" pt="Escanear Código QR da Bobina"/>
   <translation tag="Scan Spool Tag" pt="Ler etiqueta do carretel"/>
   <translation tag="Scan and select a Bluetooth printer first" pt="Escaneie e selecione uma impressora Bluetooth primeiro"/>
@@ -5683,6 +5685,7 @@
   <translation tag="TZ V6 2.0" pt="TZ V6 2.0"/>
   <translation tag="Tab" pt="Tab"/>
   <translation tag="Tag Parts" pt="Marcar Componentes"/>
+  <translation tag="Tag scan failed" pt="Falha ao ler a etiqueta"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." pt="Retire quando estiver frio. O lado com a letra F é a frente."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." pt="Retire a folha PEI da mesa aquecida e toque em Próximo. Os cabeçotes medem sobre a mesa nua."/>
   <translation tag="Take the build plate off first" pt="Primeiro retire a placa da mesa"/>
@@ -6486,6 +6489,7 @@
   <translation tag="This skew is saved. Prints run with it." pt="Este skew está salvo. As impressões o usam."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pt="Este skew é grande demais para ser real. Meça o anel de novo."/>
   <translation tag="This slot feeds no tool" pt="Este slot não alimenta nenhuma ferramenta"/>
+  <translation tag="This spool can load into either toolhead." pt="Este carretel pode ser carregado em qualquer um dos dois cabeçotes."/>
   <translation tag="This spool is no longer here. Discard, put it back, then edit it." pt="Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pt="Este carretel acabou, então o CFS não consegue recolher o filamento restante."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pt="Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente."/>
