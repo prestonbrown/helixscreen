@@ -30,6 +30,37 @@ This assumes all the shaking is ripple locked to motor speed; the recordings are
   end is where the nozzle enters each face. Measure their spacing: about 2.1-2.6 mm means ringing.
 - Next print: smaller, faces marked, 100 to 200 mm/s, with the acceleration varied separately.
 
+## Second wall print: faster is smoother, and the stripes match the belt teeth
+
+Labeled octagon, 25 mm faces, 100/140/170/200 mm/s at 3,000 and 8,000 mm/s^2, equal layer time. Measured from
+photos of two 45-degree faces (D, F): face flattened, brightness averaged down each band, and only patterns
+that repeat through the band's height counted. No straight face has been measured yet.
+
+Stripe strength at 1.41 mm spacing, percent of brightness (3,000 / 8,000 mm/s^2):
+
+| Face | 100 | 140 | 170 | 200 |
+|---|---|---|---|---|
+| D | 7.9 / 6.4 | 1.3 / 1.6 | 0.7 / 0.0 | 0.0 / 1.1 |
+| F | 3.7 / 2.2 | 2.6 / 1.5 | 1.2 / 0.6 | 0.8 / 0.0 |
+
+- Predicted before printing: 200 finest, 100 worst. That held on both faces. 170 and 200 are too close to rank.
+  Values near 1 are about the noise level, and light angle affects contrast, so compare within a face only.
+- The strongest spacing at 100 and 140 is about 1.4-1.5 mm at either speed, so it is fixed to the belt path, not to
+  time. GT2 teeth are 2 mm apart, and a 45-degree wall moves one belt 1.41 times the wall length: 2 / 1.41 = 1.41 mm.
+  **Belt teeth meshing on pulleys or idlers is the likely source**, not yet proven.
+- Test of that: a straight wall should show 2.0 mm spacing.
+- If it holds, driver tuning cannot remove these lines, and the Vertical Artifact Check does not look for them: it
+  follows 1x, 2x and 4x of the 0.8 mm electrical cycle only.
+- Acceleration: 8,000 was weaker in all four pairs on F, in two of four on D. Not settled.
+- The lines next to the corners were not separable from edge shading in these photos. By eye they vary from
+  corner to corner and with speed. That fits ringing: each corner pushes the head in a different direction, so it
+  excites X and Y differently, and the spacing is speed / resonance (at 66-80 Hz: 1.3-1.5 mm at 100 mm/s,
+  2.5-3.0 mm at 200). Belt-tooth lines keep one spacing at every speed.
+- **Untested rule:** teeth pass at speed / 2 mm on straight CoreXY walls and speed / 1.41 mm on 45-degree walls, so
+  lines should peak where that meets the frame resonance the input shaper already measured. For this V0
+  (66-80 Hz): 133-160 mm/s straight, 94-113 at 45 degrees. The 45-degree result fits. The first print, where straight
+  walls seemed to improve from 140 up, may not. If the rule holds, shaper results alone could suggest a wall speed.
+
 ## The idea
 
 A printer knows things its slicer profile does not: which speeds shake, how much acceleration its
@@ -182,11 +213,40 @@ flow limit sets the real speed), inner wall acceleration 17,000, top surface 250
 Use the lower result with a margin. Test temperature too: hotter may allow more flow.
 Orca has one flow limit per filament, so a lower limit for walls has to be set through wall speeds.
 
+### Rules script, first run (sliced, nothing printed)
+
+`rules.py` in the raw data turns facts and a profile into changes with reasons. Results on the V0 and K2 Plus profiles:
+
+- With no facts it changes no speed or acceleration, and names the test for each gap.
+- Ludicrous on the V0: outer wall 156 mm/s, not 170, because 18 mm^3/s less a 5% margin caps a 0.45 x 0.28 mm line.
+- K2 Plus, 0.6 mm nozzle, Hyper PLA at Orca's stock 23 mm^3/s, from "0.24mm Optimal - Strength":
+
+| Part | Now | Hidden lines at the flow limit | 0.42 mm layers, wider lines | 0.42 mm and flow 40 |
+|---|---|---|---|---|
+| 9 g at 0.2 mm (`d`) | 29m17 | 29m01 | **20m43** | 19m14 |
+| 110 mm block | 1h31 | 1h22 | **1h11** | 53m |
+
+- So thicker layers help even near the flow limit, and that K2 profile leaves 11% on a large part by running inner walls and
+  infill below it. Fast therefore raises those too.
+- The block uses 11% more filament at 0.42 mm. The table shown to the user needs a filament column.
+- Wall acceleration for the K2 comes from an older Y shaper result (MZV 39.6 Hz, 4,620 mm/s^2). No K2 print has checked it.
+
 ## 5. What Orca allows (2.5.5)
 
 - `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
   the window and leave it unsaved. Filament and printer presets have the same calls.
   `docs/devel/PRESSURE_ADVANCE_TUNING.md` § OrcaSlicer still says preset access is read-only.
+- **A plugin can add new profiles** (run in 2.5.5). It writes preset files to
+  `<data dir>/user/<folder>/_local/<bundle id>/process/` and calls `orca.host.preset.bundles.reload_local(bundle_id)`.
+  They appear under "Bundle presets > HelixScreen", survive a restart with the plugin off, and a second run updates them.
+  The user's own preset files stayed byte-identical.
+- **Such a profile can only inherit a system preset.** Orca loads local bundles before user presets, so a child of a user
+  preset vanishes at the next start, with only a log line. The plugin inherits the system parent and copies the
+  user's settings: a snapshot, which later edits to the user's preset do not reach until the plugin runs again.
+- **The filament preset's flow limit caps every speed.** With Generic PLA (12 mm^3/s) Ludicrous printed its outer wall
+  at 112 mm/s, not the 164 shown, and saved 1 minute of 14.6. A process profile alone cannot use a measured flow.
+- A plugin cannot start a slice or read its time estimate in 2.5.5 (source). Bundle presets do not sync to the user's
+  Orca account (source).
 - Runs only from a Script capability, on its worker thread.
 - `outer_wall_speed` is a list, one entry per nozzle variant.
 - Return `skipped()` for an expected problem. `failure()` unloads the plugin until it is reactivated.
