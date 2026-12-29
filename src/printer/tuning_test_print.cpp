@@ -213,7 +213,8 @@ bool is_tuner_print(std::string_view filename) {
     return filename == kFirmwarePaTowerPrintName ||
            filename.find(kPaTowerFile) != std::string_view::npos ||
            filename.find(kFirstLayerCoachFilePrefix) != std::string_view::npos ||
-           filename.find(kSkewRingFilePrefix) != std::string_view::npos;
+           filename.find(kSkewRingFilePrefix) != std::string_view::npos ||
+           filename.find(kMaxFlowTestFilePrefix) != std::string_view::npos;
 }
 
 bool MachineMacros::start_takes(StartArg arg) const {

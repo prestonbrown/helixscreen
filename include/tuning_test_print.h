@@ -26,6 +26,8 @@ inline constexpr const char* kFirmwarePaTowerPrintName = "PA tower";
 inline constexpr const char* kFirstLayerCoachFilePrefix = "helix_first_layer_coach";
 /// The prefix of the file the skew calibration uploads.
 inline constexpr const char* kSkewRingFilePrefix = "helix_skew_ring";
+/// The prefix of the file the max flow test uploads.
+inline constexpr const char* kMaxFlowTestFilePrefix = "helix_max_flow_test";
 
 /// Whether @p filename is a test print one of the tuners prints. The tuner
 /// shows that print's end itself, so the ordinary completion alert stays out of
