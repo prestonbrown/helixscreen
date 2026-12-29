@@ -514,6 +514,21 @@ std::vector<SensorEntry> SensorManager::missing_role_holders() const {
     return out;
 }
 
+std::vector<SensorEntry> SensorManager::uncovered_role_holders(bool single_toolhead) const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::vector<SensorEntry> out;
+    for (const auto& holder : missing_) {
+        const bool covered = std::any_of(entries_.begin(), entries_.end(), [&](const auto& e) {
+            return e.role == holder.entry.role &&
+                   covers_missing_locked(e, holder.entry, holder.saved, single_toolhead);
+        });
+        if (!covered) {
+            out.push_back(holder.entry);
+        }
+    }
+    return out;
+}
+
 const char* SensorManager::role_label_key(uint8_t id) const {
     const RoleSpec* spec = role_spec(id);
     return spec ? spec->label_key : nullptr;
