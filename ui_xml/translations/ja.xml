@@ -4314,7 +4314,7 @@
   <translation tag="Turn off bed check" ja="ベッドチェックをオフにする"/>
   <translation tag="Turn off bypass mode to load from a lane" ja="レーンから装填するにはバイパスモードをオフにしてください"/>
   <translation tag="Turn off detection" ja="検出をオフにする"/>
-  <translation tag="Turn on the lights your light buttons control" ja="ライトボタンが操作するライトを点灯します"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ja="ライトボタンが操作するライトを点灯します。オフの場合は現在の状態のままです。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>
   <translation tag="Turn the nozzle heater off first" ja="先にノズルヒーターをオフにしてください"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>

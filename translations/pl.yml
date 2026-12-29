@@ -4596,7 +4596,7 @@ translations:
   Turn off bed check: Wyłącz sprawdzanie stołu
   Turn off bypass mode to load from a lane: Wyłącz tryb obejścia, aby ładować z toru
   Turn off detection: Wyłącz wykrywanie
-  Turn on the lights your light buttons control: Włącz oświetlenie sterowane przyciskami światła
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Włącz oświetlenie sterowane przyciskami światła. Wyłączone pozostawia je bez zmian.'
   Turn the extruder heater off after a load or unload finishes: Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania
   Turn the nozzle heater off first: Najpierw wyłącz grzałkę dyszy
   Turn the pairing code off on the printer's own screen.: 'Wyłącz kod parowania na ekranie samej drukarki.'

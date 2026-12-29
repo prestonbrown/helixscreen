@@ -1105,6 +1105,17 @@ void LedSettingsOverlay::handle_color_swatch_clicked(lv_obj_t* swatch, int prese
     spdlog::warn("[{}] Color swatch {} is in no auto-state row", get_name(), preset_index);
 }
 
+helix::led::LedStateAction LedSettingsOverlay::shown_action(const std::string& state_key) const {
+    const auto* mapping = helix::led::LedAutoState::instance().get_mapping(state_key);
+    helix::led::LedStateAction action = mapping ? *mapping : helix::led::LedStateAction{};
+    if (action.action_type == "color" &&
+        std::find(action_type_options_.begin(), action_type_options_.end(), "color") ==
+            action_type_options_.end()) {
+        action.action_type = "brightness";
+    }
+    return action;
+}
+
 void LedSettingsOverlay::populate_auto_state_rows() {
     if (!overlay_root_)
         return;
@@ -1170,11 +1181,7 @@ void LedSettingsOverlay::populate_auto_state_rows() {
         std::string key = state.key;
 
         // Get current action for this state
-        const auto* mapping = auto_state.get_mapping(key);
-        helix::led::LedStateAction action;
-        if (mapping) {
-            action = *mapping;
-        }
+        const helix::led::LedStateAction action = shown_action(key);
 
         // --- Main row: icon + label + dropdown (always visible) ---
         const char* row_attrs[] = {"label", lv_tr(state.display_name), "icon", state.icon, nullptr};
@@ -1258,12 +1265,7 @@ void LedSettingsOverlay::rebuild_contextual_controls(const std::string& state_ke
 
     helix::ui::safe_clean_children(container);
 
-    auto& auto_state = helix::led::LedAutoState::instance();
-    const auto* mapping = auto_state.get_mapping(state_key);
-    helix::led::LedStateAction action;
-    if (mapping) {
-        action = *mapping;
-    }
+    const helix::led::LedStateAction action = shown_action(state_key);
 
     if (action.action_type == "off" || action.action_type.empty()) {
         // No controls needed for "Off"

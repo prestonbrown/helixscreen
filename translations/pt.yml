@@ -4738,7 +4738,7 @@ translations:
   Turn off bed check: 'Desligar verificação da mesa'
   Turn off bypass mode to load from a lane: 'Desligue o modo bypass para carregar de uma lane'
   Turn off detection: Desligar detecção
-  Turn on the lights your light buttons control: Liga as luzes que os botões de luz controlam
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Liga as luzes que os botões de luz controlam. Desativado, ficam como estão.'
   Turn the extruder heater off after a load or unload finishes: Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento
   Turn the nozzle heater off first: Desligue primeiro o aquecedor do bico
   Turn the pairing code off on the printer's own screen.: 'Desative o código de pareamento na própria tela da impressora.'

@@ -4742,7 +4742,7 @@ translations:
   Turn off bed check: 'Bettprüfung ausschalten'
   Turn off bypass mode to load from a lane: 'Bypass-Modus ausschalten, um aus einer Spur zu laden'
   Turn off detection: Erkennung ausschalten
-  Turn on the lights your light buttons control: Schaltet die Lichter ein, die Ihre Lichttasten steuern
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Schaltet die Lichter ein, die Ihre Lichttasten steuern. Aus lässt sie, wie sie sind.'
   Turn the extruder heater off after a load or unload finishes: Extruder-Heizung nach Laden oder Entladen ausschalten
   Turn the nozzle heater off first: Schalten Sie zuerst die Düsenheizung aus
   Turn the pairing code off on the printer's own screen.: 'Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus.'

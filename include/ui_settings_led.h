@@ -99,6 +99,9 @@ class LedSettingsOverlay : public OverlayBase {
 
     // Auto-state mapping editor
     void populate_auto_state_rows();
+    /// What a state does, as its row shows it. A color on lights that have none only sets
+    /// their brightness, so it reads as brightness there.
+    helix::led::LedStateAction shown_action(const std::string& state_key) const;
     void rebuild_contextual_controls(const std::string& state_key, lv_obj_t* container);
     void handle_action_type_changed(const std::string& state_key, int dropdown_index);
     void handle_brightness_changed(const std::string& state_key, int value);

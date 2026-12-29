@@ -4734,7 +4734,7 @@ translations:
   Turn off bed check: 'Disattiva controllo piano'
   Turn off bypass mode to load from a lane: 'Disattiva la modalità bypass per caricare da una corsia'
   Turn off detection: Disattiva rilevamento
-  Turn on the lights your light buttons control: Accende le luci controllate dai pulsanti luce
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Accende le luci controllate dai pulsanti luce. Se disattivato, restano come sono.'
   Turn the extruder heater off after a load or unload finishes: Spegni il riscaldatore dell'estrusore al termine di un caricamento o scaricamento
   Turn the nozzle heater off first: Spegni prima il riscaldatore dell'ugello
   Turn the pairing code off on the printer's own screen.: 'Disattiva il codice di abbinamento dallo schermo della stampante stessa.'

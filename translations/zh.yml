@@ -4487,7 +4487,7 @@ translations:
   Turn off bed check: '关闭热床检查'
   Turn off bypass mode to load from a lane: '请关闭旁通模式后再从耗材通道装载'
   Turn off detection: 关闭检测
-  Turn on the lights your light buttons control: 开启灯光按钮所控制的灯光
+  Turn on the lights your light buttons control. Off leaves them as they are.: '开启灯光按钮所控制的灯光。关闭时保持灯光现状。'
   Turn the extruder heater off after a load or unload finishes: 加载或卸载完成后关闭挤出机加热器
   Turn the nozzle heater off first: 请先关闭喷嘴加热器
   Turn the pairing code off on the printer's own screen.: '请在打印机本身的屏幕上关闭配对码。'

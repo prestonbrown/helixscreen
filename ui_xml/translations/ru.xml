@@ -4377,7 +4377,7 @@
   <translation tag="Turn off bed check" ru="Отключить проверку стола"/>
   <translation tag="Turn off bypass mode to load from a lane" ru="Выключите режим обхода, чтобы загрузить из канала"/>
   <translation tag="Turn off detection" ru="Отключить обнаружение"/>
-  <translation tag="Turn on the lights your light buttons control" ru="Включает свет, которым управляют кнопки света"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ru="Включает свет, которым управляют кнопки света. Если выключено, свет остаётся как есть."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>
   <translation tag="Turn the nozzle heater off first" ru="Сначала выключите нагреватель сопла"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ru="Отключите код сопряжения на экране самого принтера."/>

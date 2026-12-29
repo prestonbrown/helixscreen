@@ -4314,7 +4314,7 @@
   <translation tag="Turn off bed check" de="Bettprüfung ausschalten"/>
   <translation tag="Turn off bypass mode to load from a lane" de="Bypass-Modus ausschalten, um aus einer Spur zu laden"/>
   <translation tag="Turn off detection" de="Erkennung ausschalten"/>
-  <translation tag="Turn on the lights your light buttons control" de="Schaltet die Lichter ein, die Ihre Lichttasten steuern"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." de="Schaltet die Lichter ein, die Ihre Lichttasten steuern. Aus lässt sie, wie sie sind."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" de="Extruder-Heizung nach Laden oder Entladen ausschalten"/>
   <translation tag="Turn the nozzle heater off first" de="Schalten Sie zuerst die Düsenheizung aus"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." de="Schalten Sie den Kopplungscode am Bildschirm des Druckers selbst aus."/>

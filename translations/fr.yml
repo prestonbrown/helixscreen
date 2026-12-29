@@ -4777,7 +4777,7 @@ translations:
   Turn off bed check: 'Désactiver la vérification du plateau'
   Turn off bypass mode to load from a lane: 'Désactivez le mode bypass pour charger depuis une voie'
   Turn off detection: Désactiver la détection
-  Turn on the lights your light buttons control: Allume les lumières que vos boutons lumière contrôlent
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Allume les lumières que vos boutons lumière contrôlent. Désactivé, elles restent telles quelles.'
   Turn the extruder heater off after a load or unload finishes: Éteindre le chauffage de l'extrudeur après un chargement ou un déchargement
   Turn the nozzle heater off first: Éteignez d'abord le chauffage de la buse
   Turn the pairing code off on the printer's own screen.: 'Désactivez le code d''appairage sur l''écran de l''imprimante elle-même.'

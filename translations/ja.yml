@@ -4496,7 +4496,7 @@ translations:
   Turn off bed check: 'ベッドチェックをオフにする'
   Turn off bypass mode to load from a lane: 'レーンから装填するにはバイパスモードをオフにしてください'
   Turn off detection: 検出をオフにする
-  Turn on the lights your light buttons control: ライトボタンが操作するライトを点灯します
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'ライトボタンが操作するライトを点灯します。オフの場合は現在の状態のままです。'
   Turn the extruder heater off after a load or unload finishes: 装填または排出の完了後にエクストルーダーヒーターをオフにします
   Turn the nozzle heater off first: 先にノズルヒーターをオフにしてください
   Turn the pairing code off on the printer's own screen.: 'ペアリングコードはプリンター本体の画面でオフにしてください。'

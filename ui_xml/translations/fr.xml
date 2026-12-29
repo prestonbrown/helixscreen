@@ -4320,7 +4320,7 @@
   <translation tag="Turn off bed check" fr="Désactiver la vérification du plateau"/>
   <translation tag="Turn off bypass mode to load from a lane" fr="Désactivez le mode bypass pour charger depuis une voie"/>
   <translation tag="Turn off detection" fr="Désactiver la détection"/>
-  <translation tag="Turn on the lights your light buttons control" fr="Allume les lumières que vos boutons lumière contrôlent"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." fr="Allume les lumières que vos boutons lumière contrôlent. Désactivé, elles restent telles quelles."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" fr="Éteindre le chauffage de l&apos;extrudeur après un chargement ou un déchargement"/>
   <translation tag="Turn the nozzle heater off first" fr="Éteignez d&apos;abord le chauffage de la buse"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." fr="Désactivez le code d&apos;appairage sur l&apos;écran de l&apos;imprimante elle-même."/>

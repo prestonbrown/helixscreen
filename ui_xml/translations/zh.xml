@@ -4314,7 +4314,7 @@
   <translation tag="Turn off bed check" zh="关闭热床检查"/>
   <translation tag="Turn off bypass mode to load from a lane" zh="请关闭旁通模式后再从耗材通道装载"/>
   <translation tag="Turn off detection" zh="关闭检测"/>
-  <translation tag="Turn on the lights your light buttons control" zh="开启灯光按钮所控制的灯光"/>
+  <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." zh="开启灯光按钮所控制的灯光。关闭时保持灯光现状。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" zh="加载或卸载完成后关闭挤出机加热器"/>
   <translation tag="Turn the nozzle heater off first" zh="请先关闭喷嘴加热器"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." zh="请在打印机本身的屏幕上关闭配对码。"/>

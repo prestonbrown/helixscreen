@@ -108,6 +108,7 @@ class LedSettingsSwatchFixture : public LVGLUITestFixture {
         settle();
         auto& as = helix::led::LedAutoState::instance();
         as.set_mapping("idle", {});
+        as.set_strips({});
         as.save_config();
         helix::led::LedController::instance().deinit();
     }
@@ -133,7 +134,11 @@ class LedSettingsSwatchFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(LedSettingsSwatchFixture,
                  "LED settings: an auto-state colour row is painter swatches with a ring",
                  "[led][settings][swatch]") {
-    const auto& presets = helix::led::LedController::instance().color_presets();
+    auto& ctrl = helix::led::LedController::instance();
+    ctrl.native().add_strip({"Chamber", "neopixel chamber_light",
+                             helix::led::LedBackendType::NATIVE, true, false, false});
+    helix::led::LedAutoState::instance().set_strips({"neopixel chamber_light"});
+    const auto& presets = ctrl.color_presets();
     REQUIRE(presets.size() >= 3);
     helix::led::LedStateAction action;
     action.action_type = "color";

@@ -4636,7 +4636,7 @@ translations:
   Turn off bed check: Turn off bed check
   Turn off bypass mode to load from a lane: Turn off bypass mode to load from a lane
   Turn off detection: Turn off detection
-  Turn on the lights your light buttons control: Turn on the lights your light buttons control
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Turn on the lights your light buttons control. Off leaves them as they are.'
   Turn the extruder heater off after a load or unload finishes: Turn the extruder heater off after a load or unload finishes
   Turn the nozzle heater off first: Turn the nozzle heater off first
   Turn the pairing code off on the printer's own screen.: Turn the pairing code off on the printer's own screen.

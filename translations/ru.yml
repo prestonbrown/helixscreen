@@ -4778,7 +4778,7 @@ translations:
   Turn off bed check: 'Отключить проверку стола'
   Turn off bypass mode to load from a lane: 'Выключите режим обхода, чтобы загрузить из канала'
   Turn off detection: Отключить обнаружение
-  Turn on the lights your light buttons control: Включает свет, которым управляют кнопки света
+  Turn on the lights your light buttons control. Off leaves them as they are.: 'Включает свет, которым управляют кнопки света. Если выключено, свет остаётся как есть.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'
