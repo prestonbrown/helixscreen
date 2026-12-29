@@ -106,6 +106,9 @@ Shipped flow limits are often conservative, so the stored limit is where A start
 
 - **A, wide.** Eight patches, each about 30% above the one before, from a little under the stored limit to several times it.
   For a stored 12: 10, 13, 17, 22, 28, 37, 48, 62. The top is cut to what the heater and extruder could plausibly do.
+- **The start value is filled in and editable** (Preston, 2026-12-29), with where it came from: the last result, the stored limit, or a
+  generic value for the material. Changing it redraws the patch list before printing. Values outside what the heater
+  and extruder could plausibly do are refused with the allowed range. A typed start changes this test only, never the stored limit.
 - **B, fine, optional.** Evenly spaced patches between A's last clean one and its first bad one, both included, so B also
   checks A. Offered with its time and what it could gain.
 - **Stopping after A is fine.** The result is A's last clean value, which is safe and maybe low.
