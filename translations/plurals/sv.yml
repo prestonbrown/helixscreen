@@ -1,0 +1,72 @@
+# Swedish count forms; 'other' is the value in ../sv.yml.
+# one: exactly 1
+locale: sv
+translations:
+  '%d additional fans':
+    one: '%d extra fläkt'
+  '%d feeders':
+    one: '%d matare'
+  '%d gates':
+    one: '%d port'
+  '%d lanes':
+    one: '%d kanal'
+  '%d more sensors':
+    one: '%d ytterligare sensor'
+  '%d slots':
+    one: '%d plats'
+  '%d toolheads':
+    one: '%d skrivhuvud'
+  '%d tools':
+    one: '%d verktyg'
+  '%lu days ago':
+    one: 'för %lu dag sedan'
+  '%lu sensors':
+    one: '%lu sensor'
+  '%u layers':
+    one: '%u lager'
+  '%zu events queued':
+    one: '%zu köad händelse'
+  '+{} tools':
+    one: '+{} verktyg'
+  'At {}, about {} minutes.':
+    one: 'Vid {}, cirka {} minut.'
+  'Backtrace: {} frames':
+    one: 'Stackspårning: {} stackram'
+  'Completed in %d probes':
+    one: 'Slutfört med %d mätning'
+  'Found %zu printers':
+    one: 'Hittade %zu skrivare'
+  'Preheat: all {} tools + bed set':
+    one: 'Förvärmning: {} verktyg och byggplattan inställda'
+  'Preheat: all {} tools set':
+    one: 'Förvärmning: {} verktyg inställt'
+  'Printed %d times':
+    one: 'Skrev ut %d gång'
+  'Probing... ({} points)':
+    one: 'Mäter... ({} punkt)'
+  '%zu Spools':
+    one: '%zu spole'
+  '%zu/%zu Spools':
+    one: '%zu/%zu spole'
+  'extruders':
+    one: 'extruder'
+  '{} configured items not found':
+    one: '{} konfigurerad post hittades inte'
+  '{} critical hardware issues':
+    one: '{} kritiskt maskinvaruproblem'
+  '{} more taps to {} beta features':
+    one: '{} tryck till för att {} betafunktioner'
+  '{} new items':
+    one: '{} ny post'
+  '{} new items found':
+    one: '{} ny post hittades'
+  '{} presets':
+    one: '{} förinställning'
+  '{} prints':
+    one: '{} utskrift'
+  '{} slots':
+    one: '{} plats'
+  '{} local spools are not in Spoolman yet':
+    one: '{} lokal spole finns ännu inte i Spoolman'
+  'Copied {} spools to Spoolman':
+    one: 'Kopierade {} spole till Spoolman'

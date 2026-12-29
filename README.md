@@ -38,7 +38,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
 - **Looks great** — Light/dark theme presets, responsive layouts, GPU-accelerated blur
 - **First-run wizard** — Guided setup discovers your printer's capabilities
-- **Translated** — English (US and UK), German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese, and Korean. Ukrainian can be chosen and is waiting for its translation
+- **Translated** — English (US and UK), German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Swedish, Chinese, Japanese, and Korean. Ukrainian can be chosen and is waiting for its translation
 
 <details>
 <summary><strong>Technical comparison</strong></summary>
@@ -52,7 +52,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 | Multi-Material | 11 filament systems | Limited | Basic |
 | Printer Database | 100+ models | — | Manual config |
 | Display Layouts | Auto-detecting (480x320 to 1024x600, plus ultrawide and portrait) | Fixed | Configurable |
-| Internationalization | 14 languages | — | 40+ languages |
+| Internationalization | 15 languages | — | 40+ languages |
 | Status | Stable, actively developed | Inactive | Mature (maintenance) |
 | Language | C++17 | C | Python 3 |
 

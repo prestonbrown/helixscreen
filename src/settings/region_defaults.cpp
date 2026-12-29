@@ -51,6 +51,7 @@ constexpr LanguageDefaults kLanguageDefaults[] = {
     {"pt", DateFormat::DMY, true},  {"ru", DateFormat::DMY, true},    {"zh", DateFormat::YMD, true},
     {"ja", DateFormat::YMD, true},  {"pl", DateFormat::DMY, true},    {"tr", DateFormat::DMY, true},
     {"nl", DateFormat::DMY, true},  {"ko", DateFormat::YMD, false},   {"uk", DateFormat::DMY, true},
+    {"sv", DateFormat::DMY, true},
 };
 
 const LanguageDefaults* find_language_defaults(std::string_view language) {

@@ -59,6 +59,7 @@ TEST_CASE("plural_category follows CLDR integer rules", "[i18n][plural]") {
         {"en", C::Other, {0, 2, 21, 1000000}},
         {"de", C::Other, {0, 1000000}},
         {"nl", C::One, {1}},
+        {"sv", C::One, {1}},
         {"tr", C::Other, {2}},
         // es and it add CLDR's `many` for exact millions.
         {"es", C::One, {1}},
