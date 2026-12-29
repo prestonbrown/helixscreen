@@ -5655,6 +5655,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." nl="Overstappen op MPC vereist een configwijziging en herstart van Klipper."/>
   <translation tag="Switching to {}" nl="Wisselen naar {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." nl="Wisselen naar {}. De printer warmt op, purget en hervat dan de print."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" nl="Het wisselen van printkop duurde te lang, dus er is niets geladen"/>
   <translation tag="Sync" nl="Sync"/>
   <translation tag="Sync Feedback" nl="Sync-feedback"/>
   <translation tag="Sync during printing" nl="Synchroniseren tijdens printen"/>

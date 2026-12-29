@@ -7984,4 +7984,5 @@ translations:
   Start Queue: Kuyruğu Başlat
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : Yazıcı eksenleri referanslar ve tablayı nozuldan uzaklaştırır. Bazı makaralar ısıda yumuşayıp şekil bozar. Makaraların tabladan alındığını onaylayana kadar bu ekrandan hiçbir şey hareket etmez. Bilgisayardan gönderilen baskılar ve makrolar engellenmez.
+  "Switching toolheads took too long, so nothing was loaded": "Baskı kafası değişimi çok uzun sürdü, bu yüzden hiçbir şey yüklenmedi"
   "The lane did not switch toolheads, so nothing was loaded": "Kanal baskı kafasını değiştirmedi, bu yüzden hiçbir şey yüklenmedi"

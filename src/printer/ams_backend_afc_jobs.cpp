@@ -270,6 +270,7 @@ AmsError AmsBackendAfc::plan_load_locked(const JobRequest& want, JobPlan& plan) 
             plan.first = fmt::format("AFC_BRIDGEBOX_SWITCH_ASSIGN LANE={} EXTRUDER={} UNLOAD=1",
                                      lane, *chosen);
             plan.first_head = want.head;
+            plan.first_lane = lane;
             const std::string& heater = heads_[static_cast<size_t>(want.head)].klipper;
             plan.heater = helix::tool_number_for_extruder(heater) ? heater : std::string();
         }
@@ -305,22 +306,37 @@ AmsError AmsBackendAfc::send_job(const JobPlan& plan, helix::SharedCallback<void
         // A load that cannot go out is told to `failed`, as nobody is left to return it to.
         AmsEngineBackend::send_job(plan, ran, failed, not_sent, still_wanted);
     };
+    // Unanswered for so long, the assign may still run: wait for its end, then say what came of it.
+    auto token = lifetime_.token();
+    const auto assign_failed = [this, token, failed, not_sent](const MoonrakerError& err) {
+        if (!err.command_may_still_run()) {
+            failed(err);
+            return;
+        }
+        token.defer("AmsBackendAfc::assign_overdue", [this, failed, not_sent]() {
+            wait_out_script(
+                [not_sent]() {
+                    not_sent(MoonrakerError::refusal(
+                        "AFC_BRIDGEBOX_SWITCH_ASSIGN",
+                        TR_NOOP("Switching toolheads took too long, so nothing was loaded")));
+                },
+                failed);
+        });
+    };
     return AmsEngineBackend::send_job(
         move,
         [this, plan, load, not_sent]() {
-            confirm_lane_feeds(plan.target_slot, plan.first_head, load, not_sent);
+            confirm_lane_feeds(plan.first_lane, plan.first_head, load, not_sent);
         },
-        failed, not_sent, still_wanted);
+        assign_failed, not_sent, still_wanted);
 }
 
 void AmsBackendAfc::confirm_lane_feeds(
-    int slot_index, int head, helix::SharedCallback<void()> moved,
+    const std::string& lane, int head, helix::SharedCallback<void()> moved,
     helix::SharedCallback<void(const MoonrakerError&)> not_moved) {
-    std::string lane;
     std::string object;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        lane = slots_.name_of(slot_index);
         for (const auto& [name, sw] : switches_) {
             if (sw.lanes.count(lane) != 0) {
                 object = "AFC_BridgeBox_switch " + name;

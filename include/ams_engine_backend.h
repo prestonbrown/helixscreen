@@ -132,6 +132,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
                               helix::SharedCallback<void(const MoonrakerError&)> not_sent,
                               helix::SharedCallback<bool()> still_wanted);
 
+    /// For a script whose answer timed out, which Klipper may still be running: sends M400, which
+    /// its G-code queue answers only after that script, again for as long as that times out too.
+    /// @p on_ended runs once the script is over, however it went; @p on_error when the printer
+    /// went away. Both on the main thread. Call without mutex_.
+    void wait_out_script(helix::SharedCallback<void()> on_ended,
+                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
+
     /// Load also takes kExternalSpoolSlot, which names no slot of the unit.
     [[nodiscard]] virtual bool loads_external_spool_locked() const {
         return false;
@@ -328,13 +335,6 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     };
 
     AmsError run_job(const JobRequest& want);
-    /// For a script whose answer timed out, which Klipper may still be running: sends M400, which
-    /// its G-code queue answers only after that script, again for as long as that times out too.
-    /// @p on_ended runs once the script is over, however it went; @p on_error when the printer
-    /// went away. Both on the main thread. Call without mutex_.
-    void wait_out_script(helix::SharedCallback<void()> on_ended,
-                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
-
     void finish_job(uint64_t id, JobKind kind, const JobPlan& plan, JobOutcome outcome,
                     const std::string& why);
     /// Puts the lane, its record and its spool back as @p undo has them, withdraws the pending

@@ -7982,4 +7982,5 @@ translations:
   This spool can load into either toolhead.: ''
   Rotate spools: ''
   Tag scan failed: ''
+  "Switching toolheads took too long, so nothing was loaded": ""
   "The lane did not switch toolheads, so nothing was loaded": ""

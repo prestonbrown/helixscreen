@@ -5655,6 +5655,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." ja="MPCへの切り替えには設定変更とKlipperの再起動が必要です。"/>
   <translation tag="Switching to {}" ja="{}に切り替えています"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." ja="{} に切り替え中です。プリンターが加熱とパージを行い、印刷を再開します。"/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" ja="ツールヘッドの切り替えに時間がかかりすぎたため、何もロードしていません"/>
   <translation tag="Sync" ja="同期"/>
   <translation tag="Sync Feedback" ja="同期フィードバック"/>
   <translation tag="Sync during printing" ja="印刷中に同期"/>

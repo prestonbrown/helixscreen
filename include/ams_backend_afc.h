@@ -708,9 +708,9 @@ class AmsBackendAfc : public AmsEngineBackend,
                       helix::SharedCallback<void(const MoonrakerError&)> failed,
                       helix::SharedCallback<void(const MoonrakerError&)> not_sent,
                       helix::SharedCallback<bool()> still_wanted) override;
-    /// Asks Klipper which extruder @p slot_index's filament switch has its lane on. @p moved runs
+    /// Asks Klipper which extruder the filament switch has @p lane on. @p moved runs
     /// when that is @p head's, @p not_moved on any other answer or none. Both on the main thread.
-    void confirm_lane_feeds(int slot_index, int head, helix::SharedCallback<void()> moved,
+    void confirm_lane_feeds(const std::string& lane, int head, helix::SharedCallback<void()> moved,
                             helix::SharedCallback<void(const MoonrakerError&)> not_moved);
     [[nodiscard]] AmsError plan_tool_change_locked(int tool_number, helix::JobPlan& plan) const;
     /// @p plan is done with the nozzle of the head @p slot_index feeds.

@@ -5655,6 +5655,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." tr="MPC’ye geçmek için yapılandırma değişikliği ve Klipper yeniden başlatması gerekir."/>
   <translation tag="Switching to {}" tr="{} ögesine geçiliyor"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." tr="{} ögesine geçiliyor. Yazıcı ısıtıp filament temizleme işlemini yapacak, ardından baskıyı sürdürecek."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" tr="Baskı kafası değişimi çok uzun sürdü, bu yüzden hiçbir şey yüklenmedi"/>
   <translation tag="Sync" tr="Eşitle"/>
   <translation tag="Sync Feedback" tr="Senkronizasyon geri bildirimi"/>
   <translation tag="Sync during printing" tr="Baskı sırasında eşitle"/>

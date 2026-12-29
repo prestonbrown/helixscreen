@@ -97,7 +97,8 @@ struct JobPlan {
     /// A script that goes ahead of gcode on its own, for firmware that can refuse it and still
     /// answer ok. The backend's send_job() sends gcode only once it has seen this one take effect.
     std::string first;
-    int first_head = -1; ///< with `first`: the head target_slot has to feed before gcode may go
+    int first_head = -1;    ///< with `first`: the head first_lane has to feed before gcode may go
+    std::string first_lane; ///< with `first`: the firmware's name of the lane both scripts name
 };
 
 /// How a job's script ended.

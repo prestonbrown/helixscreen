@@ -5655,6 +5655,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." pt="Mudar para MPC requer alteração de configuração e reinicialização do Klipper."/>
   <translation tag="Switching to {}" pt="Mudando para {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." pt="Mudando para {}. A impressora aquece e purga, depois retoma a impressão."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" pt="A mudança de cabeçote demorou demais, por isso nada foi carregado"/>
   <translation tag="Sync" pt="Sinc."/>
   <translation tag="Sync Feedback" pt="Feedback de sincronização"/>
   <translation tag="Sync during printing" pt="Sincronizar durante a impressão"/>

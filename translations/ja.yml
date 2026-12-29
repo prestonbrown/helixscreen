@@ -8046,4 +8046,5 @@ translations:
   Start Queue: キューを開始
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : プリンターはホームに戻り、ベッドをノズルから離します。熱で柔らかくなり変形するスプールもあります。スプールをベッドから取り出したことを確認するまで、この画面からは何も動きません。コンピューターから送られた印刷やマクロはブロックされません。
+  "Switching toolheads took too long, so nothing was loaded": "ツールヘッドの切り替えに時間がかかりすぎたため、何もロードしていません"
   "The lane did not switch toolheads, so nothing was loaded": "レーンのツールヘッドが切り替わらなかったため、何もロードしていません"

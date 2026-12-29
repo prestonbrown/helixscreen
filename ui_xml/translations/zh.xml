@@ -5655,6 +5655,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." zh="切换到 MPC 需要修改配置并重启 Klipper。"/>
   <translation tag="Switching to {}" zh="正在切换到 {}"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." zh="正在切换到 {}。打印机会加热并冲刷它，然后继续打印。"/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" zh="切换工具头耗时过长，因此未装入任何耗材"/>
   <translation tag="Sync" zh="同步"/>
   <translation tag="Sync Feedback" zh="同步反馈"/>
   <translation tag="Sync during printing" zh="打印期间同步"/>

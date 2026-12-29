@@ -8046,4 +8046,5 @@ translations:
   Start Queue: Запустить очередь
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : Принтер выполнит парковку и отведёт стол от сопла. Некоторые катушки размягчаются и деформируются от нагрева. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола. Печать и макросы, отправленные с компьютера, не блокируются.
+  "Switching toolheads took too long, so nothing was loaded": "Переключение печатающей головки заняло слишком много времени, поэтому ничего не загружено"
   "The lane did not switch toolheads, so nothing was loaded": "Канал не переключился на другую печатающую головку, поэтому ничего не загружено"

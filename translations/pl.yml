@@ -8134,4 +8134,5 @@ translations:
   Start Queue: Uruchom kolejkę
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : Drukarka bazuje i odsuwa płytę od dyszy. Niektóre szpule miękną i odkształcają się pod wpływem ciepła. Z tego ekranu nic się nie poruszy, dopóki nie potwierdzisz, że szpule są zdjęte ze stołu. Wydruki i makra wysłane z komputera nie są blokowane.
+  "Switching toolheads took too long, so nothing was loaded": "Przełączanie głowicy trwało zbyt długo, więc nic nie załadowano"
   "The lane did not switch toolheads, so nothing was loaded": "Tor nie przełączył się na drugą głowicę, więc nic nie załadowano"

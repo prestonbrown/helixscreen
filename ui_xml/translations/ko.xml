@@ -5655,6 +5655,7 @@
   <translation tag="Switching to MPC requires a config change and Klipper restart." ko="MPC로 전환하려면 구성 변경 및 Klipper 재시작이 필요합니다."/>
   <translation tag="Switching to {}" ko="{}(으)로 전환 중"/>
   <translation tag="Switching to {}. The printer heats and purges it, then resumes the print." ko="{}(으)로 전환하는 중입니다. 가열 및 퍼지 후 출력을 재개합니다."/>
+  <translation tag="Switching toolheads took too long, so nothing was loaded" ko="툴헤드 전환이 너무 오래 걸려 아무것도 로드하지 않았습니다"/>
   <translation tag="Sync" ko="동기화"/>
   <translation tag="Sync Feedback" ko="동기화 피드백"/>
   <translation tag="Sync during printing" ko="출력 중 동기화"/>

@@ -1289,7 +1289,8 @@ sends the assign alone, asks for the switch's `lanes`, and sends the `CHANGE_TOO
 show the lane on the picked head's extruder. Otherwise the load ends in ERROR and nothing is
 loaded. The assign can take minutes, so the print state is checked again before the `CHANGE_TOOL`:
 a print that runs, or a Resume this screen has sent (`PrinterPrintState::resume_sent()`), ends the
-load the same way. Picking the head the lane feeds now sends the load alone.
+load the same way, and so does an assign that outlasts its command timeout, once Klipper is through
+it. Picking the head the lane feeds now sends the load alone.
 
 #### Spool tags from ACE and CFS units
 
