@@ -218,6 +218,9 @@ Orca has one flow limit per filament, so a lower limit for walls has to be set t
 - `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
   the window and leave it unsaved. Filament and printer presets have the same calls.
   `docs/devel/PRESSURE_ADVANCE_TUNING.md` § OrcaSlicer still says preset access is read-only.
+- **A plugin can add new profiles.** It writes preset files to `<data dir>/user/<folder>/_local/<bundle id>/` and calls
+  `orca.host.preset.bundles.reload_local(bundle_id)`; Orca ships a demo, `sandboxes/orca_reload_local_bundle_demo.py`.
+  Preferred over editing the user's profile: a separate "Helix Fast" or "Helix Ludicrous" that inherits from it.
 - Runs only from a Script capability, on its worker thread.
 - `outer_wall_speed` is a list, one entry per nozzle variant.
 - Return `skipped()` for an expected problem. `failure()` unloads the plugin until it is reactivated.
