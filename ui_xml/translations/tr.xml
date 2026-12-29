@@ -288,7 +288,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed" tr="Filament dolaşmış veya sürücü dişlisi sıkışmış olabilir"/>
   <translation tag="A spool needs a color." tr="Makara için bir renk gerekir."/>
   <translation tag="A spool needs a material." tr="Makara için bir malzeme gerekir."/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." tr="Spoolman’da makaraya özel fiyat tanımlıysa o kullanılır. Buradaki fiyatlar diğer makaralara uygulanır."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." tr="{:.0f} Hz frekansındaki sürekli uğultu kayış frekansıyla çakışıyor (fan olabilir). En net ölçüm için fanları kapatın."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." tr="Baskı kafasına birden fazla filament sağlayan sistemdir; yuva sayısıyla gösterilir. Yuvaları Filament Sistemi ekranından yönetin."/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." tr="Okunan bir etiket kanal seçimini bu ekranda açar. Kapalı: başka bir ekran veya web sayfası seçer."/>
@@ -532,6 +531,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." tr="Uygulandı: sonraki baskıda kullanılır. Yeniden başlatma sonrasında korumak için kaydedin."/>
   <translation tag="Applies after the next Klipper restart" tr="Sonraki Klipper yeniden başlatmasından sonra uygulanır"/>
   <translation tag="Applies to" tr="Şuna uygulanır"/>
+  <translation tag="Applies to every price on this page" tr="Bu sayfadaki tüm fiyatlar için geçerlidir"/>
   <translation tag="Apply" tr="Uygula"/>
   <translation tag="Apply a thin film of the lubricant your manual names." tr="Kılavuzda belirtilen yağlayıcıdan ince bir tabaka uygulayın."/>
   <translation tag="Apply start options to prints from other apps" tr="Başlangıç Ayarlarını Diğer Uygulamalardan Başlatılan Baskılara Uygula"/>
@@ -2350,7 +2350,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." tr="Nozul veya sıcak ucu değiştirmek için kullanım kılavuzunu izleyin."/>
   <translation tag="For a first Z home: claim the tool you put on the head" tr="İlk Z referanslaması için kafaya taktığınız takımı seçin"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" tr="ABS veya ASA gibi sıcak kabin gerektiren malzemeler için"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." tr="Burada girilen fiyatlar için. Her ikisini de kullanıyorsanız Spoolman&apos;ın para birimini seçin."/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." tr="{0} için ilk katmanda {1}, sonra {2}."/>
   <translation tag="For {0}, it is {1}." tr="{0} için {1}."/>
   <translation tag="For: {}" tr="Şunun için: {}"/>
@@ -6874,6 +6873,7 @@
   <translation tag="Use {0} / {1}" tr="{0} / {1} kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>
   <translation tag="Use {}" tr="{} kullan"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." tr="Spoolman&apos;da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin."/>
   <translation tag="Used when a material has no entry" tr="Malzeme için kayıt yoksa kullanılır"/>
   <translation tag="User Guide" tr="Kullanım Kılavuzu"/>
   <translation tag="User intervention required" tr="Kullanıcı müdahalesi gerekiyor"/>

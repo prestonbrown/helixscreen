@@ -288,7 +288,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed" zh="料盘可能缠绕，或驱动齿轮卡住"/>
   <translation tag="A spool needs a color." zh="料盘需要指定颜色。"/>
   <translation tag="A spool needs a material." zh="料盘需要指定材料。"/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." zh="Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." zh="{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." zh="向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。"/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." zh="读取标签后在此屏幕上打开耗材通道选择。关闭：由其他屏幕或网页选择。"/>
@@ -532,6 +531,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." zh="已应用：下次打印会使用它。保存后重启也会保留。"/>
   <translation tag="Applies after the next Klipper restart" zh="将在下次重启 Klipper 后生效"/>
   <translation tag="Applies to" zh="适用于"/>
+  <translation tag="Applies to every price on this page" zh="适用于本页的所有价格"/>
   <translation tag="Apply" zh="应用"/>
   <translation tag="Apply a thin film of the lubricant your manual names." zh="薄薄涂一层手册指定的润滑剂。"/>
   <translation tag="Apply start options to prints from other apps" zh="将启动选项应用于其他应用发起的打印"/>
@@ -2350,7 +2350,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." zh="按手册更换喷嘴或热端。"/>
   <translation tag="For a first Z home: claim the tool you put on the head" zh="首次Z轴归零时：登记您装在打印头上的工具"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" zh="适用于需要温暖机箱的材料，如 ABS 或 ASA"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." zh="用于在此输入的价格。如果两者都使用，请使用 Spoolman 的货币。"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." zh="用于{0}时首层为 {1}，之后为 {2}。"/>
   <translation tag="For {0}, it is {1}." zh="用于{0}时为 {1}。"/>
   <translation tag="For: {}" zh="用于：{}"/>
@@ -6874,6 +6873,7 @@
   <translation tag="Use {0} / {1}" zh="使用 {0} / {1}"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>
   <translation tag="Use {}" zh="使用 {}"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." zh="用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。"/>
   <translation tag="Used when a material has no entry" zh="材料没有条目时使用"/>
   <translation tag="User Guide" zh="用户指南"/>
   <translation tag="User intervention required" zh="需要手动干预"/>

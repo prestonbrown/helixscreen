@@ -288,7 +288,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed"/>
   <translation tag="A spool needs a color."/>
   <translation tag="A spool needs a material."/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks."/>
@@ -532,6 +531,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart."/>
   <translation tag="Applies after the next Klipper restart"/>
   <translation tag="Applies to"/>
+  <translation tag="Applies to every price on this page"/>
   <translation tag="Apply"/>
   <translation tag="Apply a thin film of the lubricant your manual names."/>
   <translation tag="Apply start options to prints from other apps"/>
@@ -2350,7 +2350,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend."/>
   <translation tag="For a first Z home: claim the tool you put on the head"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both."/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}."/>
   <translation tag="For {0}, it is {1}."/>
   <translation tag="For: {}"/>
@@ -6874,6 +6873,7 @@
   <translation tag="Use {0} / {1}"/>
   <translation tag="Use {:.1f} mm"/>
   <translation tag="Use {}"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses."/>
   <translation tag="Used when a material has no entry"/>
   <translation tag="User Guide"/>
   <translation tag="User intervention required"/>

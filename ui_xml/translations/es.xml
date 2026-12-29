@@ -288,7 +288,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed" es="Puede que una bobina esté enredada o que el engranaje de arrastre esté atascado"/>
   <translation tag="A spool needs a color." es="Una bobina necesita un color."/>
   <translation tag="A spool needs a material." es="Una bobina necesita un material."/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." es="Se usa el precio propio de una bobina en Spoolman cuando lo tiene. Estos precios cubren cualquier otra bobina."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." es="Un zumbido constante a {:.0f} Hz coincide con la nota de las correas (¿un ventilador?). Apague los ventiladores para una lectura más clara."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." es="Un sistema que alimenta varios filamentos al cabezal, mostrado con su número de ranuras. Gestiona las ranuras en la pantalla del sistema de filamento."/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." es="Una etiqueta leída abre el selector de carril en esta pantalla. Desactivado: elige otra pantalla o la página web."/>
@@ -532,6 +531,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." es="Aplicado: la próxima impresión lo usa. Guárdalo para conservarlo tras un reinicio."/>
   <translation tag="Applies after the next Klipper restart" es="Se aplica tras el próximo reinicio de Klipper"/>
   <translation tag="Applies to" es="Se aplica a"/>
+  <translation tag="Applies to every price on this page" es="Se aplica a todos los precios de esta página"/>
   <translation tag="Apply" es="Aplicar"/>
   <translation tag="Apply a thin film of the lubricant your manual names." es="Aplica una capa fina del lubricante que indica el manual."/>
   <translation tag="Apply start options to prints from other apps" es="Aplicar opciones de inicio a impresiones de otras apps"/>
@@ -2350,7 +2350,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." es="Sigue el manual para cambiar la boquilla o el hotend."/>
   <translation tag="For a first Z home: claim the tool you put on the head" es="Para el primer origen de Z: registrar la herramienta que colocó en el cabezal"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" es="Para materiales que necesitan un cerramiento cálido, como ABS o ASA"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." es="Para los precios introducidos aquí. Usa la moneda de Spoolman si usas ambos."/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." es="Para {0}: {1} en la primera capa, luego {2}."/>
   <translation tag="For {0}, it is {1}." es="Para {0}: {1}."/>
   <translation tag="For: {}" es="Para: {}"/>
@@ -6874,6 +6873,7 @@
   <translation tag="Use {0} / {1}" es="Usar {0} / {1}"/>
   <translation tag="Use {:.1f} mm" es="Usar {:.1f} mm"/>
   <translation tag="Use {}" es="Usar {}"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." es="Para bobinas sin precio en Spoolman. Usa la misma moneda que Spoolman."/>
   <translation tag="Used when a material has no entry" es="Se usa cuando un material no tiene entrada"/>
   <translation tag="User Guide" es="Guía del usuario"/>
   <translation tag="User intervention required" es="Se requiere intervención manual"/>

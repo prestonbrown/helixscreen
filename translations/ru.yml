@@ -1,12 +1,13 @@
 locale: ru
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman.'
+  'Applies to every price on this page': 'Применяется ко всем ценам на этой странице'
   Connection Type: 'Тип подключения'
   Keyboard Layout: 'Раскладка клавиатуры'
   'Macro Devices': 'Макро-устройства'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Свет, которым управляют макросы Klipper: вкл/выкл, переключение или пресеты. Сначала добавьте макросы в Klipper.'
   'Main Power Button': 'Главная кнопка питания'
   'Selected scanner': 'Выбранный сканер'
-  'For the prices entered here. Use Spoolman''s currency if you use both.': 'Для цен, введённых здесь. Если используете оба, выберите валюту Spoolman.'
   'Sleeps after this much idle time. A touch wakes it.': 'Засыпает после этого времени бездействия. Касание будит экран.'
   No nozzle is mounted. Pick up a tool, then try again.: 'Сопло не установлено. Установите инструмент и повторите попытку.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Это сопло использует общий с другими соплами мотор экструдера. Настроить Pressure Advance только для одного из них нельзя.'
@@ -357,7 +358,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: Катушка может быть запутана или заклинило приводную шестерню
   "A spool needs a color.": "Для катушки нужно указать цвет."
   "A spool needs a material.": "Для катушки нужно указать материал."
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента.'

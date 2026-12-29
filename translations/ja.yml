@@ -1,12 +1,13 @@
 locale: ja
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
+  'Applies to every price on this page': 'このページのすべての価格に適用されます'
   Connection Type: '接続タイプ'
   Keyboard Layout: 'キーボードレイアウト'
   'Macro Devices': 'マクロデバイス'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Klipper マクロで切り替えるライト：オン/オフ、トグル、プリセット。先に Klipper にマクロを追加してください。'
   'Main Power Button': 'メイン電源ボタン'
   'Selected scanner': '選択中のスキャナー'
-  'For the prices entered here. Use Spoolman''s currency if you use both.': 'ここに入力した価格に使います。両方を使う場合は Spoolman の通貨に合わせてください。'
   'Sleeps after this much idle time. A touch wakes it.': 'この時間操作がないとスリープします。タッチで解除します。'
   No nozzle is mounted. Pick up a tool, then try again.: 'ノズルが装着されていません。ツールを装着してから、もう一度お試しください。'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'このノズルはエクストルーダーモーターを他のノズルと共有しています。1つのノズルだけの Pressure Advance は調整できません。'
@@ -357,7 +358,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: スプールが絡まっているか、駆動ギアが詰まっている可能性があります
   "A spool needs a color.": "スプールには色が必要です。"
   "A spool needs a material.": "スプールには素材が必要です。"
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolmanのスプールに価格がある場合はその価格を使います。それ以外のスプールにはこれらの価格を使います。"
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。'

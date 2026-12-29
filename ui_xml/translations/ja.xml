@@ -288,7 +288,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed" ja="スプールが絡まっているか、駆動ギアが詰まっている可能性があります"/>
   <translation tag="A spool needs a color." ja="スプールには色が必要です。"/>
   <translation tag="A spool needs a material." ja="スプールには素材が必要です。"/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ja="Spoolmanのスプールに価格がある場合はその価格を使います。それ以外のスプールにはこれらの価格を使います。"/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ja="{:.0f} Hz の一定のうなりがベルトの音と重なっています（ファン？）。ファンを止めると、よりはっきり測定できます。"/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ja="複数のフィラメントをツールヘッドに送るシステムで、スロット数を表示します。スロットはフィラメントシステム画面で管理できます。"/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." ja="タグを読み取ると、この画面でレーン選択が開きます。オフ: 別の画面またはWebページで選択します。"/>
@@ -532,6 +531,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." ja="適用しました: 次の印刷で使われます。再起動後も残すには保存してください。"/>
   <translation tag="Applies after the next Klipper restart" ja="次回のKlipper再起動後に適用されます"/>
   <translation tag="Applies to" ja="適用対象"/>
+  <translation tag="Applies to every price on this page" ja="このページのすべての価格に適用されます"/>
   <translation tag="Apply" ja="適用"/>
   <translation tag="Apply a thin film of the lubricant your manual names." ja="マニュアル指定の潤滑剤を薄く塗ります。"/>
   <translation tag="Apply start options to prints from other apps" ja="他のアプリからの印刷にも開始オプションを適用"/>
@@ -2350,7 +2350,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." ja="マニュアルに従ってノズルまたはホットエンドを交換します。"/>
   <translation tag="For a first Z home: claim the tool you put on the head" ja="初回のZホーミング用：ヘッドに取り付けたツールを登録"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ja="ABSやASAなど、暖かいエンクロージャーが必要な材料向け"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." ja="ここに入力した価格に使います。両方を使う場合は Spoolman の通貨に合わせてください。"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ja="{0}では最初の層が{1}、その後{2}です。"/>
   <translation tag="For {0}, it is {1}." ja="{0}では{1}です。"/>
   <translation tag="For: {}" ja="対象: {}"/>
@@ -6874,6 +6873,7 @@
   <translation tag="Use {0} / {1}" ja="{0} / {1}を使用"/>
   <translation tag="Use {:.1f} mm" ja="{:.1f} mm を使用"/>
   <translation tag="Use {}" ja="{} を使用"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ja="Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。"/>
   <translation tag="Used when a material has no entry" ja="素材に項目がない場合に使用"/>
   <translation tag="User Guide" ja="ユーザーガイド"/>
   <translation tag="User intervention required" ja="手動での対応が必要です"/>

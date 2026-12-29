@@ -1,12 +1,13 @@
 locale: es
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Para bobinas sin precio en Spoolman. Usa la misma moneda que Spoolman.'
+  'Applies to every price on this page': 'Se aplica a todos los precios de esta página'
   Connection Type: 'Tipo de conexión'
   Keyboard Layout: 'Distribución de teclado'
   'Macro Devices': 'Dispositivos de macro'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Luces controladas por macros de Klipper: encendido/apagado, alternar o preajustes. Agrega primero las macros a Klipper.'
   'Main Power Button': 'Botón de encendido principal'
   'Selected scanner': 'Escáner seleccionado'
-  'For the prices entered here. Use Spoolman''s currency if you use both.': 'Para los precios introducidos aquí. Usa la moneda de Spoolman si usas ambos.'
   'Sleeps after this much idle time. A touch wakes it.': 'Se suspende tras este tiempo de inactividad. Un toque la despierta.'
   No nozzle is mounted. Pick up a tool, then try again.: 'No hay ninguna boquilla montada. Monta una herramienta e inténtalo de nuevo.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Esta boquilla comparte el motor del extrusor con otras. Pressure Advance no se puede ajustar para una sola de ellas.'
@@ -357,7 +358,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: Puede que una bobina esté enredada o que el engranaje de arrastre esté atascado
   "A spool needs a color.": "Una bobina necesita un color."
   "A spool needs a material.": "Una bobina necesita un material."
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Se usa el precio propio de una bobina en Spoolman cuando lo tiene. Estos precios cubren cualquier otra bobina."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un zumbido constante a {:.0f} Hz coincide con la nota de las correas (¿un ventilador?). Apague los ventiladores para una lectura más clara.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un sistema que alimenta varios filamentos al cabezal, mostrado con su número de ranuras. Gestiona las ranuras en la pantalla del sistema de filamento.'

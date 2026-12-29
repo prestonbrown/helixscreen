@@ -1,12 +1,13 @@
 locale: fr
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Pour les bobines sans prix dans Spoolman. Choisissez la même devise que Spoolman.'
+  'Applies to every price on this page': 'S''applique à tous les prix de cette page'
   Connection Type: 'Type de connexion'
   Keyboard Layout: 'Disposition du clavier'
   'Macro Devices': 'Appareils macro'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Lumières commandées par des macros Klipper : on/off, bascule ou préréglages. Ajoutez d''abord les macros à Klipper.'
   'Main Power Button': 'Bouton d''alimentation principal'
   'Selected scanner': 'Scanner sélectionné'
-  'For the prices entered here. Use Spoolman''s currency if you use both.': 'Pour les prix saisis ici. Utilisez la devise de Spoolman si vous utilisez les deux.'
   'Sleeps after this much idle time. A touch wakes it.': 'Mise en veille après cette durée d''inactivité. Un toucher le réveille.'
   No nozzle is mounted. Pick up a tool, then try again.: 'Aucune buse n''est montée. Montez un outil, puis réessayez.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Cette buse partage son moteur d''extrudeur avec d''autres buses. Le Pressure Advance ne peut pas être réglé pour une seule d''entre elles.'
@@ -400,7 +401,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: Une bobine est peut-être emmêlée ou l'engrenage d'entraînement est bloqué
   "A spool needs a color.": "Une bobine a besoin d'une couleur."
   "A spool needs a material.": "Une bobine a besoin d'un matériau."
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Le prix propre d'une bobine dans Spoolman est utilisé quand elle en a un. Ces prix couvrent toutes les autres bobines."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 'Un bourdonnement constant à {:.0f} Hz tombe sur la note des courroies (un ventilateur ?). Coupez les ventilateurs pour une mesure plus nette.'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : 'Un système qui alimente plusieurs filaments vers la tête d''outil, affiché avec son nombre de slots. Gérez les slots sur l''écran du système de filament.'

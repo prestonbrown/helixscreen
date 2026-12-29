@@ -333,7 +333,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed" ru="Катушка может быть запутана или заклинило приводную шестерню"/>
   <translation tag="A spool needs a color." ru="Для катушки нужно указать цвет."/>
   <translation tag="A spool needs a material." ru="Для катушки нужно указать материал."/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ru="Если у катушки в Spoolman есть цена, используется она. Эти цены применяются ко всем остальным катушкам."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ru="Ровный гул на {:.0f} Гц совпадает с тоном ремней (вентилятор?). Выключите вентиляторы для более чистого результата."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ru="Система, подающая несколько филаментов на печатающую головку, отображается с числом слотов. Слотами можно управлять на экране системы филамента."/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." ru="Прочитанная метка открывает выбор канала на этом экране. Выкл.: выбирает другой экран или веб-страница."/>
@@ -577,6 +576,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." ru="Применено: следующая печать его использует. Сохраните, чтобы он остался после перезапуска."/>
   <translation tag="Applies after the next Klipper restart" ru="Применится после следующего перезапуска Klipper"/>
   <translation tag="Applies to" ru="Применяется к"/>
+  <translation tag="Applies to every price on this page" ru="Применяется ко всем ценам на этой странице"/>
   <translation tag="Apply" ru="Применить"/>
   <translation tag="Apply a thin film of the lubricant your manual names." ru="Нанесите тонкий слой смазки, указанной в руководстве."/>
   <translation tag="Apply start options to prints from other apps" ru="Применять параметры запуска к печати из других приложений"/>
@@ -2407,7 +2407,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." ru="Замените сопло или хотенд по руководству."/>
   <translation tag="For a first Z home: claim the tool you put on the head" ru="Для первой парковки Z: закрепить инструмент, установленный на головку"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ru="Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." ru="Для цен, введённых здесь. Если используете оба, выберите валюту Spoolman."/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ru="{0}: {1} на первом слое, затем {2}."/>
   <translation tag="For {0}, it is {1}." ru="{0}: {1}."/>
   <translation tag="For: {}" ru="Для: {}"/>
@@ -6946,6 +6945,7 @@
   <translation tag="Use {0} / {1}" ru="Взять {0} / {1}"/>
   <translation tag="Use {:.1f} mm" ru="Использовать {:.1f} mm"/>
   <translation tag="Use {}" ru="Использовать {}"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ru="Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman."/>
   <translation tag="Used when a material has no entry" ru="Используется, если у материала нет записи"/>
   <translation tag="User Guide" ru="Руководство пользователя"/>
   <translation tag="User intervention required" ru="Требуется ручное вмешательство"/>

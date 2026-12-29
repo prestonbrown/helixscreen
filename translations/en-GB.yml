@@ -3,13 +3,14 @@
 # "Regional variants").
 locale: en-GB
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': ''
+  'Applies to every price on this page': ''
   Connection Type: ''
   Keyboard Layout: ''
   'Macro Devices': ''
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': ''
   'Main Power Button': ''
   'Selected scanner': ''
-  'For the prices entered here. Use Spoolman''s currency if you use both.': ''
   'Sleeps after this much idle time. A touch wakes it.': ''
   No nozzle is mounted. Pick up a tool, then try again.: ''
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: ''
@@ -358,7 +359,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: ''
   "A spool needs a color.": "A spool needs a colour."
   A spool needs a material.: ''
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "A spool's own price in Spoolman is used when it has one. These prices cover every other spool."
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: ''
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : ''

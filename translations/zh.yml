@@ -1,12 +1,13 @@
 locale: zh
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': '用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。'
+  'Applies to every price on this page': '适用于本页的所有价格'
   Connection Type: '连接类型'
   Keyboard Layout: '键盘布局'
   'Macro Devices': '宏设备'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': '由 Klipper 宏控制的灯：开/关、切换或预设。请先在 Klipper 中添加宏。'
   'Main Power Button': '主电源按钮'
   'Selected scanner': '已选扫描器'
-  'For the prices entered here. Use Spoolman''s currency if you use both.': '用于在此输入的价格。如果两者都使用，请使用 Spoolman 的货币。'
   'Sleeps after this much idle time. A touch wakes it.': '闲置达到此时间后休眠。触摸即可唤醒。'
   No nozzle is mounted. Pick up a tool, then try again.: '未安装喷嘴。请先装上工具，然后重试。'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: '此喷嘴与其他喷嘴共用挤出机电机，无法单独为其中一个调整压力提前。'
@@ -357,7 +358,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: 料盘可能缠绕，或驱动齿轮卡住
   "A spool needs a color.": "料盘需要指定颜色。"
   "A spool needs a material.": "料盘需要指定材料。"
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: "Spoolman 中的料盘有自己的价格时使用该价格。其他料盘使用这些价格。"
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: '{:.0f} Hz 的持续嗡鸣与皮带的音调重合（风扇？）。关闭风扇可获得最清晰的读数。'
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
   : '向工具头供应多种耗材的系统,显示槽位数量。在耗材系统界面管理槽位。'

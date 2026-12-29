@@ -129,7 +129,6 @@ constexpr Forward kForwards[] = {
     {"motion_home_button", "text", "All"},
     {"setting_form_dropdown", "label", "Type:"},
     {"setting_form_macro_field", "label", "Off:"},
-    {"setting_section_header", "action_button_text", "Add"},
     {"setting_value_row", "description", "Average draw while printing, in watts"},
     {"tour_preview_chip", "text", "Part"},
     {"tour_preview_step", "text", "Bed mesh"},

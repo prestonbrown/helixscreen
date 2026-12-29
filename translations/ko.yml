@@ -1,12 +1,13 @@
 locale: ko
 translations:
+  'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요.'
+  'Applies to every price on this page': '이 페이지의 모든 가격에 적용됩니다'
   Connection Type: '연결 방식'
   Keyboard Layout: '키보드 레이아웃'
   'Macro Devices': '매크로 장치'
   'Lights switched by Klipper macros: on/off, toggle or presets. Add the macros to Klipper first.': 'Klipper 매크로로 제어하는 조명: 켜기/끄기, 토글 또는 프리셋. 먼저 Klipper에 매크로를 추가하세요.'
   'Main Power Button': '주 전원 버튼'
   'Selected scanner': '선택한 스캐너'
-  'For the prices entered here. Use Spoolman''s currency if you use both.': '여기에 입력한 가격에 사용합니다. 두 기능을 함께 사용하는 경우 Spoolman의 통화를 사용하세요.'
   'Sleeps after this much idle time. A touch wakes it.': '이 시간 동안 사용하지 않으면 절전 모드로 들어갑니다. 터치하면 해제됩니다.'
   No nozzle is mounted. Pick up a tool, then try again.: '장착된 노즐이 없습니다. 툴을 픽업한 후 다시 시도하세요.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: '이 노즐은 다른 노즐과 익스트루더 모터를 함께 사용합니다. 노즐 하나만 따로 프레셔 어드밴스를 튜닝할 수 없습니다.'
@@ -351,7 +352,6 @@ translations:
   A spool may be tangled or the drive gear is jammed: 스풀이 엉켰거나 드라이브 기어가 걸렸을 수 있습니다
   "A spool needs a color.": "스풀에는 색상이 필요합니다."
   "A spool needs a material.": "스풀에는 소재가 필요합니다."
-  A spool's own price in Spoolman is used when it has one. These prices cover every other spool.: Spoolman에 자체 가격이 등록된 스풀은 해당 가격을 사용합니다. 이 가격은 그 외 모든 스풀에 적용됩니다.
   A steady hum at {:.0f} Hz sits on the belts' note (a fan?). Turn fans off for the clearest reading.: 벨트 진동수 대역에 {:.0f} Hz의 일정한 윙윙거리는 소음(팬 소음 등)이 감지됩니다. 가장 정확한 측정을 위해 팬을 끄세요.
   ? "A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen."
   : "여러 필라멘트를 툴헤드로 공급하는 시스템으로 슬롯 수와 함께 표시됩니다. 필라멘트 시스템 화면에서 슬롯을 관리하세요."

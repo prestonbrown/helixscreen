@@ -288,7 +288,6 @@
   <translation tag="A spool may be tangled or the drive gear is jammed" ko="스풀이 엉켰거나 드라이브 기어가 걸렸을 수 있습니다"/>
   <translation tag="A spool needs a color." ko="스풀에는 색상이 필요합니다."/>
   <translation tag="A spool needs a material." ko="스풀에는 소재가 필요합니다."/>
-  <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." ko="Spoolman에 자체 가격이 등록된 스풀은 해당 가격을 사용합니다. 이 가격은 그 외 모든 스풀에 적용됩니다."/>
   <translation tag="A steady hum at {:.0f} Hz sits on the belts&apos; note (a fan?). Turn fans off for the clearest reading." ko="벨트 진동수 대역에 {:.0f} Hz의 일정한 윙윙거리는 소음(팬 소음 등)이 감지됩니다. 가장 정확한 측정을 위해 팬을 끄세요."/>
   <translation tag="A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen." ko="여러 필라멘트를 툴헤드로 공급하는 시스템으로 슬롯 수와 함께 표시됩니다. 필라멘트 시스템 화면에서 슬롯을 관리하세요."/>
   <translation tag="A tag read opens the lane picker on this screen. Off: another screen or the web page picks." ko="태그를 읽으면 이 화면에서 레인 선택이 열립니다. 끔: 다른 화면이나 웹 페이지에서 선택합니다."/>
@@ -532,6 +531,7 @@
   <translation tag="Applied: the next print uses it. Save it to keep it after a restart." ko="적용됨: 다음 출력부터 사용됩니다. 재시작 후에도 유지하려면 저장하세요."/>
   <translation tag="Applies after the next Klipper restart" ko="다음 Klipper 재시작 후 적용됩니다"/>
   <translation tag="Applies to" ko="적용 대상"/>
+  <translation tag="Applies to every price on this page" ko="이 페이지의 모든 가격에 적용됩니다"/>
   <translation tag="Apply" ko="적용"/>
   <translation tag="Apply a thin film of the lubricant your manual names." ko="설명서에 지정된 윤활유를 얇게 도포하세요."/>
   <translation tag="Apply start options to prints from other apps" ko="다른 앱에서 시작한 출력에도 시작 옵션 적용"/>
@@ -2350,7 +2350,6 @@
   <translation tag="Follow your manual to swap the nozzle or hotend." ko="설명서를 참조하여 노즐이나 핫엔드를 교체하세요."/>
   <translation tag="For a first Z home: claim the tool you put on the head" ko="최초 Z 원점 복귀용: 헤드에 장착한 툴을 지정하세요"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ko="ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용"/>
-  <translation tag="For the prices entered here. Use Spoolman&apos;s currency if you use both." ko="여기에 입력한 가격에 사용합니다. 두 기능을 함께 사용하는 경우 Spoolman의 통화를 사용하세요."/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}: 첫 레이어 {1}, 이후 {2}."/>
   <translation tag="For {0}, it is {1}." ko="{0}: {1}."/>
   <translation tag="For: {}" ko="대상: {}"/>
@@ -6874,6 +6873,7 @@
   <translation tag="Use {0} / {1}" ko="{0} / {1} 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>
+  <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ko="Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요."/>
   <translation tag="Used when a material has no entry" ko="재질 항목이 없을 때 사용됨"/>
   <translation tag="User Guide" ko="사용 설명서"/>
   <translation tag="User intervention required" ko="사용자 조치 필요"/>

@@ -10,20 +10,6 @@
     <prop name="title_tag" type="string" default=""/>
     <prop name="icon" type="string" default=""/>
     <prop name="hide_icon" type="string" default="false"/>
-    <prop name="action_button_text" type="string" default=""/>
-    <prop name="action_button_text_tag" type="string" default=""/>
-    <prop name="action_button_icon" type="string" default=""/>
-    <prop name="action_button_callback" type="string" default=""/>
-    <prop name="action_button_bg_color" type="string" default="#primary"/>
-    <prop name="action_button_text_color" type="string" default="#text"/>
-    <prop name="action_button_icon_color" type="string" default="#text"/>
-    <prop name="action_button_radius" type="string" default="#border_radius_small"/>
-    <prop name="action_button_width" type="string" default="content"/>
-    <prop name="action_button_height" type="string" default="#button_height_sm"/>
-    <prop name="action_button_pad" type="string" default="#space_sm"/>
-    <prop name="hide_action_button" type="string" default="true"/>
-    <prop name="hide_action_button_icon" type="string" default="true"/>
-    <prop name="hide_action_button_text" type="string" default="false"/>
     <prop name="badge_name" type="string" default=""/>
     <prop name="badge_text" type="string" default=""/>
     <prop name="hide_badge" type="string" default="true"/>
@@ -52,11 +38,6 @@
       </lv_obj>
       <!-- Optional count badge, right-justified (e.g., "3") -->
       <status_pill name="$badge_name" text="$badge_text" variant="muted" hidden="$hide_badge"/>
-      <ui_button name="section_action_button"
-                 width="$action_button_width" height="$action_button_height" icon="$action_button_icon"
-                 text="$action_button_text" translation_tag="$action_button_text_tag" hidden="$hide_action_button">
-        <event_cb trigger="clicked" callback="$action_button_callback"/>
-      </ui_button>
     </lv_obj>
     <!-- Subtle divider line below title -->
     <divider_horizontal style_margin_top="#space_xs"/>
