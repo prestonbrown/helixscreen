@@ -124,6 +124,7 @@
   <translation tag="(repeated {} times)" ru="(повторено {} раз)"/>
   <translation tag="(too many folders to list them all)" ru="(слишком много папок, чтобы перечислить все)"/>
   <translation tag="(unnamed)" ru="(без имени)"/>
+  <translation tag="* The firmware&apos;s own pick" ru="* Выбор самой прошивки"/>
   <translation tag="+ Add" ru="+ Добавить"/>
   <translation tag="+ Add Preset" ru="+ Добавить пресет"/>
   <translation tag="+ Add Printer" ru="+ Добавить принтер"/>
@@ -484,6 +485,7 @@
   <translation tag="After running the commands, tap Check Again below." ru="После выполнения команд нажмите «Проверить снова» ниже."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." ru="После обрезки и ретракта датчик печатающей головки всё ещё видит филамент: обрезка не удалась, кончик застрял в шестернях или датчик загрязнён."/>
   <translation tag="After unload" ru="После выгрузки"/>
+  <translation tag="After: {}" ru="После: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ru="После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло."/>
   <translation tag="Air filter" ru="Воздушный фильтр"/>
   <translation tag="Alarm" ru="Тревога"/>
@@ -756,6 +758,7 @@
   <translation tag="Before the test" ru="Перед тестом"/>
   <translation tag="Before unload" ru="Перед выгрузкой"/>
   <translation tag="Before you start" ru="Перед началом"/>
+  <translation tag="Before: {}" ru="До: {}"/>
   <translation tag="Below target" ru="Ниже цели"/>
   <translation tag="Belt A" ru="Ремень A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
@@ -1207,6 +1210,7 @@
   <translation tag="Choose a lane" ru="Выберите канал"/>
   <translation tag="Choose a material to save this." ru="Выберите материал, чтобы сохранить."/>
   <translation tag="Choose an existing filament, or tap + New to create one." ru="Выберите существующий филамент или нажмите + Новый, чтобы создать."/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." ru="Выберите обе оси или одну и нажмите «Измерить резонансы»."/>
   <translation tag="Choose display language" ru="Выберите язык интерфейса"/>
   <translation tag="Choose head" ru="Выберите головку"/>
   <translation tag="Choose how frames are captured during printing" ru="Выберите способ захвата кадров во время печати"/>
@@ -1996,6 +2000,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал одним словом, используя буквы, цифры и + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" ru="Всё готово"/>
+  <translation tag="Excellent" ru="Отлично"/>
   <translation tag="Excellent Accuracy" ru="Отличная точность"/>
   <translation tag="Exception: {}" ru="Исключение: {}"/>
   <translation tag="Exclude" ru="Исключить"/>
@@ -2179,6 +2184,7 @@
   <translation tag="Failed: {}. Saves {}" ru="Ошибка: {}. Сохранится: {}"/>
   <translation tag="Failure Reason" ru="Причина сбоя"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." ru="Бледные линии: компенсация выключена. Яркие линии: компенсация включена."/>
+  <translation tag="Fair" ru="Средне"/>
   <translation tag="Fair match" ru="Среднее совпадение"/>
   <translation tag="Fan" ru="Вентилятор"/>
   <translation tag="Fan Calibration" ru="Калибровка вентилятора"/>
@@ -2666,6 +2672,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." ru="Плагин Moonraker для HelixScreen установлен; он нужен для параметров перед печатью. Управляйте им на экране «Дополнительно»."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." ru="Вспомогательные макросы HelixScreen установлены в конфигурации принтера. Устанавливайте обновления на экране «Дополнительно»."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." ru="Вспомогательные макросы HelixScreen установлены в конфигурации принтера. Обновите или удалите их на экране «Дополнительно»."/>
+  <translation tag="Help" ru="Справка"/>
   <translation tag="Help &amp; About" ru="Помощь и о программе"/>
   <translation tag="Help Improve HelixScreen" ru="Помогите улучшить HelixScreen"/>
   <translation tag="Help improve HelixScreen?" ru="Помочь улучшить HelixScreen?"/>
@@ -3168,6 +3175,7 @@
   <translation tag="Length of filament to purge" ru="Длина филамента для прочистки"/>
   <translation tag="Length:" ru="Длина:"/>
   <translation tag="Less ramming, or a higher band" ru="Меньше рэмминга или выше зона"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." ru="Меньше вибрации — лучше. Меньше сглаживания — больше деталей."/>
   <translation tag="Let a browser tap and drag on this screen" ru="Разрешить браузеру нажимать и перетаскивать на этом экране"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." ru="Дайте ему остыть, уменьшите run_current для {1} или улучшите охлаждение драйверов, затем перезапустите прошивку."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" ru="Натяжители принтера сами настроят ремни"/>
@@ -3481,6 +3489,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." ru="Измеряет смещение X, Y и Z каждой головки, чтобы все печатали в одной точке. Занимает около 20 минут."/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." ru="Измеряет стол у каждого регулировочного винта и показывает, насколько его повернуть. Запускается на экране «Наклон винтов»."/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." ru="Измеряет вибрацию для input shaping. Тесты резонанса запускаются на экране Input Shaper."/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." ru="Измеряет вибрации принтера и подбирает шейпер против эха."/>
   <translation tag="Measuring" ru="Измерение"/>
   <translation tag="Measuring accelerometer noise..." ru="Измерение шума акселерометра..."/>
   <translation tag="Measuring again. Before: {}" ru="Измеряем снова. До этого: {}"/>
@@ -3613,6 +3622,7 @@
   <translation tag="Needed for Web Setup, and for control when required" ru="Нужен для Web Setup, а также для управления, если он требуется"/>
   <translation tag="Needs a bigger tile" ru="Нужна плитка побольше"/>
   <translation tag="Needs a newer Moonraker to hold uploads." ru="Нужен более новый Moonraker, чтобы задерживать загрузки."/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." ru="Нужен акселерометр, настроенный в конфигурации принтера."/>
   <translation tag="Needs attention" ru="Требует внимания"/>
   <translation tag="Needs file analysis, which isn&apos;t running." ru="Нужен анализ файлов, который не запущен."/>
   <translation tag="Needs repair from a web interface" ru="Требуется восстановление через веб-интерфейс"/>
@@ -3996,7 +4006,6 @@
   <translation tag="Offsets Saved" ru="Смещения сохранены"/>
   <translation tag="Offsets saved" ru="Смещения сохранены"/>
   <translation tag="Old logs" ru="Старые журналы"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" ru="Прежняя настройка на сегодняшних данных: остаточная вибрация {} — сейчас: {}"/>
   <translation tag="On" ru="Вкл"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." ru="На принтере с подвижным по Y столом мотор Y измеряется только акселерометром, установленным на столе."/>
   <translation tag="On and Off macros must be different" ru="Макросы включения и выключения должны отличаться"/>
@@ -5079,6 +5088,7 @@
   <translation tag="Save to Spoolman" ru="Сохранить в Spoolman"/>
   <translation tag="Save to the printer config?" ru="Сохранить в конфигурацию принтера?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" ru="Сохранение пишет материал печати; выкл. — одно смещение для всех печатей"/>
+  <translation tag="Save writes the shaper to your printer." ru="«Сохранить» записывает шейпер в принтер."/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." ru="Сохранить записывает эти значения в секцию экструдера конфигурации и перезапускает Klipper. Оставить применяет их до следующего перезапуска."/>
   <translation tag="Save {}" ru="Сохранить {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." ru="Сохранить {} мм для {}? Другие материалы сохранят свои смещения."/>
@@ -5435,6 +5445,7 @@
   <translation tag="Smooth PEI" ru="Гладкий PEI"/>
   <translation tag="Smooth PEI Plate" ru="Гладкая PEI Plate"/>
   <translation tag="Smooth PEI Plate (High Temp)" ru="Гладкая PEI Plate (High Temp)"/>
+  <translation tag="Smoothing" ru="Сглаживание"/>
   <translation tag="Snapmaker SnapSwap" ru="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ru="Snapmaker U1"/>
   <translation tag="Snapshot only" ru="Только снимок"/>
@@ -6355,6 +6366,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Извлеките его вручную перед печатью. Всё равно начать?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" ru="В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." ru="Голова при необходимости паркуется в ноль, прогоняет ремни один круг и встаёт туда, где ремни измеряются. Моторы остаются включёнными, поэтому каждый ремень звучит на своём участке. Не трогайте принтер."/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." ru="Головка паркуется, затем несколько минут громко вибрирует."/>
   <translation tag="The toolhead is already loaded" ru="Печатающая головка уже загружена"/>
   <translation tag="The toolhead is not homed, so this would home into the print" ru="Печатающая головка не запаркована, парковка ударит её о модель"/>
   <translation tag="The toolhead is not loaded" ru="Печатающая головка не загружена"/>
@@ -6637,6 +6649,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" ru="Чтобы создавать видео, выполните это на принтере через SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." ru="Чтобы сопоставить филамент, HelixScreen переписывает файл задания перед печатью. Moonraker этого принтера слишком старый, чтобы плагин HelixPrint потом восстановил исходное имя файла, поэтому выполненное задание отображается под изменённым именем. Само сопоставление филамента работает нормально."/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." ru="Чтобы сопоставить филамент, HelixScreen переписывает файл задания перед печатью. Без плагина HelixPrint в историю печати попадает изменённая копия, поэтому выполненные задания отображаются под именами вроде modified_1730824_benchy.gcode вместо выбранного файла.&#10;&#10;Установка плагина занимает немного времени и не требует перезапуска."/>
+  <translation tag="To use another shaper, tap its name below the chart." ru="Чтобы выбрать другой шейпер, нажмите его имя под графиком."/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." ru="Чтобы использовать каналы, вытяните филамент из печатающей головки вручную."/>
   <translation tag="Today: {} · last tuned {}" ru="Сейчас: {} · последняя настройка: {}"/>
   <translation tag="Toggle" ru="Переключить"/>
@@ -7009,7 +7022,7 @@
   <translation tag="Vertical artifact check" ru="Проверка вертикальных артефактов"/>
   <translation tag="Vertical artifact compensation" ru="Компенсация вертикальных артефактов"/>
   <translation tag="Vibration" ru="Вибрация"/>
-  <translation tag="Vibration compensation active" ru="Компенсация вибраций активна"/>
+  <translation tag="Vibration left on today&apos;s measurement:" ru="Остаточная вибрация по сегодняшнему замеру:"/>
   <translation tag="Video playback speed" ru="Скорость воспроизведения видео"/>
   <translation tag="View" ru="Просмотр"/>
   <translation tag="View Changelog" ru="Просмотр изменений"/>

@@ -165,7 +165,7 @@ void SpoolEditOverlay::populate_fields() {
     std::string color;
     auto rgb = helix::parse_hex_color(working_spool_.color_hex);
     if (rgb) {
-        color = helix::get_color_name_from_hex(*rgb);
+        color = helix::get_color_name_from_hex(*rgb, working_spool_.is_translucent());
     }
     if (color.empty()) {
         color = working_spool_.color_hex.empty() ? lv_tr("No color") : working_spool_.color_hex;

@@ -195,6 +195,8 @@ void InputShaperPanel::init_subjects() {
         UI_MANAGED_SUBJECT_STRING_N(row.vib, row.vib_buf, kCmpValueBuf, "", name, subjects_);
         snprintf(name, sizeof(name), "is_%s_cmp_%zu_accel", prefix, idx);
         UI_MANAGED_SUBJECT_STRING_N(row.accel, row.accel_buf, kCmpValueBuf, "", name, subjects_);
+        snprintf(name, sizeof(name), "is_%s_cmp_%zu_smooth", prefix, idx);
+        UI_MANAGED_SUBJECT_STRING_N(row.smooth, row.smooth_buf, kCmpValueBuf, "", name, subjects_);
     };
 
     for (size_t i = 0; i < kMaxShapers; i++) {
@@ -262,8 +264,6 @@ void InputShaperPanel::init_subjects() {
 
     UI_MANAGED_SUBJECT_STRING(is_result_x_shaper_, is_result_x_shaper_buf_, "",
                               "is_result_x_shaper", subjects_);
-    UI_MANAGED_SUBJECT_STRING(is_result_x_explanation_, is_result_x_explanation_buf_, "",
-                              "is_result_x_explanation", subjects_);
     UI_MANAGED_SUBJECT_STRING(is_result_x_vibration_, is_result_x_vibration_buf_, "",
                               "is_result_x_vibration", subjects_);
     UI_MANAGED_SUBJECT_STRING(is_result_x_max_accel_, is_result_x_max_accel_buf_, "",
@@ -272,8 +272,6 @@ void InputShaperPanel::init_subjects() {
 
     UI_MANAGED_SUBJECT_STRING(is_result_y_shaper_, is_result_y_shaper_buf_, "",
                               "is_result_y_shaper", subjects_);
-    UI_MANAGED_SUBJECT_STRING(is_result_y_explanation_, is_result_y_explanation_buf_, "",
-                              "is_result_y_explanation", subjects_);
     UI_MANAGED_SUBJECT_STRING(is_result_y_vibration_, is_result_y_vibration_buf_, "",
                               "is_result_y_vibration", subjects_);
     UI_MANAGED_SUBJECT_STRING(is_result_y_max_accel_, is_result_y_max_accel_buf_, "",
@@ -285,12 +283,6 @@ void InputShaperPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(is_y_delta_text_, is_y_delta_buf_, "", "is_y_delta_text", subjects_);
     UI_MANAGED_SUBJECT_INT(is_x_has_delta_, 0, "is_x_has_delta", subjects_);
     UI_MANAGED_SUBJECT_INT(is_y_has_delta_, 0, "is_y_has_delta", subjects_);
-    UI_MANAGED_SUBJECT_STRING(is_x_verdict_text_, is_x_verdict_buf_, "", "is_x_verdict_text",
-                              subjects_);
-    UI_MANAGED_SUBJECT_STRING(is_y_verdict_text_, is_y_verdict_buf_, "", "is_y_verdict_text",
-                              subjects_);
-    UI_MANAGED_SUBJECT_INT(is_x_has_verdict_, 0, "is_x_has_verdict", subjects_);
-    UI_MANAGED_SUBJECT_INT(is_y_has_verdict_, 0, "is_y_has_verdict", subjects_);
     UI_MANAGED_SUBJECT_INT(is_x_fw_overwrite_warn_, 0, "is_x_fw_overwrite_warn", subjects_);
 
     // Frequency response chart gating
@@ -1074,16 +1066,20 @@ void InputShaperPanel::ask_restart_to_save(helix::settings_apply::SettingChange 
 
 // RESULT CALLBACKS (from API)
 
-void InputShaperPanel::on_calibration_result(const InputShaperResult& result) {
+void InputShaperPanel::on_calibration_result(const InputShaperResult& received) {
     spdlog::debug(
         "[InputShaper] on_calibration_result: axis={}, calibrate_all={}, state={}, current_axis={}",
-        result.axis, calibrate_all_mode_, static_cast<int>(state_), current_axis_);
+        received.axis, calibrate_all_mode_, static_cast<int>(state_), current_axis_);
 
     // Ignore if we're not in measuring state (user may have cancelled)
     if (state_ != State::MEASURING) {
         spdlog::debug("[InputShaper] Ignoring result - not in measuring state");
         return;
     }
+
+    // Chart, chips and verdict all read the curves as corrected here.
+    InputShaperResult result = received;
+    calibration::realign_shaper_curves(result.freq_response, result.shaper_curves);
 
     spdlog::info("[InputShaper] Calibration complete: {} @ {:.1f} Hz (vib: {:.1f}%)",
                  result.shaper_type, result.shaper_freq, result.vibrations);
@@ -1257,10 +1253,6 @@ void InputShaperPanel::clear_results() {
     lv_subject_set_string(&is_y_delta_text_, "");
     lv_subject_set_int(&is_x_has_delta_, 0);
     lv_subject_set_int(&is_y_has_delta_, 0);
-    lv_subject_set_string(&is_x_verdict_text_, "");
-    lv_subject_set_string(&is_y_verdict_text_, "");
-    lv_subject_set_int(&is_x_has_verdict_, 0);
-    lv_subject_set_int(&is_y_has_verdict_, 0);
     lv_subject_set_int(&is_x_fw_overwrite_warn_, 0);
     has_config_before_ = false;
     config_before_ = InputShaperConfig{};
@@ -1275,44 +1267,16 @@ void InputShaperPanel::clear_results() {
         lv_subject_set_string(&x_cmp_[i].freq, "");
         lv_subject_set_string(&x_cmp_[i].vib, "");
         lv_subject_set_string(&x_cmp_[i].accel, "");
+        lv_subject_set_string(&x_cmp_[i].smooth, "");
         lv_subject_set_string(&y_cmp_[i].type, "");
         lv_subject_set_string(&y_cmp_[i].freq, "");
         lv_subject_set_string(&y_cmp_[i].vib, "");
         lv_subject_set_string(&y_cmp_[i].accel, "");
+        lv_subject_set_string(&y_cmp_[i].smooth, "");
     }
 }
 
 // PER-AXIS RESULT HELPERS
-
-const char* InputShaperPanel::get_shaper_explanation(const std::string& type) {
-    // Kalico smooth shapers
-    if (type == "smooth_zv")
-        return "Smooth ZV — continuous filtering, minimal latency";
-    if (type == "smooth_mzv")
-        return "Smooth MZV — excellent balance with continuous convolution";
-    if (type == "smooth_ei")
-        return "Smooth EI — strong continuous vibration reduction";
-    if (type == "smooth_2hump_ei")
-        return "Smooth 2-Hump EI — heavy continuous smoothing";
-    if (type == "smooth_zvd_ei")
-        return "Smooth ZVD-EI — broadband continuous smoothing";
-    if (type == "smooth_si")
-        return "Smooth SI — maximum continuous vibration suppression";
-
-    if (type == "zv")
-        return "Fast but minimal smoothing — best for well-built printers";
-    if (type == "mzv")
-        return "Good balance of speed and vibration reduction";
-    if (type == "ei")
-        return "Strong vibration reduction with moderate speed impact";
-    if (type == "2hump_ei")
-        return "Heavy smoothing — significant vibration issues detected";
-    if (type == "3hump_ei")
-        return "Maximum smoothing — consider checking mechanical issues";
-    if (type == "zvd")
-        return "ZVD — zero vibration derivative, moderate smoothing";
-    return "Vibration compensation active";
-}
 
 int InputShaperPanel::get_vibration_quality(float vibrations) {
     if (vibrations < 5.0f)
@@ -1325,13 +1289,16 @@ int InputShaperPanel::get_vibration_quality(float vibrations) {
 }
 
 const char* InputShaperPanel::get_quality_description(float vibrations) {
-    if (vibrations < 5.0f)
-        return "Excellent — minimal residual vibration";
-    if (vibrations < 15.0f)
-        return "Good — acceptable vibration level";
-    if (vibrations < 25.0f)
-        return "Fair — mechanical improvements could help";
-    return "Poor — check for mechanical issues";
+    switch (get_vibration_quality(vibrations)) {
+    case 0:
+        return lv_tr("Excellent");
+    case 1:
+        return lv_tr("Good");
+    case 2:
+        return lv_tr("Fair");
+    default:
+        return lv_tr("Poor");
+    }
 }
 
 void InputShaperPanel::update_axis_display(char axis, const std::string& shaper_type, float freq,
@@ -1349,10 +1316,6 @@ void InputShaperPanel::update_axis_display(char axis, const std::string& shaper_
                  type_upper.c_str(), freq_buf);
         lv_subject_set_string(&is_result_x_shaper_, is_result_x_shaper_buf_);
 
-        snprintf(is_result_x_explanation_buf_, sizeof(is_result_x_explanation_buf_), "* %s",
-                 get_shaper_explanation(shaper_type));
-        lv_subject_set_string(&is_result_x_explanation_, is_result_x_explanation_buf_);
-
         snprintf(is_result_x_vibration_buf_, sizeof(is_result_x_vibration_buf_), "%.1f%%",
                  vibrations);
         lv_subject_set_string(&is_result_x_vibration_, is_result_x_vibration_buf_);
@@ -1368,10 +1331,6 @@ void InputShaperPanel::update_axis_display(char axis, const std::string& shaper_
         snprintf(is_result_y_shaper_buf_, sizeof(is_result_y_shaper_buf_), "Optimal: %s @ %s",
                  type_upper.c_str(), freq_buf);
         lv_subject_set_string(&is_result_y_shaper_, is_result_y_shaper_buf_);
-
-        snprintf(is_result_y_explanation_buf_, sizeof(is_result_y_explanation_buf_), "* %s",
-                 get_shaper_explanation(shaper_type));
-        lv_subject_set_string(&is_result_y_explanation_, is_result_y_explanation_buf_);
 
         snprintf(is_result_y_vibration_buf_, sizeof(is_result_y_vibration_buf_), "%.1f%%",
                  vibrations);
@@ -1406,6 +1365,7 @@ void InputShaperPanel::refresh_axis_display(char axis) {
     }
 
     update_axis_display(axis, sel.type, sel.frequency, sel.vibrations, sel.max_accel);
+    populate_axis_delta(axis, res, sel.type, sel.frequency);
 }
 
 helix::calibration::SelectedShaper InputShaperPanel::selected_shaper_for(char axis) const {
@@ -1449,39 +1409,39 @@ void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& 
             helix::format::format_frequency_hz(opt.frequency, cmp[i].freq_buf, kCmpValueBuf);
             lv_subject_set_string(&cmp[i].freq, cmp[i].freq_buf);
 
-            // Vibration with quality description
-            const char* quality = get_quality_description(opt.vibrations);
-            // Truncate quality to first word only for compact display
-            std::string quality_word;
-            if (quality) {
-                const char* dash = strstr(quality, " \xe2\x80\x94");
-                if (dash) {
-                    quality_word = std::string(quality, static_cast<size_t>(dash - quality));
-                } else {
-                    quality_word = quality;
-                }
-            }
-            snprintf(cmp[i].vib_buf, kCmpValueBuf, "%.1f%% %s", opt.vibrations,
-                     quality_word.c_str());
+            // Five columns leave no room for the word on a portrait or 480 px wide screen
+            const int32_t width = lv_display_get_horizontal_resolution(nullptr);
+            const bool narrow = width <= 480 || width < lv_display_get_vertical_resolution(nullptr);
+            snprintf(cmp[i].vib_buf, kCmpValueBuf, "%.1f%%%s%s", opt.vibrations, narrow ? "" : " ",
+                     narrow ? "" : get_quality_description(opt.vibrations));
             lv_subject_set_string(&cmp[i].vib, cmp[i].vib_buf);
 
             // Max accel
             snprintf(cmp[i].accel_buf, kCmpValueBuf, "%.0f", opt.max_accel);
             lv_subject_set_string(&cmp[i].accel, cmp[i].accel_buf);
+
+            // Smoothing: firmware that reports none leaves it at zero
+            if (opt.smoothing > 0.0f) {
+                snprintf(cmp[i].smooth_buf, kCmpValueBuf, "%.3f", opt.smoothing);
+            } else {
+                snprintf(cmp[i].smooth_buf, kCmpValueBuf, "-");
+            }
+            lv_subject_set_string(&cmp[i].smooth, cmp[i].smooth_buf);
         } else {
             // Clear unused rows
             lv_subject_set_string(&cmp[i].type, "");
             lv_subject_set_string(&cmp[i].freq, "");
             lv_subject_set_string(&cmp[i].vib, "");
             lv_subject_set_string(&cmp[i].accel, "");
+            lv_subject_set_string(&cmp[i].smooth, "");
         }
     }
 
     spdlog::debug("[InputShaper] Populated {} axis comparison table with {} shapers", axis,
                   result.all_shapers.size());
 
-    // Live-before delta rows and residual verdict
-    populate_axis_delta(axis, result);
+    // Before and after lines
+    populate_axis_delta(axis, result, result.shaper_type, result.shaper_freq);
 
     // Populate frequency response chart if data available
     populate_chart(axis, result);
@@ -1489,17 +1449,13 @@ void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& 
 
 // LIVE-BEFORE DELTA ROWS
 
-void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& result) {
+void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& result,
+                                           const std::string& new_type, float new_freq) {
     auto& delta_subject = (axis == 'X') ? is_x_delta_text_ : is_y_delta_text_;
     auto& delta_buf = (axis == 'X') ? is_x_delta_buf_ : is_y_delta_buf_;
     auto& has_delta = (axis == 'X') ? is_x_has_delta_ : is_y_has_delta_;
-    auto& verdict_subject = (axis == 'X') ? is_x_verdict_text_ : is_y_verdict_text_;
-    auto& verdict_buf = (axis == 'X') ? is_x_verdict_buf_ : is_y_verdict_buf_;
-    auto& has_verdict = (axis == 'X') ? is_x_has_verdict_ : is_y_has_verdict_;
 
     lv_subject_set_int(&has_delta, 0);
-    lv_subject_set_int(&has_verdict, 0);
-    lv_subject_set_string(&verdict_subject, "");
 
     std::string old_type;
     float old_freq = 0.0f;
@@ -1508,21 +1464,23 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
         return;
     }
 
-    // "was" value, lowercase as the firmware reports it
-    char was_buf[32];
-    snprintf(was_buf, sizeof(was_buf), "%s @ %.1f Hz", old_type.c_str(), old_freq);
+    // Both lines take one form: shaper in the table's case, frequency, and the
+    // vibration it leaves on today's measurement when both can be scored.
+    const std::string before =
+        fmt::format("{} @ {:.1f} Hz", helix::text_io::to_upper(old_type), old_freq);
+    const std::string after =
+        fmt::format("{} @ {:.1f} Hz", helix::text_io::to_upper(new_type), new_freq);
+    const auto show = [&](const std::string& text) {
+        snprintf(delta_buf, sizeof(delta_buf), "%s", text.c_str());
+        lv_subject_set_string(&delta_subject, delta_buf);
+        lv_subject_set_int(&has_delta, 1);
+    };
+    show(fmt::format(fmt::runtime(lv_tr("Before: {}")), before) + "\n" +
+         fmt::format(fmt::runtime(lv_tr("After: {}")), after));
 
-    char new_buf[32];
-    snprintf(new_buf, sizeof(new_buf), "%s @ %.1f Hz", result.shaper_type.c_str(),
-             result.shaper_freq);
-    snprintf(delta_buf, sizeof(delta_buf), "%s -> %s", was_buf, new_buf);
-    lv_subject_set_string(&delta_subject, delta_buf);
-    lv_subject_set_int(&has_delta, 1);
-
-    // Verdict: the old setting re-scored against the freshly measured PSD next
-    // to the new fit's residual. Needs PSD bins and a computable curve for the
-    // old type (unported shaper types - e.g. Kalico smooth shapers - hide the
-    // row rather than show a half-verdict).
+    // Scoring needs the PSD bins and a computable curve for the old type
+    // (unported shaper types - e.g. Kalico smooth shapers - leave the
+    // percentages off rather than show a half comparison).
     if (result.freq_response.empty()) {
         return;
     }
@@ -1542,13 +1500,13 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
         return;
     }
 
-    // New fit: prefer the curve the firmware fitted and wrote into the CSV -
+    // New shaper: prefer the curve the firmware fitted and wrote into the CSV -
     // it carries the fork's own values. The parser shapes it by the raw PSD
     // (values = H * psd), so divide that back out bin by bin; a zero-PSD bin
     // contributes nothing to the verdict either way.
     std::vector<double> new_curve;
     for (const auto& curve : result.shaper_curves) {
-        if (curve.name == result.shaper_type && curve.values.size() == psd.size()) {
+        if (curve.name == new_type && curve.values.size() == psd.size()) {
             new_curve.reserve(psd.size());
             for (size_t i = 0; i < psd.size(); i++) {
                 new_curve.push_back(psd[i] > 0.0f ? static_cast<double>(curve.values[i]) / psd[i]
@@ -1559,26 +1517,20 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
     }
     if (new_curve.empty()) {
         new_curve = calibration::shaper_transfer_curve(
-            result.shaper_type, static_cast<double>(result.shaper_freq),
-            calibration::kShaperDefaultDampingRatio, bins);
+            new_type, static_cast<double>(new_freq), calibration::kShaperDefaultDampingRatio, bins);
     }
     const double residual_new = calibration::residual_vibration_percent(psd, new_curve);
     if (residual_new < 0.0) {
         return;
     }
 
-    char old_pct[16];
-    char new_pct[16];
-    snprintf(old_pct, sizeof(old_pct), "%.1f%%", residual_old);
-    snprintf(new_pct, sizeof(new_pct), "%.1f%%", residual_new);
-    const std::string verdict =
-        fmt::format(lv_tr("Old setting on today's data: {} residual - now: {}"), old_pct, new_pct);
-    snprintf(verdict_buf, sizeof(verdict_buf), "%s", verdict.c_str());
-    lv_subject_set_string(&verdict_subject, verdict_buf);
-    lv_subject_set_int(&has_verdict, 1);
+    const std::string before_left = fmt::format("{} \xC2\xB7 {:.1f}%", before, residual_old);
+    const std::string after_left = fmt::format("{} \xC2\xB7 {:.1f}%", after, residual_new);
+    show(std::string(lv_tr("Vibration left on today's measurement:")) + "\n" +
+         fmt::format(fmt::runtime(lv_tr("Before: {}")), before_left) + "\n" +
+         fmt::format(fmt::runtime(lv_tr("After: {}")), after_left));
 
-    spdlog::debug("[InputShaper] {} axis delta: {} -> {} (residual {} -> {})", axis, was_buf,
-                  new_buf, old_pct, new_pct);
+    spdlog::debug("[InputShaper] {} axis delta: {} -> {}", axis, before_left, after_left);
 }
 
 // FREQUENCY RESPONSE CHART
@@ -2160,32 +2112,22 @@ void InputShaperPanel::handle_print_test_pattern_clicked() {
 void InputShaperPanel::handle_help_clicked() {
     spdlog::debug("[InputShaper] Help clicked - showing help modal");
 
-    // Detailed help text explaining Input Shaper calibration
-    static const char* help_message =
-        "Input Shaper reduces ringing and ghosting artifacts caused by "
-        "printer vibrations during fast movements.\n\n"
+    std::string help_message =
+        lv_tr("Measures your printer's vibration and picks a shaper to reduce ringing.");
+    help_message += "\n";
+    for (const char* bullet : {
+             lv_tr("Choose both axes or one, then tap Measure resonances."),
+             lv_tr("The toolhead homes, then shakes loudly for a few minutes."),
+             lv_tr("Needs an accelerometer set up in your printer's configuration."),
+             lv_tr("Less vibration is better. Less smoothing keeps more detail."),
+             lv_tr("To use another shaper, tap its name below the chart."),
+             lv_tr("Save writes the shaper to your printer."),
+         }) {
+        help_message += "\n\xE2\x80\xA2 ";
+        help_message += bullet;
+    }
 
-        "REQUIREMENTS:\n"
-        "• ADXL345 accelerometer connected to your toolhead\n"
-        "• [resonance_tester] section configured in printer.cfg\n"
-        "• [input_shaper] section in printer.cfg (can be empty initially)\n\n"
-
-        "HOW TO USE:\n"
-        "1. Tap 'Measure Noise' first to verify accelerometer is working\n"
-        "2. Tap 'Calibrate X' to measure X-axis resonance (~1-2 min)\n"
-        "3. Tap 'Calibrate Y' to measure Y-axis resonance (~1-2 min)\n"
-        "4. Review results and tap 'Apply' to use recommended settings\n"
-        "5. Optionally 'Save Config' to make permanent (restarts Klipper)\n\n"
-
-        "SHAPER TYPES:\n"
-        "• ZV - Lowest smoothing, good for low vibration printers\n"
-        "• MZV - Balanced choice, recommended for most printers\n"
-        "• EI - More aggressive, better vibration reduction\n"
-        "• 2HUMP_EI / 3HUMP_EI - Maximum reduction, more smoothing\n\n"
-
-        "Lower vibration % is better. Lower smoothing preserves detail.";
-
-    helix::ui::modal_alert(lv_tr("Input Shaper Help"), help_message, ModalSeverity::Info,
+    helix::ui::modal_alert(lv_tr("Input Shaper Help"), help_message.c_str(), ModalSeverity::Info,
                            lv_tr("Got it"));
 }
 

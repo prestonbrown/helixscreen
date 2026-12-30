@@ -65,7 +65,9 @@ std::string SpoolInfo::color_label() const {
         return {};
     }
     // A spool without a record holds a lane's color, whose default means none was set.
-    return id > 0 ? helix::get_color_name_from_hex(*rgb) : helix::ams::slot_color_name(*rgb);
+    const bool translucent = is_translucent();
+    return id > 0 ? helix::get_color_name_from_hex(*rgb, translucent)
+                  : helix::ams::slot_color_name(*rgb, translucent);
 }
 
 namespace helix {

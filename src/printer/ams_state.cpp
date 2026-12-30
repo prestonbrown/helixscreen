@@ -128,9 +128,10 @@ std::pair<std::string, std::string> head_card_lines(const helix::SlotInfo& slot,
                                                     const helix::SpoolIdentity* identity) {
     const helix::FilamentLabelParts parts = helix::resolve_filament_label_parts(
         without_tool_name_as_spool_name(slot), identity, /*color_fallback=*/{});
-    std::string colour = slot.color_name.empty()
-                             ? std::string(helix::ams::slot_color_name(slot.color_rgb))
-                             : slot.color_name;
+    std::string colour =
+        slot.color_name.empty()
+            ? std::string(helix::ams::slot_color_name(slot.color_rgb, slot.translucent))
+            : slot.color_name;
     // A name that is only the colour says nothing the second line does not.
     const bool named = !parts.name.empty() && parts.name != slot.color_name;
     std::string top = named ? parts.name : parts.material;
@@ -2695,7 +2696,7 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
             auto ext_identity = SpoolmanManager::find_identity(ext.spoolman_id);
             std::string label = helix::resolve_filament_label(
                 ext, ext_identity ? &*ext_identity : nullptr,
-                helix::ams::slot_color_name(ext.color_rgb), lv_tr("External"));
+                helix::ams::slot_color_name(ext.color_rgb, ext.translucent), lv_tr("External"));
             set_current_material_text(label.c_str());
             // The bypass feeding is its spool's load: assert it as the active
             // spool the way a lane load does. A link saved while the bypass
@@ -2780,9 +2781,9 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
                 lv_subject_set_string(&current_slot_text_, top.c_str());
             }
         } else {
-            std::string label =
-                helix::resolve_filament_label(slot_info, identity ? &*identity : nullptr,
-                                              helix::ams::slot_color_name(slot_info.color_rgb));
+            std::string label = helix::resolve_filament_label(
+                slot_info, identity ? &*identity : nullptr,
+                helix::ams::slot_color_name(slot_info.color_rgb, slot_info.translucent));
             set_current_material_text(label.c_str());
         }
 

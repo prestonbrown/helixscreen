@@ -145,6 +145,7 @@ translations:
   (repeated {} times): '(重复 {} 次)'
   (too many folders to list them all): '(文件夹太多，无法全部列出)'
   (unnamed): (未命名)
+  "* The firmware's own pick": '* 固件自己的选择'
   + Add: + 添加
   + Add Preset: + 添加预设
   + Add Printer: + 添加打印机
@@ -511,6 +512,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 切断并回抽后，工具头传感器仍检测到耗材：切断失败、料头卡在齿轮中，或传感器脏污。
   After unload: '卸载后'
+  'After: {}': '之后：{}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: '之后，可在此菜单中通过垂直纹路检查查看改善程度。'
   Air filter: "空气滤网"
   Alarm: '警报'
@@ -777,6 +779,7 @@ translations:
   Before the test: "测试之前"
   Before unload: '卸载前'
   Before you start: 开始之前
+  'Before: {}': '之前：{}'
   Below target: 低于目标
   Belt A: '皮带 A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
@@ -1239,6 +1242,7 @@ translations:
   Choose Layer: '选择层'
   Choose Model: 选择型号
   Choose an existing filament, or tap + New to create one.: 选择已有耗材，或点击 + 新建来创建。
+  Choose both axes or one, then tap Measure resonances.: '选择两个轴或一个轴，然后点按“测量共振”。'
   Choose display language: 选择显示语言
   Choose head: 选择打印头
   Choose how frames are captured during printing: 选择打印期间的帧捕获方式
@@ -2079,6 +2083,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: 每个工具依次被装上并停放。结束时打印头为空。这需要几分钟。
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: 所有工具的偏移将重新测量并替换当前值。之后请保存以保留结果。
   Everything's ready: '一切就绪'
+  Excellent: '极佳'
   Excellent Accuracy: 精度极佳
   'Exception: {}': '异常: {}'
   Exclude: 排除
@@ -2265,6 +2270,7 @@ translations:
   'Failed: {}. Saves {}': '失败：{}。将保存 {}'
   Failure Reason: '失败原因'
   'Faint lines: compensation off. Bright lines: compensation on.': '浅色线条：补偿关闭。亮色线条：补偿开启。'
+  Fair: '尚可'
   Fair match: "匹配中等"
   Fan: 风扇
   Fan Calibration: 风扇校准
@@ -2750,6 +2756,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: '已安装 HelixScreen 的 Moonraker 插件，用于执行打印前选项。可在高级页面管理。'
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: 'HelixScreen 辅助宏已安装在打印机配置中。可在高级页面安装更新。'
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: 'HelixScreen 辅助宏已安装在打印机配置中。可在高级页面更新或移除。'
+  Help: '帮助'
   Help & About: 帮助与关于
   Help Improve HelixScreen: 帮助改进 HelixScreen
   Help improve HelixScreen?: 帮助改进 HelixScreen？
@@ -3278,6 +3285,7 @@ translations:
   Length of filament to purge: '要排出的耗材长度'
   'Length:': 长度：
   Less ramming, or a higher band: '减少填充或抬高区间'
+  Less vibration is better. Less smoothing keeps more detail.: '振动越小越好。平滑越少，细节保留越多。'
   Let a browser tap and drag on this screen: '允许浏览器在此屏幕上点击和拖动'
   Let the ring cool: '让圆环冷却'
   Let's take a quick tour so you can find things fast.: 让我们快速浏览一下，帮助您快速找到所需内容。
@@ -3575,6 +3583,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: 测量每个工具头的 X、Y、Z 偏移，使所有工具头打印在同一位置。约需 20 分钟。
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: '在每个调节螺丝处测量热床,并告诉你该拧多少。在螺丝倾斜界面运行。'
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: '测量振动以进行输入整形。在输入整形器界面运行共振测试。'
+  Measures your printer's vibration and picks a shaper to reduce ringing.: '测量打印机振动，并选择可减少振纹的整形器。'
   Measuring: '测量中'
   Measuring accelerometer noise...: '正在测量加速度计噪声...'
   'Measuring again. Before: {}': '重新测量。之前：{}'
@@ -3705,6 +3714,7 @@ translations:
   Needed for Web Setup, and for control when required: 'Web Setup 需要此代码；开启要求时，控制也需要'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : '指定模型风扇后,MPC 可以计入其冷却效果。Klipper 重启后将校准此加热器。在工作温度下需要几分钟。'
+  Needs an accelerometer set up in your printer's configuration.: '需要在打印机配置中设置加速度计。'
   Needs attention: 需要处理
   Needs repair from a web interface: '需要通过网页界面修复'
   Needs sync feedback on, or an encoder: '需要开启同步反馈，或配备编码器'
@@ -4095,7 +4105,6 @@ translations:
   Offsets Saved: 偏移已保存
   Offsets saved: 偏移已保存
   Old logs: '旧日志'
-  "Old setting on today's data: {} residual - now: {}": 旧设置（今日数据）：残余 {} — 当前：{}
   'On': 开
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: '在热床沿 Y 移动的打印机上，只有将加速度传感器装在热床上才能测量 Y 电机。'
   On and Off macros must be different: 开和关的宏必须不同
@@ -5173,6 +5182,7 @@ translations:
   Save to Spoolman: 保存到 Spoolman
   Save to the printer config?: "保存到打印机配置？"
   Save writes the print's material; off, it saves one offset for every print: "保存会写入本次打印的材料；关闭时为所有打印保存同一个偏移"
+  Save writes the shaper to your printer.: '点按“保存”将整形器写入打印机。'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "保存会将这些值写入挤出机配置段并重启 Klipper。保留则使用这些值直到下次重启。"
   Save {}: '保存 {}'
   Save {} mm for {}? Other materials keep their own offsets.: "保存 {} mm 到 {}？其他材料保持各自的偏移。"
@@ -5523,6 +5533,7 @@ translations:
   Slow pull: '慢速回抽'
   Small Text: '小号文字'
   Small labels help keep controls calm and focused.: 小标签有助于保持控件简洁专注。
+  Smoothing: '平滑'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: 仅快照
@@ -6466,6 +6477,7 @@ translations:
   : '工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？'
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : '如有需要，打印头会先归零，让皮带运转一圈，然后停在测量皮带的位置。电机保持通电，这样每条皮带只在自己的那一段上振动。请勿触碰打印机。'
+  The toolhead homes, then shakes loudly for a few minutes.: '工具头先归零，然后大幅振动几分钟，声音很大。'
   The toolhead is already loaded: 工具头已加载
   The toolhead is not homed, so this would home into the print: '工具头尚未归位，归位会使喷嘴碰到打印件'
   The toolhead is not loaded: 工具头未加载
@@ -6798,6 +6810,7 @@ translations:
   : 为了映射耗材，HelixScreen 会在打印前改写任务文件。此打印机的 Moonraker 版本过旧，HelixPrint 插件无法在之后恢复原始文件名，因此完成的任务将以改写后的名称显示。耗材映射本身可正常工作。
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "为了映射耗材，HelixScreen 会在打印前改写任务文件。如果没有 HelixPrint 插件，进入打印历史的就是改写后的副本，因此完成的任务会以类似 modified_1730824_benchy.gcode 的名称显示，而不是您选择的文件。\n\n安装插件很快，无需重启。"
+  To use another shaper, tap its name below the chart.: '要改用其他整形器，请点按图表下方的名称。'
   To use the lanes, pull the filament out of the toolhead by hand.: "要使用耗材通道，请用手将耗材从工具头中拔出。"
   'Today: {} · last tuned {}': 当前：{} · 上次调校：{}
   Toggle: 切换
@@ -7158,7 +7171,7 @@ translations:
   Vertical artifact check: '垂直纹路检查'
   Vertical artifact compensation: '垂直纹路补偿'
   Vibration: 振动
-  Vibration compensation active: 振动补偿已启用
+  "Vibration left on today's measurement:": '今日测量中的残余振动：'
   Video playback speed: 视频播放速度
   View: 查看
   View Changelog: 查看更新日志

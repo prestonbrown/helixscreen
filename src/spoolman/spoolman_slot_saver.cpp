@@ -69,9 +69,11 @@ NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo& original, const 
     } else {
         const std::string product =
             text_io::trim(slot.product_name).empty() ? f.precise_type : slot.product_name;
-        const std::string color = text_io::trim(slot.color_name).empty()
-                                      ? describe_color(slot.color_rgb & 0xFFFFFF)
-                                      : slot.color_name;
+        std::string color = slot.color_name;
+        if (text_io::trim(color).empty()) {
+            const uint32_t rgb = slot.color_rgb & 0xFFFFFF;
+            color = slot.translucent ? get_color_name_from_hex(rgb, true) : describe_color(rgb);
+        }
         f.name = spoolman::new_filament_name(product, color);
     }
     if (f.name.empty()) {

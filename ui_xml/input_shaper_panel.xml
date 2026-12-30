@@ -41,7 +41,7 @@
         <calibration_intro name="shaper_intro"
                            left_label="Now" right_label="Measure" primary_text="Measure resonances"
                            primary_callback="input_shaper_measure_cb" primary_moves_machine="true"
-                           secondary_name="btn_shaper_advanced" secondary_text="Advanced"
+                           secondary_name="btn_shaper_help" secondary_text="Help"
                            secondary_callback="input_shaper_help_cb"
                            primary_disabled_cond="printer_has_accelerometer eq 0" status_subject="is_intro_duration">
           <!-- Current shapers, as printer.cfg has them -->

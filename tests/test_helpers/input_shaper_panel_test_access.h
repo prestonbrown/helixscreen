@@ -103,20 +103,6 @@ struct InputShaperPanelTestAccess {
         p.populate_current_config(config);
     }
 
-    // Pure lookup tables behind the results cards. Static on the panel, so the
-    // boundary cases can be pinned without a panel instance at all.
-    static const char* shaper_explanation(const std::string& type) {
-        return InputShaperPanel::get_shaper_explanation(type);
-    }
-
-    static int vibration_quality(float vibrations) {
-        return InputShaperPanel::get_vibration_quality(vibrations);
-    }
-
-    static const char* quality_description(float vibrations) {
-        return InputShaperPanel::get_quality_description(vibrations);
-    }
-
     // Live sweep chart (MEASURING): the stream source, the printer facts the
     // gate reads, and the root the chart host is looked up under (the
     // integration fixture builds the view without create()).

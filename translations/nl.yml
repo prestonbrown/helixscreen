@@ -141,6 +141,7 @@ translations:
   (repeated {} times): ({} keer herhaald)
   (too many folders to list them all): (te veel mappen om ze allemaal te tonen)
   (unnamed): (naamloos)
+  "* The firmware's own pick": '* De eigen keuze van de firmware'
   + Add: + Toevoegen
   + Add Preset: + Preset toevoegen
   + Add Printer: + Printer toevoegen
@@ -512,6 +513,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Na het snijden en retracten ziet de printkopsensor nog filament: het snijden mislukte, de punt zit vast in de tandwielen of de sensor is vuil.'
   After unload: 'Na ontladen'
+  'After: {}': 'Na: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp.
   Air filter: Luchtfilter
   Alarm: 'Alarm'
@@ -776,6 +778,7 @@ translations:
   Before the test: Voor de test
   Before unload: 'Voor ontladen'
   Before you start: Voordat je begint
+  'Before: {}': 'Voor: {}'
   Below target: Onder doel
   Belt A: Riem A
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
@@ -1240,6 +1243,7 @@ translations:
   Choose Layer: Laag kiezen
   Choose Model: Model kiezen
   Choose an existing filament, or tap + New to create one.: Kies een bestaand filament of tik op + Nieuw om er een te maken.
+  Choose both axes or one, then tap Measure resonances.: 'Kies beide assen of één en tik op ''Resonanties meten''.'
   Choose display language: Kies de schermtaal
   Choose head: Kies kop
   Choose how frames are captured during printing: Kies hoe beelden worden vastgelegd tijdens het printen
@@ -2071,6 +2075,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Elke tool wordt om de beurt opgepakt en geparkeerd. De kop eindigt leeg. Dit duurt een paar minuten.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: De offsets van elke tool worden opnieuw gemeten en vervangen de huidige. Sla daarna op om het resultaat te bewaren.
   Everything's ready: Alles is klaar
+  Excellent: 'Uitstekend'
   Excellent Accuracy: Uitstekende nauwkeurigheid
   'Exception: {}': 'Exceptie: {}'
   Exclude: Uitsluiten
@@ -2273,6 +2278,7 @@ translations:
   'Failed: {}. Saves {}': 'Mislukt: {}. Bewaard: {}'
   Failure Reason: Oorzaak fout
   'Faint lines: compensation off. Bright lines: compensation on.': 'Vage lijnen: compensatie uit. Heldere lijnen: compensatie aan.'
+  Fair: 'Matig'
   Fair match: Redelijke match
   Fan: Ventilator
   Fan Calibration: Ventilatorkalibratie
@@ -2763,6 +2769,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: De Moonraker-plug-in van HelixScreen is geïnstalleerd; die gebruikt hij voor de opties vóór het printen. Beheer hem in het scherm Geavanceerd.
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: De hulpmacro's van HelixScreen zijn geïnstalleerd in de printerconfig. Installeer updates in het scherm Geavanceerd.
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: De hulpmacro's van HelixScreen zijn geïnstalleerd in de printerconfig. Werk ze bij of verwijder ze in het scherm Geavanceerd.
+  Help: 'Help'
   Help & About: Help & info
   Help Improve HelixScreen: Help HelixScreen verbeteren
   Help improve HelixScreen?: HelixScreen helpen verbeteren?
@@ -3308,6 +3315,7 @@ translations:
   Length of filament to purge: Lengte filament om te purgen
   'Length:': 'Lengte:'
   Less ramming, or a higher band: Minder ramming, of een hogere band
+  Less vibration is better. Less smoothing keeps more detail.: 'Minder trilling is beter. Minder afvlakking behoudt meer detail.'
   Let a browser tap and drag on this screen: Laat een browser tikken en slepen op dit scherm
   Let the ring cool: Laat de ring afkoelen
   Let's take a quick tour so you can find things fast.: Laten we een korte rondleiding doen, zodat je alles snel vindt.
@@ -3644,6 +3652,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Meet de X-, Y- en Z-offset van elke printkop, zodat elke kop op dezelfde plek print. Duurt ongeveer 20 minuten.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: Meet het bed bij elke stelschroef en geeft aan hoe ver je moet draaien. Uitvoeren op het scherm Bedschroeven afstellen.
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: Meet trillingen voor input shaping. Voer resonantietests uit op het scherm Input shaper.
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Meet de trillingen van de printer en kiest een shaper tegen ringing.'
   Measuring: Meten
   Measuring accelerometer noise...: Ruis van accelerometer meten...
   'Measuring again. Before: {}': 'Opnieuw meten. Eerder: {}'
@@ -3790,6 +3799,7 @@ translations:
   Needed for Web Setup, and for control when required: Nodig voor Web Setup, en voor bediening waar vereist
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : Door de printventilator te benoemen kan MPC rekening houden met de koeling. Klipper herstart, daarna wordt deze verwarming gekalibreerd. Dat duurt enkele minuten op temperatuur.
+  Needs an accelerometer set up in your printer's configuration.: 'Vereist een versnellingsmeter in de printerconfiguratie.'
   Needs attention: Aandacht nodig
   Needs repair from a web interface: Moet worden hersteld via een webinterface
   Needs sync feedback on, or an encoder: 'Vereist sync-feedback aan, of een encoder'
@@ -4182,7 +4192,6 @@ translations:
   Offsets Saved: Offsets opgeslagen
   Offsets saved: Offsets opgeslagen
   Old logs: Oude logs
-  'Old setting on today''s data: {} residual - now: {}': 'Oude instelling op data van vandaag: {} restwaarde - nu: {}'
   'On': Aan
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: Bij een bed-slinger wordt de Y-motor alleen gemeten met een accelerometer op het bed.
   On and Off macros must be different: Aan- en uit-macro's moeten verschillend zijn
@@ -5271,6 +5280,7 @@ translations:
   Save to Spoolman: Opslaan in Spoolman
   Save to the printer config?: Opslaan in de printerconfiguratie?
   Save writes the print's material; off, it saves one offset for every print: Opslaan schrijft het materiaal van de print; uit, slaat het één offset op voor elke print
+  Save writes the shaper to your printer.: '''Opslaan'' schrijft de shaper naar de printer.'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Opslaan schrijft deze waarden naar de extrudersectie van de config en herstart Klipper. Behouden gebruikt ze tot de volgende herstart.
   Save {}: '{} opslaan'
   Save {} mm for {}? Other materials keep their own offsets.: '{} mm opslaan voor {}? Andere materialen behouden hun eigen offsets.'
@@ -5620,6 +5630,7 @@ translations:
   Slow pull: Langzaam trekken
   Small Text: 'Kleine tekst'
   Small labels help keep controls calm and focused.: Kleine labels houden de bediening rustig en overzichtelijk.
+  Smoothing: 'Afvlakking'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Alleen momentopname
@@ -6560,6 +6571,7 @@ translations:
   : De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Mogelijk weigert de printer een slot te laden tot het eruit is. Toch starten?
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : De printkop homet indien nodig, laat de riemen één keer rondlopen en parkeert waar de riemen gemeten worden. De motoren blijven aan, zodat elke riem op zijn eigen stuk trilt. Handen weg.
+  The toolhead homes, then shakes loudly for a few minutes.: 'De printkop gaat naar home en trilt dan enkele minuten luid.'
   The toolhead is already loaded: De printkop is al geladen
   The toolhead is not homed, so this would home into the print: De printkop is niet gehomed, dus homen zou in de print rijden
   The toolhead is not loaded: De printkop is niet geladen
@@ -6909,6 +6921,7 @@ translations:
 
 
     De plug-in installeren duurt even en vereist geen herstart.'
+  To use another shaper, tap its name below the chart.: 'Tik voor een andere shaper op de naam onder de grafiek.'
   To use the lanes, pull the filament out of the toolhead by hand.: Trek het filament met de hand uit de printkop om de banen te gebruiken.
   'Today: {} · last tuned {}': 'Vandaag: {} · laatst afgesteld {}'
   Toggle: Schakelen
@@ -7279,7 +7292,7 @@ translations:
   Vertical artifact check: Controle verticale artefacten
   Vertical artifact compensation: Compensatie verticale artefacten
   Vibration: Trilling
-  Vibration compensation active: Trillingscompensatie actief
+  "Vibration left on today's measurement:": 'Resterende trilling in de meting van vandaag:'
   Video playback speed: Afspeelsnelheid video
   View: Bekijken
   View Changelog: Wijzigingslog bekijken

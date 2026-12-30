@@ -132,6 +132,8 @@ The parser auto-discovers shaper columns from the CSV header. Any column matchin
 
 Client-side re-scoring (`shaper_response.h`) is stricter: it ports each shaper's tap definitions, so a genuinely new shaper type needs a new taps function there. Unknown types degrade gracefully - `shaper_transfer_curve()` returns an empty vector and callers hide the verdict row / chart overlay rather than guessing.
 
+**Misaligned fitted columns.** Mainline Klipper writes a single-dataset CSV with row *i* of each shaper column taken from the fit's 0.2 Hz grid, while the row's frequency and PSD step by about 1.5 Hz. The panel runs `realign_shaper_curves()` (`shaper_response.h`) on every result: when a column does not dip at its own shaper frequency, every curve is rebuilt from the ported taps times the PSD, and a type with no taps is dropped. Aligned files keep the firmware's values.
+
 ---
 
 ## Frequency Response Chart Widget
@@ -319,14 +321,14 @@ A legend row sits to the right of the chips keying all three curve kinds (a "Rel
 
 ---
 
-## Live-Before Delta, Residual Verdict, and Firmware Overwrite Warning
+## Live-Before Delta and Firmware Overwrite Warning
 
 When a calibration run starts, the panel snapshots the currently live `[input_shaper]` config (`snapshot_config_before()`, first axis of a run only) so the results cards can show what actually changed - anchored to live-before rather than to what `SAVE_CONFIG` later writes.
 
 Per axis, when a before-value exists and the result is valid:
 
-- **Delta row** - a single `is_{axis}_delta_text` string ("ei @ 69.8 Hz -> mzv @ 53.8 Hz"), gated by `is_{axis}_has_delta`. The live-before value appears only inside this string (`populate_axis_delta()` formats both halves); there is no separate "was" subject.
-- **Verdict row** - "Old setting on today's data: N% residual - now: M%": the old setting's transfer curve re-scored against the freshly measured PSD next to the new fit's residual (`residual_vibration_percent()`, which reproduces klippy's `_estimate_remaining_vibrations()` - thresholded at `psd.max()/20`, shaped spectrum `H*psd` linear - so the verdict is comparable to the vibrations% the comparison table shows). The new side prefers the curve the firmware fitted into the CSV column (the parser shapes it by the raw PSD, so the verdict divides that back out bin by bin); both sides hide via `is_{axis}_has_verdict` when the PSD is missing or a shaper type has no ported taps.
+- **Before and after lines** - a single `is_{axis}_delta_text` string, gated by `is_{axis}_has_delta`: a "Vibration left on today's measurement:" caption, then "Before: EI @ 69.8 Hz · 8.4%" and "After: MZV @ 53.8 Hz · 7.8%" (`populate_axis_delta()`).
+- **Percentages** - the old setting's transfer curve re-scored against the freshly measured PSD next to the new fit's residual (`residual_vibration_percent()`, which reproduces klippy's `_estimate_remaining_vibrations()` - thresholded at `psd.max()/20`, shaped spectrum `H*psd` linear - so they compare with the vibrations% in the comparison table). The new side prefers the curve the firmware fitted into the CSV column (the parser shapes it by the raw PSD, so this divides that back out bin by bin). Without a PSD, or without ported taps for a type, the caption and both percentages are left off.
 - **Chart overlay** - the old setting's curve is added as a muted series (see `draw_muted_series_cb` above) so its notch is comparable against the fresh fit on the same spectrum.
 
 ### Firmware overwrite warning (Creality forks)

@@ -382,6 +382,7 @@ void ColorPickerView::set_translucent(bool translucent) {
     translucent_ = translucent;
     if (current_publisher() == this) {
         lv_subject_set_int(&s_subjects->translucent, translucent ? 1 : 0);
+        publish(); // the name says it too
     }
 }
 
@@ -429,7 +430,8 @@ void ColorPickerView::publish() {
     const uint32_t rgb = model_.rgb();
     const Hsv& hsv = model_.hsv();
     lv_subject_set_color(&s.current, to_color(rgb));
-    const std::string name = label_.empty() ? helix::get_color_name_from_hex(rgb) : label_;
+    const std::string name =
+        label_.empty() ? helix::get_color_name_from_hex(rgb, translucent_) : label_;
     lv_subject_set_string(&s.name, name.c_str());
     char buf[16];
     std::snprintf(buf, sizeof(buf), "#%06X", rgb);

@@ -208,7 +208,8 @@ bool ColorPickerPanel::show_with_color(lv_obj_t* parent, uint32_t initial_rgb) {
             }
             spdlog::info("[ColorPickerPanel] confirmed #{:06X}", rgb);
             if (session->color)
-                session->color(rgb, helix::get_color_name_from_hex(rgb));
+                session->color(rgb, helix::get_color_name_from_hex(
+                                        rgb, get_color_picker_page().view().translucent()));
         });
     if (!shown) {
         session->open = false;

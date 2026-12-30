@@ -241,13 +241,13 @@ Tune vibration compensation for smoother, faster prints:
 5. Tap **Calibrate** to run the resonance test. While the printer sweeps, a compact header shows a progress bar and the **Stop** button, and below it a chart draws the measured vibration live as the sweep climbs through the frequencies (see [The live chart](#the-live-chart) below). The sweep covers the frequency range your printer's own resonance-tester config specifies, so progress tracks the real sweep rather than a fixed span. Once the sweep finishes, the progress bar gives way to a spinner with an "Analyzing data... Ns" counter while the printer's host crunches the samples, and the chart stays on screen with the full curve. On slower printers the analysis alone can take a few minutes per axis; that wait is why the whole run gets a 10-minute timeout
    **Stop** (the red button with an octagon icon) ends a running test. It is an emergency stop followed by a firmware restart, because the printer cannot cancel a resonance test partway through. Use it only when something is wrong.
 6. View the **frequency response chart**; tap a shaper's chip to select it - the chart highlights what that shaper would leave behind
-7. Review the **comparison table** showing recommended shaper and alternatives (frequency, vibration reduction, smoothing)
-8. Check the **change summary** under the table: it shows what was active before the run ("ei @ 69.8 Hz -> mzv @ 53.8 Hz") and, when the chart has data, how much vibration the old setting would leave on today's measurements versus the new one ("Old setting on today's data: 8.4% residual - now: 7.8%")
+7. Review the **comparison table**: each shaper's peak frequency, remaining vibration, maximum acceleration and smoothing (lower keeps more detail; `-` when the firmware reports none). The starred row is the firmware's own pick. Narrow and portrait screens leave out the quality word beside the percentage
+8. Check the lines under the table: the shaper active **Before** the run and the one **After** it, each with the vibration it leaves on today's measurement, so lower is better. The percentages are missing when there is no chart data or HelixScreen cannot model the old shaper type
 9. Tap **Save**. One button does both jobs: it writes your selected shaper for each axis to the Klipper config and applies it at once, without restarting. If the config had no input shaper section yet, Klipper restarts once to load it.
 
 ![Mid-sweep: the compact header shows progress and Stop, and the live chart draws the vibration as the frequencies climb (step 5)](../../images/screenshot-shaper-sweep.png)
 ![After the sweep: the header counts analysis seconds while the finished live chart stays on screen (step 5)](../../images/screenshot-shaper-analysis.png)
-![The change summary under the comparison table (step 8)](../../images/screenshot-shaper-delta.png)
+![The before and after lines under the comparison table (step 8)](../../images/screenshot-shaper-delta.png)
 
 **Chart features:**
 - The chart plots **relative vibration** (see the caption above each chart): lower is less residual vibration

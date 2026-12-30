@@ -145,6 +145,7 @@ translations:
   (repeated {} times): '({} 回繰り返し)'
   (too many folders to list them all): '(フォルダーが多すぎてすべては一覧できません)'
   (unnamed): (名称なし)
+  "* The firmware's own pick": '* ファームウェア自身の選択'
   + Add: + 追加
   + Add Preset: + プリセットを追加
   + Add Printer: + プリンターを追加
@@ -511,6 +512,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'カットと引き戻しの後も、ツールヘッドセンサーがフィラメントを検出しています: カットの失敗、先端がギアに詰まっている、またはセンサーの汚れです。'
   After unload: '排出後'
+  'After: {}': '後: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'その後、このメニューの垂直アーティファクトチェックで効果を確認できます。'
   Air filter: "エアフィルター"
   Alarm: 'アラーム'
@@ -777,6 +779,7 @@ translations:
   Before the test: "テストの前に"
   Before unload: '排出前'
   Before you start: 始める前に
+  'Before: {}': '前: {}'
   Below target: 目標より低い
   Belt A: 'ベルト A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
@@ -1239,6 +1242,7 @@ translations:
   Choose Layer: 'レイヤーを選択'
   Choose Model: モデルを選択
   Choose an existing filament, or tap + New to create one.: 既存のフィラメントを選択するか、+ 新規をタップして作成してください。
+  Choose both axes or one, then tap Measure resonances.: '両軸か片軸を選び、「共振を測定」をタップします。'
   Choose display language: 表示言語を選択
   Choose head: ヘッドを選択
   Choose how frames are captured during printing: 印刷中のフレームキャプチャ方法を選択
@@ -2079,6 +2083,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: 各ツールを順に取り付けて戻します。最後はヘッドが空になります。数分かかります。
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: すべてのツールのオフセットを再測定し、現在の値を置き換えます。結果を保持するには、その後保存してください。
   Everything's ready: '準備完了'
+  Excellent: '最良'
   Excellent Accuracy: 非常に高精度
   'Exception: {}': '例外: {}'
   Exclude: 除外
@@ -2265,6 +2270,7 @@ translations:
   'Failed: {}. Saves {}': '失敗: {}。保存されるもの: {}'
   Failure Reason: '失敗の理由'
   'Faint lines: compensation off. Bright lines: compensation on.': '薄い線: 補正オフ。明るい線: 補正オン。'
+  Fair: '可'
   Fair match: "まずまずの一致"
   Fan: ファン
   Fan Calibration: ファンキャリブレーション
@@ -2750,6 +2756,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: 'HelixScreenのMoonrakerプラグインがインストールされており、印刷前オプションの実行に使われます。詳細設定画面で管理できます。'
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: 'HelixScreenの補助マクロがプリンター設定にインストールされています。更新は詳細設定画面でインストールできます。'
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: 'HelixScreenの補助マクロがプリンター設定にインストールされています。詳細設定画面で更新または削除できます。'
+  Help: 'ヘルプ'
   Help & About: ヘルプと情報
   Help Improve HelixScreen: HelixScreen の改善にご協力ください
   Help improve HelixScreen?: HelixScreenの改善に協力しますか？
@@ -3278,6 +3285,7 @@ translations:
   Length of filament to purge: 'パージするフィラメントの長さ'
   'Length:': '長さ:'
   Less ramming, or a higher band: 'ラミングを減らすか範囲を上げる'
+  Less vibration is better. Less smoothing keeps more detail.: '振動は少ないほど良好。平滑化が少ないほど細部が残ります。'
   Let a browser tap and drag on this screen: 'ブラウザからこの画面のタップとドラッグを許可'
   Let the ring cool: 'リングを冷ましてください'
   Let's take a quick tour so you can find things fast.: 機能をすぐに見つけられるよう、簡単なツアーを始めましょう。
@@ -3575,6 +3583,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: 各ツールヘッドのX・Y・Zオフセットを計測し、すべてのヘッドが同じ位置に印刷できるようにします。約20分かかります。
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: '各調整ネジの位置でベッドを測定し、どれだけ回すかを示します。ネジ傾き画面で実行できます。'
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: 'インプットシェーピング用に振動を測定します。共振テストはインプットシェーパー画面で実行できます。'
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'プリンターの振動を測定し、リンギングを抑えるシェーパーを選びます。'
   Measuring: '測定中'
   Measuring accelerometer noise...: '加速度センサーのノイズを測定中...'
   'Measuring again. Before: {}': '再測定中。前回: {}'
@@ -3705,6 +3714,7 @@ translations:
   Needed for Web Setup, and for control when required: 'Web Setup に必要です。要求する設定のときは操作にも必要です'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'パーツファンを指定すると、MPCがその冷却を考慮できます。Klipperの再起動後、このヒーターをキャリブレートします。加熱した状態で数分かかります。'
+  Needs an accelerometer set up in your printer's configuration.: 'プリンター設定に加速度センサーが必要です。'
   Needs attention: 対応が必要
   Needs repair from a web interface: 'Webインターフェースからの修復が必要です'
   Needs sync feedback on, or an encoder: '同期フィードバックの有効化かエンコーダーが必要です'
@@ -4095,7 +4105,6 @@ translations:
   Offsets Saved: オフセットを保存しました
   Offsets saved: オフセットを保存しました
   Old logs: '古いログ'
-  "Old setting on today's data: {} residual - now: {}": '旧設定を今日のデータに適用: 残留 {} - 現在: {}'
   'On': オン
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: 'ベッドが Y 方向に動くプリンターでは、Y モーターはベッド上の加速度センサーでのみ測定されます。'
   On and Off macros must be different: オンとオフのマクロは異なるものにしてください
@@ -5173,6 +5182,7 @@ translations:
   Save to Spoolman: Spoolman に保存
   Save to the printer config?: "プリンターの設定に保存しますか？"
   Save writes the print's material; off, it saves one offset for every print: "保存は印刷中の素材に書き込みます。オフにすると全印刷で1つのオフセットを保存します"
+  Save writes the shaper to your printer.: '「保存」でシェーパーをプリンターに書き込みます。'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれ、Klipper が再起動します。保持すると、次の再起動までこれらの値を使用します。"
   Save {}: '{} を保存'
   Save {} mm for {}? Other materials keep their own offsets.: "{} mm を {} に保存しますか？他の素材のオフセットは変わりません。"
@@ -5523,6 +5533,7 @@ translations:
   Slow pull: '低速引き抜き'
   Small Text: '小さい文字'
   Small labels help keep controls calm and focused.: 小さなラベルはコントロールを落ち着いた集中した状態に保ちます。
+  Smoothing: 'スムージング'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: スナップショットのみ
@@ -6466,6 +6477,7 @@ translations:
   : ツールヘッドにフィラメントがありますが、装填済みと報告しているAMSスロットはありません。取り除くまで、プリンターがスロットの装填を拒否する場合があります。それでも印刷を開始しますか？
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : '必要ならホーミングし、ベルトを一周させてから、ベルトを測る位置に停止します。モーターはオンのままなので、各ベルトは自分の区間で鳴ります。手を触れないでください。'
+  The toolhead homes, then shakes loudly for a few minutes.: 'ツールヘッドは原点復帰後、数分間大きな音で振動します。'
   The toolhead is already loaded: ツールヘッドにはすでに装填されています
   The toolhead is not homed, so this would home into the print: 'ツールヘッドがホーミングされていないため、ホーミングするとノズルが造形物に当たります'
   The toolhead is not loaded: ツールヘッドに装填されていません
@@ -6798,6 +6810,7 @@ translations:
   : フィラメントをマッピングするため、HelixScreenは印刷前にジョブファイルを書き換えます。このプリンターのMoonrakerは旧バージョンのため、HelixPrintプラグインが後から元のファイル名を復元できず、完了したジョブは書き換え後の名前で表示されます。フィラメントマッピング自体は正常に動作します。
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "フィラメントをマッピングするため、HelixScreenは印刷前にジョブファイルを書き換えます。HelixPrintプラグインがない場合、書き換えられたコピーが印刷履歴に残るため、完了したジョブは選んだファイルではなくmodified_1730824_benchy.gcodeのような名前で表示されます。\n\nプラグインのインストールはすぐに完了し、再起動は必要ありません。"
+  To use another shaper, tap its name below the chart.: '別のシェーパーはグラフ下の名前をタップします。'
   To use the lanes, pull the filament out of the toolhead by hand.: "レーンを使うには、ツールヘッドからフィラメントを手で引き抜いてください。"
   'Today: {} · last tuned {}': '現在: {} · 最終調整: {}'
   Toggle: トグル
@@ -7158,7 +7171,7 @@ translations:
   Vertical artifact check: '垂直アーティファクトチェック'
   Vertical artifact compensation: '垂直アーティファクト補正'
   Vibration: 振動
-  Vibration compensation active: 振動補正が有効です
+  "Vibration left on today's measurement:": '今回の測定で残る振動:'
   Video playback speed: 動画再生速度
   View: 表示
   View Changelog: 変更履歴を表示

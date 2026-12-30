@@ -11,6 +11,19 @@
     <!-- When the card says the firmware overwrote the staged X result. -->
     <prop name="fw_warn_cond" type="string" default=""/>
   </api>
+  <!-- Comparison table columns; portrait screens have no room to spare for any of them -->
+  <styles>
+    <style name="col_type" flex_grow="20"/>
+    <style name="col_freq" flex_grow="22"/>
+    <style name="col_vib" flex_grow="24"/>
+    <style name="col_accel" flex_grow="17"/>
+    <style name="col_smooth" flex_grow="17"/>
+    <style name="col_type_portrait" flex_grow="23"/>
+    <style name="col_freq_portrait" flex_grow="24"/>
+    <style name="col_vib_portrait" flex_grow="20"/>
+    <style name="col_accel_portrait" flex_grow="15"/>
+    <style name="col_smooth_portrait" flex_grow="18"/>
+  </styles>
   <view extends="lv_obj"
         width="100%" height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
         style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
@@ -101,10 +114,26 @@
               style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row" style_flex_cross_place="center"
               style_border_width="1" style_border_color="#border" style_border_side="bottom" scrollable="false">
         <bind_flag_if_eq subject="is_${axis}_num_shapers" flag="hidden" ref_value="0"/>
-        <text_small flex_grow="28" text="Type" style_text_color="#text_muted"/>
-        <text_small flex_grow="22" text="Peak Freq" style_text_color="#text_muted"/>
-        <text_small flex_grow="25" text="Vibration" style_text_color="#text_muted"/>
-        <text_small flex_grow="25" text="Max Accel" style_text_color="#text_muted"/>
+        <text_small text="Type" style_text_color="#text_muted">
+          <style name="col_type"/>
+          <bind_style name="col_type_portrait" subject="ui_is_portrait" ref_value="1"/>
+        </text_small>
+        <text_small text="Peak Freq" style_text_color="#text_muted">
+          <style name="col_freq"/>
+          <bind_style name="col_freq_portrait" subject="ui_is_portrait" ref_value="1"/>
+        </text_small>
+        <text_small text="Vibration" style_text_color="#text_muted">
+          <style name="col_vib"/>
+          <bind_style name="col_vib_portrait" subject="ui_is_portrait" ref_value="1"/>
+        </text_small>
+        <text_small text="Max Accel" style_text_color="#text_muted">
+          <style name="col_accel"/>
+          <bind_style name="col_accel_portrait" subject="ui_is_portrait" ref_value="1"/>
+        </text_small>
+        <text_small text="Smoothing" style_text_color="#text_muted">
+          <style name="col_smooth"/>
+          <bind_style name="col_smooth_portrait" subject="ui_is_portrait" ref_value="1"/>
+        </text_small>
       </lv_obj>
       <repeat count="11">
         <lv_obj width="100%"
@@ -114,23 +143,39 @@
                 scrollable="false">
           <bind_flag_if_le subject="is_${axis}_num_shapers" flag="hidden" ref_value="$i"/>
           <bind_state_if_eq subject="is_${axis}_recommended_row" state="checked" ref_value="$i"/>
-          <text_small flex_grow="28" bind_text="is_${axis}_cmp_${i}_type"/>
-          <text_small flex_grow="22" bind_text="is_${axis}_cmp_${i}_freq"/>
-          <text_small flex_grow="25" bind_text="is_${axis}_cmp_${i}_vib"/>
-          <text_small flex_grow="25" bind_text="is_${axis}_cmp_${i}_accel"/>
+          <text_small bind_text="is_${axis}_cmp_${i}_type">
+            <style name="col_type"/>
+            <bind_style name="col_type_portrait" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
+          <text_small bind_text="is_${axis}_cmp_${i}_freq">
+            <style name="col_freq"/>
+            <bind_style name="col_freq_portrait" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
+          <text_small bind_text="is_${axis}_cmp_${i}_vib">
+            <style name="col_vib"/>
+            <bind_style name="col_vib_portrait" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
+          <text_small bind_text="is_${axis}_cmp_${i}_accel">
+            <style name="col_accel"/>
+            <bind_style name="col_accel_portrait" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
+          <text_small bind_text="is_${axis}_cmp_${i}_smooth">
+            <style name="col_smooth"/>
+            <bind_style name="col_smooth_portrait" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
         </lv_obj>
       </repeat>
-      <!-- Explanation -->
-      <text_small width="100%"
-                  bind_text="is_result_${axis}_explanation" style_text_color="#text_muted" style_pad_top="#space_sm"/>
-      <!-- Live-before -> measured delta (hidden until a before-value exists) -->
-      <text_small width="100%"
-                  bind_text="is_${axis}_delta_text" style_text_color="#text_muted" style_pad_top="#space_sm">
-        <bind_flag_if_eq subject="is_${axis}_has_delta" flag="hidden" ref_value="0"/>
+      <text_small name="firmware_pick_note_${axis}"
+                  width="100%" text="* The firmware's own pick" long_mode="wrap" style_text_color="#text_muted"
+                  style_pad_top="#space_sm">
+        <bind_flag_if_eq subject="is_${axis}_num_shapers" flag="hidden" ref_value="0"/>
       </text_small>
-      <!-- Old setting re-scored on today's measured spectrum -->
-      <text_small width="100%" bind_text="is_${axis}_verdict_text" style_text_color="#text_muted">
-        <bind_flag_if_eq subject="is_${axis}_has_verdict" flag="hidden" ref_value="0"/>
+      <!-- Before and after, each with what it leaves on today's measured spectrum
+           (hidden until a before-value exists) -->
+      <text_small name="delta_${axis}"
+                  width="100%" bind_text="is_${axis}_delta_text" long_mode="wrap" style_text_color="#text_muted"
+                  style_pad_top="#space_sm">
+        <bind_flag_if_eq subject="is_${axis}_has_delta" flag="hidden" ref_value="0"/>
       </text_small>
     </lv_obj>
   </view>

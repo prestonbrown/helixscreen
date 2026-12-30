@@ -145,6 +145,7 @@ translations:
   (repeated {} times): (upprepad {} gånger)
   (too many folders to list them all): (för många mappar för att visa alla)
   (unnamed): (namnlös)
+  "* The firmware's own pick": '* Firmwarens eget val'
   + Add: + Lägg till
   + Add Preset: + Lägg till förinställning
   + Add Printer: + Lägg till skrivare
@@ -522,6 +523,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Efter kapning och tillbakadragning känner skrivhuvudets sensor fortfarande av filament: kapningen misslyckades, spetsen har fastnat i kugghjulen eller sensorn är smutsig.'
   After unload: Efter utmatning
+  'After: {}': 'Efter: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Därefter visar Kontroll av vertikala artefakter i den här menyn hur mycket det hjälpte.
   Air filter: Luftfilter
   Alarm: Larm
@@ -786,6 +788,7 @@ translations:
   Before the test: Före testet
   Before unload: Före utmatning
   Before you start: Innan du börjar
+  'Before: {}': 'Före: {}'
   Below target: Under målvärdet
   Belt A: Rem A
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Rem A visar ett mycket lägre värde. Knäpp på båda remmarna igen på samma ställe för att bekräfta innan du vrider på något
@@ -1250,6 +1253,7 @@ translations:
   Choose Layer: Välj lager
   Choose Model: Välj modell
   Choose an existing filament, or tap + New to create one.: Välj ett befintligt filament eller tryck på + Ny för att skapa ett.
+  Choose both axes or one, then tap Measure resonances.: 'Välj båda axlarna eller en och tryck på ”Mät resonanser”.'
   Choose display language: Välj visningsspråk
   Choose head: Välj skrivhuvud
   Choose how frames are captured during printing: Välj hur bildrutor tas under utskriften
@@ -2081,6 +2085,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Varje verktyg hämtas och parkeras i tur och ordning. Skrivhuvudet är tomt när det är klart. Det tar några minuter.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Varje verktygs förskjutningar mäts om och ersätter de nuvarande. Spara sedan för att behålla resultatet.
   Everything's ready: Allt är klart
+  Excellent: 'Utmärkt'
   Excellent Accuracy: Utmärkt noggrannhet
   'Exception: {}': 'Undantag: {}'
   Exclude: Uteslut
@@ -2283,6 +2288,7 @@ translations:
   'Failed: {}. Saves {}': 'Misslyckades: {}. Sparar {}'
   Failure Reason: Orsak till felet
   'Faint lines: compensation off. Bright lines: compensation on.': 'Svaga linjer: kompensation av. Ljusa linjer: kompensation på.'
+  Fair: 'Godtagbar'
   Fair match: Godtagbar matchning
   Fan: Fläkt
   Fan Calibration: Fläktkalibrering
@@ -2773,6 +2779,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: HelixScreens Moonraker-tillägg är installerat och används för alternativen före utskrift. Hantera det på skärmen Avancerat.
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: HelixScreens hjälpmakron finns i skrivarens konfiguration. Installera uppdateringar på skärmen Avancerat.
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: HelixScreens hjälpmakron finns i skrivarens konfiguration. Uppdatera eller ta bort dem på skärmen Avancerat.
+  Help: 'Hjälp'
   Help & About: Hjälp och programinformation
   Help Improve HelixScreen: Hjälp till att förbättra HelixScreen
   Help improve HelixScreen?: Hjälpa till att förbättra HelixScreen?
@@ -3318,6 +3325,7 @@ translations:
   Length of filament to purge: Längd filament att rensa ut
   'Length:': 'Längd:'
   Less ramming, or a higher band: Mindre kraftig inmatning eller ett högre band
+  Less vibration is better. Less smoothing keeps more detail.: 'Mindre vibration är bättre. Mindre utjämning behåller fler detaljer.'
   Let a browser tap and drag on this screen: Tillåt en webbläsare att trycka och dra på den här skärmen
   Let the ring cool: Låt ringen svalna
   Let's take a quick tour so you can find things fast.: Vi tar en snabb rundtur så att du hittar direkt.
@@ -3652,6 +3660,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Mäter X-, Y- och Z-förskjutningen för varje skrivhuvud så att alla skriver ut på samma plats. Tar cirka 20 minuter.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: Mäter byggplattan vid varje justerskruv och anger hur långt den ska vridas. Kör detta på skärmen för skruvtilt.
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: Mäter vibrationer för vibrationskompensation. Kör resonanstester på skärmen för vibrationskompensation.
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Mäter skrivarens vibrationer och väljer en shaper mot ringing.'
   Measuring: Mäter
   Measuring accelerometer noise...: Mäter accelerometerns brus...
   'Measuring again. Before: {}': 'Mäter igen. Före: {}'
@@ -3798,6 +3807,7 @@ translations:
   Needed for Web Setup, and for control when required: Krävs för webbinställningarna och för styrning när det behövs
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : När detaljfläkten namnges kan MPC ta hänsyn till dess kylning. Klipper startas om och värmaren kalibreras sedan. Det tar flera minuter vid temperaturen.
+  Needs an accelerometer set up in your printer's configuration.: 'Kräver en accelerometer konfigurerad i skrivaren.'
   Needs attention: Behöver åtgärdas
   Needs repair from a web interface: Behöver repareras via ett webbgränssnitt
   Needs sync feedback on, or an encoder: Kräver aktiverad synkroniseringsåterkoppling eller en pulsgivare
@@ -4190,7 +4200,6 @@ translations:
   Offsets Saved: Förskjutningar sparade
   Offsets saved: Förskjutningar sparades
   Old logs: Gamla loggar
-  'Old setting on today''s data: {} residual - now: {}': 'Gammal inställning med dagens data: {} restfel – nu: {}'
   'On': På
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: På en skrivare med rörlig byggplatta mäts Y-motorn bara med en accelerometer på plattan.
   On and Off macros must be different: Makrona för På och Av måste vara olika
@@ -5279,6 +5288,7 @@ translations:
   Save to Spoolman: Spara till Spoolman
   Save to the printer config?: Spara i skrivarens konfiguration?
   Save writes the print's material; off, it saves one offset for every print: Med Spara skrivs materialet för utskriften. Med Av sparas en förskjutning för alla utskrifter.
+  Save writes the shaper to your printer.: '”Spara” skriver shapern till skrivaren.'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Spara skriver värdena till extruderns konfigurationsavsnitt och startar om Klipper. Behåll använder dem till nästa omstart.
   Save {}: 'Spara {}'
   Save {} mm for {}? Other materials keep their own offsets.: Spara {} mm för {}? Andra material behåller sina egna förskjutningar.
@@ -5646,6 +5656,7 @@ translations:
   Slow pull: Långsamt drag
   Small Text: Liten text
   Small labels help keep controls calm and focused.: Små etiketter hjälper till att hålla reglagen lugna och överskådliga.
+  Smoothing: 'Utjämning'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Endast ögonblicksbild
@@ -6604,6 +6615,7 @@ translations:
   : Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är inmatat. Skrivaren kan vägra mata in från en plats tills det har avlägsnats. Starta ändå?
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : Skrivhuvudet referenskörs vid behov, kör ett varv längs remmarna och parkerar där remmarna mäts. Motorerna förblir på, så varje rem svänger på sitt eget spann. Håll händerna borta.
+  The toolhead homes, then shakes loudly for a few minutes.: 'Verktygshuvudet hemkör och skakar sedan högljutt några minuter.'
   The toolhead is already loaded: Skrivhuvudet är redan inmatat
   The toolhead is not homed, so this would home into the print: Skrivhuvudet är inte referenskört, så det skulle köra in i utskriften
   The toolhead is not loaded: Skrivhuvudet är inte inmatat
@@ -6953,6 +6965,7 @@ translations:
 
 
     Det tar bara en stund att installera tillägget och ingen omstart behövs.'
+  To use another shaper, tap its name below the chart.: 'Tryck på namnet under diagrammet för en annan shaper.'
   To use the lanes, pull the filament out of the toolhead by hand.: Dra ut filamentet ur skrivhuvudet för hand för att använda kanalerna.
   'Today: {} · last tuned {}': 'I dag: {} · senast justerad {}'
   Toggle: Växla
@@ -7323,7 +7336,7 @@ translations:
   Vertical artifact check: Kontroll av vertikala artefakter
   Vertical artifact compensation: Kompensation för vertikala artefakter
   Vibration: Vibration
-  Vibration compensation active: Vibrationskompensation aktiv
+  "Vibration left on today's measurement:": 'Kvarvarande vibration i dagens mätning:'
   Video playback speed: Videons uppspelningshastighet
   View: Visa
   View Changelog: Visa ändringslogg

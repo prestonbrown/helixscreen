@@ -395,8 +395,9 @@ uint32_t picked_color(uint32_t rgb) {
     return is_declarable_color(rgb) ? rgb : 0x7F7F7F;
 }
 
-std::string slot_color_name(uint32_t rgb) {
-    return is_declarable_color(rgb) ? helix::get_color_name_from_hex(rgb) : std::string();
+std::string slot_color_name(uint32_t rgb, bool translucent) {
+    return is_declarable_color(rgb) ? helix::get_color_name_from_hex(rgb, translucent)
+                                    : std::string();
 }
 
 ColorReading read_lane_color(const std::string& raw) {

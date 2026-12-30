@@ -145,6 +145,7 @@ translations:
   (repeated {} times): (powtórzono {} razy)
   (too many folders to list them all): (za dużo folderów, by wymienić wszystkie)
   (unnamed): (bez nazwy)
+  "* The firmware's own pick": '* Wybór samego firmware''u'
   + Add: + Dodaj
   + Add Preset: + Dodaj preset
   + Add Printer: + Dodaj drukarkę
@@ -516,6 +517,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Po obcięciu i cofnięciu czujnik głowicy nadal widzi filament: cięcie się nie udało, końcówka utknęła w kołach albo czujnik jest brudny.'
   After unload: 'Po rozładowaniu'
+  'After: {}': 'Po: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Potem Sprawdzenie artefaktów pionowych w tym menu pokaże, ile to pomogło.
   Air filter: Filtr powietrza
   Alarm: 'Alarm'
@@ -780,6 +782,7 @@ translations:
   Before the test: Przed testem
   Before unload: 'Przed rozładowaniem'
   Before you start: Zanim zaczniesz
+  'Before: {}': 'Przed: {}'
   Below target: Poniżej celu
   Belt A: 'Pasek A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Pasek A brzmi dużo niżej. Szarpnij oba paski ponownie w tym samym miejscu, aby to potwierdzić, zanim cokolwiek zmienisz'
@@ -1244,6 +1247,7 @@ translations:
   Choose Layer: Wybierz warstwę
   Choose Model: Wybierz model
   Choose an existing filament, or tap + New to create one.: Wybierz istniejący filament albo dotknij + Nowy, aby utworzyć nowy.
+  Choose both axes or one, then tap Measure resonances.: 'Wybierz obie osie lub jedną, potem „Zmierz rezonanse”.'
   Choose display language: Wybierz język ekranu
   Choose head: Wybierz głowicę
   Choose how frames are captured during printing: Wybierz, jak przechwytywane są klatki podczas druku
@@ -2077,6 +2081,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Każde narzędzie jest kolejno pobierane i parkowane. Głowica kończy pusta. Trwa to kilka minut.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Offsety każdego narzędzia są mierzone ponownie i zastępują obecne. Potem zapisz, aby zachować wynik.
   Everything's ready: Wszystko gotowe
+  Excellent: 'Doskonały'
   Excellent Accuracy: Doskonała dokładność
   'Exception: {}': 'Wyjątek: {}'
   Exclude: Wyklucz
@@ -2279,6 +2284,7 @@ translations:
   'Failed: {}. Saves {}': 'Nieudane: {}. Zapisuje {}'
   Failure Reason: Przyczyna niepowodzenia
   'Faint lines: compensation off. Bright lines: compensation on.': 'Słabe linie: kompensacja wył. Jasne linie: kompensacja wł.'
+  Fair: 'Przeciętny'
   Fair match: Średnie dopasowanie
   Fan: Wentylator
   Fan Calibration: Kalibracja wentylatora
@@ -2769,6 +2775,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: Wtyczka Moonrakera HelixScreen jest zainstalowana; służy do opcji przed drukiem. Zarządzasz nią na ekranie Zaawansowane.
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: Makra pomocnicze HelixScreen są zainstalowane w konfiguracji drukarki. Aktualizacje instalujesz na ekranie Zaawansowane.
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: Makra pomocnicze HelixScreen są zainstalowane w konfiguracji drukarki. Aktualizujesz lub usuwasz je na ekranie Zaawansowane.
+  Help: 'Pomoc'
   Help & About: Pomoc i informacje
   Help Improve HelixScreen: Pomóż ulepszyć HelixScreen
   Help improve HelixScreen?: Pomóc ulepszyć HelixScreen?
@@ -3306,6 +3313,7 @@ translations:
   Length of filament to purge: Długość filamentu do przepłukania
   'Length:': 'Długość:'
   Less ramming, or a higher band: 'Mniej ramowania lub wyższa strefa'
+  Less vibration is better. Less smoothing keeps more detail.: 'Mniej wibracji to lepiej. Mniej wygładzania zachowuje więcej detali.'
   Let a browser tap and drag on this screen: Pozwól przeglądarce dotykać i przeciągać na tym ekranie
   Let the ring cool: Poczekaj, aż pierścień ostygnie
   Let's take a quick tour so you can find things fast.: Krótka wycieczka, abyś szybko wszystko znalazł.
@@ -3639,6 +3647,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Mierzy offset X, Y i Z każdej głowicy, aby wszystkie drukowały w tym samym miejscu. Trwa ok. 20 minut.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: Mierzy stół przy każdej śrubie regulacyjnej i podaje, o ile ją obrócić. Uruchom na ekranie Śruby stołu.
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: Mierzy drgania do input shapingu. Testy rezonansu uruchamiasz na ekranie Input Shaper.
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Mierzy wibracje drukarki i dobiera shaper ograniczający ringing.'
   Measuring: Pomiar
   Measuring accelerometer noise...: Pomiar szumu akcelerometru...
   'Measuring again. Before: {}': 'Mierzymy ponownie. Wcześniej: {}'
@@ -3785,6 +3794,7 @@ translations:
   Needed for Web Setup, and for control when required: 'Potrzebny do Web Setup oraz do sterowania, gdy jest wymagany'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : Nazwanie wentylatora modelu pozwala MPC uwzględnić jego chłodzenie. Klipper się zrestartuje, potem ta grzałka zostanie skalibrowana. Trwa to kilka minut w temperaturze.
+  Needs an accelerometer set up in your printer's configuration.: 'Wymaga akcelerometru skonfigurowanego w drukarce.'
   Needs attention: Wymaga uwagi
   Needs repair from a web interface: Wymaga naprawy z interfejsu WWW
   Needs sync feedback on, or an encoder: 'Wymaga włączonego sprzężenia synchronizacji lub enkodera'
@@ -4177,7 +4187,6 @@ translations:
   Offsets Saved: Offsety zapisane
   Offsets saved: Offsety zapisane
   Old logs: Stare logi
-  'Old setting on today''s data: {} residual - now: {}': 'Stare ustawienie na dzisiejszych danych: resztkowe {} - teraz: {}'
   'On': Wł.
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: W drukarce z ruchomym stołem silnik Y mierzy się tylko z akcelerometrem na stole.
   On and Off macros must be different: Makra wł. i wył. muszą być różne
@@ -5266,6 +5275,7 @@ translations:
   Save to Spoolman: Zapisz do Spoolman
   Save to the printer config?: Zapisać w konfiguracji drukarki?
   Save writes the print's material; off, it saves one offset for every print: Zapis dotyczy materiału wydruku; wyłączone — jeden offset dla każdego wydruku
+  Save writes the shaper to your printer.: '„Zapisz” zapisuje shaper w drukarce.'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji i restartuje Klippera. Zachowaj używa ich do następnego restartu.
   Save {}: 'Zapisz {}'
   Save {} mm for {}? Other materials keep their own offsets.: Zapisać {} mm dla {}? Inne materiały zachowują własne offsety.
@@ -5615,6 +5625,7 @@ translations:
   Slow pull: 'Wolne wycofanie'
   Small Text: 'Mały tekst'
   Small labels help keep controls calm and focused.: Małe etykiety pomagają zachować spokojny i czytelny wygląd sterowania.
+  Smoothing: 'Wygładzanie'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Tylko zdjęcie
@@ -6552,6 +6563,7 @@ translations:
   : Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Drukarka może odmówić załadowania slotu, dopóki go nie usuniesz. Rozpocząć mimo to?
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : 'Głowica w razie potrzeby bazuje, przeprowadza paski raz dookoła i parkuje tam, gdzie paski są mierzone. Silniki pozostają włączone, więc każdy pasek drga na własnym odcinku. Nie dotykaj drukarki.'
+  The toolhead homes, then shakes loudly for a few minutes.: 'Głowica bazuje, a potem przez kilka minut głośno drga.'
   The toolhead is already loaded: Głowica jest już załadowana
   The toolhead is not homed, so this would home into the print: Głowica nie jest zbazowana, więc bazowanie uderzyłoby w wydruk
   The toolhead is not loaded: Głowica nie jest załadowana
@@ -6901,6 +6913,7 @@ translations:
 
 
     Instalacja wtyczki trwa chwilę i nie wymaga restartu.'
+  To use another shaper, tap its name below the chart.: 'Aby użyć innego shapera, dotknij jego nazwy pod wykresem.'
   To use the lanes, pull the filament out of the toolhead by hand.: Aby użyć torów, wyciągnij filament z głowicy ręcznie.
   'Today: {} · last tuned {}': 'Dziś: {} · ostatnio strojono {}'
   Toggle: Przełącz
@@ -7267,7 +7280,7 @@ translations:
   Vertical artifact check: Test pionowych artefaktów
   Vertical artifact compensation: Kompensacja pionowych artefaktów
   Vibration: Drgania
-  Vibration compensation active: Kompensacja drgań aktywna
+  "Vibration left on today's measurement:": 'Pozostałe wibracje w dzisiejszym pomiarze:'
   Video playback speed: Prędkość odtwarzania filmu
   View: Widok
   View Changelog: Pokaż listę zmian

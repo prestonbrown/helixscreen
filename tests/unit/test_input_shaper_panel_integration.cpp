@@ -46,35 +46,6 @@ using namespace helix::calibration;
 // helix::ui one into this scope collides with it.
 namespace ispta = helix::ui;
 
-// Results-card lookup tables (pure statics on the panel)
-
-TEST_CASE("Vibration quality thresholds", "[input_shaper][panel][results]") {
-    // Quality levels drive the result card's colour: 0=excellent (<5%),
-    // 1=good (5-15%), 2=fair (15-25%), 3=poor (>=25%)
-    // Assert the boundaries, since an off-by-one in a `<` vs `<=` is exactly what mis-colours a
-    // card.
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(0.0f) == 0);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(4.9f) == 0);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(5.0f) == 1);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(14.9f) == 1);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(15.0f) == 2);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(24.9f) == 2);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(25.0f) == 3);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(100.0f) == 3);
-
-    SECTION("The prose description switches on the same boundaries") {
-        // Two independent ladders over the same thresholds; a change to one
-        // that misses the other shows a green card with "Poor" text.
-        for (float v : {0.0f, 4.9f, 5.0f, 14.9f, 15.0f, 24.9f, 25.0f, 100.0f}) {
-            INFO("vibrations: " << v);
-            const int quality = ispta::InputShaperPanelTestAccess::vibration_quality(v);
-            const std::string desc = ispta::InputShaperPanelTestAccess::quality_description(v);
-            const char* expected[] = {"Excellent", "Good", "Fair", "Poor"};
-            CHECK(desc.rfind(expected[quality], 0) == 0);
-        }
-    }
-}
-
 // Live-before delta display + firmware X-overwrite warning
 //
 // Drives the REAL panel through the mock client's full Calibrate All
@@ -222,27 +193,20 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
                                  /*inject_copy_marker=*/true);
     REQUIRE(done);
 
-    // Live-before value folded into the delta line: staged zv@100.0 (the
-    // mock recommends mzv@53.8).
-    CHECK(subject_string("is_x_delta_text") == "zv @ 100.0 Hz -> mzv @ 53.8 Hz");
+    // Old (staged zv@100.0) and new (mzv@53.8), each with what it leaves of
+    // today's PSD: the old notch sits off the resonance, so it must leave more.
     CHECK(subject_int("is_x_has_delta") == 1);
-
-    // Verdict: the old setting re-scored on today's PSD must show MORE
-    // residual than the new fit (the old notch at 69.8 Hz sits off the
-    // mock's 53.8 Hz resonance peak).
-    REQUIRE(subject_int("is_x_has_verdict") == 1);
-    const std::string verdict = subject_string("is_x_verdict_text");
+    const std::string delta = subject_string("is_x_delta_text");
     std::cmatch m;
-    static const std::regex verdict_re(
-        R"(^Old setting on today's data: (\d+\.\d)% residual - now: (\d+\.\d)%$)");
-    INFO("verdict: " << verdict);
-    REQUIRE(std::regex_search(verdict.c_str(), m, verdict_re));
-    const double old_pct = std::atof(m[1].str().c_str());
-    const double new_pct = std::atof(m[2].str().c_str());
-    CHECK(old_pct > new_pct);
+    static const std::regex delta_re(
+        "Before: ZV @ 100\\.0 Hz \\S+ (\\d+\\.\\d)%\nAfter: MZV @ 53\\.8 Hz \\S+ "
+        "(\\d+\\.\\d)%$");
+    INFO("delta: " << delta);
+    REQUIRE(std::regex_search(delta.c_str(), m, delta_re));
+    CHECK(std::atof(m[1].str().c_str()) > std::atof(m[2].str().c_str()));
 
-    // The Y card gets the same treatment (old Y staged ei@69.8).
-    REQUIRE(subject_int("is_y_has_verdict") == 1);
+    // The Y card gets the same treatment.
+    CHECK(subject_string("is_y_delta_text").find("Before: ZV @ 100.0 Hz") != std::string::npos);
 
     // Firmware warning: visible only because the marker line was injected
     // during the Y run; it belongs on the X card, whose measured value is
@@ -365,10 +329,8 @@ TEST_CASE_METHOD(InputShaperDeltaFixture, "Per-axis result population",
     CHECK(subject_string("is_result_x_shaper") == "Optimal: MZV @ 53.8 Hz");
     CHECK(subject_string("is_result_x_vibration") == "1.6%");
     CHECK(subject_string("is_result_x_max_accel") == "4000 mm/s\xC2\xB2");
-    // 1.6% < 5% -> quality 0, and the explanation is mzv's, not the fallback.
+    // 1.6% < 5% -> quality 0.
     CHECK(subject_int("is_result_x_quality") == 0);
-    CHECK(subject_string("is_result_x_explanation") ==
-          std::string("* ") + ispta::InputShaperPanelTestAccess::shaper_explanation("mzv"));
 
     // The comparison table lists all five fits and marks the recommended row.
     CHECK(subject_int("is_x_num_shapers") == 5);
@@ -649,6 +611,11 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the results view's legend, colors a
             lv_obj_get_style_bg_color(view_widget(view_, "legend_x_measured_dot"), LV_PART_MAIN),
             measured));
     }
+
+    // Tapping another shaper changes what Save writes, so "After" follows it.
+    CHECK(subject_string("is_x_delta_text").find("After: MZV @ 53.8 Hz") != std::string::npos);
+    lv_obj_send_event(view_widget(view_, "btn_chip_x_2"), LV_EVENT_CLICKED, nullptr);
+    CHECK(subject_string("is_x_delta_text").find("After: EI @ 56.2 Hz") != std::string::npos);
 
     {
         lv_obj_t* save = view_widget(view_, "btn_save");

@@ -96,6 +96,7 @@
   <translation tag="(repeated {} times)" sv="(upprepad {} gånger)"/>
   <translation tag="(too many folders to list them all)" sv="(för många mappar för att visa alla)"/>
   <translation tag="(unnamed)" sv="(namnlös)"/>
+  <translation tag="* The firmware&apos;s own pick" sv="* Firmwarens eget val"/>
   <translation tag="+ Add" sv="+ Lägg till"/>
   <translation tag="+ Add Preset" sv="+ Lägg till förinställning"/>
   <translation tag="+ Add Printer" sv="+ Lägg till skrivare"/>
@@ -454,6 +455,7 @@
   <translation tag="After running the commands, tap Check Again below." sv="När kommandona har körts trycker du på Kontrollera igen nedan."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." sv="Efter kapning och tillbakadragning känner skrivhuvudets sensor fortfarande av filament: kapningen misslyckades, spetsen har fastnat i kugghjulen eller sensorn är smutsig."/>
   <translation tag="After unload" sv="Efter utmatning"/>
+  <translation tag="After: {}" sv="Efter: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." sv="Därefter visar Kontroll av vertikala artefakter i den här menyn hur mycket det hjälpte."/>
   <translation tag="Air filter" sv="Luftfilter"/>
   <translation tag="Alarm" sv="Larm"/>
@@ -722,6 +724,7 @@
   <translation tag="Before the test" sv="Före testet"/>
   <translation tag="Before unload" sv="Före utmatning"/>
   <translation tag="Before you start" sv="Innan du börjar"/>
+  <translation tag="Before: {}" sv="Före: {}"/>
   <translation tag="Below target" sv="Under målvärdet"/>
   <translation tag="Belt A" sv="Rem A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" sv="Rem A visar ett mycket lägre värde. Knäpp på båda remmarna igen på samma ställe för att bekräfta innan du vrider på något"/>
@@ -1173,6 +1176,7 @@
   <translation tag="Choose a lane" sv="Välj en kanal"/>
   <translation tag="Choose a material to save this." sv="Välj ett material för att spara detta."/>
   <translation tag="Choose an existing filament, or tap + New to create one." sv="Välj ett befintligt filament eller tryck på + Ny för att skapa ett."/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." sv="Välj båda axlarna eller en och tryck på ”Mät resonanser”."/>
   <translation tag="Choose display language" sv="Välj visningsspråk"/>
   <translation tag="Choose head" sv="Välj skrivhuvud"/>
   <translation tag="Choose how frames are captured during printing" sv="Välj hur bildrutor tas under utskriften"/>
@@ -1958,6 +1962,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" sv="Allt annat sparades. Byt namn på materialet till ett ord med bokstäver, siffror och + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" sv="Allt annat sparades. Byt namn på materialet med bokstäver, siffror, mellanslag och + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" sv="Allt är klart"/>
+  <translation tag="Excellent" sv="Utmärkt"/>
   <translation tag="Excellent Accuracy" sv="Utmärkt noggrannhet"/>
   <translation tag="Exception: {}" sv="Undantag: {}"/>
   <translation tag="Exclude" sv="Uteslut"/>
@@ -2141,6 +2146,7 @@
   <translation tag="Failed: {}. Saves {}" sv="Misslyckades: {}. Sparar {}"/>
   <translation tag="Failure Reason" sv="Orsak till felet"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." sv="Svaga linjer: kompensation av. Ljusa linjer: kompensation på."/>
+  <translation tag="Fair" sv="Godtagbar"/>
   <translation tag="Fair match" sv="Godtagbar matchning"/>
   <translation tag="Fan" sv="Fläkt"/>
   <translation tag="Fan Calibration" sv="Fläktkalibrering"/>
@@ -2626,6 +2632,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." sv="HelixScreens Moonraker-tillägg är installerat och används för alternativen före utskrift. Hantera det på skärmen Avancerat."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." sv="HelixScreens hjälpmakron finns i skrivarens konfiguration. Installera uppdateringar på skärmen Avancerat."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." sv="HelixScreens hjälpmakron finns i skrivarens konfiguration. Uppdatera eller ta bort dem på skärmen Avancerat."/>
+  <translation tag="Help" sv="Hjälp"/>
   <translation tag="Help &amp; About" sv="Hjälp och programinformation"/>
   <translation tag="Help Improve HelixScreen" sv="Hjälp till att förbättra HelixScreen"/>
   <translation tag="Help improve HelixScreen?" sv="Hjälpa till att förbättra HelixScreen?"/>
@@ -3128,6 +3135,7 @@
   <translation tag="Length of filament to purge" sv="Längd filament att rensa ut"/>
   <translation tag="Length:" sv="Längd:"/>
   <translation tag="Less ramming, or a higher band" sv="Mindre kraftig inmatning eller ett högre band"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." sv="Mindre vibration är bättre. Mindre utjämning behåller fler detaljer."/>
   <translation tag="Let a browser tap and drag on this screen" sv="Tillåt en webbläsare att trycka och dra på den här skärmen"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." sv="Låt den svalna, sänk run_current för {1} eller förbättra kylningen över drivkretsarna och starta sedan om den fasta programvaran."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" sv="Låt skrivarens remspännare ställa in remmarna"/>
@@ -3441,6 +3449,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." sv="Mäter X-, Y- och Z-förskjutningen för varje skrivhuvud så att alla skriver ut på samma plats. Tar cirka 20 minuter."/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." sv="Mäter byggplattan vid varje justerskruv och anger hur långt den ska vridas. Kör detta på skärmen för skruvtilt."/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." sv="Mäter vibrationer för vibrationskompensation. Kör resonanstester på skärmen för vibrationskompensation."/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." sv="Mäter skrivarens vibrationer och väljer en shaper mot ringing."/>
   <translation tag="Measuring" sv="Mäter"/>
   <translation tag="Measuring accelerometer noise..." sv="Mäter accelerometerns brus..."/>
   <translation tag="Measuring again. Before: {}" sv="Mäter igen. Före: {}"/>
@@ -3573,6 +3582,7 @@
   <translation tag="Needed for Web Setup, and for control when required" sv="Krävs för webbinställningarna och för styrning när det behövs"/>
   <translation tag="Needs a bigger tile" sv="Kräver en större ruta"/>
   <translation tag="Needs a newer Moonraker to hold uploads." sv="Kräver en nyare Moonraker för att hålla tillbaka uppladdningar."/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." sv="Kräver en accelerometer konfigurerad i skrivaren."/>
   <translation tag="Needs attention" sv="Behöver åtgärdas"/>
   <translation tag="Needs file analysis, which isn&apos;t running." sv="Kräver filanalys, som inte körs."/>
   <translation tag="Needs repair from a web interface" sv="Behöver repareras via ett webbgränssnitt"/>
@@ -3956,7 +3966,6 @@
   <translation tag="Offsets Saved" sv="Förskjutningar sparade"/>
   <translation tag="Offsets saved" sv="Förskjutningar sparades"/>
   <translation tag="Old logs" sv="Gamla loggar"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" sv="Gammal inställning med dagens data: {} restfel – nu: {}"/>
   <translation tag="On" sv="På"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." sv="På en skrivare med rörlig byggplatta mäts Y-motorn bara med en accelerometer på plattan."/>
   <translation tag="On and Off macros must be different" sv="Makrona för På och Av måste vara olika"/>
@@ -5031,6 +5040,7 @@
   <translation tag="Save to Spoolman" sv="Spara till Spoolman"/>
   <translation tag="Save to the printer config?" sv="Spara i skrivarens konfiguration?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" sv="Med Spara skrivs materialet för utskriften. Med Av sparas en förskjutning för alla utskrifter."/>
+  <translation tag="Save writes the shaper to your printer." sv="”Spara” skriver shapern till skrivaren."/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." sv="Spara skriver värdena till extruderns konfigurationsavsnitt och startar om Klipper. Behåll använder dem till nästa omstart."/>
   <translation tag="Save {}" sv="Spara {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." sv="Spara {} mm för {}? Andra material behåller sina egna förskjutningar."/>
@@ -5387,6 +5397,7 @@
   <translation tag="Smooth PEI" sv="Slät PEI"/>
   <translation tag="Smooth PEI Plate" sv="Slät PEI-platta"/>
   <translation tag="Smooth PEI Plate (High Temp)" sv="Slät PEI-platta (hög temperatur)"/>
+  <translation tag="Smoothing" sv="Utjämning"/>
   <translation tag="Snapmaker SnapSwap" sv="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" sv="Snapmaker U1"/>
   <translation tag="Snapshot only" sv="Endast ögonblicksbild"/>
@@ -6307,6 +6318,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" sv="Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är inmatat. Dra ut det för hand före utskrift. Starta ändå?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" sv="Det finns filament i skrivhuvudet men ingen AMS-plats rapporterar att det är inmatat. Skrivaren kan vägra mata in från en plats tills det har avlägsnats. Starta ändå?"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." sv="Skrivhuvudet referenskörs vid behov, kör ett varv längs remmarna och parkerar där remmarna mäts. Motorerna förblir på, så varje rem svänger på sitt eget spann. Håll händerna borta."/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." sv="Verktygshuvudet hemkör och skakar sedan högljutt några minuter."/>
   <translation tag="The toolhead is already loaded" sv="Skrivhuvudet är redan inmatat"/>
   <translation tag="The toolhead is not homed, so this would home into the print" sv="Skrivhuvudet är inte referenskört, så det skulle köra in i utskriften"/>
   <translation tag="The toolhead is not loaded" sv="Skrivhuvudet är inte inmatat"/>
@@ -6589,6 +6601,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" sv="Kör detta på skrivaren via SSH för att skapa videor:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." sv="För att mappa filament skriver HelixScreen om jobbfilen före utskrift. Skrivarens Moonraker är för gammal för att HelixPrint-tillägget ska kunna återställa det ursprungliga filnamnet efteråt, så jobbet visas med det omskrivna namnet när det är klart. Själva filamentmappningen fungerar normalt."/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." sv="För att mappa filament skriver HelixScreen om jobbfilen före utskrift. Utan HelixPrint-tillägget är det den omskrivna kopian som hamnar i utskriftshistoriken, så färdiga jobb visas med namn som modified_1730824_benchy.gcode i stället för filen du valde.&#10;&#10;Det tar bara en stund att installera tillägget och ingen omstart behövs."/>
+  <translation tag="To use another shaper, tap its name below the chart." sv="Tryck på namnet under diagrammet för en annan shaper."/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." sv="Dra ut filamentet ur skrivhuvudet för hand för att använda kanalerna."/>
   <translation tag="Today: {} · last tuned {}" sv="I dag: {} · senast justerad {}"/>
   <translation tag="Toggle" sv="Växla"/>
@@ -6961,7 +6974,7 @@
   <translation tag="Vertical artifact check" sv="Kontroll av vertikala artefakter"/>
   <translation tag="Vertical artifact compensation" sv="Kompensation för vertikala artefakter"/>
   <translation tag="Vibration" sv="Vibration"/>
-  <translation tag="Vibration compensation active" sv="Vibrationskompensation aktiv"/>
+  <translation tag="Vibration left on today&apos;s measurement:" sv="Kvarvarande vibration i dagens mätning:"/>
   <translation tag="Video playback speed" sv="Videons uppspelningshastighet"/>
   <translation tag="View" sv="Visa"/>
   <translation tag="View Changelog" sv="Visa ändringslogg"/>

@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" tr="({} kez tekrarlandı)"/>
   <translation tag="(too many folders to list them all)" tr="(listelenemeyecek kadar çok klasör)"/>
   <translation tag="(unnamed)" tr="(adsız)"/>
+  <translation tag="* The firmware&apos;s own pick" tr="* Ürün yazılımının kendi seçimi"/>
   <translation tag="+ Add" tr="+ Ekle"/>
   <translation tag="+ Add Preset" tr="+ Ön Ayar Ekle"/>
   <translation tag="+ Add Printer" tr="+ Yazıcı Ekle"/>
@@ -439,6 +440,7 @@
   <translation tag="After running the commands, tap Check Again below." tr="Komutları çalıştırdıktan sonra aşağıdaki Yeniden Kontrol Et düğmesine dokunun."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." tr="Kesme ve geri çekmeden sonra baskı kafası sensörü hâlâ filament algılıyor: kesme başarısız, uç dişlilere sıkışmış veya sensör kirli olabilir."/>
   <translation tag="After unload" tr="Boşaltmadan sonra"/>
+  <translation tag="After: {}" tr="Sonra: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." tr="Ardından bu menüdeki Dikey İz Kontrolü iyileşmenin ne kadar olduğunu gösterir."/>
   <translation tag="Air filter" tr="Hava filtresi"/>
   <translation tag="Alarm" tr="Alarm"/>
@@ -705,6 +707,7 @@
   <translation tag="Before the test" tr="Testten önce"/>
   <translation tag="Before unload" tr="Boşaltmadan önce"/>
   <translation tag="Before you start" tr="Başlamadan önce"/>
+  <translation tag="Before: {}" tr="Önce: {}"/>
   <translation tag="Below target" tr="Hedefin altında"/>
   <translation tag="Belt A" tr="Kayış A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" tr="A kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"/>
@@ -1156,6 +1159,7 @@
   <translation tag="Choose a lane" tr="Kanal seçin"/>
   <translation tag="Choose a material to save this." tr="Kaydetmek için bir malzeme seçin."/>
   <translation tag="Choose an existing filament, or tap + New to create one." tr="Mevcut bir filament seçin veya oluşturmak için + Yeni&apos;ye dokunun."/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." tr="İki ekseni veya birini seçip “Rezonansları ölç”e dokunun."/>
   <translation tag="Choose display language" tr="Ekran dilini seçin"/>
   <translation tag="Choose head" tr="Baskı kafası seçin"/>
   <translation tag="Choose how frames are captured during printing" tr="Baskı sırasında görüntülerin nasıl yakalanacağını seçin"/>
@@ -1939,6 +1943,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adını harf, rakam ve + - _ . ( ) / kullanarak tek kelime olarak değiştirin"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adında yalnızca harf, rakam, boşluk ve + - _ . ( ) / kullanın."/>
   <translation tag="Everything&apos;s ready" tr="Her şey hazır"/>
+  <translation tag="Excellent" tr="Mükemmel"/>
   <translation tag="Excellent Accuracy" tr="Mükemmel Doğruluk"/>
   <translation tag="Exception: {}" tr="İstisna: {}"/>
   <translation tag="Exclude" tr="Hariç Tut"/>
@@ -2122,6 +2127,7 @@
   <translation tag="Failed: {}. Saves {}" tr="Başarısız: {}. Kaydedilen: {}"/>
   <translation tag="Failure Reason" tr="Hata Nedeni"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." tr="Soluk çizgilerde telafi kapalı, belirgin çizgilerde telafi açıktır."/>
+  <translation tag="Fair" tr="Orta"/>
   <translation tag="Fair match" tr="Orta düzey uyum"/>
   <translation tag="Fan" tr="Fan"/>
   <translation tag="Fan Calibration" tr="Fan Kalibrasyonu"/>
@@ -2606,6 +2612,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." tr="Baskı öncesi seçenekleri çalıştıran HelixScreen Moonraker eklentisi kurulu. Gelişmiş ekranından yönetebilirsiniz."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." tr="HelixScreen yardımcı makroları yazıcı yapılandırmasında kurulu. Güncellemeleri Gelişmiş ekranından yükleyebilirsiniz."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." tr="HelixScreen yardımcı makroları yazıcı yapılandırmasında kurulu. Gelişmiş ekranından güncelleyebilir veya kaldırabilirsiniz."/>
+  <translation tag="Help" tr="Yardım"/>
   <translation tag="Help &amp; About" tr="Yardım ve Hakkında"/>
   <translation tag="Help Improve HelixScreen" tr="HelixScreen’i Geliştirmeye Yardımcı Ol"/>
   <translation tag="Help improve HelixScreen?" tr="HelixScreen’in geliştirilmesine yardımcı olmak ister misiniz?"/>
@@ -3108,6 +3115,7 @@
   <translation tag="Length of filament to purge" tr="Temizleme sırasında atılacak filament uzunluğu"/>
   <translation tag="Length:" tr="Uzunluk:"/>
   <translation tag="Less ramming, or a higher band" tr="Daha az filament itme veya daha yüksek soğutma bölgesi"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." tr="Az titreşim daha iyidir. Az yumuşatma daha çok ayrıntı korur."/>
   <translation tag="Let a browser tap and drag on this screen" tr="Tarayıcının bu ekranda dokunma ve sürükleme yapmasına izin ver"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." tr="Soğumasını bekleyin, {1} için run_current değerini düşürün veya sürücülerin soğutmasını iyileştirin; ardından firmware’i yeniden başlatın."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" tr="Kayışları yazıcının gergileriyle ayarla"/>
@@ -3421,6 +3429,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." tr="Her baskı kafasının X, Y ve Z ofsetlerini ölçerek tüm kafaların aynı noktaya baskı yapmasını sağlar. Yaklaşık 20 dakika sürer."/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." tr="Her ayar vidasının bulunduğu noktada tablayı ölçer ve vidanın ne kadar döndürülmesi gerektiğini belirtir. Vida Eğimi ekranından çalıştırın."/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." tr="Input Shaper için titreşimi ölçer. Rezonans testlerini Input Shaper ekranından çalıştırın."/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." tr="Yazıcının titreşimini ölçer ve ringing&apos;i azaltan bir shaper seçer."/>
   <translation tag="Measuring" tr="Ölçülüyor"/>
   <translation tag="Measuring accelerometer noise..." tr="İvmeölçer gürültüsü ölçülüyor..."/>
   <translation tag="Measuring again. Before: {}" tr="Yeniden ölçülüyor. Önceki: {}"/>
@@ -3553,6 +3562,7 @@
   <translation tag="Needed for Web Setup, and for control when required" tr="Web Kurulumu ve gerektiğinde kontrol için gerekli"/>
   <translation tag="Needs a bigger tile" tr="Daha büyük bir kutucuk gerekir"/>
   <translation tag="Needs a newer Moonraker to hold uploads." tr="Yüklemelerin bekletilebilmesi için daha yeni bir Moonraker sürümü gerekli."/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." tr="Yazıcı yapılandırmasında kurulu bir ivmeölçer gerekir."/>
   <translation tag="Needs attention" tr="Müdahale gerekiyor"/>
   <translation tag="Needs file analysis, which isn&apos;t running." tr="Çalışmayan dosya analizi gerekiyor."/>
   <translation tag="Needs repair from a web interface" tr="Web arayüzünden onarım gerekiyor"/>
@@ -3936,7 +3946,6 @@
   <translation tag="Offsets Saved" tr="Ofsetler Kaydedildi"/>
   <translation tag="Offsets saved" tr="Ofsetler kaydedildi"/>
   <translation tag="Old logs" tr="Eski günlükler"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" tr="Bugünkü verilere uygulanan eski ayar: {} artık değer — şimdi: {}"/>
   <translation tag="On" tr="Açık"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." tr="Hareketli tablalı yazıcılarda Y motoru yalnızca tabla üzerindeki ivmeölçerle ölçülür."/>
   <translation tag="On and Off macros must be different" tr="Açma ve kapatma makroları farklı olmalıdır"/>
@@ -5007,6 +5016,7 @@
   <translation tag="Save to Spoolman" tr="Spoolman&apos;a Kaydet"/>
   <translation tag="Save to the printer config?" tr="Yazıcı yapılandırmasına kaydedilsin mi?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" tr="Kaydet seçeneği baskının malzeme ofsetini yazar; kapalıyken tüm baskılar için tek bir ofset kaydeder"/>
+  <translation tag="Save writes the shaper to your printer." tr="“Kaydet” shaper&apos;ı yazıcıya yazar."/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." tr="Kaydet, değerleri ekstrüder yapılandırmasına yazar ve Klipper&apos;ı yeniden başlatır. Koru ise sonraki yeniden başlatmaya kadar uygular."/>
   <translation tag="Save {}" tr="{} kaydet"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." tr="{} için {} mm kaydedilsin mi? Diğer malzemelerin ofsetleri korunur."/>
@@ -5363,6 +5373,7 @@
   <translation tag="Smooth PEI" tr="Pürüzsüz PEI"/>
   <translation tag="Smooth PEI Plate" tr="Pürüzsüz PEI plaka"/>
   <translation tag="Smooth PEI Plate (High Temp)" tr="Pürüzsüz PEI plaka (High Temp)"/>
+  <translation tag="Smoothing" tr="Yumuşatma"/>
   <translation tag="Snapmaker SnapSwap" tr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" tr="Snapmaker U1"/>
   <translation tag="Snapshot only" tr="Yalnızca anlık görüntü"/>
@@ -6283,6 +6294,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" tr="Baskı kafasında filament var ancak hiçbir AMS yuvası yüklü göstermiyor. Baskıdan önce filamenti elle çıkarın. Yine de başlatılsın mı?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" tr="Baskı kafasında filament var ancak hiçbir AMS yuvası yüklü göstermiyor. Temizlenene kadar yazıcı yeni yuvadan yüklemeyi reddedebilir. Yine de başlatılsın mı?"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." tr="Baskı kafası gerekirse referans konumuna gider, kayışları bir tur hareket ettirir ve ölçüm konumunda park eder. Her kayışın kendi açıklığında titreşmesi için motorlar açık kalır. Dokunmayın."/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." tr="Baskı kafası sıfırlanır, sonra birkaç dakika gürültüyle titrer."/>
   <translation tag="The toolhead is already loaded" tr="Baskı kafasında zaten filament yüklü"/>
   <translation tag="The toolhead is not homed, so this would home into the print" tr="Baskı kafası referanslanmamış; bu işlem baskının üzerine referanslama yapabilir"/>
   <translation tag="The toolhead is not loaded" tr="Baskı kafasında filament yüklü değil"/>
@@ -6565,6 +6577,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" tr="Video oluşturmak için yazıcınızda SSH üzerinden şu komutu çalıştırın:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." tr="Filament eşlemesi için HelixScreen, baskıdan önce iş dosyasını yeniden yazar. Bu yazıcının Moonraker sürümü, HelixPrint eklentisinin daha sonra özgün dosya adını geri yüklemesi için fazla eskidir. Bu yüzden tamamlanan baskı, yeniden yazılmış dosya adıyla listelenir. Filament Eşleme normal çalışır."/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." tr="HelixScreen, filament eşlemesi için baskıdan önce iş dosyasını yeniden yazar. HelixPrint eklentisi yoksa yazdırma geçmişine bu değiştirilmiş kopya kaydedilir. Bu nedenle tamamlanan işler, seçtiğiniz dosya adı yerine modified_1730824_benchy.gcode benzeri adlarla listelenir.&#10;&#10;Eklentinin kurulumu kısa sürer ve yeniden başlatma gerektirmez."/>
+  <translation tag="To use another shaper, tap its name below the chart." tr="Başka bir shaper için grafiğin altındaki adına dokunun."/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." tr="Kanalları kullanmak için filamenti baskı kafasından elle çıkarın."/>
   <translation tag="Today: {} · last tuned {}" tr="Bugün: {} · son ayarlama: {}"/>
   <translation tag="Toggle" tr="Değiştir"/>
@@ -6937,7 +6950,7 @@
   <translation tag="Vertical artifact check" tr="Dikey iz kontrolü"/>
   <translation tag="Vertical artifact compensation" tr="Dikey iz telafisi"/>
   <translation tag="Vibration" tr="Titreşim"/>
-  <translation tag="Vibration compensation active" tr="Titreşim telafisi etkin"/>
+  <translation tag="Vibration left on today&apos;s measurement:" tr="Bugünkü ölçümde kalan titreşim:"/>
   <translation tag="Video playback speed" tr="Video oynatma hızı"/>
   <translation tag="View" tr="Görüntüle"/>
   <translation tag="View Changelog" tr="Değişiklik Günlüğünü Görüntüle"/>
