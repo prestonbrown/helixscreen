@@ -694,13 +694,27 @@ the caller fall back to `build_default_grid`'s hardcoded printer image, print st
 - the two ultratall portrait strips, 320x1480 (`tiny@8x34`) and 440x1920 (`small@10x44`)
 - the 1080x2400 portrait panel (`xxlarge@14x32`), whose eight rows past the 14x24 table hold a
   taller temperature graph and a declared empty block
-- the landscape iPhone and iPad grids: `tiny@14x10` (iPhone SE), `medium@14x8` (iPhone 16
-  class), `xlarge@14x10` (iPad mini), `xlarge@14x12` (iPad and iPad Air 11) and `xxlarge@16x14`
-  (iPad Pro 13). Each widens the printer image to 6 columns (8 on the iPad Pro) with the
-  temperature tiles, fans and notifications along the top beside it, and gives the temperature
-  graph the right-hand column.
+- the iOS app's landscape grids, by the canvas the device gives it:
+  - `tiny@14x10`: iPhone SE
+  - `medium@14x8`: iPhone 16
+  - `medium@16x8`: iPhone 16 Pro, 17, 17 Pro and Air
+  - `xlarge@14x10`: iPad mini, iPad 11 and Air 11, iPad Pro 11
+  - `xlarge@16x14`: iPad Air 13
+  - `xxlarge@16x14`: iPad Pro 13, and 1280x1024 panels
+
+  The SE, iPhone 16, mini and 11-inch tables widen the printer image to 6 columns with the
+  temperature tiles, fans and notifications along the top beside it and the temperature graph
+  in the right-hand column. The 13-inch tables put the image over the bed mesh, with the
+  temperature graph under Print Status. The Pro 13 table has a seven-row mesh, which keeps the
+  3D view at the XXLarge tier, and a 6x4 filament region, which holds four lanes with names and
+  weights. The app runs with the status bar hidden.
+- the iOS app's portrait grids: `tiny@10x14` (SE), `medium@8x14` (iPhone 16), `large@10x16`
+  (16 Pro, 17, Air, Plus), `large@10x18` (Pro Max), `xlarge@10x14` (mini),
+  `xlarge@12x14` (11-inch iPads) and `xxlarge@14x16` (13-inch iPads). A wider tier takes a
+  `large@` key when it has none of its own, so each `large@` grid an iOS table adds repeats
+  the bare large values under `xlarge@` for the panels that share that grid.
 - the 16x10 grid (`large@16x10` and `xlarge@16x10`): 1024x600 and 1280x720 panels and the
-  iPhone Plus and Pro Max in landscape. A 6x6 printer image with one readout band beside it,
+  iPhone 16 Plus and Pro Max in landscape. A 6x6 printer image with one readout band beside it,
   the print status filling the rest of the image's height, and under the image the bed mesh
   and a tall fan stack beside a full-width temperature graph. A tool changer's strip takes the
   temperature tiles' place in the band. Tips are off.
