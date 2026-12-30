@@ -420,6 +420,7 @@ TEST_CASE("describe_color names the neutral range", "[color][describe]") {
         {0x0B0D14, "Black"},      {0x111111, "Black"},      {0x1A1A1A, "Black"},
         {0x1E1E2E, "Black"},      {0x282828, "Black"},      {0x4A4A4A, "Deep Gray"},
         {0xE8E8E8, "Pale Gray"},  {0xF5F5F5, "White"},      {0xFFFFFF, "White"},
+        {0xF4FAFC, "White"},
     };
     for (const auto& [rgb, name] : rows) {
         INFO(std::hex << rgb);
