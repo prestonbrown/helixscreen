@@ -5,6 +5,58 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.7] - 2026-12-29
+
+This beta adds a max flow test, an emergency stop button that can stay on screen all the time, and Swedish. Bambu AMS, ACE and BMCU units on AFC work better, and the Settings pages are shorter.
+
+### Added
+
+- **Max flow test** - prints eight numbered patches, each faster than the last, over a range you can set. Tap the best one to save how much your hotend can melt of that filament. It has been printed on a Voron V0; printing from a filament system lane has not been tried yet. Known issue: canceling very early in the print can replace your last stored result.
+- **Always show E-Stop** - a switch in Settings > Safety & Alerts keeps the emergency stop button in the navigation bar when nothing is printing, for homing and testing. Off by default.
+- **Swedish** (#2480) - thanks to yeager for the translation.
+- **Bambu AMS on AFC** - the unit is drawn as the model it is, dries for up to 24 hours, and loads through the filament switch to the head you pick. J0eB0l built much of this; it still needs a try on real hardware.
+- **BMCU on AFC** is drawn as a BMCU.
+- **ACE drying on AFC** - Rotate spools turns the spools while they dry.
+- **Scan Spool Tag** in the slot menu, for filament systems with a tag reader.
+- **Sovol M1D toolhead** (#1873) is drawn as its own.
+
+### Fixed
+
+**Calibration**
+
+- **Input shaper results** (#2482, #2483) - on current Klipper the vibration left after calibration could read far too high, such as 88%. The table now shows smoothing, Before and After name each shaper, and the Help button explains the screen.
+- Pressure advance calibration fits small and portrait screens.
+- The 0.6 and 0.8 mm test cubes have shallower letters, so they print cleaner.
+
+**Filament**
+
+- Clear and see-through filament is called Clear or Translucent instead of a color like Pale Soft Blue.
+- A slot's pressure advance also applies when the print is started outside HelixScreen.
+- Set Active in Spoolman says so when the printer sets the active spool itself, instead of reporting success.
+- One tool change sets the active spool once.
+- **AFC** - units and lanes keep their place and saved spool details while other units join or leave. A lane loaded in a head that is not mounted can be unloaded, and a loaded lane no longer looks empty.
+
+**Sovol M1D** (#2477)
+
+- The printer's own graphics driver loads, so blurred backgrounds no longer crash the screen.
+- The screen light turns off during sleep. This has not been tried on the printer yet.
+- The layer number is right when the file does not report it.
+
+**Other printers**
+
+- **QIDI Q2** - no more warnings about hardware a stock Q2 does not have.
+- **Slow printers** - a folder that takes long to list no longer brings up a timeout warning again and again.
+
+**Lights and setup**
+
+- The chamber light stays on while the printer heats up, even when the screen sleeps.
+- Print state lighting on a white-only light offers brightness instead of colors.
+- Backing out of Add Printer at the wrong moment no longer crashes the app (#2485).
+
+### Changed
+
+- **Shorter Settings pages** - no more headers over a single row, and less repeated text.
+
 ## [1.2.0-beta.6] - 2026-12-28
 
 This beta is mostly fixes from people running beta.5: touch calibration, resuming after a power cut, Wi-Fi and Eddy NG probes. The filament picture shows how much is left on each spool, the Sovol M1D gets its own setup, and a debug bundle can be sent from Mainsail or Fluidd when the screen is frozen.
@@ -12095,6 +12147,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.7]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.6...v1.2.0-beta.7
 [1.2.0-beta.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.5...v1.2.0-beta.6
 [1.2.0-beta.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.5
 [1.2.0-beta.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.2...v1.2.0-beta.3
