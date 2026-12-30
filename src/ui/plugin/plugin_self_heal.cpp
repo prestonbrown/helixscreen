@@ -46,6 +46,7 @@ PluginSelfHeal::PluginSelfHeal(PrinterState& printer_state, HelixPluginInstaller
     : printer_state_(printer_state), installer_(installer), screen_(std::move(screen)) {}
 
 void PluginSelfHeal::on_plugin_reported() {
+    check_waits_for_job_ = false;
     if (ran_this_start_ || printer_state_.plugin_status_state().helix_plugin_state() < 0) {
         url_timer_.reset();
         return;
@@ -65,6 +66,15 @@ void PluginSelfHeal::on_plugin_reported() {
         return;
     }
     url_timer_.reset();
+    // install.sh starts many short processes, which a printing board short on
+    // memory may not have room for, and a restart would wait for the job anyway.
+    if (job_holds_machine(printer_state_.print_state().get_print_lifecycle())) {
+        spdlog::debug(
+            "[PluginSelfHeal] A job holds the printer; checking the plugin link after it");
+        check_waits_for_job_ = true;
+        check_followed_job_ = true;
+        return;
+    }
     ran_this_start_ = true;
 
     // Switched off by the user, it reads as not installed: the install prompt
@@ -188,12 +198,22 @@ void PluginSelfHeal::act(bool local, PluginLinkCheck link, const std::string& mo
                      "app ships (link {}, running {}, bundled {})",
                      link == PluginLinkCheck::Relinked ? "re-pointed" : "current",
                      facts.reported_version, facts.bundled_version);
+        if (check_followed_job_) {
+            // The job's completion flow may still be on screen.
+            restart_wait_ = PluginTurnStep::WaitForJob;
+            recheck_restart();
+            return;
+        }
         restart_moonraker();
         return;
     }
 }
 
 void PluginSelfHeal::on_job_state_changed() {
+    if (check_waits_for_job_) {
+        on_plugin_reported();
+        return;
+    }
     if (restart_wait_ == PluginTurnStep::WaitForJob) {
         recheck_restart();
     }

@@ -586,7 +586,7 @@ TEST_CASE_METHOD(SelfHealFixture, "which app starts restart Moonraker for the pl
         int relink_exit;
         int restart_exit;
         int restarts;          ///< restarts asked for, all starts so far
-        bool printing = false; ///< a job runs during this start and is gone by the next
+        bool printing = false; ///< a job runs at this start; the check and its restart follow it
         int toasts = -1;       ///< toasts so far, where it matters
     };
     struct Life {
@@ -614,9 +614,7 @@ TEST_CASE_METHOD(SelfHealFixture, "which app starts restart Moonraker for the pl
           {"1.2.0", 0, 3, 3},
           {"1.2.0", 0, 3, 3, false, 3},
           {"1.3.0", 0, 3, 4}}},
-        {"still waiting for a job when the app stops",
-         false,
-         {{"1.0.1", 3, 0, 0, true}, {"1.0.1", 3, 0, 1}}},
+        {"a job is running at the start", false, {{"1.0.1", 3, 0, 0, true}, {"1.0.1", 3, 0, 1}}},
         {"a version pair a restart did not fix",
          true,
          {{"1.2.0", 0, 0, 1}, {"1.2.0", 0, 0, 1}, {"1.3.0", 0, 0, 2}}},
@@ -651,14 +649,20 @@ TEST_CASE_METHOD(SelfHealFixture, "which app starts restart Moonraker for the pl
             next_start_reports_absent();
         }
         // Each start ran the check, so an unchanged restart count is a decision.
-        CHECK(checks() == static_cast<int>(i) + 1);
+        CHECK(checks() == static_cast<int>(i) + (start.printing ? 0 : 1));
         CHECK(restarts() == start.restarts);
         if (start.toasts >= 0) {
             CHECK(toasts == start.toasts);
         }
         if (start.printing) {
-            test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
-            drain();
+            test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
+            settle();
+            CHECK(checks() == static_cast<int>(i) + 1);
+            auto& heal = PrintSelectPanelTestAccess::plugin_self_heal(*panel_);
+            REQUIRE(PluginSelfHealTestAccess::restart_waiting_for_screen(heal));
+            PluginSelfHealTestAccess::recheck_restart(heal);
+            settle();
+            CHECK(restarts() == start.restarts + 1);
         }
     }
 }

@@ -43,15 +43,17 @@ class PluginSelfHeal {
                    ScreenProbe screen);
 
     /// Discovery has reported the plugin (installed or not): run the check,
-    /// the first time in this process, once Moonraker's URL is known.
+    /// the first time in this process, once Moonraker's URL is known and no job
+    /// holds the printer.
     void on_plugin_reported();
 
-    /// The print lifecycle moved: a restart waiting for the job may go now.
+    /// The print lifecycle moved: a check or a restart waiting for the job may go now.
     void on_job_state_changed();
 
-    /// The check is running, so a plugin read as absent may yet turn out installed.
+    /// The check is running or waits for the job, so a plugin read as absent may yet
+    /// turn out installed.
     [[nodiscard]] bool checking() const {
-        return checking_;
+        return checking_ || check_waits_for_job_;
     }
 
   private:
@@ -82,6 +84,10 @@ class PluginSelfHeal {
     /// Re-runs the check until Moonraker's URL is known.
     ui::LvglTimerGuard url_timer_;
     bool checking_ = false;
+    /// The check was due while a job held the printer.
+    bool check_waits_for_job_ = false;
+    /// The check waited for a job, so a restart it asks for waits for the completion flow too.
+    bool check_followed_job_ = false;
     AsyncLifetimeGuard lifetime_;
 
     // Set when the check starts; a failed relink waits for the next start.
