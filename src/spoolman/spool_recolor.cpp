@@ -135,7 +135,7 @@ std::string color_words(const std::string& color_hex, const std::string& multi_c
         return {};
     }
     const auto rgb = parse_hex_color(color_hex);
-    return rgb ? get_color_name_from_hex(*rgb) : std::string();
+    return rgb ? get_color_name_from_hex(*rgb, hex_color_is_translucent(color_hex)) : std::string();
 }
 
 void patch_recolored_spool(ISpoolmanAPI& api, int spool_id, const json& patch,

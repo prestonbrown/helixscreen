@@ -1579,7 +1579,8 @@ void AmsEditOverlay::update_empty_page() {
     lv_subject_set_string(&last_product_subject_, last_product_buf_);
     const std::string material_line = material_color_line(
         product_line_of(last, false), last.material,
-        slot_has_colour(last) ? helix::ams::slot_color_name(last.color_rgb) : std::string());
+        slot_has_colour(last) ? helix::ams::slot_color_name(last.color_rgb, last.translucent)
+                              : std::string());
     snprintf(last_material_buf_, sizeof(last_material_buf_), "%s",
              has_last ? material_line.c_str() : "");
     lv_subject_set_string(&last_material_subject_, last_material_buf_);
@@ -3718,10 +3719,11 @@ void AmsEditOverlay::update_color_row() {
     const std::string list = multi ? SpoolForm::join_color_list(colors) : std::string();
     lv_subject_set_string(&color_current_multi_subject_, list.c_str());
     const bool color_set = form_.details_color_set || slot_has_colour(form_.working);
-    const std::string name = !color_set ? std::string()
-                             : form_.details_color_set
-                                 ? helix::get_color_name_from_hex(form_.details_color)
-                                 : helix::ams::slot_color_name(form_.working.color_rgb);
+    const std::string name =
+        !color_set ? std::string()
+        : form_.details_color_set
+            ? helix::get_color_name_from_hex(form_.details_color, form_.draft_translucent())
+            : helix::ams::slot_color_name(form_.working.color_rgb, form_.draft_translucent());
     lv_subject_set_string(&color_name_subject_, name.c_str());
     fit_color_name();
 
@@ -4171,7 +4173,8 @@ void AmsEditOverlay::update_spool_disagreement() {
         }
         uint32_t rgb = 0;
         if (differs.color && helix::parse_hex_color(form_.detail_original.color_hex.c_str(), rgb)) {
-            const std::string color = helix::get_color_name_from_hex(rgb);
+            const std::string color =
+                helix::get_color_name_from_hex(rgb, form_.detail_original.is_translucent());
             stated += stated.empty() ? color : ", " + color;
         }
         // What the spool says leads, so a narrow line cuts the words after it.

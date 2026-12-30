@@ -151,15 +151,18 @@ Key nearest_palette_key(const Entries& entries, uint32_t rgb, Key fallback) {
 }
 
 /**
- * @brief Map hex color value to human-readable name
+ * @brief Name a filament's or light's color
  *
  * Uses algorithmic color naming (HSL-based) with special names for
  * preset colors that have non-standard names (Gold, Bronze, Wood, etc.)
+ * A translucent color with no visible hue that is not dark is "Clear"; any other
+ * is "Translucent " and the name without its shade words ("Translucent Red").
  *
  * @param rgb Color as RGB packed uint32_t
+ * @param translucent Whether light shows through it
  * @return Human-readable color name
  */
-std::string get_color_name_from_hex(uint32_t rgb);
+std::string get_color_name_from_hex(uint32_t rgb, bool translucent);
 
 /// Whether @p text ("PLA Silk Blue") has a color among its words, in any case. A name that
 /// does needs no color added from the hex, which may well call the same color otherwise.
