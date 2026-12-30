@@ -78,9 +78,9 @@ Spool refresh() {
         // that reports no brand of its own -- AFC -- can only be named
         // through the identity cache.
         const auto identity = SpoolmanManager::find_identity(spool.source->spoolman_id);
-        const auto parts =
-            resolve_filament_label_parts(*spool.source, identity ? &*identity : nullptr,
-                                         ams::slot_color_name(spool.source->color_rgb));
+        const auto parts = resolve_filament_label_parts(
+            *spool.source, identity ? &*identity : nullptr,
+            ams::slot_color_name(spool.source->color_rgb, spool.source->translucent));
         // The material has its own row above this one, so it is joined out.
         brand_color = compose_filament_label(parts.brand, parts.name, "");
     }

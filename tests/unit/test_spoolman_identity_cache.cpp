@@ -240,7 +240,7 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     enum class Cache { Cold, Holds77, Dropped, Unresolvable };
     constexpr uint32_t kPink = 0xFFB6C1;
     // The word the color algorithm would give the slot.
-    const std::string algorithmic = helix::get_color_name_from_hex(kPink);
+    const std::string algorithmic = helix::get_color_name_from_hex(kPink, false);
     REQUIRE_FALSE(algorithmic.empty());
     struct Row {
         const char* what;
@@ -319,7 +319,7 @@ TEST_CASE_METHOD(IdentityCacheFixture,
         std::string label;
     };
     const Row row = GENERATE_COPY(values<Row>({
-        {"a color alone", true, 0, helix::get_color_name_from_hex(kPink) + " PLA"},
+        {"a color alone", true, 0, helix::get_color_name_from_hex(kPink, false) + " PLA"},
         {"no external spool: the card's own wording", false, 0, std::string(lv_tr("External"))},
         {"the cached identity", true, 55, "Polymaker Ambrosia Pink PLA"},
     }));

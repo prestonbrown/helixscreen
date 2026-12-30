@@ -155,6 +155,6 @@ struct StoredColors {
 
 /// The color name a label shows for a slot's color: empty when the slot has
 /// none (is_declarable_color), so a colorless lane is never called "Medium Gray".
-[[nodiscard]] std::string slot_color_name(uint32_t rgb);
+[[nodiscard]] std::string slot_color_name(uint32_t rgb, bool translucent);
 
 } // namespace helix::ams

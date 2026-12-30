@@ -420,6 +420,7 @@ TEST_CASE("describe_color names the neutral range", "[color][describe]") {
         {0x0B0D14, "Black"},      {0x111111, "Black"},      {0x1A1A1A, "Black"},
         {0x1E1E2E, "Black"},      {0x282828, "Black"},      {0x4A4A4A, "Deep Gray"},
         {0xE8E8E8, "Pale Gray"},  {0xF5F5F5, "White"},      {0xFFFFFF, "White"},
+        {0xF4FAFC, "White"},
     };
     for (const auto& [rgb, name] : rows) {
         INFO(std::hex << rgb);
@@ -431,15 +432,23 @@ TEST_CASE("describe_color names the neutral range", "[color][describe]") {
 }
 
 TEST_CASE("is_derived_color_name: describe_color's own names", "[color][describe]") {
+    const std::tuple<uint32_t, const char*> see_through[] = {{0xF4FAFC, "Clear"},
+                                                             {0xF5F5DC, "Clear"},
+                                                             {0xFF0000, "Translucent Red"},
+                                                             {0x111111, "Translucent Black"}};
+    for (const auto& [rgb, name] : see_through) {
+        CHECK(helix::get_color_name_from_hex(rgb, true) == name);
+    }
     for (const char* name :
          {"Black", "Deep Black", "White", "Gray", "Dark Gray", "Pale Gray", "Red", "Vibrant Red",
-          "Deep Muted Teal", "Light Soft Blue", "Medium Grayish Lime", "Pale Pink"}) {
+          "Deep Muted Teal", "Light Soft Blue", "Medium Grayish Lime", "Pale Pink",
+          "Translucent Red", "Translucent Gold"}) {
         INFO(name);
         CHECK(helix::is_derived_color_name(name));
     }
     for (const char* name :
-         {"Galaxy Black", "Navy", "Warm Grey", "", "Red Dark", "Gray Gray", "Dark", "Vibrant",
-          "Dark  Gray", " Black", "black", "Vibrant Gray", "Dark Black"}) {
+         {"Clear", "Galaxy Black", "Navy", "Warm Grey", "", "Red Dark", "Gray Gray", "Dark",
+          "Vibrant", "Dark  Gray", " Black", "black", "Vibrant Gray", "Dark Black"}) {
         INFO('"' << name << '"');
         CHECK_FALSE(helix::is_derived_color_name(name));
     }
