@@ -25,7 +25,7 @@ class LapLog {
                      ms(t - last_), ms(t - start_), heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                      heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 #else
-        spdlog::info("[{}] {} {} ms (total {} ms)", scope_, step, ms(t - last_), ms(t - start_));
+        spdlog::debug("[{}] {} {} ms (total {} ms)", scope_, step, ms(t - last_), ms(t - start_));
 #endif
         last_ = t;
     }

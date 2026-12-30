@@ -335,8 +335,8 @@ void HistoryDashboardPanel::refresh_data() {
     // Get time-filtered jobs from manager (DRY: uses shared cache)
     cached_jobs_ = history_manager_->get_jobs_since(since);
     update_coverage_note(!covered);
-    spdlog::info("[{}] Got {} jobs from manager (filter={})", get_name(), cached_jobs_.size(),
-                 static_cast<int>(current_filter_));
+    spdlog::debug("[{}] Got {} jobs from manager (filter={})", get_name(), cached_jobs_.size(),
+                  static_cast<int>(current_filter_));
 
     if (current_filter_ == HistoryTimeFilter::ALL_TIME) {
         // For ALL_TIME, use server.history.totals for accurate lifetime stats.

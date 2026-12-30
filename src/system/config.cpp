@@ -827,7 +827,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
 
     if (loaded_doc || load_read_failed) {
         // Load existing config
-        spdlog::info("[Config] Loading config from {}", path);
+        spdlog::debug("[Config] Loading config from {}", path);
 
         if (load_read_failed) {
             spdlog::error("[Config] Failed to read {}: {}", path, load_read_error);
@@ -1211,7 +1211,7 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
 
 std::string Config::df() const {
     if (active_printer_id_.empty()) {
-        spdlog::warn("[Config] df() called with no active printer, using 'default'");
+        spdlog::debug("[Config] df() called with no active printer, using 'default'");
         return "/printers/default/";
     }
     return "/printers/" + active_printer_id_ + "/";

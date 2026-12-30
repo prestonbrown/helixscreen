@@ -36,7 +36,7 @@ void LedAutoState::init(PrinterState& printer_state) {
     }
 
     initialized_ = true;
-    spdlog::info("[LedAutoState] Initialized (enabled={})", enabled_);
+    spdlog::debug("[LedAutoState] Initialized (enabled={})", enabled_);
 }
 
 void LedAutoState::deinit() {

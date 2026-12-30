@@ -739,7 +739,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
     {
         auto backend = std::make_unique<BacklightBackendSysfs>();
         if (backend->is_available()) {
-            spdlog::info("[Backlight] Auto-detected: Sysfs");
+            spdlog::debug("[Backlight] Auto-detected: Sysfs");
             return backend;
         }
     }
@@ -748,7 +748,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
     {
         auto backend = std::make_unique<BacklightBackendAllwinner>();
         if (backend->is_available()) {
-            spdlog::info("[Backlight] Auto-detected: Allwinner");
+            spdlog::debug("[Backlight] Auto-detected: Allwinner");
             return backend;
         }
     }
@@ -760,7 +760,7 @@ std::unique_ptr<BacklightBackend> BacklightBackend::create() {
     {
         auto backend = std::make_unique<BacklightBackendBrightnessCli>();
         if (backend->is_available()) {
-            spdlog::info("[Backlight] Auto-detected: BrightnessCLI");
+            spdlog::debug("[Backlight] Auto-detected: BrightnessCLI");
             return backend;
         }
     }

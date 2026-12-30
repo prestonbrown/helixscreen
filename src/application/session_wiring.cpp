@@ -120,8 +120,8 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             const size_t fingerprint = compute_hardware_fingerprint(a->hardware());
             const bool hw_changed = shared->changes.note(fingerprint);
             crash_handler::breadcrumb::note("disc", "hw_changed", hw_changed ? 1L : 0L);
-            spdlog::info("[Discovery] pass #{}: hardware shape {} (fingerprint=0x{:x})", n,
-                         hw_changed ? "changed" : "unchanged", fingerprint);
+            spdlog::debug("[Discovery] pass #{}: hardware shape {} (fingerprint=0x{:x})", n,
+                          hw_changed ? "changed" : "unchanged", fingerprint);
 
             // The print lifecycle is not yet updated from this discovery's status
             // (dispatch only queues it), so the status itself decides whether a print is

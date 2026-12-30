@@ -150,12 +150,12 @@ void Fb0MailboxSink::on_frame(const RemoteScreenFrame& f) {
     // without a debugger.
     if (log_count_ < 3) {
         ++log_count_;
-        spdlog::info("[RemoteScreen] on_frame ENTER #{}: area=({},{})-({},{}) "
-                     "disp={}x{} src_stride={} src_bpp={} cf={} fb={}x{} fb_bpp={} "
-                     "fb_stride={} map_size={}",
-                     log_count_, f.x1, f.y1, f.x2, f.y2, f.disp_w, f.disp_h, f.src_stride,
-                     remote_frame_src_bpp(f.src_format), f.color_format, fb_w_, fb_h_, fb_bpp_,
-                     fb_stride_, static_cast<unsigned long>(map_size_));
+        spdlog::debug("[RemoteScreen] on_frame ENTER #{}: area=({},{})-({},{}) "
+                      "disp={}x{} src_stride={} src_bpp={} cf={} fb={}x{} fb_bpp={} "
+                      "fb_stride={} map_size={}",
+                      log_count_, f.x1, f.y1, f.x2, f.y2, f.disp_w, f.disp_h, f.src_stride,
+                      remote_frame_src_bpp(f.src_format), f.color_format, fb_w_, fb_h_, fb_bpp_,
+                      fb_stride_, static_cast<unsigned long>(map_size_));
     }
 
     const BlitResult r =
@@ -180,8 +180,8 @@ void Fb0MailboxSink::on_frame(const RemoteScreenFrame& f) {
 
     if (log_count_ <= 3 && log_done_ < 3) {
         ++log_done_;
-        spdlog::info("[RemoteScreen] on_frame DONE #{} (copied {}x{} at ({},{}))", log_done_, r.w,
-                     r.h, r.x, r.y);
+        spdlog::debug("[RemoteScreen] on_frame DONE #{} (copied {}x{} at ({},{}))", log_done_, r.w,
+                      r.h, r.x, r.y);
     }
 }
 

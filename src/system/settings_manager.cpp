@@ -310,7 +310,7 @@ void SettingsManager::init_subjects() {
                      scanner_keymap_);
         scanner_keymap_ = "qwerty";
     }
-    spdlog::info("[SettingsManager] Loaded scanner keymap: {}", scanner_keymap_);
+    spdlog::debug("[SettingsManager] Loaded scanner keymap: {}", scanner_keymap_);
 
     subjects_initialized_ = true;
 

@@ -267,7 +267,7 @@ lv_obj_t* TouchCalibrationOverlay::create(lv_obj_t* parent) {
     // is deferred to show() so z-order lands above the pushed overlay panel.
     crosshair_ = helix::ui::find_required(overlay_root_, "crosshair", get_name());
 
-    spdlog::info("[{}] Overlay created successfully", get_name());
+    spdlog::debug("[{}] Overlay created successfully", get_name());
     return overlay_root_;
 }
 

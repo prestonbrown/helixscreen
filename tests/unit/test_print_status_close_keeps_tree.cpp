@@ -86,7 +86,7 @@ class LogCapture {
     /// "destroyed: <cause_while>", or 0 when there is none. Tree numbers are
     /// process-wide, so cases read them back rather than assume them.
     [[nodiscard]] int destroyed_tree_number(const std::string& cause_while) const {
-        const std::regex destroyed(R"(\[info\] \[PrintStatusPanel\] Print status tree #(\d+) )"
+        const std::regex destroyed(R"(\[debug\] \[PrintStatusPanel\] Print status tree #(\d+) )"
                                    R"(destroyed: )" +
                                    cause_while);
         int number = 0;

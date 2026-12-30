@@ -541,7 +541,7 @@ bool GCodeGLESRenderer::init_gl() {
     auto* window =
         SDL_CreateWindow("helix-gles-offscreen", 0, 0, 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     if (!window) {
-        spdlog::warn("[GCode GLES] SDL_CreateWindow failed: {}", SDL_GetError());
+        spdlog::debug("[GCode GLES] SDL_CreateWindow failed: {}", SDL_GetError());
         gl_init_failed_ = true;
         return false;
     }
@@ -2433,7 +2433,7 @@ void GCodeGLESRenderer::release_geometry_locked() {
     readback_buf_.shrink_to_fit();
 
     if (freed > 0) {
-        spdlog::info("[GCode GLES] Released geometry: {} MB freed", freed / (1024 * 1024));
+        spdlog::debug("[GCode GLES] Released geometry: {} MB freed", freed / (1024 * 1024));
     }
 }
 

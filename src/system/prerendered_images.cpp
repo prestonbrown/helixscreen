@@ -490,7 +490,7 @@ bool generate_cached_printer_image(const std::string& source_image_path, int wid
                        resized.data(), resized.size());
 
     if (result) {
-        spdlog::info("[PrinterCache] Generated {}x{} cache: {}", width, height, output_path);
+        spdlog::debug("[PrinterCache] Generated {}x{} cache: {}", width, height, output_path);
     }
     return result;
 }
@@ -535,7 +535,7 @@ void prune_printer_image_cache(int max_files, int max_keep) {
         }
     }
 
-    spdlog::info("[PrinterCache] Pruned {} old cache entries", to_remove);
+    spdlog::debug("[PrinterCache] Pruned {} old cache entries", to_remove);
 }
 
 } // namespace helix

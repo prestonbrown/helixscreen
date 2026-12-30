@@ -160,8 +160,8 @@ void AudioSettingsManager::refresh_backend_subjects() {
     auto& sm = SoundManager::instance();
     const int device = sm.has_alsa_backend() ? 1 : 0;
     const int music = sm.can_play_music() ? 1 : 0;
-    spdlog::info("[AudioSettingsManager] audio_device_available={} music_available={}", device,
-                 music);
+    spdlog::debug("[AudioSettingsManager] audio_device_available={} music_available={}", device,
+                  music);
     lv_subject_set_int(&audio_device_available_subject_, device);
     lv_subject_set_int(&music_available_subject_, music);
 }

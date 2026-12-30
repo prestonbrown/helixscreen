@@ -319,7 +319,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     open_lane_page(initial_info, open_on_picker);
     observe_lane();
 
-    spdlog::info(
+    spdlog::debug(
         "[AmsEditOverlay] Shown for slot {} (spoolman_id={}, brand={}, material={}, status={})",
         slot_index, initial_info.spoolman_id, initial_info.brand, initial_info.material,
         slot_status_to_string(initial_info.status));
@@ -636,7 +636,7 @@ lv_obj_t* AmsEditOverlay::create(lv_obj_t* parent) {
         lv_label_bind_text(badge_text, &spoolman_id_subject_, nullptr);
     }
 
-    spdlog::info("[AmsEditOverlay] Overlay created");
+    spdlog::debug("[AmsEditOverlay] Overlay created");
     return overlay_root_;
 }
 

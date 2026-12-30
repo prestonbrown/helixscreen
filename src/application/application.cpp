@@ -488,6 +488,9 @@ int Application::run(int argc, char** argv) {
 
     // Phase 1: Parse command line args
     if (!parse_args(argc, argv)) {
+        // Nothing has started, and a teardown would build the singletons it
+        // tears down, logging as it goes.
+        m_shutdown_complete = true;
         return 0; // Help shown or parse error
     }
 
@@ -1195,7 +1198,7 @@ void Application::ensure_project_root_cwd() {
 
     std::string data_root = helix::chdir_to_install_root(exe_path);
     if (!data_root.empty()) {
-        spdlog::info("[Application] Auto-detected data root: {}", data_root);
+        spdlog::debug("[Application] Auto-detected data root: {}", data_root);
         return;
     }
 
@@ -1203,7 +1206,7 @@ void Application::ensure_project_root_cwd() {
     // binary was invoked by still names it.
     data_root = helix::chdir_to_install_root(helix::app_invoked_path());
     if (!data_root.empty()) {
-        spdlog::info("[Application] Auto-detected data root from invoked path: {}", data_root);
+        spdlog::debug("[Application] Auto-detected data root from invoked path: {}", data_root);
         return;
     }
 
@@ -1268,7 +1271,7 @@ bool Application::init_config() {
     // Use separate config file for test mode to avoid conflicts with real printer settings
     const char* config_path = get_runtime_config()->test_mode ? RuntimeConfig::kTestConfigPath
                                                               : RuntimeConfig::kProdConfigPath;
-    spdlog::info("[Application] Using config: {}", config_path);
+    spdlog::debug("[Application] Using config: {}", config_path);
     // A Moonraker update removes the config links into printer_data, and
     // without a restarting service the watchdog starts this binary before
     // anything puts them back (#2147). Relink before init reads settings.json.
@@ -2305,7 +2308,7 @@ int Application::main_loop() {
                 m_splash_manager.needs_post_splash_refresh()) {
                 m_splash_invalidation_suppression.end();
                 restore_flush_callback();
-                spdlog::info(
+                spdlog::debug(
                     "[Application] Post-splash handoff: flush callback restored, painting UI");
 
                 lv_obj_t* screen = lv_screen_active();

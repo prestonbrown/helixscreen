@@ -193,9 +193,9 @@ void FilamentConsumptionTracker::on_print_state_changed(PrintJobState state) {
     case PrintJobState::ERROR:
         if (print_in_progress_) {
             flush_all_sinks();
-            spdlog::info("[FilamentTracker] Print ended in state {}; "
-                         "flushed sinks",
-                         static_cast<int>(state));
+            spdlog::debug("[FilamentTracker] Print ended in state {}; "
+                          "flushed sinks",
+                          static_cast<int>(state));
         }
         active_ = false;
         print_in_progress_ = false;
