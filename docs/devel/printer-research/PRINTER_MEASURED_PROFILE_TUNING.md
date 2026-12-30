@@ -322,7 +322,7 @@ Saved by each group from stock, added in this order (the order shifts the split,
 - Acceleration is most of the gain. Outer wall speed is chosen for looks.
 - Printed, 9 g part, same spool: stock 35m15 (34m36 estimated), Fast 28m27 (27m38 estimated). Saved
   6m48, 19%, against 6m58 estimated. Both used 3829 mm of filament.
-- Judged side by side by the owner (12-30): largely indistinguishable, surface finish basically the
+- Judged side by side by the owner (12-30): walls identical by eye, surface finish basically the
   same, so 8000 mm/s2 and 200 mm/s on outer walls pass on this part. Both lifted at the thinnest
   corner. One part, one material, one printer.
 - Enlarged photos show small differences on the Fast part: more wisps in the narrow slit, and a wider
