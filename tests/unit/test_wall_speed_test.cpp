@@ -504,6 +504,16 @@ TEST_CASE_METHOD(RunFixture, "Test prints open on the filament that is loaded",
     printer.forget_filament_picks();
     CHECK(printer.material() == "ABS");
 
+    // Without a button for it nothing is chosen, and nothing prints until one is.
+    spool.material = "PC";
+    AmsState::instance().set_external_spool_info(spool);
+    drain();
+    CHECK(printer.preset() == -1);
+    CHECK(printer.refusal(true, true) == helix::ui::ToolpathRefusal::NoPreset);
+    printer.select_preset(2);
+    CHECK(printer.refusal(true, true) != helix::ui::ToolpathRefusal::NoPreset);
+    printer.forget_filament_picks();
+
     AmsState::instance().clear_external_spool_info();
     drain();
     CHECK(printer.material() == "PLA");

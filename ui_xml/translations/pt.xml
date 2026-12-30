@@ -3662,6 +3662,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." pt="Sem resposta: verifique o endereço IP e se este dispositivo está na rede da impressora."/>
   <translation tag="No backup" pt="Sem reserva"/>
   <translation tag="No buffer data available" pt="Nenhum dado de buffer disponível"/>
+  <translation tag="No button matches the loaded filament. Pick one." pt="Nenhum botão corresponde ao filamento carregado. Escolha um."/>
   <translation tag="No camera — use USB barcode scanner" pt="Sem câmera — use leitor de código de barras USB"/>
   <translation tag="No cancel macro was found. Add these lines yourself." pt="Nenhuma macro de cancelar encontrada. Adicione estas linhas você mesmo."/>
   <translation tag="No chamber temperature sensor detected" pt="Nenhum sensor de temperatura da câmara detectado"/>

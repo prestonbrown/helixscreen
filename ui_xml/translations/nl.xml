@@ -3662,6 +3662,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." nl="Geen antwoord: controleer het IP-adres en of dit apparaat op het netwerk van de printer zit."/>
   <translation tag="No backup" nl="Geen reserve"/>
   <translation tag="No buffer data available" nl="Geen bufferdata beschikbaar"/>
+  <translation tag="No button matches the loaded filament. Pick one." nl="Geen knop past bij het geladen filament. Kies er een."/>
   <translation tag="No camera — use USB barcode scanner" nl="Geen camera — gebruik een USB-barcodescanner"/>
   <translation tag="No cancel macro was found. Add these lines yourself." nl="Geen annuleermacro gevonden. Voeg deze regels zelf toe."/>
   <translation tag="No chamber temperature sensor detected" nl="Geen kamertemperatuursensor gedetecteerd"/>

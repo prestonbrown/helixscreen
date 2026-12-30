@@ -3662,6 +3662,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ko="응답 없음: IP 주소와 이 기기가 프린터와 동일한 네트워크에 연결되어 있는지 확인하세요."/>
   <translation tag="No backup" ko="백업 없음"/>
   <translation tag="No buffer data available" ko="사용 가능한 버퍼 데이터 없음"/>
+  <translation tag="No button matches the loaded filament. Pick one." ko="로드된 필라멘트와 일치하는 버튼이 없습니다. 하나를 선택하세요."/>
   <translation tag="No camera — use USB barcode scanner" ko="카메라 없음 — USB 바코드 스캐너를 사용하세요"/>
   <translation tag="No cancel macro was found. Add these lines yourself." ko="취소 매크로를 찾지 못했습니다. 다음 줄을 직접 추가하세요."/>
   <translation tag="No chamber temperature sensor detected" ko="감지된 챔버 온도 센서가 없습니다"/>

@@ -3662,6 +3662,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." tr="Yanıt yok. IP adresini ve cihazın yazıcıyla aynı ağda olduğunu kontrol edin."/>
   <translation tag="No backup" tr="Yedek yok"/>
   <translation tag="No buffer data available" tr="Tampon verisi yok"/>
+  <translation tag="No button matches the loaded filament. Pick one." tr="Hiçbir düğme yüklü filamentle eşleşmiyor. Birini seçin."/>
   <translation tag="No camera — use USB barcode scanner" tr="Kamera yok — USB barkod okuyucu kullanın"/>
   <translation tag="No cancel macro was found. Add these lines yourself." tr="İptal makrosu bulunamadı. Bu satırları kendiniz ekleyin."/>
   <translation tag="No chamber temperature sensor detected" tr="Kabin sıcaklık sensörü algılanmadı"/>

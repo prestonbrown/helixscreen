@@ -3791,6 +3791,7 @@ translations:
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": '응답 없음: IP 주소와 이 기기가 모바일 데이터가 아닌 프린터와 동일한 WiFi에 연결되어 있는지 확인하세요.'
   "No answer: check the IP address and that this device is on the printer's network.": '응답 없음: IP 주소와 이 기기가 프린터와 동일한 네트워크에 연결되어 있는지 확인하세요.'
   No backup: "백업 없음"
+  No button matches the loaded filament. Pick one.: '로드된 필라멘트와 일치하는 버튼이 없습니다. 하나를 선택하세요.'
   No buffer data available: '사용 가능한 버퍼 데이터 없음'
   No camera — use USB barcode scanner: '카메라 없음 — USB 바코드 스캐너를 사용하세요'
   No cancel macro was found. Add these lines yourself.: '취소 매크로를 찾지 못했습니다. 다음 줄을 직접 추가하세요.'

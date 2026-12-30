@@ -48,6 +48,8 @@ std::string refusal_message(ToolpathRefusal refusal, const tuning::MachineMacros
         return lv_tr("The printer is not ready.");
     case ToolpathRefusal::StartCommands:
         return test_print_start_refusal(macros);
+    case ToolpathRefusal::NoPreset:
+        return lv_tr("No button matches the loaded filament. Pick one.");
     }
     return {};
 }

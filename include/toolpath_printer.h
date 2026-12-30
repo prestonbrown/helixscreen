@@ -35,6 +35,7 @@ enum class ToolpathRefusal : int {
     JobHoldsMachine,
     NotReady,
     StartCommands, ///< test_print_start_refusal() says why
+    NoPreset,      ///< the loaded filament fits no preset and none is picked
 };
 
 /// Keeps the printer's own acceleration limit across every print of a shipped toolpath, the
@@ -120,7 +121,8 @@ class ToolpathPrinter {
     /// Back to what is loaded, for a test that opens: the filament picked last time may be gone.
     void forget_filament_picks();
     void select_preset(int slot);
-    /// The preset picked, else the one that fits the loaded filament, else the first.
+    /// The preset picked, else the one that fits the loaded filament: -1 when none does. The
+    /// first when the loaded filament is not known.
     [[nodiscard]] int preset() const;
     /// The lanes a part can print from: loaded, reachable by a tool, and with known
     /// temperatures. Empty without a filament system, while it is bypassed, and on a tool

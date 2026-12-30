@@ -182,7 +182,7 @@ table above.
 - **A picked lane is changed to after the start macro**, and the file ends with the per-tool usage a
   filament box reads (`toolpath::tool_usage()`).
 - **The run counts once its first patch is down**: `first_patch_seconds()` have passed since the
-  first extrusion and the file has advanced by one patch's share. The time alone also runs through
+  first extrusion and the file has reached the second patch's label. The time alone also runs through
   a start macro's purge and a filament change. A print that ended before
   that leaves nothing to pick: the run before it went when its job started.
 - **Which print is offered, a changed factor, a restart or a lost connection**: `WALL_SPEED_TEST.md`

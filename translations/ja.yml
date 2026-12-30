@@ -3815,6 +3815,7 @@ translations:
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "応答がありません: IPアドレスと、このデバイスがモバイルデータではなくプリンターのWi-Fiに接続されているか確認してください。"
   "No answer: check the IP address and that this device is on the printer's network.": "応答がありません: IPアドレスと、このデバイスがプリンターと同じネットワークにあるか確認してください。"
   No backup: "予備なし"
+  No button matches the loaded filament. Pick one.: 'ロード中のフィラメントに合うボタンがありません。1つ選んでください。'
   No buffer data available: バッファーデータがありません
   No camera — use USB barcode scanner: カメラなし — USB バーコードスキャナーを使用してください
   No cancel macro was found. Add these lines yourself.: 'キャンセルマクロが見つかりません。次の行を自分で追加してください。'

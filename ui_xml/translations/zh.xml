@@ -3662,6 +3662,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." zh="无响应:请检查 IP 地址,并确认此设备与打印机在同一网络。"/>
   <translation tag="No backup" zh="无备用"/>
   <translation tag="No buffer data available" zh="无可用缓冲器数据"/>
+  <translation tag="No button matches the loaded filament. Pick one." zh="没有与已装耗材匹配的按钮。请选择一个。"/>
   <translation tag="No camera — use USB barcode scanner" zh="无摄像头 — 请使用 USB 条码扫描器"/>
   <translation tag="No cancel macro was found. Add these lines yourself." zh="未找到取消宏。请自行添加以下行。"/>
   <translation tag="No chamber temperature sensor detected" zh="未检测到腔体温度传感器"/>

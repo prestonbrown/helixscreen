@@ -3722,6 +3722,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ru="Нет ответа: проверьте IP-адрес и что это устройство в сети принтера."/>
   <translation tag="No backup" ru="Без резерва"/>
   <translation tag="No buffer data available" ru="Данные буфера недоступны"/>
+  <translation tag="No button matches the loaded filament. Pick one." ru="Ни одна кнопка не подходит к загруженному филаменту. Выберите одну."/>
   <translation tag="No camera — use USB barcode scanner" ru="Нет камеры — используйте USB сканер штрих-кодов"/>
   <translation tag="No cancel macro was found. Add these lines yourself." ru="Макрос отмены не найден. Добавьте эти строки сами."/>
   <translation tag="No chamber temperature sensor detected" ru="Датчик температуры камеры не обнаружен"/>

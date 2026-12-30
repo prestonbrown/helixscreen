@@ -3682,6 +3682,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." sv="Inget svar. Kontrollera IP-adressen och att enheten är ansluten till skrivarens nätverk."/>
   <translation tag="No backup" sv="Ingen säkerhetskopia"/>
   <translation tag="No buffer data available" sv="Inga buffertdata tillgängliga"/>
+  <translation tag="No button matches the loaded filament. Pick one." sv="Ingen knapp passar det inmatade filamentet. Välj en."/>
   <translation tag="No camera — use USB barcode scanner" sv="Ingen kamera. Använd en USB-streckkodsläsare"/>
   <translation tag="No cancel macro was found. Add these lines yourself." sv="Inget avbrytningsmakro hittades. Lägg själv till dessa rader."/>
   <translation tag="No chamber temperature sensor detected" sv="Ingen kammartemperatursensor upptäcktes"/>

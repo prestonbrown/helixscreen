@@ -3815,6 +3815,7 @@ translations:
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Нет ответа: проверьте IP-адрес и что это устройство в Wi-Fi принтера, а не в мобильной сети."
   "No answer: check the IP address and that this device is on the printer's network.": "Нет ответа: проверьте IP-адрес и что это устройство в сети принтера."
   No backup: "Без резерва"
+  No button matches the loaded filament. Pick one.: 'Ни одна кнопка не подходит к загруженному филаменту. Выберите одну.'
   No buffer data available: Данные буфера недоступны
   No camera — use USB barcode scanner: Нет камеры — используйте USB сканер штрих-кодов
   No cancel macro was found. Add these lines yourself.: Макрос отмены не найден. Добавьте эти строки сами.

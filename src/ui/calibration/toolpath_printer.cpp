@@ -294,7 +294,7 @@ int ToolpathPrinter::preset() const {
         return *preset_;
     }
     const auto loaded = get_active_material();
-    return loaded ? std::max(0, presets::slot_for_material(loaded->material_name)) : 0;
+    return loaded ? presets::slot_for_material(loaded->material_name) : 0;
 }
 
 std::vector<helix::AvailableSlot> ToolpathPrinter::lanes() const {
@@ -417,6 +417,9 @@ ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
     const FilamentOpHeater* heater = get_filament_op_heater();
     if (!printer_reachable(state_) || (heater && heater->pending())) {
         return ToolpathRefusal::NotReady;
+    }
+    if (!lane() && preset() < 0) {
+        return ToolpathRefusal::NoPreset;
     }
     if (!fits) {
         return ToolpathRefusal::DoesNotFit;

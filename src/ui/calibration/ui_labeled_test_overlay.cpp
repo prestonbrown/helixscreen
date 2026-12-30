@@ -351,6 +351,8 @@ std::string LabeledTestOverlay::refusal_text(ToolpathRefusal refusal,
         return lv_tr("The printer is not ready.");
     case ToolpathRefusal::StartCommands:
         return test_print_start_refusal(macros);
+    case ToolpathRefusal::NoPreset:
+        return lv_tr("No button matches the loaded filament. Pick one.");
     }
     return {};
 }

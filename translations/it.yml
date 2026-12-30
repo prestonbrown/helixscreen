@@ -3815,6 +3815,7 @@ translations:
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Nessuna risposta: controlla l'indirizzo IP e che questo dispositivo sia sul Wi-Fi della stampante, non sui dati mobili."
   "No answer: check the IP address and that this device is on the printer's network.": "Nessuna risposta: controlla l'indirizzo IP e che questo dispositivo sia sulla rete della stampante."
   No backup: "Nessuna riserva"
+  No button matches the loaded filament. Pick one.: 'Nessun pulsante corrisponde al filamento caricato. Scegline uno.'
   No buffer data available: Nessun dato buffer disponibile
   No camera — use USB barcode scanner: Nessuna telecamera — usa scanner USB per codici a barre
   No cancel macro was found. Add these lines yourself.: Nessuna macro di annullamento trovata. Aggiungi tu queste righe.

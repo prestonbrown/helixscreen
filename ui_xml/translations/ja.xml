@@ -3662,6 +3662,7 @@
   <translation tag="No answer: check the IP address and that this device is on the printer&apos;s network." ja="応答がありません: IPアドレスと、このデバイスがプリンターと同じネットワークにあるか確認してください。"/>
   <translation tag="No backup" ja="予備なし"/>
   <translation tag="No buffer data available" ja="バッファーデータがありません"/>
+  <translation tag="No button matches the loaded filament. Pick one." ja="ロード中のフィラメントに合うボタンがありません。1つ選んでください。"/>
   <translation tag="No camera — use USB barcode scanner" ja="カメラなし — USB バーコードスキャナーを使用してください"/>
   <translation tag="No cancel macro was found. Add these lines yourself." ja="キャンセルマクロが見つかりません。次の行を自分で追加してください。"/>
   <translation tag="No chamber temperature sensor detected" ja="チャンバー温度センサーが検出されません"/>

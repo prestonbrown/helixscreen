@@ -3760,6 +3760,7 @@ translations:
   "No answer: check the IP address and that this device is on the printer's Wi-Fi, not mobile data.": "Yanıt yok. IP adresini ve mobil veri yerine yazıcının Wi-Fi ağına bağlı olduğunuzu kontrol edin."
   "No answer: check the IP address and that this device is on the printer's network.": "Yanıt yok. IP adresini ve cihazın yazıcıyla aynı ağda olduğunu kontrol edin."
   No backup: "Yedek yok"
+  No button matches the loaded filament. Pick one.: 'Hiçbir düğme yüklü filamentle eşleşmiyor. Birini seçin.'
   "No buffer data available": "Tampon verisi yok"
   "No camera — use USB barcode scanner": "Kamera yok — USB barkod okuyucu kullanın"
   No cancel macro was found. Add these lines yourself.: "İptal makrosu bulunamadı. Bu satırları kendiniz ekleyin."

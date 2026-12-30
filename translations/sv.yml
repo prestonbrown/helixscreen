@@ -3908,6 +3908,7 @@ translations:
   'No answer: check the IP address and that this device is on the printer''s Wi-Fi, not mobile data.': Inget svar. Kontrollera IP-adressen och att enheten är ansluten till skrivarens wifi, inte mobilnätet.
   'No answer: check the IP address and that this device is on the printer''s network.': Inget svar. Kontrollera IP-adressen och att enheten är ansluten till skrivarens nätverk.
   No backup: Ingen säkerhetskopia
+  No button matches the loaded filament. Pick one.: 'Ingen knapp passar det inmatade filamentet. Välj en.'
   No buffer data available: Inga buffertdata tillgängliga
   No camera — use USB barcode scanner: Ingen kamera. Använd en USB-streckkodsläsare
   No cancel macro was found. Add these lines yourself.: Inget avbrytningsmakro hittades. Lägg själv till dessa rader.

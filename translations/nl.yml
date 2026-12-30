@@ -3900,6 +3900,7 @@ translations:
   'No answer: check the IP address and that this device is on the printer''s Wi-Fi, not mobile data.': 'Geen antwoord: controleer het IP-adres en of dit apparaat op de WiFi van de printer zit, niet op mobiele data.'
   'No answer: check the IP address and that this device is on the printer''s network.': 'Geen antwoord: controleer het IP-adres en of dit apparaat op het netwerk van de printer zit.'
   No backup: "Geen reserve"
+  No button matches the loaded filament. Pick one.: 'Geen knop past bij het geladen filament. Kies er een.'
   No buffer data available: Geen bufferdata beschikbaar
   No camera — use USB barcode scanner: Geen camera — gebruik een USB-barcodescanner
   No cancel macro was found. Add these lines yourself.: Geen annuleermacro gevonden. Voeg deze regels zelf toe.
