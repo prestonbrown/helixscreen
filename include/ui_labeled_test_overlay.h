@@ -70,8 +70,8 @@ class LabeledTestOverlay : public OverlayBase {
         size_t max_values;
         bool (*plausible)(double value);
         std::string filename;
-        /// Starts the file's comment before its first labeled piece.
-        const char* first_piece;
+        /// Starts the file's comment before each labeled piece; its number and a slash follow.
+        const char* piece;
         /// nullopt when it does not fit or cannot print @p values.
         std::optional<tuning::PrintPlan> (*plan)(const tuning::GeneratedPrint& p,
                                                  const std::vector<double>& values);
@@ -158,9 +158,14 @@ class LabeledTestOverlay : public OverlayBase {
     /// offered; settle() is what brings it up to date.
     struct Record {
         Run run;
-        /// Its job completed, or came as far as `partial`.
+        /// Its job completed, or laid the first piece of a test that allows `partial`.
         bool judgeable = false;
-        std::optional<tuning::PrintPlan::Partial> partial;
+        /// The first piece is laid after both: the time extruding, and the file read.
+        struct Partial {
+            int seconds = 0;
+            int percent = 0;
+        };
+        std::optional<Partial> partial;
         /// Where the file lays its labeled pieces, in percent.
         int pieces_from = 0;
         int pieces_to = 100;

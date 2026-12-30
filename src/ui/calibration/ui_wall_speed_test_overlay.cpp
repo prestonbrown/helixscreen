@@ -62,7 +62,7 @@ WallSpeedTestOverlay& get_wall_speed_test_overlay() {
 WallSpeedTestOverlay::WallSpeedTestOverlay()
     : LabeledTestOverlay({"[WallSpeedTest]", "wall_test", kRunDbKey, "speeds", wall_test::kBands,
                           wall_test::kBands, wall_test::is_plausible, wall_test::upload_filename(),
-                          "; band 1/", plan_print, generate}) {}
+                          "; band ", plan_print, generate}) {}
 
 void WallSpeedTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(any_clean_, 0, "wall_test_any_clean", subjects_);

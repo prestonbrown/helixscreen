@@ -36,18 +36,22 @@ tuning::GeneratedPrint with_safe_flow(tuning::GeneratedPrint p, const std::vecto
     return p;
 }
 
+/// The most a patch can be asked for on this printer.
+double highest_flow(const tuning::GeneratedPrint& p) {
+    return std::clamp(flow_test::flow_ceiling(p, p.max_velocity_mm_s), 2.0,
+                      static_cast<double>(max_flow::kMaxSettableMm3S));
+}
+
 std::optional<tuning::PrintPlan> plan_print(const tuning::GeneratedPrint& print,
                                             const std::vector<double>& flows) {
     const auto p = with_safe_flow(print, flows);
     const auto patches = flow_test::layout(p, flows);
-    if (!patches) {
+    if (!patches || flows.back() > highest_flow(p)) {
         return std::nullopt;
     }
-    // The patches take equal shares of the file.
     return tuning::PrintPlan{flow_test::estimate_print_seconds(p, *patches),
                              flow_test::filament_mm(p, *patches),
-                             tuning::PrintPlan::Partial{flow_test::first_patch_seconds(p, *patches),
-                                                        100 / static_cast<int>(flows.size()) + 1}};
+                             flow_test::first_patch_seconds(p, *patches)};
 }
 
 std::string generate(const tuning::GeneratedPrint& print, const std::vector<double>& flows) {
@@ -65,7 +69,7 @@ MaxFlowTestOverlay& get_max_flow_test_overlay() {
 MaxFlowTestOverlay::MaxFlowTestOverlay()
     : LabeledTestOverlay({"[MaxFlowTest]", "flow_test", kRunDbKey, "flows", 1, flow_test::kPatches,
                           [](double v) { return max_flow::is_settable(v); },
-                          flow_test::upload_filename(), "; label 1/", plan_print, generate}) {}
+                          flow_test::upload_filename(), "; label ", plan_print, generate}) {}
 
 void MaxFlowTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(picked_subject_, -1, "flow_test_picked", subjects_);
@@ -100,9 +104,7 @@ void MaxFlowTestOverlay::register_callbacks() {
 // The range
 
 double MaxFlowTestOverlay::ceiling() const {
-    const auto p = params();
-    return std::clamp(flow_test::flow_ceiling(p, p.max_velocity_mm_s), 2.0,
-                      static_cast<double>(max_flow::kMaxSettableMm3S));
+    return highest_flow(params());
 }
 
 tuning::ValueRange MaxFlowTestOverlay::clamped(tuning::ValueRange range) const {

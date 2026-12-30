@@ -438,13 +438,15 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
     next_.emplace();
     next_->run = Run{values, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool),
                      !printer_.lane() && printer_.catalog_id().empty()};
-    next_->partial = planned->partial;
+    if (planned->first_piece_seconds) {
+        next_->partial = Record::Partial{*planned->first_piece_seconds, 100};
+    }
     start_seen_ = false;
     ToolpathPrinter::Request request;
     request.filename = test_.filename;
     request.no_file_text = range_changed_text();
     request.generate = [p = params(machine), values, plan = test_.plan, generate = test_.generate,
-                        first_piece = test_.first_piece, this,
+                        piece = std::string(test_.piece), this,
                         tok = object_lifetime_.token()](const toolpath::PrintJob& job) mutable {
         static_cast<tuning::MachineSetup&>(p) = job.machine;
         p.max_accel_mm_s2 = job.max_accel_mm_s2;
@@ -463,11 +465,15 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
             return static_cast<int>(100 * std::min(at, size) / size);
         };
         tok.defer("LabeledTestOverlay::pieces",
-                  [this, from = percent(gcode.find(first_piece)) + kProgressMargin,
+                  [this, from = percent(gcode.find(piece + "1/")) + kProgressMargin,
+                   second = percent(gcode.find(piece + "2/")) + kProgressMargin,
                    to = percent(gcode.rfind(tuning::kPiecesEnd)) - kProgressMargin]() {
                       if (next_) {
                           next_->pieces_from = from;
                           next_->pieces_to = to;
+                          if (next_->partial) {
+                              next_->partial->percent = second;
+                          }
                       }
                   });
         return gcode;
@@ -733,8 +739,8 @@ LabeledTestOverlay::parse(const nlohmann::json& doc) const {
     record.pieces_from = json_util::safe_int(doc, "pieces_from");
     record.pieces_to = json_util::safe_int(doc, "pieces_to", 100);
     if (const auto* partial = json_util::find_object(doc, "partial")) {
-        record.partial = tuning::PrintPlan::Partial{json_util::safe_int(*partial, "seconds"),
-                                                    json_util::safe_int(*partial, "percent")};
+        record.partial = Record::Partial{json_util::safe_int(*partial, "seconds"),
+                                         json_util::safe_int(*partial, "percent")};
     }
     return record;
 }

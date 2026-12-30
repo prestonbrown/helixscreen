@@ -48,13 +48,9 @@ struct GeneratedPrint : MachineSetup {
 struct PrintPlan {
     int seconds = 0; ///< heat-up excluded
     double filament_mm = 0.0;
-    /// A print cut short is worth judging once it has extruded for this long and its file has
-    /// come this far. nullopt: only a complete print is.
-    struct Partial {
-        int seconds = 0;
-        int percent = 0;
-    };
-    std::optional<Partial> partial;
+    /// How long the first piece takes, for a test whose print cut short is worth judging once
+    /// that piece is laid. nullopt: only a complete print is.
+    std::optional<int> first_piece_seconds;
 };
 
 /// What the prime line, or a start macro's own, takes of the front edge.
