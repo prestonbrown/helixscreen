@@ -5,7 +5,7 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0-beta.7] - 2026-12-29
+## [1.2.0-beta.8] - 2026-12-30
 
 This beta adds a max flow test, an emergency stop button that can stay on screen all the time, and Swedish. Bambu AMS, ACE and BMCU units on AFC work better, and the Settings pages are shorter.
 
@@ -26,6 +26,7 @@ This beta adds a max flow test, an emergency stop button that can stay on screen
 
 - **Input shaper results** (#2482, #2483) - on current Klipper the vibration left after calibration could read far too high, such as 88%. The table now shows smoothing, Before and After name each shaper, and the Help button explains the screen.
 - Pressure advance calibration fits small and portrait screens.
+- Built-in test prints run at 100% speed and flow, whatever the last print left set.
 - The 0.6 and 0.8 mm test cubes have shallower letters, so they print cleaner.
 
 **Filament**
@@ -46,6 +47,8 @@ This beta adds a max flow test, an emergency stop button that can stay on screen
 
 - **QIDI Q2** - no more warnings about hardware a stock Q2 does not have.
 - **Slow printers** - a folder that takes long to list no longer brings up a timeout warning again and again.
+- **Lighter start** - the check of the HelixPrint plugin at startup ran thousands of short programs and could take half a minute on a small board. It now runs fewer than a hundred, and waits until a print is over.
+- **Out of memory** - when the printer closes HelixScreen to free memory, the message says so instead of showing a signal number.
 
 **Lights and setup**
 
@@ -12147,7 +12150,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
-[1.2.0-beta.7]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.6...v1.2.0-beta.7
+[1.2.0-beta.8]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.6...v1.2.0-beta.8
 [1.2.0-beta.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.5...v1.2.0-beta.6
 [1.2.0-beta.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.5
 [1.2.0-beta.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.2...v1.2.0-beta.3

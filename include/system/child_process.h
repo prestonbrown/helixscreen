@@ -148,10 +148,16 @@ ChildWaitResult wait_for_exit(pid_t pid, std::chrono::milliseconds timeout,
 /// can drain the child's output pipe. Returning false ends the wait early and
 /// terminates the child the same way a timeout does; its return value is ignored
 /// during the grace period.
+///
+/// With @p end_group, for a child spawned with ChildOptions::new_session, both
+/// signals go to its whole process group, and once the child itself is gone or
+/// the grace is over SIGKILL ends whatever of the group is left. A child that
+/// exits on its own leaves the rest of its group running.
 ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_point deadline,
                                    std::chrono::milliseconds term_grace,
                                    std::chrono::milliseconds poll_interval,
-                                   const std::function<bool()>& on_poll = {});
+                                   const std::function<bool()>& on_poll = {},
+                                   bool end_group = false);
 
 /// run_child_capture() with this timeout waits as long as the child takes.
 inline constexpr std::chrono::milliseconds kNoChildTimeout{0};
@@ -166,6 +172,10 @@ struct CaptureOptions {
     ChildEnvironment* env = nullptr;
     std::chrono::milliseconds term_grace{500};
     std::chrono::milliseconds poll_interval{20};
+    /// Run the child in a session of its own and end everything it started
+    /// with it at a timeout or cancel (terminate_and_reap's end_group). Off
+    /// for a command that may start a service, which has to outlive it.
+    bool end_group = false;
     /// Runs before every poll; false ends the child (outcome Cancelled).
     std::function<bool()> keep_waiting;
 };

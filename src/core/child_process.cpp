@@ -263,7 +263,7 @@ int ChildWaitResult::exit_code() const {
 
 namespace {
 
-enum class Poll { Running, Reaped, Failed };
+enum class Poll { Running, Exited, Reaped, Failed };
 
 Poll poll_once(pid_t pid, ChildWaitResult& result) {
     for (;;) {
@@ -281,6 +281,22 @@ Poll poll_once(pid_t pid, ChildWaitResult& result) {
         result.wait_errno = errno;
         return Poll::Failed;
     }
+}
+
+/// poll_once() that leaves an exited child for waitpid() to reap (Exited).
+Poll peek_once(pid_t pid, ChildWaitResult& result) {
+#if defined(ESP_PLATFORM)
+    return poll_once(pid, result);
+#else
+    siginfo_t info{};
+    while (::waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOHANG | WNOWAIT) != 0) {
+        if (errno != EINTR) {
+            result.wait_errno = errno;
+            return Poll::Failed;
+        }
+    }
+    return info.si_pid == pid ? Poll::Exited : Poll::Running;
+#endif
 }
 
 } // namespace
@@ -310,7 +326,7 @@ ChildWaitResult wait_for_exit(pid_t pid, std::chrono::milliseconds timeout,
 ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_point deadline,
                                    std::chrono::milliseconds term_grace,
                                    std::chrono::milliseconds poll_interval,
-                                   const std::function<bool()>& on_poll) {
+                                   const std::function<bool()>& on_poll, bool end_group) {
     ChildWaitResult result;
 
     for (;;) {
@@ -335,13 +351,27 @@ ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_po
         std::this_thread::sleep_for(poll_interval);
     }
 
-    ::kill(pid, SIGTERM);
+    const auto signal_child = [&](int sig) {
+        // The group exists once the child has run setsid(); until then the
+        // child is alone.
+        if (!end_group || ::kill(-pid, sig) != 0) {
+            ::kill(pid, sig);
+        }
+    };
+    signal_child(SIGTERM);
+    bool exited = false;
     const auto grace_end = std::chrono::steady_clock::now() + term_grace;
     for (;;) {
         if (on_poll) {
             on_poll();
         }
-        const Poll state = poll_once(pid, result);
+        // An exited leader stays unreaped until the SIGKILL below: it keeps its
+        // pid, so the group id cannot pass to an unrelated process.
+        const Poll state = end_group ? peek_once(pid, result) : poll_once(pid, result);
+        if (state == Poll::Exited) {
+            exited = true;
+            break;
+        }
         if (state != Poll::Running) {
             return result;
         }
@@ -351,8 +381,8 @@ ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_po
         std::this_thread::sleep_for(poll_interval);
     }
 
-    ::kill(pid, SIGKILL);
-    result.killed = true;
+    signal_child(SIGKILL);
+    result.killed = !exited;
     while (::waitpid(pid, &result.status, 0) < 0) {
         if (errno != EINTR) {
             result.wait_errno = errno;
@@ -408,7 +438,9 @@ ChildCapture run_child_capture(const std::vector<std::string>& argv,
     ChildIo io;
     io.stdout_fd = options.capture_stdout ? fds[1] : -1;
     io.stderr_fd = options.capture_stderr ? fds[1] : -1;
-    const pid_t pid = spawn_child(program.c_str(), args.data(), env->envp(), io);
+    ChildOptions child_options;
+    child_options.new_session = options.end_group;
+    const pid_t pid = spawn_child(program.c_str(), args.data(), env->envp(), io, child_options);
     const int spawn_errno = errno;
     if (capture) {
         close(fds[1]); // the child holds its own copy
@@ -441,10 +473,13 @@ ChildCapture run_child_capture(const std::vector<std::string>& argv,
     };
     const auto deadline = timeout == kNoChildTimeout ? std::chrono::steady_clock::time_point::max()
                                                      : std::chrono::steady_clock::now() + timeout;
-    result.wait = terminate_and_reap(pid, deadline, options.term_grace, options.poll_interval, [&] {
-        drain();
-        return !options.keep_waiting || options.keep_waiting();
-    });
+    result.wait = terminate_and_reap(
+        pid, deadline, options.term_grace, options.poll_interval,
+        [&] {
+            drain();
+            return !options.keep_waiting || options.keep_waiting();
+        },
+        options.end_group);
     drain();
     if (capture) {
         close(fds[0]);

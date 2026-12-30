@@ -33,10 +33,14 @@ using ProcessRunner =
 
 /// The real runner: forks /bin/sh to exec @p argv, never interpreting its words,
 /// and captures the output while it waits. BLOCKING: never on the LVGL thread.
+/// A timeout ends @p argv alone: a service it started, or a flasher it handed
+/// over to, keeps running.
 CommandResult run_process(const std::vector<std::string>& argv, int timeout_seconds);
 
 /// run_process() that also ends the running command, as at a timeout, once
-/// @p cancel turns true. @p cancel must outlive every call through the runner.
+/// @p cancel turns true. Either one ends everything the command started too, so
+/// it is not for a command that starts a service. @p cancel must outlive every
+/// call through the runner.
 ProcessRunner cancellable_process_runner(const std::atomic<bool>& cancel);
 
 /// @p run for a command that must not be stopped part way: once @p cancel is
