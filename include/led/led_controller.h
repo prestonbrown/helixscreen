@@ -4,9 +4,11 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
+#include "core/timer_guard.h"
 #include "helix_shared_callback.h"
 #include "led/led_backend.h"
 #include "led/led_devices.h"
+#include "led/light_fade.h"
 #include "subject_managed_panel.h"
 
 #include <cstdint>
@@ -94,6 +96,13 @@ class NativeBackend {
     void turn_off(const std::string& strip_id, SuccessCallback on_success = nullptr,
                   ErrorCallback on_error = nullptr, SuccessCallback on_queued = nullptr,
                   bool silent = false);
+
+    /// set_color() without recording the color as the strip's: a fade's in-between level.
+    void send_color(const std::string& strip_id, const StripColor& color,
+                    SuccessCallback on_success, ErrorCallback on_error, SuccessCallback on_queued,
+                    bool silent);
+    /// Record @p color as the strip's without sending it: where a fade is heading.
+    void cache_color(const std::string& strip_id, const StripColor& color);
 
     /// Update per-strip color cache from Moonraker status update JSON.
     /// True when @p status carried one of this backend's strips.
@@ -281,9 +290,6 @@ class MacroBackend {
                                NativeBackend::SuccessCallback on_success = nullptr,
                                NativeBackend::ErrorCallback on_error = nullptr);
 
-    /// Check if a macro's state can be tracked (ON_OFF = yes, TOGGLE = no)
-    [[nodiscard]] bool has_known_state(const std::string& macro_name) const;
-
   private:
     /// Run the macro's gcode_field, or its toggle macro when that is empty.
     void run(const std::string& macro_name, std::string LedMacroInfo::*gcode_field,
@@ -337,6 +343,16 @@ class OutputPinBackend {
                         NativeBackend::SuccessCallback on_success = nullptr,
                         NativeBackend::ErrorCallback on_error = nullptr,
                         NativeBackend::SuccessCallback on_queued = nullptr, bool silent = false);
+
+    /// set_value() without recording the value as the pin's: a fade's in-between level.
+    void send_value(const std::string& pin_id, double value,
+                    NativeBackend::SuccessCallback on_success,
+                    NativeBackend::ErrorCallback on_error, NativeBackend::SuccessCallback on_queued,
+                    bool silent);
+    /// Record @p value as the pin's without sending it: where a fade is heading.
+    void cache_value(const std::string& pin_id, double value) {
+        pin_values_[pin_id] = value;
+    }
 
     /// Update pin values from Moonraker status JSON.
     /// True when @p status carried one of this backend's pins.
@@ -458,12 +474,15 @@ class LedController {
 
     /// Bring @p id back to @p look: the strip's own color, then each of its effects. A device
     /// with no captured color is switched on as set_power(true) does.
-    void restore_look(const std::string& id, const LightLook& look, bool silent = false);
+    void restore_look(const std::string& id, const LightLook& look, bool silent = false,
+                      bool fade = false);
 
-    /// Switch exactly @p ids on or off.
-    void set_power(const std::vector<std::string>& ids, bool on, bool silent = false);
+    /// Switch exactly @p ids on or off. With @p fade, a strip or PWM pin dims there
+    /// over half a second (see fade_power()).
+    void set_power(const std::vector<std::string>& ids, bool on, bool silent = false,
+                   bool fade = false);
 
-    /// Switch @p ids per next_power_on(); returns the state sent.
+    /// Switch @p ids per next_power_on(), fading; returns the state sent.
     bool toggle_power(const std::vector<std::string>& ids);
 
     /// Show a look (an RGB tint plus a W level 0.0-1.0) at @p brightness_pct on
@@ -691,6 +710,23 @@ class LedController {
     /// state is read back even when the command changed nothing Klipper publishes.
     void query_led_state();
     std::set<std::string> pending_query_ids_;
+
+    /// Start fading @p id on or off and record the end state at once. False, having done
+    /// nothing, when this switch is to be one plain command: a device that cannot dim or
+    /// is already there, an unknown look, a running effect, Animations off or a busy
+    /// printer. @p to is a native strip's on color when it is not set_power()'s.
+    bool fade_power(const std::string& id, bool on, bool silent,
+                    const NativeBackend::StripColor* to = nullptr);
+    /// The color set_power() or a look puts on a native strip.
+    [[nodiscard]] NativeBackend::StripColor look_color(const LedStripInfo& device, uint32_t rgb,
+                                                       double w, int brightness_pct) const;
+    /// Start a fade's timer; it stops once no light is held.
+    void arm_fade_timer();
+    void drop_fades();
+
+    LightFade fade_{{[] { return lv_tick_get(); }, &LedController::fade_blocked}};
+    helix::ui::LvglTimerGuard fade_timer_;
+    static bool fade_blocked();
 
     /// The LED sections of the last configfile.config applied; deinit() drops it.
     nlohmann::json configfile_config_;

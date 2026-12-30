@@ -120,6 +120,7 @@ src/led/led_auto_state.cpp
 src/led/led_controller.cpp
 src/led/led_devices.cpp
 src/led/led_device_page.cpp
+src/led/light_fade.cpp
 # The app menus that take plugin items call these; with plugins compiled out the menu API answers empty.
 src/plugin/plugin_menu.cpp
 src/plugin/plugin_menu_context.cpp

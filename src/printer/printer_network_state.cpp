@@ -333,6 +333,12 @@ void PrinterNetworkState::update_nav_buttons_enabled() {
     }
 }
 
+bool PrinterNetworkState::takes_gcode() {
+    return lv_subject_get_int(&printer_connection_state_) ==
+               static_cast<int>(ConnectionState::CONNECTED) &&
+           lv_subject_get_int(&klippy_state_) == static_cast<int>(KlippyState::READY);
+}
+
 bool PrinterNetworkState::connection_live() {
     const auto state = static_cast<ConnectionState>(lv_subject_get_int(&printer_connection_state_));
     return state != ConnectionState::DISCONNECTED && state != ConnectionState::FAILED;

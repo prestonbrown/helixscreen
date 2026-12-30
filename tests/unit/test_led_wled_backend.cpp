@@ -36,13 +36,9 @@ TEST_CASE("WledBackend: with no API, every command reports an error", "[led][wle
         // With no callback either, nothing is left to report to.
         REQUIRE_NOTHROW(send(backend, nullptr));
     }
-}
-
-TEST_CASE("WledBackend: poll_status with no API calls on_complete", "[led][wled]") {
-    WledBackend backend;
     bool completed = false;
     backend.poll_status([&]() { completed = true; });
-    REQUIRE(completed);
+    CHECK(completed);
 }
 
 // poll_status / discovery against the mock's real-shaped envelope (#1241)
