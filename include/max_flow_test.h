@@ -5,8 +5,10 @@
 // flow, with that flow printed on a tab joined to it. The user takes the highest patch without
 // gaps, which is the most this hotend melts of this material at this temperature.
 //
-// Each flow is held for a whole patch, so nothing has to be measured, and the patches do not
-// print in order of flow, so a nozzle that slowly warms or cools does not look like a limit.
+// Each flow is held for a whole patch, so nothing has to be measured. The patches print from the
+// lowest flow up, each after its own labeled tab: an extruder that gives up spoils no lower patch,
+// and a print stopped there holds everything up to it. The tab prints at a safe flow, so every
+// patch starts from the same melt.
 //
 // Pure: no LVGL, no network. docs/devel/MAX_VOLUMETRIC_FLOW.md.
 
@@ -23,17 +25,27 @@ namespace helix::flow_test {
 inline constexpr double kAccelMmS2 = 5000.0;
 
 inline constexpr int kPatches = 8;
-/// Each patch of the wide test melts this much more than the one before it.
-inline constexpr double kWideFactor = 1.3;
+/// The highest flow of a range is at least this many times the lowest.
+inline constexpr double kMinReach = 1.2;
 
-/// The wide test's flows for a hotend thought to melt @p start_mm3_s, lowest first: from a
-/// little under it to several times it. Whole numbers from 10 up, tenths below. A flow over
-/// @p ceiling_mm3_s is left out (0: no ceiling), and so is one that rounds to the flow before it.
-[[nodiscard]] std::vector<double> wide_flows(double start_mm3_s, double ceiling_mm3_s);
+/// The flows a test covers, from its first patch to its last.
+struct Range {
+    double low = 0.0;
+    double high = 0.0;
+};
 
-/// The fine test's flows, evenly spaced from the wide test's last clean flow to its first bad
-/// one, both included. Empty when the two leave nothing between them to test.
-[[nodiscard]] std::vector<double> fine_flows(double clean_mm3_s, double bad_mm3_s);
+/// The range to test a hotend with that is thought to melt @p limit_mm3_s: from a little under it
+/// to twice it, since stock limits are careful, or less far when it was @p measured.
+[[nodiscard]] Range range_around(double limit_mm3_s, bool measured);
+
+/// @p range within what the test takes: @p ceiling_mm3_s at most, and kMinReach wide. A range too
+/// narrow keeps its low end when it can.
+[[nodiscard]] Range clamped(Range range, double ceiling_mm3_s);
+
+/// The patches' flows, lowest first, each larger than the one before it by the same factor, both
+/// ends included. Whole numbers from 10 up, tenths below; two that round alike are one patch.
+/// Empty when the range leaves nothing between its ends to test.
+[[nodiscard]] std::vector<double> flows_over(const Range& range);
 
 /// "22" or "3.5": a flow as the plastic and the screen both show it.
 [[nodiscard]] std::string flow_text(double mm3_s);
@@ -68,7 +80,6 @@ struct Patch {
     double tab_y_min = 0.0;
     double y_min = 0.0; ///< where the tab ends and the patch begins
     double y_max = 0.0;
-    int order = 0; ///< 1-based: when it prints
 };
 
 /// Where each of @p flows goes: lowest at the back left, rising to the right, then the front

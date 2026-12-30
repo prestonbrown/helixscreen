@@ -624,6 +624,9 @@ translations:
   Are you sure? This will power off or restart the printer.: 确定吗？这将关闭或重启打印机。
   Are you sure? This will power off or restart this device.: 确定吗？这将关闭或重启此设备。
   Arrows + Home: '方向键 + 归位'
+  Around OrcaSlicer's limit for this material: '以 OrcaSlicer 对此材料的上限为准'
+  Around your saved limit: '以您保存的上限为准'
+  Around your toolhead's limit: '以工具头的上限为准'
   Arrows: '方向键'
   Ask before switching to another tool: '切换到其他工具前先询问'
   Ask before the Advanced panel shuts down or reboots: '在高级面板关机或重启前先询问'
@@ -2764,6 +2767,7 @@ translations:
   High flags a problem sooner: "高灵敏度会更早发现问题"
   High flags objects on the bed sooner: "高灵敏度会更早发现热床上的物体"
   High-temp: '高温'
+  Highest: '最高'
   Hold anywhere to cancel: 长按任意位置取消
   Hold slicer prints that do not fit: '暂缓不适合的切片软件打印'
   Hold the chamber light on after a pause, error or cancel: "暂停、出错或取消后保持腔体灯常亮"
@@ -3422,6 +3426,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: 请降低打印机配置中的细分或最大速度，然后重启固件。
   Lower the nozzle until it just touches the print.: "降低喷嘴，直到刚好接触打印件。"
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: 请降低切片软件耗材配置中的温度，或仅在热端支持时调高 max_temp。
+  Lowest: '最低'
   Lowest notification level that interrupts with a toast: '以浮层提醒打断的最低通知级别'
   M to toggle: 按 M 切换
   'MAC:': MAC：
@@ -4154,7 +4159,6 @@ translations:
   Or Enter Manually: 或手动输入
   Or instead of turning the others: 或者，无需转动其他螺丝
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer 耗材收缩率：{}'
-  OrcaSlicer's limit for this material: 'OrcaSlicer 对此材料的上限'
   Orifice diameter of the nozzle fitted to this head: "此工具头所装喷嘴的直径"
   Original: '原始'
   Original file location unknown: 原始文件位置未知
@@ -5656,7 +5660,6 @@ translations:
   Start print anyway?: 仍要开始打印吗？
   Start the calibration again: 请重新开始校准
   Start the calibration again from the screen.: '请从屏幕重新开始校准。'
-  Start value: '起始值'
   Started: 已开始
   Starting: '正在启动'
   Starting Creality's services...: '正在启动 Creality 服务...'
@@ -6161,7 +6164,7 @@ translations:
   The heater will cycle on and off several times.: 加热器将多次开关循环。
   The height where the left side is cleanest, then where the front is.: "左侧最干净的高度，然后是前面最干净的高度。"
   The helper macros are installed and activate after Klipper restarts.: '帮助宏已安装，将在 Klipper 重启后启用。'
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: '最高的一块也很好，实际上限可能更高。请从此值开始再次打印。'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: '最高的一块也很好，实际上限可能更高。请再次打印以测试更高的值。'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7090,7 +7093,6 @@ translations:
   Upload: 上传
   'A debug bundle is already being sent.': '正在发送调试捆绑包。'
   'Wait {} seconds before sending another debug bundle.': '请等待 {} 秒后再发送下一个调试捆绑包。'
-  Your saved limit: '您保存的上限'
   'Your screen froze': '屏幕卡住了'
   'Send a debug bundle to help find out why?': '要发送调试捆绑包以帮助查找原因吗？'
   'Send': '发送'
@@ -7359,6 +7361,7 @@ translations:
   Your files: '您的文件'
   Your first layer today: 今天的首层
   Your icons: '您的图标'
+  Your own range: '您自定的范围'
   Your print keeps running.: '打印将继续进行。'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: '您的打印开始或结束宏也会设置 LED。它与自动 LED 控制可能会互相覆盖。'
   Your printer at a glance: 一览您的打印机
@@ -7369,9 +7372,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: '打印机的配置由其固件管理，请在固件中设置这些值。'
   Your printer's manual has the parts and lubricant for your model.: "打印机手册列有适合您机型的部件和润滑剂。"
   Your start macro already sets a Z offset.: "你的启动宏已经设置了 Z 偏移。"
-  Your start value: '您的起始值'
   Your tool map changes have not been applied.: "你的工具映射更改尚未应用。"
-  Your toolhead's limit: '工具头的上限'
   Your usual build plate is on: '已放上常用的打印板'
   Your value holds to the top: "你的值保持到顶部"
   Your {0} is set up for {1}, but it looks stock.: '您的 {0} 设置为 {1}，但看起来是原厂状态。'

@@ -634,6 +634,9 @@ translations:
   Are you sure? This will power off or restart the printer.: Är du säker? Detta stänger av eller startar om skrivaren.
   Are you sure? This will power off or restart this device.: Är du säker? Detta stänger av eller startar om enheten.
   Arrows + Home: Piltangenter + Home
+  Around OrcaSlicer's limit for this material: 'Kring OrcaSlicers gräns för detta material'
+  Around your saved limit: 'Kring din sparade gräns'
+  Around your toolhead's limit: 'Kring skrivhuvudets gräns'
   Arrows: Pilar
   Ask before switching to another tool: Fråga innan ett annat verktyg väljs
   Ask before the Advanced panel shuts down or reboots: Fråga innan panelen Avancerat stängs av eller startas om
@@ -2787,6 +2790,7 @@ translations:
   High flags a problem sooner: Hög nivå markerar problem tidigare
   High flags objects on the bed sooner: Hög nivå markerar objekt på byggplattan tidigare
   High-temp: Hög temperatur
+  Highest: 'Högsta'
   Hold anywhere to cancel: Håll ned var som helst för att avbryta
   Hold slicer prints that do not fit: Håll tillbaka utskrifter från skivningsprogrammet som inte passar
   Hold the chamber light on after a pause, error or cancel: Låt kammarbelysningen vara tänd efter paus, fel eller avbrott
@@ -3473,6 +3477,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Sänk antalet mikrosteg eller maxhastigheten i skrivarens konfiguration och starta sedan om den fasta programvaran.
   Lower the nozzle until it just touches the print.: Sänk munstycket tills det precis vidrör utskriften.
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Sänk temperaturen i skivningsprogrammets filamentprofil eller höj max_temp endast om hotendens temperaturgräns tillåter det.
+  Lowest: 'Lägsta'
   Lowest notification level that interrupts with a toast: Lägsta aviseringsnivå som avbryter med en popup
   M to toggle: M för att växla
   'MAC:': 'MAC:'
@@ -4248,7 +4253,6 @@ translations:
   Or Enter Manually: Eller ange manuellt
   Or instead of turning the others: Eller i stället för att vrida de andra
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer-filamentets krympning: {}'
-  OrcaSlicer's limit for this material: 'OrcaSlicers gräns för detta material'
   Orifice diameter of the nozzle fitted to this head: Mynningsdiameter för munstycket i det här huvudet
   Original: Original
   Original file location unknown: Originalfilens plats är okänd
@@ -5775,7 +5779,6 @@ translations:
   Start print anyway?: Starta utskriften ändå?
   Start the calibration again: Starta kalibreringen igen
   Start the calibration again from the screen.: Starta kalibreringen igen från skärmen.
-  Start value: 'Startvärde'
   Started: Startad
   Starting: Startar
   Starting Creality's services...: Startar Crealitys tjänster...
@@ -6296,7 +6299,7 @@ translations:
   The heater will cycle on and off several times.: Värmaren slås på och av flera gånger.
   The height where the left side is cleanest, then where the front is.: Höjden där vänstersidan är renast och sedan där framsidan är renast.
   The helper macros are installed and activate after Klipper restarts.: Hjälpmakrona är installerade och aktiveras när Klipper startas om.
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'Den högsta ytan är ren, så den verkliga gränsen kan vara högre. Skriv ut igen och börja från detta värde.'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'Den högsta ytan är ren, så den verkliga gränsen kan vara högre. Skriv ut igen för att testa över den.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : Värddatorn skickade inte rörelser till styrkortet i tid, vanligen för att den är överbelastad. Orsaken kan vara hög processor- eller växlingsanvändning, ett långsamt SD-kort, instabil strömförsörjning eller en webbkameraström.
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7254,7 +7257,6 @@ translations:
   Upload: Ladda upp
   A debug bundle is already being sent.: Ett felsökningspaket skickas redan.
   Wait {} seconds before sending another debug bundle.: Vänta {} sekunder innan du skickar ett nytt felsökningspaket.
-  Your saved limit: 'Din sparade gräns'
   Your screen froze: Skärmen låste sig
   Send a debug bundle to help find out why?: Skicka ett felsökningspaket för att hjälpa till att ta reda på varför?
   Send: Skicka
@@ -7532,6 +7534,7 @@ translations:
   Your files: Dina filer
   Your first layer today: Ditt första lager i dag
   Your icons: Dina ikoner
+  Your own range: 'Ditt eget intervall'
   Your print keeps running.: Din utskrift fortsätter.
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Start- eller slutmakrot för utskriften styr också lysdioderna. Det och automatisk LED-styrning kan åsidosätta varandra.
   Your printer at a glance: Din skrivare i överblick
@@ -7542,9 +7545,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: Skrivarens fasta programvara hanterar konfigurationen, så ställ in dessa värden där.
   Your printer's manual has the parts and lubricant for your model.: Skrivarens handbok anger delarna och smörjmedlet för din modell.
   Your start macro already sets a Z offset.: Startmakrot ställer redan in en Z-förskjutning.
-  Your start value: 'Ditt startvärde'
   Your tool map changes have not been applied.: Ändringarna i verktygskartan har inte tillämpats.
-  Your toolhead's limit: 'Skrivhuvudets gräns'
   Your usual build plate is on: Din vanliga byggplatta sitter på
   Your value holds to the top: Ditt värde håller hela vägen till toppen
   Your {0} is set up for {1}, but it looks stock.: Din {0} är konfigurerad för {1}, men ser ut att vara i standardutförande.

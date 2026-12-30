@@ -628,6 +628,9 @@ translations:
   Are you sure? This will power off or restart the printer.: Na pewno? To wyłączy lub zrestartuje drukarkę.
   Are you sure? This will power off or restart this device.: Na pewno? To wyłączy lub zrestartuje to urządzenie.
   Arrows + Home: Strzałki + bazowanie
+  Around OrcaSlicer's limit for this material: 'Wokół limitu OrcaSlicer dla tego materiału'
+  Around your saved limit: 'Wokół twojego zapisanego limitu'
+  Around your toolhead's limit: 'Wokół limitu twojej głowicy'
   Arrows: Strzałki
   Ask before switching to another tool: Pytaj przed przełączeniem na inne narzędzie
   Ask before the Advanced panel shuts down or reboots: Pytaj, zanim panel Zaawansowane wyłączy lub zrestartuje urządzenie
@@ -2783,6 +2786,7 @@ translations:
   High flags a problem sooner: "Wysoka zgłasza problem wcześniej"
   High flags objects on the bed sooner: "Wysoka wcześniej zgłasza przedmioty na stole"
   High-temp: 'Wysoka temperatura'
+  Highest: 'Maksimum'
   Hold anywhere to cancel: Przytrzymaj gdziekolwiek, aby anulować
   Hold slicer prints that do not fit: Wstrzymuj wydruki ze slicera, które się nie mieszczą
   Hold the chamber light on after a pause, error or cancel: "Pozostaw oświetlenie komory włączone po pauzie, błędzie lub anulowaniu"
@@ -3461,6 +3465,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Zmniejsz mikrokroki albo maksymalną prędkość w konfiguracji drukarki, potem uruchom ponownie firmware.
   Lower the nozzle until it just touches the print.: "Opuszczaj dyszę, aż ledwie dotknie wydruku."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Obniż temperaturę w profilu filamentu w slicerze albo zwiększ max_temp tylko wtedy, gdy hotend jest do tego przystosowany.
+  Lowest: 'Minimum'
   Lowest notification level that interrupts with a toast: Najniższy poziom powiadomień, który przerywa dymkiem
   M to toggle: M, aby przełączyć
   'MAC:': 'MAC:'
@@ -4235,7 +4240,6 @@ translations:
   Or Enter Manually: Lub wpisz ręcznie
   Or instead of turning the others: Albo zamiast obracania pozostałych
   'OrcaSlicer filament shrinkage: {}': 'Skurcz filamentu w OrcaSlicer: {}'
-  OrcaSlicer's limit for this material: 'Limit OrcaSlicer dla tego materiału'
   Orifice diameter of the nozzle fitted to this head: "Średnica otworu dyszy zamontowanej w tej głowicy"
   Original: Oryginalny
   Original file location unknown: Nieznane położenie oryginalnego pliku
@@ -5744,7 +5748,6 @@ translations:
   Start print anyway?: Rozpocząć druk mimo to?
   Start the calibration again: Rozpocznij kalibrację ponownie
   Start the calibration again from the screen.: Rozpocznij kalibrację ponownie z ekranu.
-  Start value: 'Wartość początkowa'
   Started: Rozpoczęto
   Starting: 'Uruchamianie'
   Starting Creality's services...: 'Uruchamianie usług Creality...'
@@ -6250,7 +6253,7 @@ translations:
   The heater will cycle on and off several times.: Grzałka będzie się kilka razy włączać i wyłączać.
   The height where the left side is cleanest, then where the front is.: Wysokość, na której lewa strona jest najczystsza, a potem przód.
   The helper macros are installed and activate after Klipper restarts.: Makra pomocnicze są zainstalowane i zadziałają po restarcie Klippera.
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'Najwyższe pole jest czyste, więc prawdziwy limit może być wyższy. Wydrukuj ponownie, zaczynając od tej wartości.'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'Najwyższe pole jest czyste, więc prawdziwy limit może być wyższy. Wydrukuj ponownie, aby sprawdzić wyższe wartości.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'Komputer hosta nie wysłał ruchów do płyty sterującej na czas, zwykle z powodu przeciążenia: wysokie użycie CPU lub swapu, wolna karta SD, niestabilny zasilacz albo stream z kamery.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7198,7 +7201,6 @@ translations:
   Upload: Prześlij
   'A debug bundle is already being sent.': 'Pakiet diagnostyczny jest już wysyłany.'
   'Wait {} seconds before sending another debug bundle.': 'Odczekaj {} s przed wysłaniem kolejnego pakietu diagnostycznego.'
-  Your saved limit: 'Twój zapisany limit'
   'Your screen froze': 'Ekran się zawiesił'
   'Send a debug bundle to help find out why?': 'Wysłać pakiet diagnostyczny, aby pomóc znaleźć przyczynę?'
   'Send': 'Wyślij'
@@ -7476,6 +7478,7 @@ translations:
   Your files: Twoje pliki
   Your first layer today: Twoja pierwsza warstwa dziś
   Your icons: 'Twoje ikony'
+  Your own range: 'Twój własny zakres'
   Your print keeps running.: 'Wydruk trwa dalej.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Makro startu lub końca druku też ustawia LED. Może ono i Automatyczne sterowanie LED wzajemnie się nadpisywać.
   Your printer at a glance: Twoja drukarka w skrócie
@@ -7486,9 +7489,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: Firmware drukarki zarządza jej konfiguracją, więc ustaw te wartości tam.
   Your printer's manual has the parts and lubricant for your model.: Instrukcja drukarki podaje części i smar dla twojego modelu.
   Your start macro already sets a Z offset.: "Twoje makro startowe już ustawia offset Z."
-  Your start value: 'Twoja wartość początkowa'
   Your tool map changes have not been applied.: "Zmiany w mapie narzędzi nie zostały zastosowane."
-  Your toolhead's limit: 'Limit twojej głowicy'
   Your usual build plate is on: Leży twoja zwykła płyta robocza
   Your value holds to the top: Twoja wartość obowiązuje do góry
   Your {0} is set up for {1}, but it looks stock.: Twój {0} jest skonfigurowany dla {1}, ale wygląda na fabryczny.

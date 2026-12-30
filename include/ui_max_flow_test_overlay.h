@@ -9,6 +9,7 @@
 #include "toolpath_printer.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,13 +42,17 @@ class MaxFlowTestOverlay : public OverlayBase {
 
     void select_preset(int slot);
     void pick_lane(lv_obj_t* row);
-    void step_start(int steps);
-    void type_start();
-    /// "Print the test": the wide test, from the start value.
-    void print_wide();
+    /// Which end of the range a control changes.
+    enum class End { Low, High };
+    void step_end(End end, int steps);
+    void type_end(End end);
+    /// "Print the test": the range on the screen.
+    void print_range();
     /// The fine test, between the picked patch and the next one up.
     void print_fine();
     void to_setup();
+    /// "Print again": back to setup, above the printed range when even its highest patch is clean.
+    void print_again();
     void to_pick();
     void pick(int patch);
     void save();
@@ -61,9 +66,9 @@ class MaxFlowTestOverlay : public OverlayBase {
         int head = 0;
     };
 
-    /// The start value: what the user set, else the limit in use, else a cautious one.
-    [[nodiscard]] double start_flow() const;
-    void set_start(double mm3_s);
+    /// What the user set, else a range around the limit in use, else around a cautious one.
+    [[nodiscard]] flow_test::Range range() const;
+    void set_end(End end, double mm3_s);
     [[nodiscard]] flow_test::PrintParams params(const tuning::MachineSetup& machine,
                                                 const tuning::PrintArea& area) const;
     [[nodiscard]] ToolpathRefusal refusal() const;
@@ -79,8 +84,8 @@ class MaxFlowTestOverlay : public OverlayBase {
 
     ToolpathPrinter printer_;
     Stage stage_ = Setup;
-    /// 0: follow the limit in use.
-    double start_mm3_s_ = 0.0;
+    /// The user's own; empty follows the limit in use.
+    std::optional<flow_test::Range> own_range_;
     Run run_;
     /// What the print being prepared will leave as run_.
     Run pending_;
@@ -104,9 +109,9 @@ class MaxFlowTestOverlay : public OverlayBase {
     helix::Subject no_fine_{};
     helix::Subject lane_text_{};
     helix::Subject message_{};
-    helix::Subject start_{};
+    helix::Subject low_{};
+    helix::Subject high_{};
     helix::Subject source_{};
-    helix::Subject range_{};
     helix::Subject time_{};
     helix::Subject filament_{};
     helix::Subject primary_{};
@@ -115,9 +120,9 @@ class MaxFlowTestOverlay : public OverlayBase {
     std::array<helix::Subject, flow_test::kPatches> patch_{};
     char lane_buf_[96]{};
     char message_buf_[256]{};
-    char start_buf_[24]{};
+    char low_buf_[24]{};
+    char high_buf_[24]{};
     char source_buf_[96]{};
-    char range_buf_[48]{};
     char time_buf_[48]{};
     char filament_buf_[48]{};
     char primary_buf_[48]{};

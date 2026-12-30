@@ -156,15 +156,21 @@ table above.
 | `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml` | The screen; publishes `flow_test_*` |
 | `ToolpathPrinter::Request::generate` | Uploads, starts and follows the generated file like any test print |
 
-- **Wide test**: from the start value / 1.2, each patch 1.3 times the one before, none over
-  100 mm³/s. The start value is the limit in use, and the user can change it.
-- **Finer steps**: the same print between the picked patch and the next one up.
-- **One flow per patch, out of order**: nothing has to be measured on the part, and a nozzle that
-  drifts does not look like a limit. The two highest print last, so a skipping extruder spoils
-  nothing before them. Lines are as tall as the nozzle and 2.25 times as wide, which keeps the
-  speed moderate at a high flow.
-- **The tabs and labels print after every patch**, at a safe flow. A canceled print may have none;
-  the pick screen shows the patches where they lie on the bed, lowest at the back left.
+- **The range** (`flow_test::Range`): the user sets its lowest and highest flow. Until then it goes
+  around the limit in use, from the limit / 1.2 to twice it (`range_around()`): stock limits are
+  careful. Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
+  material gets a range around 8 mm³/s. `flows_over()` spaces the eight patches by one factor.
+- **The V0 that set the reach**: OrcaSlicer says 12 mm³/s for ASA; its patches were clean at 21
+  and had gaps at 22. A range to five times the limit spent half the plate on flows no such hotend
+  reaches.
+- **Finer steps**: the same print between the picked patch and the next one up. **Print again**
+  after picking the highest patch starts a range at that patch.
+- **Lowest flow first.** A skipping extruder spoils nothing before it, and the user can stop there.
+  Lines are as tall as the nozzle and 2.25 times as wide, which keeps the speed moderate at a high
+  flow.
+- **Each patch's tab and number print right before it**, at a safe flow, followed by a ten-second
+  rest: every patch starts from the same melt, and a canceled print keeps its numbers. The pick
+  screen shows the patches where they lie on the bed, lowest at the back left.
 - **Pressure advance is left alone.** A print cut short would leave a changed value behind.
   Acceleration is changed, and `ToolpathAccelLimit` puts it back after a cancel too.
 - **What was printed is stored** in the printer's Moonraker database (`helix-screen` /

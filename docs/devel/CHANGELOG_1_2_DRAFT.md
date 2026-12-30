@@ -84,6 +84,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 **Printers**
 
 - **More toolhead pictures** (#1873) - EVA 2.4, the Qidi X-3 series head and the Dragon Burner.
+- **Max flow test** - prints eight numbered patches, each faster than the last, over a range you can set; tap the best one to save how much your hotend can melt of that filament.
 - **Elegoo Centauri Carbon preset**, a K1 purge-chute X jog, and Z offset calibration on eddy probes.
 - **Forge-X: update from Mainsail and Fluidd** (#2147) - on the Stable channel, keeping your settings.
 

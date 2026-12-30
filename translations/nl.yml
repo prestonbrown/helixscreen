@@ -624,6 +624,9 @@ translations:
   Are you sure? This will power off or restart the printer.: Weet je het zeker? Hiermee wordt de printer uitgeschakeld of herstart.
   Are you sure? This will power off or restart this device.: Weet je het zeker? Hiermee wordt dit apparaat uitgeschakeld of herstart.
   Arrows + Home: Pijlen + home
+  Around OrcaSlicer's limit for this material: 'Rond de limiet van OrcaSlicer voor dit materiaal'
+  Around your saved limit: 'Rond je opgeslagen limiet'
+  Around your toolhead's limit: 'Rond de limiet van je printkop'
   Arrows: Pijlen
   Ask before switching to another tool: Vragen voor het wisselen naar een andere tool
   Ask before the Advanced panel shuts down or reboots: Vragen voordat het paneel Geavanceerd afsluit of herstart
@@ -2777,6 +2780,7 @@ translations:
   High flags a problem sooner: "Hoog meldt een probleem eerder"
   High flags objects on the bed sooner: "Hoog meldt voorwerpen op het bed eerder"
   High-temp: Hoge temp.
+  Highest: 'Hoogste'
   Hold anywhere to cancel: Houd ergens ingedrukt om te annuleren
   Hold slicer prints that do not fit: Slicerprints die niet passen vasthouden
   Hold the chamber light on after a pause, error or cancel: "Kamerverlichting aan laten na een pauze, fout of annulering"
@@ -3465,6 +3469,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Verlaag de microsteps of de maximale snelheid in de printerconfiguratie en herstart de firmware.
   Lower the nozzle until it just touches the print.: "Laat de nozzle zakken tot hij de print net raakt."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Verlaag de temperatuur in het filamentprofiel van de slicer, of verhoog max_temp alleen als de hotend daarvoor geschikt is.
+  Lowest: 'Laagste'
   Lowest notification level that interrupts with a toast: Laagste meldingsniveau dat onderbreekt met een pop-upmelding
   M to toggle: M om te wisselen
   'MAC:': 'MAC:'
@@ -4240,7 +4245,6 @@ translations:
   Or Enter Manually: Of handmatig invoeren
   Or instead of turning the others: Of in plaats van de andere te draaien
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer filamentkrimp: {}'
-  OrcaSlicer's limit for this material: 'Limiet van OrcaSlicer voor dit materiaal'
   Orifice diameter of the nozzle fitted to this head: Openingsdiameter van de nozzle op deze kop
   Original: Origineel
   Original file location unknown: Oorspronkelijke bestandslocatie onbekend
@@ -5750,7 +5754,6 @@ translations:
   Start print anyway?: Print toch starten?
   Start the calibration again: Kalibratie opnieuw starten
   Start the calibration again from the screen.: Start de kalibratie opnieuw vanaf het scherm.
-  Start value: 'Startwaarde'
   Started: Gestart
   Starting: Starten
   Starting Creality's services...: 'Creality-services starten...'
@@ -6258,7 +6261,7 @@ translations:
   The heater will cycle on and off several times.: De verwarming schakelt meerdere keren aan en uit.
   The height where the left side is cleanest, then where the front is.: De hoogte waarop de linkerkant het schoonst is, daarna die van de voorkant.
   The helper macros are installed and activate after Klipper restarts.: De hulpmacro's zijn geïnstalleerd en worden actief na een herstart van Klipper.
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'Het hoogste vlak is schoon, dus de echte limiet kan hoger liggen. Print opnieuw en begin met deze waarde.'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'Het hoogste vlak is schoon, dus de echte limiet kan hoger liggen. Print opnieuw om daarboven te testen.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'De hostcomputer stuurde bewegingen niet op tijd naar het controllerbord, meestal door overbelasting: hoog CPU- of swapgebruik, een trage SD-kaart, een instabiele voeding of een webcamstream.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7210,7 +7213,6 @@ translations:
   Upload: Uploaden
   'A debug bundle is already being sent.': 'Er wordt al een debugbundel verzonden.'
   'Wait {} seconds before sending another debug bundle.': 'Wacht {} seconden voordat je nog een debugbundel verzendt.'
-  Your saved limit: 'Je opgeslagen limiet'
   'Your screen froze': 'Het scherm liep vast'
   'Send a debug bundle to help find out why?': 'Een debugbundel verzenden om de oorzaak te helpen vinden?'
   'Send': 'Verzenden'
@@ -7488,6 +7490,7 @@ translations:
   Your files: Je bestanden
   Your first layer today: Je eerste laag vandaag
   Your icons: Eigen pictogrammen
+  Your own range: 'Je eigen bereik'
   Your print keeps running.: Je print loopt door.
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Je start- of eindmacro stuurt ook leds aan. Die en Automatische ledbediening kunnen elkaar overschrijven.
   Your printer at a glance: Je printer in één oogopslag
@@ -7498,9 +7501,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in.
   Your printer's manual has the parts and lubricant for your model.: De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model.
   Your start macro already sets a Z offset.: "Je startmacro stelt al een Z-offset in."
-  Your start value: 'Je startwaarde'
   Your tool map changes have not been applied.: "Je wijzigingen aan de tooltabel zijn niet toegepast."
-  Your toolhead's limit: 'Limiet van je printkop'
   Your usual build plate is on: Je gebruikelijke printplaat ligt erop
   Your value holds to the top: Je waarde geldt tot bovenaan
   Your {0} is set up for {1}, but it looks stock.: Je {0} is ingesteld voor {1}, maar lijkt standaard.

@@ -624,6 +624,9 @@ translations:
   Are you sure? This will power off or restart the printer.: 계속할까요? 프린터의 전원이 꺼지거나 재시작됩니다.
   Are you sure? This will power off or restart this device.: 계속할까요? 이 기기의 전원이 꺼지거나 재시작됩니다.
   Arrows + Home: 방향키 + 홈
+  Around OrcaSlicer's limit for this material: '이 재료의 OrcaSlicer 한계 기준'
+  Around your saved limit: '저장된 한계 기준'
+  Around your toolhead's limit: '툴헤드의 한계 기준'
   Arrows: 방향키
   Ask before switching to another tool: 다른 툴로 전환하기 전에 확인
   Ask before the Advanced panel shuts down or reboots: 고급 패널에서 종료 또는 재부팅하기 전에 확인
@@ -2749,6 +2752,7 @@ translations:
   High flags a problem sooner: "높을수록 문제를 더 빨리 감지합니다"
   High flags objects on the bed sooner: "높을수록 베드 위 물체를 더 빨리 감지합니다"
   High-temp: '고온용'
+  Highest: '최대'
   Hold anywhere to cancel: '취소하려면 아무 곳이나 길게 누르세요'
   Hold slicer prints that do not fit: '크기가 맞지 않는 슬라이서 출력물 보류'
   Hold the chamber light on after a pause, error or cancel: "일시정지, 오류 또는 취소 후 챔버 조명을 켜 둡니다"
@@ -3396,6 +3400,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: '프린터 구성에서 마이크로스텝(microsteps) 또는 최대 속도를 낮춘 후 펌웨어를 재시작하세요.'
   Lower the nozzle until it just touches the print.: "노즐이 출력물에 살짝 닿을 때까지 내리세요."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: '슬라이서의 필라멘트 프로필에서 온도를 낮추거나, 핫엔드가 해당 온도를 지원하는 경우에만 max_temp 값을 높이세요.'
+  Lowest: '최소'
   Lowest notification level that interrupts with a toast: '토스트 팝업으로 알림을 표시할 최소 중요도 수준'
   M to toggle: 'M 키로 전환'
   'MAC:': 'MAC:'
@@ -4127,7 +4132,6 @@ translations:
   Or Enter Manually: '또는 직접 입력'
   Or instead of turning the others: '또는 다른 나사를 돌리는 대신'
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer 필라멘트 수축률: {}'
-  OrcaSlicer's limit for this material: '이 재료의 OrcaSlicer 한계'
   Orifice diameter of the nozzle fitted to this head: '이 헤드에 장착된 노즐의 구경(내경)'
   Original: '원본'
   Original file location unknown: '원본 파일 위치를 알 수 없음'
@@ -5628,7 +5632,6 @@ translations:
   Start print anyway?: '그래도 출력을 시작할까요?'
   Start the calibration again: '보정을 다시 시작하세요'
   Start the calibration again from the screen.: '화면에서 보정을 다시 시작하세요.'
-  Start value: '시작값'
   Started: '시작됨'
   Starting: '시작 중'
   Starting Creality's services...: 'Creality 서비스 시작 중...'
@@ -6131,7 +6134,7 @@ translations:
   The heater will cycle on and off several times.: '히터가 여러 차례 켜졌다 꺼지기를 반복합니다.'
   The height where the left side is cleanest, then where the front is.: '왼쪽 면이 가장 깔끔한 높이를 먼저 확인한 후 전면이 가장 깔끔한 높이를 확인하세요.'
   The helper macros are installed and activate after Klipper restarts.: '보조 매크로가 설치되었으며 Klipper 재시작 후 활성화됩니다.'
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: '가장 높은 패치도 깨끗하므로 실제 한계는 더 높을 수 있습니다. 이 값부터 다시 출력하세요.'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: '가장 높은 패치도 깨끗하므로 실제 한계는 더 높을 수 있습니다. 다시 출력해 그 위를 테스트하세요.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : '호스트 컴퓨터가 제시간에 컨트롤러 보드로 이동 명령을 전송하지 못했습니다. 주로 높은 CPU 또는 스왑 사용량, 느린 SD 카드, 불안정한 전원 공급 또는 웹캠 스트리밍으로 인한 과부하가 원인입니다.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7059,7 +7062,6 @@ translations:
   Upload: '업로드'
   'A debug bundle is already being sent.': '디버그 번들을 이미 보내는 중입니다.'
   'Wait {} seconds before sending another debug bundle.': '다음 디버그 번들을 보내려면 {}초 기다리세요.'
-  Your saved limit: '저장된 한계'
   'Your screen froze': '화면이 멈췄습니다'
   'Send a debug bundle to help find out why?': '원인을 찾을 수 있도록 디버그 번들을 보낼까요?'
   'Send': '보내기'
@@ -7329,6 +7331,7 @@ translations:
   Your files: '내 파일'
   Your first layer today: '오늘의 첫 레이어 결과'
   Your icons: '내 아이콘'
+  Your own range: '직접 정한 범위'
   Your print keeps running.: '출력은 계속 진행됩니다.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: '출력 시작 또는 종료 매크로에서도 LED를 제어하고 있어 자동 LED 제어와 서로 덮어쓸 수 있습니다.'
   Your printer at a glance: '프린터 상태 한눈에 보기'
@@ -7339,9 +7342,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: '프린터 펌웨어가 구성을 관리하므로 해당 위치에서 이 값을 설정하세요.'
   Your printer's manual has the parts and lubricant for your model.: '사용 중인 모델에 맞는 부품 및 윤활유 정보는 프린터 설명서를 참조하세요.'
   Your start macro already sets a Z offset.: "시작 매크로가 이미 Z 오프셋을 설정합니다."
-  Your start value: '직접 정한 시작값'
   Your tool map changes have not been applied.: "툴 맵 변경 사항이 적용되지 않았습니다."
-  Your toolhead's limit: '툴헤드의 한계'
   Your usual build plate is on: '기본 빌드 플레이트가 장착됨'
   Your value holds to the top: '설정한 값이 맨 위까지 유지됩니다'
   Your {0} is set up for {1}, but it looks stock.: '{0} 장치가 {1}(으)로 설정되어 있지만 순정 상태로 보입니다.'

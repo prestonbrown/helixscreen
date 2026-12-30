@@ -5,7 +5,6 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <string_view>
 #include <utility>
@@ -31,25 +30,25 @@ constexpr double kEdgeMm = 2.0;
 constexpr double kTravelSpeedMmS = 150.0;
 constexpr double kTravelZMm = 3.0;
 constexpr double kRetractMm = tuning::kPrimeRetractMm;
-/// Before each patch: the melt left from the patch before it gets time to even out.
+/// Before each patch: the melt left from its tab gets time to even out.
 constexpr int kSettleMs = 10000;
 /// Low enough that a first layer's line ends hold, on a printer of any speed.
 /// A slow material gets shorter patches, so its slowest one ends in about this long.
 constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kLabelSpeedMmS = 20.0;
-constexpr double kFlowTextMm = 6.0;
-/// One layer of thin lines is hard to read on the same color.
-constexpr int kLabelLayers = 2;
-constexpr double kUnitTextMm = 3.0;
+constexpr double kFlowTextMm = 8.0;
+/// Thin lines are hard to read on ridges of the same color.
+constexpr int kLabelLayers = 3;
 /// A character's width and its step to the next, as parts of its height.
 constexpr double kCharWidth = 0.55;
 constexpr double kCharGap = 0.27;
 constexpr double kMinCharGapMm = 1.2;
 
-/// Out of order, so slow heat drift does not look like a flow limit. The two highest go last: an
-/// extruder that strips the filament on them spoils no lower patch.
-constexpr std::array<int, kPatches> kPrintOrder{2, 0, 4, 1, 5, 3, 6, 7};
+/// How far a range goes below and above the limit it is set around.
+constexpr double kBelowLimit = 1.2;
+constexpr double kAboveStockLimit = 2.0;
+constexpr double kAboveMeasuredLimit = 1.4;
 
 using Point = std::pair<double, double>;
 using Stroke = std::vector<Point>;
@@ -68,7 +67,6 @@ std::vector<Stroke> strokes_of(char c) {
     case '4':
         return {{{0, 2}, {0, 1}, {1, 1}}, {{1, 2}, {1, 0}}};
     case '5':
-    case 'S':
         return {{{1, 2}, {0, 2}, {0, 1}, {1, 1}, {1, 0}, {0, 0}}};
     case '6':
         return {{{1, 2}, {0, 2}, {0, 0}, {1, 0}, {1, 1}, {0, 1}}};
@@ -80,10 +78,6 @@ std::vector<Stroke> strokes_of(char c) {
         return {{{1, 1}, {0, 1}, {0, 2}, {1, 2}, {1, 0}, {0, 0}}};
     case '.':
         return {{{0.4, 0}, {0.6, 0}}};
-    case 'M':
-        return {{{0, 0}, {0, 2}, {0.5, 1}, {1, 2}, {1, 0}}};
-    case '/':
-        return {{{0, 0}, {1, 2}}};
     default:
         return {};
     }
@@ -111,16 +105,13 @@ void add_text(std::vector<Stroke>& out, std::string_view text, double x, double 
     }
 }
 
-/// The tab's flow, over its unit, both centered.
+/// The tab's flow, centered.
 std::vector<Stroke> label_strokes(const Patch& patch) {
-    constexpr std::string_view kUnit = "MM3/S";
     const std::string flow = flow_text(patch.flow);
     const double middle = (patch.x_min + patch.x_max) / 2.0;
     std::vector<Stroke> out;
-    add_text(out, flow, middle - text_width(flow, kFlowTextMm) / 2.0, patch.tab_y_min + 5.1,
-             kFlowTextMm);
-    add_text(out, kUnit, middle - text_width(kUnit, kUnitTextMm) / 2.0, patch.tab_y_min + 1.2,
-             kUnitTextMm);
+    add_text(out, flow, middle - text_width(flow, kFlowTextMm) / 2.0,
+             patch.tab_y_min + (kTabMm - kFlowTextMm) / 2.0, kFlowTextMm);
     return out;
 }
 
@@ -161,22 +152,22 @@ void add_flow(std::vector<double>& flows, double mm3_s) {
 
 } // namespace
 
-std::vector<double> wide_flows(double start_mm3_s, double ceiling_mm3_s) {
-    std::vector<double> flows;
-    double flow = start_mm3_s / 1.2;
-    for (int i = 0; i < kPatches; ++i, flow *= kWideFactor) {
-        if (ceiling_mm3_s > 0.0 && rounded_flow(flow) > ceiling_mm3_s) {
-            break;
-        }
-        add_flow(flows, flow);
-    }
-    return flows;
+Range range_around(double limit_mm3_s, bool measured) {
+    return {rounded_flow(limit_mm3_s / kBelowLimit),
+            rounded_flow(limit_mm3_s * (measured ? kAboveMeasuredLimit : kAboveStockLimit))};
 }
 
-std::vector<double> fine_flows(double clean_mm3_s, double bad_mm3_s) {
+Range clamped(Range range, double ceiling_mm3_s) {
+    range.low = std::clamp(range.low, 1.0, ceiling_mm3_s / kMinReach);
+    range.high = std::clamp(range.high, range.low * kMinReach, ceiling_mm3_s);
+    return range;
+}
+
+std::vector<double> flows_over(const Range& range) {
     std::vector<double> flows;
     for (int i = 0; i < kPatches; ++i) {
-        add_flow(flows, clean_mm3_s + (bad_mm3_s - clean_mm3_s) * i / (kPatches - 1));
+        add_flow(flows, range.low * std::pow(range.high / range.low,
+                                             static_cast<double>(i) / (kPatches - 1)));
     }
     return flows.size() > 2 ? flows : std::vector<double>{};
 }
@@ -235,12 +226,6 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
         patch.y_max = patch.y_min + length;
         patches.push_back(patch);
     }
-    int order = 0;
-    for (int i : kPrintOrder) {
-        if (i < count) {
-            patches[static_cast<size_t>(i)].order = ++order;
-        }
-    }
     return patches;
 }
 
@@ -290,7 +275,6 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
         tuning::e_per_mm(label_w, label_h, p.filament_diameter_mm, p.flow_ratio);
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int est = estimate_print_seconds(p, patches);
-    const int count = static_cast<int>(patches.size());
 
     std::string out;
     auto line = [&out](const std::string& s) {
@@ -300,7 +284,7 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
 
     line("; generated by HelixScreen Max Flow Test");
     line(fmt::format("; estimated printing time (normal mode) = {}m {}s", est / 60, est % 60));
-    line("; total layer number: 3");
+    line(fmt::format("; total layer number: {}", 1 + kLabelLayers));
     line(fmt::format("; layer_height = {:.2f}", h));
     line(fmt::format("; first_layer_height = {:.2f}", h));
     line(fmt::format("; max_z_height = {:.2f}", h + kLabelLayers * label_h));
@@ -357,28 +341,11 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
         }
     };
 
-    std::vector<const Patch*> in_order;
-    for (const Patch& patch : patches) {
-        in_order.push_back(&patch);
-    }
-    std::sort(in_order.begin(), in_order.end(),
-              [](const Patch* a, const Patch* b) { return a->order < b->order; });
-    for (const Patch* patch : in_order) {
-        line(fmt::format("; patch {}/{}: {} mm3/s", patch->order, count, flow_text(patch->flow)));
-        travel(patch->x_min + w / 2.0, patch->y_min);
-        line(fmt::format("G4 P{}", kSettleMs));
-        down(h);
-        fill(*patch, patch->y_min, patch->y_max, speed_for(p, patch->flow));
-    }
-    // The tabs come after every patch, so none of them changes the melt a patch starts from.
     const double tab_speed = speed_for(p, p.safe_flow_mm3_s);
-    for (const Patch& patch : patches) {
+    auto tab = [&](const Patch& patch) {
         travel(patch.x_min + w / 2.0, patch.tab_y_min);
         down(h);
         fill(patch, patch.tab_y_min, patch.y_min, tab_speed);
-    }
-    line("; labels");
-    for (const Patch& patch : patches) {
         for (const Stroke& s : label_strokes(patch)) {
             travel(s.front().first, s.front().second);
             down(h + label_h);
@@ -396,6 +363,17 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
                 }
             }
         }
+    };
+
+    for (size_t i = 0; i < patches.size(); ++i) {
+        const Patch& patch = patches[i];
+        line(fmt::format("; tab {}/{}", i + 1, patches.size()));
+        tab(patch);
+        line(fmt::format("; patch {}/{}: {} mm3/s", i + 1, patches.size(), flow_text(patch.flow)));
+        travel(patch.x_min + w / 2.0, patch.y_min);
+        line(fmt::format("G4 P{}", kSettleMs));
+        down(h);
+        fill(patch, patch.y_min, patch.y_max, speed_for(p, patch.flow));
     }
 
     line(fmt::format("G1 E-{} F2100", kRetractMm));

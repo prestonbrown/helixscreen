@@ -54,6 +54,7 @@
 1   ui_xml/skew_ring_overlay.xml
 # Print the cube; the lane list and the presets only choose.
 1   ui_xml/test_cube_overlay.xml
+1   ui_xml/max_flow_test_overlay.xml
 # Start only: the back-off controls act during the coach's own print.
 1   ui_xml/first_layer_coach_overlay.xml
 1   ui_xml/pa_tuning_overlay.xml

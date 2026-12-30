@@ -629,6 +629,9 @@ translations:
   Are you sure? This will power off or restart the printer.: Are you sure? This will power off or restart the printer.
   Are you sure? This will power off or restart this device.: Are you sure? This will power off or restart this device.
   Arrows + Home: Arrows + Home
+  Around OrcaSlicer's limit for this material: Around OrcaSlicer's limit for this material
+  Around your saved limit: Around your saved limit
+  Around your toolhead's limit: Around your toolhead's limit
   Arrows: Arrows
   Ask before switching to another tool: Ask before switching to another tool
   Ask before the Advanced panel shuts down or reboots: 'Ask before the Advanced panel shuts down or reboots'
@@ -2754,6 +2757,7 @@ translations:
   High flags a problem sooner: High flags a problem sooner
   High flags objects on the bed sooner: High flags objects on the bed sooner
   High-temp: High-temp
+  Highest: Highest
   Hold anywhere to cancel: Hold anywhere to cancel
   Hold slicer prints that do not fit: Hold slicer prints that do not fit
   Hold the chamber light on after a pause, error or cancel: Hold the chamber light on after a pause, error or cancel
@@ -3399,6 +3403,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.
   Lower the nozzle until it just touches the print.: Lower the nozzle until it just touches the print.
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.
+  Lowest: Lowest
   Lowest notification level that interrupts with a toast: Lowest notification level that interrupts with a toast
   M to toggle: M to toggle
   'MAC:': 'MAC:'
@@ -4130,7 +4135,6 @@ translations:
   Or Enter Manually: Or Enter Manually
   Or instead of turning the others: Or instead of turning the others
   'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer filament shrinkage: {}'
-  OrcaSlicer's limit for this material: OrcaSlicer's limit for this material
   Orifice diameter of the nozzle fitted to this head: Orifice diameter of the nozzle fitted to this head
   Original: Original
   Original file location unknown: Original file location unknown
@@ -5630,7 +5634,6 @@ translations:
   Start print anyway?: Start print anyway?
   Start the calibration again: Start the calibration again
   Start the calibration again from the screen.: Start the calibration again from the screen.
-  Start value: Start value
   Started: Started
   Starting: Starting
   Starting Creality's services...: Starting Creality's services...
@@ -6132,7 +6135,7 @@ translations:
   The heater will cycle on and off several times.: The heater will cycle on and off several times.
   The height where the left side is cleanest, then where the front is.: The height where the left side is cleanest, then where the front is.
   The helper macros are installed and activate after Klipper restarts.: The helper macros are installed and activate after Klipper restarts.
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: The highest patch is clean, so the real limit may be higher. Print again and start from this value.
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: The highest patch is clean, so the real limit may be higher. Print again to test above it.
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7058,7 +7061,6 @@ translations:
   Upload: Upload
   'A debug bundle is already being sent.': 'A debug bundle is already being sent.'
   'Wait {} seconds before sending another debug bundle.': 'Wait {} seconds before sending another debug bundle.'
-  Your saved limit: Your saved limit
   'Your screen froze': 'Your screen froze'
   'Send a debug bundle to help find out why?': 'Send a debug bundle to help find out why?'
   'Send': 'Send'
@@ -7328,6 +7330,7 @@ translations:
   Your files: Your files
   Your first layer today: Your first layer today
   Your icons: Your icons
+  Your own range: Your own range
   Your print keeps running.: Your print keeps running.
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.
   Your printer at a glance: Your printer at a glance
@@ -7338,9 +7341,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: Your printer's firmware manages its configuration, so set these values there.
   Your printer's manual has the parts and lubricant for your model.: Your printer's manual has the parts and lubricant for your model.
   Your start macro already sets a Z offset.: Your start macro already sets a Z offset.
-  Your start value: Your start value
   Your tool map changes have not been applied.: Your tool map changes have not been applied.
-  Your toolhead's limit: Your toolhead's limit
   Your usual build plate is on: Your usual build plate is on
   Your value holds to the top: Your value holds to the top
   Your {0} is set up for {1}, but it looks stock.: Your {0} is set up for {1}, but it looks stock.

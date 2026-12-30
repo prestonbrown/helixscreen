@@ -624,6 +624,9 @@ translations:
   Are you sure? This will power off or restart the printer.: Sei sicuro? Questo spegnerà o riavvierà la stampante.
   Are you sure? This will power off or restart this device.: Sei sicuro? Questo spegnerà o riavvierà questo dispositivo.
   Arrows + Home: 'Frecce + Home'
+  Around OrcaSlicer's limit for this material: 'Intorno al limite di OrcaSlicer per questo materiale'
+  Around your saved limit: 'Intorno al tuo limite salvato'
+  Around your toolhead's limit: 'Intorno al limite della tua testina'
   Arrows: 'Frecce'
   Ask before switching to another tool: 'Chiedi prima di passare a un altro utensile'
   Ask before the Advanced panel shuts down or reboots: 'Chiedi prima che il pannello Avanzate spenga o riavvii'
@@ -2764,6 +2767,7 @@ translations:
   High flags a problem sooner: "Alta segnala un problema prima"
   High flags objects on the bed sooner: "Alta segnala prima gli oggetti sul piano"
   High-temp: 'Alta temperatura'
+  Highest: 'Massimo'
   Hold anywhere to cancel: Tieni premuto ovunque per annullare
   Hold slicer prints that do not fit: 'Trattieni le stampe dello slicer non adatte'
   Hold the chamber light on after a pause, error or cancel: "Tieni accesa la luce della camera dopo una pausa, un errore o un annullamento"
@@ -3422,6 +3426,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Riduci i microstep o la velocità massima nella configurazione della stampante, poi riavvia il firmware.
   Lower the nozzle until it just touches the print.: "Abbassa l'ugello finché sfiora la stampa."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Abbassa la temperatura nel profilo filamento dello slicer, oppure aumenta max_temp solo se l'hotend è certificato per farlo.
+  Lowest: 'Minimo'
   Lowest notification level that interrupts with a toast: 'Livello di notifica più basso che interrompe con un messaggio a comparsa'
   M to toggle: M per alternare
   'MAC:': 'MAC:'
@@ -4154,7 +4159,6 @@ translations:
   Or Enter Manually: Oppure inserisci manualmente
   Or instead of turning the others: Oppure, invece di ruotare le altre
   'OrcaSlicer filament shrinkage: {}': 'Ritiro filamento OrcaSlicer: {}'
-  OrcaSlicer's limit for this material: 'Limite di OrcaSlicer per questo materiale'
   Orifice diameter of the nozzle fitted to this head: "Diametro del foro dell'ugello montato su questa testina"
   Original: 'Originale'
   Original file location unknown: Posizione del file originale sconosciuta
@@ -5656,7 +5660,6 @@ translations:
   Start print anyway?: Avviare comunque la stampa?
   Start the calibration again: Avvia di nuovo la calibrazione
   Start the calibration again from the screen.: 'Avvia di nuovo la calibrazione dallo schermo.'
-  Start value: 'Valore iniziale'
   Started: Avviato
   Starting: 'Avvio'
   Starting Creality's services...: 'Avvio dei servizi Creality...'
@@ -6161,7 +6164,7 @@ translations:
   The heater will cycle on and off several times.: Il riscaldatore si accenderà e spegnerà diverse volte.
   The height where the left side is cleanest, then where the front is.: "L'altezza in cui il lato sinistro è più pulito, poi quella del davanti."
   The helper macros are installed and activate after Klipper restarts.: 'Le macro di ausilio sono installate e si attivano dopo il riavvio di Klipper.'
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'La zona più alta è pulita, quindi il limite reale può essere maggiore. Stampa di nuovo partendo da questo valore.'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'La zona più alta è pulita, quindi il limite reale può essere maggiore. Stampa di nuovo per provare più in alto.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'Il computer host non ha inviato in tempo i movimenti alla scheda di controllo, di solito perché è sovraccarico: uso elevato di CPU o di swap, una scheda SD lenta, un alimentatore instabile o uno stream della webcam.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7090,7 +7093,6 @@ translations:
   Upload: Carica
   'A debug bundle is already being sent.': 'Un bundle di debug è già in fase di invio.'
   'Wait {} seconds before sending another debug bundle.': 'Attendi {} secondi prima di inviare un altro bundle di debug.'
-  Your saved limit: 'Il tuo limite salvato'
   'Your screen froze': 'Lo schermo si è bloccato'
   'Send a debug bundle to help find out why?': 'Inviare un bundle di debug per aiutare a trovare la causa?'
   'Send': 'Invia'
@@ -7359,6 +7361,7 @@ translations:
   Your files: 'I tuoi file'
   Your first layer today: Il tuo primo strato oggi
   Your icons: 'Le tue icone'
+  Your own range: 'Il tuo intervallo'
   Your print keeps running.: 'La stampa continua.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'La macro di inizio o fine stampa imposta anche i LED. Essa e il controllo automatico dei LED potrebbero sovrascriversi a vicenda.'
   Your printer at a glance: La tua stampante a colpo d'occhio
@@ -7369,9 +7372,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: 'Il firmware della stampante gestisce la sua configurazione, quindi imposta questi valori lì.'
   Your printer's manual has the parts and lubricant for your model.: "Il manuale della stampante indica ricambi e lubrificante per il tuo modello."
   Your start macro already sets a Z offset.: "La tua macro di avvio imposta già un offset Z."
-  Your start value: 'Il tuo valore iniziale'
   Your tool map changes have not been applied.: "Le modifiche alla mappa strumenti non sono state applicate."
-  Your toolhead's limit: 'Limite della tua testina'
   Your usual build plate is on: 'Il tuo piatto di stampa abituale è montato'
   Your value holds to the top: "Il tuo valore resta fino in cima"
   Your {0} is set up for {1}, but it looks stock.: 'La tua {0} è configurata per {1}, ma sembra di serie.'

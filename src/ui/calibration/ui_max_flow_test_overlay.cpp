@@ -40,8 +40,8 @@ namespace {
 
 constexpr const char* kDbNamespace = "helix-screen";
 constexpr const char* kDbKey = "max_flow_test";
-/// Where a material nobody states a limit for starts.
-constexpr double kUnknownStartMm3S = 8.0;
+/// What the range is set around for a material nobody states a limit for.
+constexpr double kUnknownLimitMm3S = 8.0;
 /// The labels and the prime line print no faster than this.
 constexpr double kSafeFlowMm3S = 8.0;
 
@@ -67,13 +67,13 @@ std::string refusal_message(ToolpathRefusal refusal, const tuning::MachineMacros
 std::string source_text(max_flow::Source source) {
     switch (source) {
     case max_flow::Source::User:
-        return lv_tr("Your saved limit");
+        return lv_tr("Around your saved limit");
     case max_flow::Source::Product:
     case max_flow::Source::Type:
     case max_flow::Source::Family:
-        return lv_tr("OrcaSlicer's limit for this material");
+        return lv_tr("Around OrcaSlicer's limit for this material");
     case max_flow::Source::Hotend:
-        return lv_tr("Your toolhead's limit");
+        return lv_tr("Around your toolhead's limit");
     case max_flow::Source::None:
         break;
     }
@@ -116,9 +116,9 @@ void MaxFlowTestOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(no_fine_, 1, "flow_test_no_fine", subjects_);
     UI_MANAGED_SUBJECT_STRING(lane_text_, lane_buf_, "", "flow_test_lane_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(message_, message_buf_, "", "flow_test_message", subjects_);
-    UI_MANAGED_SUBJECT_STRING(start_, start_buf_, "", "flow_test_start", subjects_);
+    UI_MANAGED_SUBJECT_STRING(low_, low_buf_, "", "flow_test_low", subjects_);
+    UI_MANAGED_SUBJECT_STRING(high_, high_buf_, "", "flow_test_high", subjects_);
     UI_MANAGED_SUBJECT_STRING(source_, source_buf_, "", "flow_test_source", subjects_);
-    UI_MANAGED_SUBJECT_STRING(range_, range_buf_, "", "flow_test_range", subjects_);
     UI_MANAGED_SUBJECT_STRING(time_, time_buf_, "", "flow_test_time", subjects_);
     UI_MANAGED_SUBJECT_STRING(filament_, filament_buf_, "", "flow_test_filament", subjects_);
     UI_MANAGED_SUBJECT_STRING(primary_, primary_buf_, "", "flow_test_primary", subjects_);
@@ -164,14 +164,21 @@ void MaxFlowTestOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_max_flow_test_overlay().pick_lane(lv_event_get_current_target_obj(e));
          }},
-        {"on_flow_test_step",
+        {"on_flow_test_low_step",
          [](lv_event_t* e) {
-             get_max_flow_test_overlay().step_start(event_user_int(e).value_or(0));
+             get_max_flow_test_overlay().step_end(End::Low, event_user_int(e).value_or(0));
          }},
-        {"on_flow_test_type", [](lv_event_t*) { get_max_flow_test_overlay().type_start(); }},
-        {"on_flow_test_print", [](lv_event_t*) { get_max_flow_test_overlay().print_wide(); }},
+        {"on_flow_test_high_step",
+         [](lv_event_t* e) {
+             get_max_flow_test_overlay().step_end(End::High, event_user_int(e).value_or(0));
+         }},
+        {"on_flow_test_low_type",
+         [](lv_event_t*) { get_max_flow_test_overlay().type_end(End::Low); }},
+        {"on_flow_test_high_type",
+         [](lv_event_t*) { get_max_flow_test_overlay().type_end(End::High); }},
+        {"on_flow_test_print", [](lv_event_t*) { get_max_flow_test_overlay().print_range(); }},
         {"on_flow_test_to_pick", [](lv_event_t*) { get_max_flow_test_overlay().to_pick(); }},
-        {"on_flow_test_to_setup", [](lv_event_t*) { get_max_flow_test_overlay().to_setup(); }},
+        {"on_flow_test_to_setup", [](lv_event_t*) { get_max_flow_test_overlay().print_again(); }},
         {"on_flow_test_patch",
          [](lv_event_t* e) { get_max_flow_test_overlay().pick(event_user_int(e).value_or(-1)); }},
         {"on_flow_test_fine", [](lv_event_t*) { get_max_flow_test_overlay().print_fine(); }},
@@ -194,7 +201,7 @@ void MaxFlowTestOverlay::on_activate() {
 
 void MaxFlowTestOverlay::select_preset(int slot) {
     printer_.select_preset(slot);
-    start_mm3_s_ = 0.0;
+    own_range_.reset();
     publish();
 }
 
@@ -203,43 +210,54 @@ void MaxFlowTestOverlay::pick_lane(lv_obj_t* row) {
                        [this](std::optional<int> slot) {
                            if (slot) {
                                printer_.select_lane(*slot);
-                               start_mm3_s_ = 0.0;
+                               own_range_.reset();
                                publish();
                            }
                        });
 }
 
-double MaxFlowTestOverlay::start_flow() const {
-    if (start_mm3_s_ > 0.0) {
-        return start_mm3_s_;
+flow_test::Range MaxFlowTestOverlay::range() const {
+    if (own_range_) {
+        return *own_range_;
     }
     const int head = std::max(0, printer_.machine_setup().tool);
     const auto limit = max_flow::limit_for(printer_.material(), printer_.catalog_id(), head);
-    return limit.known() ? static_cast<double>(limit.mm3_s) : kUnknownStartMm3S;
+    const bool own =
+        limit.source == max_flow::Source::User || limit.source == max_flow::Source::Hotend;
+    return flow_test::clamped(
+        flow_test::range_around(
+            limit.known() ? static_cast<double>(limit.mm3_s) : kUnknownLimitMm3S, own),
+        max_flow::kMaxSettableMm3S);
 }
 
-void MaxFlowTestOverlay::set_start(double mm3_s) {
-    start_mm3_s_ = std::clamp(mm3_s, 1.0, static_cast<double>(max_flow::kMaxSettableMm3S) / 2.0);
+void MaxFlowTestOverlay::set_end(End end, double mm3_s) {
+    auto ends = range();
+    (end == End::Low ? ends.low : ends.high) = mm3_s;
+    own_range_ = flow_test::clamped(ends, max_flow::kMaxSettableMm3S);
     publish();
 }
 
-void MaxFlowTestOverlay::step_start(int steps) {
-    const double now = start_flow();
-    set_start(now + steps * (now + std::min(steps, 0) < 10.0 ? 0.5 : 1.0));
+void MaxFlowTestOverlay::step_end(End end, int steps) {
+    const auto ends = range();
+    const double now = end == End::Low ? ends.low : ends.high;
+    set_end(end, now + steps * (now + std::min(steps, 0) < 10.0 ? 0.5 : 1.0));
 }
 
-void MaxFlowTestOverlay::type_start() {
+void MaxFlowTestOverlay::type_end(End end) {
+    const auto ends = range();
+    constexpr float kTop = max_flow::kMaxSettableMm3S;
+    const auto reach = static_cast<float>(flow_test::kMinReach);
     ui_keypad_config_t config{};
-    config.min_value = 1.0f;
-    config.max_value = max_flow::kMaxSettableMm3S / 2.0f;
+    config.min_value = end == End::Low ? 1.0f : static_cast<float>(ends.low) * reach;
+    config.max_value = end == End::Low ? kTop / reach : kTop;
     config.allow_decimal = true;
     config.max_fraction_digits = 1;
-    config.title_label = lv_tr("Start value");
+    config.title_label = end == End::Low ? lv_tr("Lowest") : lv_tr("Highest");
     config.unit_label = "mm³/s";
     // The keypad covers this screen, which ends lifetime_; object_lifetime_ goes on.
-    config.on_confirm = [this, token = object_lifetime_.token()](float v) {
+    config.on_confirm = [this, end, token = object_lifetime_.token()](float v) {
         if (!token.expired()) {
-            set_start(static_cast<double>(v));
+            set_end(end, static_cast<double>(v));
         }
     };
     ui_keypad_show(&config);
@@ -257,21 +275,21 @@ flow_test::PrintParams MaxFlowTestOverlay::params(const tuning::MachineSetup& ma
 
 ToolpathRefusal MaxFlowTestOverlay::refusal() const {
     const auto area = tuning::print_area_of(get_printer_state());
-    const auto flows = flow_test::wide_flows(start_flow(), max_flow::kMaxSettableMm3S);
+    const auto flows = flow_test::flows_over(range());
     return printer_.refusal(
         area && flow_test::layout(params(printer_.machine_setup(), *area), flows), true);
 }
 
 // The print
 
-void MaxFlowTestOverlay::print_wide() {
-    confirm(flow_test::wide_flows(start_flow(), max_flow::kMaxSettableMm3S));
+void MaxFlowTestOverlay::print_range() {
+    confirm(flow_test::flows_over(range()));
 }
 
 std::vector<double> MaxFlowTestOverlay::next_flows() const {
     const auto next = static_cast<size_t>(picked_ + 1);
     return picked_ >= 0 && next < run_.flows.size()
-               ? flow_test::fine_flows(run_.flows[next - 1], run_.flows[next])
+               ? flow_test::flows_over({run_.flows[next - 1], run_.flows[next]})
                : std::vector<double>{};
 }
 
@@ -414,6 +432,15 @@ void MaxFlowTestOverlay::to_setup() {
     publish();
 }
 
+void MaxFlowTestOverlay::print_again() {
+    if (picked_ >= 0 && picked_ == static_cast<int>(run_.flows.size()) - 1 &&
+        printer_.material() == run_.material) {
+        const double clean = run_.flows.back();
+        own_range_ = flow_test::clamped({clean, clean * 2.0}, max_flow::kMaxSettableMm3S);
+    }
+    to_setup();
+}
+
 void MaxFlowTestOverlay::to_pick() {
     if (!run_.flows.empty()) {
         error_text_.clear();
@@ -469,7 +496,7 @@ void MaxFlowTestOverlay::save() {
             fmt::format(fmt::runtime(lv_tr("{} max flow saved: {}")), material, label).c_str(),
             3000);
     }
-    start_mm3_s_ = 0.0;
+    own_range_.reset();
     stage_ = Setup;
     if (get_root()) {
         helix::nav::close_overlay(get_root());
@@ -515,20 +542,16 @@ void MaxFlowTestOverlay::publish() {
     }
     lv_subject_set_int(&has_lanes_, lane ? 1 : 0);
 
-    const double start = start_flow();
-    lv_subject_set_string(&start_, max_flow::flow_label(static_cast<float>(start)).c_str());
+    const auto ends = range();
+    lv_subject_set_string(&low_, max_flow::flow_label(static_cast<float>(ends.low)).c_str());
+    lv_subject_set_string(&high_, max_flow::flow_label(static_cast<float>(ends.high)).c_str());
     const auto limit =
         max_flow::limit_for(printer_.material(), printer_.catalog_id(), std::max(0, machine.tool));
-    lv_subject_set_string(&source_, start_mm3_s_ > 0.0 ? lv_tr("Your start value")
-                                                       : source_text(limit.source).c_str());
-    std::string range;
+    lv_subject_set_string(&source_,
+                          own_range_ ? lv_tr("Your own range") : source_text(limit.source).c_str());
     std::string time;
     std::string filament;
-    const auto flows = flow_test::wide_flows(start, max_flow::kMaxSettableMm3S);
-    if (!flows.empty()) {
-        range = fmt::format("{} - {} mm³/s", flow_test::flow_text(flows.front()),
-                            flow_test::flow_text(flows.back()));
-    }
+    const auto flows = flow_test::flows_over(ends);
     if (const auto area = tuning::print_area_of(get_printer_state())) {
         auto p = params(machine, *area);
         p.safe_flow_mm3_s = flows.empty() ? kSafeFlowMm3S : std::min(kSafeFlowMm3S, flows.front());
@@ -540,7 +563,6 @@ void MaxFlowTestOverlay::publish() {
             filament = grams > 0.0f ? fmt::format("{:.0f} g", grams) : std::string();
         }
     }
-    lv_subject_set_string(&range_, range.c_str());
     lv_subject_set_string(&time_, time.c_str());
     lv_subject_set_string(&filament_, filament.c_str());
 
@@ -561,7 +583,7 @@ void MaxFlowTestOverlay::publish() {
         save = fmt::format(fmt::runtime(lv_tr("Save {}")), max_flow::flow_label(flow));
         if (picked_ == count - 1) {
             note = lv_tr("The highest patch is clean, so the real limit may be higher. "
-                         "Print again and start from this value.");
+                         "Print again to test above it.");
         } else if (!next_flows().empty()) {
             note = lv_tr("Save it, or print finer steps up to the next patch.");
         } else {

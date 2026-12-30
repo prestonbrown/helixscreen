@@ -109,7 +109,7 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
         helix::flow_test::PrintParams flow;
         flow.area = *area;
         in.max_flow_test_fits =
-            helix::flow_test::layout(flow, helix::flow_test::wide_flows(10.0, 0.0)).has_value();
+            helix::flow_test::layout(flow, helix::flow_test::flows_over({10.0, 20.0})).has_value();
     }
 #endif
     in.nozzle_tuned = controls.count(state.temperature_state().active_extruder_name()) != 0;

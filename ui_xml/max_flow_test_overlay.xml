@@ -72,9 +72,12 @@
                             bind_label="preset_material_3_name" no_detail="true" choice="flow_test_preset" value="3"
                             index="3" callback="on_flow_test_preset"/>
           </lv_obj>
-          <test_print_flow_row name="flow_test_start"
-                               label="Start value" bind_value="flow_test_start" callback="on_flow_test_step"
-                               value_callback="on_flow_test_type"/>
+          <test_print_flow_row name="flow_test_low"
+                               label="Lowest" bind_value="flow_test_low" callback="on_flow_test_low_step"
+                               value_callback="on_flow_test_low_type"/>
+          <test_print_flow_row name="flow_test_high"
+                               label="Highest" bind_value="flow_test_high" callback="on_flow_test_high_step"
+                               value_callback="on_flow_test_high_type"/>
           <text_small name="flow_test_source"
                       width="100%" bind_text="flow_test_source" long_mode="dots" style_text_font="#cal_font_detail"
                       style_text_color="#text_muted">
@@ -82,7 +85,6 @@
           </text_small>
         </calibration_intro-settings>
         <calibration_intro-badges>
-          <cal_intro_badge name="flow_test_badge_range" bind="flow_test_range"/>
           <cal_intro_badge name="flow_test_badge_time" bind="flow_test_time"/>
           <!-- Two rows of presets leave the smallest screen one line of badges. -->
           <cal_intro_badge name="flow_test_badge_filament" bind="flow_test_filament">

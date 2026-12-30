@@ -624,6 +624,9 @@ translations:
   Are you sure? This will power off or restart the printer.: Вы уверены? Это выключит или перезагрузит принтер.
   Are you sure? This will power off or restart this device.: Вы уверены? Это выключит или перезагрузит данное устройство.
   Arrows + Home: 'Стрелки + Домой'
+  Around OrcaSlicer's limit for this material: 'Вокруг предела OrcaSlicer для этого материала'
+  Around your saved limit: 'Вокруг вашего сохранённого предела'
+  Around your toolhead's limit: 'Вокруг предела вашей печатающей головки'
   Arrows: 'Стрелки'
   Ask before switching to another tool: 'Спрашивать перед переключением на другой инструмент'
   Ask before the Advanced panel shuts down or reboots: 'Спрашивать перед выключением или перезагрузкой из раздела Дополнительно'
@@ -2764,6 +2767,7 @@ translations:
   High flags a problem sooner: "Высокая замечает проблему раньше"
   High flags objects on the bed sooner: "Высокая раньше замечает предметы на столе"
   High-temp: 'Высокотемп.'
+  Highest: 'Максимум'
   Hold anywhere to cancel: Удерживайте в любом месте для отмены
   Hold slicer prints that do not fit: 'Задерживать печать из слайсера, если файл не подходит'
   Hold the chamber light on after a pause, error or cancel: "Оставлять подсветку камеры включённой после паузы, ошибки или отмены"
@@ -3422,6 +3426,7 @@ translations:
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Уменьшите микрошаг или максимальную скорость в конфигурации принтера, затем перезапустите прошивку.
   Lower the nozzle until it just touches the print.: "Опускайте сопло, пока оно слегка не коснётся модели."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Снизьте температуру в профиле филамента в слайсере или увеличьте max_temp, только если хотэнд на неё рассчитан.
+  Lowest: 'Минимум'
   Lowest notification level that interrupts with a toast: 'Минимальный уровень уведомления, прерывающий всплывающим сообщением'
   M to toggle: M для переключения
   'MAC:': 'MAC:'
@@ -4154,7 +4159,6 @@ translations:
   Or Enter Manually: Или введите вручную
   Or instead of turning the others: Или вместо вращения остальных винтов
   'OrcaSlicer filament shrinkage: {}': 'Усадка филамента в OrcaSlicer: {}'
-  OrcaSlicer's limit for this material: 'Предел OrcaSlicer для этого материала'
   Orifice diameter of the nozzle fitted to this head: "Диаметр отверстия сопла, установленного на этой головке"
   Original: 'Оригинал'
   Original file location unknown: Расположение исходного файла неизвестно
@@ -5656,7 +5660,6 @@ translations:
   Start print anyway?: Всё равно начать печать?
   Start the calibration again: Запустите калибровку снова
   Start the calibration again from the screen.: 'Снова запустите калибровку с экрана.'
-  Start value: 'Начальное значение'
   Started: Начато
   Starting: 'Запуск'
   Starting Creality's services...: 'Запуск служб Creality...'
@@ -6161,7 +6164,7 @@ translations:
   The heater will cycle on and off several times.: Нагреватель будет несколько раз включаться и выключаться.
   The height where the left side is cleanest, then where the front is.: "Высота, на которой левая сторона чище всего, затем высота для передней."
   The helper macros are installed and activate after Klipper restarts.: 'Вспомогательные макросы установлены и активируются после перезапуска Klipper.'
-  The highest patch is clean, so the real limit may be higher. Print again and start from this value.: 'Самый высокий участок чистый, поэтому настоящий предел может быть выше. Напечатайте снова, начав с этого значения.'
+  The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'Самый высокий участок чистый, поэтому настоящий предел может быть выше. Напечатайте снова, чтобы проверить выше.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'Хост-компьютер не отправил перемещения плате управления вовремя, обычно из-за перегрузки: высокая загрузка CPU или swap, медленная SD-карта, нестабильное питание или поток с веб-камеры.'
   ? 'The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination.'
@@ -7090,7 +7093,6 @@ translations:
   Upload: Отправить
   'A debug bundle is already being sent.': 'Пакет диагностики уже отправляется.'
   'Wait {} seconds before sending another debug bundle.': 'Подождите {} с, прежде чем отправлять ещё один пакет диагностики.'
-  Your saved limit: 'Ваш сохранённый предел'
   'Your screen froze': 'Экран завис'
   'Send a debug bundle to help find out why?': 'Отправить пакет диагностики, чтобы помочь найти причину?'
   'Send': 'Отправить'
@@ -7359,6 +7361,7 @@ translations:
   Your files: 'Ваши файлы'
   Your first layer today: Ваш первый слой сегодня
   Your icons: 'Ваши иконки'
+  Your own range: 'Ваш собственный диапазон'
   Your print keeps running.: 'Печать продолжается.'
   Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other.: 'Ваш макрос начала или окончания печати тоже управляет светодиодами. Он и автоматическое управление светодиодами могут перезаписывать друг друга.'
   Your printer at a glance: Ваш принтер одним взглядом
@@ -7369,9 +7372,7 @@ translations:
   Your printer's firmware manages its configuration, so set these values there.: 'Конфигурацией принтера управляет его прошивка, поэтому задайте эти значения там.'
   Your printer's manual has the parts and lubricant for your model.: "В руководстве указаны детали и смазка для вашей модели."
   Your start macro already sets a Z offset.: "Ваш стартовый макрос уже задаёт смещение Z."
-  Your start value: 'Ваше начальное значение'
   Your tool map changes have not been applied.: "Изменения карты инструментов не применены."
-  Your toolhead's limit: 'Предел вашей печатающей головки'
   Your usual build plate is on: 'Установлена ваша обычная печатная пластина'
   Your value holds to the top: "Ваше значение держится до верха"
   Your {0} is set up for {1}, but it looks stock.: 'Ваш {0} настроен для {1}, но выглядит стоковым.'
