@@ -612,6 +612,11 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the results view's legend, colors a
             measured));
     }
 
+    // Tapping another shaper changes what Save writes, so "After" follows it.
+    CHECK(subject_string("is_x_delta_text").find("After: MZV @ 53.8 Hz") != std::string::npos);
+    lv_obj_send_event(view_widget(view_, "btn_chip_x_2"), LV_EVENT_CLICKED, nullptr);
+    CHECK(subject_string("is_x_delta_text").find("After: EI @ 56.2 Hz") != std::string::npos);
+
     {
         lv_obj_t* save = view_widget(view_, "btn_save");
         for (const char* name : {"legend_x_measured_dot", "legend_x_measured_label",

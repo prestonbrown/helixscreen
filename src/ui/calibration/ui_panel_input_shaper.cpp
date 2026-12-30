@@ -1365,6 +1365,7 @@ void InputShaperPanel::refresh_axis_display(char axis) {
     }
 
     update_axis_display(axis, sel.type, sel.frequency, sel.vibrations, sel.max_accel);
+    populate_axis_delta(axis, res, sel.type, sel.frequency);
 }
 
 helix::calibration::SelectedShaper InputShaperPanel::selected_shaper_for(char axis) const {
@@ -1440,7 +1441,7 @@ void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& 
                   result.all_shapers.size());
 
     // Before and after lines
-    populate_axis_delta(axis, result);
+    populate_axis_delta(axis, result, result.shaper_type, result.shaper_freq);
 
     // Populate frequency response chart if data available
     populate_chart(axis, result);
@@ -1448,7 +1449,8 @@ void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& 
 
 // LIVE-BEFORE DELTA ROWS
 
-void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& result) {
+void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& result,
+                                           const std::string& new_type, float new_freq) {
     auto& delta_subject = (axis == 'X') ? is_x_delta_text_ : is_y_delta_text_;
     auto& delta_buf = (axis == 'X') ? is_x_delta_buf_ : is_y_delta_buf_;
     auto& has_delta = (axis == 'X') ? is_x_has_delta_ : is_y_has_delta_;
@@ -1466,8 +1468,8 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
     // vibration it leaves on today's measurement when both can be scored.
     const std::string before =
         fmt::format("{} @ {:.1f} Hz", helix::text_io::to_upper(old_type), old_freq);
-    const std::string after = fmt::format(
-        "{} @ {:.1f} Hz", helix::text_io::to_upper(result.shaper_type), result.shaper_freq);
+    const std::string after =
+        fmt::format("{} @ {:.1f} Hz", helix::text_io::to_upper(new_type), new_freq);
     const auto show = [&](const std::string& text) {
         snprintf(delta_buf, sizeof(delta_buf), "%s", text.c_str());
         lv_subject_set_string(&delta_subject, delta_buf);
@@ -1498,13 +1500,13 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
         return;
     }
 
-    // New fit: prefer the curve the firmware fitted and wrote into the CSV -
+    // New shaper: prefer the curve the firmware fitted and wrote into the CSV -
     // it carries the fork's own values. The parser shapes it by the raw PSD
     // (values = H * psd), so divide that back out bin by bin; a zero-PSD bin
     // contributes nothing to the verdict either way.
     std::vector<double> new_curve;
     for (const auto& curve : result.shaper_curves) {
-        if (curve.name == result.shaper_type && curve.values.size() == psd.size()) {
+        if (curve.name == new_type && curve.values.size() == psd.size()) {
             new_curve.reserve(psd.size());
             for (size_t i = 0; i < psd.size(); i++) {
                 new_curve.push_back(psd[i] > 0.0f ? static_cast<double>(curve.values[i]) / psd[i]
@@ -1515,8 +1517,7 @@ void InputShaperPanel::populate_axis_delta(char axis, const InputShaperResult& r
     }
     if (new_curve.empty()) {
         new_curve = calibration::shaper_transfer_curve(
-            result.shaper_type, static_cast<double>(result.shaper_freq),
-            calibration::kShaperDefaultDampingRatio, bins);
+            new_type, static_cast<double>(new_freq), calibration::kShaperDefaultDampingRatio, bins);
     }
     const double residual_new = calibration::residual_vibration_percent(psd, new_curve);
     if (residual_new < 0.0) {
