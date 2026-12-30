@@ -2608,7 +2608,8 @@ translations:
   Good evening: "晚上好"
   Good match: "匹配良好"
   Good morning: "早上好"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: '好的方块平整，线条相互接触。流量过大会留下缝隙或细而粗糙的线条。数字单位为 mm³/s。'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : '好的方块平整，线条相互接触。流量过大会留下缝隙或细而粗糙的线条。请忽略左侧最初的几条线。数字单位为 mm³/s。'
   Got it: 知道了
   Gradient: 渐变
   Gray: 灰色

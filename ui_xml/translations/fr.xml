@@ -2470,7 +2470,7 @@
   <translation tag="Good evening" fr="Bonsoir"/>
   <translation tag="Good match" fr="Bonne correspondance"/>
   <translation tag="Good morning" fr="Bonjour"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." fr="Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Les nombres sont en mm³/s."/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." fr="Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Ignorez les premières lignes à gauche. Les nombres sont en mm³/s."/>
   <translation tag="Got it" fr="Compris"/>
   <translation tag="Gradient" fr="Dégradé"/>
   <translation tag="Gray" fr="Gris"/>

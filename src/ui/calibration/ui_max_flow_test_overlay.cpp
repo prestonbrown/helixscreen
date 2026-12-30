@@ -43,7 +43,7 @@ constexpr const char* kDbNamespace = "helix-screen";
 constexpr const char* kDbKey = "max_flow_test";
 /// What the range is set around for a material nobody states a limit for.
 constexpr double kUnknownLimitMm3S = 8.0;
-/// The labels and the prime line print no faster than this.
+/// The numbers and the prime line print no faster than this.
 constexpr double kSafeFlowMm3S = 8.0;
 
 std::string refusal_message(ToolpathRefusal refusal, const tuning::MachineMacros& macros) {
@@ -139,15 +139,13 @@ void MaxFlowTestOverlay::init_subjects() {
         [](MaxFlowTestOverlay* self, PrintState) { self->publish_if_visible(); },
         state.get_subjects_lifetime());
 
-    // Counts from the first extrusion, so heating and a start macro that homes do not.
     duration_observer_ = observe<int>(
         state.print_state().get_print_duration_subject(), this,
-        [](MaxFlowTestOverlay* self, int seconds) {
-            if (!self->pending_.flows.empty() && !self->printer_.preparing() &&
-                seconds >= self->pending_seconds_) {
-                self->keep_pending();
-            }
-        },
+        [](MaxFlowTestOverlay* self, int) { self->check_pending(); },
+        state.get_subjects_lifetime());
+    progress_observer_ = observe<int>(
+        state.print_state().get_print_progress_subject(), this,
+        [](MaxFlowTestOverlay* self, int) { self->check_pending(); },
         state.get_subjects_lifetime());
 
     // Runs from StaticSubjectRegistry::deinit_all(), which may come after
@@ -157,6 +155,7 @@ void MaxFlowTestOverlay::init_subjects() {
             self->lanes_observer_.reset();
             self->lifecycle_observer_.reset();
             self->duration_observer_.reset();
+            self->progress_observer_.reset();
             self->subjects_.deinit_all();
             self->subjects_initialized_ = false;
         }
@@ -227,7 +226,10 @@ void MaxFlowTestOverlay::pick_lane(lv_obj_t* row) {
 
 double MaxFlowTestOverlay::ceiling() const {
     auto& motion = get_printer_state().motion_state();
-    const auto p = params(printer_.machine_setup(), {});
+    auto p = params(printer_.machine_setup(), {});
+    if (const auto* accel = get_toolpath_accel_limit()) {
+        p.max_accel_mm_s2 = accel->own();
+    }
     return std::clamp(
         flow_test::flow_ceiling(p, lv_subject_get_int(motion.get_max_velocity_subject())), 2.0,
         static_cast<double>(max_flow::kMaxSettableMm3S));
@@ -305,7 +307,7 @@ void MaxFlowTestOverlay::print_range() {
 
 std::vector<double> MaxFlowTestOverlay::next_flows() const {
     const auto next = static_cast<size_t>(picked_ + 1);
-    return picked_ >= 0 && next < run_.flows.size()
+    return picked_ >= 0 && next < run_.flows.size() && run_.flows[next] <= ceiling()
                ? flow_test::flows_over({run_.flows[next - 1], run_.flows[next]})
                : std::vector<double>{};
 }
@@ -377,6 +379,21 @@ void MaxFlowTestOverlay::begin_print(const std::vector<double>& flows) {
     };
     printer_.begin(request);
     publish();
+}
+
+void MaxFlowTestOverlay::check_pending() {
+    if (pending_.flows.empty() || printer_.preparing()) {
+        return;
+    }
+    // The duration runs through a start macro's purge and a filament change, in which the file does
+    // not advance; the progress may still be the last print's when this one starts. The patches
+    // take equal shares of the file.
+    auto& print = get_printer_state().print_state();
+    const int share = 100 / static_cast<int>(pending_.flows.size()) + 1;
+    if (lv_subject_get_int(print.get_print_duration_subject()) >= pending_seconds_ &&
+        lv_subject_get_int(print.get_print_progress_subject()) >= share) {
+        keep_pending();
+    }
 }
 
 void MaxFlowTestOverlay::keep_pending() {

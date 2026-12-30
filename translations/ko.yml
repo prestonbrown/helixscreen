@@ -2594,7 +2594,8 @@ translations:
   Good evening: "좋은 저녁입니다"
   Good match: '양호한 일치'
   Good morning: "좋은 아침입니다"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: '좋은 패치는 고르고 선이 서로 닿아 있습니다. 유량이 너무 많으면 틈이나 얇고 거친 선이 생깁니다. 숫자 단위는 mm³/s입니다.'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : '좋은 패치는 고르고 선이 서로 닿아 있습니다. 유량이 너무 많으면 틈이나 얇고 거친 선이 생깁니다. 왼쪽 처음 몇 줄은 무시하세요. 숫자 단위는 mm³/s입니다.'
   Got it: '확인'
   Gradient: '그라데이션'
   Gray: '회색'

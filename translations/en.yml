@@ -2599,7 +2599,8 @@ translations:
   Good evening: Good evening
   Good match: Good match
   Good morning: Good morning
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
   Got it: Got it
   Gradient: Gradient
   Gray: Gray

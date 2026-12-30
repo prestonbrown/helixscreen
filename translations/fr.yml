@@ -2634,7 +2634,8 @@ translations:
   Good evening: "Bonsoir"
   Good match: "Bonne correspondance"
   Good morning: "Bonjour"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Les nombres sont en mm³/s.'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : 'Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Ignorez les premières lignes à gauche. Les nombres sont en mm³/s.'
   Got it: Compris
   Gradient: Dégradé
   Gray: Gris

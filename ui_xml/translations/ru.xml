@@ -2522,7 +2522,7 @@
   <translation tag="Good evening" ru="Добрый вечер"/>
   <translation tag="Good match" ru="Хорошее совпадение"/>
   <translation tag="Good morning" ru="Доброе утро"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." ru="Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Числа в мм³/с."/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." ru="Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Не учитывайте первые линии слева. Числа в мм³/с."/>
   <translation tag="Got it" ru="Понятно"/>
   <translation tag="Gradient" ru="Градиент"/>
   <translation tag="Gray" ru="Серый"/>

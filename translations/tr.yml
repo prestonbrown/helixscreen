@@ -2577,7 +2577,8 @@ translations:
   Good evening: "İyi akşamlar"
   "Good match": "İyi uyum"
   Good morning: "Günaydın"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Sayılar mm³/s cinsindendir.'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : 'İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Soldaki ilk çizgileri dikkate almayın. Sayılar mm³/s cinsindendir.'
   "Got it": "Anladım"
   "Gradient": "Gradyan"
   "Gray": "Gri"

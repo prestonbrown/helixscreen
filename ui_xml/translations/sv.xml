@@ -2482,7 +2482,7 @@
   <translation tag="Good evening" sv="God kväll"/>
   <translation tag="Good match" sv="Bra matchning"/>
   <translation tag="Good morning" sv="God morgon"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." sv="Bra ytor är jämna, med linjer som möts. För högt flöde ger glipor eller tunna, grova linjer. Siffrorna är mm³/s."/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." sv="Bra ytor är jämna, med linjer som möts. För högt flöde ger glipor eller tunna, grova linjer. Bortse från de första linjerna till vänster. Siffrorna är mm³/s."/>
   <translation tag="Got it" sv="Uppfattat"/>
   <translation tag="Gradient" sv="Toning"/>
   <translation tag="Gray" sv="Grå"/>

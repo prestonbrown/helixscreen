@@ -75,7 +75,9 @@ class MaxFlowTestOverlay : public OverlayBase {
     void confirm(const std::vector<double>& flows);
     void begin_print(const std::vector<double>& flows);
     void on_ended(PrintJobState state);
-    /// The plate holds the pending print's first patch: it is what waits for a pick now.
+    /// Keeps the pending print once its first patch is down.
+    void check_pending();
+    /// The pending print is what waits for a pick now.
     void keep_pending();
     /// The most this printer can show, and the test takes.
     [[nodiscard]] double ceiling() const;
@@ -101,6 +103,7 @@ class MaxFlowTestOverlay : public OverlayBase {
     ObserverGuard lanes_observer_;
     ObserverGuard lifecycle_observer_;
     ObserverGuard duration_observer_;
+    ObserverGuard progress_observer_;
 
     SubjectManager subjects_;
     helix::Subject stage_subject_{};

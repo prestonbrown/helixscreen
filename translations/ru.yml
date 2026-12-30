@@ -2608,7 +2608,8 @@ translations:
   Good evening: "Добрый вечер"
   Good match: "Хорошее совпадение"
   Good morning: "Доброе утро"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Числа в мм³/с.'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : 'Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Не учитывайте первые линии слева. Числа в мм³/с.'
   Got it: Понятно
   Gradient: Градиент
   Gray: Серый

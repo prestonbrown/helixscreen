@@ -62,6 +62,10 @@ class ToolpathAccelLimit {
     /// Takes @p own, read while no job runs, as the limit to put back. A limit read during
     /// one may be what homing or the start macro set for itself.
     void remember(double own);
+    /// The printer's own limit as last read; 0: unknown.
+    [[nodiscard]] double own() const {
+        return own_;
+    }
 
   private:
     void on_print_state(PrintJobState job);

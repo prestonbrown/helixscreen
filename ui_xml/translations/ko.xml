@@ -2462,7 +2462,7 @@
   <translation tag="Good evening" ko="좋은 저녁입니다"/>
   <translation tag="Good match" ko="양호한 일치"/>
   <translation tag="Good morning" ko="좋은 아침입니다"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." ko="좋은 패치는 고르고 선이 서로 닿아 있습니다. 유량이 너무 많으면 틈이나 얇고 거친 선이 생깁니다. 숫자 단위는 mm³/s입니다."/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." ko="좋은 패치는 고르고 선이 서로 닿아 있습니다. 유량이 너무 많으면 틈이나 얇고 거친 선이 생깁니다. 왼쪽 처음 몇 줄은 무시하세요. 숫자 단위는 mm³/s입니다."/>
   <translation tag="Got it" ko="확인"/>
   <translation tag="Gradient" ko="그라데이션"/>
   <translation tag="Gray" ko="회색"/>

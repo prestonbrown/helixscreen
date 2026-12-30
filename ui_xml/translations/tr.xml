@@ -2462,7 +2462,7 @@
   <translation tag="Good evening" tr="İyi akşamlar"/>
   <translation tag="Good match" tr="İyi uyum"/>
   <translation tag="Good morning" tr="Günaydın"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." tr="İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Sayılar mm³/s cinsindendir."/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." tr="İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Soldaki ilk çizgileri dikkate almayın. Sayılar mm³/s cinsindendir."/>
   <translation tag="Got it" tr="Anladım"/>
   <translation tag="Gradient" tr="Gradyan"/>
   <translation tag="Gray" tr="Gri"/>

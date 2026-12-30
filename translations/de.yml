@@ -2608,7 +2608,8 @@ translations:
   Good evening: "Guten Abend"
   Good match: "Gute Passung"
   Good morning: "Guten Morgen"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'Gute Felder sind gleichmäßig, die Linien berühren sich. Zu viel Fluss hinterlässt Lücken oder dünne, raue Linien. Zahlen in mm³/s.'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : 'Gute Felder sind gleichmäßig, die Linien berühren sich. Zu viel Fluss hinterlässt Lücken oder dünne, raue Linien. Beachte die ersten Linien links nicht. Zahlen in mm³/s.'
   Got it: Verstanden
   Gradient: Verlauf
   Gray: Grau

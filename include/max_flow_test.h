@@ -2,12 +2,12 @@
 #pragma once
 
 // The max flow test print: one layer of flat patches side by side, each printed at one steady
-// flow, with that flow printed on a tab joined to it. The user takes the highest patch without
-// gaps, which is the most this hotend melts of this material at this temperature.
+// flow, with that flow printed on the bare plate in front of it. The user takes the highest patch
+// without gaps, which is the most this hotend melts of this material at this temperature.
 //
 // Each flow is held for a whole patch, so nothing has to be measured. The patches print from the
-// lowest flow up, each after its own labeled tab: an extruder that gives up spoils no lower patch,
-// and a print stopped there holds everything up to it. The tab prints at a safe flow, so every
+// lowest flow up, each after its own number: an extruder that gives up spoils no lower patch,
+// and a print stopped there holds everything up to it. The number prints at a safe flow, so every
 // patch starts from the same melt.
 //
 // Pure: no LVGL, no network. docs/devel/MAX_VOLUMETRIC_FLOW.md.
@@ -57,7 +57,7 @@ struct PrintParams : tuning::MachineSetup {
     tuning::PrintArea area{0.0f, 220.0f, 0.0f, 220.0f};
     float nozzle_diameter_mm = 0.4f;
     float filament_diameter_mm = 1.75f;
-    /// The flow known to be safe: the tabs, the labels and the prime line print within it.
+    /// The flow known to be safe: the numbers and the prime line print within it.
     double safe_flow_mm3_s = 8.0;
     /// The start macro already purged: no prime line of our own.
     bool skip_prime = false;
@@ -80,13 +80,13 @@ struct PrintParams : tuning::MachineSetup {
 /// @p max_velocity_mm_s (0: unknown) nor within the shortest patch at p's acceleration.
 [[nodiscard]] double flow_ceiling(const PrintParams& p, double max_velocity_mm_s);
 
-/// One patch and its tab, gcode space. The tab is in front of the patch and shares its width.
+/// One patch and the room for its number in front of it, gcode space.
 struct Patch {
     double flow = 0.0;
     double x_min = 0.0;
     double x_max = 0.0;
-    double tab_y_min = 0.0;
-    double y_min = 0.0; ///< where the tab ends and the patch begins
+    double label_y_min = 0.0;
+    double y_min = 0.0; ///< where the label's room ends and the patch begins
     double y_max = 0.0;
 };
 
@@ -100,7 +100,7 @@ struct Patch {
 /// The filament it takes, mm.
 [[nodiscard]] double filament_mm(const PrintParams& p, const std::vector<Patch>& patches);
 
-/// How long the first tab and patch take: a print that extruded for less left nothing to judge.
+/// How long the first number and patch take: a print that extruded for less left nothing to judge.
 [[nodiscard]] int first_patch_seconds(const PrintParams& p, const std::vector<Patch>& patches);
 
 /// The name the print uploads under; tuning::is_tuner_print() knows it.

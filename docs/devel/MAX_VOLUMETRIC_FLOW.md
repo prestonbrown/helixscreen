@@ -168,18 +168,21 @@ table above.
 - **Lowest flow first.** A skipping extruder spoils nothing before it, and the user can stop there.
   Lines are as tall as the nozzle and 2.25 times as wide, which keeps the speed moderate at a high
   flow.
-- **Each patch's tab and number print right before it**, at a safe flow, followed by a ten-second
-  rest: every patch starts from the same melt, and a canceled print keeps its numbers. The pick
-  screen shows the patches where they lie on the bed, lowest at the back left.
+- **Each patch's number prints right before it**, at a safe flow, on the bare plate: on a patch of
+  the same color the strokes along its ridges cannot be seen. A ten-second rest follows, so every
+  patch starts from the same melt and a canceled print keeps its numbers. The pick screen shows the
+  patches where they lie on the bed, lowest at the back left.
+- **A patch's first lines, on the left, do not count.** They come from what melted during the rest,
+  so they look full at any flow; the lines after them show what the hotend keeps up with.
 - **Pressure advance is left alone.** A print cut short would leave a changed value behind.
   Acceleration is changed, and `ToolpathAccelLimit` puts it back after a cancel too.
-- **No more than the printer can show**: the range stops at the flow its `max_velocity` and the
-  shortest patch reach (`flow_ceiling()`), so a label never promises more than was printed.
+- **No more than the printer can show**: the range stops at the flow its `max_velocity`, its
+  acceleration and the shortest patch reach (`flow_ceiling()`), so a label never promises more than was printed.
 - **A picked lane is changed to after the start macro**, and the file ends with the per-tool usage a
   filament box reads (`toolpath::tool_usage()`).
-- **The run counts once its first patch is down**: the print's duration, which Klipper starts at
-  the first extrusion, passes `first_patch_seconds()`. A print that ended sooner keeps the run
-  before it.
+- **The run counts once its first patch is down**: `first_patch_seconds()` have passed since the
+  first extrusion and the file has advanced by one patch's share. The time alone also runs through
+  a start macro's purge and a filament change. A print that ended sooner keeps the run before it.
 - **What was printed is stored** in the printer's Moonraker database (`helix-screen` /
   `max_flow_test`), so the pick can wait, or happen after a restart of the app.
 - A head's own cap still wins over a higher saved limit; saving then says so.

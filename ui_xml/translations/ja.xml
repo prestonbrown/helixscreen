@@ -2462,7 +2462,7 @@
   <translation tag="Good evening" ja="こんばんは"/>
   <translation tag="Good match" ja="良好な一致"/>
   <translation tag="Good morning" ja="おはようございます"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." ja="良いパッチは均一で、線が隙間なく接しています。流量が多すぎると隙間や細く粗い線が出ます。数値は mm³/s です。"/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." ja="良いパッチは均一で、線が隙間なく接しています。流量が多すぎると隙間や細く粗い線が出ます。左端の最初の数本は無視してください。数値は mm³/s です。"/>
   <translation tag="Got it" ja="了解"/>
   <translation tag="Gradient" ja="グラデーション"/>
   <translation tag="Gray" ja="グレー"/>

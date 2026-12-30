@@ -2608,7 +2608,8 @@ translations:
   Good evening: "Boa noite"
   Good match: "Boa correspondência"
   Good morning: "Bom dia"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: 'As áreas boas são uniformes, com linhas que se tocam. Fluxo demais deixa falhas ou linhas finas e ásperas. Os números são mm³/s.'
+  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
+  : 'As áreas boas são uniformes, com linhas que se tocam. Fluxo demais deixa falhas ou linhas finas e ásperas. Ignore as primeiras linhas à esquerda. Os números são mm³/s.'
   Got it: Entendi
   Gradient: Gradiente
   Gray: Cinza

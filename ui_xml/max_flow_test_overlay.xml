@@ -107,7 +107,7 @@
                    width="100%" long_mode="wrap" text="Tap the highest number whose patch has no gaps"/>
         <text_small name="flow_test_look"
                     width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                    text="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.">
+                    text="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.">
           <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
         </text_small>
         <lv_obj name="flow_test_plate"
@@ -137,9 +137,8 @@
         </text_small>
       </lv_obj>
       <wizard_frame_footer name="flow_test_footer"
-                           back_text="Print again" back_tag="Print again" back_callback="on_flow_test_to_setup"
-                           back_name="btn_flow_test_again" skip_text="Finer steps" skip_tag="Finer steps"
-                           skip_callback="on_flow_test_fine" skip_name="btn_flow_test_fine"
+                           back_text="Print again" back_callback="on_flow_test_to_setup" back_name="btn_flow_test_again"
+                           skip_text="Finer steps" skip_callback="on_flow_test_fine" skip_name="btn_flow_test_fine"
                            skip_hide_subject="flow_test_no_fine" primary_subject="flow_test_save_text"
                            primary_callback="on_flow_test_save" primary_name="btn_flow_test_save"
                            primary_disabled_cond="flow_test_picked lt 0" primary_needs_printer="0"/>

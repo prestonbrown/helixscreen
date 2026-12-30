@@ -48,7 +48,7 @@ TEST_CASE("Max flow test: each patch prints at its label, on the bed", "[max_flo
             const auto at = line.find(": ") + 2;
             patch = line.substr(at, line.find(" mm3/s") - at);
             printed.push_back(patch);
-        } else if (line.rfind("; tab ", 0) == 0) {
+        } else if (line.rfind("; label ", 0) == 0) {
             patch.clear();
         } else if (line.rfind("SET_VELOCITY_LIMIT", 0) == 0) {
             last_accel = line;

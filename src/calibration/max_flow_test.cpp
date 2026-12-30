@@ -20,7 +20,7 @@ constexpr double kMinPatchWidthMm = 20.0;
 constexpr double kMinPatchLengthMm = 25.0;
 constexpr double kMaxPatchWidthMm = 32.0;
 constexpr double kMaxPatchLengthMm = 60.0;
-constexpr double kTabMm = 12.0;
+constexpr double kLabelRoomMm = 12.0;
 /// What the prime line takes of the front edge (tuning::prime_line_lines()).
 constexpr double kPrimeRoomMm = 9.0;
 /// Kept clear along the front when the start macro purges: many draw a line there.
@@ -32,7 +32,7 @@ constexpr double kTravelZMm = 3.0;
 /// Kept between a travel and the top of the labels.
 constexpr double kTravelClearanceMm = 2.0;
 constexpr double kRetractMm = tuning::kPrimeRetractMm;
-/// Before each patch: the melt left from its tab gets time to even out.
+/// Before each patch: the melt left from its number gets time to even out.
 constexpr int kSettleMs = 10000;
 /// Low enough that a first layer's line ends hold, on a printer of any speed.
 /// A slow material gets shorter patches, so its slowest one ends in about this long.
@@ -40,8 +40,6 @@ constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kLabelSpeedMmS = 20.0;
 constexpr double kFlowTextMm = 8.0;
-/// Thin lines are hard to read on ridges of the same color.
-constexpr int kLabelLayers = 3;
 /// A character's width and its step to the next, as parts of its height.
 constexpr double kCharWidth = 0.55;
 constexpr double kCharGap = 0.27;
@@ -107,13 +105,14 @@ void add_text(std::vector<Stroke>& out, std::string_view text, double x, double 
     }
 }
 
-/// The tab's flow, centered.
+/// The patch's flow, centered on the bare plate in front of it: on ridges of the same color the
+/// strokes along them cannot be seen.
 std::vector<Stroke> label_strokes(const Patch& patch) {
     const std::string flow = flow_text(patch.flow);
     const double middle = (patch.x_min + patch.x_max) / 2.0;
     std::vector<Stroke> out;
     add_text(out, flow, middle - text_width(flow, kFlowTextMm) / 2.0,
-             patch.tab_y_min + (kTabMm - kFlowTextMm) / 2.0, kFlowTextMm);
+             patch.label_y_min + (kLabelRoomMm - kFlowTextMm) / 2.0, kFlowTextMm);
     return out;
 }
 
@@ -125,24 +124,12 @@ double stroke_length(const Stroke& s) {
     return length;
 }
 
-double label_height_mm(const PrintParams& p) {
-    return p.nozzle_diameter_mm * 0.5;
-}
-
-double part_top_mm(const PrintParams& p) {
-    return layer_height_mm(p) + kLabelLayers * label_height_mm(p);
-}
-
 double travel_z_mm(const PrintParams& p) {
-    return std::max(kTravelZMm, part_top_mm(p) + kTravelClearanceMm);
+    return std::max(kTravelZMm, layer_height_mm(p) + kTravelClearanceMm);
 }
 
 double label_speed_mm_s(const PrintParams& p) {
-    auto speed = static_cast<float>(kLabelSpeedMmS);
-    tuning::hold_speed_to_flow(
-        speed, static_cast<float>(p.safe_flow_mm3_s), static_cast<float>(label_height_mm(p)),
-        static_cast<float>(tuning::line_width_mm(p.nozzle_diameter_mm)), p.flow_ratio);
-    return speed;
+    return std::min(kLabelSpeedMmS, speed_for(p, p.safe_flow_mm3_s));
 }
 
 int lines_across(const PrintParams& p, const Patch& patch) {
@@ -233,7 +220,8 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
     const double front = p.area.y_min + (p.skip_prime ? kMacroPurgeRoomMm : kPrimeRoomMm);
     const double room_x =
         (p.area.x_max - p.area.x_min - 2.0 * kEdgeMm - (kColumns - 1) * kGapMm) / kColumns;
-    const double room_y = (p.area.y_max - kEdgeMm - front - (rows - 1) * kGapMm) / rows - kTabMm;
+    const double room_y =
+        (p.area.y_max - kEdgeMm - front - (rows - 1) * kGapMm) / rows - kLabelRoomMm;
     if (room_x < kMinPatchWidthMm || room_y < kMinPatchLengthMm) {
         return std::nullopt;
     }
@@ -243,7 +231,7 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
                          (width * layer_height_mm(p));
     const double length = std::min({room_y, kMaxPatchLengthMm, std::max(timed, kMinPatchLengthMm)});
     const double block_x = kColumns * width + (kColumns - 1) * kGapMm;
-    const double block_y = rows * (length + kTabMm) + (rows - 1) * kGapMm;
+    const double block_y = rows * (length + kLabelRoomMm) + (rows - 1) * kGapMm;
     const double x0 = (p.area.x_min + p.area.x_max - block_x) / 2.0;
     const double y0 = (front + p.area.y_max - kEdgeMm - block_y) / 2.0;
 
@@ -254,8 +242,8 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
         patch.flow = flows[static_cast<size_t>(i)];
         patch.x_min = x0 + (i % kColumns) * (width + kGapMm);
         patch.x_max = patch.x_min + width;
-        patch.tab_y_min = y0 + row * (length + kTabMm + kGapMm);
-        patch.y_min = patch.tab_y_min + kTabMm;
+        patch.label_y_min = y0 + row * (length + kLabelRoomMm + kGapMm);
+        patch.y_min = patch.label_y_min + kLabelRoomMm;
         patch.y_max = patch.y_min + length;
         patches.push_back(patch);
     }
@@ -264,31 +252,23 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
 
 int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patches) {
     double seconds = p.skip_prime ? 0.0 : 6.0;
-    const double tab_speed = speed_for(p, p.safe_flow_mm3_s);
     for (const Patch& patch : patches) {
         seconds += kSettleMs / 1000.0 + 6.0;
         seconds += tuning::move_seconds(fill_length(p, patch, patch.y_min, patch.y_max),
                                         speed_for(p, patch.flow));
-        seconds +=
-            tuning::move_seconds(fill_length(p, patch, patch.tab_y_min, patch.y_min), tab_speed);
         for (const Stroke& s : label_strokes(patch)) {
-            seconds += kLabelLayers * stroke_length(s) / label_speed_mm_s(p) + 1.0;
+            seconds += stroke_length(s) / label_speed_mm_s(p) + 1.0;
         }
     }
     return static_cast<int>(std::lround(seconds));
 }
 
 double filament_mm(const PrintParams& p, const std::vector<Patch>& patches) {
-    const double label_epm =
-        tuning::e_per_mm(tuning::line_width_mm(p.nozzle_diameter_mm), p.nozzle_diameter_mm * 0.5,
-                         p.filament_diameter_mm, p.flow_ratio);
     double length = 0.0;
     for (const Patch& patch : patches) {
-        length += (fill_length(p, patch, patch.y_min, patch.y_max) +
-                   fill_length(p, patch, patch.tab_y_min, patch.y_min)) *
-                  e_per_mm(p);
+        length += fill_length(p, patch, patch.y_min, patch.y_max) * e_per_mm(p);
         for (const Stroke& s : label_strokes(patch)) {
-            length += kLabelLayers * stroke_length(s) * label_epm;
+            length += stroke_length(s) * e_per_mm(p);
         }
     }
     return length;
@@ -306,12 +286,8 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     const double w = line_width_mm(p);
     const double h = layer_height_mm(p);
     const double epm = e_per_mm(p);
-    const double label_h = label_height_mm(p);
     const double label_f = label_speed_mm_s(p) * 60.0;
     const double travel_z = travel_z_mm(p);
-    const double label_w = tuning::line_width_mm(p.nozzle_diameter_mm);
-    const double label_epm =
-        tuning::e_per_mm(label_w, label_h, p.filament_diameter_mm, p.flow_ratio);
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int est = estimate_print_seconds(p, patches);
 
@@ -323,10 +299,10 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
 
     line("; generated by HelixScreen Max Flow Test");
     line(fmt::format("; estimated printing time (normal mode) = {}m {}s", est / 60, est % 60));
-    line(fmt::format("; total layer number: {}", 1 + kLabelLayers));
+    line("; total layer number: 1");
     line(fmt::format("; layer_height = {:.2f}", h));
     line(fmt::format("; first_layer_height = {:.2f}", h));
-    line(fmt::format("; max_z_height = {:.2f}", part_top_mm(p)));
+    line(fmt::format("; max_z_height = {:.2f}", h));
     line(fmt::format("; first_layer_temperature = {}", p.nozzle_temp));
     line(fmt::format("; first_layer_bed_temperature = {}", p.bed_temp));
     if (!p.filament_tool) {
@@ -389,34 +365,23 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
         }
     };
 
-    const double tab_speed = speed_for(p, p.safe_flow_mm3_s);
-    auto tab = [&](const Patch& patch) {
-        travel(patch.x_min + w / 2.0, patch.tab_y_min);
-        down(h);
-        fill(patch, patch.tab_y_min, patch.y_min, tab_speed);
+    auto label = [&](const Patch& patch) {
         for (const Stroke& s : label_strokes(patch)) {
             travel(s.front().first, s.front().second);
-            down(h + label_h);
-            Stroke pass = s;
-            for (int layer = 1; layer <= kLabelLayers; ++layer) {
-                if (layer > 1) {
-                    line(fmt::format("G1 Z{:.3f} F600", h + layer * label_h));
-                    std::reverse(pass.begin(), pass.end());
-                }
-                for (size_t i = 1; i < pass.size(); ++i) {
-                    const double length = std::hypot(pass[i].first - pass[i - 1].first,
-                                                     pass[i].second - pass[i - 1].second);
-                    line(fmt::format("G1 X{:.3f} Y{:.3f} E{:.5f} F{:.0f}", pass[i].first,
-                                     pass[i].second, length * label_epm, label_f));
-                }
+            down(h);
+            for (size_t i = 1; i < s.size(); ++i) {
+                const double length =
+                    std::hypot(s[i].first - s[i - 1].first, s[i].second - s[i - 1].second);
+                line(fmt::format("G1 X{:.3f} Y{:.3f} E{:.5f} F{:.0f}", s[i].first, s[i].second,
+                                 length * epm, label_f));
             }
         }
     };
 
     for (size_t i = 0; i < patches.size(); ++i) {
         const Patch& patch = patches[i];
-        line(fmt::format("; tab {}/{}", i + 1, patches.size()));
-        tab(patch);
+        line(fmt::format("; label {}/{}", i + 1, patches.size()));
+        label(patch);
         line(fmt::format("; patch {}/{}: {} mm3/s", i + 1, patches.size(), flow_text(patch.flow)));
         travel(patch.x_min + w / 2.0, patch.y_min);
         line(fmt::format("G4 P{}", kSettleMs));
