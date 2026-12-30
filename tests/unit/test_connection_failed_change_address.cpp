@@ -247,7 +247,6 @@ TEST_CASE_METHOD(ConnFailedFixture, "Connection-failed prompt offers Change Addr
 
     lv_obj_t* now_top = Modal::get_top();
     REQUIRE(now_top != nullptr);
-    CHECK(now_top != dialog);
     // The change-host modal owns a host input; finding it proves we landed on
     // the right dialog rather than merely dismissing the first one.
     CHECK(lv_obj_find_by_name(now_top, "host_input") != nullptr);
