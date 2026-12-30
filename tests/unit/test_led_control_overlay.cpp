@@ -342,8 +342,9 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: controls act on the focused dev
     access.tap_power();
     drain();
 
-    CHECK(wire_mentions("strip_a"));
-    CHECK_FALSE(wire_mentions("strip_b"));
+    // The switch fades, so its commands follow on a timer; where it is heading shows at once.
+    CHECK(LedController::instance().device_state("neopixel strip_a").power == PowerState::Off);
+    CHECK_FALSE(LedController::instance().native().has_strip_color("neopixel strip_b"));
 }
 
 TEST_CASE_METHOD(LedApplyColorFixture, "overlay: a swatch keeps the brightness and clears W",

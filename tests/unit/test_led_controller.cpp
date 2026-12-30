@@ -8,7 +8,6 @@
 #include "core/observer_guard.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
-#include "display_settings_manager.h"
 #include "led/led_controller.h"
 #include "led/led_device_page.h"
 #include "moonraker_api_mock.h"
@@ -533,8 +532,6 @@ TEST_CASE_METHOD(LedMockApiFixture, "LedController: a switched light fades", "[l
                         {Midway::JobStarts, "RED=0 GREEN=0 BLUE=0"}};
     auto& ctrl = helix::led::LedController::instance();
     auto& ps = get_printer_state();
-    DisplaySettingsManager::instance().init_subjects();
-    DisplaySettingsManager::instance().set_animations_enabled(true);
     for (const Row& row : rows) {
         INFO(row.last << " " << static_cast<int>(row.midway));
         ctrl.deinit();

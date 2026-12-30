@@ -11,7 +11,6 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "device_display_name.h"
-#include "display_settings_manager.h"
 #include "hardware_object_table.h"
 #include "helix/xml/scoped_subject_registry.h"
 #include "i_moonraker_api.h"
@@ -1620,7 +1619,7 @@ bool is_lit(const NativeBackend::StripColor& c) {
 
 bool LedController::fade_power(const std::string& id, bool on, bool silent,
                                const NativeBackend::StripColor* to) {
-    if (!helix::DisplaySettingsManager::instance().get_animations_enabled() || fade_blocked()) {
+    if (fade_blocked()) {
         return false;
     }
     const auto backend = backend_for_strip(id);
