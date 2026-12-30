@@ -90,7 +90,7 @@
         <cal_intro_badge name="${test}_badge_time" bind="${test}_time"/>
         <!-- Two rows of presets leave the smallest screen one line of badges. -->
         <cal_intro_badge name="${test}_badge_filament" bind="${test}_filament">
-          <bind_flag_if cond="ui_breakpoint eq 0" flag="hidden"/>
+          <bind_flag_if cond="ui_breakpoint eq 0 or (${test}_preset lt 0 and ${test}_has_lanes eq 0)" flag="hidden"/>
         </cal_intro_badge>
       </calibration_intro-badges>
     </calibration_intro>

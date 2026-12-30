@@ -112,7 +112,9 @@
             <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
           </cal_intro_badge>
           <cal_intro_badge name="skew_ring_badge_time" text="about 1.5 hours"/>
-          <cal_intro_badge name="skew_ring_badge_heat" bind="skew_ring_heat" variant="warm"/>
+          <cal_intro_badge name="skew_ring_badge_heat" bind="skew_ring_heat" variant="warm">
+            <bind_flag_if cond="skew_ring_has_lanes eq 0 and skew_ring_preset lt 0" flag="hidden"/>
+          </cal_intro_badge>
         </calibration_intro-badges>
       </calibration_intro>
     </lv_obj>

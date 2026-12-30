@@ -67,9 +67,11 @@
         <cal_intro_badge name="test_cube_badge_time" bind="test_cube_time"/>
         <!-- Two rows of presets leave the smallest screen one line of badges. -->
         <cal_intro_badge name="test_cube_badge_filament" bind="test_cube_filament">
-          <bind_flag_if cond="ui_breakpoint eq 0 and test_cube_has_lanes eq 0" flag="hidden"/>
+          <bind_flag_if cond="test_cube_has_lanes eq 0 and (ui_breakpoint eq 0 or test_cube_preset lt 0)" flag="hidden"/>
         </cal_intro_badge>
-        <cal_intro_badge name="test_cube_badge_heat" bind="test_cube_heat" variant="warm"/>
+        <cal_intro_badge name="test_cube_badge_heat" bind="test_cube_heat" variant="warm">
+          <bind_flag_if cond="test_cube_has_lanes eq 0 and test_cube_preset lt 0" flag="hidden"/>
+        </cal_intro_badge>
       </calibration_intro-badges>
     </calibration_intro>
   </view>
