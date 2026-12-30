@@ -698,19 +698,18 @@ the caller fall back to `build_default_grid`'s hardcoded printer image, print st
   - `tiny@14x10`: iPhone SE
   - `medium@14x8`: iPhone 16
   - `medium@16x8`: iPhone 16 Pro, 17, 17 Pro and Air
-  - `large@16x12`: iPad mini with its status bar showing
   - `xlarge@14x10`: iPad mini, iPad 11 and Air 11, iPad Pro 11
   - `xlarge@16x14`: iPad Air 13
-  - `xlarge@18x14`: iPad Pro 13 (1376x988)
-  - `xxlarge@16x14`: iPad Pro 13 with the status bar hidden (1376x1007)
+  - `xxlarge@16x14`: iPad Pro 13, and 1280x1024 panels
 
   The SE, iPhone 16, mini and 11-inch tables widen the printer image to 6 columns with the
   temperature tiles, fans and notifications along the top beside it and the temperature graph
-  in the right-hand column. The Air 13 and Pro 13 (988) tables give the image 8x8 tracks over
-  the bed mesh, with the temperature graph under Print Status. `xlarge@14x12` matches no
-  Apple device. The Pro 13 (988) strip is five tracks wide, which holds four lanes.
+  in the right-hand column. The 13-inch tables put the image over the bed mesh, with the
+  temperature graph under Print Status. The Pro 13 table has a seven-row mesh, which keeps the
+  3D view at the XXLarge tier, and a 6x4 filament region, which holds four lanes with names and
+  weights. The app runs with the status bar hidden.
 - the iOS app's portrait grids: `tiny@10x14` (SE), `medium@8x14` (iPhone 16), `large@10x16`
-  (16 Pro, 17, Air, Plus), `large@10x18` (Pro Max), `xlarge@10x12` and `xlarge@10x14` (mini),
+  (16 Pro, 17, Air, Plus), `large@10x18` (Pro Max), `xlarge@10x14` (mini),
   `xlarge@12x14` (11-inch iPads) and `xxlarge@14x16` (13-inch iPads). A wider tier takes a
   `large@` key when it has none of its own, so each `large@` grid an iOS table adds repeats
   the bare large values under `xlarge@` for the panels that share that grid.

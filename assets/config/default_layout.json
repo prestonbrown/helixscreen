@@ -125,12 +125,6 @@
           "colspan": 6,
           "rowspan": 4
         },
-        "xxlarge@16x14": {
-          "col": 0,
-          "row": 0,
-          "colspan": 8,
-          "rowspan": 6
-        },
         "large@16x10": {
           "col": 0,
           "row": 0,
@@ -245,23 +239,17 @@
           "colspan": 6,
           "rowspan": 4
         },
-        "large@16x12": {
-          "col": 0,
-          "row": 0,
-          "colspan": 6,
-          "rowspan": 8
-        },
         "xlarge@16x14": {
           "col": 0,
           "row": 0,
           "colspan": 8,
           "rowspan": 8
         },
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 0,
           "row": 0,
           "colspan": 8,
-          "rowspan": 8
+          "rowspan": 7
         }
       }
     },
@@ -340,12 +328,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xxlarge@16x14": {
-          "col": 8,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "large@16x10": {
           "col": 6,
           "row": 0,
@@ -398,13 +380,6 @@
           "rowspan": 2
         },
         "medium@16x8+ams_is_tool_changer": null,
-        "large@16x12": {
-          "col": 6,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "large@16x12+ams_is_tool_changer": null,
         "xlarge@16x14": {
           "col": 8,
           "row": 0,
@@ -412,13 +387,13 @@
           "rowspan": 2
         },
         "xlarge@16x14+ams_is_tool_changer": null,
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 8,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer": null
+        "xxlarge@16x14+ams_is_tool_changer": null
       }
     },
     {
@@ -492,12 +467,6 @@
         },
         "xlarge@14x12": {
           "col": 8,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xxlarge@16x14": {
-          "col": 10,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
@@ -637,12 +606,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
-          "col": 8,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "xxlarge+ams_is_tool_changer+tool_heads_many": {
           "col": 16,
           "row": 0,
@@ -662,19 +625,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "large@16x12": {
-          "col": 8,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "large@16x12+ams_is_tool_changer": null,
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 6,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "xlarge@16x14": {
           "col": 10,
           "row": 0,
@@ -688,14 +638,14 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 10,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer": null,
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": {
+        "xxlarge@16x14+ams_is_tool_changer": null,
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
           "col": 8,
           "row": 0,
           "colspan": 2,
@@ -810,18 +760,6 @@
         },
         "xlarge@14x12+ams_is_tool_changer": {
           "col": 10,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xxlarge@16x14": {
-          "col": 12,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xxlarge@16x14+ams_is_tool_changer": {
-          "col": 12,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
@@ -988,18 +926,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "large@16x12": {
-          "col": 4,
-          "row": 8,
-          "colspan": 2,
-          "rowspan": 4
-        },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 12,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "xlarge@16x14": {
           "col": 12,
           "row": 2,
@@ -1018,20 +944,20 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14": {
-          "col": 13,
-          "row": 2,
-          "colspan": 5,
-          "rowspan": 2
-        },
-        "xlarge@18x14+ams_is_tool_changer": {
-          "col": 13,
-          "row": 0,
-          "colspan": 3,
-          "rowspan": 2
-        },
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": {
+        "xxlarge@16x14": {
           "col": 14,
+          "row": 2,
+          "colspan": 2,
+          "rowspan": 4
+        },
+        "xxlarge@16x14+ams_is_tool_changer": {
+          "col": 12,
+          "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
+          "col": 12,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
@@ -1137,18 +1063,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xxlarge@16x14": {
-          "col": 14,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xxlarge@16x14+ams_is_tool_changer": {
-          "col": 14,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "large@16x10": {
           "col": 14,
           "row": 0,
@@ -1245,20 +1159,14 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "large@16x12": {
-          "col": 14,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "xlarge@16x14": {
           "col": 14,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14": {
-          "col": 16,
+        "xxlarge@16x14": {
+          "col": 14,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
@@ -1339,12 +1247,6 @@
           "row": 4,
           "colspan": 10,
           "rowspan": 8
-        },
-        "xxlarge@16x14": {
-          "col": 8,
-          "row": 4,
-          "colspan": 8,
-          "rowspan": 10
         },
         "large@16x10": {
           "col": 6,
@@ -1442,29 +1344,29 @@
           "colspan": 10,
           "rowspan": 4
         },
-        "large@16x12": {
-          "col": 6,
-          "row": 2,
-          "colspan": 10,
-          "rowspan": 6
-        },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 6,
-          "row": 4,
-          "colspan": 10,
-          "rowspan": 4
-        },
         "xlarge@16x14": {
           "col": 8,
           "row": 4,
           "colspan": 8,
           "rowspan": 6
         },
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
+          "col": 8,
+          "row": 6,
+          "colspan": 8,
+          "rowspan": 4
+        },
+        "xxlarge@16x14+ams_is_tool_changer": {
           "col": 8,
           "row": 4,
-          "colspan": 10,
-          "rowspan": 6
+          "colspan": 8,
+          "rowspan": 5
+        },
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
+          "col": 8,
+          "row": 4,
+          "colspan": 8,
+          "rowspan": 5
         }
       }
     },
@@ -1530,12 +1432,6 @@
           "row": 2,
           "colspan": 4,
           "rowspan": 6
-        },
-        "xxlarge@16x14": {
-          "col": 0,
-          "row": 6,
-          "colspan": 8,
-          "rowspan": 8
         },
         "large@16x10": {
           "col": 6,
@@ -1699,29 +1595,29 @@
           "colspan": 6,
           "rowspan": 4
         },
-        "large@16x12": {
-          "col": 6,
-          "row": 8,
-          "colspan": 10,
-          "rowspan": 4
-        },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 4,
-          "row": 8,
-          "colspan": 12,
-          "rowspan": 4
-        },
         "xlarge@16x14": {
           "col": 8,
           "row": 10,
           "colspan": 8,
           "rowspan": 4
         },
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 8,
           "row": 10,
-          "colspan": 10,
+          "colspan": 8,
           "rowspan": 4
+        },
+        "xxlarge@16x14+ams_is_tool_changer": {
+          "col": 8,
+          "row": 9,
+          "colspan": 8,
+          "rowspan": 5
+        },
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
+          "col": 8,
+          "row": 9,
+          "colspan": 8,
+          "rowspan": 5
         }
       }
     },
@@ -1831,12 +1727,6 @@
           "colspan": 10,
           "rowspan": 3
         },
-        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
-          "col": 8,
-          "row": 2,
-          "colspan": 8,
-          "rowspan": 2
-        },
         "xxlarge+ams_is_tool_changer+tool_heads_many": {
           "col": 16,
           "row": 8,
@@ -1849,22 +1739,16 @@
           "colspan": 10,
           "rowspan": 2
         },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 6,
-          "row": 2,
-          "colspan": 10,
-          "rowspan": 2
-        },
         "xlarge@16x14+ams_is_tool_changer+tool_heads_many": {
           "col": 8,
           "row": 2,
           "colspan": 8,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": {
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
           "col": 8,
           "row": 2,
-          "colspan": 10,
+          "colspan": 8,
           "rowspan": 2
         }
       }
@@ -1975,12 +1859,6 @@
           "colspan": 4,
           "rowspan": 2
         },
-        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
-          "col": 10,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
         "xxlarge+ams_is_tool_changer+tool_heads_many": {
           "col": 18,
           "row": 0,
@@ -1993,22 +1871,16 @@
           "colspan": 4,
           "rowspan": 2
         },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 8,
-          "row": 0,
-          "colspan": 4,
-          "rowspan": 2
-        },
         "xlarge@16x14+ams_is_tool_changer+tool_heads_many": {
           "col": 10,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": {
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": {
           "col": 10,
           "row": 0,
-          "colspan": 4,
+          "colspan": 2,
           "rowspan": 2
         }
       },
@@ -2073,7 +1945,6 @@
         },
         "xlarge@14x10": null,
         "xlarge@14x12": null,
-        "xxlarge@16x14": null,
         "large@16x10": null,
         "large@16x10+ams_is_tool_changer": {
           "col": 6,
@@ -2095,14 +1966,6 @@
           "colspan": 8,
           "rowspan": 2
         },
-        "large@16x12": null,
-        "large@16x12+ams_is_tool_changer": {
-          "col": 6,
-          "row": 0,
-          "colspan": 8,
-          "rowspan": 2
-        },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": null,
         "xlarge@16x14": null,
         "xlarge@16x14+ams_is_tool_changer": {
           "col": 8,
@@ -2111,14 +1974,14 @@
           "rowspan": 2
         },
         "xlarge@16x14+ams_is_tool_changer+tool_heads_many": null,
-        "xlarge@18x14": null,
-        "xlarge@18x14+ams_is_tool_changer": {
+        "xxlarge@16x14": null,
+        "xxlarge@16x14+ams_is_tool_changer": {
           "col": 8,
           "row": 2,
           "colspan": 8,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": null
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": null
       },
       "alternatives": [
         {
@@ -2206,12 +2069,6 @@
           "colspan": 4,
           "rowspan": 2
         },
-        "xxlarge@16x14": {
-          "col": 8,
-          "row": 2,
-          "colspan": 4,
-          "rowspan": 2
-        },
         "large@16x10": {
           "col": 10,
           "row": 0,
@@ -2285,14 +2142,6 @@
         "small@14x10+ams_is_tool_changer+tool_heads_many": null,
         "xlarge@14x10+ams_is_tool_changer+tool_heads_many": null,
         "xlarge@14x12+ams_is_tool_changer+tool_heads_many": null,
-        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": null,
-        "large@16x12": {
-          "col": 10,
-          "row": 0,
-          "colspan": 4,
-          "rowspan": 2
-        },
-        "large@16x12+ams_is_tool_changer": null,
         "xlarge@16x14": {
           "col": 8,
           "row": 2,
@@ -2306,19 +2155,19 @@
           "rowspan": 2
         },
         "xlarge@16x14+ams_is_tool_changer+tool_heads_many": null,
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 8,
           "row": 2,
-          "colspan": 5,
-          "rowspan": 2
+          "colspan": 6,
+          "rowspan": 4
         },
-        "xlarge@18x14+ams_is_tool_changer": {
+        "xxlarge@16x14+ams_is_tool_changer": {
           "col": 8,
           "row": 0,
-          "colspan": 5,
+          "colspan": 4,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": null
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": null
       },
       "alternatives": [
         {
@@ -2350,8 +2199,8 @@
               "at": [
                 0,
                 0,
-                8,
-                2
+                6,
+                4
               ]
             }
           ]
@@ -2365,7 +2214,7 @@
               "at": [
                 0,
                 0,
-                5,
+                8,
                 2
               ]
             }
@@ -2394,7 +2243,7 @@
                 0,
                 0,
                 2,
-                2
+                4
               ]
             },
             {
@@ -2402,8 +2251,17 @@
               "at": [
                 2,
                 0,
-                3,
-                2
+                2,
+                4
+              ]
+            },
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                4,
+                0,
+                2,
+                4
               ]
             }
           ]
@@ -2562,13 +2420,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xxlarge@16x14": {
-          "col": 12,
-          "row": 2,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": null,
         "medium@16x8": {
           "col": 12,
           "row": 0,
@@ -2590,14 +2441,14 @@
         },
         "xlarge@16x14+ams_is_tool_changer": null,
         "xlarge@16x14+ams_is_tool_changer+tool_heads_many": null,
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 12,
           "row": 0,
           "colspan": 2,
           "rowspan": 2
         },
-        "xlarge@18x14+ams_is_tool_changer": null,
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": null
+        "xxlarge@16x14+ams_is_tool_changer": null,
+        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": null
       },
       "alternatives": [
         {
@@ -2624,13 +2475,6 @@
           "colspan": 2,
           "rowspan": 2
         },
-        "xxlarge@16x14": {
-          "col": 14,
-          "row": 2,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xxlarge@16x14+ams_is_tool_changer+tool_heads_many": null,
         "medium@16x8+ams_is_tool_changer": {
           "col": 8,
           "row": 0,
@@ -2638,19 +2482,7 @@
           "rowspan": 2
         },
         "medium@16x8+ams_is_tool_changer+tool_heads_many": null,
-        "xlarge@18x14": {
-          "col": 14,
-          "row": 0,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xlarge@18x14+ams_is_tool_changer": {
-          "col": 16,
-          "row": 2,
-          "colspan": 2,
-          "rowspan": 2
-        },
-        "xlarge@18x14+ams_is_tool_changer+tool_heads_many": null
+        "xxlarge@16x14": null
       },
       "alternatives": [
         {
@@ -2696,7 +2528,6 @@
           "colspan": 4,
           "rowspan": 4
         },
-        "xxlarge@16x14": null,
         "large@16x10": {
           "col": 0,
           "row": 6,
@@ -2736,32 +2567,35 @@
         "large@16x10+ams_is_tool_changer+tool_heads_many": null,
         "xlarge@16x10+ams_is_tool_changer+tool_heads_many": null,
         "small@16x10+ams_is_tool_changer+tool_heads_many": null,
-        "large@16x12": {
-          "col": 0,
-          "row": 8,
-          "colspan": 4,
-          "rowspan": 4
-        },
-        "large@16x12+ams_is_tool_changer+tool_heads_many": {
-          "col": 0,
-          "row": 8,
-          "colspan": 4,
-          "rowspan": 4
-        },
         "xlarge@16x14": {
           "col": 0,
           "row": 8,
           "colspan": 8,
           "rowspan": 6
         },
-        "xlarge@18x14": {
+        "xxlarge@16x14": {
           "col": 0,
-          "row": 8,
+          "row": 7,
           "colspan": 8,
-          "rowspan": 6
+          "rowspan": 7
         }
       },
       "alternatives": [
+        {
+          "cells": [
+            {
+              "candidates": [
+                "bed_mesh_tile"
+              ],
+              "at": [
+                0,
+                0,
+                8,
+                7
+              ]
+            }
+          ]
+        },
         {
           "cells": [
             {
@@ -2981,28 +2815,12 @@
     "medium@16x8+ams_is_tool_changer+tool_heads_many": [
       "temperature"
     ],
-    "large@16x12": [],
-    "large@16x12+ams_is_tool_changer": [
-      "temperature",
-      "bed_temperature"
-    ],
-    "large@16x12+ams_is_tool_changer+tool_heads_many": [
-      "temperature"
-    ],
     "xlarge@16x14": [],
     "xlarge@16x14+ams_is_tool_changer": [
       "temperature",
       "bed_temperature"
     ],
     "xlarge@16x14+ams_is_tool_changer+tool_heads_many": [
-      "temperature"
-    ],
-    "xlarge@18x14": [],
-    "xlarge@18x14+ams_is_tool_changer": [
-      "temperature",
-      "bed_temperature"
-    ],
-    "xlarge@18x14+ams_is_tool_changer+tool_heads_many": [
       "temperature"
     ]
   },
@@ -3155,14 +2973,7 @@
       ]
     ],
     "xxlarge@16x14": [],
-    "xxlarge@16x14+ams_is_tool_changer": [
-      [
-        8,
-        0,
-        4,
-        2
-      ]
-    ],
+    "xxlarge@16x14+ams_is_tool_changer": [],
     "large@16x10": [],
     "large@16x10+ams_is_tool_changer": [],
     "xlarge@16x10": [],
@@ -3224,15 +3035,9 @@
     "medium@16x8": [],
     "medium@16x8+ams_is_tool_changer": [],
     "medium@16x8+ams_is_tool_changer+tool_heads_many": [],
-    "large@16x12": [],
-    "large@16x12+ams_is_tool_changer": [],
-    "large@16x12+ams_is_tool_changer+tool_heads_many": [],
     "xlarge@16x14": [],
     "xlarge@16x14+ams_is_tool_changer": [],
-    "xlarge@16x14+ams_is_tool_changer+tool_heads_many": [],
-    "xlarge@18x14": [],
-    "xlarge@18x14+ams_is_tool_changer": [],
-    "xlarge@18x14+ams_is_tool_changer+tool_heads_many": []
+    "xlarge@16x14+ams_is_tool_changer+tool_heads_many": []
   },
   "variants": {
     "_comment": "Per-layout tables. Notifications sit in the top-right corner of every one. Slots whose cells may come up empty sit beside a declared gap or at an edge, so a printer with less hardware shows one calm empty block rather than a hole between two tiles.",
@@ -3837,12 +3642,6 @@
               "colspan": 4,
               "rowspan": 4
             },
-            "xlarge@10x12": {
-              "col": 0,
-              "row": 0,
-              "colspan": 4,
-              "rowspan": 4
-            },
             "medium@8x14": {
               "col": 0,
               "row": 0,
@@ -3963,12 +3762,6 @@
               "rowspan": 2
             },
             "xlarge@10x14": {
-              "col": 4,
-              "row": 0,
-              "colspan": 2,
-              "rowspan": 2
-            },
-            "xlarge@10x12": {
               "col": 4,
               "row": 0,
               "colspan": 2,
@@ -4099,12 +3892,6 @@
               "colspan": 2,
               "rowspan": 2
             },
-            "xlarge@10x12": {
-              "col": 4,
-              "row": 2,
-              "colspan": 2,
-              "rowspan": 2
-            },
             "medium@8x14": {
               "col": 4,
               "row": 2,
@@ -4225,12 +4012,6 @@
               "rowspan": 2
             },
             "xlarge@10x14": {
-              "col": 6,
-              "row": 0,
-              "colspan": 2,
-              "rowspan": 2
-            },
-            "xlarge@10x12": {
               "col": 6,
               "row": 0,
               "colspan": 2,
@@ -4357,12 +4138,6 @@
               "rowspan": 2
             },
             "xlarge@10x14": {
-              "col": 8,
-              "row": 0,
-              "colspan": 2,
-              "rowspan": 2
-            },
-            "xlarge@10x12": {
               "col": 8,
               "row": 0,
               "colspan": 2,
@@ -4583,18 +4358,6 @@
               "colspan": 10,
               "rowspan": 4
             },
-            "xlarge@10x12": {
-              "col": 0,
-              "row": 4,
-              "colspan": 10,
-              "rowspan": 4
-            },
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": {
-              "col": 0,
-              "row": 6,
-              "colspan": 10,
-              "rowspan": 4
-            },
             "medium@8x14": {
               "col": 0,
               "row": 4,
@@ -4726,18 +4489,6 @@
               "colspan": 6,
               "rowspan": 4
             },
-            "xlarge@10x12": {
-              "col": 4,
-              "row": 8,
-              "colspan": 6,
-              "rowspan": 4
-            },
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": {
-              "col": 0,
-              "row": 10,
-              "colspan": 10,
-              "rowspan": 2
-            },
             "medium@8x14": {
               "col": 0,
               "row": 10,
@@ -4864,12 +4615,6 @@
               "colspan": 10,
               "rowspan": 2
             },
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": {
-              "col": 0,
-              "row": 4,
-              "colspan": 10,
-              "rowspan": 2
-            },
             "medium@8x14+ams_is_tool_changer+tool_heads_many": {
               "col": 0,
               "row": 4,
@@ -4991,12 +4736,6 @@
               "rowspan": 2
             },
             "xlarge@10x14+ams_is_tool_changer+tool_heads_many": {
-              "col": 4,
-              "row": 0,
-              "colspan": 2,
-              "rowspan": 2
-            },
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": {
               "col": 4,
               "row": 0,
               "colspan": 2,
@@ -5152,12 +4891,6 @@
               "colspan": 4,
               "rowspan": 2
             },
-            "xlarge@10x12": {
-              "col": 6,
-              "row": 2,
-              "colspan": 4,
-              "rowspan": 2
-            },
             "medium@8x14": {
               "col": 0,
               "row": 8,
@@ -5308,7 +5041,6 @@
               "rowspan": 2
             },
             "xlarge@10x14+ams_is_tool_changer+tool_heads_many": null,
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": null,
             "medium@8x14": {
               "col": 4,
               "row": 8,
@@ -5434,7 +5166,6 @@
               "rowspan": 2
             },
             "xlarge@10x14+ams_is_tool_changer+tool_heads_many": null,
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": null,
             "medium@8x14": {
               "col": 6,
               "row": 8,
@@ -5526,13 +5257,6 @@
               "colspan": 4,
               "rowspan": 4
             },
-            "xlarge@10x12": {
-              "col": 0,
-              "row": 8,
-              "colspan": 4,
-              "rowspan": 4
-            },
-            "xlarge@10x12+ams_is_tool_changer+tool_heads_many": null,
             "xlarge@12x14": {
               "col": 0,
               "row": 10,
@@ -5643,11 +5367,6 @@
         "xlarge@10x14": [],
         "xlarge@10x14+ams_is_tool_changer": [],
         "xlarge@10x14+ams_is_tool_changer+tool_heads_many": [
-          "temperature"
-        ],
-        "xlarge@10x12": [],
-        "xlarge@10x12+ams_is_tool_changer": [],
-        "xlarge@10x12+ams_is_tool_changer+tool_heads_many": [
           "temperature"
         ],
         "medium@8x14": [],
@@ -5781,9 +5500,6 @@
         "xlarge@10x14": [],
         "xlarge@10x14+ams_is_tool_changer": [],
         "xlarge@10x14+ams_is_tool_changer+tool_heads_many": [],
-        "xlarge@10x12": [],
-        "xlarge@10x12+ams_is_tool_changer": [],
-        "xlarge@10x12+ams_is_tool_changer+tool_heads_many": [],
         "medium@8x14": [],
         "medium@8x14+ams_is_tool_changer": [],
         "medium@8x14+ams_is_tool_changer+tool_heads_many": [],
