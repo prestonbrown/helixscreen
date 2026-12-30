@@ -7,7 +7,6 @@
 #include "ui_modal.h"
 #include "ui_notification.h"
 #include "ui_toast_manager.h"
-#include "ui_touch_calibration_overlay.h"
 #include "ui_utils.h"
 
 #include "abort_manager.h"
@@ -466,8 +465,7 @@ void EmergencyStopOverlay::update_visibility() {
     // "Always show E-Stop" stays out of setup and touch calibration, which cover
     // the navbar and the button kept over it.
     const bool always = SafetySettingsManager::instance().get_estop_always_visible() &&
-                        !is_wizard_active() &&
-                        !helix::ui::get_touch_calibration_overlay().is_visible();
+                        !is_wizard_active() && !navbar_covered_;
     const int visible = (held || always) ? 1 : 0;
 
     // Unchanged values notify nobody. Held goes first, so a button that appears
@@ -478,6 +476,11 @@ void EmergencyStopOverlay::update_visibility() {
         spdlog::debug("[EmergencyStop] Visibility changed: {} (lifecycle={}, held={})", visible,
                       static_cast<int>(lifecycle), held);
     }
+}
+
+void EmergencyStopOverlay::set_navbar_covered(bool covered) {
+    navbar_covered_ = covered;
+    update_visibility();
 }
 
 void EmergencyStopOverlay::acquire_machine_busy() {

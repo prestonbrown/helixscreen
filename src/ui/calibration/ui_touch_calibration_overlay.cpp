@@ -320,7 +320,7 @@ void TouchCalibrationOverlay::hide() {
 void TouchCalibrationOverlay::on_activate() {
     // Call base class first
     OverlayBase::on_activate();
-    EmergencyStopOverlay::instance().update_visibility();
+    EmergencyStopOverlay::instance().set_navbar_covered(true);
 
     spdlog::debug("[{}] on_activate()", get_name());
 
@@ -386,7 +386,7 @@ void TouchCalibrationOverlay::on_activate() {
 
 void TouchCalibrationOverlay::on_view_hidden() {
     OverlayBase::on_view_hidden();
-    EmergencyStopOverlay::instance().update_visibility();
+    EmergencyStopOverlay::instance().set_navbar_covered(false);
 }
 
 void TouchCalibrationOverlay::on_deactivating(DeactivateReason reason) {

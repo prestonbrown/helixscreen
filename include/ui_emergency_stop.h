@@ -196,6 +196,10 @@ class EmergencyStopOverlay {
     void acquire_machine_busy();
     void release_machine_busy();
 
+    /// A full-screen view that hides the navbar is up, so an idle E-Stop stays away.
+    /// One a job needs shows regardless.
+    void set_navbar_covered(bool covered);
+
     /**
      * @brief Set whether confirmation dialog is required
      *
@@ -386,6 +390,7 @@ class EmergencyStopOverlay {
 
     // Holds taken through acquire_machine_busy(). Main thread only.
     int machine_busy_count_ = 0;
+    bool navbar_covered_ = false; ///< set_navbar_covered()
 
     // RAII subject manager for automatic cleanup
     SubjectManager subjects_;
