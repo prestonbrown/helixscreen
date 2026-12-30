@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" ja="({} 回繰り返し)"/>
   <translation tag="(too many folders to list them all)" ja="(フォルダーが多すぎてすべては一覧できません)"/>
   <translation tag="(unnamed)" ja="(名称なし)"/>
+  <translation tag="* The firmware&apos;s own pick" ja="* ファームウェア自身の選択"/>
   <translation tag="+ Add" ja="+ 追加"/>
   <translation tag="+ Add Preset" ja="+ プリセットを追加"/>
   <translation tag="+ Add Printer" ja="+ プリンターを追加"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." ja="コマンド実行後、下の「再確認」をタップしてください。"/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." ja="カットと引き戻しの後も、ツールヘッドセンサーがフィラメントを検出しています: カットの失敗、先端がギアに詰まっている、またはセンサーの汚れです。"/>
   <translation tag="After unload" ja="排出後"/>
+  <translation tag="After: {}" ja="後: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ja="その後、このメニューの垂直アーティファクトチェックで効果を確認できます。"/>
   <translation tag="Air filter" ja="エアフィルター"/>
   <translation tag="Alarm" ja="アラーム"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" ja="テストの前に"/>
   <translation tag="Before unload" ja="排出前"/>
   <translation tag="Before you start" ja="始める前に"/>
+  <translation tag="Before: {}" ja="前: {}"/>
   <translation tag="Below target" ja="目標より低い"/>
   <translation tag="Belt A" ja="ベルト A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ja="ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ja="その他はすべて保存されました。材料名は英字・数字・+ - _ . ( ) / のみで、スペースを含まない一語に変更してください"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ja="その他はすべて保存されました。材料名は英字・数字・スペース・+ - _ . ( ) / で構成される名前に変更してください"/>
   <translation tag="Everything&apos;s ready" ja="準備完了"/>
+  <translation tag="Excellent" ja="優秀"/>
   <translation tag="Excellent Accuracy" ja="非常に高精度"/>
   <translation tag="Exception: {}" ja="例外: {}"/>
   <translation tag="Exclude" ja="除外"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" ja="失敗: {}。保存されるもの: {}"/>
   <translation tag="Failure Reason" ja="失敗の理由"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." ja="薄い線: 補正オフ。明るい線: 補正オン。"/>
+  <translation tag="Fair" ja="可"/>
   <translation tag="Fair match" ja="まずまずの一致"/>
   <translation tag="Fan" ja="ファン"/>
   <translation tag="Fan Calibration" ja="ファンキャリブレーション"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" ja="オフセットを保存しました"/>
   <translation tag="Offsets saved" ja="オフセットを保存しました"/>
   <translation tag="Old logs" ja="古いログ"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" ja="旧設定を今日のデータに適用: 残留 {} - 現在: {}"/>
   <translation tag="On" ja="オン"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." ja="ベッドが Y 方向に動くプリンターでは、Y モーターはベッド上の加速度センサーでのみ測定されます。"/>
   <translation tag="On and Off macros must be different" ja="オンとオフのマクロは異なるものにしてください"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" ja="スムースPEI"/>
   <translation tag="Smooth PEI Plate" ja="スムースPEIプレート"/>
   <translation tag="Smooth PEI Plate (High Temp)" ja="スムースPEIプレート (高温)"/>
+  <translation tag="Smoothing" ja="スムージング"/>
   <translation tag="Snapmaker SnapSwap" ja="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ja="Snapmaker U1"/>
   <translation tag="Snapshot only" ja="スナップショットのみ"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" ja="垂直アーティファクトチェック"/>
   <translation tag="Vertical artifact compensation" ja="垂直アーティファクト補正"/>
   <translation tag="Vibration" ja="振動"/>
-  <translation tag="Vibration compensation active" ja="振動補正が有効です"/>
+  <translation tag="Vibration left on today&apos;s measurement:" ja="今回の測定で残る振動:"/>
   <translation tag="Video playback speed" ja="動画再生速度"/>
   <translation tag="View" ja="表示"/>
   <translation tag="View Changelog" ja="変更履歴を表示"/>

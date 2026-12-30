@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)"/>
   <translation tag="(too many folders to list them all)"/>
   <translation tag="(unnamed)"/>
+  <translation tag="* The firmware&apos;s own pick"/>
   <translation tag="+ Add"/>
   <translation tag="+ Add Preset"/>
   <translation tag="+ Add Printer"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty."/>
   <translation tag="After unload"/>
+  <translation tag="After: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped."/>
   <translation tag="Air filter"/>
   <translation tag="Alarm"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test"/>
   <translation tag="Before unload"/>
   <translation tag="Before you start"/>
+  <translation tag="Before: {}"/>
   <translation tag="Below target"/>
   <translation tag="Belt A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready"/>
+  <translation tag="Excellent"/>
   <translation tag="Excellent Accuracy"/>
   <translation tag="Exception: {}"/>
   <translation tag="Exclude"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}"/>
   <translation tag="Failure Reason"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on."/>
+  <translation tag="Fair"/>
   <translation tag="Fair match"/>
   <translation tag="Fan"/>
   <translation tag="Fan Calibration"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved"/>
   <translation tag="Offsets saved"/>
   <translation tag="Old logs"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}"/>
   <translation tag="On"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed."/>
   <translation tag="On and Off macros must be different"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI"/>
   <translation tag="Smooth PEI Plate"/>
   <translation tag="Smooth PEI Plate (High Temp)"/>
+  <translation tag="Smoothing"/>
   <translation tag="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1"/>
   <translation tag="Snapshot only"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check"/>
   <translation tag="Vertical artifact compensation"/>
   <translation tag="Vibration"/>
-  <translation tag="Vibration compensation active"/>
+  <translation tag="Vibration left on today&apos;s measurement:"/>
   <translation tag="Video playback speed"/>
   <translation tag="View"/>
   <translation tag="View Changelog"/>

@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" es="(repetido {} veces)"/>
   <translation tag="(too many folders to list them all)" es="(demasiadas carpetas para listarlas todas)"/>
   <translation tag="(unnamed)" es="(sin nombre)"/>
+  <translation tag="* The firmware&apos;s own pick" es="* La elección del propio firmware"/>
   <translation tag="+ Add" es="+ Agregar"/>
   <translation tag="+ Add Preset" es="+ Agregar Preajuste"/>
   <translation tag="+ Add Printer" es="+ Agregar Impresora"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." es="Después de ejecutar los comandos, toque Verificar de nuevo abajo."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." es="Tras el corte y la retracción, el sensor del cabezal sigue detectando filamento: el corte falló, la punta está atascada en los engranajes o el sensor está sucio."/>
   <translation tag="After unload" es="Después de descargar"/>
+  <translation tag="After: {}" es="Después: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." es="Después, la Comprobación de artefactos verticales de este menú muestra cuánto ha ayudado."/>
   <translation tag="Air filter" es="Filtro de aire"/>
   <translation tag="Alarm" es="Alarma"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" es="Antes de la prueba"/>
   <translation tag="Before unload" es="Antes de descargar"/>
   <translation tag="Before you start" es="Antes de empezar"/>
+  <translation tag="Before: {}" es="Antes: {}"/>
   <translation tag="Below target" es="Por debajo del objetivo"/>
   <translation tag="Belt A" es="Correa A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" es="La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" es="Todo lo demás se guardó. Renombre el material con una sola palabra usando letras, dígitos y + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" es="Todo lo demás se guardó. Renombre el material usando letras, dígitos, espacios y + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" es="Todo listo"/>
+  <translation tag="Excellent" es="Excelente"/>
   <translation tag="Excellent Accuracy" es="Precisión Excelente"/>
   <translation tag="Exception: {}" es="Excepción: {}"/>
   <translation tag="Exclude" es="Excluir"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" es="Falló: {}. Se guarda {}"/>
   <translation tag="Failure Reason" es="Motivo del fallo"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." es="Líneas tenues: compensación desactivada. Líneas brillantes: compensación activada."/>
+  <translation tag="Fair" es="Regular"/>
   <translation tag="Fair match" es="Coincidencia regular"/>
   <translation tag="Fan" es="Ventilador"/>
   <translation tag="Fan Calibration" es="Calibración del ventilador"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" es="Offsets guardados"/>
   <translation tag="Offsets saved" es="Offsets guardados"/>
   <translation tag="Old logs" es="Registros antiguos"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" es="Ajuste anterior en los datos de hoy: {} de vibración residual - ahora: {}"/>
   <translation tag="On" es="Encendido"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." es="En una impresora de cama móvil, el motor Y solo se mide con un acelerómetro sobre la cama."/>
   <translation tag="On and Off macros must be different" es="Los macros de Encendido y Apagado deben ser diferentes"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" es="PEI liso"/>
   <translation tag="Smooth PEI Plate" es="Placa PEI lisa"/>
   <translation tag="Smooth PEI Plate (High Temp)" es="Placa PEI lisa (High Temp)"/>
+  <translation tag="Smoothing" es="Suavizado"/>
   <translation tag="Snapmaker SnapSwap" es="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" es="Snapmaker U1"/>
   <translation tag="Snapshot only" es="Solo instantánea"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" es="Comprobación de artefactos verticales"/>
   <translation tag="Vertical artifact compensation" es="Compensación de artefactos verticales"/>
   <translation tag="Vibration" es="Vibración"/>
-  <translation tag="Vibration compensation active" es="Compensación de vibración activa"/>
+  <translation tag="Vibration left on today&apos;s measurement:" es="Vibración restante en la medición de hoy:"/>
   <translation tag="Video playback speed" es="Velocidad de reproducción de video"/>
   <translation tag="View" es="Ver"/>
   <translation tag="View Changelog" es="Ver registro de cambios"/>

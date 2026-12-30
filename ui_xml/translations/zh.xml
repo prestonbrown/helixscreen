@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" zh="(重复 {} 次)"/>
   <translation tag="(too many folders to list them all)" zh="(文件夹太多，无法全部列出)"/>
   <translation tag="(unnamed)" zh="(未命名)"/>
+  <translation tag="* The firmware&apos;s own pick" zh="* 固件自己的选择"/>
   <translation tag="+ Add" zh="+ 添加"/>
   <translation tag="+ Add Preset" zh="+ 添加预设"/>
   <translation tag="+ Add Printer" zh="+ 添加打印机"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." zh="执行命令后，点击下方的重新检查。"/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." zh="切断并回抽后，工具头传感器仍检测到耗材：切断失败、料头卡在齿轮中，或传感器脏污。"/>
   <translation tag="After unload" zh="卸载后"/>
+  <translation tag="After: {}" zh="之后：{}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." zh="之后，可在此菜单中通过垂直纹路检查查看改善程度。"/>
   <translation tag="Air filter" zh="空气滤网"/>
   <translation tag="Alarm" zh="警报"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" zh="测试之前"/>
   <translation tag="Before unload" zh="卸载前"/>
   <translation tag="Before you start" zh="开始之前"/>
+  <translation tag="Before: {}" zh="之前：{}"/>
   <translation tag="Below target" zh="低于目标"/>
   <translation tag="Belt A" zh="皮带 A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" zh="皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料"/>
   <translation tag="Everything&apos;s ready" zh="一切就绪"/>
+  <translation tag="Excellent" zh="优秀"/>
   <translation tag="Excellent Accuracy" zh="精度极佳"/>
   <translation tag="Exception: {}" zh="异常: {}"/>
   <translation tag="Exclude" zh="排除"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" zh="失败：{}。将保存 {}"/>
   <translation tag="Failure Reason" zh="失败原因"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." zh="浅色线条：补偿关闭。亮色线条：补偿开启。"/>
+  <translation tag="Fair" zh="一般"/>
   <translation tag="Fair match" zh="匹配中等"/>
   <translation tag="Fan" zh="风扇"/>
   <translation tag="Fan Calibration" zh="风扇校准"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" zh="偏移已保存"/>
   <translation tag="Offsets saved" zh="偏移已保存"/>
   <translation tag="Old logs" zh="旧日志"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" zh="旧设置（今日数据）：残余 {} — 当前：{}"/>
   <translation tag="On" zh="开"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." zh="在热床沿 Y 移动的打印机上，只有将加速度传感器装在热床上才能测量 Y 电机。"/>
   <translation tag="On and Off macros must be different" zh="开和关的宏必须不同"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" zh="光滑 PEI"/>
   <translation tag="Smooth PEI Plate" zh="光滑 PEI 板"/>
   <translation tag="Smooth PEI Plate (High Temp)" zh="光滑 PEI 板（高温）"/>
+  <translation tag="Smoothing" zh="平滑"/>
   <translation tag="Snapmaker SnapSwap" zh="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" zh="Snapmaker U1"/>
   <translation tag="Snapshot only" zh="仅快照"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" zh="垂直纹路检查"/>
   <translation tag="Vertical artifact compensation" zh="垂直纹路补偿"/>
   <translation tag="Vibration" zh="振动"/>
-  <translation tag="Vibration compensation active" zh="振动补偿已启用"/>
+  <translation tag="Vibration left on today&apos;s measurement:" zh="今日测量中的残余振动："/>
   <translation tag="Video playback speed" zh="视频播放速度"/>
   <translation tag="View" zh="查看"/>
   <translation tag="View Changelog" zh="查看更新日志"/>

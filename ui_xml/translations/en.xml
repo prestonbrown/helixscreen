@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" en="(repeated {} times)"/>
   <translation tag="(too many folders to list them all)" en="(too many folders to list them all)"/>
   <translation tag="(unnamed)" en="(unnamed)"/>
+  <translation tag="* The firmware&apos;s own pick" en="* The firmware&apos;s own pick"/>
   <translation tag="+ Add" en="+ Add"/>
   <translation tag="+ Add Preset" en="+ Add Preset"/>
   <translation tag="+ Add Printer" en="+ Add Printer"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." en="After running the commands, tap Check Again below."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." en="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty."/>
   <translation tag="After unload" en="After unload"/>
+  <translation tag="After: {}" en="After: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." en="Afterwards, Vertical Artifact Check in this menu shows how much it helped."/>
   <translation tag="Air filter" en="Air filter"/>
   <translation tag="Alarm" en="Alarm"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" en="Before the test"/>
   <translation tag="Before unload" en="Before unload"/>
   <translation tag="Before you start" en="Before you start"/>
+  <translation tag="Before: {}" en="Before: {}"/>
   <translation tag="Below target" en="Below target"/>
   <translation tag="Belt A" en="Belt A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" en="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" en="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" en="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" en="Everything&apos;s ready"/>
+  <translation tag="Excellent" en="Excellent"/>
   <translation tag="Excellent Accuracy" en="Excellent Accuracy"/>
   <translation tag="Exception: {}" en="Exception: {}"/>
   <translation tag="Exclude" en="Exclude"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" en="Failed: {}. Saves {}"/>
   <translation tag="Failure Reason" en="Failure Reason"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." en="Faint lines: compensation off. Bright lines: compensation on."/>
+  <translation tag="Fair" en="Fair"/>
   <translation tag="Fair match" en="Fair match"/>
   <translation tag="Fan" en="Fan"/>
   <translation tag="Fan Calibration" en="Fan Calibration"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" en="Offsets Saved"/>
   <translation tag="Offsets saved" en="Offsets saved"/>
   <translation tag="Old logs" en="Old logs"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" en="Old setting on today&apos;s data: {} residual - now: {}"/>
   <translation tag="On" en="On"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." en="On a bed-slinger the Y motor is measured only with an accelerometer on the bed."/>
   <translation tag="On and Off macros must be different" en="On and Off macros must be different"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" en="Smooth PEI"/>
   <translation tag="Smooth PEI Plate" en="Smooth PEI Plate"/>
   <translation tag="Smooth PEI Plate (High Temp)" en="Smooth PEI Plate (High Temp)"/>
+  <translation tag="Smoothing" en="Smoothing"/>
   <translation tag="Snapmaker SnapSwap" en="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" en="Snapmaker U1"/>
   <translation tag="Snapshot only" en="Snapshot only"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" en="Vertical artifact check"/>
   <translation tag="Vertical artifact compensation" en="Vertical artifact compensation"/>
   <translation tag="Vibration" en="Vibration"/>
-  <translation tag="Vibration compensation active" en="Vibration compensation active"/>
+  <translation tag="Vibration left on today&apos;s measurement:" en="Vibration left on today&apos;s measurement:"/>
   <translation tag="Video playback speed" en="Video playback speed"/>
   <translation tag="View" en="View"/>
   <translation tag="View Changelog" en="View Changelog"/>

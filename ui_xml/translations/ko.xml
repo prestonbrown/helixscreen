@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" ko="({}회 반복됨)"/>
   <translation tag="(too many folders to list them all)" ko="(폴더가 너무 많아 모두 표시할 수 없음)"/>
   <translation tag="(unnamed)" ko="(이름 없음)"/>
+  <translation tag="* The firmware&apos;s own pick" ko="* 펌웨어가 직접 선택한 값"/>
   <translation tag="+ Add" ko="+ 추가"/>
   <translation tag="+ Add Preset" ko="+ 프리셋 추가"/>
   <translation tag="+ Add Printer" ko="+ 프린터 추가"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." ko="명령을 실행한 후 아래의 다시 확인을 탭하세요."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." ko="절단 및 리트랙션 후에도 툴헤드 센서에 필라멘트가 감지됩니다: 절단에 실패했거나, 끝부분이 기어에 걸렸거나, 센서가 오염되었습니다."/>
   <translation tag="After unload" ko="언로드 후"/>
+  <translation tag="After: {}" ko="후: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ko="완료 후 이 메뉴의 수직 아티팩트 확인에서 개선 정도를 확인할 수 있습니다."/>
   <translation tag="Air filter" ko="공기 필터"/>
   <translation tag="Alarm" ko="알람"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" ko="테스트 전 안내"/>
   <translation tag="Before unload" ko="언로드 전"/>
   <translation tag="Before you start" ko="시작하기 전에"/>
+  <translation tag="Before: {}" ko="전: {}"/>
   <translation tag="Below target" ko="목표 온도 미달"/>
   <translation tag="Belt A" ko="벨트 A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ko="벨트 A 측정값이 훨씬 낮습니다. 나사를 돌리기 전에 양쪽 벨트의 같은 위치를 다시 튕겨 확인하세요"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ko="나머지 항목은 저장되었습니다. 공백 없이 영문자, 숫자 및 + - _ . ( ) / 만 사용하여 재질 이름을 한 단어로 변경하세요"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ko="나머지 항목은 저장되었습니다. 영문자, 숫자, 공백 및 + - _ . ( ) / 만 사용하여 재질 이름을 변경하세요"/>
   <translation tag="Everything&apos;s ready" ko="모든 준비 완료"/>
+  <translation tag="Excellent" ko="우수"/>
   <translation tag="Excellent Accuracy" ko="매우 높은 정확도"/>
   <translation tag="Exception: {}" ko="예외: {}"/>
   <translation tag="Exclude" ko="제외"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" ko="실패: {}. {} 절약됨"/>
   <translation tag="Failure Reason" ko="실패 원인"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." ko="흐린 선: 보정 꺼짐. 선명한 선: 보정 켜짐."/>
+  <translation tag="Fair" ko="보통"/>
   <translation tag="Fair match" ko="보통 일치"/>
   <translation tag="Fan" ko="팬"/>
   <translation tag="Fan Calibration" ko="팬 보정"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" ko="오프셋 저장됨"/>
   <translation tag="Offsets saved" ko="오프셋 저장됨"/>
   <translation tag="Old logs" ko="오래된 로그"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" ko="오늘 데이터 기준 이전 설정 잔차: {} - 현재: {}"/>
   <translation tag="On" ko="켜기"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." ko="베드 슬링거(Bed-slinger) 방식에서는 베드에 가속도계를 장착해야만 Y축 모터를 측정할 수 있습니다."/>
   <translation tag="On and Off macros must be different" ko="켜기 매크로와 끄기 매크로는 서로 달라야 합니다"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" ko="매끄러운 PEI"/>
   <translation tag="Smooth PEI Plate" ko="매끄러운 PEI 플레이트"/>
   <translation tag="Smooth PEI Plate (High Temp)" ko="매끄러운 PEI 플레이트 (고온)"/>
+  <translation tag="Smoothing" ko="스무딩"/>
   <translation tag="Snapmaker SnapSwap" ko="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ko="Snapmaker U1"/>
   <translation tag="Snapshot only" ko="스냅샷만 저장"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" ko="세로 줄무늬(VFA) 점검"/>
   <translation tag="Vertical artifact compensation" ko="세로 줄무늬(VFA) 보정"/>
   <translation tag="Vibration" ko="진동"/>
-  <translation tag="Vibration compensation active" ko="진동 보정 활성"/>
+  <translation tag="Vibration left on today&apos;s measurement:" ko="오늘 측정 기준 남은 진동:"/>
   <translation tag="Video playback speed" ko="동영상 재생 속도"/>
   <translation tag="View" ko="보기"/>
   <translation tag="View Changelog" ko="변경 로그 보기"/>

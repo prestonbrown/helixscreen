@@ -139,6 +139,7 @@ translations:
   (repeated {} times): ({} keer herhaald)
   (too many folders to list them all): (te veel mappen om ze allemaal te tonen)
   (unnamed): (naamloos)
+  "* The firmware's own pick": '* De eigen keuze van de firmware'
   + Add: + Toevoegen
   + Add Preset: + Preset toevoegen
   + Add Printer: + Printer toevoegen
@@ -509,6 +510,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Na het snijden en retracten ziet de printkopsensor nog filament: het snijden mislukte, de punt zit vast in de tandwielen of de sensor is vuil.'
   After unload: 'Na ontladen'
+  'After: {}': 'Na: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp.
   Air filter: Luchtfilter
   Alarm: 'Alarm'
@@ -770,6 +772,7 @@ translations:
   Before the test: Voor de test
   Before unload: 'Voor ontladen'
   Before you start: Voordat je begint
+  'Before: {}': 'Voor: {}'
   Below target: Onder doel
   Belt A: Riem A
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait
@@ -2064,6 +2067,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Elke tool wordt om de beurt opgepakt en geparkeerd. De kop eindigt leeg. Dit duurt een paar minuten.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: De offsets van elke tool worden opnieuw gemeten en vervangen de huidige. Sla daarna op om het resultaat te bewaren.
   Everything's ready: Alles is klaar
+  Excellent: 'Uitstekend'
   Excellent Accuracy: Uitstekende nauwkeurigheid
   'Exception: {}': 'Exceptie: {}'
   Exclude: Uitsluiten
@@ -2266,6 +2270,7 @@ translations:
   'Failed: {}. Saves {}': 'Mislukt: {}. Bewaard: {}'
   Failure Reason: Oorzaak fout
   'Faint lines: compensation off. Bright lines: compensation on.': 'Vage lijnen: compensatie uit. Heldere lijnen: compensatie aan.'
+  Fair: 'Matig'
   Fair match: Redelijke match
   Fan: Ventilator
   Fan Calibration: Ventilatorkalibratie
@@ -4170,7 +4175,6 @@ translations:
   Offsets Saved: Offsets opgeslagen
   Offsets saved: Offsets opgeslagen
   Old logs: Oude logs
-  'Old setting on today''s data: {} residual - now: {}': 'Oude instelling op data van vandaag: {} restwaarde - nu: {}'
   'On': Aan
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: Bij een bed-slinger wordt de Y-motor alleen gemeten met een accelerometer op het bed.
   On and Off macros must be different: Aan- en uit-macro's moeten verschillend zijn
@@ -5601,6 +5605,7 @@ translations:
   Slow pull: Langzaam trekken
   Small Text: 'Kleine tekst'
   Small labels help keep controls calm and focused.: Kleine labels houden de bediening rustig en overzichtelijk.
+  Smoothing: 'Afvlakking'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Alleen momentopname
@@ -7253,7 +7258,7 @@ translations:
   Vertical artifact check: Controle verticale artefacten
   Vertical artifact compensation: Compensatie verticale artefacten
   Vibration: Trilling
-  Vibration compensation active: Trillingscompensatie actief
+  "Vibration left on today's measurement:": 'Resterende trilling in de meting van vandaag:'
   Video playback speed: Afspeelsnelheid video
   View: Bekijken
   View Changelog: Wijzigingslog bekijken

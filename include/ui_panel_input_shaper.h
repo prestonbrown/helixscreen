@@ -286,7 +286,6 @@ class InputShaperPanel : public OverlayBase {
     void cancel_analysis_display();
 
     // Per-axis result helpers
-    static const char* get_shaper_explanation(const std::string& type);
     static int get_vibration_quality(float vibrations);
     static const char* get_quality_description(float vibrations);
     void populate_axis_result(char axis, const InputShaperResult& result);
@@ -342,6 +341,8 @@ class InputShaperPanel : public OverlayBase {
         helix::Subject vib{};
         char accel_buf[kCmpValueBuf] = {};
         helix::Subject accel{};
+        char smooth_buf[kCmpValueBuf] = {};
+        helix::Subject smooth{};
     };
 
     std::array<ComparisonRow, kMaxShapers> x_cmp_;
@@ -412,8 +413,6 @@ class InputShaperPanel : public OverlayBase {
     // X axis result display
     char is_result_x_shaper_buf_[48] = {};
     helix::Subject is_result_x_shaper_{};
-    char is_result_x_explanation_buf_[128] = {};
-    helix::Subject is_result_x_explanation_{};
     char is_result_x_vibration_buf_[96] = {};
     helix::Subject is_result_x_vibration_{};
     char is_result_x_max_accel_buf_[32] = {};
@@ -423,30 +422,22 @@ class InputShaperPanel : public OverlayBase {
     // Y axis result display
     char is_result_y_shaper_buf_[48] = {};
     helix::Subject is_result_y_shaper_{};
-    char is_result_y_explanation_buf_[128] = {};
-    helix::Subject is_result_y_explanation_{};
     char is_result_y_vibration_buf_[96] = {};
     helix::Subject is_result_y_vibration_{};
     char is_result_y_max_accel_buf_[32] = {};
     helix::Subject is_result_y_max_accel_{};
     helix::Subject is_result_y_quality_{};
 
-    // Live-before delta display per axis: the was -> measured line and the old
-    // setting's residual-vibration verdict against the freshly measured PSD.
+    // Live-before delta display per axis: the old and new shaper, each with what
+    // it leaves of the freshly measured PSD.
     // Each row is gated by a has-subject so it hides when the inputs are
     // missing (no before-config, no PSD data, or an unported shaper type).
-    char is_x_delta_buf_[64] = {};
+    char is_x_delta_buf_[256] = {};
     helix::Subject is_x_delta_text_{};
-    char is_y_delta_buf_[64] = {};
+    char is_y_delta_buf_[256] = {};
     helix::Subject is_y_delta_text_{};
     helix::Subject is_x_has_delta_{};
     helix::Subject is_y_has_delta_{};
-    char is_x_verdict_buf_[96] = {};
-    helix::Subject is_x_verdict_text_{};
-    char is_y_verdict_buf_[96] = {};
-    helix::Subject is_y_verdict_text_{};
-    helix::Subject is_x_has_verdict_{};
-    helix::Subject is_y_has_verdict_{};
 
     // Firmware overwrote the staged X result with Y's values during the Y run
     // (1 = show the warning row on the X results card)

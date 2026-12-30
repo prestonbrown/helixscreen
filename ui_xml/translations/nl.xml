@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" nl="({} keer herhaald)"/>
   <translation tag="(too many folders to list them all)" nl="(te veel mappen om ze allemaal te tonen)"/>
   <translation tag="(unnamed)" nl="(naamloos)"/>
+  <translation tag="* The firmware&apos;s own pick" nl="* De eigen keuze van de firmware"/>
   <translation tag="+ Add" nl="+ Toevoegen"/>
   <translation tag="+ Add Preset" nl="+ Preset toevoegen"/>
   <translation tag="+ Add Printer" nl="+ Printer toevoegen"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." nl="Tik na het uitvoeren van de commando&apos;s hieronder op Opnieuw controleren."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." nl="Na het snijden en retracten ziet de printkopsensor nog filament: het snijden mislukte, de punt zit vast in de tandwielen of de sensor is vuil."/>
   <translation tag="After unload" nl="Na ontladen"/>
+  <translation tag="After: {}" nl="Na: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." nl="Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp."/>
   <translation tag="Air filter" nl="Luchtfilter"/>
   <translation tag="Alarm" nl="Alarm"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" nl="Voor de test"/>
   <translation tag="Before unload" nl="Voor ontladen"/>
   <translation tag="Before you start" nl="Voordat je begint"/>
+  <translation tag="Before: {}" nl="Voor: {}"/>
   <translation tag="Below target" nl="Onder doel"/>
   <translation tag="Belt A" nl="Riem A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" nl="Riem A meet veel lager. Tokkel beide riemen nogmaals op dezelfde plek om het te bevestigen voordat je iets verdraait"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" nl="De rest is opgeslagen. Hernoem het materiaal tot één woord met letters, cijfers en + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" nl="De rest is opgeslagen. Hernoem het materiaal met letters, cijfers, spaties en + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" nl="Alles is klaar"/>
+  <translation tag="Excellent" nl="Uitstekend"/>
   <translation tag="Excellent Accuracy" nl="Uitstekende nauwkeurigheid"/>
   <translation tag="Exception: {}" nl="Exceptie: {}"/>
   <translation tag="Exclude" nl="Uitsluiten"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" nl="Mislukt: {}. Bewaard: {}"/>
   <translation tag="Failure Reason" nl="Oorzaak fout"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." nl="Vage lijnen: compensatie uit. Heldere lijnen: compensatie aan."/>
+  <translation tag="Fair" nl="Matig"/>
   <translation tag="Fair match" nl="Redelijke match"/>
   <translation tag="Fan" nl="Ventilator"/>
   <translation tag="Fan Calibration" nl="Ventilatorkalibratie"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" nl="Offsets opgeslagen"/>
   <translation tag="Offsets saved" nl="Offsets opgeslagen"/>
   <translation tag="Old logs" nl="Oude logs"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" nl="Oude instelling op data van vandaag: {} restwaarde - nu: {}"/>
   <translation tag="On" nl="Aan"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." nl="Bij een bed-slinger wordt de Y-motor alleen gemeten met een accelerometer op het bed."/>
   <translation tag="On and Off macros must be different" nl="Aan- en uit-macro&apos;s moeten verschillend zijn"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" nl="Glad PEI"/>
   <translation tag="Smooth PEI Plate" nl="Gladde PEI-plaat"/>
   <translation tag="Smooth PEI Plate (High Temp)" nl="Gladde PEI-plaat (High Temp)"/>
+  <translation tag="Smoothing" nl="Afvlakking"/>
   <translation tag="Snapmaker SnapSwap" nl="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" nl="Snapmaker U1"/>
   <translation tag="Snapshot only" nl="Alleen momentopname"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" nl="Controle verticale artefacten"/>
   <translation tag="Vertical artifact compensation" nl="Compensatie verticale artefacten"/>
   <translation tag="Vibration" nl="Trilling"/>
-  <translation tag="Vibration compensation active" nl="Trillingscompensatie actief"/>
+  <translation tag="Vibration left on today&apos;s measurement:" nl="Resterende trilling in de meting van vandaag:"/>
   <translation tag="Video playback speed" nl="Afspeelsnelheid video"/>
   <translation tag="View" nl="Bekijken"/>
   <translation tag="View Changelog" nl="Wijzigingslog bekijken"/>

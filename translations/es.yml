@@ -143,6 +143,7 @@ translations:
   (repeated {} times): '(repetido {} veces)'
   (too many folders to list them all): '(demasiadas carpetas para listarlas todas)'
   (unnamed): (sin nombre)
+  "* The firmware's own pick": '* La elección del propio firmware'
   + Add: + Agregar
   + Add Preset: + Agregar Preajuste
   + Add Printer: + Agregar Impresora
@@ -508,6 +509,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Tras el corte y la retracción, el sensor del cabezal sigue detectando filamento: el corte falló, la punta está atascada en los engranajes o el sensor está sucio.'
   After unload: 'Después de descargar'
+  'After: {}': 'Después: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'Después, la Comprobación de artefactos verticales de este menú muestra cuánto ha ayudado.'
   Air filter: "Filtro de aire"
   Alarm: 'Alarma'
@@ -771,6 +773,7 @@ translations:
   Before the test: "Antes de la prueba"
   Before unload: 'Antes de descargar'
   Before you start: Antes de empezar
+  'Before: {}': 'Antes: {}'
   Below target: Por debajo del objetivo
   Belt A: 'Correa A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'La correa A suena mucho más grave. Vuelve a pulsar ambas correas en el mismo punto para confirmarlo antes de ajustar nada'
@@ -2072,6 +2075,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Cada herramienta se toma y se aparca por turno. El cabezal queda vacío al final. Esto tarda unos minutos.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Los offsets de todas las herramientas se miden de nuevo y reemplazan a los actuales. Guarda después para conservar el resultado.
   Everything's ready: 'Todo listo'
+  Excellent: 'Excelente'
   Excellent Accuracy: Precisión Excelente
   'Exception: {}': 'Excepción: {}'
   Exclude: Excluir
@@ -2258,6 +2262,7 @@ translations:
   'Failed: {}. Saves {}': 'Falló: {}. Se guarda {}'
   Failure Reason: 'Motivo del fallo'
   'Faint lines: compensation off. Bright lines: compensation on.': 'Líneas tenues: compensación desactivada. Líneas brillantes: compensación activada.'
+  Fair: 'Regular'
   Fair match: "Coincidencia regular"
   Fan: Ventilador
   Fan Calibration: Calibración del ventilador
@@ -4083,7 +4088,6 @@ translations:
   Offsets Saved: Offsets guardados
   Offsets saved: Offsets guardados
   Old logs: 'Registros antiguos'
-  "Old setting on today's data: {} residual - now: {}": 'Ajuste anterior en los datos de hoy: {} de vibración residual - ahora: {}'
   'On': Encendido
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: 'En una impresora de cama móvil, el motor Y solo se mide con un acelerómetro sobre la cama.'
   On and Off macros must be different: Los macros de Encendido y Apagado deben ser diferentes
@@ -5504,6 +5508,7 @@ translations:
   Slow pull: 'Tirón lento'
   Small Text: 'Texto pequeño'
   Small labels help keep controls calm and focused.: Las etiquetas pequeñas ayudan a mantener los controles calmados y enfocados.
+  Smoothing: 'Suavizado'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Solo instantánea
@@ -7132,7 +7137,7 @@ translations:
   Vertical artifact check: 'Comprobación de artefactos verticales'
   Vertical artifact compensation: 'Compensación de artefactos verticales'
   Vibration: Vibración
-  Vibration compensation active: Compensación de vibración activa
+  "Vibration left on today's measurement:": 'Vibración restante en la medición de hoy:'
   Video playback speed: Velocidad de reproducción de video
   View: Ver
   View Changelog: Ver registro de cambios

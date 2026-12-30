@@ -82,6 +82,7 @@
   <translation tag="(repeated {} times)" tr="({} kez tekrarlandı)"/>
   <translation tag="(too many folders to list them all)" tr="(listelenemeyecek kadar çok klasör)"/>
   <translation tag="(unnamed)" tr="(adsız)"/>
+  <translation tag="* The firmware&apos;s own pick" tr="* Ürün yazılımının kendi seçimi"/>
   <translation tag="+ Add" tr="+ Ekle"/>
   <translation tag="+ Add Preset" tr="+ Ön Ayar Ekle"/>
   <translation tag="+ Add Printer" tr="+ Yazıcı Ekle"/>
@@ -438,6 +439,7 @@
   <translation tag="After running the commands, tap Check Again below." tr="Komutları çalıştırdıktan sonra aşağıdaki Yeniden Kontrol Et düğmesine dokunun."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." tr="Kesme ve geri çekmeden sonra baskı kafası sensörü hâlâ filament algılıyor: kesme başarısız, uç dişlilere sıkışmış veya sensör kirli olabilir."/>
   <translation tag="After unload" tr="Boşaltmadan sonra"/>
+  <translation tag="After: {}" tr="Sonra: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." tr="Ardından bu menüdeki Dikey İz Kontrolü iyileşmenin ne kadar olduğunu gösterir."/>
   <translation tag="Air filter" tr="Hava filtresi"/>
   <translation tag="Alarm" tr="Alarm"/>
@@ -701,6 +703,7 @@
   <translation tag="Before the test" tr="Testten önce"/>
   <translation tag="Before unload" tr="Boşaltmadan önce"/>
   <translation tag="Before you start" tr="Başlamadan önce"/>
+  <translation tag="Before: {}" tr="Önce: {}"/>
   <translation tag="Below target" tr="Hedefin altında"/>
   <translation tag="Belt A" tr="Kayış A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" tr="A kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"/>
@@ -1933,6 +1936,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adını harf, rakam ve + - _ . ( ) / kullanarak tek kelime olarak değiştirin"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" tr="Diğer her şey kaydedildi. Malzeme adında yalnızca harf, rakam, boşluk ve + - _ . ( ) / kullanın."/>
   <translation tag="Everything&apos;s ready" tr="Her şey hazır"/>
+  <translation tag="Excellent" tr="Mükemmel"/>
   <translation tag="Excellent Accuracy" tr="Mükemmel Doğruluk"/>
   <translation tag="Exception: {}" tr="İstisna: {}"/>
   <translation tag="Exclude" tr="Hariç Tut"/>
@@ -2116,6 +2120,7 @@
   <translation tag="Failed: {}. Saves {}" tr="Başarısız: {}. Kaydedilen: {}"/>
   <translation tag="Failure Reason" tr="Hata Nedeni"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." tr="Soluk çizgilerde telafi kapalı, belirgin çizgilerde telafi açıktır."/>
+  <translation tag="Fair" tr="Orta"/>
   <translation tag="Fair match" tr="Orta düzey uyum"/>
   <translation tag="Fan" tr="Fan"/>
   <translation tag="Fan Calibration" tr="Fan Kalibrasyonu"/>
@@ -3925,7 +3930,6 @@
   <translation tag="Offsets Saved" tr="Ofsetler Kaydedildi"/>
   <translation tag="Offsets saved" tr="Ofsetler kaydedildi"/>
   <translation tag="Old logs" tr="Eski günlükler"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" tr="Bugünkü verilere uygulanan eski ayar: {} artık değer — şimdi: {}"/>
   <translation tag="On" tr="Açık"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." tr="Hareketli tablalı yazıcılarda Y motoru yalnızca tabla üzerindeki ivmeölçerle ölçülür."/>
   <translation tag="On and Off macros must be different" tr="Açma ve kapatma makroları farklı olmalıdır"/>
@@ -5345,6 +5349,7 @@
   <translation tag="Smooth PEI" tr="Pürüzsüz PEI"/>
   <translation tag="Smooth PEI Plate" tr="Pürüzsüz PEI plaka"/>
   <translation tag="Smooth PEI Plate (High Temp)" tr="Pürüzsüz PEI plaka (High Temp)"/>
+  <translation tag="Smoothing" tr="Yumuşatma"/>
   <translation tag="Snapmaker SnapSwap" tr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" tr="Snapmaker U1"/>
   <translation tag="Snapshot only" tr="Yalnızca anlık görüntü"/>
@@ -6912,7 +6917,7 @@
   <translation tag="Vertical artifact check" tr="Dikey iz kontrolü"/>
   <translation tag="Vertical artifact compensation" tr="Dikey iz telafisi"/>
   <translation tag="Vibration" tr="Titreşim"/>
-  <translation tag="Vibration compensation active" tr="Titreşim telafisi etkin"/>
+  <translation tag="Vibration left on today&apos;s measurement:" tr="Bugünkü ölçümde kalan titreşim:"/>
   <translation tag="Video playback speed" tr="Video oynatma hızı"/>
   <translation tag="View" tr="Görüntüle"/>
   <translation tag="View Changelog" tr="Değişiklik Günlüğünü Görüntüle"/>

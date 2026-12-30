@@ -143,6 +143,7 @@ translations:
   (repeated {} times): '(重复 {} 次)'
   (too many folders to list them all): '(文件夹太多，无法全部列出)'
   (unnamed): (未命名)
+  "* The firmware's own pick": '* 固件自己的选择'
   + Add: + 添加
   + Add Preset: + 添加预设
   + Add Printer: + 添加打印机
@@ -508,6 +509,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 切断并回抽后，工具头传感器仍检测到耗材：切断失败、料头卡在齿轮中，或传感器脏污。
   After unload: '卸载后'
+  'After: {}': '之后：{}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: '之后，可在此菜单中通过垂直纹路检查查看改善程度。'
   Air filter: "空气滤网"
   Alarm: '警报'
@@ -771,6 +773,7 @@ translations:
   Before the test: "测试之前"
   Before unload: '卸载前'
   Before you start: 开始之前
+  'Before: {}': '之前：{}'
   Below target: 低于目标
   Belt A: '皮带 A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: '皮带A的音调低得多。调整之前，请在同一位置再拨一次两条皮带以确认'
@@ -2072,6 +2075,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: 每个工具依次被装上并停放。结束时打印头为空。这需要几分钟。
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: 所有工具的偏移将重新测量并替换当前值。之后请保存以保留结果。
   Everything's ready: '一切就绪'
+  Excellent: '优秀'
   Excellent Accuracy: 精度极佳
   'Exception: {}': '异常: {}'
   Exclude: 排除
@@ -2258,6 +2262,7 @@ translations:
   'Failed: {}. Saves {}': '失败：{}。将保存 {}'
   Failure Reason: '失败原因'
   'Faint lines: compensation off. Bright lines: compensation on.': '浅色线条：补偿关闭。亮色线条：补偿开启。'
+  Fair: '一般'
   Fair match: "匹配中等"
   Fan: 风扇
   Fan Calibration: 风扇校准
@@ -4083,7 +4088,6 @@ translations:
   Offsets Saved: 偏移已保存
   Offsets saved: 偏移已保存
   Old logs: '旧日志'
-  "Old setting on today's data: {} residual - now: {}": 旧设置（今日数据）：残余 {} — 当前：{}
   'On': 开
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: '在热床沿 Y 移动的打印机上，只有将加速度传感器装在热床上才能测量 Y 电机。'
   On and Off macros must be different: 开和关的宏必须不同
@@ -5504,6 +5508,7 @@ translations:
   Slow pull: '慢速回抽'
   Small Text: '小号文字'
   Small labels help keep controls calm and focused.: 小标签有助于保持控件简洁专注。
+  Smoothing: '平滑'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: 仅快照
@@ -7132,7 +7137,7 @@ translations:
   Vertical artifact check: '垂直纹路检查'
   Vertical artifact compensation: '垂直纹路补偿'
   Vibration: 振动
-  Vibration compensation active: 振动补偿已启用
+  "Vibration left on today's measurement:": '今日测量中的残余振动：'
   Video playback speed: 视频播放速度
   View: 查看
   View Changelog: 查看更新日志

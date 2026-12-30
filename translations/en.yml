@@ -143,6 +143,7 @@ translations:
   (repeated {} times): (repeated {} times)
   (too many folders to list them all): (too many folders to list them all)
   (unnamed): (unnamed)
+  "* The firmware's own pick": "* The firmware's own pick"
   + Add: + Add
   + Add Preset: + Add Preset
   + Add Printer: + Add Printer
@@ -513,6 +514,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   After unload: After unload
+  'After: {}': 'After: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Afterwards, Vertical Artifact Check in this menu shows how much it helped.
   Air filter: Air filter
   Alarm: Alarm
@@ -775,6 +777,7 @@ translations:
   Before the test: Before the test
   Before unload: Before unload
   Before you start: Before you start
+  'Before: {}': 'Before: {}'
   Below target: Below target
   Belt A: Belt A
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything
@@ -2065,6 +2068,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.
   Everything's ready: Everything's ready
+  Excellent: Excellent
   Excellent Accuracy: Excellent Accuracy
   'Exception: {}': 'Exception: {}'
   Exclude: Exclude
@@ -2251,6 +2255,7 @@ translations:
   'Failed: {}. Saves {}': 'Failed: {}. Saves {}'
   Failure Reason: Failure Reason
   'Faint lines: compensation off. Bright lines: compensation on.': 'Faint lines: compensation off. Bright lines: compensation on.'
+  Fair: Fair
   Fair match: Fair match
   Fan: Fan
   Fan Calibration: Fan Calibration
@@ -4060,7 +4065,6 @@ translations:
   Offsets Saved: Offsets Saved
   Offsets saved: Offsets saved
   Old logs: Old logs
-  "Old setting on today's data: {} residual - now: {}": "Old setting on today's data: {} residual - now: {}"
   'On': 'On'
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: On a bed-slinger the Y motor is measured only with an accelerometer on the bed.
   On and Off macros must be different: On and Off macros must be different
@@ -5482,6 +5486,7 @@ translations:
   Slow pull: Slow pull
   Small Text: Small Text
   Small labels help keep controls calm and focused.: Small labels help keep controls calm and focused.
+  Smoothing: Smoothing
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Snapshot only
@@ -7101,7 +7106,7 @@ translations:
   Vertical artifact check: Vertical artifact check
   Vertical artifact compensation: Vertical artifact compensation
   Vibration: Vibration
-  Vibration compensation active: Vibration compensation active
+  "Vibration left on today's measurement:": "Vibration left on today's measurement:"
   Video playback speed: Video playback speed
   View: View
   View Changelog: View Changelog

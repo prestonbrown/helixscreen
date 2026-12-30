@@ -96,6 +96,7 @@
   <translation tag="(repeated {} times)" sv="(upprepad {} gånger)"/>
   <translation tag="(too many folders to list them all)" sv="(för många mappar för att visa alla)"/>
   <translation tag="(unnamed)" sv="(namnlös)"/>
+  <translation tag="* The firmware&apos;s own pick" sv="* Firmwarens eget val"/>
   <translation tag="+ Add" sv="+ Lägg till"/>
   <translation tag="+ Add Preset" sv="+ Lägg till förinställning"/>
   <translation tag="+ Add Printer" sv="+ Lägg till skrivare"/>
@@ -453,6 +454,7 @@
   <translation tag="After running the commands, tap Check Again below." sv="När kommandona har körts trycker du på Kontrollera igen nedan."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." sv="Efter kapning och tillbakadragning känner skrivhuvudets sensor fortfarande av filament: kapningen misslyckades, spetsen har fastnat i kugghjulen eller sensorn är smutsig."/>
   <translation tag="After unload" sv="Efter utmatning"/>
+  <translation tag="After: {}" sv="Efter: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." sv="Därefter visar Kontroll av vertikala artefakter i den här menyn hur mycket det hjälpte."/>
   <translation tag="Air filter" sv="Luftfilter"/>
   <translation tag="Alarm" sv="Larm"/>
@@ -718,6 +720,7 @@
   <translation tag="Before the test" sv="Före testet"/>
   <translation tag="Before unload" sv="Före utmatning"/>
   <translation tag="Before you start" sv="Innan du börjar"/>
+  <translation tag="Before: {}" sv="Före: {}"/>
   <translation tag="Below target" sv="Under målvärdet"/>
   <translation tag="Belt A" sv="Rem A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" sv="Rem A visar ett mycket lägre värde. Knäpp på båda remmarna igen på samma ställe för att bekräfta innan du vrider på något"/>
@@ -1952,6 +1955,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" sv="Allt annat sparades. Byt namn på materialet till ett ord med bokstäver, siffror och + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" sv="Allt annat sparades. Byt namn på materialet med bokstäver, siffror, mellanslag och + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" sv="Allt är klart"/>
+  <translation tag="Excellent" sv="Utmärkt"/>
   <translation tag="Excellent Accuracy" sv="Utmärkt noggrannhet"/>
   <translation tag="Exception: {}" sv="Undantag: {}"/>
   <translation tag="Exclude" sv="Uteslut"/>
@@ -2135,6 +2139,7 @@
   <translation tag="Failed: {}. Saves {}" sv="Misslyckades: {}. Sparar {}"/>
   <translation tag="Failure Reason" sv="Orsak till felet"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." sv="Svaga linjer: kompensation av. Ljusa linjer: kompensation på."/>
+  <translation tag="Fair" sv="Godtagbar"/>
   <translation tag="Fair match" sv="Godtagbar matchning"/>
   <translation tag="Fan" sv="Fläkt"/>
   <translation tag="Fan Calibration" sv="Fläktkalibrering"/>
@@ -3945,7 +3950,6 @@
   <translation tag="Offsets Saved" sv="Förskjutningar sparade"/>
   <translation tag="Offsets saved" sv="Förskjutningar sparades"/>
   <translation tag="Old logs" sv="Gamla loggar"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" sv="Gammal inställning med dagens data: {} restfel – nu: {}"/>
   <translation tag="On" sv="På"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." sv="På en skrivare med rörlig byggplatta mäts Y-motorn bara med en accelerometer på plattan."/>
   <translation tag="On and Off macros must be different" sv="Makrona för På och Av måste vara olika"/>
@@ -5369,6 +5373,7 @@
   <translation tag="Smooth PEI" sv="Slät PEI"/>
   <translation tag="Smooth PEI Plate" sv="Slät PEI-platta"/>
   <translation tag="Smooth PEI Plate (High Temp)" sv="Slät PEI-platta (hög temperatur)"/>
+  <translation tag="Smoothing" sv="Utjämning"/>
   <translation tag="Snapmaker SnapSwap" sv="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" sv="Snapmaker U1"/>
   <translation tag="Snapshot only" sv="Endast ögonblicksbild"/>
@@ -6936,7 +6941,7 @@
   <translation tag="Vertical artifact check" sv="Kontroll av vertikala artefakter"/>
   <translation tag="Vertical artifact compensation" sv="Kompensation för vertikala artefakter"/>
   <translation tag="Vibration" sv="Vibration"/>
-  <translation tag="Vibration compensation active" sv="Vibrationskompensation aktiv"/>
+  <translation tag="Vibration left on today&apos;s measurement:" sv="Kvarvarande vibration i dagens mätning:"/>
   <translation tag="Video playback speed" sv="Videons uppspelningshastighet"/>
   <translation tag="View" sv="Visa"/>
   <translation tag="View Changelog" sv="Visa ändringslogg"/>

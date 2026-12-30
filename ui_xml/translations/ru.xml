@@ -124,6 +124,7 @@
   <translation tag="(repeated {} times)" ru="(повторено {} раз)"/>
   <translation tag="(too many folders to list them all)" ru="(слишком много папок, чтобы перечислить все)"/>
   <translation tag="(unnamed)" ru="(без имени)"/>
+  <translation tag="* The firmware&apos;s own pick" ru="* Выбор самой прошивки"/>
   <translation tag="+ Add" ru="+ Добавить"/>
   <translation tag="+ Add Preset" ru="+ Добавить пресет"/>
   <translation tag="+ Add Printer" ru="+ Добавить принтер"/>
@@ -483,6 +484,7 @@
   <translation tag="After running the commands, tap Check Again below." ru="После выполнения команд нажмите «Проверить снова» ниже."/>
   <translation tag="After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty." ru="После обрезки и ретракта датчик печатающей головки всё ещё видит филамент: обрезка не удалась, кончик застрял в шестернях или датчик загрязнён."/>
   <translation tag="After unload" ru="После выгрузки"/>
+  <translation tag="After: {}" ru="После: {}"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ru="После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло."/>
   <translation tag="Air filter" ru="Воздушный фильтр"/>
   <translation tag="Alarm" ru="Тревога"/>
@@ -752,6 +754,7 @@
   <translation tag="Before the test" ru="Перед тестом"/>
   <translation tag="Before unload" ru="Перед выгрузкой"/>
   <translation tag="Before you start" ru="Перед началом"/>
+  <translation tag="Before: {}" ru="До: {}"/>
   <translation tag="Below target" ru="Ниже цели"/>
   <translation tag="Belt A" ru="Ремень A"/>
   <translation tag="Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything" ru="Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать"/>
@@ -1990,6 +1993,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал одним словом, используя буквы, цифры и + - _ . ( ) /"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" ru="Всё остальное сохранено. Переименуйте материал, используя буквы, цифры, пробелы и + - _ . ( ) /"/>
   <translation tag="Everything&apos;s ready" ru="Всё готово"/>
+  <translation tag="Excellent" ru="Отлично"/>
   <translation tag="Excellent Accuracy" ru="Отличная точность"/>
   <translation tag="Exception: {}" ru="Исключение: {}"/>
   <translation tag="Exclude" ru="Исключить"/>
@@ -2173,6 +2177,7 @@
   <translation tag="Failed: {}. Saves {}" ru="Ошибка: {}. Сохранится: {}"/>
   <translation tag="Failure Reason" ru="Причина сбоя"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." ru="Бледные линии: компенсация выключена. Яркие линии: компенсация включена."/>
+  <translation tag="Fair" ru="Средне"/>
   <translation tag="Fair match" ru="Среднее совпадение"/>
   <translation tag="Fan" ru="Вентилятор"/>
   <translation tag="Fan Calibration" ru="Калибровка вентилятора"/>
@@ -3985,7 +3990,6 @@
   <translation tag="Offsets Saved" ru="Смещения сохранены"/>
   <translation tag="Offsets saved" ru="Смещения сохранены"/>
   <translation tag="Old logs" ru="Старые журналы"/>
-  <translation tag="Old setting on today&apos;s data: {} residual - now: {}" ru="Прежняя настройка на сегодняшних данных: остаточная вибрация {} — сейчас: {}"/>
   <translation tag="On" ru="Вкл"/>
   <translation tag="On a bed-slinger the Y motor is measured only with an accelerometer on the bed." ru="На принтере с подвижным по Y столом мотор Y измеряется только акселерометром, установленным на столе."/>
   <translation tag="On and Off macros must be different" ru="Макросы включения и выключения должны отличаться"/>
@@ -5417,6 +5421,7 @@
   <translation tag="Smooth PEI" ru="Гладкий PEI"/>
   <translation tag="Smooth PEI Plate" ru="Гладкая PEI Plate"/>
   <translation tag="Smooth PEI Plate (High Temp)" ru="Гладкая PEI Plate (High Temp)"/>
+  <translation tag="Smoothing" ru="Сглаживание"/>
   <translation tag="Snapmaker SnapSwap" ru="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ru="Snapmaker U1"/>
   <translation tag="Snapshot only" ru="Только снимок"/>
@@ -6984,7 +6989,7 @@
   <translation tag="Vertical artifact check" ru="Проверка вертикальных артефактов"/>
   <translation tag="Vertical artifact compensation" ru="Компенсация вертикальных артефактов"/>
   <translation tag="Vibration" ru="Вибрация"/>
-  <translation tag="Vibration compensation active" ru="Компенсация вибраций активна"/>
+  <translation tag="Vibration left on today&apos;s measurement:" ru="Остаточная вибрация по сегодняшнему замеру:"/>
   <translation tag="Video playback speed" ru="Скорость воспроизведения видео"/>
   <translation tag="View" ru="Просмотр"/>
   <translation tag="View Changelog" ru="Просмотр изменений"/>

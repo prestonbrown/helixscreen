@@ -143,6 +143,7 @@ translations:
   (repeated {} times): '({} 回繰り返し)'
   (too many folders to list them all): '(フォルダーが多すぎてすべては一覧できません)'
   (unnamed): (名称なし)
+  "* The firmware's own pick": '* ファームウェア自身の選択'
   + Add: + 追加
   + Add Preset: + プリセットを追加
   + Add Printer: + プリンターを追加
@@ -508,6 +509,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'カットと引き戻しの後も、ツールヘッドセンサーがフィラメントを検出しています: カットの失敗、先端がギアに詰まっている、またはセンサーの汚れです。'
   After unload: '排出後'
+  'After: {}': '後: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'その後、このメニューの垂直アーティファクトチェックで効果を確認できます。'
   Air filter: "エアフィルター"
   Alarm: 'アラーム'
@@ -771,6 +773,7 @@ translations:
   Before the test: "テストの前に"
   Before unload: '排出前'
   Before you start: 始める前に
+  'Before: {}': '前: {}'
   Below target: 目標より低い
   Belt A: 'ベルト A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'ベルトAがかなり低く鳴っています。調整する前に、両方のベルトを同じ位置でもう一度はじいて確認してください'
@@ -2072,6 +2075,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: 各ツールを順に取り付けて戻します。最後はヘッドが空になります。数分かかります。
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: すべてのツールのオフセットを再測定し、現在の値を置き換えます。結果を保持するには、その後保存してください。
   Everything's ready: '準備完了'
+  Excellent: '優秀'
   Excellent Accuracy: 非常に高精度
   'Exception: {}': '例外: {}'
   Exclude: 除外
@@ -2258,6 +2262,7 @@ translations:
   'Failed: {}. Saves {}': '失敗: {}。保存されるもの: {}'
   Failure Reason: '失敗の理由'
   'Faint lines: compensation off. Bright lines: compensation on.': '薄い線: 補正オフ。明るい線: 補正オン。'
+  Fair: '可'
   Fair match: "まずまずの一致"
   Fan: ファン
   Fan Calibration: ファンキャリブレーション
@@ -4083,7 +4088,6 @@ translations:
   Offsets Saved: オフセットを保存しました
   Offsets saved: オフセットを保存しました
   Old logs: '古いログ'
-  "Old setting on today's data: {} residual - now: {}": '旧設定を今日のデータに適用: 残留 {} - 現在: {}'
   'On': オン
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: 'ベッドが Y 方向に動くプリンターでは、Y モーターはベッド上の加速度センサーでのみ測定されます。'
   On and Off macros must be different: オンとオフのマクロは異なるものにしてください
@@ -5504,6 +5508,7 @@ translations:
   Slow pull: '低速引き抜き'
   Small Text: '小さい文字'
   Small labels help keep controls calm and focused.: 小さなラベルはコントロールを落ち着いた集中した状態に保ちます。
+  Smoothing: 'スムージング'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: スナップショットのみ
@@ -7132,7 +7137,7 @@ translations:
   Vertical artifact check: '垂直アーティファクトチェック'
   Vertical artifact compensation: '垂直アーティファクト補正'
   Vibration: 振動
-  Vibration compensation active: 振動補正が有効です
+  "Vibration left on today's measurement:": '今回の測定で残る振動:'
   Video playback speed: 動画再生速度
   View: 表示
   View Changelog: 変更履歴を表示

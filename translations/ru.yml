@@ -143,6 +143,7 @@ translations:
   (repeated {} times): '(повторено {} раз)'
   (too many folders to list them all): '(слишком много папок, чтобы перечислить все)'
   (unnamed): (без имени)
+  "* The firmware's own pick": '* Выбор самой прошивки'
   + Add: + Добавить
   + Add Preset: + Добавить пресет
   + Add Printer: + Добавить принтер
@@ -508,6 +509,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'После обрезки и ретракта датчик печатающей головки всё ещё видит филамент: обрезка не удалась, кончик застрял в шестернях или датчик загрязнён.'
   After unload: 'После выгрузки'
+  'After: {}': 'После: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло.'
   Air filter: "Воздушный фильтр"
   Alarm: 'Тревога'
@@ -771,6 +773,7 @@ translations:
   Before the test: "Перед тестом"
   Before unload: 'Перед выгрузкой'
   Before you start: Перед началом
+  'Before: {}': 'До: {}'
   Below target: Ниже цели
   Belt A: 'Ремень A'
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: 'Ремень A звучит заметно ниже. Дёрните оба ремня ещё раз в том же месте, чтобы убедиться, прежде чем что-то подтягивать'
@@ -2072,6 +2075,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Каждый инструмент по очереди берётся и ставится на место. В конце головка остаётся пустой. Это займёт несколько минут.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Смещения всех инструментов измеряются заново и заменяют текущие. После этого сохраните, чтобы оставить результат.
   Everything's ready: 'Всё готово'
+  Excellent: 'Отлично'
   Excellent Accuracy: Отличная точность
   'Exception: {}': 'Исключение: {}'
   Exclude: Исключить
@@ -2258,6 +2262,7 @@ translations:
   'Failed: {}. Saves {}': 'Ошибка: {}. Сохранится: {}'
   Failure Reason: 'Причина сбоя'
   'Faint lines: compensation off. Bright lines: compensation on.': 'Бледные линии: компенсация выключена. Яркие линии: компенсация включена.'
+  Fair: 'Средне'
   Fair match: "Среднее совпадение"
   Fan: Вентилятор
   Fan Calibration: Калибровка вентилятора
@@ -4083,7 +4088,6 @@ translations:
   Offsets Saved: Смещения сохранены
   Offsets saved: Смещения сохранены
   Old logs: 'Старые журналы'
-  "Old setting on today's data: {} residual - now: {}": 'Прежняя настройка на сегодняшних данных: остаточная вибрация {} — сейчас: {}'
   'On': Вкл
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: 'На принтере с подвижным по Y столом мотор Y измеряется только акселерометром, установленным на столе.'
   On and Off macros must be different: Макросы включения и выключения должны отличаться
@@ -5504,6 +5508,7 @@ translations:
   Slow pull: 'Медленный отвод'
   Small Text: 'Мелкий текст'
   Small labels help keep controls calm and focused.: Мелкие надписи помогают сохранять элементы управления аккуратными.
+  Smoothing: 'Сглаживание'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Только снимок
@@ -7132,7 +7137,7 @@ translations:
   Vertical artifact check: 'Проверка вертикальных артефактов'
   Vertical artifact compensation: 'Компенсация вертикальных артефактов'
   Vibration: Вибрация
-  Vibration compensation active: Компенсация вибраций активна
+  "Vibration left on today's measurement:": 'Остаточная вибрация по сегодняшнему замеру:'
   Video playback speed: Скорость воспроизведения видео
   View: Просмотр
   View Changelog: Просмотр изменений

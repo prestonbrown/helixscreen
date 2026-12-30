@@ -143,6 +143,7 @@ translations:
   "(repeated {} times)": "({} kez tekrarlandı)"
   "(too many folders to list them all)": "(listelenemeyecek kadar çok klasör)"
   "(unnamed)": "(adsız)"
+  "* The firmware's own pick": '* Ürün yazılımının kendi seçimi'
   "+ Add": "+ Ekle"
   "+ Add Preset": "+ Ön Ayar Ekle"
   "+ Add Printer": "+ Yazıcı Ekle"
@@ -512,6 +513,7 @@ translations:
   ? "After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty."
   : "Kesme ve geri çekmeden sonra baskı kafası sensörü hâlâ filament algılıyor: kesme başarısız, uç dişlilere sıkışmış veya sensör kirli olabilir."
   After unload: 'Boşaltmadan sonra'
+  'After: {}': 'Sonra: {}'
   "Afterwards, Vertical Artifact Check in this menu shows how much it helped.": "Ardından bu menüdeki Dikey İz Kontrolü iyileşmenin ne kadar olduğunu gösterir."
   "Air filter": "Hava filtresi"
   Alarm: 'Alarm'
@@ -768,6 +770,7 @@ translations:
   "Before the test": "Testten önce"
   Before unload: 'Boşaltmadan önce'
   "Before you start": "Başlamadan önce"
+  'Before: {}': 'Önce: {}'
   "Below target": "Hedefin altında"
   "Belt A": "Kayış A"
   "Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything": "A kayışının ölçümü çok düşük. Ayar yapmadan önce doğrulamak için iki kayışı da aynı noktadan çekip bırakın"
@@ -2051,6 +2054,7 @@ translations:
   "Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.": "Her baskı kafası sırayla alınır ve park edilir. İşlem sonunda taşıyıcı boş kalır. Bu işlem birkaç dakika sürer."
   "Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.": "Tüm baskı kafalarının ofsetleri yeniden ölçülerek mevcut değerlerin yerine yazılır. Sonuçları korumak için ardından kaydedin."
   "Everything's ready": "Her şey hazır"
+  Excellent: 'Mükemmel'
   "Excellent Accuracy": "Mükemmel Doğruluk"
   "Exception: {}": "İstisna: {}"
   "Exclude": "Hariç Tut"
@@ -2237,6 +2241,7 @@ translations:
   "Failed: {}. Saves {}": "Başarısız: {}. Kaydedilen: {}"
   "Failure Reason": "Hata Nedeni"
   "Faint lines: compensation off. Bright lines: compensation on.": "Soluk çizgilerde telafi kapalı, belirgin çizgilerde telafi açıktır."
+  Fair: 'Orta'
   "Fair match": "Orta düzey uyum"
   "Fan": "Fan"
   "Fan Calibration": "Fan Kalibrasyonu"
@@ -4025,7 +4030,6 @@ translations:
   "Offsets Saved": "Ofsetler Kaydedildi"
   "Offsets saved": "Ofsetler kaydedildi"
   "Old logs": "Eski günlükler"
-  "Old setting on today's data: {} residual - now: {}": "Bugünkü verilere uygulanan eski ayar: {} artık değer — şimdi: {}"
   "On": "Açık"
   "On a bed-slinger the Y motor is measured only with an accelerometer on the bed.": "Hareketli tablalı yazıcılarda Y motoru yalnızca tabla üzerindeki ivmeölçerle ölçülür."
   "On and Off macros must be different": "Açma ve kapatma makroları farklı olmalıdır"
@@ -5437,6 +5441,7 @@ translations:
   "Slow pull": "Yavaş çekiş"
   Small Text: 'Küçük metin'
   "Small labels help keep controls calm and focused.": "Küçük etiketler, kontrol ekranının sade ve anlaşılır kalmasına yardımcı olur."
+  Smoothing: 'Yumuşatma'
   "Snapmaker SnapSwap": "Snapmaker SnapSwap"
   "Snapmaker U1": "Snapmaker U1"
   "Snapshot only": "Yalnızca anlık görüntü"
@@ -7013,7 +7018,7 @@ translations:
   "Vertical artifact check": "Dikey iz kontrolü"
   "Vertical artifact compensation": "Dikey iz telafisi"
   "Vibration": "Titreşim"
-  "Vibration compensation active": "Titreşim telafisi etkin"
+  "Vibration left on today's measurement:": 'Bugünkü ölçümde kalan titreşim:'
   "Video playback speed": "Video oynatma hızı"
   "View": "Görüntüle"
   "View Changelog": "Değişiklik Günlüğünü Görüntüle"

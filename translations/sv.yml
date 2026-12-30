@@ -143,6 +143,7 @@ translations:
   (repeated {} times): (upprepad {} gånger)
   (too many folders to list them all): (för många mappar för att visa alla)
   (unnamed): (namnlös)
+  "* The firmware's own pick": '* Firmwarens eget val'
   + Add: + Lägg till
   + Add Preset: + Lägg till förinställning
   + Add Printer: + Lägg till skrivare
@@ -519,6 +520,7 @@ translations:
   ? 'After the cut and retract, the toolhead sensor still sees filament: the cut failed, the tip is stuck in the gears, or the sensor is dirty.'
   : 'Efter kapning och tillbakadragning känner skrivhuvudets sensor fortfarande av filament: kapningen misslyckades, spetsen har fastnat i kugghjulen eller sensorn är smutsig.'
   After unload: Efter utmatning
+  'After: {}': 'Efter: {}'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Därefter visar Kontroll av vertikala artefakter i den här menyn hur mycket det hjälpte.
   Air filter: Luftfilter
   Alarm: Larm
@@ -780,6 +782,7 @@ translations:
   Before the test: Före testet
   Before unload: Före utmatning
   Before you start: Innan du börjar
+  'Before: {}': 'Före: {}'
   Below target: Under målvärdet
   Belt A: Rem A
   Belt A reads far lower. Pluck both belts again at the same spot to confirm before turning anything: Rem A visar ett mycket lägre värde. Knäpp på båda remmarna igen på samma ställe för att bekräfta innan du vrider på något
@@ -2074,6 +2077,7 @@ translations:
   Every tool is picked up and parked in turn. The head ends empty. This takes a few minutes.: Varje verktyg hämtas och parkeras i tur och ordning. Skrivhuvudet är tomt när det är klart. Det tar några minuter.
   Every tool's offsets are measured again and replace the current ones. Save afterwards to keep the result.: Varje verktygs förskjutningar mäts om och ersätter de nuvarande. Spara sedan för att behålla resultatet.
   Everything's ready: Allt är klart
+  Excellent: 'Utmärkt'
   Excellent Accuracy: Utmärkt noggrannhet
   'Exception: {}': 'Undantag: {}'
   Exclude: Uteslut
@@ -2276,6 +2280,7 @@ translations:
   'Failed: {}. Saves {}': 'Misslyckades: {}. Sparar {}'
   Failure Reason: Orsak till felet
   'Faint lines: compensation off. Bright lines: compensation on.': 'Svaga linjer: kompensation av. Ljusa linjer: kompensation på.'
+  Fair: 'Godtagbar'
   Fair match: Godtagbar matchning
   Fan: Fläkt
   Fan Calibration: Fläktkalibrering
@@ -4178,7 +4183,6 @@ translations:
   Offsets Saved: Förskjutningar sparade
   Offsets saved: Förskjutningar sparades
   Old logs: Gamla loggar
-  'Old setting on today''s data: {} residual - now: {}': 'Gammal inställning med dagens data: {} restfel – nu: {}'
   'On': På
   On a bed-slinger the Y motor is measured only with an accelerometer on the bed.: På en skrivare med rörlig byggplatta mäts Y-motorn bara med en accelerometer på plattan.
   On and Off macros must be different: Makrona för På och Av måste vara olika
@@ -5627,6 +5631,7 @@ translations:
   Slow pull: Långsamt drag
   Small Text: Liten text
   Small labels help keep controls calm and focused.: Små etiketter hjälper till att hålla reglagen lugna och överskådliga.
+  Smoothing: 'Utjämning'
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Endast ögonblicksbild
@@ -7297,7 +7302,7 @@ translations:
   Vertical artifact check: Kontroll av vertikala artefakter
   Vertical artifact compensation: Kompensation för vertikala artefakter
   Vibration: Vibration
-  Vibration compensation active: Vibrationskompensation aktiv
+  "Vibration left on today's measurement:": 'Kvarvarande vibration i dagens mätning:'
   Video playback speed: Videons uppspelningshastighet
   View: Visa
   View Changelog: Visa ändringslogg
