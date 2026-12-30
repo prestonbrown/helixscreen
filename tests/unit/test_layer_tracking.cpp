@@ -1035,10 +1035,8 @@ TEST_CASE("Layer tracking: fallback tiers do NOT fabricate a layer during PRINT_
         // Same Z, but now real printing has started (print_duration > 0). The
         // Z-height derivation must produce the correct layer, proving the gate
         // only defers — it does not disable the tier.
-        json status = {{"print_stats", {{"print_duration", 30}}},
-                       {"virtual_sdcard", {{"progress", 0.12}}},
-                       {"gcode_move", {{"gcode_position", {1.0, 1.0, 1.0, 0.0}}}}};
-        state.update_from_status(status);
+        PrintRun run{state, 30.0};
+        run(2, 1.0);
 
         // Z=1.0mm, 0.2mm layers => round((1.0-0.2)/0.2)+1 = 5.
         REQUIRE(lv_subject_get_int(state.print_state().get_print_layer_current_subject()) == 5);

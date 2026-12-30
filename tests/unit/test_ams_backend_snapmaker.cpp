@@ -2982,6 +2982,7 @@ helix::ams::FilamentSlotOverride linked_to_spool_42() {
     ovr.color_rgb = 0xFF5500;
     ovr.color_set = true;
     ovr.material = "PLA";
+    ovr.loaded = true;
     return ovr;
 }
 

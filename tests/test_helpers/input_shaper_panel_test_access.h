@@ -126,6 +126,10 @@ struct InputShaperPanelTestAccess {
         p.parent_screen_ = screen;
     }
 
+    static void make_charts(InputShaperPanel& p) {
+        p.create_chart_widgets();
+    }
+
     /// An axis's results chart and its raw PSD series.
     static ui_frequency_response_chart_t* results_chart(const InputShaperPanel& p, char axis) {
         return axis == 'X' ? p.x_chart_.chart : p.y_chart_.chart;
