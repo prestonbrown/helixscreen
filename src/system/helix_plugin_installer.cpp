@@ -74,6 +74,12 @@ static void log_script_output(const std::string& output, bool succeeded) {
     log_command_output("install.sh", output, succeeded);
 }
 
+/// What a timeout or cancel stops.
+enum class StopScope {
+    ChildOnly, ///< the command: what it started, a service say, lives on
+    WholeRun,  ///< the command and everything it started
+};
+
 #if !defined(ESP_PLATFORM)
 // install.sh prints a handful of lines; anything past this is noise.
 constexpr size_t kMaxScriptOutputBytes = 16 * 1024;
@@ -108,21 +114,25 @@ static void drain_output(int fd, std::string& out) {
  * @param out_fd Non-blocking read end of the child's stdout/stderr, drained
  *               while waiting so a full pipe can never stall the child
  * @param cancel When set and it turns true, the child is ended as at a timeout
+ * @param scope What ending the child takes with it; WholeRun needs a child that
+ *              leads its own session
  * @return WaitResult with exit code, captured output, or error info
  */
 static WaitResult wait_for_child_with_timeout(pid_t pid, int timeout_seconds,
                                               const char* operation_name, int out_fd,
-                                              const std::atomic<bool>* cancel) {
+                                              StopScope scope, const std::atomic<bool>* cancel) {
     constexpr auto kPollInterval = std::chrono::milliseconds(10);
     constexpr auto kTermGrace = std::chrono::milliseconds(500);
     WaitResult result;
 
     const ChildWaitResult wait = terminate_and_reap(
         pid, std::chrono::steady_clock::now() + std::chrono::seconds(timeout_seconds), kTermGrace,
-        kPollInterval, [&] {
+        kPollInterval,
+        [&] {
             drain_output(out_fd, result.output);
             return cancel == nullptr || !cancel->load();
-        });
+        },
+        scope == StopScope::WholeRun);
     drain_output(out_fd, result.output);
 
     switch (wait.outcome) {
@@ -160,13 +170,15 @@ static WaitResult wait_for_child_with_timeout(pid_t pid, int timeout_seconds,
  * the terminal or keep one of the app's sockets open.
  */
 static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_seconds,
-                         const char* operation_name, const std::atomic<bool>* cancel = nullptr) {
+                         const char* operation_name, StopScope scope,
+                         const std::atomic<bool>* cancel = nullptr) {
     WaitResult result;
 #if defined(ESP_PLATFORM)
     // No shell and no processes to spawn: the firmware cannot run commands.
     (void)sh_args;
     (void)timeout_seconds;
     (void)operation_name;
+    (void)scope;
     (void)cancel;
     result.error = result.spawn_failed = true;
     result.error_message = "not supported on this device";
@@ -223,6 +235,9 @@ static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_se
                 sigaction(sig, &reset, nullptr);
             }
         }
+        if (scope == StopScope::WholeRun) {
+            setsid();
+        }
         sigprocmask(SIG_SETMASK, &old_mask, nullptr);
         const int null_fd = open("/dev/null", O_RDONLY);
         if (null_fd >= 0) {
@@ -238,7 +253,8 @@ static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_se
     }
 
     close(fds[1]);
-    result = wait_for_child_with_timeout(pid, timeout_seconds, operation_name, fds[0], cancel);
+    result =
+        wait_for_child_with_timeout(pid, timeout_seconds, operation_name, fds[0], scope, cancel);
     close(fds[0]);
     return result;
 #endif
@@ -272,12 +288,14 @@ static WaitResult run_install_script(const std::string& script_path, const char*
         args.emplace_back("--no-restart");
     }
     args.emplace_back(mode_flag);
-    return run_sh(args, timeout_seconds, operation_name);
+    // It restarts Moonraker only by asking Moonraker over HTTP, so nothing it
+    // starts itself has to outlive it.
+    return run_sh(args, timeout_seconds, operation_name, StopScope::WholeRun);
 }
 
 namespace {
 CommandResult run_process_until(const std::vector<std::string>& argv, int timeout_seconds,
-                                const std::atomic<bool>* cancel) {
+                                StopScope scope, const std::atomic<bool>* cancel = nullptr) {
     CommandResult out;
     if (argv.empty()) {
         return out;
@@ -285,7 +303,7 @@ CommandResult run_process_until(const std::vector<std::string>& argv, int timeou
     // sh execs "$@": it looks the program up on PATH and passes each word as is.
     std::vector<std::string> args = {"-c", "exec \"$@\"", "sh"};
     args.insert(args.end(), argv.begin(), argv.end());
-    const WaitResult result = run_sh(args, timeout_seconds, argv.front().c_str(), cancel);
+    const WaitResult result = run_sh(args, timeout_seconds, argv.front().c_str(), scope, cancel);
     out.started = !result.spawn_failed;
     out.timed_out = result.timed_out;
     out.exit_code = result.timed_out || result.error ? -1 : result.exit_code;
@@ -298,12 +316,12 @@ CommandResult run_process_until(const std::vector<std::string>& argv, int timeou
 } // namespace
 
 CommandResult run_process(const std::vector<std::string>& argv, int timeout_seconds) {
-    return run_process_until(argv, timeout_seconds, nullptr);
+    return run_process_until(argv, timeout_seconds, StopScope::ChildOnly);
 }
 
 ProcessRunner cancellable_process_runner(const std::atomic<bool>& cancel) {
     return [&cancel](const std::vector<std::string>& argv, int timeout_seconds) {
-        return run_process_until(argv, timeout_seconds, &cancel);
+        return run_process_until(argv, timeout_seconds, StopScope::WholeRun, &cancel);
     };
 }
 
@@ -442,8 +460,11 @@ HelixPluginInstaller::run_local_install(const LocalInstallJob& job) {
     // The plugin ships beside install.sh: nothing to fetch, no dependencies.
     LocalPluginPlan plan;
     plan.install_script = job.script_path;
-    const LocalPluginResult installed =
-        install_plugin_locally(helix_print_plugin_recipe(job.timeout_seconds), plan, run_process);
+    const LocalPluginResult installed = install_plugin_locally(
+        helix_print_plugin_recipe(job.timeout_seconds), plan,
+        [](const std::vector<std::string>& argv, int timeout_seconds) {
+            return run_process_until(argv, timeout_seconds, StopScope::WholeRun);
+        });
     run.installed = installed.outcome != LocalPluginOutcome::Failed;
     if (!run.installed) {
         run.failure = installed.failure;

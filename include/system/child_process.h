@@ -139,9 +139,15 @@ struct ChildWaitResult {
 /// can drain the child's output pipe. Returning false ends the wait early and
 /// terminates the child the same way a timeout does; its return value is ignored
 /// during the grace period.
+///
+/// With @p end_group, for a child that leads a session of its own (setsid), both
+/// signals go to its whole process group, and once the child itself is gone or
+/// the grace is over SIGKILL ends whatever of the group is left. A child that
+/// exits on its own leaves the rest of its group running.
 ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_point deadline,
                                    std::chrono::milliseconds term_grace,
                                    std::chrono::milliseconds poll_interval,
-                                   const std::function<bool()>& on_poll = {});
+                                   const std::function<bool()>& on_poll = {},
+                                   bool end_group = false);
 
 } // namespace helix

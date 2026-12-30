@@ -123,6 +123,16 @@ HELIX_PYTHON_ARGV_AWK='
     /^-m/ { if (is_module(substr($0, 3))) print "-m " substr($0, 3); exit }
     $0 ~ ("(^|/)" name "\\.py$") { print; exit }'
 
+# Set _pal_args to the arguments in /proc cmdline file @1, run together: read
+# drops the NULs between them (BusyBox ash, dash, bash 4.4 on). It starts no
+# process, so a walk of /proc can pass over the processes it does not want for
+# free. Arguments past a newline are left out. Empty for a kernel thread or a
+# process that is gone.
+proc_args_line() {
+    _pal_args=""
+    { IFS= read -r _pal_args < "$1"; } 2>/dev/null || :
+}
+
 # Print one line per running process of the python program $1 (klippy,
 # moonraker): its /proc/<pid> directory under HELIX_PROC_ROOT (tests point it
 # at a fixture tree), else /proc, a blank, and what HELIX_PYTHON_ARGV_AWK
@@ -130,25 +140,45 @@ HELIX_PYTHON_ARGV_AWK='
 running_python_module() {
     _rpm_root="${HELIX_PROC_ROOT:-/proc}"
     for _rpm_f in "$_rpm_root"/[0-9]*/cmdline; do
-        [ -r "$_rpm_f" ] || continue
+        proc_args_line "$_rpm_f"
+        case "$_pal_args" in *python*"$1"*) ;; *) continue ;; esac
         _rpm_script=$(tr '\000' '\n' < "$_rpm_f" 2>/dev/null | awk -v name="$1" "$HELIX_PYTHON_ARGV_AWK")
         [ -n "$_rpm_script" ] || continue
-        printf '%s %s\n' "$(dirname "$_rpm_f")" "$_rpm_script"
+        printf '%s %s\n' "${_rpm_f%/cmdline}" "$_rpm_script"
     done
     return 0
 }
 
-# Print one line per running Moonraker (running_python_module).
+# Print one line per running Moonraker (running_python_module), or what
+# remember_moonrakers found.
 running_moonrakers() {
+    if [ -n "${_HELIX_MOONRAKERS_KNOWN:-}" ]; then
+        [ -z "$_HELIX_MOONRAKERS" ] || printf '%s\n' "$_HELIX_MOONRAKERS"
+        return 0
+    fi
     running_python_module moonraker
+}
+
+# Walk /proc once and answer every later running_moonraker* call in this shell
+# from it. Only for a run that ends before Moonraker can be restarted.
+# UNCALLED_OK: moonraker-plugin/install.sh calls it; the main installer stops
+# and starts services while it runs.
+remember_moonrakers() {
+    _HELIX_MOONRAKERS_KNOWN=""
+    _HELIX_MOONRAKERS=$(running_moonrakers)
+    _HELIX_MOONRAKER_ARGS=$(running_moonraker_args) || :
+    _HELIX_MOONRAKER_ROOT=$(running_moonraker_root)
+    _HELIX_MOONRAKERS_KNOWN=1
 }
 
 # Print the first running Moonraker's /proc/<pid> directory and, on the next
 # line, what it runs: its moonraker.py, or "-m" and its module
 # (running_moonrakers). Returns 1, printing nothing, when no Moonraker runs.
 running_moonraker_process() {
-    _rmp_first=$(running_moonrakers | sed -n 1p)
+    _rmp_first=$(running_moonrakers)
     [ -n "$_rmp_first" ] || return 1
+    _rmp_first="${_rmp_first%%
+*}"
     printf '%s\n%s\n' "${_rmp_first%% *}" "${_rmp_first#* }"
 }
 
@@ -161,6 +191,11 @@ running_moonraker_proc() {
 
 # Print the running Moonraker's argv, one argument per line.
 running_moonraker_args() {
+    if [ -n "${_HELIX_MOONRAKERS_KNOWN:-}" ]; then
+        [ -n "$_HELIX_MOONRAKERS" ] || return 1
+        printf '%s\n' "$_HELIX_MOONRAKER_ARGS"
+        return 0
+    fi
     _rmg_proc=$(running_moonraker_proc) || return 1
     tr '\000' '\n' < "$_rmg_proc/cmdline" 2>/dev/null
 }
@@ -170,6 +205,10 @@ running_moonraker_args() {
 # Moonraker in /data/.mod/.forge-x). Every path in its argv and every absolute
 # [include] it reads is relative to that.
 running_moonraker_root() {
+    if [ -n "${_HELIX_MOONRAKERS_KNOWN:-}" ]; then
+        printf '%s' "$_HELIX_MOONRAKER_ROOT"
+        return 0
+    fi
     _rmd_proc=$(running_moonraker_proc) || return 0
     _rmd_root=$(readlink "$_rmd_proc/root" 2>/dev/null) || return 0
     [ "$_rmd_root" = "/" ] && return 0
@@ -199,7 +238,10 @@ running_moonraker_arg() {
 # caller's own lookup decides. On Creality K2 this is the only way to the
 # answer: procd starts Moonraker with -c /usr/share/moonraker/moonraker.conf.
 running_moonraker_conf() {
-    running_moonrakers | awk 'END { exit NR != 1 }' || return 0
+    case "$(running_moonrakers)" in
+        "" | *"
+"*) return 0 ;;
+    esac
     _rmc_root=$(running_moonraker_root)
     _rmc_data=$(running_moonraker_arg -d --datapath)
     for _rmc_conf in "$(running_moonraker_arg -c --configfile)" \
