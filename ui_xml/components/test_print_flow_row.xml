@@ -7,6 +7,7 @@
 <component>
   <api>
     <prop name="label" type="string" default="Flow"/>
+    <prop name="label_tag" type="string" default="Flow"/>
     <prop name="value_callback" type="string" default=""/>
     <prop name="bind_value" type="string" default=""/>
     <prop name="callback" type="string" default=""/>
@@ -14,7 +15,9 @@
   <view extends="lv_obj"
         width="100%" height="#cal_intro_chip_h" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
         style_border_width="0" flex_flow="row" style_flex_cross_place="center" scrollable="false">
-    <text_small width="0" text="$label" flex_grow="1" style_text_font="#cal_font_name_bold" long_mode="dots"/>
+    <text_small width="0"
+                text="$label" translation_tag="$label_tag" flex_grow="1" style_text_font="#cal_font_name_bold"
+                long_mode="dots"/>
     <ui_button name="flow_minus" width="#cal_intro_chip_h" height="100%" icon="minus" variant="outline">
       <event_cb trigger="clicked" callback="$callback" user_data="-1"/>
     </ui_button>
