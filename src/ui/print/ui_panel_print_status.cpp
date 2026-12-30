@@ -350,6 +350,9 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
     live_velocity_observer_ = observe<int>(
         printer_state_.motion_state().get_live_velocity_subject(), this,
         [](PrintStatusPanel* self, int) { self->update_speed_flow_text(); }, ps_subjects);
+    max_accel_observer_ = observe<int>(
+        printer_state_.motion_state().get_max_accel_subject(), this,
+        [](PrintStatusPanel* self, int) { self->update_speed_flow_text(); }, ps_subjects);
     extruder_velocity_observer_ = observe<int>(
         printer_state_.motion_state().get_live_extruder_velocity_subject(), this,
         [](PrintStatusPanel* self, int) { self->update_speed_flow_text(); }, ps_subjects);

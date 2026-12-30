@@ -124,14 +124,15 @@ struct OtherToolReading {
                                    bool automatic, bool labeled);
 
 /// The speed/flow chip: the live toolhead speed over the live volumetric flow,
-/// two lines of text (the tile adds the acceleration limit where it has room). Warn whenever
+/// two lines of text. Warn whenever
 /// either factor is not 100%, never expendable then; the factors themselves
 /// are Tune's to show.
 [[nodiscard]] ChipContent speed_flow_chip(int speed_pct, int flow_pct,
                                           const std::string& speed_text);
 
 /// The speed/flow chip the layout measures: a three-digit toolhead speed over a
-/// three-digit flow.
+/// three-digit flow. The acceleration limit is left out of it: the chip widens
+/// for the limit, and the layout stays the one the two readings decide.
 [[nodiscard]] ChipContent speed_flow_budget_chip();
 
 /// The light chip: Active when on, expendable when off.
