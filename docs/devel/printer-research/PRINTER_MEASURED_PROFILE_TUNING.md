@@ -299,6 +299,33 @@ Orca has one flow limit per filament, so a lower limit for walls has to be set t
 - The block uses 11% more filament at 0.42 mm. The table shown to the user needs a filament column.
 - Wall acceleration for the K2 comes from an older Y shaper result (MZV 39.6 Hz, 4,620 mm/s^2). No K2 print has checked it.
 
+### Where the time comes from (V0, ASA, sliced one group at a time, 12-29)
+
+Compare against Orca's **stock** 0.20mm Standard profile and stock ASA limit (12 mm3/s), not against a
+profile someone already tuned. Outer walls at 200 mm/s in Fast and 179 in Draft, flow limit 17.1.
+
+| Part | Stock | Fast | Draft | Owner's tuned profile | Fast from that |
+|---|---|---|---|---|---|
+| Tolerance test, 2.6 g | 13m23 | 10m26 | 7m48 | 10m39 | 10m24 |
+| Real part, 9 g | 34m36 | 27m38 | 23m07 | 26m49 | 26m08 |
+| 80 mm block, 32 g | 1h06m45 | 49m05 | 45m26 | 40m25 | 38m58 |
+
+Saved by each group from stock, added in this order (the order shifts the split, not the total):
+
+| Group | 9 g part | 80 mm block |
+|---|---|---|
+| Inner wall and infill speed, from flow | 0:19 | 4:57 |
+| Acceleration, from the input shaper | 5:19 | 10:51 |
+| Travel | 0:43 | 0:11 |
+| Outer wall speed | 0:37 | 1:41 |
+
+- Acceleration is most of the gain. Outer wall speed is chosen for looks.
+- Measured: the stock file printed in 35m15 against 34m36 estimated. The Fast file is not printed yet,
+  so 8000 mm/s2 on walls is still a calculation, not a judged part.
+- A sliced file leaves its last `SET_VELOCITY_LIMIT` behind: `max_accel` read 3000 after this print,
+  8000 before. Anything that reads the live limit as the printer's own is wrong after a print.
+- Klipper also keeps M220 and M221 from print to print. A labeled test resets both.
+
 ## 5. What Orca allows (2.5.5)
 
 - `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
@@ -320,7 +347,13 @@ Orca has one flow limit per filament, so a lower limit for walls has to be set t
 - Return `skipped()` for an expected problem. `failure()` unloads the plugin until it is reactivated.
 - The network permission covers a host on all ports. The printer preset's `print_host` is readable
   (seen in source, not run). The host must be known when the plugin loads, or be granted at run time.
-- **Unknown:** whether a plugin can start a slice and read the time estimate.
+- **A plugin can slice in the background** (run, Linux AppImage, 12-29): `subprocess.Popen` of
+  `$APPIMAGE` with fixed arguments, 1.4 s for a 9 g part, the same estimate as by hand. Orca asks once
+  per exact command line, so file paths stay fixed. Passing `DEVNULL` raises a second question, for
+  `/dev/null`. Started from a window's message handler it is **not** asked about: start it from the
+  plugin's worker thread. Windows and macOS not tried.
+- Plugin windows get Orca's live colors: `--orca-bg`, `-fg`, `-muted`, `-border`, `-accent`,
+  `-accent-fg`, `-font` and `data-orca-theme` on the root element.
 
 Prototype proven on a virtual desktop: choices shown, 104 applied and marked modified, preset file
 unchanged on disk, thin-history wording, and no change when the server is down or sends 900 mm/s.

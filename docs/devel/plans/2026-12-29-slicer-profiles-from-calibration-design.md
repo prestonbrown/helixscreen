@@ -82,7 +82,7 @@ the first, while test prints need a clear bed and an answer from the user.
 - They are snapshots of the open profile, so the plugin says when the original has changed since, and offers to update them.
 - **It must add a filament profile too,** with the measured flow limit. Without one Orca keeps its own lower limit and
   Draft gains almost nothing. The table shows speeds after both limits, never a speed Orca will not reach.
-- It cannot show a time saved, since a plugin cannot slice. The user compares after slicing.
+- It shows the time saved on the user's own part, per group of changes: it slices in the background (PRINTER_MEASURED_PROFILE_TUNING.md § 5).
 
 ## Rules that keep it honest
 
@@ -159,8 +159,8 @@ The V0 has done both by hand: 12 to 28 found 18 clean and 22 bad, and the next r
 ## Open
 
 - Where the plugin lives, how it updates, and who signs it.
-- Orca's Plugins dialog did not open in some sessions where the plugin had loaded at startup (virtual desktop, cause unknown).
-  Check on a real desktop before shipping: it is how the user runs the plugin.
+- Orca's Plugins dialog did not open in some sessions on a virtual desktop. It opens on Preston's real desktop (2.5.5, Linux).
+- Background slicing on Windows and macOS.
 - Oldest supported Orca: 2.5.5 is the only version tested. Other slicers and Orca forks are out for 1.2.
 - Printers whose Moonraker needs an API key, and more than one printer in Orca.
 - Printers with a nonlinear pressure advance (Kalico `tanh`/`recipr`) already adapt it to flow. Orca's own value, fixed or
