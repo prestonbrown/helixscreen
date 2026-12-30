@@ -88,6 +88,17 @@ struct NavbarFixture : public LVGLUITestFixture {
 
 } // namespace
 
+TEST_CASE_METHOD(NavbarFixture, "navbar E-stop fires the emergency stop callback",
+                 "[estop_navbar][navigation]") {
+    const lv_event_cb_t estop_cb = lv_xml_get_event_cb(nullptr, "emergency_stop_clicked");
+    REQUIRE(estop_cb != nullptr);
+    bool wired = false;
+    for (uint32_t i = 0; i < lv_obj_get_event_count(estop_); ++i) {
+        wired |= lv_event_dsc_get_cb(lv_obj_get_event_dsc(estop_, i)) == estop_cb;
+    }
+    CHECK(wired);
+}
+
 TEST_CASE_METHOD(NavbarFixture, "navbar E-stop survives a panel switch",
                  "[estop_navbar][navigation]") {
     // Switching panels hides every stray screen child as a stale overlay; the
