@@ -728,11 +728,12 @@ TEST_CASE_METHOD(SelfHealFixture, "a plugin restart waits for the job to let go"
 
     run_plugin_probe();
     settle();
-    CHECK(scripts.script_args() == "--no-restart --relink ");
-    CHECK(restarts() == restarts_before);
+    // Not even the link check runs while the job holds the printer.
+    CHECK(calls().empty());
 
     test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
-    drain();
+    settle();
+    CHECK(scripts.script_args() == "--no-restart --relink ");
     // The print's own completion flow gets the screen first.
     CHECK(restarts() == restarts_before);
     auto& heal = PrintSelectPanelTestAccess::plugin_self_heal(*panel_);
@@ -759,7 +760,7 @@ TEST_CASE_METHOD(SelfHealFixture,
     run_plugin_probe();
     settle();
     test::set_wire_state(get_printer_state(), PrintJobState::COMPLETE);
-    drain();
+    settle();
     // Stands in for the print-completion modal the lifecycle change puts up.
     lv_obj_t* completion = helix::ui::modal_alert("Print Complete", "benchy.gcode");
     drain();
@@ -1040,19 +1041,17 @@ TEST_CASE_METHOD(SelfHealFixture,
                  "a restart still waiting for a job when the app stops is tried at the next start",
                  "[plugin_installer][print_select][self_heal]") {
     ship("1.0.1", 3);
-    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    drain();
+    set_restart_exit(4); // Moonraker reports a print, so the restart waits for it
     ScopedEnv plugin("HELIX_MOCK_HELIX_PLUGIN", nullptr);
 
     run_plugin_probe();
     settle();
-    REQUIRE(restarts() == 0);
+    REQUIRE(restarts() == 1);
 
     // The app stops before the job ends; the next start finds no job.
-    test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
-    drain();
+    set_restart_exit(0);
     next_start_reports_absent();
-    CHECK(restarts() == 1);
+    CHECK(restarts() == 2);
 }
 
 TEST_CASE_METHOD(SelfHealFixture,
