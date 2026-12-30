@@ -290,6 +290,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" pl="Makro wypisało zbędny tekst szablonu „{}”: sprawdź jego znaczniki Jinja"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." pl="Makro wycierające dyszę. HelixScreen może je uruchomić przed drukiem z opcji przed drukiem."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" pl="Preset materiału ustawia stół i komorę razem z dyszą; wyłączony grzeje tylko dyszę. Makro podgrzewania, które obsługuje grzanie, ustawia te grzałki, które samo ustawia"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." pl="Osiągnięto limit pamięci, więc HelixScreen został zamknięty."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" pl="Nie udało się przywrócić pinu IO silnika. Wyłącz i włącz drukarkę"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." pl="Sterownik silnika zgłosił usterkę, np. przegrzanie lub zwarcie."/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" pl="Nie udało się zapisać parametrów silnika. Wyłącz i włącz drukarkę, aby ponowić"/>
@@ -2665,7 +2666,6 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." pl="HelixScreen nie może zrestartować Klippera na tej drukarce. Wyłącz i włącz drukarkę, aby go zrestartować."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." pl="HelixScreen nie może zrestartować Moonrakera na tej drukarce. Wyłącz i włącz drukarkę."/>
   <translation tag="HelixScreen is detecting your display orientation" pl="HelixScreen wykrywa orientację ekranu"/>
-  <translation tag="HelixScreen reached its memory limit and was closed." pl="HelixScreen osiągnął limit pamięci i został zamknięty."/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." pl="HelixScreen usuwa swoje linie [include helix-plr/*.cfg] z printer.cfg. Kopia zapasowa jest obok printer.cfg, a zmiana działa po restarcie Klippera. Wznowienie użyje wtedy domyślnego profilu siatki drukarki."/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." pl="HelixScreen uruchomi się ponownie po naciśnięciu Dalej, aby zastosować nowy rozmiar."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." pl="HelixScreen zintegruje się z twoim zmieniaczem filamentu przy drukach wieloszpulowych/wielokolorowych."/>

@@ -1029,7 +1029,7 @@ static void create_crash_dialog(lv_obj_t* screen, int /*width*/, int /*height*/,
         memory_title = "Printer Ran Out of Memory";
         break;
     case helix::crash_record::OomScope::Cgroup:
-        memory_title = "HelixScreen Reached Its Memory Limit";
+        memory_title = "A Memory Limit Was Reached";
         break;
     case helix::crash_record::OomScope::None:
         break;

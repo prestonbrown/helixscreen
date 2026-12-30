@@ -245,6 +245,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" zh="宏输出了多余的模板文本 &apos;{}&apos;：请检查其 Jinja 标签"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." zh="用于擦拭喷嘴的宏。HelixScreen 可在打印前通过打印前选项运行它。"/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" zh="材料预设会同时设置喷嘴、热床和腔体温度；关闭时只加热喷嘴。由预热宏加热时，设置哪些加热器由该宏决定"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." zh="已达到内存上限，因此 HelixScreen 已被关闭。"/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" zh="无法恢复电机 IO 引脚。请重新为打印机上电以恢复"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." zh="电机驱动器报告故障，如过热或短路。"/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" zh="无法写入电机参数。请重新为打印机上电后重试"/>
@@ -2605,7 +2606,6 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." zh="HelixScreen 无法在此打印机上重启 Klipper。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." zh="HelixScreen 无法在此打印机上重启 Moonraker。请关闭打印机电源后重新开启。"/>
   <translation tag="HelixScreen is detecting your display orientation" zh="HelixScreen正在检测显示屏方向"/>
-  <translation tag="HelixScreen reached its memory limit and was closed." zh="HelixScreen 达到内存上限，已被关闭。"/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." zh="HelixScreen 会从 printer.cfg 中移除其 [include helix-plr/*.cfg] 行。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。恢复时将使用打印机的默认网格配置。"/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." zh="点击“下一步”后，HelixScreen 会重启以应用新的大小。"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." zh="HelixScreen 将与您的耗材更换器集成，用于多料盘/多色打印操作。"/>

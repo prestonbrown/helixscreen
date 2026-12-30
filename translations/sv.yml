@@ -321,6 +321,7 @@ translations:
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: Ett makro som torkar av munstycket. HelixScreen kan köra det före en utskrift via alternativen för förberedelser.
   ? A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets
   : En materialförinställning värmer byggplattan och kammaren tillsammans med munstycket. Om den är avstängd värms bara munstycket. Ett förvärmningsmakro styr de värmare som det anger
+  A memory limit was reached, so HelixScreen was closed.: 'En minnesgräns nåddes, så HelixScreen stängdes.'
   A motor IO pin couldn't be restored. Power-cycle the printer to recover: En motors IO-stift kunde inte återställas. Starta om skrivaren genom att slå av och på strömmen
   A motor driver reported a fault such as overheating or a short.: Ett motordrivsteg rapporterade ett fel, till exempel överhettning eller kortslutning.
   A motor's parameters couldn't be written. Power-cycle the printer to retry: En motors parametrar kunde inte skrivas. Slå av och på strömmen till skrivaren för att försöka igen
@@ -2773,7 +2774,6 @@ translations:
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: HelixScreen kan inte starta om Klipper på den här skrivaren. Stäng av och slå på skrivaren igen för att starta om den.
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: HelixScreen kan inte starta om Moonraker på den här skrivaren. Stäng av och slå på skrivaren igen.
   HelixScreen is detecting your display orientation: HelixScreen identifierar skärmens orientering
-  HelixScreen reached its memory limit and was closed.: 'HelixScreen nådde sin minnesgräns och stängdes.'
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen tar bort sina [include helix-plr/*.cfg]-rader från printer.cfg. En säkerhetskopia sparas bredvid printer.cfg och Klipper måste startas om för att ändringen ska träda i kraft. Vid återupptagning används sedan skrivarens standardprofil för höjdkartan.
   HelixScreen restarts when you press Next, to apply the new size.: HelixScreen startas om när du trycker på Nästa för att tillämpa den nya storleken.

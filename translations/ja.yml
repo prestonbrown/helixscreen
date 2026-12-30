@@ -317,6 +317,7 @@ translations:
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: 'ノズルを拭き取るマクロ。HelixScreenは印刷前オプションから印刷前に実行できます。'
   ? A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets
   : 材料プリセットはノズルとともにベッドとチャンバーも設定します。オフにするとノズルのみを加熱します。加熱を行う予熱マクロは、設定するヒーターを自分で決めます
+  A memory limit was reached, so HelixScreen was closed.: 'メモリ上限に達したため、HelixScreen を終了しました。'
   A motor IO pin couldn't be restored. Power-cycle the printer to recover: モーターのIOピンを復元できませんでした。プリンターの電源を入れ直してください
   A motor driver reported a fault such as overheating or a short.: 'モータードライバーが過熱や短絡などの異常を報告しました。'
   A motor's parameters couldn't be written. Power-cycle the printer to retry: モーターのパラメーターを書き込めませんでした。プリンターの電源を入れ直して再試行してください
@@ -2750,7 +2751,6 @@ translations:
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: 'HelixScreenはこのプリンターのKlipperを再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。'
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'HelixScreenはこのプリンターのMoonrakerを再起動できません。プリンターの電源を一度切ってから入れ直してください。'
   HelixScreen is detecting your display orientation: HelixScreenがディスプレイの向きを検出しています
-  HelixScreen reached its memory limit and was closed.: 'HelixScreen がメモリ上限に達したため、終了しました。'
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen は printer.cfg から [include helix-plr/*.cfg] の行を削除します。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。再開時にはプリンターのデフォルトのメッシュプロファイルが使われます。
   HelixScreen restarts when you press Next, to apply the new size.: "「次へ」を押すと、新しいサイズを適用するため HelixScreen が再起動します。"

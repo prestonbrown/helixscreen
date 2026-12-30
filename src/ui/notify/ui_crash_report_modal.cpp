@@ -48,7 +48,7 @@ bool CrashReportModal::show_modal(lv_obj_t* parent) {
         details = lv_tr("The printer ran out of memory, so HelixScreen was closed.");
         break;
     case helix::crash_record::OomScope::Cgroup:
-        details = lv_tr("HelixScreen reached its memory limit and was closed.");
+        details = lv_tr("A memory limit was reached, so HelixScreen was closed.");
         break;
     case helix::crash_record::OomScope::None:
         details = "Signal: " + std::to_string(report_.signal) + " (" + report_.signal_name + ")";
