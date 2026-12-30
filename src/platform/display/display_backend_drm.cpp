@@ -1651,7 +1651,7 @@ void DisplayBackendDRM::suppress_console() {
         }
     }
 
-    spdlog::debug("[DRM Backend] Could not suppress console — kernel messages may bleed through");
+    spdlog::info("[DRM Backend] Could not suppress console — kernel messages may bleed through");
 }
 
 void DisplayBackendDRM::restore_console() {
