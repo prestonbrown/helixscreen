@@ -19,8 +19,10 @@ Tests: `tests/unit/test_wall_speed_test.cpp` (`[wall_speed]`).
 
 A hollow octagon with 25 mm sides, 39 mm tall: a 3 mm base and six 6 mm bands, the slowest at the
 bottom, a groove between them. Four sides run along X and Y and four at 45 degrees, where a CoreXY
-moves its belts differently. The speed is engraved on the front and the back only, so the other six
-sides stay plain.
+moves its belts differently. The speed is engraved on the front only. The outer wall prints that
+side at 50 mm/s: at a band's own speed each stroke leaves ripples that fill the numbers (first real
+print, V0, 2026-12-30). The other seven sides are the ones to judge; the back runs the same way as
+the front.
 
 - **An outer wall and two inner ones**, one for a nozzle over 1.0 mm, whose third line leaves the
   numbers no room (`number_room_mm()`), no top, no infill, a 5 mm brim. A line is as wide as the

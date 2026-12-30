@@ -7779,7 +7779,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>
   <translation tag="• Homing: a homing move is seeking this sensor." ko="• 호밍: 호밍 동작이 이 센서를 찾고 있습니다."/>
   <translation tag="• It never means the nozzle over-extrudes." ko="• 노즐 과압출을 뜻하지는 않습니다."/>
-  <translation tag="• Look along all eight sides in slanting light." ko="• 옆에서 비추는 빛으로 8개 면을 모두 살펴보세요."/>
+  <translation tag="• Look along the sides without numbers in slanting light." ko="• 옆에서 비추는 빛으로 숫자가 없는 면을 살펴보세요."/>
   <translation tag="• Look for fine, even vertical lines." ko="• 가늘고 고른 세로 줄을 찾으세요."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ko="• Z면의 표시: 높이 5, 10, 15, 20 mm. 결함의 높이를 알 수 있습니다."/>
   <translation tag="• Numbers are mm/s, as on the part." ko="• 숫자는 출력물과 같은 mm/s입니다."/>

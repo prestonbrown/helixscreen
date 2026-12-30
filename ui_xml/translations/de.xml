@@ -7779,7 +7779,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." de="• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das."/>
   <translation tag="• Homing: a homing move is seeking this sensor." de="• Referenzfahrt: Eine Referenzfahrt sucht gerade diesen Sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." de="• Es bedeutet nie, dass die Düse überextrudiert."/>
-  <translation tag="• Look along all eight sides in slanting light." de="• Schau bei schrägem Licht an allen acht Seiten entlang."/>
+  <translation tag="• Look along the sides without numbers in slanting light." de="• Schau bei schrägem Licht an den Seiten ohne Zahlen entlang."/>
   <translation tag="• Look for fine, even vertical lines." de="• Achte auf feine, gleichmäßige vertikale Linien."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." de="• Marken auf der Z-Seite: in 5, 10, 15 und 20 mm Höhe, um Fehler einer Höhe zuzuordnen."/>
   <translation tag="• Numbers are mm/s, as on the part." de="• Die Zahlen sind mm/s, wie auf dem Teil."/>

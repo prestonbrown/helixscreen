@@ -44,7 +44,7 @@ translations:
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Печатает деталь с шестью подписанными полосами, каждая на своей скорости. Вы отмечаете чистые.'
   • Ripples right after a corner do not count.: '• Волны сразу после угла не считаются.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y и Z: по 25,00 мм. Измерьте штангенциркулем после остывания.'
-  • Look along all eight sides in slanting light.: '• Осмотрите все восемь сторон при косом свете.'
+  • Look along the sides without numbers in slanting light.: '• Осмотрите стороны без цифр при косом свете.'
   • Look for fine, even vertical lines.: '• Ищите тонкие ровные вертикальные линии.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта.'
   '%d-%d': '%d-%d'

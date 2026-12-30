@@ -7813,7 +7813,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." sv="• Avstängd: ignoreras tills den slås på igen, och den fasta programvaran minns det."/>
   <translation tag="• Homing: a homing move is seeking this sensor." sv="• Referenskörning: en referensrörelse söker denna sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." sv="• Det betyder aldrig att munstycket extruderar för mycket."/>
-  <translation tag="• Look along all eight sides in slanting light." sv="• Titta längs alla åtta sidorna i snett ljus."/>
+  <translation tag="• Look along the sides without numbers in slanting light." sv="• Titta längs sidorna utan siffror i snett ljus."/>
   <translation tag="• Look for fine, even vertical lines." sv="• Leta efter fina, jämna vertikala linjer."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." sv="• Markeringar på Z-sidan: 5, 10, 15 och 20 mm höjd för att lokalisera en defekt."/>
   <translation tag="• Numbers are mm/s, as on the part." sv="• Siffrorna är mm/s, som på delen."/>

@@ -7881,7 +7881,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ru="• Отключён: игнорируется до повторного включения, и прошивка это запоминает."/>
   <translation tag="• Homing: a homing move is seeking this sensor." ru="• Хоминг: движение хоминга ищет этот датчик."/>
   <translation tag="• It never means the nozzle over-extrudes." ru="• Это никогда не означает переэкструзию сопла."/>
-  <translation tag="• Look along all eight sides in slanting light." ru="• Осмотрите все восемь сторон при косом свете."/>
+  <translation tag="• Look along the sides without numbers in slanting light." ru="• Осмотрите стороны без цифр при косом свете."/>
   <translation tag="• Look for fine, even vertical lines." ru="• Ищите тонкие ровные вертикальные линии."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ru="• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта."/>
   <translation tag="• Numbers are mm/s, as on the part." ru="• Числа в mm/s, как на детали."/>

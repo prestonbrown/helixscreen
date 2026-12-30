@@ -44,7 +44,7 @@ translations:
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Druckt ein Teil mit sechs beschrifteten Bändern, jedes mit eigener Geschwindigkeit. Du tippst auf die sauberen.'
   • Ripples right after a corner do not count.: '• Wellen direkt nach einer Ecke zählen nicht.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y und Z: je 25,00 mm. Miss nach dem Abkühlen mit einem Messschieber.'
-  • Look along all eight sides in slanting light.: '• Schau bei schrägem Licht an allen acht Seiten entlang.'
+  • Look along the sides without numbers in slanting light.: '• Schau bei schrägem Licht an den Seiten ohne Zahlen entlang.'
   • Look for fine, even vertical lines.: '• Achte auf feine, gleichmäßige vertikale Linien.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Marken auf der Z-Seite: in 5, 10, 15 und 20 mm Höhe, um Fehler einer Höhe zuzuordnen.'
   '%d-%d': '%d-%d'

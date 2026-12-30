@@ -119,6 +119,7 @@ TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the b
         } else {
             ux = uy = 0.0;
         }
+        const double from_y = y;
         x = nx;
         y = ny;
         inside = inside && x >= 0.0 && x <= side && y >= 0.0 && y <= side;
@@ -126,7 +127,9 @@ TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the b
             continue;
         }
         most_flow = std::max(most_flow, e * M_PI * 1.75 * 1.75 / 4.0 * (f / 60.0) / length);
-        if (outer && band > 0.0) {
+        // The side with the numbers is slower and not one to judge.
+        const bool numbered = std::max(y, from_y) < side / 2.0 - 28.0;
+        if (outer && band > 0.0 && !numbered) {
             const double v = f / 60.0;
             slowest[band] = slowest.count(band) ? std::min(slowest[band], v) : v;
             fastest[band] = std::max(fastest[band], v);

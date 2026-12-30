@@ -44,7 +44,7 @@ translations:
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 속도가 다른 라벨 구간 6개가 있는 부품을 출력합니다. 깨끗한 구간을 누르세요.'
   • Ripples right after a corner do not count.: '• 모서리 바로 뒤의 물결은 세지 않습니다.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y, Z: 각각 25.00 mm. 식은 후 캘리퍼로 측정하세요.'
-  • Look along all eight sides in slanting light.: '• 옆에서 비추는 빛으로 8개 면을 모두 살펴보세요.'
+  • Look along the sides without numbers in slanting light.: '• 옆에서 비추는 빛으로 숫자가 없는 면을 살펴보세요.'
   • Look for fine, even vertical lines.: '• 가늘고 고른 세로 줄을 찾으세요.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z면의 표시: 높이 5, 10, 15, 20 mm. 결함의 높이를 알 수 있습니다.'
   '%d-%d': '%d-%d'

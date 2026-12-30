@@ -44,7 +44,7 @@ translations:
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 速度の異なる6つのラベル付きの帯がある部品を印刷します。きれいな帯をタップします。'
   • Ripples right after a corner do not count.: '• 角の直後の波は数えません。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。'
-  • Look along all eight sides in slanting light.: '• 斜めの光で8つの面すべてを見ます。'
+  • Look along the sides without numbers in slanting light.: '• 斜めの光で数字のない面を見ます。'
   • Look for fine, even vertical lines.: '• 細く均一な縦線を探します。'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。'
   '%d-%d': '%d〜%d'

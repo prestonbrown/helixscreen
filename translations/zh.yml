@@ -44,7 +44,7 @@ translations:
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 打印一个有六段标签区域的零件，每段速度不同。点选干净的。'
   • Ripples right after a corner do not count.: '• 转角后紧接着的波纹不算。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。'
-  • Look along all eight sides in slanting light.: '• 在斜光下查看零件的每一面。'
+  • Look along the sides without numbers in slanting light.: '• 在斜光下查看没有数字的各面。'
   • Look for fine, even vertical lines.: '• 查找细而均匀的竖线。'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。'
   '%d-%d': '%d-%d'

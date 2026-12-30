@@ -7779,7 +7779,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ja="• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。"/>
   <translation tag="• Homing: a homing move is seeking this sensor." ja="• ホーミング: ホーミング動作がこのセンサーを探しています。"/>
   <translation tag="• It never means the nozzle over-extrudes." ja="• ノズルの押し出し過多を意味することはありません。"/>
-  <translation tag="• Look along all eight sides in slanting light." ja="• 斜めの光で8つの面すべてを見ます。"/>
+  <translation tag="• Look along the sides without numbers in slanting light." ja="• 斜めの光で数字のない面を見ます。"/>
   <translation tag="• Look for fine, even vertical lines." ja="• 細く均一な縦線を探します。"/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ja="• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。"/>
   <translation tag="• Numbers are mm/s, as on the part." ja="• 数値は印刷物と同じ mm/s です。"/>

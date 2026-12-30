@@ -7881,7 +7881,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." pl="• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje."/>
   <translation tag="• Homing: a homing move is seeking this sensor." pl="• Bazowanie: ruch bazowania szuka tego czujnika."/>
   <translation tag="• It never means the nozzle over-extrudes." pl="• Nigdy nie oznacza nadmiernej ekstruzji dyszy."/>
-  <translation tag="• Look along all eight sides in slanting light." pl="• Obejrzyj wszystkie osiem boków w ukośnym świetle."/>
+  <translation tag="• Look along the sides without numbers in slanting light." pl="• Obejrzyj boki bez liczb w ukośnym świetle."/>
   <translation tag="• Look for fine, even vertical lines." pl="• Szukaj drobnych, równych pionowych linii."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." pl="• Znaczniki na boku Z: na 5, 10, 15 i 20 mm, by określić wysokość wady."/>
   <translation tag="• Numbers are mm/s, as on the part." pl="• Liczby to mm/s, jak na części."/>

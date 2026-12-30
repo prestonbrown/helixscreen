@@ -44,10 +44,10 @@ constexpr double kDepth = 0.75;
 constexpr double kGrooveMm = 0.4;
 
 /// The numbers: from the middle of one stroke to the middle of the other, and the stroke itself.
-constexpr double kDigitHeightMm = 3.6;
-constexpr double kDigitWidthMm = 2.8;
-constexpr double kPenMm = 0.9;
-constexpr double kDigitGapMm = 1.4;
+constexpr double kDigitHeightMm = 4.2;
+constexpr double kDigitWidthMm = 4.2;
+constexpr double kPenMm = 0.7;
+constexpr double kDigitGapMm = 1.8;
 /// Plastic left standing in or between the numbers, at least, in wall widths.
 constexpr double kMinStandingWalls = 2.4;
 
@@ -66,9 +66,11 @@ constexpr double kLiftMm = 5.0;
 /// A shorter move lays no plastic.
 constexpr double kShortestMoveMm = 0.01;
 
-/// The side in front and the one behind, counted from the one right of the front.
-constexpr int kBackSide = 3;
+/// The side with the numbers, counted from the one right of it: the last one of a loop.
 constexpr int kFrontSide = 7;
+/// The outer wall's speed there. At a band's own speed every stroke leaves ripples that fill the
+/// numbers; the side behind it runs the same way and is judged in its place.
+constexpr double kFrontSpeedMmS = 50.0;
 
 /// Part of a side, measured from its middle in reading direction.
 struct Span {
@@ -192,7 +194,7 @@ std::vector<Span> covered_at(const std::vector<Stroke>& strokes, double y) {
 }
 
 /// One closed loop around the part, @p offset inside its surface, centered on (0, 0). On the front
-/// and the back it follows @p engraved, @p depth further in.
+/// it follows @p engraved, @p depth further in.
 std::vector<Point> loop_path(double offset, const std::vector<Span>& engraved, double depth,
                              double wall) {
     const double h = kApothemMm - offset;
@@ -211,16 +213,14 @@ std::vector<Point> loop_path(double offset, const std::vector<Span>& engraved, d
     for (int side = 0; side < 8; ++side) {
         const Point& a = corners[side];
         const Point& b = corners[(side + 1) % 8];
-        if (side == kFrontSide || side == kBackSide) {
-            const double along = b.first > a.first ? 1.0 : -1.0;
-            const double inward = a.second < 0.0 ? 1.0 : -1.0;
+        if (side == kFrontSide) {
+            const double y = a.second;
+            const double deep = y + depth;
             for (const Span& s : cut) {
-                const double y = a.second;
-                const double deep = y + inward * depth;
-                path.push_back({along * s.from, y});
-                path.push_back({along * s.from, deep});
-                path.push_back({along * s.to, deep});
-                path.push_back({along * s.to, y});
+                path.push_back({s.from, y});
+                path.push_back({s.from, deep});
+                path.push_back({s.to, deep});
+                path.push_back({s.to, y});
             }
         }
         path.push_back(b);
@@ -228,11 +228,14 @@ std::vector<Point> loop_path(double offset, const std::vector<Span>& engraved, d
     return path;
 }
 
-/// How long @p path takes at @p speed, stopping nearly at every corner.
-double path_seconds(const std::vector<Point>& path, double speed, double accel) {
-    const double corner = std::min(kCornerSpeedMmS, speed);
+/// How long @p path takes at the speed @p speed_to gives for the move to each point, stopping
+/// nearly at every corner.
+template <typename SpeedTo>
+double path_seconds(const std::vector<Point>& path, SpeedTo speed_to, double accel) {
     double seconds = 0.0;
     for (size_t i = 1; i < path.size(); ++i) {
+        const double speed = speed_to(i);
+        const double corner = std::min(kCornerSpeedMmS, speed);
         const double length =
             std::hypot(path[i].first - path[i - 1].first, path[i].second - path[i - 1].second);
         const double top = std::min(speed, std::sqrt(corner * corner + accel * length));
@@ -247,7 +250,19 @@ struct Loop {
     double speed = 0.0;
     double width = 0.0;
     const char* type = "";
+    double front_speed = 0.0; ///< on the side with the numbers; 0: as everywhere
+
+    /// The speed of the move to @p point of the path.
+    [[nodiscard]] double speed_to(size_t point) const {
+        return front_speed > 0.0 && point > static_cast<size_t>(kFrontSide)
+                   ? std::min(front_speed, speed)
+                   : speed;
+    }
 };
+
+double seconds_of(const Loop& l, double accel) {
+    return path_seconds(l.path, [&l](size_t i) { return l.speed_to(i); }, accel);
+}
 
 /// The part, one layer at a time.
 class Part {
@@ -309,7 +324,7 @@ class Part {
         }
         double total = kLayerChangeSeconds;
         for (const Loop& l : loops(0)) {
-            total += path_seconds(l.path, l.speed, toolpath::kFirstLayerAccelMmS2);
+            total += seconds_of(l, toolpath::kFirstLayerAccelMmS2);
         }
         return total;
     }
@@ -335,18 +350,19 @@ class Part {
         for (int i = inner_walls(p_); i >= 0; --i) {
             const double outer = speeds_[static_cast<size_t>(std::max(0, band))];
             out.push_back({loop_path(inset + wall_offset_mm(p_, i), engraved, depth, w),
-                           i == 0 ? outer : inner_top_, w, i == 0 ? "Outer wall" : "Inner wall"});
+                           i == 0 ? outer : inner_top_, w, i == 0 ? "Outer wall" : "Inner wall",
+                           i == 0 && band >= 0 ? kFrontSpeedMmS : 0.0});
         }
         return out;
     }
 
     [[nodiscard]] double outer_seconds(const std::vector<Loop>& walls) const {
-        return path_seconds(walls.back().path, walls.back().speed, accel_);
+        return seconds_of(walls.back(), accel_);
     }
     [[nodiscard]] double inner_seconds(const std::vector<Loop>& walls, double speed) const {
         double total = 0.0;
         for (size_t i = 0; i + 1 < walls.size(); ++i) {
-            total += path_seconds(walls[i].path, speed, accel_);
+            total += path_seconds(walls[i].path, [speed](size_t) { return speed; }, accel_);
         }
         return total;
     }
@@ -506,6 +522,9 @@ std::string generate_gcode(const GeneratedPrint& p, const std::vector<double>& s
             }
             out += fmt::format("G1 F{:.0f}\n", l.speed * 60.0);
             for (size_t i = 1; i < l.path.size(); ++i) {
+                if (i > 1 && l.speed_to(i) != l.speed_to(i - 1)) {
+                    out += fmt::format("G1 F{:.0f}\n", l.speed_to(i) * 60.0);
+                }
                 const Point& from = l.path[i - 1];
                 Point end = l.path[i];
                 double length = std::hypot(end.first - from.first, end.second - from.second);

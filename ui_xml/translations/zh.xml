@@ -7779,7 +7779,7 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." zh="• 已禁用：在重新启用前将被忽略，固件会记住此设置。"/>
   <translation tag="• Homing: a homing move is seeking this sensor." zh="• 归位：归位动作正在定位此传感器。"/>
   <translation tag="• It never means the nozzle over-extrudes." zh="• 这从不表示喷嘴挤出过量。"/>
-  <translation tag="• Look along all eight sides in slanting light." zh="• 在斜光下查看零件的每一面。"/>
+  <translation tag="• Look along the sides without numbers in slanting light." zh="• 在斜光下查看没有数字的各面。"/>
   <translation tag="• Look for fine, even vertical lines." zh="• 查找细而均匀的竖线。"/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." zh="• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。"/>
   <translation tag="• Numbers are mm/s, as on the part." zh="• 数字单位为 mm/s，与零件上一致。"/>

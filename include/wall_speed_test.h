@@ -2,9 +2,10 @@
 #pragma once
 
 // The wall speed test print: a hollow octagon of six bands, each with its outer wall at one speed
-// and that speed engraved on the front and the back. Belt teeth and motor steps leave fine vertical
-// lines at some speeds; the user marks the bands that show none. Four sides run along X and Y and
-// four at 45 degrees, where a CoreXY's belts move differently, so both show their lines.
+// and that speed engraved on the front, which prints slowly so the numbers come out sharp. Belt
+// teeth and motor steps leave fine vertical lines at some speeds; the user marks the bands that
+// show none on the other sides. Those run along X and Y and at 45 degrees, where a CoreXY's belts
+// move differently, so both show their lines.
 //
 // Every layer takes the same time, so cooling looks the same on every band: the inner walls make up
 // for the outer wall's speed. Pressure advance stays as the printer has it: a print cut short would
