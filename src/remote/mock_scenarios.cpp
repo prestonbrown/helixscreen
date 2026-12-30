@@ -344,7 +344,7 @@ static std::vector<MockScenario> build_scenarios() {
                              set_string("print_display_filename", "benchy.gcode");
                              set_int("print_layer_current", 84);
                              set_int("print_layer_total", 200);
-                             set_int("print_elapsed", 3600);   // 1 hour
+                             set_string("print_elapsed", "1h 00m");
                              set_int("print_time_left", 4800); // 80 min left
                              set_int("print_duration", 3500);
                              set_int("extruder_temp", 2100); // 210.0°C

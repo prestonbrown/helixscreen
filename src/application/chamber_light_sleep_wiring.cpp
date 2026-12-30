@@ -140,7 +140,8 @@ class ChamberLightSleepWiring {
                 return led::chamber_light_sleep_delay_sec(
                     DisplaySettingsManager::instance().get_chamber_light_sleep_delay_index());
             },
-            [] { return printer_busy(); },
+            // A printer that takes no command cannot switch the light yet either.
+            [] { return printer_busy() || !printer_takes_gcode(get_printer_state()); },
             [] { return heating(); },
             [] { return light_held(); },
             [leds] { return leds().chamber_light(); },

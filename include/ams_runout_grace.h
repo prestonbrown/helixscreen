@@ -33,8 +33,8 @@ class RunoutGrace {
     static constexpr int kMaxSlots = kAmsMaxSlots;
 
     /// Feed one action sample. Arms the one-shot when an operation that passed
-    /// through UNLOADING ends; tracked across the whole operation because a
-    /// backend may report sub-phases (CUTTING, ...) after the UNLOADING it began with.
+    /// through UNLOADING, and not on into LOADING, ends; tracked across the whole operation because
+    /// a backend may report sub-phases (CUTTING, ...) after the UNLOADING it began with.
     void on_action(AmsAction prev, AmsAction now);
 
     /// Filament is back at the toolhead: the removal the grace was armed for

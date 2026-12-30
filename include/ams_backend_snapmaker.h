@@ -350,6 +350,10 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     // The spool name goes back to the tag's product line. Brand, color name and total weight come
     // from the tag and stay.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
+    /// A store opened anew may hold a `loaded` the last connection failed to save.
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore&) override {
+        record_loaded_followed_ = {};
+    }
 
     // The print_task_config lines to send before a print, newline-joined, empty for no tools. @p
     // remap names only the tools the user moved; the rest take default_routing(), and a tool that

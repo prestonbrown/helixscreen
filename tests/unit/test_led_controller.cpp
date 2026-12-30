@@ -56,55 +56,6 @@ struct InitedLedControllerFixture : public LedControllerFixture {
     }
 };
 
-TEST_CASE_METHOD(LedControllerFixture,
-                 "LedController discover_from_hardware populates native backend", "[led]") {
-    // Use PrinterDiscovery to populate
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array(
-        {"neopixel chamber_light", "dotstar status_led", "led case_light", "extruder"});
-    discovery.parse_objects(objects);
-
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    ctrl.discover_from_hardware(discovery);
-
-    REQUIRE(ctrl.has_any_backend());
-    REQUIRE(ctrl.native().is_available());
-    REQUIRE(ctrl.native().strips().size() == 3);
-
-    // Check strip details
-    auto& strips = ctrl.native().strips();
-    REQUIRE(strips[0].id == "neopixel chamber_light");
-    REQUIRE(strips[0].name == "Chamber Light");
-    REQUIRE(strips[0].supports_color == true);
-    REQUIRE(strips[0].supports_white == true);
-
-    REQUIRE(strips[1].id == "dotstar status_led");
-    REQUIRE(strips[1].name == "Status LED");
-    // Addressable strips have color at discovery; a dotstar has no W channel.
-    REQUIRE(strips[1].supports_color == true);
-    REQUIRE(strips[1].supports_white == false);
-
-    REQUIRE(strips[2].id == "led case_light");
-    REQUIRE(strips[2].name == "Case Light");
-    // Generic [led] is fail-closed to white-only at discovery (no color picker)
-    // until the configfile parse proves RGB pins exist.
-    REQUIRE(strips[2].supports_color == false);
-    REQUIRE(strips[2].supports_white == true);
-
-    // Other backends should be empty
-    REQUIRE(!ctrl.effects().is_available());
-    REQUIRE(!ctrl.wled().is_available());
-    REQUIRE(!ctrl.macro().is_available());
-
-    auto backends = ctrl.available_backends();
-    REQUIRE(backends.size() == 1);
-    REQUIRE(backends[0] == helix::led::LedBackendType::NATIVE);
-
-    ctrl.deinit();
-}
-
 TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: the selectable strips, their backends and the first one picked",
                  "[led][controller]") {

@@ -1700,6 +1700,10 @@ bool LedController::fade_power(const std::string& id, bool on, bool silent,
         return false;
     }
 
+    if (!silent) {
+        // The steps go out silent, and the first may already put idle_timeout in Printing.
+        get_printer_state().app_command_episode().note_untracked_send();
+    }
     fade_.start(id, on, std::move(light));
     arm_fade_timer();
     return true;
@@ -2016,17 +2020,23 @@ DeviceState LedController::device_state(const std::string& id) const {
 
 void LedController::update_from_status(const nlohmann::json& frame) {
     // A fading light reports levels on the way; the caches already hold where it ends.
-    nlohmann::json held;
+    std::vector<std::string> fading;
     if (fade_.active()) {
-        held = frame;
         helix::json_util::for_each_member(frame,
                                           [&](const std::string& key, const nlohmann::json&) {
                                               if (fade_.fading(key)) {
-                                                  held.erase(key);
+                                                  fading.push_back(key);
                                               }
                                           });
     }
-    const nlohmann::json& status = fade_.active() ? held : frame;
+    nlohmann::json held;
+    if (!fading.empty()) {
+        held = frame;
+        for (const auto& key : fading) {
+            held.erase(key);
+        }
+    }
+    const nlohmann::json& status = fading.empty() ? frame : held;
     const bool native = native_.update_from_status(status);
     const bool effects = effects_.update_from_status(status);
     const bool pins = output_pin_.update_from_status(status);

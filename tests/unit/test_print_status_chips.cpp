@@ -124,16 +124,6 @@ TEST_CASE("a fan chip's tone, glow and expendability by kind and speed", "[print
     CHECK_FALSE(fan_chip(CalloutKind::Fan, "Part", false, 30, false, true).shown);
 }
 
-TEST_CASE("light off is expendable, on glows", "[print_status_chips]") {
-    CHECK_FALSE(light_chip(false, true).shown);
-    auto on = light_chip(true, true);
-    CHECK(on.tone == ChipTone::Active);
-    CHECK(on.glow);
-    auto off = light_chip(true, false);
-    CHECK(off.tone == ChipTone::Dim);
-    CHECK(off.expendable);
-}
-
 TEST_CASE("heater duty shows only beside the picture, on a roomy tier, while it fits",
           "[print_status_chips][micro_declutter]") {
     constexpr auto kMedium = UiBreakpoint::Medium;

@@ -1213,6 +1213,8 @@ void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo
         return;
     }
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
+    // The next record starts without a `loaded` of its own.
+    record_loaded_followed_[static_cast<size_t>(slot_index)].reset();
     if (const auto tag = tag_readings_.find(slot_index); tag != tag_readings_.end()) {
         slot.multi_color_hexes = tag->second.multi_color_hexes;
     }
