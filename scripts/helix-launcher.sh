@@ -1691,10 +1691,13 @@ fi
 while :; do
     _run_start=$(date +%s 2>/dev/null || echo 0)
     EXIT_CODE=0
+    [ "${USE_WATCHDOG}" != "1" ] || log "Starting via watchdog supervisor"
+    # The trap returns here, and its sweep saw no app yet: after a stop, an app
+    # started now would run with nothing left to stop it.
+    [ "${HELIX_SHUTTING_DOWN}" != "1" ] || break
     if [ "${USE_WATCHDOG}" = "1" ]; then
         # Watchdog supervises helix-screen and manages splash lifecycle
         # Watchdog and splash auto-detect resolution from display hardware
-        log "Starting via watchdog supervisor"
         # shellcheck disable=SC2086
         "${WATCHDOG_BIN}" ${SPLASH_ARGS} -- \
             "${MAIN_BIN}" ${EXTRA_FLAGS} ${PASSTHROUGH_ARGS} || EXIT_CODE=$?
