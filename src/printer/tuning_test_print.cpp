@@ -408,6 +408,10 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
         out.push_back(m.select_head_gcode);
         out.push_back(heat_wait_line(m.heater, m.nozzle_temp));
     }
+    // Klipper keeps both factors from print to print, and either one makes the speed or flow a
+    // test print is labeled with untrue.
+    out.emplace_back("M220 S100");
+    out.emplace_back("M221 S100");
     return out;
 }
 

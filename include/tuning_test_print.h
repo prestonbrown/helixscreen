@@ -176,8 +176,9 @@ std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool);
 [[nodiscard]] int fan_percent_for(const std::string& material);
 
 /// The lines that ready the machine for a test print: heat, home or run the
-/// start macro, wait for temperature, mount the head. A generated test print
-/// opens with them; a print the firmware generates sends them first.
+/// start macro, wait for temperature, mount the head, put the speed and flow
+/// factors at 100%. A generated test print opens with them; a print the firmware
+/// generates sends them first.
 std::vector<std::string> machine_ready_lines(const MachineSetup& m);
 
 /// How a test print's job ended, which decides what its finish may send.
