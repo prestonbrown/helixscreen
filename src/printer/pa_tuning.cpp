@@ -320,6 +320,10 @@ std::string generate_test_gcode(const TestPrintParams& p) {
         line(p.select_head_gcode);
         line(heat_wait_line(p.heater, p.nozzle_temp));
     }
+    // Klipper keeps both factors from print to print, and either one makes the speed or flow the
+    // tower is printed at untrue.
+    line("M220 S100");
+    line("M221 S100");
     line("M107");
     line(fmt::format("SET_PRINT_STATS_INFO TOTAL_LAYER={}", layers));
 

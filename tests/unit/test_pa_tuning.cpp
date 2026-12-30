@@ -125,6 +125,9 @@ TEST_CASE("generated gcode heats the chosen extruder by name before selecting it
     CHECK(wait < select);
     CHECK(gcode.find("SET_HEATER_TEMPERATURE HEATER=extruder2 TARGET=0") != std::string::npos);
 
+    // Speed and flow factors an earlier print left are gone before anything is printed.
+    CHECK(gcode.find("\nM220 S100\nM221 S100\n") < gcode.find("\nG1 "));
+
     p.tool = -1;
     p.select_head_gcode.clear();
     const std::string none = generate_test_gcode(p);
