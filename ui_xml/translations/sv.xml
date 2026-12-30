@@ -1089,7 +1089,7 @@
   <translation tag="Check that fan and its connector. If the printer shut down, restart the firmware." sv="Kontrollera fläkten och dess kontakt. Om skrivaren stängdes av, starta om den fasta programvaran."/>
   <translation tag="Check that fan for a loose plug, debris or a failed motor." sv="Kontrollera om fläktens kontakt sitter löst, om det finns skräp eller om motorn är trasig."/>
   <translation tag="Check that motor power is on and its connectors are tight, then restart the firmware." sv="Kontrollera att motorns ström är på och att kontakterna sitter ordentligt. Starta sedan om den fasta programvaran."/>
-  <translation tag="Check that nothing blocks the toolhead or the head&apos;s dock, then load the head again." sv="Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in i skrivhuvudet igen."/>
+  <translation tag="Check that nothing blocks the toolhead or the head&apos;s dock, then load the head again." sv="Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in filamentet i huvudet igen."/>
   <translation tag="Check that nothing blocks the toolhead, then unload the head again. If the filament is stuck, heat the nozzle and pull it out by hand." sv="Kontrollera att inget blockerar skrivhuvudet och mata sedan ut filamentet ur huvudet igen. Om filamentet har fastnat, värm munstycket och dra ut filamentet för hand."/>
   <translation tag="Check that only one filament path is active" sv="Kontrollera att bara en filamentbana är aktiv"/>
   <translation tag="Check that stepper_z to stepper_z3 match their corners in the configuration, and check the probe with PROBE_ACCURACY." sv="Kontrollera att stepper_z till stepper_z3 motsvarar sina hörn i konfigurationen och testa proben med PROBE_ACCURACY."/>
@@ -1992,7 +1992,7 @@
   <translation tag="External Filament" sv="Externt filament"/>
   <translation tag="External Spool" sv="Extern spole"/>
   <translation tag="External spool cleared" sv="Extern spole rensad"/>
-  <translation tag="Extr." sv="Extra"/>
+  <translation tag="Extr." sv="Extr."/>
   <translation tag="Extra distance to move once sensors clear" sv="Extra förflyttning när sensorerna är fria"/>
   <translation tag="Extra prime to compensate ooze" sv="Extra förmatning för att kompensera för läckage"/>
   <translation tag="Extrude" sv="Extrudera"/>
@@ -3277,7 +3277,7 @@
   <translation tag="Long Press Time" sv="Tid för långt tryck"/>
   <translation tag="Long hair" sv="Långt hår"/>
   <translation tag="Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages." sv="Håll ned en ruta för att öppna redigeringsläget. I det nya rutnätet kan du flytta, ändra storlek på, ta bort eller lägga till widgetar och dra dem mellan sidor."/>
-  <translation tag="Long-press the home grid to rearrange widgets (turn off if it triggers by accident)" sv="Håll ned rutnätet på startsidan för att ordna om widgetar. Stäng av om det utlöses av misstag."/>
+  <translation tag="Long-press the home grid to rearrange widgets (turn off if it triggers by accident)" sv="Håll fingret på rutnätet på startsidan för att ordna om widgetar (stäng av om funktionen aktiveras av misstag)"/>
   <translation tag="Longest Disconnect" sv="Längsta frånkoppling"/>
   <translation tag="Looking for the active spool..." sv="Söker efter aktiv spole..."/>
   <translation tag="Loosen {0} noticeably" sv="Lossa {0} märkbart"/>
@@ -3584,7 +3584,7 @@
   <translation tag="Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory." sv="Krävs för Creality Print och appen Creality Cloud. Använder cirka 25 MB minne."/>
   <translation tag="Needed for Web Setup, and for control when required" sv="Krävs för webbinställningarna och för styrning när det behövs"/>
   <translation tag="Needs a bigger tile" sv="Kräver en större ruta"/>
-  <translation tag="Needs a newer Moonraker to hold uploads." sv="Kräver en nyare Moonraker för att hålla tillbaka uppladdningar."/>
+  <translation tag="Needs a newer Moonraker to hold uploads." sv="En nyare version av Moonraker krävs för att hantera väntande uppladdningar."/>
   <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." sv="Kräver en accelerometer konfigurerad i skrivaren."/>
   <translation tag="Needs attention" sv="Behöver åtgärdas"/>
   <translation tag="Needs file analysis, which isn&apos;t running." sv="Kräver filanalys, som inte körs."/>
