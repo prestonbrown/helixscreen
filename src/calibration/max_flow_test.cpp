@@ -29,7 +29,7 @@ constexpr double kTravelZMm = 3.0;
 constexpr double kTravelClearanceMm = 2.0;
 constexpr double kRetractMm = tuning::kPrimeRetractMm;
 /// Before each patch: the melt left from its number gets time to even out.
-constexpr int kSettleMs = 10000;
+constexpr int kSettleMs = 2000;
 /// Low enough that a first layer's line ends hold, on a printer of any speed.
 /// A slow material gets shorter patches, so its slowest one ends in about this long.
 constexpr double kSlowestPatchSeconds = 75.0;
