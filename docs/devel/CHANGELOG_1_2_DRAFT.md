@@ -80,11 +80,11 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Nozzle size checks** - a print sliced for another nozzle asks first, including one started from a slicer or web page, and an opted-in upload hold also covers nozzle size.
 - **Motor sync step at print start** (#1880) - AWD printers running `SYNC_MOTORS` see a Syncing Motors step.
 - **Bed plate setting** (#2383) - warns when a file was sliced for another plate, and can print at your plate's bed temperature with the HelixPrint plugin.
+- **Max flow test** - prints eight numbered patches, each faster than the last, over a range you can set; tap the best one to save how much your hotend can melt of that filament.
 
 **Printers**
 
 - **More toolhead pictures** (#1873) - EVA 2.4, the Qidi X-3 series head and the Dragon Burner.
-- **Max flow test** - prints eight numbered patches, each faster than the last, over a range you can set; tap the best one to save how much your hotend can melt of that filament.
 - **Elegoo Centauri Carbon preset**, a K1 purge-chute X jog, and Z offset calibration on eddy probes.
 - **Forge-X: update from Mainsail and Fluidd** (#2147) - on the Stable channel, keeping your settings.
 

@@ -341,6 +341,7 @@
 -   ui_xml/components/widget_catalog_row.xml
 -   ui_xml/components/zone_row.xml
 -   ui_xml/components/zone_tab.xml
+-   ui_xml/components/flow_test_patch.xml
 -   ui_xml/console_panel.xml
 -   ui_xml/console_settings_overlay.xml
 -   ui_xml/crash_report_modal.xml
