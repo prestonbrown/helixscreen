@@ -40,7 +40,7 @@ enum NotificationSeverityState {
 };
 
 void NotificationManager::notification_history_clicked([[maybe_unused]] lv_event_t* e) {
-    spdlog::info("[NotificationManager] Notification history button CLICKED!");
+    spdlog::debug("[NotificationManager] Notification history button CLICKED!");
 
     auto& mgr = NotificationManager::instance();
 

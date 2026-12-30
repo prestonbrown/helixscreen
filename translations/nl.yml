@@ -2886,7 +2886,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Hoe ver filament bij uitwerpen terug in de box wordt geduwd (mm)
   How fast filament is pushed back on eject: Hoe snel filament bij uitwerpen wordt teruggeduwd
   How fast the head moves while changing tools: Hoe snel de kop beweegt tijdens het wisselen van tools
-  How long after the screen sleeps the light goes off: Hoe lang na de slaapstand van het scherm het licht uitgaat
+  How long after that the light goes off: Hoe lang daarna het licht uitgaat
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : Hoe lang je moet vasthouden voordat een druk als lang drukken telt, in ms (verhoog als bewerkmodus of andere lang-drukacties per ongeluk starten)
   How many labels to print: Hoeveel labels printen
@@ -7100,7 +7100,7 @@ translations:
   Turn off when idle: 'Uitschakelen bij inactiviteit'
   Turn on the lights your light buttons control. Off leaves them as they are.: 'Zet de lampen aan die je lichtknoppen bedienen. Uit laat ze zoals ze zijn.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Draai de schuifmaat om. Laat elke kleine bek in zijn gleuf zakken en laat de liniaal vlak op de twee lage balkjes rusten.
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer.
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: Zet de kamerverlichting uit als het scherm dimt, slaapt of een schermbeveiliging toont. Blijft aan tijdens het printen.
   Turn the extruder heater off after a load or unload finishes: Zet de extruderverwarming uit na laden of ontladen
   Turn the nozzle heater off first: Zet eerst de nozzleverwarming uit
   Turn the pairing code off on the printer's own screen.: Zet de koppelcode uit op het scherm van de printer zelf.

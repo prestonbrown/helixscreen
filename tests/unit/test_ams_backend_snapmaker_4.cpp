@@ -700,6 +700,30 @@ TEST_CASE_METHOD(SnapmakerFixture,
     CHECK(stored["color"] == "#FF9800");
     CHECK(stored["vendor_name"] == "Polymaker");
     CHECK(h.backend.get_slot_info(0).material == "ASA");
+
+    // The record says loaded only while filament is there: one save per change, the spool kept.
+    const auto saves = [&] { return h.printer.client.call_count("server.database.post_item"); };
+    for (const bool there : {false, true}) {
+        const int before = saves();
+        for (int frame = 0; frame < 3; ++frame) {
+            h.frame(make_feed_status(0, there ? "preload_finish" : "wait_insert", there));
+        }
+        const json now = h.printer.client.mock_db_get("lane_data", "T0");
+        CHECK(now["loaded"] == there);
+        CHECK(now["material"] == "ASA");
+        CHECK(now["color"] == "#FF9800");
+        CHECK(now["vendor_name"] == "Polymaker");
+        CHECK(saves() == before + 1);
+    }
+    // A failed save is not sent again, though a reread brings the old record back.
+    h.printer.client.fail_next("server.database.post_item");
+    const int before = saves();
+    for (int frame = 0; frame < 3; ++frame) {
+        h.frame(make_feed_status(0, "wait_insert", false));
+        h.backend.refresh_lane_records();
+        FilamentRecordHarness::drain();
+    }
+    CHECK(saves() == before + 1);
 }
 
 TEST_CASE_METHOD(SnapmakerFixture,

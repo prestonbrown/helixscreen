@@ -305,7 +305,7 @@ void PrinterNetworkState::set_klippy_state_message(const std::string& message,
         lv_subject_set_int(&klippy_state_message_seq_,
                            lv_subject_get_int(&klippy_state_message_seq_) + 1);
     }
-    if (!message.empty()) {
+    if (changed && !message.empty()) {
         spdlog::info("[PrinterNetworkState] Klippy state message: {}", message);
     }
 }
@@ -331,6 +331,12 @@ void PrinterNetworkState::update_nav_buttons_enabled() {
         spdlog::debug("[PrinterNetworkState] moonraker_connection_state: {}", moonraker_connected);
         lv_subject_set_int(&moonraker_connection_state_, moonraker_connected);
     }
+}
+
+bool PrinterNetworkState::takes_gcode() {
+    return lv_subject_get_int(&printer_connection_state_) ==
+               static_cast<int>(ConnectionState::CONNECTED) &&
+           lv_subject_get_int(&klippy_state_) == static_cast<int>(KlippyState::READY);
 }
 
 bool PrinterNetworkState::connection_live() {

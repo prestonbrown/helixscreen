@@ -110,7 +110,7 @@ void SplashScreenManager::check_and_signal() {
 
     signal_and_wait();
 
-    spdlog::info("[SplashManager] Splash exited, scheduling post-splash refresh");
+    spdlog::debug("[SplashManager] Splash exited, scheduling post-splash refresh");
     m_post_refresh_frames = 1;
 }
 
@@ -180,7 +180,7 @@ void SplashScreenManager::run_handoff_frame(DisplayManager* display, uint32_t no
     if (m_suppression.active() && needs_post_splash_refresh()) {
         m_suppression.end();
         restore_flush_callback(display);
-        spdlog::info("[SplashManager] Post-splash handoff: flush callback restored, painting UI");
+        spdlog::debug("[SplashManager] Post-splash handoff: flush callback restored, painting UI");
         repaint_full_screen();
         mark_refresh_done();
     }
@@ -205,7 +205,7 @@ void SplashScreenManager::restore_flush_callback(DisplayManager* display) {
 }
 
 void SplashScreenManager::signal_and_wait() {
-    spdlog::info("[SplashManager] Signaling splash process (PID {}) to exit...", m_splash_pid);
+    spdlog::debug("[SplashManager] Signaling splash process (PID {}) to exit...", m_splash_pid);
 
     if (kill(m_splash_pid, SIGUSR1) != 0) {
         spdlog::warn("[SplashManager] Failed to signal splash process: {}", strerror(errno));
@@ -269,7 +269,7 @@ void SplashScreenManager::signal_and_wait() {
             usleep(50000); // 50ms
         }
     } else {
-        spdlog::info("[SplashManager] Splash process exited");
+        spdlog::debug("[SplashManager] Splash process exited");
     }
 
     m_splash_pid = 0;

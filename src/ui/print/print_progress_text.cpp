@@ -85,7 +85,8 @@ void PrintProgressText::refresh_speed_flow() {
         printer_state_.get_discovery().filament_diameter_mm());
     std::snprintf(
         speed_buf_, sizeof(speed_buf_), "%s",
-        helix::tune::live_rates_text(lv_subject_get_int(motion.get_live_velocity_subject()), flow)
+        helix::tune::live_rates_text(lv_subject_get_int(motion.get_live_velocity_subject()), flow,
+                                     lv_subject_get_int(motion.get_max_accel_subject()))
             .c_str());
 }
 

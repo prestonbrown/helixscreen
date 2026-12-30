@@ -220,7 +220,7 @@ std::string auto_detect_drm_device() {
     }
 
     // Priority 3: Auto-detection
-    spdlog::info("[DRM Backend] Auto-detecting DRM device...");
+    spdlog::debug("[DRM Backend] Auto-detecting DRM device...");
 
     // Scan /dev/dri/card* in order
     DIR* dir = opendir("/dev/dri");
@@ -383,7 +383,7 @@ uint32_t mode_refresh_mhz(const drmModeModeInfo& m) {
 } // namespace
 
 lv_display_t* DisplayBackendDRM::create_display(int width, int height) {
-    spdlog::info("[DRM Backend] Creating DRM display on {}", drm_device_);
+    spdlog::debug("[DRM Backend] Creating DRM display on {}", drm_device_);
 
     // Enumerate the connected connector's modes so we can honor a
     // user-requested resolution via -s. Mirrors the pattern in
@@ -674,7 +674,7 @@ lv_indev_t* DisplayBackendDRM::hook_pointer_devices(bool reopening) {
     if (pointer_ != nullptr) {
         if (const auto kind =
                 pointer_frames_.install(pointer_, pointer_path_, pointer_is_evdev_, &pointer_)) {
-            spdlog::info(
+            spdlog::debug(
                 "[DRM Backend] Pointer frame hook installed on {} ({} device, plane at {}°)",
                 pointer_path_, helix::input::pointer_kind_name(*kind), plane_rotation_degrees_);
         }
@@ -1442,7 +1442,7 @@ bool DisplayBackendDRM::clear_framebuffer(uint32_t color) {
     helix::fill_framebuffer(fbp, screensize,
                             helix::framebuffer_fill_bpp(vinfo.xres, finfo.line_length), color);
 
-    spdlog::info("[DRM Backend] Cleared framebuffer via /dev/fb0 to 0x{:08X}", color);
+    spdlog::debug("[DRM Backend] Cleared framebuffer via /dev/fb0 to 0x{:08X}", color);
 
     munmap(fbp, screensize);
     close(fd);
@@ -1640,8 +1640,8 @@ void DisplayBackendDRM::suppress_console() {
         tty_fd_ = open(path.c_str(), O_WRONLY | O_CLOEXEC);
         if (tty_fd_ >= 0) {
             if (ioctl(tty_fd_, KDSETMODE, KD_GRAPHICS) == 0) {
-                spdlog::info("[DRM Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
-                             path);
+                spdlog::debug("[DRM Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
+                              path);
                 helix::publish_graphics_console_fd(tty_fd_);
                 return;
             }
@@ -1651,7 +1651,7 @@ void DisplayBackendDRM::suppress_console() {
         }
     }
 
-    spdlog::warn("[DRM Backend] Could not suppress console — kernel messages may bleed through");
+    spdlog::debug("[DRM Backend] Could not suppress console — kernel messages may bleed through");
 }
 
 void DisplayBackendDRM::restore_console() {

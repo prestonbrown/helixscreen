@@ -78,8 +78,8 @@ UsbError UsbBackendLinux::start() {
         return UsbError(UsbResult::BACKEND_ERROR, "system busy");
     }
 
-    spdlog::info("[UsbBackendLinux] Started (mode={})",
-                 use_content_polling_.load() ? "content-poll" : "mountinfo-poll");
+    spdlog::debug("[UsbBackendLinux] Started (mode={})",
+                  use_content_polling_.load() ? "content-poll" : "mountinfo-poll");
     return UsbError(UsbResult::SUCCESS);
 }
 

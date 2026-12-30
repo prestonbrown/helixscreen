@@ -308,8 +308,8 @@ void MacrosPanel::rebuild_rows() {
     lv_subject_set_int(&macro_row_count_, static_cast<int>(displayed_.size()));
     layout_rows();
 
-    spdlog::info("[{}] rebuild_rows: {} displayed ({} discovered, edit={})", get_name(),
-                 displayed_.size(), all_macros_.size(), edit_mode_);
+    spdlog::debug("[{}] rebuild_rows: {} displayed ({} discovered, edit={})", get_name(),
+                  displayed_.size(), all_macros_.size(), edit_mode_);
 }
 
 helix::macros::RowValues MacrosPanel::row_values(size_t item) const {

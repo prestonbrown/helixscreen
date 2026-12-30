@@ -184,7 +184,7 @@ class DisplaySettingsManager {
         settings_.set(Key::ScreensaverClockFace, std::clamp(face, 0, 5));
     }
 
-    /// Whether the chamber light goes off a while after the screen sleeps on an idle printer
+    /// Whether the chamber light goes off a while after the screen leaves use on an idle printer
     /// and comes back when the screen wakes.
     bool get_chamber_light_sleep() const {
         return settings_.get_bool(Key::ChamberLightSleep);

@@ -185,7 +185,7 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
         return;
     }
 
-    spdlog::info("[TelemetryManager] Initializing with config dir: {}", config_dir);
+    spdlog::debug("[TelemetryManager] Initializing with config dir: {}", config_dir);
 
     config_dir_ = config_dir;
     helix::telemetry_context::load_persisted_gl_renderer();
@@ -270,9 +270,9 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
         Config* cfg = Config::get_instance();
         const bool user_enabled = cfg->get<bool>("/telemetry_enabled", false);
         enabled_.store(user_enabled && !mock_printer_in_use());
-        spdlog::info("[TelemetryManager] Loaded enabled state: {}{}",
-                     user_enabled ? "true" : "false",
-                     user_enabled && !enabled_.load() ? " (inactive: mock printer)" : "");
+        spdlog::debug("[TelemetryManager] Loaded enabled state: {}{}",
+                      user_enabled ? "true" : "false",
+                      user_enabled && !enabled_.load() ? " (inactive: mock printer)" : "");
     }
 
     // A wizard run the last process left open was abandoned there. With
@@ -311,7 +311,7 @@ void TelemetryManager::shutdown() {
         return;
     }
 
-    spdlog::info("[TelemetryManager] Shutting down...");
+    spdlog::debug("[TelemetryManager] Shutting down...");
 
     is_shutdown_snapshot_ = true;
 
@@ -352,7 +352,7 @@ void TelemetryManager::shutdown() {
 
     initialized_.store(false);
     shutting_down_.store(false);
-    spdlog::info("[TelemetryManager] Shutdown complete");
+    spdlog::debug("[TelemetryManager] Shutdown complete");
 }
 
 // Enable / Disable
@@ -360,8 +360,10 @@ void TelemetryManager::shutdown() {
 void TelemetryManager::set_enabled(bool enabled) {
     const bool active = enabled && !mock_printer_in_use();
     const bool was_active = enabled_.exchange(active);
-    spdlog::info("[TelemetryManager] Telemetry {}{}", enabled ? "enabled" : "disabled",
-                 enabled && !active ? " (inactive: mock printer)" : "");
+    // Startup re-asserts the loaded value; only a change is news.
+    spdlog::log(active != was_active ? spdlog::level::info : spdlog::level::debug,
+                "[TelemetryManager] Telemetry {}{}", enabled ? "enabled" : "disabled",
+                enabled && !active ? " (inactive: mock printer)" : "");
 
     // Start/stop auto-send timer based on enabled state.
     // The timer triggers DNS resolution (HTTP request to telemetry.helixscreen.org)
@@ -515,7 +517,7 @@ void TelemetryManager::try_send(bool force) {
     last_send_time_ = now;
     send_attempted_ = true;
 
-    spdlog::info("[TelemetryManager] Sending batch of {} events", batch.size());
+    spdlog::debug("[TelemetryManager] Sending batch of {} events", batch.size());
 
     // Send on background thread; joined on next try_send() call or shutdown().
     // Wrap — EAGAIN under thread exhaustion throws std::system_error ([L083]).
@@ -643,8 +645,8 @@ void TelemetryManager::start_auto_send() {
         },
         kInitialSendDelayMs, this);
 
-    spdlog::info("[TelemetryManager] Auto-send timer started (initial delay: {}s, interval: {}s)",
-                 kInitialSendDelayMs / 1000, kAutoSendIntervalMs / 1000);
+    spdlog::debug("[TelemetryManager] Auto-send timer started (initial delay: {}s, interval: {}s)",
+                  kInitialSendDelayMs / 1000, kAutoSendIntervalMs / 1000);
 
     start_snapshot_timer();
     start_frame_perf_timer();
@@ -944,7 +946,7 @@ void TelemetryManager::ensure_device_id() {
     if (const auto identity = read_device_identity(device_path)) {
         device_uuid_ = identity->first;
         device_salt_ = identity->second;
-        spdlog::info("[TelemetryManager] Loaded device identity from {}", device_path);
+        spdlog::debug("[TelemetryManager] Loaded device identity from {}", device_path);
         return;
     }
     if (std::error_code ec; fs::exists(device_path, ec)) {

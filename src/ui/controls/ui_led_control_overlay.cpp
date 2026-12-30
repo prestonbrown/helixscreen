@@ -602,7 +602,8 @@ void LedControlOverlay::handle_power() {
         return;
     }
     auto& ctrl = LedController::instance();
-    ctrl.set_power({focused_strip_}, ctrl.device_state(focused_strip_).power != PowerState::On);
+    ctrl.set_power({focused_strip_}, ctrl.device_state(focused_strip_).power != PowerState::On,
+                   /*silent=*/false, /*fade=*/true);
 }
 
 void LedControlOverlay::handle_brightness(int pct) {

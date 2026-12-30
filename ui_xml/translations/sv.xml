@@ -1090,7 +1090,7 @@
   <translation tag="Check that fan and its connector. If the printer shut down, restart the firmware." sv="Kontrollera fläkten och dess kontakt. Om skrivaren stängdes av, starta om den fasta programvaran."/>
   <translation tag="Check that fan for a loose plug, debris or a failed motor." sv="Kontrollera om fläktens kontakt sitter löst, om det finns skräp eller om motorn är trasig."/>
   <translation tag="Check that motor power is on and its connectors are tight, then restart the firmware." sv="Kontrollera att motorns ström är på och att kontakterna sitter ordentligt. Starta sedan om den fasta programvaran."/>
-  <translation tag="Check that nothing blocks the toolhead or the head&apos;s dock, then load the head again." sv="Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in i skrivhuvudet igen."/>
+  <translation tag="Check that nothing blocks the toolhead or the head&apos;s dock, then load the head again." sv="Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in filamentet i huvudet igen."/>
   <translation tag="Check that nothing blocks the toolhead, then unload the head again. If the filament is stuck, heat the nozzle and pull it out by hand." sv="Kontrollera att inget blockerar skrivhuvudet och mata sedan ut filamentet ur huvudet igen. Om filamentet har fastnat, värm munstycket och dra ut filamentet för hand."/>
   <translation tag="Check that only one filament path is active" sv="Kontrollera att bara en filamentbana är aktiv"/>
   <translation tag="Check that stepper_z to stepper_z3 match their corners in the configuration, and check the probe with PROBE_ACCURACY." sv="Kontrollera att stepper_z till stepper_z3 motsvarar sina hörn i konfigurationen och testa proben med PROBE_ACCURACY."/>
@@ -1994,7 +1994,7 @@
   <translation tag="External Filament" sv="Externt filament"/>
   <translation tag="External Spool" sv="Extern spole"/>
   <translation tag="External spool cleared" sv="Extern spole rensad"/>
-  <translation tag="Extr." sv="Extra"/>
+  <translation tag="Extr." sv="Extr."/>
   <translation tag="Extra distance to move once sensors clear" sv="Extra förflyttning när sensorerna är fria"/>
   <translation tag="Extra prime to compensate ooze" sv="Extra förmatning för att kompensera för läckage"/>
   <translation tag="Extrude" sv="Extrudera"/>
@@ -2743,7 +2743,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" sv="Hur långt filamentet skjuts tillbaka i boxen vid utmatning (mm)"/>
   <translation tag="How fast filament is pushed back on eject" sv="Hur snabbt filamentet skjuts tillbaka vid utmatning"/>
   <translation tag="How fast the head moves while changing tools" sv="Hur snabbt huvudet rör sig vid verktygsbyte"/>
-  <translation tag="How long after the screen sleeps the light goes off" sv="Hur lång tid efter skärmvila som belysningen släcks"/>
+  <translation tag="How long after that the light goes off" sv="Hur lång tid därefter som belysningen släcks"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" sv="Hur länge du måste hålla ned för ett långt tryck, i ms. Höj värdet om redigeringsläget eller andra åtgärder utlöses av misstag."/>
   <translation tag="How many labels to print" sv="Hur många etiketter som ska skrivas ut"/>
   <translation tag="How much a load pushes through the nozzle" sv="Hur mycket som matas genom munstycket vid inmatning"/>
@@ -3283,7 +3283,7 @@
   <translation tag="Long Press Time" sv="Tid för långt tryck"/>
   <translation tag="Long hair" sv="Långt hår"/>
   <translation tag="Long-press any tile to enter edit mode. The rebuilt grid lets you rearrange, resize, remove, or add widgets, and drag them between pages." sv="Håll ned en ruta för att öppna redigeringsläget. I det nya rutnätet kan du flytta, ändra storlek på, ta bort eller lägga till widgetar och dra dem mellan sidor."/>
-  <translation tag="Long-press the home grid to rearrange widgets (turn off if it triggers by accident)" sv="Håll ned rutnätet på startsidan för att ordna om widgetar. Stäng av om det utlöses av misstag."/>
+  <translation tag="Long-press the home grid to rearrange widgets (turn off if it triggers by accident)" sv="Håll fingret på rutnätet på startsidan för att ordna om widgetar (stäng av om funktionen aktiveras av misstag)"/>
   <translation tag="Longest Disconnect" sv="Längsta frånkoppling"/>
   <translation tag="Looking for the active spool..." sv="Söker efter aktiv spole..."/>
   <translation tag="Loosen {0} noticeably" sv="Lossa {0} märkbart"/>
@@ -3590,7 +3590,7 @@
   <translation tag="Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory." sv="Krävs för Creality Print och appen Creality Cloud. Använder cirka 25 MB minne."/>
   <translation tag="Needed for Web Setup, and for control when required" sv="Krävs för webbinställningarna och för styrning när det behövs"/>
   <translation tag="Needs a bigger tile" sv="Kräver en större ruta"/>
-  <translation tag="Needs a newer Moonraker to hold uploads." sv="Kräver en nyare Moonraker för att hålla tillbaka uppladdningar."/>
+  <translation tag="Needs a newer Moonraker to hold uploads." sv="En nyare version av Moonraker krävs för att hantera väntande uppladdningar."/>
   <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." sv="Kräver en accelerometer konfigurerad i skrivaren."/>
   <translation tag="Needs attention" sv="Behöver åtgärdas"/>
   <translation tag="Needs file analysis, which isn&apos;t running." sv="Kräver filanalys, som inte körs."/>
@@ -6770,7 +6770,7 @@
   <translation tag="Turn off when idle" sv="Stäng av vid vila"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." sv="Slå på den belysning som belysningsknapparna styr. Av lämnar den som den är."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." sv="Vänd skjutmåttet. Sätt varje liten käft i sitt spår och lägg balken plant på de två nedre stängerna."/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." sv="Släck kammarljuset när skärmen somnar och tänd det när den vaknar. Endast när skrivaren är i vila."/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." sv="Släck kammarljuset när skärmen tonas ned, somnar eller visar en skärmsläckare. Förblir tänt under utskrift."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" sv="Stäng av extruderns värmare när in- eller utmatningen är klar"/>
   <translation tag="Turn the nozzle heater off first" sv="Stäng först av munstyckets värmare"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." sv="Stäng av parkopplingskoden på skrivarens egen skärm."/>

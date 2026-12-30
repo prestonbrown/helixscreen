@@ -350,6 +350,10 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     // The spool name goes back to the tag's product line. Brand, color name and total weight come
     // from the tag and stay.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
+    /// A store opened anew may hold a `loaded` the last connection failed to save.
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore&) override {
+        record_loaded_followed_ = {};
+    }
 
     // The print_task_config lines to send before a print, newline-joined, empty for no tools. @p
     // remap names only the tools the user moved; the rest take default_routing(), and a tool that
@@ -731,6 +735,10 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     }
     /// Override layering and the lane-model ingest, once per slot.
     void converge_lanes_locked(FrameEffects& fx);
+    /// The lane record's `loaded` follows whether the lane holds filament; its identity stays.
+    void follow_record_loaded_locked(int slot_index, bool present);
+    /// What follow_record_loaded_locked() last matched each record to.
+    std::array<std::optional<bool>, kNumTools> record_loaded_followed_{};
     /// The active tool's port presence.
     void track_active_port_present_locked(FrameEffects& fx);
     /// Retires an active batch plan the firmware reports no longer running.

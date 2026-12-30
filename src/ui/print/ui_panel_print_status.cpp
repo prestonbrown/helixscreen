@@ -139,8 +139,8 @@ static void log_tree_destroyed(PrintStatusTreeDestroyCause cause, PrintState sta
     s_last_destroyed_tree = s_tree_number;
     s_last_destroy_cause = cause;
     s_last_destroy_state = state;
-    spdlog::info("[PrintStatusPanel] Print status tree #{} destroyed: {} while {}", s_tree_number,
-                 helix::ui::print_status_tree_destroy_cause_name(cause), print_state_name(state));
+    spdlog::debug("[PrintStatusPanel] Print status tree #{} destroyed: {} while {}", s_tree_number,
+                  helix::ui::print_status_tree_destroy_cause_name(cause), print_state_name(state));
 }
 
 // On a device logging at WARN a repeat creation is the only trace that the
@@ -148,8 +148,8 @@ static void log_tree_destroyed(PrintStatusTreeDestroyCause cause, PrintState sta
 static void log_tree_created(PrintState state, size_t available_mb) {
     ++s_tree_number;
     if (s_tree_number == 1) {
-        spdlog::info("[PrintStatusPanel] Print status tree #1 created while {} ({}MB available)",
-                     print_state_name(state), available_mb);
+        spdlog::debug("[PrintStatusPanel] Print status tree #1 created while {} ({}MB available)",
+                      print_state_name(state), available_mb);
         return;
     }
     const bool destruction_recorded = s_last_destroyed_tree == s_tree_number - 1;
@@ -350,6 +350,9 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
     live_velocity_observer_ = observe<int>(
         printer_state_.motion_state().get_live_velocity_subject(), this,
         [](PrintStatusPanel* self, int) { self->update_speed_flow_text(); }, ps_subjects);
+    max_accel_observer_ = observe<int>(
+        printer_state_.motion_state().get_max_accel_subject(), this,
+        [](PrintStatusPanel* self, int) { self->update_speed_flow_text(); }, ps_subjects);
     extruder_velocity_observer_ = observe<int>(
         printer_state_.motion_state().get_live_extruder_velocity_subject(), this,
         [](PrintStatusPanel* self, int) { self->update_speed_flow_text(); }, ps_subjects);
@@ -485,8 +488,8 @@ PrintStatusPanel::PrintStatusPanel(PrinterState& printer_state, IMoonrakerAPI* a
                               self->get_name(), mode);
                 return;
             }
-            spdlog::info("[{}] G-code render mode changed from settings: {}", self->get_name(),
-                         mode);
+            spdlog::debug("[{}] G-code render mode changed from settings: {}", self->get_name(),
+                          mode);
             if (self->gcode_viewer_ && self->is_active_) {
                 // Apply the new render mode (skip "Thumbnail Only" mode = 3)
                 if (mode == 3) {
@@ -1634,8 +1637,8 @@ void PrintStatusPanel::release_kept_tree_after_job() {
             return;
         }
         if (panel.gcode_viewer_ && helix::ui::gcode_viewer_has_content(panel.gcode_viewer_)) {
-            spdlog::info("[PrintStatusPanel] Job ended while hidden: releasing the kept tree's "
-                         "G-code geometry");
+            spdlog::debug("[PrintStatusPanel] Job ended while hidden: releasing the kept tree's "
+                          "G-code geometry");
             panel.release_viewer_geometry();
         }
     });
@@ -2699,9 +2702,9 @@ void PrintStatusPanel::on_print_state_changed(PrintJobState job_state) {
 
         animate_print_complete();
 
-        spdlog::info("[{}] Print complete! Final progress: {}%, layer: {}/{}, elapsed: {}s",
-                     get_name(), lifecycle_.progress(), lifecycle_.current_layer(),
-                     lifecycle_.total_layers(), lifecycle_.elapsed_seconds());
+        spdlog::debug("[{}] Print complete! Final progress: {}%, layer: {}/{}, elapsed: {}s",
+                      get_name(), lifecycle_.progress(), lifecycle_.current_layer(),
+                      lifecycle_.total_layers(), lifecycle_.elapsed_seconds());
     }
 
     if (result.should_animate_error) {

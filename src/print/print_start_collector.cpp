@@ -195,8 +195,8 @@ void PrintStartCollector::start() {
         }
     }
     fallbacks_enabled_.store(false); // Will be enabled after initial window
-    spdlog::info("[PrintStartCollector] Baselines: layer={}, progress={}", baseline_layer_,
-                 baseline_progress_);
+    spdlog::debug("[PrintStartCollector] Baselines: layer={}, progress={}", baseline_layer_,
+                  baseline_progress_);
     helix::MemoryMonitor::log_now("print_start_collector_start", spdlog::level::debug);
 
     // Capture start temperatures for heating fraction calculation
@@ -577,7 +577,7 @@ void PrintStartCollector::complete_from_external_signal(const char* source) {
     if (!active_.load()) {
         return;
     }
-    spdlog::info("[PrintStartCollector] External completion signal: {}", source);
+    spdlog::debug("[PrintStartCollector] External completion signal: {}", source);
     update_phase(PrintStartPhase::COMPLETE, lv_tr("Starting Print..."));
 }
 
@@ -857,11 +857,11 @@ void PrintStartCollector::check_fallback_completion() {
             !weights_bed_measured_ && rates.get_model("heater_bed").measured_rate().has_value();
         if (ext_newly_set || bed_newly_set || ext_rose || bed_rose || ext_first_rate ||
             bed_first_rate) {
-            spdlog::info("[PrintStartCollector] Heater targets or rates changed "
-                         "(ext: {}→{}°C, bed: {}→{}°C, first measured rate ext={} bed={}), "
-                         "recomputing weights",
-                         weights_ext_target_, new_ext, weights_bed_target_, new_bed, ext_first_rate,
-                         bed_first_rate);
+            spdlog::debug("[PrintStartCollector] Heater targets or rates changed "
+                          "(ext: {}→{}°C, bed: {}→{}°C, first measured rate ext={} bed={}), "
+                          "recomputing weights",
+                          weights_ext_target_, new_ext, weights_bed_target_, new_bed,
+                          ext_first_rate, bed_first_rate);
             compute_predicted_weights();
             // The ETA's inputs changed, not just its noise: release the
             // monotonic anchor so the next publish can report the corrected
@@ -957,10 +957,10 @@ void PrintStartCollector::check_fallback_completion() {
                                    : nozzle_heating ? PrintStartPhase::HEATING_NOZZLE
                                                     : current;
         if (resolved != current) {
-            spdlog::info("[PrintStartCollector] Heating correction: phase {} -> {} "
-                         "(bed heating={}, nozzle heating={})",
-                         static_cast<int>(current), static_cast<int>(resolved), bed_heating,
-                         nozzle_heating);
+            spdlog::debug("[PrintStartCollector] Heating correction: phase {} -> {} "
+                          "(bed heating={}, nozzle heating={})",
+                          static_cast<int>(current), static_cast<int>(resolved), bed_heating,
+                          nozzle_heating);
             // relabel_heating_phase re-checks current_phase_ under the lock, so a
             // concurrent bg gcode signal that advanced past heating between the
             // `current` snapshot above and here is never regressed.
@@ -2915,9 +2915,9 @@ void PrintStartCollector::relabel_heating_phase(PrintStartPhase resolved, bool h
             // A label with live readings follows them once a degree.
             spdlog::debug("[PrintStartCollector] Heater wait label: '{}'", message);
         } else {
-            spdlog::info("[PrintStartCollector] Heating correction: phase {} -> {}{}",
-                         static_cast<int>(current_phase_), static_cast<int>(resolved),
-                         heater_wait ? " (heater wait)" : "");
+            spdlog::debug("[PrintStartCollector] Heating correction: phase {} -> {}{}",
+                          static_cast<int>(current_phase_), static_cast<int>(resolved),
+                          heater_wait ? " (heater wait)" : "");
         }
         if (takeover) {
             heater_wait_shown_ = true;
@@ -3006,7 +3006,7 @@ void PrintStartCollector::set_profile(std::shared_ptr<PrintStartProfile> profile
     if (profile_) {
         spdlog::debug("[PrintStartCollector] Using profile: {}", profile_->name());
     } else {
-        spdlog::info("[PrintStartCollector] No profile set, signal/pattern matching disabled");
+        spdlog::debug("[PrintStartCollector] No profile set, signal/pattern matching disabled");
     }
 }
 
@@ -3677,7 +3677,7 @@ void PrintStartCollector::query_mesh_probe_count() {
                     return;
                 }
                 self->mesh_probe_total_ = total;
-                spdlog::info("[PrintStartCollector] Mesh point total from {}: {}", source, total);
+                spdlog::debug("[PrintStartCollector] Mesh point total from {}: {}", source, total);
             }
         },
         [](const MoonrakerError& /*err*/) {

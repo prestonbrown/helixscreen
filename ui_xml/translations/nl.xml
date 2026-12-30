@@ -2723,7 +2723,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" nl="Hoe ver filament bij uitwerpen terug in de box wordt geduwd (mm)"/>
   <translation tag="How fast filament is pushed back on eject" nl="Hoe snel filament bij uitwerpen wordt teruggeduwd"/>
   <translation tag="How fast the head moves while changing tools" nl="Hoe snel de kop beweegt tijdens het wisselen van tools"/>
-  <translation tag="How long after the screen sleeps the light goes off" nl="Hoe lang na de slaapstand van het scherm het licht uitgaat"/>
+  <translation tag="How long after that the light goes off" nl="Hoe lang daarna het licht uitgaat"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" nl="Hoe lang je moet vasthouden voordat een druk als lang drukken telt, in ms (verhoog als bewerkmodus of andere lang-drukacties per ongeluk starten)"/>
   <translation tag="How many labels to print" nl="Hoeveel labels printen"/>
   <translation tag="How much a load pushes through the nozzle" nl="Hoeveel een laadactie door de nozzle duwt"/>
@@ -6746,7 +6746,7 @@
   <translation tag="Turn off when idle" nl="Uitschakelen bij inactiviteit"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." nl="Zet de lampen aan die je lichtknoppen bedienen. Uit laat ze zoals ze zijn."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." nl="Draai de schuifmaat om. Laat elke kleine bek in zijn gleuf zakken en laat de liniaal vlak op de twee lage balkjes rusten."/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." nl="Zet de kamerverlichting uit als het scherm slaapt en weer aan bij ontwaken. Alleen bij inactieve printer."/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." nl="Zet de kamerverlichting uit als het scherm dimt, slaapt of een schermbeveiliging toont. Blijft aan tijdens het printen."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" nl="Zet de extruderverwarming uit na laden of ontladen"/>
   <translation tag="Turn the nozzle heater off first" nl="Zet eerst de nozzleverwarming uit"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." nl="Zet de koppelcode uit op het scherm van de printer zelf."/>

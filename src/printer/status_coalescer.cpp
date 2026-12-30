@@ -38,6 +38,7 @@ constexpr TelemetryRow kTelemetry[] = {
     {"motion_report", "live_position"},
     {"motion_report", "live_velocity"},
     {"motion_report", "live_extruder_velocity"},
+    {"toolhead", "max_accel"},
     {"toolhead", "position"},
     {"toolhead", "print_time"},
     {"toolhead", "estimated_print_time"},

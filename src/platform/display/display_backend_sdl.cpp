@@ -55,7 +55,7 @@ lv_display_t* DisplayBackendSDL::create_display(int width, int height) {
             // that just failed.
             const char* current = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
             if (current == nullptr || std::string_view(current) != "software") {
-                spdlog::warn("[SDL Backend] Accelerated renderer unavailable ({}) - "
+                spdlog::info("[SDL Backend] Accelerated renderer unavailable ({}) - "
                              "retrying with the software renderer",
                              SDL_GetError());
                 SDL_SetHintWithPriority(SDL_HINT_RENDER_DRIVER, "software", SDL_HINT_OVERRIDE);

@@ -2783,7 +2783,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" pl="Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)"/>
   <translation tag="How fast filament is pushed back on eject" pl="Jak szybko filament jest cofany przy wysuwaniu"/>
   <translation tag="How fast the head moves while changing tools" pl="Jak szybko głowica porusza się przy zmianie narzędzi"/>
-  <translation tag="How long after the screen sleeps the light goes off" pl="Po jakim czasie od uśpienia ekranu gaśnie światło"/>
+  <translation tag="How long after that the light goes off" pl="Po jakim czasie od tej chwili gaśnie światło"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" pl="Jak długo trzymać, zanim dotknięcie liczy się jako przytrzymanie, w ms (zwiększ, jeśli tryb edycji lub inne akcje przytrzymania uruchamiają się przypadkiem)"/>
   <translation tag="How many labels to print" pl="Ile etykiet wydrukować"/>
   <translation tag="How much a load pushes through the nozzle" pl="Ile filamentu ładowanie przepycha przez dyszę"/>
@@ -6818,7 +6818,7 @@
   <translation tag="Turn off when idle" pl="Wyłącz przy bezczynności"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." pl="Włącz oświetlenie sterowane przyciskami światła. Wyłączone pozostawia je bez zmian."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." pl="Obróć suwmiarkę. Wsuń każdą małą szczękę w jej szczelinę i oprzyj prowadnicę płasko na dwóch niskich belkach."/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." pl="Gasi światło komory po uśpieniu ekranu i zapala je po wybudzeniu. Tylko przy bezczynnej drukarce."/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." pl="Gasi światło komory, gdy ekran przygasa, zasypia lub pokazuje wygaszacz. Podczas druku pozostaje włączone."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" pl="Wyłączaj grzałkę ekstrudera po zakończeniu ładowania lub rozładowania"/>
   <translation tag="Turn the nozzle heater off first" pl="Najpierw wyłącz grzałkę dyszy"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." pl="Wyłącz kod parowania na ekranie samej drukarki."/>

@@ -1165,7 +1165,7 @@ translations:
   Check that fan and its connector. If the printer shut down, restart the firmware.: Kontrollera fläkten och dess kontakt. Om skrivaren stängdes av, starta om den fasta programvaran.
   Check that fan for a loose plug, debris or a failed motor.: Kontrollera om fläktens kontakt sitter löst, om det finns skräp eller om motorn är trasig.
   Check that motor power is on and its connectors are tight, then restart the firmware.: Kontrollera att motorns ström är på och att kontakterna sitter ordentligt. Starta sedan om den fasta programvaran.
-  Check that nothing blocks the toolhead or the head's dock, then load the head again.: Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in i skrivhuvudet igen.
+  Check that nothing blocks the toolhead or the head's dock, then load the head again.: Kontrollera att inget blockerar skrivhuvudet eller dess docka och mata sedan in filamentet i huvudet igen.
   ? Check that nothing blocks the toolhead, then unload the head again. If the filament is stuck, heat the nozzle and pull it out by hand.
   : Kontrollera att inget blockerar skrivhuvudet och mata sedan ut filamentet ur huvudet igen. Om filamentet har fastnat, värm munstycket och dra ut filamentet för hand.
   Check that only one filament path is active: Kontrollera att bara en filamentbana är aktiv
@@ -2123,7 +2123,7 @@ translations:
   External Filament: Externt filament
   External Spool: Extern spole
   External spool cleared: Extern spole rensad
-  Extr.: Extra
+  Extr.: Extr.
   Extra distance to move once sensors clear: Extra förflyttning när sensorerna är fria
   Extra prime to compensate ooze: Extra förmatning för att kompensera för läckage
   Extrude: Extrudera
@@ -2896,7 +2896,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Hur långt filamentet skjuts tillbaka i boxen vid utmatning (mm)
   How fast filament is pushed back on eject: Hur snabbt filamentet skjuts tillbaka vid utmatning
   How fast the head moves while changing tools: Hur snabbt huvudet rör sig vid verktygsbyte
-  How long after the screen sleeps the light goes off: Hur lång tid efter skärmvila som belysningen släcks
+  How long after that the light goes off: Hur lång tid därefter som belysningen släcks
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : Hur länge du måste hålla ned för ett långt tryck, i ms. Höj värdet om redigeringsläget eller andra åtgärder utlöses av misstag.
   How many labels to print: Hur många etiketter som ska skrivas ut
@@ -3470,7 +3470,7 @@ translations:
   Login Required: Inloggning krävs
   Logs: Loggar
   Long Press Time: Tid för långt tryck
-  Long-press the home grid to rearrange widgets (turn off if it triggers by accident): Håll ned rutnätet på startsidan för att ordna om widgetar. Stäng av om det utlöses av misstag.
+  Long-press the home grid to rearrange widgets (turn off if it triggers by accident): Håll fingret på rutnätet på startsidan för att ordna om widgetar (stäng av om funktionen aktiveras av misstag)
   Longest Disconnect: Längsta frånkoppling
   Loosen {0} noticeably: Lossa {0} märkbart
   Loosen {0} one full turn: Lossa {0} ett helt varv
@@ -6733,7 +6733,7 @@ translations:
   This CFS firmware exposes no external spool slot: Denna CFS-fasta programvara visar ingen plats för extern spole
   This Happy Hare system does not support bypass mode: Detta Happy Hare-system stöder inte förbikopplingsläge
   Needs a bigger tile: Kräver en större ruta
-  Needs a newer Moonraker to hold uploads.: Kräver en nyare Moonraker för att hålla tillbaka uppladdningar.
+  Needs a newer Moonraker to hold uploads.: En nyare version av Moonraker krävs för att hantera väntande uppladdningar.
   This also stops the running cycle.: Detta stoppar också den pågående cykeln.
   This applies now. Klipper's extrusion limit follows at its next restart.: Detta gäller nu. Klippers extruderingsgräns uppdateras vid nästa omstart.
   This button controls: Denna knapp styr
@@ -7144,7 +7144,7 @@ translations:
   Turn off when idle: Stäng av vid vila
   Turn on the lights your light buttons control. Off leaves them as they are.: Slå på den belysning som belysningsknapparna styr. Av lämnar den som den är.
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Vänd skjutmåttet. Sätt varje liten käft i sitt spår och lägg balken plant på de två nedre stängerna.
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Släck kammarljuset när skärmen somnar och tänd det när den vaknar. Endast när skrivaren är i vila.
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: Släck kammarljuset när skärmen tonas ned, somnar eller visar en skärmsläckare. Förblir tänt under utskrift.
   Turn the extruder heater off after a load or unload finishes: Stäng av extruderns värmare när in- eller utmatningen är klar
   Turn the nozzle heater off first: Stäng först av munstyckets värmare
   Turn the pairing code off on the printer's own screen.: Stäng av parkopplingskoden på skrivarens egen skärm.

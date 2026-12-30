@@ -487,9 +487,10 @@ client_->register_notify_frame(
     });
 ```
 
-`shut_down_` still drops, because post-shutdown enqueues are unrecoverable. A
-`[UpdateQueue] DROPPED (shutdown): <tag>` line in a device log means a background thread is
-enqueueing after `update_queue_shutdown()` ran - that is a real bug, not noise.
+`shut_down_` still drops, because post-shutdown enqueues are unrecoverable. A warning
+`[UpdateQueue] DROPPED (shutdown): <tag>` in a device log means a background thread is
+enqueueing after `update_queue_shutdown()` ran - that is a real bug, not noise. The main
+thread's own drops during teardown log at debug.
 
 ### Drain only when queued work can still reach what you delete
 

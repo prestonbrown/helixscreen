@@ -84,7 +84,7 @@ void Application::ensure_project_root_cwd() {
 
     std::string data_root = helix::board::chdir_to_install_root(exe_path);
     if (!data_root.empty()) {
-        spdlog::info("[Application] Auto-detected data root: {}", data_root);
+        spdlog::debug("[Application] Auto-detected data root: {}", data_root);
         return;
     }
 
@@ -92,7 +92,7 @@ void Application::ensure_project_root_cwd() {
     // binary was invoked by still names it.
     data_root = helix::board::chdir_to_install_root(helix::app_invoked_path());
     if (!data_root.empty()) {
-        spdlog::info("[Application] Auto-detected data root from invoked path: {}", data_root);
+        spdlog::debug("[Application] Auto-detected data root from invoked path: {}", data_root);
         return;
     }
 
@@ -156,7 +156,7 @@ bool Application::init_config() {
     // Use separate config file for test mode to avoid conflicts with real printer settings
     const char* config_path = get_runtime_config()->test_mode ? RuntimeConfig::kTestConfigPath
                                                               : RuntimeConfig::kProdConfigPath;
-    spdlog::info("[Application] Using config: {}", config_path);
+    spdlog::debug("[Application] Using config: {}", config_path);
     // A Moonraker update removes the config links into printer_data, and
     // without a restarting service the watchdog starts this binary before
     // anything puts them back (#2147). Relink before init reads settings.json.

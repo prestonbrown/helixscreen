@@ -1474,7 +1474,7 @@ void helix::ui::open_ams_detail_panel() {
     helix::ui::drop_hidden_overview_ui();
     const AmsPanel* existing = get_existing_ams_panel();
     open_ams_overlay(existing && existing->get_panel(), []() {
-        spdlog::info("[AMS] Single-unit setup - showing detail panel directly");
+        spdlog::debug("[AMS] Single-unit setup - showing detail panel directly");
         auto& detail = get_global_ams_panel();
         if (lv_obj_t* panel = detail.get_panel()) {
             push_ams_overlay(panel, &detail, &AmsPanel::run_close);

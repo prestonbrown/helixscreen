@@ -2897,7 +2897,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): À quelle distance le filament est repoussé dans la boîte lors de l'éjection (mm)
   How fast filament is pushed back on eject: "Vitesse de recul du filament à l'éjection"
   How fast the head moves while changing tools: Vitesse de la tête pendant le changement d'outil
-  How long after the screen sleeps the light goes off: 'Délai après la mise en veille de l''écran avant l''extinction de la lumière'
+  How long after that the light goes off: 'Délai ensuite avant l''extinction de la lumière'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Durée de maintien avant qu''un appui compte comme un appui long, en ms (augmentez si le mode édition ou d''autres actions se déclenchent par accident)'
   How many labels to print: Combien d'étiquettes imprimer
@@ -6987,7 +6987,7 @@ translations:
   Turn off when idle: 'Éteindre en cas d''inactivité'
   Turn on the lights your light buttons control. Off leaves them as they are.: 'Allume les lumières que vos boutons lumière contrôlent. Désactivé, elles restent telles quelles.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Retournez le pied à coulisse. Placez chaque petit bec dans sa fente et posez la règle à plat sur les deux barrettes basses.
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Éteint l''éclairage de la chambre quand l''écran se met en veille et le rallume au réveil. Imprimante inactive seulement.'
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: 'Éteint l''éclairage de la chambre quand l''écran s''assombrit, se met en veille ou affiche un économiseur. Reste allumé en impression.'
   Turn the extruder heater off after a load or unload finishes: Éteindre le chauffage de l'extrudeur après un chargement ou un déchargement
   Turn the nozzle heater off first: Éteignez d'abord le chauffage de la buse
   Turn the pairing code off on the printer's own screen.: 'Désactivez le code d''appairage sur l''écran de l''imprimante elle-même.'

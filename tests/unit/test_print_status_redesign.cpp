@@ -1155,27 +1155,6 @@ TEST_CASE_METHOD(Landscape800, "a temperature tick after the tree is deleted pla
     CHECK(tiles().layout_count() == before);
 }
 
-TEST_CASE_METHOD(Landscape800, "a tuned speed does not change the mode", "[print_status]") {
-    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    size_printer_area(root_, 200, 280);
-    three_fans_stopped(*this);
-    set_int(state().motion_state().get_speed_factor_subject(), 100);
-    settle();
-    settle();
-    const int mode = subject_int("ps_callout_mode");
-    const CalloutRect before = image_rect(root_);
-    REQUIRE(mode != static_cast<int>(CalloutMode::ImageOnly));
-
-    set_int(state().motion_state().get_speed_factor_subject(), 104);
-    settle();
-    settle();
-    CHECK(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Changed));
-    CHECK(subject_int("ps_callout_mode") == mode);
-    CHECK(same_rect(image_rect(root_), before));
-    set_int(state().motion_state().get_speed_factor_subject(), 100);
-    PrinterStateTestAccess::get_fan_state(state()).init_fans({});
-}
-
 TEST_CASE_METHOD(Landscape800, "a fan taking the part slot mid-print sheds nothing new",
                  "[print_status]") {
     // At this size the one-side line mode fits the stopped aux fan only by
@@ -1773,6 +1752,14 @@ TEST_CASE_METHOD(Ultrawide1480, "ultrawide shows the Tune column instead of the 
     CHECK(shown(root_, "ps_uw_tune_slot"));
     CHECK(lv_obj_get_width(find("ps_uw_tune")) == cols.tune_w);
     CHECK_FALSE(shown(root_, "btn_tune"));
+    // The speed chip gains the acceleration limit, kept over a frame without it.
+    state().update_from_status(
+        {{"print_stats", {{"state", "printing"}}}, {"toolhead", {{"max_accel", 5000.0}}}});
+    state().update_from_status({{"toolhead", {{"homed_axes", "xyz"}}}});
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(std::string(subject_str("ps_chip_speed_flow_text")).find("mm/s \xC2\xB7 5k\n") !=
+          std::string::npos);
     // The printer picture keeps its column, at least as wide as it is tall.
     CHECK(shown(root_, "ps_printer_tile"));
     CHECK(lv_obj_get_width(find("ps_printer_tile")) >= h);

@@ -103,7 +103,7 @@ void UpgradeBanner::init() {
         UpdateChecker::instance().get_subjects_lifetime());
 
     refresh();
-    spdlog::info("[UpgradeBanner] Initialized (hidden)");
+    spdlog::debug("[UpgradeBanner] Initialized (hidden)");
 }
 
 void UpgradeBanner::shutdown() {

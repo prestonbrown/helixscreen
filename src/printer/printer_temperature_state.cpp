@@ -525,8 +525,8 @@ void PrinterTemperatureState::set_active_extruder(const std::string& reported) {
         return; // No change needed
     }
 
-    spdlog::info("[PrinterTemperatureState] Active extruder: {} -> {}", active_extruder_name_,
-                 name);
+    spdlog::debug("[PrinterTemperatureState] Active extruder: {} -> {}", active_extruder_name_,
+                  name);
     active_extruder_name_ = name;
 
     // Sync current values from per-extruder subjects to active subjects
@@ -563,8 +563,8 @@ void PrinterTemperatureState::clear_active_nozzle() {
     if (active_extruder_name_.empty()) {
         return;
     }
-    spdlog::info("[PrinterTemperatureState] Active extruder: {} -> none mounted",
-                 active_extruder_name_);
+    spdlog::debug("[PrinterTemperatureState] Active extruder: {} -> none mounted",
+                  active_extruder_name_);
     active_extruder_name_.clear();
     lv_subject_set_int(&active_extruder_temp_, 0);
     lv_subject_set_int(&active_extruder_target_, 0);

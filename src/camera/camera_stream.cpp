@@ -70,7 +70,7 @@ CameraStream::CameraStream() {
         if (fn_init && fn_decompress_header_ && fn_decompress_ && fn_destroy_ && fn_get_error_) {
             tj_ = fn_init();
             if (tj_) {
-                spdlog::info("[CameraStream] Using libturbojpeg (SIMD-accelerated JPEG decode)");
+                spdlog::debug("[CameraStream] Using libturbojpeg (SIMD-accelerated JPEG decode)");
             } else {
                 spdlog::warn("[CameraStream] tjInitDecompress() failed, falling back to stb_image");
             }
@@ -263,13 +263,13 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
     }
 
     if (mode == FetchMode::Stream) {
-        spdlog::info("[CameraStream] Using MJPEG streaming mode");
+        spdlog::debug("[CameraStream] Using MJPEG streaming mode");
         stream_thread_ = helix::make_thread(&CameraStream::stream_thread_func, this);
     } else if (mode == FetchMode::Snapshot) {
         // Before the worker runs, so a view asking right after start() reads the mode.
         polling_snapshots_.store(true, std::memory_order_relaxed);
-        spdlog::info("[CameraStream] Using snapshot mode (interval={}ms)",
-                     current_snapshot_interval_ms());
+        spdlog::debug("[CameraStream] Using snapshot mode (interval={}ms)",
+                      current_snapshot_interval_ms());
         stream_thread_ = helix::make_thread([this] { snapshot_poll_loop(false); });
     } else {
         spdlog::warn("[CameraStream] No usable stream or snapshot URL provided");

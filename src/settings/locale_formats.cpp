@@ -319,7 +319,7 @@ void apply_locale(const std::string& lang_code) {
     const std::string base(locale_base_language(lang_code));
     if (base == "en") {
         std::setlocale(LC_TIME, "C");
-        spdlog::info("locale: language='{}', using C locale (English default)", lang_code);
+        spdlog::debug("locale: language='{}', using C locale (English default)", lang_code);
         return;
     }
 

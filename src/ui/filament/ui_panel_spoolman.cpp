@@ -201,7 +201,7 @@ lv_obj_t* SpoolmanPanel::create(lv_obj_t* parent) {
         }
     }
 
-    spdlog::info("[{}] Overlay created successfully", get_name());
+    spdlog::debug("[{}] Overlay created successfully", get_name());
     return overlay_root_;
 }
 
@@ -362,7 +362,7 @@ void SpoolmanPanel::load_spools(bool quiet) {
 
     source->list(
         [this, tok, name](helix::SpoolListing listing) {
-            spdlog::info("[{}] Received {} spools", name, listing.spools.size());
+            spdlog::debug("[{}] Received {} spools", name, listing.spools.size());
             tok.defer([this, listing = std::move(listing)]() {
                 cached_spools_ = listing.spools;
                 active_spool_id_ = listing.active_id;

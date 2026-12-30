@@ -110,12 +110,12 @@ DetectedResolution DisplayBackendFbdev::detect_resolution() const {
         return {};
     }
 
-    spdlog::info("[Fbdev Backend] Detected resolution: {}x{}", vinfo.xres, vinfo.yres);
+    spdlog::debug("[Fbdev Backend] Detected resolution: {}x{}", vinfo.xres, vinfo.yres);
     return {static_cast<int>(vinfo.xres), static_cast<int>(vinfo.yres), true};
 }
 
 lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
-    spdlog::info("[Fbdev Backend] Creating framebuffer display on {}", fb_device_);
+    spdlog::debug("[Fbdev Backend] Creating framebuffer display on {}", fb_device_);
 
     // Store screen dimensions for touch coordinate clamping
     screen_width_ = width;
@@ -199,7 +199,7 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
     lv_color_format_t detected_format = lv_display_get_color_format(display_);
     if (detected_format == LV_COLOR_FORMAT_XRGB8888) {
         lv_display_set_color_format(display_, LV_COLOR_FORMAT_ARGB8888);
-        spdlog::info("[Fbdev Backend] Set color format to ARGB8888 (AD5M alpha fix)");
+        spdlog::debug("[Fbdev Backend] Set color format to ARGB8888 (AD5M alpha fix)");
     } else {
         spdlog::info("[Fbdev Backend] Using detected color format ({}bpp)",
                      lv_color_format_get_size(detected_format) * 8);
@@ -225,9 +225,9 @@ lv_display_t* DisplayBackendFbdev::create_display(int width, int height) {
     // the LVGL thread up to one refresh interval per frame.
     const bool fbdev_vsync = helix::env_flag("HELIX_FBDEV_VSYNC");
     lv_linux_fbdev_set_vsync(display_, fbdev_vsync);
-    spdlog::info("[Fbdev Backend] {} (HELIX_FBDEV_VSYNC)",
-                 fbdev_vsync ? "Each frame waits for vertical blank"
-                             : "Frames do not wait for vertical blank");
+    spdlog::debug("[Fbdev Backend] {} (HELIX_FBDEV_VSYNC)",
+                  fbdev_vsync ? "Each frame waits for vertical blank"
+                              : "Frames do not wait for vertical blank");
 
     apply_render_scale();
 
@@ -719,8 +719,8 @@ lv_indev_t* DisplayBackendFbdev::hook_pointer_devices() {
     // on the picture. The hook fronts both and takes each kind from the device.
     if (touch_ != nullptr) {
         if (const auto kind = pointer_frames_.install(touch_, touch_path_, true, &touch_)) {
-            spdlog::info("[Fbdev Backend] Pointer frame hook installed on {} ({} device)",
-                         touch_path_, helix::input::pointer_kind_name(*kind));
+            spdlog::debug("[Fbdev Backend] Pointer frame hook installed on {} ({} device)",
+                          touch_path_, helix::input::pointer_kind_name(*kind));
         }
     }
     if (mouse_ != nullptr) {
@@ -830,8 +830,8 @@ void DisplayBackendFbdev::suppress_console() {
         tty_fd_ = open(tty_paths[i], O_WRONLY | O_CLOEXEC);
         if (tty_fd_ >= 0) {
             if (ioctl(tty_fd_, KDSETMODE, KD_GRAPHICS) == 0) {
-                spdlog::info("[Fbdev Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
-                             tty_paths[i]);
+                spdlog::debug("[Fbdev Backend] Console suppressed via KDSETMODE KD_GRAPHICS on {}",
+                              tty_paths[i]);
                 return;
             }
             spdlog::debug("[Fbdev Backend] KDSETMODE failed on {}: {}", tty_paths[i],
@@ -841,7 +841,7 @@ void DisplayBackendFbdev::suppress_console() {
         }
     }
 
-    spdlog::warn("[Fbdev Backend] Could not suppress console — kernel messages may bleed through");
+    spdlog::debug("[Fbdev Backend] Could not suppress console — kernel messages may bleed through");
 }
 
 void DisplayBackendFbdev::restore_console() {
@@ -889,8 +889,8 @@ bool DisplayBackendFbdev::clear_framebuffer(uint32_t color) {
     const uint32_t bpp = helix::framebuffer_fill_bpp(vinfo.xres, finfo.line_length);
     helix::fill_framebuffer(fbp, screensize, bpp, color);
 
-    spdlog::info("[Fbdev Backend] Cleared framebuffer to 0x{:08X} ({}x{}, {}bpp)", color,
-                 vinfo.xres, vinfo.yres, bpp);
+    spdlog::debug("[Fbdev Backend] Cleared framebuffer to 0x{:08X} ({}x{}, {}bpp)", color,
+                  vinfo.xres, vinfo.yres, bpp);
 
     munmap(fbp, screensize);
     close(fd);

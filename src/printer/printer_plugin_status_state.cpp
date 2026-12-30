@@ -206,7 +206,7 @@ void PrinterPluginStatusState::set_helix_macros_base_status(HelixMacrosStatus ba
         macros_restart_pending_ = false;
     }
     publish_helix_macros_status();
-    spdlog::info("[PrinterPluginStatusState] Helper macros base status: {}", macros_base_status_);
+    spdlog::debug("[PrinterPluginStatusState] Helper macros base status: {}", macros_base_status_);
 }
 
 void PrinterPluginStatusState::set_helix_macros_base_status(MacroInstallStatus install) {

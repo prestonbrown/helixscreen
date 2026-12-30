@@ -21,7 +21,7 @@ namespace helix::detection {
 
 void U1StockSource::on_objects_listed(const std::vector<std::string>& objects) {
     capable_ = std::find(objects.begin(), objects.end(), "defect_detection") != objects.end();
-    spdlog::info("[U1StockSource] defect_detection capability = {}", capable_);
+    spdlog::debug("[U1StockSource] defect_detection capability = {}", capable_);
 }
 
 void U1StockSource::tune() {

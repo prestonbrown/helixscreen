@@ -440,7 +440,7 @@ void GCodeGLESRenderer::release_geometry_locked() {
     readback_buf_.shrink_to_fit();
 
     if (freed > 0) {
-        spdlog::info("[GCode GLES] Released geometry: {} MB freed", freed / (1024 * 1024));
+        spdlog::debug("[GCode GLES] Released geometry: {} MB freed", freed / (1024 * 1024));
     }
 }
 

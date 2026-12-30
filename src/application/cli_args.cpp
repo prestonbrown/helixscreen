@@ -451,7 +451,7 @@ bool parse_cli_args(int argc, char** argv, CliArgs& args, int& screen_width, int
         } else if (strncmp(argv[i], "--splash-pid=", 13) == 0) {
             config.splash_pid = static_cast<pid_t>(atoi(argv[i] + 13));
             config.skip_splash = true; // External splash already running, don't show internal one
-            spdlog::info("[CLI] Splash PID received from launcher: {}", config.splash_pid);
+            spdlog::debug("[CLI] Splash PID received from launcher: {}", config.splash_pid);
         } else if (strncmp(argv[i], "--rotate=", 9) == 0) {
             args.rotation = atoi(argv[i] + 9);
             spdlog::info("[CLI] Display rotation: {}°", args.rotation);

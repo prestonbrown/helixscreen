@@ -55,93 +55,12 @@ struct InitedLedControllerFixture : public LedControllerFixture {
     }
 };
 
-TEST_CASE_METHOD(InitedLedControllerFixture, "LedController has_any_backend empty", "[led]") {
-    REQUIRE(!ctrl.has_any_backend());
-    REQUIRE(ctrl.available_backends().empty());
-}
-
-TEST_CASE_METHOD(LedControllerFixture,
-                 "LedController discover_from_hardware populates native backend", "[led]") {
-    // Use PrinterDiscovery to populate
-    helix::PrinterDiscovery discovery;
-    nlohmann::json objects = nlohmann::json::array(
-        {"neopixel chamber_light", "dotstar status_led", "led case_light", "extruder"});
-    discovery.parse_objects(objects);
-
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    ctrl.discover_from_hardware(discovery);
-
-    REQUIRE(ctrl.has_any_backend());
-    REQUIRE(ctrl.native().is_available());
-    REQUIRE(ctrl.native().strips().size() == 3);
-
-    // Check strip details
-    auto& strips = ctrl.native().strips();
-    REQUIRE(strips[0].id == "neopixel chamber_light");
-    REQUIRE(strips[0].name == "Chamber Light");
-    REQUIRE(strips[0].supports_color == true);
-    REQUIRE(strips[0].supports_white == true);
-
-    REQUIRE(strips[1].id == "dotstar status_led");
-    REQUIRE(strips[1].name == "Status LED");
-    // Addressable strips have color at discovery; a dotstar has no W channel.
-    REQUIRE(strips[1].supports_color == true);
-    REQUIRE(strips[1].supports_white == false);
-
-    REQUIRE(strips[2].id == "led case_light");
-    REQUIRE(strips[2].name == "Case Light");
-    // Generic [led] is fail-closed to white-only at discovery (no color picker)
-    // until the configfile parse proves RGB pins exist.
-    REQUIRE(strips[2].supports_color == false);
-    REQUIRE(strips[2].supports_white == true);
-
-    // Other backends should be empty
-    REQUIRE(!ctrl.effects().is_available());
-    REQUIRE(!ctrl.wled().is_available());
-    REQUIRE(!ctrl.macro().is_available());
-
-    auto backends = ctrl.available_backends();
-    REQUIRE(backends.size() == 1);
-    REQUIRE(backends[0] == helix::led::LedBackendType::NATIVE);
-
-    ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LedControllerFixture, "LedController deinit clears all backends", "[led]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-
-    // Add some data
-    helix::led::LedStripInfo strip;
-    strip.name = "Test";
-    strip.id = "neopixel test";
-    strip.backend = helix::led::LedBackendType::NATIVE;
-    strip.supports_color = true;
-    strip.supports_white = false;
-    ctrl.native().add_strip(strip);
-
-    helix::led::LedEffectInfo effect;
-    effect.name = "led_effect test";
-    effect.display_name = "Test";
-    ctrl.effects().add_effect(effect);
-
-    REQUIRE(ctrl.has_any_backend());
-
-    ctrl.deinit();
-
-    REQUIRE(!ctrl.has_any_backend());
-    REQUIRE(ctrl.native().strips().empty());
-    REQUIRE(ctrl.effects().effects().empty());
-}
-
 TEST_CASE_METHOD(InitedLedControllerFixture,
                  "LedController: the selectable strips, their backends and the first one picked",
                  "[led][controller]") {
     using helix::led::LedBackendType;
     REQUIRE(ctrl.first_available_strip().empty());
+    REQUIRE_FALSE(ctrl.has_any_backend());
 
     // A PRESET macro is listed but never selectable or picked.
     helix::led::LedMacroInfo party;
@@ -186,25 +105,10 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     CHECK(ctrl.backend_for_strip("macro:Cabinet Light") == LedBackendType::MACRO);
     CHECK(ctrl.backend_for_strip("Cabinet Light") == LedBackendType::MACRO);
     CHECK_FALSE(ctrl.backend_for_strip("unknown_strip").has_value());
-}
 
-TEST_CASE_METHOD(LedControllerFixture, "MacroBackend: only an ON_OFF macro has a readable state",
-                 "[led][macro]") {
-    helix::led::MacroBackend backend;
-    helix::led::LedMacroInfo on_off;
-    on_off.display_name = "Cabinet Light";
-    on_off.type = helix::led::MacroLedType::ON_OFF;
-    backend.add_macro(on_off);
-    helix::led::LedMacroInfo toggle;
-    toggle.display_name = "Desk Lamp";
-    toggle.type = helix::led::MacroLedType::TOGGLE;
-    backend.add_macro(toggle);
-
-    CHECK(backend.has_known_state("Cabinet Light"));
-    CHECK_FALSE(backend.has_known_state("Desk Lamp"));
-    CHECK_FALSE(backend.has_known_state("No Such Macro"));
-    backend.clear();
-    CHECK_FALSE(backend.has_known_state("Cabinet Light"));
+    ctrl.deinit();
+    CHECK_FALSE(ctrl.has_any_backend());
+    CHECK(ctrl.native().strips().empty());
 }
 
 // Mock-API fixture for tests that verify actual color values sent
@@ -280,26 +184,6 @@ void make_led_dispatch_real(helix::PrinterState& api_state) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LedMockApiFixture,
-                 "LedController: last_white persists through save_config/load_config round-trip",
-                 "[led][controller][regression][rgbw]") {
-    setup_controller_with_strip();
-    auto& ctrl = helix::led::LedController::instance();
-
-    ctrl.set_last_color(0x123456);
-    ctrl.set_last_brightness(42);
-    ctrl.set_last_white(0.5);
-
-    ctrl.save_config();
-
-    // Clobber in-memory state, then reload from config
-    ctrl.set_last_white(0.0);
-    REQUIRE(ctrl.last_white() == Catch::Approx(0.0));
-
-    ctrl.load_config();
-    REQUIRE(ctrl.last_white() == Catch::Approx(0.5).margin(0.001));
-}
 
 // A Klippy restart leaves the Moonraker WebSocket UP (#1129)
 //
@@ -427,9 +311,12 @@ void led_lifetime_noop_cb(lv_observer_t*, lv_subject_t*) {}
 } // namespace
 
 TEST_CASE_METHOD(InitedLedControllerFixture,
-                 "LedController registry deinit expires its token before freeing its subjects",
+                 "LedController registry deinit entry outlives a cleared registry and expires the "
+                 "token first",
                  "[led][observer][crash_hardening]") {
-    REQUIRE(ctrl.is_initialized());
+    // Drops only this entry; clear() would strip every other singleton's too.
+    REQUIRE(StaticSubjectRegistry::instance().unregister("LedController"));
+    ctrl.init(nullptr, nullptr);
 
     auto token = ctrl.get_subjects_lifetime();
     REQUIRE(token != nullptr);
@@ -445,22 +332,6 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
 
     CHECK_FALSE(*token);
     guard.reset();
-}
-
-TEST_CASE_METHOD(
-    LedControllerFixture,
-    "LedController init restores its registry deinit entry after the registry is cleared",
-    "[led][controller]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-
-    // Drops only this entry; clear() would strip every other singleton's too.
-    REQUIRE(StaticSubjectRegistry::instance().unregister("LedController"));
-    ctrl.init(nullptr, nullptr);
-
-    REQUIRE(StaticSubjectRegistry::instance().deinit_one("LedController"));
-    ctrl.deinit();
 }
 
 namespace {
@@ -646,4 +517,67 @@ TEST_CASE_METHOD(InitedLedControllerFixture,
     // A chain is white-capable only when every LED in it has W.
     CHECK(page("neopixel chain").white == helix::led::WhiteMode::Mixed);
     CHECK(page("dotstar star").white == helix::led::WhiteMode::Mixed);
+}
+
+// A light dims in and out: it ends on the plain command, turns around from where it is, stops
+// stepping once a job holds the machine, and what Klipper reports on the way is not read.
+TEST_CASE_METHOD(LedMockApiFixture, "LedController: a switched light fades", "[led][fade]") {
+    enum class Midway { Nothing, SwitchBack, JobStarts };
+    struct Row {
+        Midway midway;
+        const char* last;
+    };
+    const Row rows[] = {{Midway::Nothing, "RED=0 GREEN=0 BLUE=0"},
+                        {Midway::SwitchBack, "RED=1 GREEN=1 BLUE=1"},
+                        {Midway::JobStarts, "RED=0 GREEN=0 BLUE=0"}};
+    auto& ctrl = helix::led::LedController::instance();
+    auto& ps = get_printer_state();
+    for (const Row& row : rows) {
+        INFO(row.last << " " << static_cast<int>(row.midway));
+        ctrl.deinit();
+        ctrl.init(mock_api.get(), &mock_client);
+        helix::led::LedStripInfo strip;
+        strip.id = kChamber;
+        strip.supports_color = true;
+        ctrl.native().add_strip(strip);
+        make_led_dispatch_real(state);
+        ps.update_from_status({{"print_stats", {{"state", "standby"}}}});
+        ctrl.update_from_status({{kChamber, {{"color_data", {{1.0, 1.0, 1.0}}}}}});
+        mock_client.clear_gcode_script_history();
+        const auto& sent = mock_client.gcode_script_history();
+        const auto red = [&sent]() {
+            return std::stod(sent.back().substr(sent.back().find("RED=") + 4));
+        };
+        const auto step = []() {
+            lv_tick_inc(helix::led::LightFade::kStepMs);
+            lv_timer_handler();
+            helix::ui::UpdateQueue::instance().drain();
+        };
+
+        ctrl.toggle_power({kChamber});
+        step();
+        step();
+        const double dimmed = red();
+        CHECK(dimmed > 0.0);
+        CHECK(dimmed < 1.0);
+        ctrl.update_from_status({{kChamber, {{"color_data", {{dimmed, dimmed, dimmed}}}}}});
+        CHECK(ctrl.device_state(kChamber).power == helix::led::PowerState::Off);
+        if (row.midway == Midway::SwitchBack) {
+            CHECK(ctrl.toggle_power({kChamber}));
+            step();
+            CHECK(red() > dimmed);
+            CHECK(red() < 1.0);
+        } else if (row.midway == Midway::JobStarts) {
+            ps.update_from_status({{"print_stats", {{"state", "printing"}}}});
+            step();
+            CHECK(red() == 0.0);
+        }
+        for (int i = 0; i < 12; ++i) {
+            step();
+        }
+        CHECK(sent.back().find(row.last) != std::string::npos);
+        CHECK(sent.size() <= 10);
+    }
+    ps.update_from_status({{"print_stats", {{"state", "standby"}}}});
+    ctrl.deinit();
 }

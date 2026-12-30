@@ -295,10 +295,10 @@ static constexpr settings::PersistedSetting kDisplaySettings[] = {
     // The analog clock saver's face: 0-4 the faces in AnalogStyle order, 5 Shuffle
     {"settings_screensaver_clock_face", "/display/screensaver_clock_face", Scope::Global, false, 0,
      0, 5, "screensaver_clock_face"},
-    // Off by default; the light follows the screen's sleep only for a printer that has one
+    // Off by default; the light follows the screen's use only for a printer that has one
     {"settings_chamber_light_sleep", "/display/chamber_light_sleep", Scope::Global, true, 0, 0, 1,
      "chamber_light_sleep"},
-    // Index into helix::led::kChamberLightSleepDelaysSec: how long after the screen sleeps
+    // Index into helix::led::kChamberLightSleepDelaysSec: how long after the screen leaves use
     {"settings_chamber_light_sleep_delay", "/display/chamber_light_sleep_delay", Scope::Global,
      false, helix::led::kChamberLightSleepDefaultDelayIndex, 0,
      helix::led::kChamberLightSleepDelayCount - 1, "chamber_light_sleep_delay"},
@@ -867,8 +867,8 @@ void DisplaySettingsManager::set_animations_enabled(bool enabled) {
 }
 
 void DisplaySettingsManager::set_hardware_keyboard_present(bool present) {
-    spdlog::info("[DisplaySettingsManager] Hardware keyboard {}",
-                 present ? "attached" : "not attached");
+    spdlog::debug("[DisplaySettingsManager] Hardware keyboard {}",
+                  present ? "attached" : "not attached");
     hardware_keyboard_present_ = present;
     if (subjects_initialized_) {
         lv_subject_set_int(&hardware_keyboard_present_subject_, present ? 1 : 0);

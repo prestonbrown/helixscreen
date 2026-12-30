@@ -642,8 +642,25 @@ void DisplaySleepController::restore_flush_after_sleep() {
 
 // Idle tick
 
+void DisplaySleepController::report_screen_use() {
+#if HELIX_ENABLE_SCREENSAVER
+    const bool preview = m_screensaver_is_preview;
+#else
+    constexpr bool preview = false;
+#endif
+    const bool in_use = !m_display_sleeping && (!m_display_dimmed || preview);
+    if (in_use == m_in_use) {
+        return;
+    }
+    m_in_use = in_use;
+    for (auto& cb : m_in_use_callbacks) {
+        cb(in_use);
+    }
+}
+
 void DisplaySleepController::tick() {
     tick_decide_and_act();
+    report_screen_use();
     const int sleep_code =
         helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism);
     helix::telemetry_context::display_sleep.publish(sleep_code);
@@ -686,11 +703,11 @@ void DisplaySleepController::tick_decide_and_act() {
         job_holds_machine(lifecycle) && !job_holds_machine(m_last_print_lifecycle);
     m_last_print_lifecycle = lifecycle;
     if (print_started) {
-        spdlog::info("[DisplaySleep] Print started ({}) while {}",
-                     helix::print_state_name(lifecycle),
-                     m_display_sleeping ? "sleeping; waking display"
-                     : m_display_dimmed ? "dimmed; waking display"
-                                        : "awake; idle clock restarted");
+        spdlog::debug("[DisplaySleep] Print started ({}) while {}",
+                      helix::print_state_name(lifecycle),
+                      m_display_sleeping ? "sleeping; waking display"
+                      : m_display_dimmed ? "dimmed; waking display"
+                                         : "awake; idle clock restarted");
         lv_display_trigger_activity(lv_display_get_default());
     }
 
@@ -1050,6 +1067,7 @@ void DisplaySleepController::wake() {
             cb(false);
         }
     }
+    report_screen_use();
 }
 
 void DisplaySleepController::render_first_wake_frame() {
@@ -1118,8 +1136,8 @@ bool DisplaySleepController::note_press(int x, int y) {
     if (!request_wake_for_press()) {
         return false;
     }
-    spdlog::info("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
-                 m_display_sleeping ? "sleeping" : "dimmed");
+    spdlog::debug("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
+                  m_display_sleeping ? "sleeping" : "dimmed");
     return true;
 }
 
@@ -1194,7 +1212,8 @@ void DisplaySleepController::ensure_on() {
     if (BacklightBackend* backlight = m_host.backlight.get()) {
         backlight->set_brightness(brightness);
     }
-    spdlog::info("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
+    report_screen_use();
+    spdlog::debug("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
 }
 
 void DisplaySleepController::set_dim_timeout(int seconds) {

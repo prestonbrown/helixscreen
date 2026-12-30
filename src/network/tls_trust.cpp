@@ -437,7 +437,7 @@ detail::SharedCtx& shared_trusted_ctx() {
         }
         const std::string where = store.file + (store.dir.empty() ? "" : " + " + store.dir);
         if (first)
-            spdlog::info("[TLS] Verifying our servers against {}", where);
+            spdlog::debug("[TLS] Verifying our servers against {}", where);
         else
             spdlog::debug("[TLS] Loading CA store {}", where);
         return {make_client_ctx(store), true};

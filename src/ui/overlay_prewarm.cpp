@@ -94,7 +94,7 @@ bool OverlayPrewarm::tick(const PrewarmConditions& conditions) {
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
             .count();
-    spdlog::info("[OverlayPrewarm] built {} in {} ms ({} left)", step.name, ms, steps_.size());
+    spdlog::debug("[OverlayPrewarm] built {} in {} ms ({} left)", step.name, ms, steps_.size());
     return true;
 }
 

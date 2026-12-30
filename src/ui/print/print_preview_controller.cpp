@@ -180,7 +180,7 @@ void PrintPreviewController::restore_cached_thumbnail() {
 #else
     if (print_thumbnail_ && !cached_thumbnail_path_.empty()) {
         lv_image_set_src(print_thumbnail_, cached_thumbnail_path_.c_str());
-        spdlog::info("[{}] Restored cached thumbnail: {}", log_tag_, cached_thumbnail_path_);
+        spdlog::debug("[{}] Restored cached thumbnail: {}", log_tag_, cached_thumbnail_path_);
     }
 #endif
 }
@@ -518,8 +518,8 @@ void PrintPreviewController::schedule_deferred_load() {
             auto* self = static_cast<PrintPreviewController*>(lv_timer_get_user_data(timer));
             self->gcode_load_timer_ = nullptr; // timer is auto-deleted after one-shot
             if (!self->pending_gcode_filename_.empty()) {
-                spdlog::info("[{}] Deferred G-code load firing: {}", self->log_tag_,
-                             self->pending_gcode_filename_);
+                spdlog::debug("[{}] Deferred G-code load firing: {}", self->log_tag_,
+                              self->pending_gcode_filename_);
                 self->load_for_viewing(self->pending_gcode_filename_);
                 self->pending_gcode_filename_.clear();
             }

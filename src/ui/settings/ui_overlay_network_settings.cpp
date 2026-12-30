@@ -319,7 +319,7 @@ lv_obj_t* NetworkSettingsOverlay::create(lv_obj_t* parent_screen) {
     update_ethernet_status();
     update_any_network_connected();
 
-    spdlog::info("[NetworkSettingsOverlay] Overlay created successfully");
+    spdlog::debug("[NetworkSettingsOverlay] Overlay created successfully");
     return overlay_root_;
 }
 

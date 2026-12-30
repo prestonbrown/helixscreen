@@ -460,9 +460,9 @@ void log_if_slow_build(const char* what, std::chrono::steady_clock::time_point t
     const long total = static_cast<long>(duration_cast<milliseconds>(now - t0).count());
     if (total < kSlowBuildMs)
         return;
-    spdlog::info("[PanelWidgetManager] slow build '{}': {}ms (xml {}ms, rest {}ms)", what, total,
-                 static_cast<long>(duration_cast<milliseconds>(t_split - t0).count()),
-                 static_cast<long>(duration_cast<milliseconds>(now - t_split).count()));
+    spdlog::debug("[PanelWidgetManager] slow build '{}': {}ms (xml {}ms, rest {}ms)", what, total,
+                  static_cast<long>(duration_cast<milliseconds>(t_split - t0).count()),
+                  static_cast<long>(duration_cast<milliseconds>(now - t_split).count()));
 }
 
 // Resolved widget slot: holds the widget ID, resolved XML component name,

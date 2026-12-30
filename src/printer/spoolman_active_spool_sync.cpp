@@ -166,9 +166,9 @@ void sync_from_status(ISpoolmanAPI& spoolman, bool connected, int active_spool_i
     }
 
     // Fetch spool details and populate external spool
-    spdlog::info("[Application] Syncing external spool from Moonraker active "
-                 "spool {}",
-                 active_spool_id);
+    spdlog::debug("[Application] Syncing external spool from Moonraker active "
+                  "spool {}",
+                  active_spool_id);
     spoolman.get_spoolman_spool(
         active_spool_id,
         [active_spool_id](const std::optional<SpoolInfo>& spool_opt) {

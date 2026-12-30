@@ -213,7 +213,7 @@ void ScreensaverManager::launch(ScreensaverType type) {
     begin_gate(plan);
     count_run_start(info->name);
     hold_screen();
-    spdlog::info("[ScreensaverManager] Started screensaver type {}", static_cast<int>(type));
+    spdlog::debug("[ScreensaverManager] Started screensaver type {}", static_cast<int>(type));
 }
 
 ScreensaverType ScreensaverManager::runnable_type(ScreensaverType configured) {
@@ -371,16 +371,16 @@ void ScreensaverManager::end_current(helix::SaverRunEnd how) {
     if (active_) {
         count_run_end(how, active_->level());
         active_->stop();
-        spdlog::info("[ScreensaverManager] Stopped screensaver type {}",
-                     static_cast<int>(active_->type()));
+        spdlog::debug("[ScreensaverManager] Stopped screensaver type {}",
+                      static_cast<int>(active_->type()));
         active_ = nullptr;
         active_info_ = nullptr;
     }
     if (black_screen_type_ != ScreensaverType::OFF) {
         count_run_end(how, std::nullopt);
         black_screen_.destroy();
-        spdlog::info("[ScreensaverManager] Stopped screensaver type {} (black screen)",
-                     static_cast<int>(black_screen_type_));
+        spdlog::debug("[ScreensaverManager] Stopped screensaver type {} (black screen)",
+                      static_cast<int>(black_screen_type_));
         black_screen_type_ = ScreensaverType::OFF;
     }
     gate_enabled_ = false;

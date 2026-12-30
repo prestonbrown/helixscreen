@@ -2864,7 +2864,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): ''
   How fast filament is pushed back on eject: ''
   How fast the head moves while changing tools: ''
-  How long after the screen sleeps the light goes off: ''
+  How long after that the light goes off: ''
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : ''
   How many labels to print: ''
@@ -6943,7 +6943,7 @@ translations:
   Turn off when idle: ''
   Turn on the lights your light buttons control. Off leaves them as they are.: ''
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: ''
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: ''
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: ''
   Turn the extruder heater off after a load or unload finishes: ''
   Turn the nozzle heater off first: ''
   Turn the pairing code off on the printer's own screen.: ''

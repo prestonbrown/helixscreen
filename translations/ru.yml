@@ -2873,7 +2873,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
   How fast filament is pushed back on eject: "Как быстро филамент задвигается обратно при извлечении"
   How fast the head moves while changing tools: Скорость головки при смене инструмента
-  How long after the screen sleeps the light goes off: 'Через сколько после засыпания экрана гаснет свет'
+  How long after that the light goes off: 'Через сколько после этого гаснет свет'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)'
   How many labels to print: Сколько этикеток напечатать
@@ -6985,7 +6985,7 @@ translations:
   Turn off when idle: 'Выключать при простое'
   Turn on the lights your light buttons control. Off leaves them as they are.: 'Включает свет, которым управляют кнопки света. Если выключено, свет остаётся как есть.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Переверните штангенциркуль. Вставьте каждую малую губку в её прорезь и положите штангу ровно на две низкие планки.
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера.'
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: 'Выключает свет камеры, когда экран тускнеет, засыпает или показывает заставку. Во время печати свет горит.'
   Turn the extruder heater off after a load or unload finishes: Выключать нагреватель экструдера после загрузки или выгрузки
   Turn the nozzle heater off first: Сначала выключите нагреватель сопла
   Turn the pairing code off on the printer's own screen.: 'Отключите код сопряжения на экране самого принтера.'

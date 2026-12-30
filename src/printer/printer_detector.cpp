@@ -1175,10 +1175,10 @@ PrinterDetectionResult execute_printer_heuristics(const json& printer,
 
 PrinterDetectionResult PrinterDetector::detect(const PrinterHardwareData& hardware) {
     // Verbose debug output for troubleshooting detection issues
-    spdlog::info("[PrinterDetector] Running detection with {} sensors, {} fans, hostname '{}'",
-                 hardware.sensors.size(), hardware.fans.size(), hardware.hostname);
-    spdlog::info("[PrinterDetector]   printer_objects: {}, steppers: {}, kinematics: '{}'",
-                 hardware.printer_objects.size(), hardware.steppers.size(), hardware.kinematics);
+    spdlog::debug("[PrinterDetector] Running detection with {} sensors, {} fans, hostname '{}'",
+                  hardware.sensors.size(), hardware.fans.size(), hardware.hostname);
+    spdlog::debug("[PrinterDetector]   printer_objects: {}, steppers: {}, kinematics: '{}'",
+                  hardware.printer_objects.size(), hardware.steppers.size(), hardware.kinematics);
 
     // The resident database holds no heuristics, so detection matches against
     // a copy that keeps them and is freed on return. The resident load comes
@@ -1734,7 +1734,7 @@ struct ListCache {
             }
         }
 
-        spdlog::info("[PrinterDetector] Built list with {} printer types", names.size());
+        spdlog::debug("[PrinterDetector] Built list with {} printer types", names.size());
         built = true;
     }
 };
@@ -1933,8 +1933,8 @@ PrePrintOptionSet PrinterDetector::get_pre_print_option_set(const std::string& p
         return result;
     }
     result = parse_pre_print_option_set(*options);
-    spdlog::info("[PrinterDetector] Found {} pre-print options for '{}' (macro: {})",
-                 result.options.size(), printer_name, result.macro_name);
+    spdlog::debug("[PrinterDetector] Found {} pre-print options for '{}' (macro: {})",
+                  result.options.size(), printer_name, result.macro_name);
     return result;
 }
 
@@ -2482,7 +2482,7 @@ bool PrinterDetector::auto_detect_and_save(const helix::PrinterDiscovery& discov
             // Custom/Other default for the user to correct, and a later reconnect
             // with a fuller discovery snapshot gets another chance instead of
             // being locked out by a non-empty saved type.
-            spdlog::info("[PrinterDetector] Leaving printer type unset for the user to choose");
+            spdlog::debug("[PrinterDetector] Leaving printer type unset for the user to choose");
             return false;
         }
 

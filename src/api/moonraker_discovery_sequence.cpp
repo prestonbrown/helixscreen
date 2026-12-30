@@ -422,7 +422,7 @@ void MoonrakerDiscoverySequence::on_identified(uint64_t seq, const json& identif
 
     if (const json* result = helix::json_util::find_member(identify_response, "result")) {
         const int conn_id = helix::json_util::read_field<int>(*result, "connection_id").value_or(0);
-        spdlog::info("[Moonraker Client] Identified to Moonraker (connection_id: {})", conn_id);
+        spdlog::debug("[Moonraker Client] Identified to Moonraker (connection_id: {})", conn_id);
         identified_.store(true);
         helix::moonraker_auth::mark_authorized();
     } else if (const json* error = helix::json_util::find_member(identify_response, "error")) {
@@ -490,7 +490,7 @@ void MoonrakerDiscoverySequence::discover_power_devices() {
         [](const json& response) {
             auto devices =
                 std::make_shared<std::vector<PowerDevice>>(parse_power_devices(response));
-            spdlog::info("[Moonraker Client] Power device detection: {} devices", devices->size());
+            spdlog::debug("[Moonraker Client] Power device detection: {} devices", devices->size());
             get_printer_state().capabilities_state().set_power_device_count(
                 static_cast<int>(devices->size()));
             // Marshal to UI thread — set_devices creates LVGL subjects
@@ -530,7 +530,7 @@ void MoonrakerDiscoverySequence::discover_sensors() {
 
     api->get_sensors(
         [](const std::vector<helix::SensorInfo>& sensors, const nlohmann::json& initial_values) {
-            spdlog::info("[Moonraker Client] Sensor detection: {} sensors", sensors.size());
+            spdlog::debug("[Moonraker Client] Sensor detection: {} sensors", sensors.size());
             get_printer_state().capabilities_state().set_sensor_count(
                 static_cast<int>(sensors.size()));
             auto sensors_copy = std::make_shared<std::vector<helix::SensorInfo>>(sensors);
@@ -1214,8 +1214,8 @@ void MoonrakerDiscoverySequence::apply_server_components(uint64_t seq, const jso
         // and the material dropdown came up empty.
         get_printer_state().capabilities_state().set_spoolman_available(false);
     } else {
-        spdlog::info("[Moonraker Client] Spoolman component detected, "
-                     "checking status...");
+        spdlog::debug("[Moonraker Client] Spoolman component detected, "
+                      "checking status...");
         // Fire-and-forget status check - updates PrinterState async.
         query_spoolman_status(seq);
     }
@@ -1228,7 +1228,7 @@ void MoonrakerDiscoverySequence::apply_server_components(uint64_t seq, const jso
     bool has_timelapse_component =
         std::find(components.begin(), components.end(), "timelapse") != components.end();
     if (has_timelapse_component) {
-        spdlog::info("[Moonraker Client] Timelapse component detected");
+        spdlog::debug("[Moonraker Client] Timelapse component detected");
         // Card visibility must not depend on the settings
         // fetch — surface the row immediately.
         get_printer_state().set_timelapse_available(true);
@@ -1246,7 +1246,7 @@ void MoonrakerDiscoverySequence::apply_server_components(uint64_t seq, const jso
     bool has_job_queue_component =
         std::find(components.begin(), components.end(), "job_queue") != components.end();
     if (has_job_queue_component) {
-        spdlog::info("[Moonraker Client] Job queue component detected");
+        spdlog::debug("[Moonraker Client] Job queue component detected");
         get_printer_state().capabilities_state().set_job_queue_available(true);
     }
 
@@ -1795,7 +1795,7 @@ void MoonrakerDiscoverySequence::publish_mcu_results(McuQueryState& state) {
         spdlog::info("[Moonraker Client] Primary MCU: {}", primary_mcu);
     }
     if (mcu_list.size() > 1) {
-        spdlog::info("[Moonraker Client] All MCUs: {}", json(mcu_list).dump());
+        spdlog::debug("[Moonraker Client] All MCUs: {}", json(mcu_list).dump());
     }
 }
 
@@ -1878,7 +1878,7 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         json::array({"progress", "layer", "layer_count", "is_active", "file_position"});
     subscription_objects["toolhead"] =
         json::array({"position", "homed_axes", "kinematics", "extruder", "max_velocity",
-                     "axis_minimum", "axis_maximum"});
+                     "max_accel", "axis_minimum", "axis_maximum"});
     subscription_objects["gcode_move"] =
         json::array({"gcode_position", "speed", "speed_factor", "extrude_factor", "homing_origin"});
     subscription_objects["motion_report"] =
@@ -2107,12 +2107,12 @@ void MoonrakerDiscoverySequence::complete_discovery_subscription(uint64_t seq) {
 
     const auto mcus = hw.mcus();
     if (!mcus.empty()) {
-        spdlog::info("[Moonraker Client] Subscribing to {} MCU object(s): {}", mcus.size(),
-                     json(mcus).dump());
+        spdlog::debug("[Moonraker Client] Subscribing to {} MCU object(s): {}", mcus.size(),
+                      json(mcus).dump());
     }
 
-    spdlog::info("[Moonraker Client] Subscribing to {} fans: {}", hw.fans().size(),
-                 json(hw.fans()).dump());
+    spdlog::debug("[Moonraker Client] Subscribing to {} fans: {}", hw.fans().size(),
+                  json(hw.fans()).dump());
     if (hw.has_fan_feedback()) {
         spdlog::debug("[MoonrakerDiscoverySequence] Subscribing to fan_feedback for RPM data");
     }
@@ -2123,23 +2123,23 @@ void MoonrakerDiscoverySequence::complete_discovery_subscription(uint64_t seq) {
             helix::json_util::for_each_member(
                 filament_objects,
                 [&](const std::string& key, const json&) { names.push_back(key); });
-            spdlog::info("[Moonraker Client] Subscribing to {} filament system objects ({}): {}",
-                         names.size(), ams_type_to_string(hw.mmu_type()), json(names).dump());
+            spdlog::debug("[Moonraker Client] Subscribing to {} filament system objects ({}): {}",
+                          names.size(), ams_type_to_string(hw.mmu_type()), json(names).dump());
         }
     }
     spdlog::debug("[Moonraker Client] Power-loss recovery fields: {}",
                   helix::plr_required_status_fields(hw).dump());
     if (helix::zoffset::firmware_persists_z_offset(hw)) {
-        spdlog::info("[Moonraker Client] Subscribing persisted z-offset objects ({})",
-                     helix::zoffset::persistence_provider_name(hw));
+        spdlog::debug("[Moonraker Client] Subscribing persisted z-offset objects ({})",
+                      helix::zoffset::persistence_provider_name(hw));
     }
     if (hw.has_width_sensors()) {
-        spdlog::info("[Moonraker Client] Subscribing to {} width sensors",
-                     hw.width_sensor_objects().size());
+        spdlog::debug("[Moonraker Client] Subscribing to {} width sensors",
+                      hw.width_sensor_objects().size());
     }
     if (hw.has_tool_changer()) {
-        spdlog::info("[Moonraker Client] Subscribing to toolchanger + {} tool objects",
-                     hw.tool_names().size());
+        spdlog::debug("[Moonraker Client] Subscribing to toolchanger + {} tool objects",
+                      hw.tool_names().size());
     }
 
     {
@@ -2228,7 +2228,7 @@ void MoonrakerDiscoverySequence::finish_discovery_subscription(const PrinterDisc
         // Moonraker returns current values in result.status
         if (const json* status_json = helix::json_util::find_member(*result, "status")) {
             const auto& status = *status_json;
-            spdlog::info("[Moonraker Client] Processing initial printer state from subscription");
+            spdlog::debug("[Moonraker Client] Processing initial printer state from subscription");
             // Replayed at the end of discovery, after live frames that arrive meanwhile.
             status_generation = client_.note_status_snapshot_taken();
 

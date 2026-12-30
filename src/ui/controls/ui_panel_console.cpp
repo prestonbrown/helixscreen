@@ -287,7 +287,7 @@ void ConsolePanel::fetch_history() {
     api->get_gcode_store(
         kFetchCount,
         [this, token = lifetime_.token()](const std::vector<GcodeStoreEntry>& entries) {
-            spdlog::info("[Console] Received {} gcode entries", entries.size());
+            spdlog::debug("[Console] Received {} gcode entries", entries.size());
 
             // Convert to our entry format on background thread (no LVGL calls)
             std::vector<GcodeEntry> converted;

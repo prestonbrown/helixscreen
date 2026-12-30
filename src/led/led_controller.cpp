@@ -21,8 +21,10 @@
 #include "led/led_device_page.h"
 #include "led_wled_json.h"
 #include "moonraker_error.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "rest_response.h"
 #include "status_dispatch.h"
@@ -119,6 +121,7 @@ void LedController::init(IMoonrakerAPI* api, IMoonrakerClient* client) {
         [](LedController* self, int state) {
             if (state != static_cast<int>(helix::ConnectionState::CONNECTED)) {
                 self->force_clear_in_flight();
+                self->drop_fades();
             }
         },
         get_printer_state().get_subjects_lifetime());
@@ -136,6 +139,7 @@ void LedController::init(IMoonrakerAPI* api, IMoonrakerClient* client) {
         [](LedController* self, int state) {
             if (state != static_cast<int>(helix::KlippyState::READY)) {
                 self->force_clear_in_flight();
+                self->drop_fades();
             }
         },
         get_printer_state().get_subjects_lifetime());
@@ -143,7 +147,7 @@ void LedController::init(IMoonrakerAPI* api, IMoonrakerClient* client) {
     initialized_ = true;
     load_config();
     publish_controllable_state();
-    spdlog::info("[LedController] Initialized");
+    spdlog::debug("[LedController] Initialized");
 }
 
 void LedController::deinit() {
@@ -158,6 +162,7 @@ void LedController::deinit() {
     // init. Deferred settle callbacks from the previous session are now dead
     // (token expired), so they will never decrement the counter themselves.
     force_clear_in_flight();
+    drop_fades();
 
     native_.clear();
     native_.forget_state();
@@ -248,7 +253,7 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
             pin.supports_white = false;
             pin.is_pwm = true; // Default to PWM; configfile will override if needed
             output_pin_.add_pin(pin);
-            spdlog::info("[LedController] Discovered output_pin LED: {} -> {}", led_id, display);
+            spdlog::debug("[LedController] Discovered output_pin LED: {} -> {}", led_id, display);
             continue;
         }
 
@@ -290,7 +295,7 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     }
 
     if (native_.is_available()) {
-        spdlog::info("[LedController] Discovered {} native LED strip(s)", native_.strips().size());
+        spdlog::debug("[LedController] Discovered {} native LED strip(s)", native_.strips().size());
     }
 
     // LED effects
@@ -302,7 +307,7 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     }
 
     if (effects_.is_available()) {
-        spdlog::info("[LedController] Discovered {} LED effect(s)", effects_.effects().size());
+        spdlog::debug("[LedController] Discovered {} LED effect(s)", effects_.effects().size());
     }
 
     // LED macros — store as candidates for settings UI, don't create devices
@@ -312,8 +317,8 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     }
 
     if (!discovered_led_macros_.empty()) {
-        spdlog::info("[LedController] Discovered {} LED macro candidate(s)",
-                     discovered_led_macros_.size());
+        spdlog::debug("[LedController] Discovered {} LED macro candidate(s)",
+                      discovered_led_macros_.size());
     }
 
     // A bare ON/OFF pair is unambiguous, so promote it to a real device rather
@@ -325,8 +330,8 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     rebuild_macro_backend();
 
     if (macro_.is_available()) {
-        spdlog::info("[LedController] Loaded {} configured macro device(s)",
-                     macro_.macros().size());
+        spdlog::debug("[LedController] Loaded {} configured macro device(s)",
+                      macro_.macros().size());
     }
 
     // The clear() calls above dropped every capability the configfile set.
@@ -437,8 +442,8 @@ void LedController::discover_wled_strips() {
             // MAIN THREAD: apply discovered strips, then chain server config fetch
             token.defer("LedController::wled_strips_apply",
                         [this, gen, discovered = std::move(discovered)]() mutable {
-                            spdlog::info("[LedController] Discovered {} WLED strip(s)",
-                                         discovered.size());
+                            spdlog::debug("[LedController] Discovered {} WLED strip(s)",
+                                          discovered.size());
                             for (auto& strip : discovered) {
                                 wled_.add_strip(strip);
                             }
@@ -546,7 +551,7 @@ void LedController::update_effect_targets(const nlohmann::json& configfile_confi
             }
         });
 
-    spdlog::info("[LedController] Updated effect targets for {} effect(s)", updated);
+    spdlog::debug("[LedController] Updated effect targets for {} effect(s)", updated);
 }
 
 void LedController::update_output_pin_config(const nlohmann::json& configfile_config) {
@@ -721,6 +726,22 @@ void NativeBackend::set_color(const std::string& strip_id, double r, double g, d
 
     // Cache the color we're sending
     strip_colors_[strip_id] = {r, g, b, w};
+
+    send_color(strip_id, {r, g, b, w}, std::move(on_success), std::move(on_error),
+               std::move(on_queued), silent);
+}
+
+void NativeBackend::cache_color(const std::string& strip_id, const StripColor& color) {
+    strip_colors_[strip_id] = color;
+}
+
+void NativeBackend::send_color(const std::string& strip_id, const StripColor& color,
+                               SuccessCallback on_success, ErrorCallback on_error,
+                               SuccessCallback on_queued, bool silent) {
+    if (!require_api(api_, "NativeBackend::send_color", strip_id, on_error)) {
+        return;
+    }
+    const auto [r, g, b, w] = color;
 
     spdlog::debug("[NativeBackend] set_color: {} r={:.2f} g={:.2f} b={:.2f} w={:.2f}", strip_id, r,
                   g, b, w);
@@ -1201,15 +1222,6 @@ void MacroBackend::execute_custom_action(const std::string& macro_gcode,
                         /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr, caller_surfaces);
 }
 
-bool MacroBackend::has_known_state(const std::string& macro_name) const {
-    for (const auto& macro : macros_) {
-        if (macro.display_name == macro_name) {
-            return macro.type == MacroLedType::ON_OFF;
-        }
-    }
-    return false;
-}
-
 // OutputPinBackend
 
 void OutputPinBackend::add_pin(const LedStripInfo& pin) {
@@ -1240,6 +1252,18 @@ void OutputPinBackend::set_value(const std::string& pin_id, double value,
 
     // Cache the value we're sending: a reader may ask before Klipper's next status.
     pin_values_[pin_id] = value;
+
+    send_value(pin_id, value, std::move(on_success), std::move(on_error), std::move(on_queued),
+               silent);
+}
+
+void OutputPinBackend::send_value(const std::string& pin_id, double value,
+                                  NativeBackend::SuccessCallback on_success,
+                                  NativeBackend::ErrorCallback on_error,
+                                  NativeBackend::SuccessCallback on_queued, bool silent) {
+    if (!require_api(api_, "OutputPinBackend::send_value", pin_id, on_error)) {
+        return;
+    }
 
     // Extract pin name from "output_pin <name>" format
     std::string pin_name = pin_id;
@@ -1561,15 +1585,151 @@ void LedController::send_look(const std::string& strip_id, uint32_t rgb, double 
     if (device == nullptr) {
         return;
     }
-    const double scale = (brightness_pct > 0 ? brightness_pct : 100) / 100.0;
-    const Look look = fit_look(rgb, w, *device);
-    double r = 0.0, g = 0.0, b = 0.0;
-    unpack_rgb(look.rgb, r, g, b);
-    native_.set_color(strip_id, r * scale, g * scale, b * scale, look.w * scale,
-                      std::move(on_success), std::move(on_error), std::move(on_queued), silent);
+    const auto c = look_color(*device, rgb, w, brightness_pct);
+    native_.set_color(strip_id, c.r, c.g, c.b, c.w, std::move(on_success), std::move(on_error),
+                      std::move(on_queued), silent);
 }
 
-void LedController::set_power(const std::vector<std::string>& ids, bool on, bool silent) {
+NativeBackend::StripColor LedController::look_color(const LedStripInfo& device, uint32_t rgb,
+                                                    double w, int brightness_pct) const {
+    const double scale = (brightness_pct > 0 ? brightness_pct : 100) / 100.0;
+    const Look look = fit_look(rgb, w, device);
+    double r = 0.0, g = 0.0, b = 0.0;
+    unpack_rgb(look.rgb, r, g, b);
+    return {std::clamp(r * scale, 0.0, 1.0), std::clamp(g * scale, 0.0, 1.0),
+            std::clamp(b * scale, 0.0, 1.0), std::clamp(look.w * scale, 0.0, 1.0)};
+}
+
+bool LedController::fade_blocked() {
+    auto& ps = get_printer_state();
+    return !ps.network_state().takes_gcode() ||
+           job_holds_machine(ps.print_state().get_print_lifecycle()) ||
+           ps.is_external_blocking_operation_active();
+}
+
+namespace {
+bool same_levels(const NativeBackend::StripColor& a, const NativeBackend::StripColor& b) {
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.w == b.w;
+}
+
+bool is_lit(const NativeBackend::StripColor& c) {
+    return c.r > 0.0 || c.g > 0.0 || c.b > 0.0 || c.w > 0.0;
+}
+} // namespace
+
+bool LedController::fade_power(const std::string& id, bool on, bool silent,
+                               const NativeBackend::StripColor* to) {
+    if (fade_blocked()) {
+        return false;
+    }
+    const auto backend = backend_for_strip(id);
+    const auto effects = effects_.effects_for_strip(id);
+    if (std::any_of(effects.begin(), effects.end(),
+                    [](const LedEffectInfo& e) { return e.enabled; })) {
+        return false;
+    }
+
+    const bool turning = fade_.fading(id);
+    auto tok = lifetime_.token();
+    const auto main_thread = [tok](LightFade::Done done) {
+        return [tok, done]() { tok.defer("LedController::light_fade_answer", done); };
+    };
+    const auto failed = [](std::function<void()> then) {
+        return [then](const std::string& msg) {
+            spdlog::warn("[LedController] Light fade command failed: {}", msg);
+            then();
+        };
+    };
+    LightFade::Light light;
+    light.released = [this, id]() {
+        pending_query_ids_.insert(id);
+        query_led_state();
+    };
+
+    if (backend == LedBackendType::NATIVE) {
+        const auto* device = find_strip(native_.strips(), id);
+        if (device == nullptr || !native_.has_strip_color(id)) {
+            return false;
+        }
+        const auto now = native_.get_strip_color(id);
+        if (!turning && is_lit(now) == on) {
+            return false;
+        }
+        const uint32_t rgb = last_color_.rgb;
+        const double white = last_color_.white;
+        const int pct = last_brightness_;
+        const auto look = !on ? now : to ? *to : look_color(*device, rgb, white, pct);
+        const auto end = on ? look : NativeBackend::StripColor{};
+        native_.cache_color(id, end);
+        light.step = [this, id, look, main_thread, failed](double level, LightFade::Done done) {
+            const auto answered = main_thread(std::move(done));
+            native_.send_color(id, {look.r * level, look.g * level, look.b * level, look.w * level},
+                               answered, failed(answered), answered, /*silent=*/true);
+        };
+        light.finish = [this, id, end, silent, main_thread, failed](LightFade::Done done) {
+            const auto answered = main_thread(std::move(done));
+            native_.set_color(id, end.r, end.g, end.b, end.w, answered, failed(answered), answered,
+                              silent);
+        };
+        light.overwritten = [this, id, end]() {
+            return !same_levels(native_.get_strip_color(id), end);
+        };
+    } else if (backend == LedBackendType::OUTPUT_PIN) {
+        if (!output_pin_.is_pwm(id) || !output_pin_.has_value(id)) {
+            return false;
+        }
+        const double now = output_pin_.get_value(id);
+        if (!turning && (now > 0.0) == on) {
+            return false;
+        }
+        const double look = on ? 1.0 : now;
+        const double end = on ? 1.0 : 0.0;
+        output_pin_.cache_value(id, end);
+        light.step = [this, id, look, main_thread, failed](double level, LightFade::Done done) {
+            const auto answered = main_thread(std::move(done));
+            output_pin_.send_value(id, look * level, answered, failed(answered), answered,
+                                   /*silent=*/true);
+        };
+        light.finish = [this, id, end, silent, main_thread, failed](LightFade::Done done) {
+            const auto answered = main_thread(std::move(done));
+            output_pin_.set_value(id, end, answered, failed(answered), answered, silent);
+        };
+        light.overwritten = [this, id, end]() { return output_pin_.get_value(id) != end; };
+    } else {
+        return false;
+    }
+
+    if (!silent) {
+        // The steps go out silent, and the first may already put idle_timeout in Printing.
+        get_printer_state().app_command_episode().note_untracked_send();
+    }
+    fade_.start(id, on, std::move(light));
+    arm_fade_timer();
+    return true;
+}
+
+void LedController::arm_fade_timer() {
+    if (fade_timer_) {
+        return;
+    }
+    fade_timer_.reset(lv_timer_create(
+        [](lv_timer_t* t) {
+            auto* self = static_cast<LedController*>(lv_timer_get_user_data(t));
+            self->fade_.tick();
+            if (!self->fade_.active()) {
+                self->fade_timer_.reset();
+            }
+        },
+        LightFade::kStepMs, this));
+}
+
+void LedController::drop_fades() {
+    fade_.clear();
+    fade_timer_.reset();
+}
+
+void LedController::set_power(const std::vector<std::string>& ids, bool on, bool silent,
+                              bool fade) {
     if (ids.empty()) {
         spdlog::debug("[LedController] set_power({}) - no devices", on);
         return;
@@ -1642,6 +1802,15 @@ void LedController::set_power(const std::vector<std::string>& ids, bool on, bool
             spdlog::debug("[LedController] set_power: '{}' is not a discovered device", strip_id);
             continue;
         }
+        // A fade already heading there carries on; anything else replaces it.
+        if (fade && fade_.heading(strip_id, on)) {
+            continue;
+        }
+        if (fade && fade_power(strip_id, on, silent)) {
+            bump_state_version();
+            continue;
+        }
+        fade_.drop(strip_id);
         if (*backend_type == LedBackendType::NATIVE ||
             *backend_type == LedBackendType::OUTPUT_PIN) {
             pending_query_ids_.insert(strip_id);
@@ -1764,12 +1933,19 @@ LightLook LedController::capture_look(const std::string& id) const {
     return look;
 }
 
-void LedController::restore_look(const std::string& id, const LightLook& look, bool silent) {
+void LedController::restore_look(const std::string& id, const LightLook& look, bool silent,
+                                 bool fade) {
     const bool lit = look.r > 0.0 || look.g > 0.0 || look.b > 0.0 || look.w > 0.0;
     if (!look.has_color || !lit || backend_for_strip(id) != LedBackendType::NATIVE) {
         // Nothing exact to send: the controller's own on-look, then any effects.
-        set_power({id}, true, silent);
+        set_power({id}, true, silent, fade && look.effects.empty());
+    } else if (fade && look.effects.empty() && [&] {
+                   const NativeBackend::StripColor color{look.r, look.g, look.b, look.w};
+                   return fade_power(id, true, silent, &color);
+               }()) {
+        bump_state_version();
     } else {
+        fade_.drop(id);
         pending_query_ids_.insert(id);
         native_.set_color(id, look.r, look.g, look.b, look.w, nullptr, nullptr, nullptr, silent);
     }
@@ -1788,7 +1964,7 @@ bool LedController::toggle_power(const std::vector<std::string>& ids) {
         last_sent_on = last_sent_on || (it != macro_last_sent_on_.end() && it->second);
     }
     const bool on = next_power_on(states, last_sent_on);
-    set_power(ids, on);
+    set_power(ids, on, /*silent=*/false, /*fade=*/true);
     return on;
 }
 
@@ -1841,7 +2017,25 @@ DeviceState LedController::device_state(const std::string& id) const {
     return s;
 }
 
-void LedController::update_from_status(const nlohmann::json& status) {
+void LedController::update_from_status(const nlohmann::json& frame) {
+    // A fading light reports levels on the way; the caches already hold where it ends.
+    std::vector<std::string> fading;
+    if (fade_.active()) {
+        helix::json_util::for_each_member(frame,
+                                          [&](const std::string& key, const nlohmann::json&) {
+                                              if (fade_.fading(key)) {
+                                                  fading.push_back(key);
+                                              }
+                                          });
+    }
+    nlohmann::json held;
+    if (!fading.empty()) {
+        held = frame;
+        for (const auto& key : fading) {
+            held.erase(key);
+        }
+    }
+    const nlohmann::json& status = fading.empty() ? frame : held;
     const bool native = native_.update_from_status(status);
     const bool effects = effects_.update_from_status(status);
     const bool pins = output_pin_.update_from_status(status);
@@ -2253,8 +2447,8 @@ void LedController::seed_auto_paired_macros() {
         used_names.insert(info.display_name);
         seeded.insert(base);
         added = true;
-        spdlog::info("[LedController] Auto-paired {} / {} as LED device '{}'", on_macro, off_macro,
-                     info.display_name);
+        spdlog::debug("[LedController] Auto-paired {} / {} as LED device '{}'", on_macro, off_macro,
+                      info.display_name);
     }
 
     if (!added) {

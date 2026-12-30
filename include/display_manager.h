@@ -348,6 +348,11 @@ class DisplayManager : public helix::ICalibrationSink {
         m_sleep.register_callback(std::move(cb));
     }
 
+    /// DisplaySleepController::register_in_use_callback.
+    void register_screen_in_use_callback(std::function<void(bool in_use)> cb) {
+        m_sleep.register_in_use_callback(std::move(cb));
+    }
+
     /// The redraw rate while someone touches the screen.
     const helix::TouchPacer& touch_pacer() const {
         return m_touch_pacer;

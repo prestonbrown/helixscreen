@@ -113,8 +113,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "An unload arms a grace that one take spends a
     step(backend, AmsAction::LOADING);
     step(backend, AmsAction::IDLE);
     CHECK_FALSE(armed());
+    // A swap ends with filament in, so it excuses no removal.
+    step(backend, AmsAction::UNLOADING);
+    step(backend, AmsAction::LOADING);
+    step(backend, AmsAction::IDLE);
+    CHECK_FALSE(armed());
+    // The unload ends while the toolhead sensor still sees filament, which
+    // empties afterwards: that is not filament coming back.
+    backend->report_loaded(true);
     step(backend, AmsAction::UNLOADING);
     step(backend, AmsAction::IDLE);
+    CHECK(armed());
+    backend->report_loaded(false);
+    ams.sync_from_backend();
     CHECK(armed());
     // Filament back at the toolhead retires it.
     backend->report_loaded(true);

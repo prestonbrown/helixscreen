@@ -194,7 +194,11 @@ TEST_CASE_METHOD(LedConfigFixture,
         CHECK(ctrl.last_color() == row.color);
         CHECK(ctrl.color_presets() == row.want);
 
+        ctrl.set_last_white(0.5);
         ctrl.save_config();
+        ctrl.set_last_white(0.0);
+        ctrl.load_config();
+        CHECK(ctrl.last_white() == Catch::Approx(0.5).margin(0.001));
         CHECK(cfg->get_json(cfg->df() + "leds/last_color") == row.saved_color);
         CHECK(cfg->get_json(cfg->df() + "leds/color_presets") == row.saved_presets);
     }

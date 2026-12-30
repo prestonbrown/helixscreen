@@ -139,8 +139,8 @@ void XmlHotReloader::start(const std::vector<std::string>& xml_dirs, int poll_in
     poll_interval_ms_ = poll_interval_ms;
     initial_scan(xml_dirs);
 
-    spdlog::info("[HotReload] Watching {} XML files across {} directories (poll every {}ms)",
-                 file_mtimes_.size(), xml_dirs.size(), poll_interval_ms_);
+    spdlog::debug("[HotReload] Watching {} XML files across {} directories (poll every {}ms)",
+                  file_mtimes_.size(), xml_dirs.size(), poll_interval_ms_);
 
     running_.store(true);
     poll_thread_ = helix::make_thread(&XmlHotReloader::poll_loop, this);
@@ -244,7 +244,7 @@ void XmlHotReloader::initial_scan(const std::vector<std::string>& xml_dirs) {
             breakdown += ", ";
         breakdown += bucket + ": " + std::to_string(n);
     }
-    spdlog::info("[HotReload] Scan complete ({} files) [{}]", file_mtimes_.size(), breakdown);
+    spdlog::debug("[HotReload] Scan complete ({} files) [{}]", file_mtimes_.size(), breakdown);
 }
 
 void XmlHotReloader::poll_loop() {

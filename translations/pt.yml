@@ -2873,7 +2873,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Quão longe o filamento é empurrado de volta para a caixa na ejeção (mm)
   How fast filament is pushed back on eject: "Com que rapidez o filamento é empurrado de volta ao ejetar"
   How fast the head moves while changing tools: Velocidade do cabeçote durante a troca de ferramenta
-  How long after the screen sleeps the light goes off: 'Quanto tempo depois da suspensão da tela a luz se apaga'
+  How long after that the light goes off: 'Quanto tempo depois disso a luz se apaga'
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : 'Quanto tempo segurar para contar como pressão longa, em ms (aumente se o modo de edição ou outras ações dispararem por acidente)'
   How many labels to print: Quantas etiquetas imprimir
@@ -6985,7 +6985,7 @@ translations:
   Turn off when idle: 'Desligar em inatividade'
   Turn on the lights your light buttons control. Off leaves them as they are.: 'Liga as luzes que os botões de luz controlam. Desativado, ficam como estão.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Vire o paquímetro. Encaixe cada garra pequena na sua fenda e apoie a haste plana nas duas barras baixas.
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: 'Apaga a luz da câmara quando a tela suspende e acende ao despertar. Só com a impressora ociosa.'
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: 'Apaga a luz da câmara quando a tela escurece, suspende ou mostra uma proteção de tela. Fica acesa durante a impressão.'
   Turn the extruder heater off after a load or unload finishes: Desliga o aquecedor do extrusor ao concluir um carregamento ou descarregamento
   Turn the nozzle heater off first: Desligue primeiro o aquecedor do bico
   Turn the pairing code off on the printer's own screen.: 'Desative o código de pareamento na própria tela da impressora.'
