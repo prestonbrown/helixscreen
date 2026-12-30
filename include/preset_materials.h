@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace helix {
 class PrinterTemperatureState;
@@ -53,6 +54,11 @@ std::string name(int slot);
 
 /// All preset material names, slot-indexed.
 std::array<std::string, kPresetCount> all();
+
+/// The materials a button of @p material stands for, its own first: ABS and ASA share a
+/// nozzle range and compat group, so the generic ABS button stands for both. name() stays
+/// "ABS": it keys temps and compat.
+[[nodiscard]] std::vector<std::string> button_materials(const std::string& material);
 
 /// The slot whose preset fits @p material: the one named exactly so, else the first
 /// of the same compatibility group whose nozzle temperature is in the material's
