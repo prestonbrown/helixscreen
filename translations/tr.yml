@@ -312,6 +312,7 @@ translations:
   A large file can take a minute.: "Büyük bir dosya bir dakika sürebilir."
   "A left, B right": "A sol, B sağ"
   "A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.": "Parmak eklemiyle hafifçe vurmak, baskı kafasının kendi titreşimini tanıtır; böylece kayış titreşimiyle karıştırılmaz. İsterseniz atlayın."
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'Yazıcının bir sınırı ve onunla birlikte aralık değişti. Kontrol edip yeniden yazdırın.'
   "A load was asked for while the toolhead holds filament the Box has no record of.": "Baskı kafasında kutunun tanımadığı bir filament varken yükleme istendi."
   "A lower, B upper": "A alt, B üst"
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4845,6 +4846,7 @@ translations:
   "Replace the chamber air filter": "Hazne hava filtresini değiştirin"
   "Replace the filter element.": "Filtre elemanını değiştirin."
   Replace this page?: 'Bu sayfa değiştirilsin mi?'
+  Replaces {} for {}.: 'Eski {} ({}) değerinin yerini alır.'
   "Replay Welcome Tour": "Karşılama Turunu Yeniden Göster"
   "Replenish ignores color": "Otomatik takviye rengi dikkate almaz"
   "Replenishing filament...": "Filament takviyesi yapılıyor..."
@@ -5164,6 +5166,7 @@ translations:
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
   Saved. Try again with other speeds.: 'Kaydedildi. Başka hızlarla yeniden deneyin.'
   "Saves a camera photo after layer 2 and when each print ends, shown in print history.": "2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."
+  Saves for {}.: '{} için kaydeder.'
   "Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.": "Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."
   Saves to Klipper config and restarts Klipper.: "Klipper yapılandırmasına kaydeder ve Klipper'ı yeniden başlatır."
   "Saves to Klipper config and restarts firmware.": "Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."
@@ -6347,6 +6350,7 @@ translations:
   "The slot asked to eject still has its filament loaded in the toolhead.": "Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."
   "The slot chosen for this tool change has no filament at its inlet.": "Bu kafa değişimi için seçilen yuvanın girişinde filament yok."
   "The speed of one fan you choose": "Seçtiğiniz tek bir fanın hızı"
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'Baskı sırasında hız veya akış değiştirildi, bu yüzden sayılar yanlış. Yeniden yazdırın.'
   The spool could not be put back on {}.: 'Makara {} konumuna geri konulamadı.'
   "The spool was added, but the lane didn't take it: {}.": 'Makara eklendi, ancak kanal onu kabul etmedi: {}.'
   The spool's record was saved, but a different spool is here now.: 'Makaranın kaydı saklandı, ancak burada artık başka bir makara var.'
@@ -6468,6 +6472,7 @@ translations:
   "The printer's firmware sets this nozzle size": "Bu nozul boyutunu yazıcının ürün yazılımı belirler"
   The printer's map changed: "Yazıcının haritası değişti"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir.'
+  The printer's speed limits are too low for the test.: 'Yazıcının hız sınırları test için çok düşük.'
   "The printer's state could no longer be read, so the remaining steps did not run.": "Yazıcının durumu artık okunamadığından kalan adımlar çalıştırılmadı."
   "The printer's status isn't known yet, so a print may be running.": "Yazıcının durumu henüz bilinmiyor; devam eden bir baskı olabilir."
   "The probe was used before the printer was homed.": "Prob, yazıcının eksenleri referanslanmadan kullanıldı."

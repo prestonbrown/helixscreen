@@ -239,6 +239,7 @@
   <translation tag="A large file can take a minute."/>
   <translation tag="A left, B right"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like."/>
+  <translation tag="A limit of the printer changed, and the range with it. Check it, then print again."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of."/>
   <translation tag="A lower, B upper"/>
   <translation tag="A macro already sets a skew of its own. Remove that line, then try again.&#10;&#10;{}"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Replace the chamber air filter"/>
   <translation tag="Replace the filter element."/>
   <translation tag="Replace this page?"/>
+  <translation tag="Replaces {} for {}."/>
   <translation tag="Replay Welcome Tour"/>
   <translation tag="Replenish ignores color"/>
   <translation tag="Replenishing filament..."/>
@@ -5055,6 +5057,7 @@
   <translation tag="Saved. The Calibration screen shows the new results."/>
   <translation tag="Saved. Try again with other speeds."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history."/>
+  <translation tag="Saves for {}."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear."/>
   <translation tag="Saves to Klipper config and restarts Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware."/>
@@ -6227,6 +6230,7 @@
   <translation tag="The printer&apos;s firmware sets this nozzle size"/>
   <translation tag="The printer&apos;s map changed"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer."/>
+  <translation tag="The printer&apos;s speed limits are too low for the test."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map."/>
@@ -6271,6 +6275,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet."/>
   <translation tag="The speed of one fan you choose"/>
+  <translation tag="The speed or flow was changed during the print, so its numbers are wrong. Print it again."/>
   <translation tag="The spool could not be put back on {}."/>
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now."/>

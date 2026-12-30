@@ -22,7 +22,8 @@ bottom, a groove between them. Four sides run along X and Y and four at 45 degre
 moves its belts differently. The speed is engraved on the front and the back only, so the other six
 sides stay plain.
 
-- **An outer wall and two inner ones**, no top, no infill, a 5 mm brim. A line is as wide as the
+- **An outer wall and two inner ones**, one for a nozzle over 1.0 mm, whose third line leaves the
+  numbers no room (`number_room_mm()`), no top, no infill, a 5 mm brim. A line is as wide as the
   nozzle and at most 0.2 mm tall: thin lines need little flow, so the flow limit allows more speed.
 - **Every layer takes the same time**, 6 s or what the slowest needs. The inner walls run at
   whatever speed makes up for the outer one, so cooling looks the same on every band.
@@ -44,8 +45,22 @@ set higher slows the fastest bands on short moves; the test does not read that s
 ## The pick
 
 Only a completed print can be judged: a band that was never printed would count as one to avoid.
-The printed speeds wait under the key `wall_speed_run` until the user picks. "None look clean" is an
-answer too and stores every printed speed as one to avoid.
+The printed speeds wait under the key `wall_speed_run` until the user picks.
+
+`LabeledTestOverlay` keeps the run, for this test and the max flow test:
+
+- **From the start of a print** its run is stored in place of the one before it, with a `printing`
+  object. A start that fails puts the old one back.
+- **After an app restart** the session's start (`resume_labeled_print()`) follows the job again. A
+  job that ended meanwhile is offered only when the printer's history says that this very job, by
+  file name and start time, completed; without that the run is dropped.
+- **A speed or flow factor other than 100%** while labeled pieces print makes the numbers wrong, so
+  the part is not offered. Before the first piece it does not count: the file sets both factors.
+  A change made and undone while the app was away is not seen.
+- **The acceleration limit is read again** when the screen opens and before the confirmation. When
+  that changes the range, the screen says so and asks again.
+
+"None look clean" is an answer too and stores every printed speed as one to avoid.
 
 ## The stored result
 

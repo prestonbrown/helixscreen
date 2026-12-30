@@ -308,6 +308,7 @@ translations:
   A large file can take a minute.: "큰 파일은 1분 정도 걸릴 수 있습니다."
   A left, B right: A 왼쪽, B 오른쪽
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 손가락 마디로 가볍게 톡 두드리면 툴헤드 자체의 공진을 학습하여 벨트 진동으로 오인하지 않습니다. 원하면 건너뛸 수 있습니다.
+  A limit of the printer changed, and the range with it. Check it, then print again.: '프린터 한계가 변경되어 범위도 변경되었습니다. 확인한 후 다시 출력하세요.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Box에 기록이 없는 필라멘트가 툴헤드에 들어 있는 상태에서 로드가 요청되었습니다.
   A lower, B upper: A 아래쪽, B 위쪽
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4881,6 +4882,7 @@ translations:
   Replace the chamber air filter: '챔버 공기 필터 교체'
   Replace the filter element.: '필터 엘리먼트를 교체하세요.'
   Replace this page?: '이 페이지를 바꿀까요?'
+  Replaces {} for {}.: '기존 {}({})을 대체합니다.'
   Replay Welcome Tour: '환영 둘러보기 다시 보기'
   Replenish ignores color: '자동 보충 시 색상 무시'
   'Replenishing filament...': '필라멘트 보충 중...'
@@ -5203,6 +5205,7 @@ translations:
   Saved. The Calibration screen shows the new results.: '저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다.'
   Saved. Try again with other speeds.: '저장했습니다. 다른 속도로 다시 해 보세요.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다.'
+  Saves for {}.: '{}용으로 저장합니다.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: '정전 후 출력을 재개할 수 있도록 약 1초마다 출력 위치를 저장합니다. SD 카드 사용 시 수명이 단축될 수 있습니다.'
   Saves to Klipper config and restarts Klipper.: "Klipper 설정에 저장하고 Klipper를 재시작합니다."
   Saves to Klipper config and restarts firmware.: 'Klipper 구성에 저장하고 펌웨어를 재시작합니다.'
@@ -6419,6 +6422,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: '배출을 요청한 슬롯의 필라멘트가 아직 툴헤드에 로드되어 있습니다.'
   The slot chosen for this tool change has no filament at its inlet.: '이 툴 변경에 선택된 슬롯의 진입부에 필라멘트가 없습니다.'
   The speed of one fan you choose: '선택한 단일 팬의 속도'
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: '출력 중에 속도나 유량이 변경되어 숫자가 맞지 않습니다. 다시 출력하세요.'
   The spool could not be put back on {}.: '스풀을 {}(으)로 되돌릴 수 없습니다.'
   "The spool was added, but the lane didn't take it: {}.": '스풀은 추가되었지만 레인에 적용되지 않았습니다: {}.'
   The spool's record was saved, but a different spool is here now.: '스풀 기록은 저장되었지만 지금은 다른 스풀이 있습니다.'
@@ -6540,6 +6544,7 @@ translations:
   The printer's firmware sets this nozzle size: '프린터 펌웨어에서 이 노즐 크기를 설정합니다'
   The printer's map changed: "프린터의 맵이 변경되었습니다"
   The printer's motors are calibrated. The switch is saved on the printer.: '프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다.'
+  The printer's speed limits are too low for the test.: '프린터의 속도 한계가 테스트하기에 너무 낮습니다.'
   The printer's state could no longer be read, so the remaining steps did not run.: '프린터 상태를 더 이상 읽을 수 없어 나머지 단계가 실행되지 않았습니다.'
   The printer's status isn't known yet, so a print may be running.: '프린터 상태가 아직 확인되지 않아 출력이 진행 중일 수 있습니다.'
   The probe was used before the printer was homed.: '프린터가 원점 복귀되기 전에 프로브가 사용되었습니다.'

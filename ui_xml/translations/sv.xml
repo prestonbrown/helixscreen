@@ -254,6 +254,7 @@
   <translation tag="A large file can take a minute." sv="En stor fil kan ta en minut."/>
   <translation tag="A left, B right" sv="A till vänster, B till höger"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." sv="En lätt knackning med knogen mäter skrivhuvudets egen resonans så att den aldrig förväxlas med en rem. Du kan hoppa över detta."/>
+  <translation tag="A limit of the printer changed, and the range with it. Check it, then print again." sv="En av skrivarens gränser ändrades, och intervallet med den. Kontrollera det och skriv ut igen."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." sv="En inmatning begärdes trots att skrivhuvudet innehåller filament som Box inte har någon uppgift om."/>
   <translation tag="A lower, B upper" sv="A nedre, B övre"/>
   <translation tag="A macro already sets a skew of its own. Remove that line, then try again.&#10;&#10;{}" sv="Ett makro ställer redan in en egen skevning. Ta bort den raden och försök igen.&#10;&#10;{}"/>
@@ -4761,6 +4762,7 @@
   <translation tag="Replace the chamber air filter" sv="Byt luftfiltret i kammaren"/>
   <translation tag="Replace the filter element." sv="Byt filterelementet."/>
   <translation tag="Replace this page?" sv="Ersätta den här sidan?"/>
+  <translation tag="Replaces {} for {}." sv="Ersätter {} för {}."/>
   <translation tag="Replay Welcome Tour" sv="Spela upp välkomstrundturen igen"/>
   <translation tag="Replenish ignores color" sv="Påfyllningen bortser från färg"/>
   <translation tag="Replenishing filament..." sv="Fyller på filament..."/>
@@ -5079,6 +5081,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." sv="Sparat. Kalibreringsskärmen visar de nya resultaten."/>
   <translation tag="Saved. Try again with other speeds." sv="Sparat. Försök igen med andra hastigheter."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." sv="Sparar ett kamerafoto efter lager 2 och när varje utskrift slutar. Det visas i utskriftshistoriken."/>
+  <translation tag="Saves for {}." sv="Sparas för {}."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." sv="Sparar utskriftspositionen ungefär en gång i sekunden så att utskriften kan återupptas efter ett strömavbrott. Det ökar slitaget på ett SD-kort."/>
   <translation tag="Saves to Klipper config and restarts Klipper." sv="Sparar i Klippers konfiguration och startar om Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." sv="Sparar i Klippers konfiguration och startar om den fasta programvaran."/>
@@ -6251,6 +6254,7 @@
   <translation tag="The printer&apos;s firmware sets this nozzle size" sv="Skrivarens fasta programvara anger denna munstycksstorlek"/>
   <translation tag="The printer&apos;s map changed" sv="Skrivarens karta ändrades"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." sv="Skrivarens motorer är kalibrerade. Omkopplaren sparas på skrivaren."/>
+  <translation tag="The printer&apos;s speed limits are too low for the test." sv="Skrivarens hastighetsgränser är för låga för testet."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." sv="Skrivarens tillstånd kunde inte längre läsas, så de återstående stegen kördes inte."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." sv="Skrivarens status är ännu inte känd, så en utskrift kan pågå."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." sv="Skrivarens verktyg ändrades. Öppna verktygskartan igen."/>
@@ -6295,6 +6299,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." sv="Platsen som skulle mata ut har fortfarande sitt filament i skrivhuvudet."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." sv="Platsen som valts för verktygsbytet saknar filament vid inloppet."/>
   <translation tag="The speed of one fan you choose" sv="Hastigheten för en fläkt som du väljer"/>
+  <translation tag="The speed or flow was changed during the print, so its numbers are wrong. Print it again." sv="Hastigheten eller flödet ändrades under utskriften, så siffrorna stämmer inte. Skriv ut igen."/>
   <translation tag="The spool could not be put back on {}." sv="Spolen kunde inte sättas tillbaka på {}."/>
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." sv="Spolen lades till, men kanalen tog inte emot den: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." sv="Spolposten sparades, men en annan spole finns här nu."/>

@@ -535,18 +535,22 @@ void ToolpathPrinter::write(const toolpath::PrintJob& job, const std::string& di
 }
 
 void ToolpathPrinter::write_generated(const toolpath::PrintJob& job, const std::string& out) {
-    helix::http::HttpExecutor::slow().submit([this, tok = lifetime_.token(), gen = gen_, job,
-                                              generate = request_.generate, out]() {
-        const std::string gcode = generate(job);
-        std::ofstream file(out, std::ios::binary | std::ios::trunc);
-        file << gcode;
-        file.close();
-        const bool ok = !gcode.empty() && file.good();
-        tok.defer("ToolpathPrinter::generated", [this, ok, gen, out]() { written(ok, gen, out); });
-    });
+    helix::http::HttpExecutor::slow().submit(
+        [this, tok = lifetime_.token(), gen = gen_, job, generate = request_.generate, out]() {
+            const std::string gcode = generate(job);
+            std::ofstream file(out, std::ios::binary | std::ios::trunc);
+            file << gcode;
+            file.close();
+            const bool none = gcode.empty();
+            const bool ok = !none && file.good();
+            tok.defer("ToolpathPrinter::generated", [this, ok, none, gen, out]() {
+                written(ok, gen, out, none ? request_.no_file_text : std::string());
+            });
+        });
 }
 
-void ToolpathPrinter::written(bool ok, uint64_t gen, const std::string& local_path) {
+void ToolpathPrinter::written(bool ok, uint64_t gen, const std::string& local_path,
+                              const std::string& reason) {
     if (gen != gen_ || !preparing_) {
         return;
     }
@@ -554,7 +558,7 @@ void ToolpathPrinter::written(bool ok, uint64_t gen, const std::string& local_pa
         upload(local_path);
     } else {
         std::remove(local_path.c_str());
-        fail(lv_tr("Could not write the print file."));
+        fail(reason.empty() ? std::string(lv_tr("Could not write the print file.")) : reason);
     }
 }
 

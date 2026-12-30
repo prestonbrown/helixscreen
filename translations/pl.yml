@@ -312,6 +312,7 @@ translations:
   A large file can take a minute.: "Duży plik może zająć minutę."
   A left, B right: A po lewej, B po prawej
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Lekkie stuknięcie kostką palca uczy głowicę jej własnego dźwięku, więc nigdy nie zostanie wzięty za pasek. Możesz to pominąć.'
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'Zmienił się limit drukarki, a z nim zakres. Sprawdź go, a potem drukuj ponownie.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Zażądano ładowania, gdy głowica ma filament, którego Box nie ma w zapisach.
   A lower, B upper: A niżej, B wyżej
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4998,6 +4999,7 @@ translations:
   Replace the chamber air filter: Wymień filtr powietrza komory
   Replace the filter element.: Wymień wkład filtra.
   Replace this page?: 'Zastąpić tę stronę?'
+  Replaces {} for {}.: 'Zastępuje {} dla {}.'
   Replay Welcome Tour: Powtórz wycieczkę powitalną
   Replenish ignores color: Uzupełnianie ignoruje kolor
   Replenishing filament...: Uzupełnianie filamentu...
@@ -5320,6 +5322,7 @@ translations:
   Saved. The Calibration screen shows the new results.: Zapisano. Ekran Kalibracja pokazuje nowe wyniki.
   Saved. Try again with other speeds.: 'Zapisano. Spróbuj z innymi prędkościami.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Zapisuje zdjęcie z kamery po 2. warstwie i na końcu każdego wydruku, widoczne w historii wydruków.
+  Saves for {}.: 'Zapisuje dla {}.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Zapisuje pozycję druku mniej więcej co sekundę, aby wydruk mógł być wznowiony po zaniku zasilania. Na karcie SD zwiększa to zużycie.
   Saves to Klipper config and restarts Klipper.: "Zapisuje w konfiguracji Klippera i restartuje Klippera."
   Saves to Klipper config and restarts firmware.: Zapisuje do konfiguracji Klippera i restartuje firmware.
@@ -6538,6 +6541,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Slot, który ma zostać wysunięty, wciąż ma filament załadowany w głowicy.
   The slot chosen for this tool change has no filament at its inlet.: Slot wybrany do tej zmiany narzędzia nie ma filamentu na wejściu.
   The speed of one fan you choose: Prędkość wybranego wentylatora
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'Prędkość lub przepływ zmieniono podczas druku, więc liczby są błędne. Wydrukuj ponownie.'
   The spool could not be put back on {}.: 'Nie udało się przywrócić szpuli na {}.'
   "The spool was added, but the lane didn't take it: {}.": 'Szpula została dodana, ale tor jej nie przyjął: {}.'
   The spool's record was saved, but a different spool is here now.: 'Zapisano dane szpuli, ale jest tu teraz inna szpula.'
@@ -6659,6 +6663,7 @@ translations:
   The printer's firmware sets this nozzle size: "Rozmiar tej dyszy ustawia oprogramowanie drukarki"
   The printer's map changed: "Mapa w drukarce się zmieniła"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Silniki drukarki są skalibrowane. Przełącznik jest zapisany w drukarce.'
+  The printer's speed limits are too low for the test.: 'Limity prędkości drukarki są zbyt niskie dla testu.'
   The printer's state could no longer be read, so the remaining steps did not run.: Nie można już odczytać stanu drukarki, więc pozostałe kroki się nie wykonały.
   The printer's status isn't known yet, so a print may be running.: Stan drukarki nie jest jeszcze znany, więc może trwać wydruk.
   The probe was used before the printer was homed.: Sondy użyto przed zbazowaniem drukarki.

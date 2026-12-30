@@ -314,6 +314,7 @@ translations:
   A large file can take a minute.: "大きなファイルでは1分かかることがあります。"
   A left, B right: "A左・B右"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: '指の関節で軽くたたくと、ツールヘッド自身の響きを学習し、ベルトと誤認しなくなります。省略もできます。'
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'プリンターの制限が変わり、範囲も変わりました。確認してからもう一度印刷してください。'
   A load was asked for while the toolhead holds filament the Box has no record of.: ボックスが把握していないフィラメントがツールヘッドにある状態で装填が要求されました。
   A lower, B upper: "A下・B上"
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4909,6 +4910,7 @@ translations:
   Replace the chamber air filter: "チャンバーのエアフィルターを交換"
   Replace the filter element.: "フィルターエレメントを交換します。"
   Replace this page?: 'このページを置き換えますか？'
+  Replaces {} for {}.: '以前の {} ({}) を置き換えます。'
   Replay Welcome Tour: ウェルカムツアーを再生
   Replenish ignores color: '補充時に色を無視'
   Replenishing filament...: フィラメントを補充中...
@@ -5227,6 +5229,7 @@ translations:
   Saved. The Calibration screen shows the new results.: '保存しました。キャリブレーション画面に新しい結果が表示されます。'
   Saved. Try again with other speeds.: '保存しました。別の速度でもう一度試してください。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。'
+  Saves for {}.: '{} 用に保存します。'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: 停電後に印刷を再開できるよう、約1秒ごとに印刷位置を保存します。SDカードでは摩耗が多くなります。
   Saves to Klipper config and restarts Klipper.: "Klipper の設定に保存し、Klipper を再起動します。"
   Saves to Klipper config and restarts firmware.: Klipper 設定に保存してファームウェアを再起動します。
@@ -6452,6 +6455,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: 取り出しを要求されたスロットのフィラメントが、まだツールヘッドに装填されています。
   The slot chosen for this tool change has no filament at its inlet.: このツール交換で選ばれたスロットの入口にフィラメントがありません。
   The speed of one fan you choose: 選んだファン1つの速度
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: '印刷中に速度または流量が変更されたため、数字が正しくありません。もう一度印刷してください。'
   The spool could not be put back on {}.: 'スプールを {} に戻せませんでした。'
   "The spool was added, but the lane didn't take it: {}.": 'スプールは追加されましたが、レーンに設定できませんでした: {}。'
   The spool's record was saved, but a different spool is here now.: 'スプールの記録は保存されましたが、現在は別のスプールが入っています。'
@@ -6573,6 +6577,7 @@ translations:
   The printer's firmware sets this nozzle size: "このノズルサイズはプリンターのファームウェアが設定します"
   The printer's map changed: "プリンターのマップが変わりました"
   The printer's motors are calibrated. The switch is saved on the printer.: 'プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。'
+  The printer's speed limits are too low for the test.: 'プリンターの速度制限はテストには低すぎます。'
   The printer's state could no longer be read, so the remaining steps did not run.: "プリンターの状態を読み取れなくなったため、残りのステップは実行されませんでした。"
   The printer's status isn't known yet, so a print may be running.: 'プリンターの状態がまだわかりません。印刷中の可能性があります。'
   The probe was used before the printer was homed.: プリンターのホーミング前にプローブが使用されました。

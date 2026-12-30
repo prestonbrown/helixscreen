@@ -54,6 +54,11 @@ class MaxFlowTestOverlay : public LabeledTestOverlay {
     /// The most this printer can show, and the test takes.
     [[nodiscard]] double ceiling() const;
     [[nodiscard]] std::vector<double> next_flows() const;
+    /// The materials a save of this run sets the limit of.
+    [[nodiscard]] std::vector<std::string> saved_materials() const;
+    /// Which materials a save of @p mm3_s covers, and the limits of the user's own it replaces.
+    /// Empty when it covers one.
+    [[nodiscard]] std::string covers_text(float mm3_s) const;
     /// Sets the user's limit for @p material; false when it could not be stored.
     static bool save_limit(const std::string& material, float mm3_s);
 
@@ -64,9 +69,12 @@ class MaxFlowTestOverlay : public LabeledTestOverlay {
     helix::Subject no_fine_{};
     helix::Subject save_text_{};
     helix::Subject note_{};
+    helix::Subject covers_{};
+    helix::Subject has_covers_{};
     std::array<helix::Subject, flow_test::kPatches> patch_{};
     char save_buf_[48]{};
     char note_buf_[256]{};
+    char covers_buf_[192]{};
     char patch_buf_[flow_test::kPatches][12]{};
 };
 
@@ -74,5 +82,7 @@ MaxFlowTestOverlay& get_max_flow_test_overlay();
 
 /// Opens the max flow test screen.
 void open_max_flow_test_overlay();
+/// Takes up a max flow print an earlier run of the app started.
+void resume_max_flow_test(IMoonrakerAPI& api);
 
 } // namespace helix::ui

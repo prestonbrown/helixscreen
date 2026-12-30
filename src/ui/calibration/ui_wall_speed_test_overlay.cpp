@@ -28,6 +28,7 @@ namespace {
 constexpr const char* kDbNamespace = "helix-screen";
 /// The result slicer profiles read; the run waiting for a pick has its own key.
 constexpr const char* kResultDbKey = "wall_speed_test";
+constexpr const char* kRunDbKey = "wall_speed_run";
 constexpr double kStepMmS = 5.0;
 /// The first layer and the prime line print within this.
 constexpr double kSafeFlowMm3S = 8.0;
@@ -59,9 +60,9 @@ WallSpeedTestOverlay& get_wall_speed_test_overlay() {
 }
 
 WallSpeedTestOverlay::WallSpeedTestOverlay()
-    : LabeledTestOverlay({"[WallSpeedTest]", "wall_test", "wall_speed_run", "speeds",
-                          wall_test::kBands, wall_test::kBands, wall_test::is_plausible,
-                          wall_test::upload_filename(), plan_print, generate}) {}
+    : LabeledTestOverlay({"[WallSpeedTest]", "wall_test", kRunDbKey, "speeds", wall_test::kBands,
+                          wall_test::kBands, wall_test::is_plausible, wall_test::upload_filename(),
+                          "; band 1/", plan_print, generate}) {}
 
 void WallSpeedTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(any_clean_, 0, "wall_test_any_clean", subjects_);
@@ -157,9 +158,12 @@ const char* WallSpeedTestOverlay::confirm_message() const {
 }
 
 std::string WallSpeedTestOverlay::no_plan_text() const {
-    return values_over(range()).empty()
-               ? std::string(lv_tr("This filament's max flow is too low for the test."))
-               : LabeledTestOverlay::no_plan_text();
+    if (!values_over(range()).empty()) {
+        return LabeledTestOverlay::no_plan_text();
+    }
+    return wall_test::speed_ceiling(params()).cause == wall_test::Ceiling::Cause::Flow
+               ? lv_tr("This filament's max flow is too low for the test.")
+               : lv_tr("The printer's speed limits are too low for the test.");
 }
 
 std::string WallSpeedTestOverlay::cut_short_text() const {
@@ -261,6 +265,11 @@ void WallSpeedTestOverlay::publish_test() {
                                : lv_tr("Save"));
     lv_subject_set_string(&last_, last_text_.c_str());
     lv_subject_set_int(&has_last_, last_text_.empty() ? 0 : 1);
+}
+
+void resume_wall_speed_test(IMoonrakerAPI& api) {
+    resume_labeled_print(api, kRunDbKey,
+                         []() -> LabeledTestOverlay& { return get_wall_speed_test_overlay(); });
 }
 
 void open_wall_speed_test_overlay() {

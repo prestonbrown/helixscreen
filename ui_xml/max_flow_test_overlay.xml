@@ -59,6 +59,10 @@
                     width="100%" bind_text="flow_test_note" long_mode="wrap" style_text_font="#cal_font_detail">
           <bind_flag_if cond="ui_breakpoint eq 0 or flow_test_picked lt 0" flag="hidden"/>
         </text_small>
+        <text_small name="flow_test_covers"
+                    width="100%" bind_text="flow_test_covers" long_mode="wrap" style_text_font="#cal_font_detail">
+          <bind_flag_if_eq subject="flow_test_has_covers" flag="hidden" ref_value="0"/>
+        </text_small>
       </lv_obj>
       <wizard_frame_footer name="flow_test_footer"
                            back_text="Print again" back_callback="on_labeled_test_again" back_name="btn_flow_test_again"

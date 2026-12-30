@@ -314,6 +314,7 @@ translations:
   A large file can take a minute.: "Большой файл может занять минуту."
   A left, B right: "A слева, B справа"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить.'
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'Изменилось ограничение принтера, а с ним и диапазон. Проверьте его и печатайте снова.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает.
   A lower, B upper: "A снизу, B сверху"
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4909,6 +4910,7 @@ translations:
   Replace the chamber air filter: "Заменить воздушный фильтр камеры"
   Replace the filter element.: "Замените фильтрующий элемент."
   Replace this page?: 'Заменить эту страницу?'
+  Replaces {} for {}.: 'Заменяет {} для {}.'
   Replay Welcome Tour: Повторить приветственный тур
   Replenish ignores color: 'Пополнение игнорирует цвет'
   Replenishing filament...: Пополнение филамента...
@@ -5227,6 +5229,7 @@ translations:
   Saved. The Calibration screen shows the new results.: 'Сохранено. На экране калибровки показаны новые результаты.'
   Saved. Try again with other speeds.: 'Сохранено. Попробуйте другие скорости.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати.'
+  Saves for {}.: 'Сохраняется для {}.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Сохраняет позицию печати примерно раз в секунду, чтобы печать можно было продолжить после отключения питания. На SD-карте это увеличивает износ.
   Saves to Klipper config and restarts Klipper.: "Сохраняет в конфигурации Klipper и перезапускает Klipper."
   Saves to Klipper config and restarts firmware.: Сохраняет в конфигурацию Klipper и перезапускает прошивку.
@@ -6452,6 +6455,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: В слоте, который нужно извлечь, филамент всё ещё загружен в печатающую головку.
   The slot chosen for this tool change has no filament at its inlet.: У слота, выбранного для этой смены инструмента, нет филамента на входе.
   The speed of one fan you choose: Скорость выбранного вентилятора
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'Во время печати изменили скорость или поток, поэтому числа неверны. Напечатайте снова.'
   The spool could not be put back on {}.: 'Не удалось вернуть катушку на {}.'
   "The spool was added, but the lane didn't take it: {}.": 'Катушка добавлена, но канал её не принял: {}.'
   The spool's record was saved, but a different spool is here now.: 'Запись катушки сохранена, но сейчас здесь другая катушка.'
@@ -6573,6 +6577,7 @@ translations:
   The printer's firmware sets this nozzle size: "Размер этого сопла задаёт прошивка принтера"
   The printer's map changed: "Карта на принтере изменилась"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Моторы принтера откалиброваны. Переключатель сохраняется на принтере.'
+  The printer's speed limits are too low for the test.: 'Ограничения скорости принтера слишком низкие для теста.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Состояние принтера больше не удавалось прочитать, поэтому остальные шаги не выполнялись."
   The printer's status isn't known yet, so a print may be running.: 'Состояние принтера ещё неизвестно, возможно, идёт печать.'
   The probe was used before the printer was homed.: Зонд использован до парковки принтера.

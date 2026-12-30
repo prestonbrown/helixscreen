@@ -312,6 +312,7 @@ translations:
   A large file can take a minute.: En stor fil kan ta en minut.
   A left, B right: A till vänster, B till höger
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: En lätt knackning med knogen mäter skrivhuvudets egen resonans så att den aldrig förväxlas med en rem. Du kan hoppa över detta.
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'En av skrivarens gränser ändrades, och intervallet med den. Kontrollera det och skriv ut igen.'
   A load was asked for while the toolhead holds filament the Box has no record of.: En inmatning begärdes trots att skrivhuvudet innehåller filament som Box inte har någon uppgift om.
   A lower, B upper: A nedre, B övre
   ? 'A macro already sets a skew of its own. Remove that line, then try again.
@@ -5011,6 +5012,7 @@ translations:
   Replace the chamber air filter: Byt luftfiltret i kammaren
   Replace the filter element.: Byt filterelementet.
   Replace this page?: Ersätta den här sidan?
+  Replaces {} for {}.: 'Ersätter {} för {}.'
   Replay Welcome Tour: Spela upp välkomstrundturen igen
   Replenish ignores color: Påfyllningen bortser från färg
   Replenishing filament...: Fyller på filament...
@@ -5333,6 +5335,7 @@ translations:
   Saved. The Calibration screen shows the new results.: Sparat. Kalibreringsskärmen visar de nya resultaten.
   Saved. Try again with other speeds.: 'Sparat. Försök igen med andra hastigheter.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Sparar ett kamerafoto efter lager 2 och när varje utskrift slutar. Det visas i utskriftshistoriken.
+  Saves for {}.: 'Sparas för {}.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Sparar utskriftspositionen ungefär en gång i sekunden så att utskriften kan återupptas efter ett strömavbrott. Det ökar slitaget på ett SD-kort.
   Saves to Klipper config and restarts Klipper.: Sparar i Klippers konfiguration och startar om Klipper.
   Saves to Klipper config and restarts firmware.: Sparar i Klippers konfiguration och startar om den fasta programvaran.
@@ -6590,6 +6593,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Platsen som skulle mata ut har fortfarande sitt filament i skrivhuvudet.
   The slot chosen for this tool change has no filament at its inlet.: Platsen som valts för verktygsbytet saknar filament vid inloppet.
   The speed of one fan you choose: Hastigheten för en fläkt som du väljer
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'Hastigheten eller flödet ändrades under utskriften, så siffrorna stämmer inte. Skriv ut igen.'
   The spool could not be put back on {}.: Spolen kunde inte sättas tillbaka på {}.
   'The spool was added, but the lane didn''t take it: {}.': 'Spolen lades till, men kanalen tog inte emot den: {}.'
   The spool's record was saved, but a different spool is here now.: Spolposten sparades, men en annan spole finns här nu.
@@ -6711,6 +6715,7 @@ translations:
   The printer's firmware sets this nozzle size: Skrivarens fasta programvara anger denna munstycksstorlek
   The printer's map changed: Skrivarens karta ändrades
   The printer's motors are calibrated. The switch is saved on the printer.: Skrivarens motorer är kalibrerade. Omkopplaren sparas på skrivaren.
+  The printer's speed limits are too low for the test.: 'Skrivarens hastighetsgränser är för låga för testet.'
   The printer's state could no longer be read, so the remaining steps did not run.: Skrivarens tillstånd kunde inte längre läsas, så de återstående stegen kördes inte.
   The printer's status isn't known yet, so a print may be running.: Skrivarens status är ännu inte känd, så en utskrift kan pågå.
   The probe was used before the printer was homed.: Givaren användes innan skrivaren hade referenskörts.

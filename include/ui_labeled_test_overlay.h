@@ -4,11 +4,16 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "generated_test_print.h"
+#include "json_fwd.h"
 #include "max_flow.h"
 #include "overlay_base.h"
+#include "print_history_data.h"
 #include "subject_managed_panel.h"
 #include "toolpath_printer.h"
 
+#include <atomic>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -53,6 +58,9 @@ class LabeledTestOverlay : public OverlayBase {
     }
     void to_pick();
 
+    /// Takes up a print an earlier run of the app started and that nothing follows yet.
+    void resume_print();
+
   protected:
     /// What makes a test this one. The functions run off the main thread as well.
     struct Test {
@@ -64,6 +72,8 @@ class LabeledTestOverlay : public OverlayBase {
         size_t max_values;
         bool (*plausible)(double value);
         std::string filename;
+        /// Starts the file's comment before its first labeled piece.
+        const char* first_piece;
         /// nullopt when it does not fit or cannot print @p values.
         std::optional<tuning::PrintPlan> (*plan)(const tuning::GeneratedPrint& p,
                                                  const std::vector<double>& values);
@@ -125,8 +135,9 @@ class LabeledTestOverlay : public OverlayBase {
     [[nodiscard]] max_flow::Limit flow_limit() const;
     /// The printer and the filament as they are now; no area while the printer reports none.
     [[nodiscard]] tuning::GeneratedPrint params() const;
-    /// Asks, then prints @p values.
-    void confirm(const std::vector<double>& values);
+    /// Asks, then prints @p values. @p is_range: they are the range on the screen, and nothing
+    /// else prints.
+    void confirm(const std::vector<double>& values, bool is_range = false);
     void publish();
     void set_error(const std::string& reason);
     void close_on_setup();
@@ -141,6 +152,22 @@ class LabeledTestOverlay : public OverlayBase {
     std::string error_text_;
 
   private:
+    /// The print from its start to its end.
+    struct Print {
+        Run run;
+        std::optional<tuning::PrintPlan::Partial> partial;
+        /// How far the file has come, in percent, once it lays labeled pieces. Written off the
+        /// main thread with the file.
+        std::shared_ptr<std::atomic<int>> pieces_from = std::make_shared<std::atomic<int>>(0);
+        bool started = false; ///< the printer was asked to print it
+        /// When its job started by the printer's history, Unix seconds; 0: not known yet.
+        double job_start = 0.0;
+        /// The progress shown is this print's, not the last one's.
+        bool own_progress = false;
+        bool judgeable = false; ///< run_ holds it, as much of it as is printed
+        /// The speed or flow was changed while a labeled piece printed.
+        bool mislabeled = false;
+    };
     [[nodiscard]] tuning::GeneratedPrint params(const tuning::MachineSetup& machine) const;
     [[nodiscard]] std::optional<tuning::PrintPlan> plan(const tuning::MachineSetup& machine,
                                                         const std::vector<double>& values) const;
@@ -148,23 +175,42 @@ class LabeledTestOverlay : public OverlayBase {
                                            const tuning::MachineMacros& macros) const;
     void set_end(End end, double value);
     void begin_print(const std::vector<double>& values);
+    /// False with the reason on the screen when @p values cannot print now.
+    [[nodiscard]] bool can_print(const std::vector<double>& values);
+    /// Reads the printer's acceleration limit, shows what it makes of the range, then @p done.
+    void refresh_limit(std::function<void()> done);
+    void on_start_failed(const std::string& reason);
     void on_ended(PrintJobState state);
-    /// Keeps the pending print once it has printed enough to judge.
-    void check_pending();
-    /// The pending print is what waits for a pick now.
-    void keep_pending();
+    /// The print has moved on, or one of the printer's factors has.
+    void check_print();
+    void check_factors();
+    /// The print is what waits for a pick now.
+    void keep_print();
+    /// Forgets what another printer printed once the app has switched to a new one. False when it
+    /// just did.
+    bool same_printer();
+    /// Whether run_ may be judged: not while a newer part prints over it.
+    [[nodiscard]] bool has_pick() const;
     void load_run();
+    void take_stored(const nlohmann::json& doc);
+    /// Watches the print to its end.
+    void follow(Print print);
+    /// Decides on @p print, which ended while nothing watched, by the printer's @p jobs.
+    void settle(const Print& print, const std::vector<PrintHistoryJob>& jobs);
     void store_run();
     void publish_if_visible();
 
-    /// What the print under way will leave as run_; no values without one.
-    Run pending_;
-    std::optional<tuning::PrintPlan::Partial> pending_partial_;
+    /// The print under way, from the user's yes on.
+    std::optional<Print> print_;
+    std::string printer_id_; ///< whose run_ and print_ are
+    uint64_t confirm_gen_ = 0;
 
     ObserverGuard lanes_observer_;
     ObserverGuard lifecycle_observer_;
     ObserverGuard duration_observer_;
     ObserverGuard progress_observer_;
+    ObserverGuard speed_observer_;
+    ObserverGuard flow_observer_;
 
     helix::Subject stage_subject_{};
     helix::Subject busy_{};
@@ -191,5 +237,10 @@ class LabeledTestOverlay : public OverlayBase {
     char filament_buf_[48]{};
     char primary_buf_[48]{};
 };
+
+/// Where @p db_key holds a print of an earlier run of the app, @p overlay takes it up. For the
+/// start of the printer's session. The screen is only made when there is one.
+void resume_labeled_print(IMoonrakerAPI& api, const char* db_key,
+                          std::function<LabeledTestOverlay&()> overlay);
 
 } // namespace helix::ui

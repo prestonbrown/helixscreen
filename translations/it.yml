@@ -314,6 +314,7 @@ translations:
   A large file can take a minute.: "Un file grande può richiedere un minuto."
   A left, B right: "A sinistra, B destra"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Un leggero colpo con una nocca insegna alla testina la sua risonanza, così non viene mai scambiata per una cinghia. Puoi saltarlo.'
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'Un limite della stampante è cambiato, e con esso l''intervallo. Controllalo, poi stampa di nuovo.'
   A load was asked for while the toolhead holds filament the Box has no record of.: È stato richiesto un caricamento mentre la testina contiene un filamento di cui il Box non ha traccia.
   A lower, B upper: "A sotto, B sopra"
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4909,6 +4910,7 @@ translations:
   Replace the chamber air filter: "Sostituisci il filtro aria della camera"
   Replace the filter element.: "Sostituisci l'elemento filtrante."
   Replace this page?: 'Sostituire questa pagina?'
+  Replaces {} for {}.: 'Sostituisce {} per {}.'
   Replay Welcome Tour: Rivedi il tour di benvenuto
   Replenish ignores color: 'Il rifornimento ignora il colore'
   Replenishing filament...: Rifornimento filamento...
@@ -5227,6 +5229,7 @@ translations:
   Saved. The Calibration screen shows the new results.: 'Salvato. La schermata Calibrazione mostra i nuovi risultati.'
   Saved. Try again with other speeds.: 'Salvato. Riprova con altre velocità.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Salva una foto della telecamera dopo lo strato 2 e alla fine di ogni stampa, visibile nella cronologia stampe.'
+  Saves for {}.: 'Salva per {}.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Salva la posizione di stampa circa una volta al secondo, così una stampa può riprendere dopo un'interruzione di corrente. Su una scheda SD questo aumenta l'usura.
   Saves to Klipper config and restarts Klipper.: "Salva nella configurazione di Klipper e riavvia Klipper."
   Saves to Klipper config and restarts firmware.: Salva nella configurazione Klipper e riavvia il firmware.
@@ -6452,6 +6455,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Lo slot da espellere ha ancora il suo filamento caricato nella testina.
   The slot chosen for this tool change has no filament at its inlet.: Lo slot scelto per questo cambio utensile non ha filamento all'ingresso.
   The speed of one fan you choose: La velocità di una ventola a scelta
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'La velocità o il flusso è cambiato durante la stampa, quindi i numeri sono sbagliati. Stampa di nuovo.'
   The spool could not be put back on {}.: 'Impossibile riassegnare la bobina a {}.'
   "The spool was added, but the lane didn't take it: {}.": 'La bobina è stata aggiunta, ma la corsia non l''ha accettata: {}.'
   The spool's record was saved, but a different spool is here now.: 'La scheda della bobina è stata salvata, ma ora qui c''è un''altra bobina.'
@@ -6573,6 +6577,7 @@ translations:
   The printer's firmware sets this nozzle size: "Il firmware della stampante imposta questa dimensione dell'ugello"
   The printer's map changed: "La mappa della stampante è cambiata"
   The printer's motors are calibrated. The switch is saved on the printer.: 'I motori della stampante sono calibrati. L''interruttore è salvato sulla stampante.'
+  The printer's speed limits are too low for the test.: 'I limiti di velocità della stampante sono troppo bassi per il test.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Lo stato della stampante non era più leggibile, quindi i passaggi rimanenti non sono stati eseguiti."
   The printer's status isn't known yet, so a print may be running.: 'Lo stato della stampante non è ancora noto, quindi potrebbe essere in corso una stampa.'
   The probe was used before the printer was homed.: La sonda è stata usata prima dell'homing della stampante.

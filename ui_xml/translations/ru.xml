@@ -284,6 +284,7 @@
   <translation tag="A large file can take a minute." ru="Большой файл может занять минуту."/>
   <translation tag="A left, B right" ru="A слева, B справа"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." ru="Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить."/>
+  <translation tag="A limit of the printer changed, and the range with it. Check it, then print again." ru="Изменилось ограничение принтера, а с ним и диапазон. Проверьте его и печатайте снова."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." ru="Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает."/>
   <translation tag="A lower, B upper" ru="A снизу, B сверху"/>
   <translation tag="A macro already sets a skew of its own. Remove that line, then try again.&#10;&#10;{}" ru="Макрос уже задаёт свой перекос. Удалите эту строку и повторите попытку.&#10;&#10;{}"/>
@@ -4809,6 +4810,7 @@
   <translation tag="Replace the chamber air filter" ru="Заменить воздушный фильтр камеры"/>
   <translation tag="Replace the filter element." ru="Замените фильтрующий элемент."/>
   <translation tag="Replace this page?" ru="Заменить эту страницу?"/>
+  <translation tag="Replaces {} for {}." ru="Заменяет {} для {}."/>
   <translation tag="Replay Welcome Tour" ru="Повторить приветственный тур"/>
   <translation tag="Replenish ignores color" ru="Пополнение игнорирует цвет"/>
   <translation tag="Replenishing filament..." ru="Пополнение филамента..."/>
@@ -5127,6 +5129,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." ru="Сохранено. На экране калибровки показаны новые результаты."/>
   <translation tag="Saved. Try again with other speeds." ru="Сохранено. Попробуйте другие скорости."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ru="Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати."/>
+  <translation tag="Saves for {}." ru="Сохраняется для {}."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." ru="Сохраняет позицию печати примерно раз в секунду, чтобы печать можно было продолжить после отключения питания. На SD-карте это увеличивает износ."/>
   <translation tag="Saves to Klipper config and restarts Klipper." ru="Сохраняет в конфигурации Klipper и перезапускает Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." ru="Сохраняет в конфигурацию Klipper и перезапускает прошивку."/>
@@ -6299,6 +6302,7 @@
   <translation tag="The printer&apos;s firmware sets this nozzle size" ru="Размер этого сопла задаёт прошивка принтера"/>
   <translation tag="The printer&apos;s map changed" ru="Карта на принтере изменилась"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ru="Моторы принтера откалиброваны. Переключатель сохраняется на принтере."/>
+  <translation tag="The printer&apos;s speed limits are too low for the test." ru="Ограничения скорости принтера слишком низкие для теста."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." ru="Состояние принтера больше не удавалось прочитать, поэтому остальные шаги не выполнялись."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." ru="Состояние принтера ещё неизвестно, возможно, идёт печать."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." ru="Инструменты принтера изменились. Откройте карту инструментов снова."/>
@@ -6343,6 +6347,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." ru="В слоте, который нужно извлечь, филамент всё ещё загружен в печатающую головку."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." ru="У слота, выбранного для этой смены инструмента, нет филамента на входе."/>
   <translation tag="The speed of one fan you choose" ru="Скорость выбранного вентилятора"/>
+  <translation tag="The speed or flow was changed during the print, so its numbers are wrong. Print it again." ru="Во время печати изменили скорость или поток, поэтому числа неверны. Напечатайте снова."/>
   <translation tag="The spool could not be put back on {}." ru="Не удалось вернуть катушку на {}."/>
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." ru="Катушка добавлена, но канал её не принял: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." ru="Запись катушки сохранена, но сейчас здесь другая катушка."/>

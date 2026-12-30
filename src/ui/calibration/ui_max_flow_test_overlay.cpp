@@ -27,6 +27,7 @@ namespace helix::ui {
 
 namespace {
 
+constexpr const char* kRunDbKey = "max_flow_test";
 /// The numbers and the prime line print no faster than this.
 constexpr double kSafeFlowMm3S = 8.0;
 
@@ -62,9 +63,9 @@ MaxFlowTestOverlay& get_max_flow_test_overlay() {
 }
 
 MaxFlowTestOverlay::MaxFlowTestOverlay()
-    : LabeledTestOverlay({"[MaxFlowTest]", "flow_test", "max_flow_test", "flows", 1,
-                          flow_test::kPatches, [](double v) { return max_flow::is_settable(v); },
-                          flow_test::upload_filename(), plan_print, generate}) {}
+    : LabeledTestOverlay({"[MaxFlowTest]", "flow_test", kRunDbKey, "flows", 1, flow_test::kPatches,
+                          [](double v) { return max_flow::is_settable(v); },
+                          flow_test::upload_filename(), "; label 1/", plan_print, generate}) {}
 
 void MaxFlowTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(picked_subject_, -1, "flow_test_picked", subjects_);
@@ -72,6 +73,8 @@ void MaxFlowTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(no_fine_, 1, "flow_test_no_fine", subjects_);
     UI_MANAGED_SUBJECT_STRING(save_text_, save_buf_, "", "flow_test_save_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(note_, note_buf_, "", "flow_test_note", subjects_);
+    UI_MANAGED_SUBJECT_STRING(covers_, covers_buf_, "", "flow_test_covers", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_covers_, 0, "flow_test_has_covers", subjects_);
     for (int i = 0; i < flow_test::kPatches; ++i) {
         const std::string name = "flow_test_patch_" + std::to_string(i);
         UI_MANAGED_SUBJECT_STRING_N(patch_[static_cast<size_t>(i)], patch_buf_[i],
@@ -213,16 +216,41 @@ bool MaxFlowTestOverlay::save_limit(const std::string& material, float mm3_s) {
     return now && now->max_flow_mm3_s == mm3_s;
 }
 
+std::vector<std::string> MaxFlowTestOverlay::saved_materials() const {
+    const auto known = filament::find_material(run_.material);
+    const std::string material = known ? std::string(known->name) : run_.material;
+    return run_.from_button ? presets::button_materials(material)
+                            : std::vector<std::string>{material};
+}
+
+std::string MaxFlowTestOverlay::covers_text(float mm3_s) const {
+    const auto materials = saved_materials();
+    if (materials.size() < 2) {
+        return {};
+    }
+    std::string names;
+    std::string replaced;
+    for (const auto& name : materials) {
+        names += (names.empty() ? "" : ", ") + name;
+        const auto* stored = MaterialSettingsManager::instance().get_override(name);
+        const float own = stored ? stored->max_flow_mm3_s.value_or(0.0f) : 0.0f;
+        if (own > 0.0f && std::fabs(own - mm3_s) >= 0.05f) {
+            replaced += " " + fmt::format(fmt::runtime(lv_tr("Replaces {} for {}.")),
+                                          max_flow::flow_label(own), name);
+        }
+    }
+    return fmt::format(fmt::runtime(lv_tr("Saves for {}.")), names) + replaced;
+}
+
 void MaxFlowTestOverlay::save() {
     if (picked_ < 0 || picked_ >= static_cast<int>(run_.values.size())) {
         return;
     }
     const auto flow = static_cast<float>(run_.values[static_cast<size_t>(picked_)]);
-    const auto known = filament::find_material(run_.material);
-    const std::string material = known ? std::string(known->name) : run_.material;
+    const auto materials = saved_materials();
+    const std::string& material = materials.front();
     std::string saved_for;
-    for (const auto& name : run_.from_button ? presets::button_materials(material)
-                                             : std::vector<std::string>{material}) {
+    for (const auto& name : materials) {
         if (!save_limit(name, flow)) {
             ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not save the limit."),
                                           6000);
@@ -269,9 +297,11 @@ void MaxFlowTestOverlay::publish_test() {
     lv_subject_set_int(&no_fine_, next_flows().empty() ? 1 : 0);
     std::string save = lv_tr("Save");
     std::string note;
+    std::string covers;
     if (picked_ >= 0 && picked_ < count) {
         const auto flow = static_cast<float>(run_.values[static_cast<size_t>(picked_)]);
         save = fmt::format(fmt::runtime(lv_tr("Save {}")), max_flow::flow_label(flow));
+        covers = covers_text(flow);
         if (picked_ == count - 1) {
             note = lv_tr("The highest patch is clean, so the real limit may be higher. "
                          "Print again to test above it.");
@@ -283,6 +313,13 @@ void MaxFlowTestOverlay::publish_test() {
     }
     lv_subject_set_string(&save_text_, save.c_str());
     lv_subject_set_string(&note_, note.c_str());
+    lv_subject_set_string(&covers_, covers.c_str());
+    lv_subject_set_int(&has_covers_, covers.empty() ? 0 : 1);
+}
+
+void resume_max_flow_test(IMoonrakerAPI& api) {
+    resume_labeled_print(api, kRunDbKey,
+                         []() -> LabeledTestOverlay& { return get_max_flow_test_overlay(); });
 }
 
 void open_max_flow_test_overlay() {

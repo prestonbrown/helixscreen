@@ -97,6 +97,8 @@ class ToolpathPrinter {
         /// Writes the whole file for a print made on the printer's own numbers, in place of
         /// model, asset and thumbnail. Runs off the main thread: it must own what it uses.
         std::function<std::string(const toolpath::PrintJob&)> generate;
+        /// Why generate had no file for the printer's numbers, ready to show.
+        std::string no_file_text;
         bool clear_skew = false;
         /// Keep the uploaded file once its print has ended.
         bool keep_file = false;
@@ -168,7 +170,8 @@ class ToolpathPrinter {
     [[nodiscard]] bool job_holds() const;
     void write(const toolpath::PrintJob& job, const std::string& dir);
     void write_generated(const toolpath::PrintJob& job, const std::string& out);
-    void written(bool ok, uint64_t gen, const std::string& local_path);
+    void written(bool ok, uint64_t gen, const std::string& local_path,
+                 const std::string& reason = {});
     void upload(const std::string& local_path);
     void start();
     void fail(const std::string& reason);

@@ -74,5 +74,7 @@ WallSpeedTestOverlay& get_wall_speed_test_overlay();
 
 /// Opens the wall speed test screen.
 void open_wall_speed_test_overlay();
+/// Takes up a wall speed print an earlier run of the app started.
+void resume_wall_speed_test(IMoonrakerAPI& api);
 
 } // namespace helix::ui

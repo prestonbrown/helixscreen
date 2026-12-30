@@ -308,6 +308,7 @@ translations:
   A large file can take a minute.: "Een groot bestand kan een minuut duren."
   A left, B right: A links, B rechts
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: Een lichte tik met een knokkel leert de eigen trilling van de printkop, zodat die nooit als riem wordt gelezen. Je mag dit overslaan.
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'Een limiet van de printer is veranderd, en daarmee het bereik. Controleer het en print dan opnieuw.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Er werd een laadactie gevraagd terwijl de printkop filament bevat waarvan de Box niets weet.
   A lower, B upper: A onder, B boven
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -5003,6 +5004,7 @@ translations:
   Replace the chamber air filter: Luchtfilter van de kamer vervangen
   Replace the filter element.: Vervang het filterelement.
   Replace this page?: 'Deze pagina vervangen?'
+  Replaces {} for {}.: 'Vervangt {} voor {}.'
   Replay Welcome Tour: Rondleiding opnieuw afspelen
   Replenish ignores color: Bijvullen negeert kleur
   Replenishing filament...: Filament bijvullen...
@@ -5325,6 +5327,7 @@ translations:
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
   Saved. Try again with other speeds.: 'Opgeslagen. Probeer het met andere snelheden.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.
+  Saves for {}.: 'Wordt opgeslagen voor {}.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage.
   Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
   Saves to Klipper config and restarts firmware.: Slaat op in Klipper-config en herstart de firmware.
@@ -6546,6 +6549,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Het slot dat moet worden uitgeworpen heeft zijn filament nog geladen in de printkop.
   The slot chosen for this tool change has no filament at its inlet.: Het slot dat voor deze toolwissel is gekozen heeft geen filament bij de inlaat.
   The speed of one fan you choose: Het toerental van één gekozen ventilator
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'De snelheid of flow is tijdens de print veranderd, dus de getallen kloppen niet. Print opnieuw.'
   The spool could not be put back on {}.: 'De spoel kon niet worden teruggezet op {}.'
   "The spool was added, but the lane didn't take it: {}.": 'De spoel is toegevoegd, maar de baan nam hem niet over: {}.'
   The spool's record was saved, but a different spool is here now.: 'De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel.'
@@ -6667,6 +6671,7 @@ translations:
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
   The printer's map changed: "De tabel op de printer is gewijzigd"
   The printer's motors are calibrated. The switch is saved on the printer.: 'De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen.'
+  The printer's speed limits are too low for the test.: 'De snelheidslimieten van de printer zijn te laag voor de test.'
   The printer's state could no longer be read, so the remaining steps did not run.: De status van de printer kon niet meer worden gelezen, dus de overige stappen zijn niet uitgevoerd.
   The printer's status isn't known yet, so a print may be running.: De status van de printer is nog onbekend, dus er kan een print lopen.
   The probe was used before the printer was homed.: De probe werd gebruikt voordat de printer gehomed was.

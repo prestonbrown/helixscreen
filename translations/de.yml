@@ -314,6 +314,7 @@ translations:
   A large file can take a minute.: "Eine große Datei kann eine Minute dauern."
   A left, B right: "A links, B rechts"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Ein leichtes Klopfen mit dem Fingerknöchel lehrt das Eigenschwingen des Werkzeugkopfs, damit es nie als Riemen gewertet wird. Sie können es überspringen.'
+  A limit of the printer changed, and the range with it. Check it, then print again.: 'Ein Grenzwert des Druckers hat sich geändert und damit der Bereich. Prüfe ihn und drucke dann erneut.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Ein Laden wurde angefordert, während der Werkzeugkopf Filament enthält, von dem die Box nichts weiß.
   A lower, B upper: "A unten, B oben"
   ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
@@ -4909,6 +4910,7 @@ translations:
   Replace the chamber air filter: "Luftfilter der Kammer ersetzen"
   Replace the filter element.: "Filtereinsatz ersetzen."
   Replace this page?: 'Diese Seite ersetzen?'
+  Replaces {} for {}.: 'Ersetzt {} für {}.'
   Replay Welcome Tour: Willkommens-Rundgang erneut abspielen
   Replenish ignores color: 'Nachfüllen ignoriert Farbe'
   Replenishing filament...: Filament nachfüllen...
@@ -5227,6 +5229,7 @@ translations:
   Saved. The Calibration screen shows the new results.: 'Gespeichert. Der Kalibrierungsbildschirm zeigt die neuen Ergebnisse.'
   Saved. Try again with other speeds.: 'Gespeichert. Versuche es mit anderen Geschwindigkeiten.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Speichert nach Schicht 2 und am Ende jedes Drucks ein Kamerafoto, das im Druckverlauf angezeigt wird.'
+  Saves for {}.: 'Speichert für {}.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Speichert die Druckposition etwa einmal pro Sekunde, damit ein Druck nach einem Stromausfall fortgesetzt werden kann. Auf einer SD-Karte erhöht das den Verschleiß.
   Saves to Klipper config and restarts Klipper.: "Speichert in der Klipper-Konfiguration und startet Klipper neu."
   Saves to Klipper config and restarts firmware.: Speichert in Klipper-Konfiguration und startet Firmware neu.
@@ -6452,6 +6455,7 @@ translations:
   The slot asked to eject still has its filament loaded in the toolhead.: Der Slot, der ausgeworfen werden soll, hat sein Filament noch im Werkzeugkopf geladen.
   The slot chosen for this tool change has no filament at its inlet.: Der für diesen Werkzeugwechsel gewählte Slot hat kein Filament am Einlass.
   The speed of one fan you choose: Drehzahl eines gewählten Lüfters
+  The speed or flow was changed during the print, so its numbers are wrong. Print it again.: 'Geschwindigkeit oder Fluss wurde beim Drucken geändert, daher stimmen die Zahlen nicht. Drucke erneut.'
   The spool could not be put back on {}.: 'Die Spule konnte nicht auf {} zurückgesetzt werden.'
   "The spool was added, but the lane didn't take it: {}.": 'Die Spule wurde hinzugefügt, aber die Spur hat sie nicht übernommen: {}.'
   The spool's record was saved, but a different spool is here now.: 'Der Eintrag der Spule wurde gespeichert, aber hier ist jetzt eine andere Spule.'
@@ -6573,6 +6577,7 @@ translations:
   The printer's firmware sets this nozzle size: "Die Firmware des Druckers legt diese Düsengröße fest"
   The printer's map changed: "Die Zuordnung am Drucker hat sich geändert"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Die Motoren des Druckers sind kalibriert. Der Schalter wird auf dem Drucker gespeichert.'
+  The printer's speed limits are too low for the test.: 'Die Geschwindigkeitsgrenzen des Druckers sind zu niedrig für den Test.'
   The printer's state could no longer be read, so the remaining steps did not run.: "Der Zustand des Druckers ließ sich nicht mehr lesen, daher liefen die übrigen Schritte nicht."
   The printer's status isn't known yet, so a print may be running.: 'Der Druckerstatus ist noch nicht bekannt, daher könnte ein Druck laufen.'
   The probe was used before the printer was homed.: Der Taster wurde verwendet, bevor der Drucker referenziert war.

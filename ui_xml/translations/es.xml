@@ -239,6 +239,7 @@
   <translation tag="A large file can take a minute." es="Un archivo grande puede tardar un minuto."/>
   <translation tag="A left, B right" es="A izquierda, B derecha"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." es="Un golpe suave con un nudillo enseña al sistema la vibración propia del cabezal, para que nunca se tome por una correa. Puede omitirlo."/>
+  <translation tag="A limit of the printer changed, and the range with it. Check it, then print again." es="Cambió un límite de la impresora y con él el rango. Compruébalo y vuelve a imprimir."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." es="Se pidió una carga mientras el cabezal tiene un filamento del que la Caja no tiene registro."/>
   <translation tag="A lower, B upper" es="A abajo, B arriba"/>
   <translation tag="A macro already sets a skew of its own. Remove that line, then try again.&#10;&#10;{}" es="Una macro ya define su propio descuadre. Elimina esa línea e inténtalo de nuevo.&#10;&#10;{}"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Replace the chamber air filter" es="Cambiar el filtro de aire de la cámara"/>
   <translation tag="Replace the filter element." es="Cambia el elemento filtrante."/>
   <translation tag="Replace this page?" es="¿Reemplazar esta página?"/>
+  <translation tag="Replaces {} for {}." es="Sustituye {} para {}."/>
   <translation tag="Replay Welcome Tour" es="Repetir Tour de Bienvenida"/>
   <translation tag="Replenish ignores color" es="El rellenado ignora el color"/>
   <translation tag="Replenishing filament..." es="Rellenando filamento..."/>
@@ -5055,6 +5057,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." es="Guardado. La pantalla de calibración muestra los nuevos resultados."/>
   <translation tag="Saved. Try again with other speeds." es="Guardado. Prueba con otras velocidades."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." es="Guarda una foto de la cámara tras la capa 2 y al terminar cada impresión, visible en el historial de impresión."/>
+  <translation tag="Saves for {}." es="Se guarda para {}."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." es="Guarda la posición de impresión aproximadamente una vez por segundo para que una impresión pueda reanudarse tras un corte de energía. En una tarjeta SD esto añade desgaste."/>
   <translation tag="Saves to Klipper config and restarts Klipper." es="Guarda en la configuración de Klipper y reinicia Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." es="Guarda en la configuración de Klipper y reinicia el firmware."/>
@@ -6227,6 +6230,7 @@
   <translation tag="The printer&apos;s firmware sets this nozzle size" es="El firmware de la impresora define este tamaño de boquilla"/>
   <translation tag="The printer&apos;s map changed" es="El mapa de la impresora cambió"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." es="Los motores de la impresora están calibrados. El interruptor se guarda en la impresora."/>
+  <translation tag="The printer&apos;s speed limits are too low for the test." es="Los límites de velocidad de la impresora son demasiado bajos para la prueba."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." es="Ya no se pudo leer el estado de la impresora, así que los pasos restantes no se ejecutaron."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." es="El estado de la impresora aún no se conoce, así que puede haber una impresión en curso."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." es="Las herramientas de la impresora cambiaron. Vuelve a abrir el mapa de herramientas."/>
@@ -6271,6 +6275,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." es="La ranura que se pidió expulsar todavía tiene su filamento cargado en el cabezal."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." es="La ranura elegida para este cambio de herramienta no tiene filamento en su entrada."/>
   <translation tag="The speed of one fan you choose" es="La velocidad de un ventilador elegido"/>
+  <translation tag="The speed or flow was changed during the print, so its numbers are wrong. Print it again." es="La velocidad o el flujo cambió durante la impresión, así que los números no son correctos. Imprime de nuevo."/>
   <translation tag="The spool could not be put back on {}." es="No se pudo devolver la bobina a {}."/>
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." es="La bobina se añadió, pero el carril no la aceptó: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." es="Se guardó el registro de la bobina, pero ahora hay otra bobina aquí."/>

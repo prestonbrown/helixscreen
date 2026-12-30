@@ -239,6 +239,7 @@
   <translation tag="A large file can take a minute." tr="Büyük bir dosya bir dakika sürebilir."/>
   <translation tag="A left, B right" tr="A sol, B sağ"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." tr="Parmak eklemiyle hafifçe vurmak, baskı kafasının kendi titreşimini tanıtır; böylece kayış titreşimiyle karıştırılmaz. İsterseniz atlayın."/>
+  <translation tag="A limit of the printer changed, and the range with it. Check it, then print again." tr="Yazıcının bir sınırı ve onunla birlikte aralık değişti. Kontrol edip yeniden yazdırın."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." tr="Baskı kafasında kutunun tanımadığı bir filament varken yükleme istendi."/>
   <translation tag="A lower, B upper" tr="A alt, B üst"/>
   <translation tag="A macro already sets a skew of its own. Remove that line, then try again.&#10;&#10;{}" tr="Bir makro zaten kendi eğiklik ayarını yapıyor. O satırı silip yeniden deneyin.&#10;&#10;{}"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Replace the chamber air filter" tr="Hazne hava filtresini değiştirin"/>
   <translation tag="Replace the filter element." tr="Filtre elemanını değiştirin."/>
   <translation tag="Replace this page?" tr="Bu sayfa değiştirilsin mi?"/>
+  <translation tag="Replaces {} for {}." tr="Eski {} ({}) değerinin yerini alır."/>
   <translation tag="Replay Welcome Tour" tr="Karşılama Turunu Yeniden Göster"/>
   <translation tag="Replenish ignores color" tr="Otomatik takviye rengi dikkate almaz"/>
   <translation tag="Replenishing filament..." tr="Filament takviyesi yapılıyor..."/>
@@ -5055,6 +5057,7 @@
   <translation tag="Saved. The Calibration screen shows the new results." tr="Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."/>
   <translation tag="Saved. Try again with other speeds." tr="Kaydedildi. Başka hızlarla yeniden deneyin."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." tr="2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."/>
+  <translation tag="Saves for {}." tr="{} için kaydeder."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." tr="Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."/>
   <translation tag="Saves to Klipper config and restarts Klipper." tr="Klipper yapılandırmasına kaydeder ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Saves to Klipper config and restarts firmware." tr="Klipper yapılandırmasına kaydeder ve firmware’i yeniden başlatır."/>
@@ -6227,6 +6230,7 @@
   <translation tag="The printer&apos;s firmware sets this nozzle size" tr="Bu nozul boyutunu yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s map changed" tr="Yazıcının haritası değişti"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." tr="Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir."/>
+  <translation tag="The printer&apos;s speed limits are too low for the test." tr="Yazıcının hız sınırları test için çok düşük."/>
   <translation tag="The printer&apos;s state could no longer be read, so the remaining steps did not run." tr="Yazıcının durumu artık okunamadığından kalan adımlar çalıştırılmadı."/>
   <translation tag="The printer&apos;s status isn&apos;t known yet, so a print may be running." tr="Yazıcının durumu henüz bilinmiyor; devam eden bir baskı olabilir."/>
   <translation tag="The printer&apos;s tools changed. Reopen the Tool Map." tr="Yazıcının araçları değişti. Araç Haritasını yeniden açın."/>
@@ -6271,6 +6275,7 @@
   <translation tag="The slot asked to eject still has its filament loaded in the toolhead." tr="Çıkarılması istenen yuvanın filamenti hâlâ baskı kafasında yüklü."/>
   <translation tag="The slot chosen for this tool change has no filament at its inlet." tr="Bu kafa değişimi için seçilen yuvanın girişinde filament yok."/>
   <translation tag="The speed of one fan you choose" tr="Seçtiğiniz tek bir fanın hızı"/>
+  <translation tag="The speed or flow was changed during the print, so its numbers are wrong. Print it again." tr="Baskı sırasında hız veya akış değiştirildi, bu yüzden sayılar yanlış. Yeniden yazdırın."/>
   <translation tag="The spool could not be put back on {}." tr="Makara {} konumuna geri konulamadı."/>
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." tr="Makara eklendi, ancak kanal onu kabul etmedi: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." tr="Makaranın kaydı saklandı, ancak burada artık başka bir makara var."/>
