@@ -195,13 +195,14 @@ std::string peek_helix_cache_dir(const std::string& subdir, const char** tier_ou
     return "";
 }
 
-/// True the first time @p path is asked about. The cascade runs for every image and preview
-/// lookup, so a finding about a path is logged once, not once per lookup.
-static bool first_report(const std::string& path) {
+/// True the first time @p finding is reported for @p path. The cascade runs for every image and
+/// preview lookup, so each finding is logged once, and a path that works at startup and fails
+/// later still warns.
+static bool first_report(const char* finding, const std::string& path) {
     static std::mutex mutex;
     static std::set<std::string> reported;
     std::lock_guard<std::mutex> lock(mutex);
-    return reported.insert(path).second;
+    return reported.insert(std::string(finding) + " " + path).second;
 }
 
 std::string get_helix_cache_dir(const std::string& subdir) {
@@ -213,7 +214,7 @@ std::string get_helix_cache_dir(const std::string& subdir) {
             // one that cannot be used is a misconfiguration, not a fallback.
             // Skipping it silently is how a path the device does not have stays
             // unnoticed while the cascade lands somewhere worse.
-            if (is_deliberate(c) && first_report(c.path))
+            if (is_deliberate(c) && first_report("unusable", c.path))
                 spdlog::warn("[CacheDir] {} path unusable, falling through: {}", c.tier, c.path);
             continue;
         }
@@ -221,10 +222,10 @@ std::string get_helix_cache_dir(const std::string& subdir) {
         // symlink into tmpfs on some devices, and bytes cached on tmpfs are
         // memory the app is otherwise trying to protect.
         if (helix::paths::is_ram_backed(c.path)) {
-            if (first_report(c.path))
+            if (first_report("ram", c.path))
                 spdlog::info("[CacheDir] Cache dir is RAM-backed - cached bytes are memory: {}",
                              c.path);
-        } else if (c.tier && first_report(c.path))
+        } else if (c.tier && first_report("in use", c.path))
             spdlog::info("[CacheDir] Cache dir ({}): {}", c.tier, c.path);
         return c.path;
     }
