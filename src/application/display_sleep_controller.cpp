@@ -642,8 +642,25 @@ void DisplaySleepController::restore_flush_after_sleep() {
 
 // Idle tick
 
+void DisplaySleepController::report_screen_use() {
+#if HELIX_ENABLE_SCREENSAVER
+    const bool preview = m_screensaver_is_preview;
+#else
+    constexpr bool preview = false;
+#endif
+    const bool in_use = !m_display_sleeping && (!m_display_dimmed || preview);
+    if (in_use == m_in_use) {
+        return;
+    }
+    m_in_use = in_use;
+    for (auto& cb : m_in_use_callbacks) {
+        cb(in_use);
+    }
+}
+
 void DisplaySleepController::tick() {
     tick_decide_and_act();
+    report_screen_use();
     const int sleep_code =
         helix::display_sleep_code(m_display_sleeping, m_display_dimmed, m_last_sleep_mechanism);
     helix::telemetry_context::display_sleep.publish(sleep_code);
@@ -1050,6 +1067,7 @@ void DisplaySleepController::wake() {
             cb(false);
         }
     }
+    report_screen_use();
 }
 
 void DisplaySleepController::render_first_wake_frame() {
@@ -1194,6 +1212,7 @@ void DisplaySleepController::ensure_on() {
     if (BacklightBackend* backlight = m_host.backlight.get()) {
         backlight->set_brightness(brightness);
     }
+    report_screen_use();
     spdlog::info("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
 }
 

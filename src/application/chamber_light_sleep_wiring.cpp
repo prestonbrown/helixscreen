@@ -62,8 +62,8 @@ bool chamber_light_off() {
 }
 
 /// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
-/// one-shot LVGL timer, which exists only between a sleep and the wake or switch-off that
-/// ends it, so an idle display wakes the main loop for nothing.
+/// one-shot LVGL timer, which exists only from the screen leaving use until it returns or
+/// the light goes off, so a screen in use wakes the main loop for nothing.
 class ChamberLightSleepWiring {
   public:
     ChamberLightSleepWiring() : reporter_(reporter_ports()), follower_(ports()) {}
@@ -72,10 +72,10 @@ class ChamberLightSleepWiring {
         // The firmware is told first. The follower reads the light's power as Klipper
         // last reported it, so on a wake it can also switch on a light the firmware is
         // already switching on: both ask for on, which is harmless.
-        display.register_sleep_callback([this](bool sleeping) {
-            reporter_.on_display_sleep(sleeping);
-            follower_.on_display_sleep(sleeping);
-        });
+        display.register_sleep_callback(
+            [this](bool sleeping) { reporter_.on_display_sleep(sleeping); });
+        display.register_screen_in_use_callback(
+            [this](bool in_use) { follower_.on_screen_in_use(in_use); });
         auto& settings = DisplaySettingsManager::instance();
         if (settings.are_subjects_initialized()) {
             setting_observer_ = ui::observe<int>(
