@@ -246,6 +246,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" en="A macro printed stray template text &apos;{}&apos;: check its Jinja tags"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." en="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" en="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." en="A memory limit was reached, so HelixScreen was closed."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" en="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." en="A motor driver reported a fault such as overheating or a short."/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" en="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry"/>
@@ -6197,6 +6198,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." en="The printer moves the toolhead and measures its motors. Clear the bed first."/>
   <translation tag="The printer needs homing first" en="The printer needs homing first"/>
   <translation tag="The printer no longer has a print to resume." en="The printer no longer has a print to resume."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." en="The printer ran out of memory, so HelixScreen was closed."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" en="The printer records lane {} in the toolhead, not this one"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." en="The printer refused that port: check the port (Moonraker is usually 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." en="The printer refused the command that puts its speed limits back. Restart Klipper before printing."/>

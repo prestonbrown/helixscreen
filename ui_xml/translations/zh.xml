@@ -246,6 +246,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" zh="宏输出了多余的模板文本 &apos;{}&apos;：请检查其 Jinja 标签"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." zh="用于擦拭喷嘴的宏。HelixScreen 可在打印前通过打印前选项运行它。"/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" zh="材料预设会同时设置喷嘴、热床和腔体温度；关闭时只加热喷嘴。由预热宏加热时，设置哪些加热器由该宏决定"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." zh="已达到内存上限，因此 HelixScreen 已被关闭。"/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" zh="无法恢复电机 IO 引脚。请重新为打印机上电以恢复"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." zh="电机驱动器报告故障，如过热或短路。"/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" zh="无法写入电机参数。请重新为打印机上电后重试"/>
@@ -6197,6 +6198,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." zh="打印机将移动打印头并测量电机。请先清空热床。"/>
   <translation tag="The printer needs homing first" zh="打印机需要先归位"/>
   <translation tag="The printer no longer has a print to resume." zh="打印机已没有可恢复的打印。"/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." zh="打印机内存不足，因此 HelixScreen 已被关闭。"/>
   <translation tag="The printer records lane {} in the toolhead, not this one" zh="打印机记录的工具头里是耗材通道{}，不是这个"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." zh="打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." zh="打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。"/>

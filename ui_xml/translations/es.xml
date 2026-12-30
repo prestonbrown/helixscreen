@@ -246,6 +246,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" es="Una macro imprimió texto de plantilla sobrante &apos;{}&apos;: revisa sus etiquetas Jinja"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." es="Una macro que limpia la boquilla. HelixScreen puede ejecutarla antes de imprimir desde las opciones previas a la impresión."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" es="Un preajuste de material fija la cama y la cámara junto con la boquilla; desactivado, solo calienta la boquilla. Una macro de precalentamiento que gestiona el calentamiento fija los calentadores que ella decida"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." es="Se alcanzó un límite de memoria, así que HelixScreen se cerró."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" es="No se pudo restaurar un pin de E/S del motor. Apague y encienda la impresora para recuperarla"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." es="Un driver de motor informó de un fallo, como sobrecalentamiento o cortocircuito."/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" es="No se pudieron escribir los parámetros de un motor. Apague y encienda la impresora para reintentar"/>
@@ -6197,6 +6198,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." es="La impresora mueve el cabezal y mide sus motores. Despeja la cama primero."/>
   <translation tag="The printer needs homing first" es="Primero hay que referenciar la impresora"/>
   <translation tag="The printer no longer has a print to resume." es="La impresora ya no tiene una impresión para reanudar."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." es="La impresora se quedó sin memoria, así que HelixScreen se cerró."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" es="La impresora registra el carril {} en el cabezal, no este"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." es="La impresora rechazó ese puerto: comprueba el puerto (Moonraker suele usar el 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." es="La impresora rechazó el comando que restablece sus límites de velocidad. Reinicie Klipper antes de imprimir."/>

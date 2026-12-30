@@ -246,6 +246,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" nl="Een macro gaf losse templatetekst &apos;{}&apos; weer: controleer de Jinja-tags"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." nl="Een macro die de nozzle afveegt. HelixScreen kan hem vóór een print uitvoeren via de opties vóór het printen."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" nl="Een materiaalpreset stelt naast de nozzle ook bed en kamer in; uit verwarmt hij alleen de nozzle. Een voorverwarmmacro die het verwarmen regelt, stelt de verwarmingen in die hij zelf instelt"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." nl="Er is een geheugenlimiet bereikt, daarom is HelixScreen afgesloten."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" nl="Een IO-pin van een motor kon niet worden hersteld. Zet de printer uit en weer aan om te herstellen"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." nl="Een motordriver meldde een fout zoals oververhitting of kortsluiting."/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" nl="De parameters van een motor konden niet worden geschreven. Zet de printer uit en weer aan om het opnieuw te proberen"/>
@@ -6197,6 +6198,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." nl="De printer beweegt de printkop en meet zijn motoren. Maak eerst het bed leeg."/>
   <translation tag="The printer needs homing first" nl="De printer moet eerst gehomed worden"/>
   <translation tag="The printer no longer has a print to resume." nl="De printer heeft geen print meer om te hervatten."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." nl="De printer had te weinig geheugen, daarom is HelixScreen afgesloten."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" nl="De printer registreert baan {} in de printkop, niet deze"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." nl="De printer weigerde die poort: controleer de poort (Moonraker is meestal 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." nl="De printer weigerde het commando dat zijn snelheidslimieten herstelt. Herstart Klipper voor het printen."/>

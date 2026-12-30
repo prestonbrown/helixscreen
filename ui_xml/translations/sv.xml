@@ -261,6 +261,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" sv="Ett makro skrev ut kvarlämnad malltext &apos;{}&apos;: kontrollera dess Jinja-taggar"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." sv="Ett makro som torkar av munstycket. HelixScreen kan köra det före en utskrift via alternativen för förberedelser."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" sv="En materialförinställning värmer byggplattan och kammaren tillsammans med munstycket. Om den är avstängd värms bara munstycket. Ett förvärmningsmakro styr de värmare som det anger"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." sv="En minnesgräns nåddes, så HelixScreen stängdes."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" sv="En motors IO-stift kunde inte återställas. Starta om skrivaren genom att slå av och på strömmen"/>
   <translation tag="A motor driver reported a fault such as overheating or a short." sv="Ett motordrivsteg rapporterade ett fel, till exempel överhettning eller kortslutning."/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" sv="En motors parametrar kunde inte skrivas. Slå av och på strömmen till skrivaren för att försöka igen"/>
@@ -6221,6 +6222,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." sv="Skrivaren flyttar skrivhuvudet och mäter motorerna. Frigör först bädden."/>
   <translation tag="The printer needs homing first" sv="Skrivaren måste referensköras först"/>
   <translation tag="The printer no longer has a print to resume." sv="Skrivaren har inte längre någon utskrift att återuppta."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." sv="Skrivaren fick slut på minne, så HelixScreen stängdes."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" sv="Skrivaren registrerar kanal {} i skrivhuvudet, inte den här"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." sv="Skrivaren nekade porten. Kontrollera porten (Moonraker använder vanligen 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." sv="Skrivaren nekade kommandot som återställer hastighetsgränserna. Starta om Klipper före utskrift."/>

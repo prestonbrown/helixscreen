@@ -246,6 +246,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" tr="Bir makro beklenmeyen &apos;{}&apos; şablon metnini yazdırdı: Jinja etiketlerini kontrol edin"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." tr="Nozulu silen bir makro. HelixScreen bunu baskı öncesi seçeneklerinden çalıştırabilir."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" tr="Malzeme ön ayarı açıkken nozul ile birlikte tabla ve kabin sıcaklıkları ayarlanır. Kapalıyken yalnızca nozul ısıtılır. Ön ısıtma makrosu kullanılıyorsa makro kendi tanımladığı ısıtıcıları ayarlar."/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." tr="Bir bellek sınırına ulaşıldı, bu yüzden HelixScreen kapatıldı."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" tr="Motorun G/Ç pini geri yüklenemedi. Kurtarmak için yazıcıyı kapatıp yeniden açın."/>
   <translation tag="A motor driver reported a fault such as overheating or a short." tr="Motor sürücüsü aşırı ısınma veya kısa devre gibi bir hata bildirdi."/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" tr="Motor parametreleri yazılamadı. Yeniden denemek için yazıcıyı kapatıp açın."/>
@@ -6197,6 +6198,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." tr="Yazıcı baskı kafasını hareket ettirerek motorlarını ölçer. Önce tablayı boşaltın."/>
   <translation tag="The printer needs homing first" tr="Önce yazıcının eksenleri referanslaması gerekiyor"/>
   <translation tag="The printer no longer has a print to resume." tr="Yazıcıda sürdürülebilecek baskı kalmadı."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." tr="Yazıcının belleği tükendi, bu yüzden HelixScreen kapatıldı."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" tr="Yazıcı, bu değil {} kanalının baskı kafasında yüklü olduğunu kaydediyor"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." tr="Yazıcı bu bağlantı noktasını reddetti: portu kontrol edin (Moonraker genellikle 7125 kullanır)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." tr="Yazıcı hız sınırlarını geri yükleyen komutu reddetti. Baskıdan önce Klipper&apos;ı yeniden başlatın."/>
