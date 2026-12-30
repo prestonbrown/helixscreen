@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." ja="上限を保存できませんでした。"/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" ja="メッシュを &apos;{}&apos; として保存できませんでした: {}"/>
   <translation tag="Could not save the printer image tags" ja="プリンター画像のタグの保存に失敗しました"/>
+  <translation tag="Could not save the result." ja="結果を保存できませんでした。"/>
   <translation tag="Could not set the WiFi country" ja="WiFi の地域を設定できませんでした"/>
   <translation tag="Could not set the material: {}" ja="材料を設定できませんでした: {}"/>
   <translation tag="Could not skip {}" ja="{} をスキップできませんでした"/>
@@ -2295,6 +2296,7 @@
   <translation tag="Finding the cutter" ja="カッターを検出中"/>
   <translation tag="Finding where the print stopped..." ja="印刷が止まった位置を探しています..."/>
   <translation tag="Finds how fast your hotend can melt this filament." ja="ホットエンドがこのフィラメントを溶かせる速さを調べます。"/>
+  <translation tag="Finds outer wall speeds that print without fine vertical lines." ja="細い縦線が出ない外壁の速度を見つけます。"/>
   <translation tag="Finds the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
   <translation tag="Finds the speeds that leave fine vertical lines" ja="細い縦線が出る速度を見つけます"/>
   <translation tag="Fine" ja="微動"/>
@@ -2921,6 +2923,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ja="WiFi に接続すると、有線ネットワークが切断されます。"/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ja="手前側（高速側）を確認してください。最もきれいに見える高さを控えます。差はわずかなので、横から光を当ててください。"/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ja="左側（タワーが低速と高速で切り替わる部分）を確認してください。その切り替わりが最もきれいに見える高さを控えます。"/>
+  <translation tag="Judge the printed part" ja="印刷した部品を判定"/>
   <translation tag="Just now" ja="たった今"/>
   <translation tag="Just queued" ja="たった今キューへ追加"/>
   <translation tag="Just right" ja="適正"/>
@@ -3064,6 +3067,8 @@
   <translation tag="Last print canceled" ja="前回の印刷がキャンセルされました"/>
   <translation tag="Last print failed" ja="前回の印刷が失敗しました"/>
   <translation tag="Last result, {}: {}" ja="前回の結果、{}: {}"/>
+  <translation tag="Last result: no clean speed" ja="前回の結果: きれいな速度なし"/>
+  <translation tag="Last result: {} is clean" ja="前回の結果: {} がきれい"/>
   <translation tag="Last run {}" ja="前回の実行 {}"/>
   <translation tag="Last seen {}" ja="最終接続 {}"/>
   <translation tag="Last strip" ja="最後のストリップ"/>
@@ -3778,6 +3783,7 @@
   <translation tag="No width sensor detected" ja="幅センサーが検出されません"/>
   <translation tag="None" ja="なし"/>
   <translation tag="None (disable)" ja="なし (無効)"/>
+  <translation tag="None look clean" ja="きれいな帯なし"/>
   <translation tag="None of these" ja="どれでもない"/>
   <translation tag="Nonlinear" ja="非線形"/>
   <translation tag="Nonlinear Pressure Advance" ja="非線形 Pressure Advance"/>
@@ -4367,6 +4373,7 @@
   <translation tag="Print the ring?" ja="リングを印刷しますか？"/>
   <translation tag="Print the test" ja="テストを印刷"/>
   <translation tag="Print the test tower?" ja="テストタワーを印刷しますか?"/>
+  <translation tag="Print the wall speed test?" ja="壁の速度テストを印刷しますか?"/>
   <translation tag="Print timed out waiting for completion" ja="印刷の完了待ちでタイムアウトしました"/>
   <translation tag="Printed %d time" ja="%d 回印刷済み"/>
   <translation tag="Printed %d times" ja="%d 回印刷済み"/>
@@ -5046,6 +5053,7 @@
   <translation tag="Saved, but {} could not be cleared and still shows this spool." ja="保存しましたが、{} をクリアできず、このスプールが表示されたままです。"/>
   <translation tag="Saved. It takes effect at the next Klipper restart." ja="保存しました。次回の Klipper 再起動後に反映されます。"/>
   <translation tag="Saved. The Calibration screen shows the new results." ja="保存しました。キャリブレーション画面に新しい結果が表示されます。"/>
+  <translation tag="Saved. Try again with other speeds." ja="保存しました。別の速度でもう一度試してください。"/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ja="レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。"/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." ja="停電後に印刷を再開できるよう、約1秒ごとに印刷位置を保存します。SDカードでは摩耗が多くなります。"/>
   <translation tag="Saves to Klipper config and restarts Klipper." ja="Klipper の設定に保存し、Klipper を再起動します。"/>
@@ -5695,6 +5703,7 @@
   <translation tag="Tap anywhere if this text is right-side up" ja="この文字が正しい向きならどこかをタップ"/>
   <translation tag="Tap anywhere to begin" ja="どこかをタップして開始"/>
   <translation tag="Tap anywhere to begin calibration" ja="どこかをタップしてキャリブレーション開始"/>
+  <translation tag="Tap every band that looks clean" ja="きれいに見える帯をすべてタップ"/>
   <translation tag="Tap the band that looks best" ja="一番よく見える帯をタップ"/>
   <translation tag="Tap the bed&apos;s back-left corner" ja="ベッドの奥左の角をタップ"/>
   <translation tag="Tap the bed&apos;s back-right corner" ja="ベッドの奥右の角をタップ"/>
@@ -6082,6 +6091,7 @@
   <translation tag="The print already moved to another toolhead" ja="印刷はすでに別のツールヘッドに移っています"/>
   <translation tag="The print can no longer resume from here" ja="ここからは印刷を再開できなくなりました"/>
   <translation tag="The print changed while you were deciding, so nothing was canceled." ja="判断している間に印刷が変わったため、何もキャンセルしませんでした。"/>
+  <translation tag="The print did not finish, so there is nothing to judge." ja="印刷が完了しなかったため、判定できません。"/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ja="レイヤーが印刷される前に印刷が終了しました。何も変更されていません。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." ja="最初のストリップの前に印刷が終了しました。何も変更していません。"/>
   <translation tag="The print file is damaged" ja="印刷ファイルが破損しています"/>
@@ -6330,6 +6340,7 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ja="更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ja="更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。"/>
   <translation tag="The updater stopped. Try the update again." ja="更新ツールが停止しました。もう一度更新してください。"/>
+  <translation tag="The usual speeds for outer walls" ja="外壁の通常の速度"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ja="重量はレーンに保存されましたが、スプールレジストリには保存されていません。"/>
   <translation tag="The {0} motor was not measured: {1}." ja="{0} モーターは測定されませんでした: {1}。"/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." ja="{1} の加速度センサーが想定した ID で応答しませんでした。未接続、ケーブルの損傷、または SPI ピンの誤りの可能性が高いです。"/>
@@ -6393,6 +6404,7 @@
   <translation tag="This filament system does not report buffer or flow data." ja="このフィラメントシステムはバッファーやフローのデータを報告しません。"/>
   <translation tag="This filament system has no tip forming to tune" ja="このフィラメントシステムには調整できる先端成形がありません"/>
   <translation tag="This filament system keeps its own spool records" ja="このフィラメントシステムはスプールの記録を自身で管理しています"/>
+  <translation tag="This filament&apos;s max flow is too low for the test." ja="このフィラメントの最大流量はテストには低すぎます。"/>
   <translation tag="This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures." ja="このファイルは {0} と {1} を1つのノズルで印刷します。{1} の温度では {0} が過熱してノズルが詰まる可能性があります。"/>
   <translation tag="This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle." ja="このファイルは {0} と {1} を同時に印刷します。{1} に必要なチャンバーとベッドの熱で {0} が柔らかくなり、ノズルが詰まる可能性があります。"/>
   <translation tag="This file was sliced for {} but {} is loaded." ja="このファイルは {} 用にスライスされていますが、{} がロードされています。"/>
@@ -6842,6 +6854,9 @@
   <translation tag="Up next: {} (+{})" ja="次の印刷：{}（+{}）"/>
   <translation tag="Up to date" ja="最新の状態です"/>
   <translation tag="Up to date ({})" ja="最新 ({})"/>
+  <translation tag="Up to the printer&apos;s top speed" ja="プリンターの最高速度まで"/>
+  <translation tag="Up to this filament&apos;s max flow" ja="このフィラメントの最大流量まで"/>
+  <translation tag="Up to what the printer&apos;s acceleration reaches" ja="プリンターの加速度で届く速度まで"/>
   <translation tag="Up: %s" ja="稼働時間: %s"/>
   <translation tag="Update" ja="更新"/>
   <translation tag="Update Available" ja="更新あり"/>
@@ -7007,6 +7022,8 @@
   <translation tag="Walk away, about {} min" ja="離れてかまいません 約{}分"/>
   <translation tag="Wall Speed Shakes This Printer" ja="壁の速度でこのプリンターが揺れます"/>
   <translation tag="Wall offset" ja="壁オフセット"/>
+  <translation tag="Wall speed" ja="壁の速度"/>
+  <translation tag="Wall speed saved: {}" ja="壁の速度を保存しました: {}"/>
   <translation tag="Warm" ja="ウォーム"/>
   <translation tag="Warm Bed" ja="ベッドを予熱"/>
   <translation tag="Warm the bed first" ja="先にベッドを予熱"/>
@@ -7755,7 +7772,12 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ja="• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。"/>
   <translation tag="• Homing: a homing move is seeking this sensor." ja="• ホーミング: ホーミング動作がこのセンサーを探しています。"/>
   <translation tag="• It never means the nozzle over-extrudes." ja="• ノズルの押し出し過多を意味することはありません。"/>
+  <translation tag="• Look along all eight sides in slanting light." ja="• 斜めの光で8つの面すべてを見ます。"/>
+  <translation tag="• Look for fine, even vertical lines." ja="• 細く均一な縦線を探します。"/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ja="• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。"/>
+  <translation tag="• Numbers are mm/s, as on the part." ja="• 数値は印刷物と同じ mm/s です。"/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." ja="• 流量を上げながらラベル付きのパッチを印刷します。最も良いものをタップします。"/>
+  <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." ja="• 速度の異なる6つのラベル付きの帯がある部品を印刷します。きれいな帯をタップします。"/>
+  <translation tag="• Ripples right after a corner do not count." ja="• 角の直後の波は数えません。"/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." ja="• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。"/>
 </translations>

@@ -28,6 +28,7 @@
 #include "print_area.h"
 #include "skew_ring.h"
 #include "test_cube_print.h"
+#include "wall_speed_test.h"
 #endif
 
 namespace helix::calibration {
@@ -106,10 +107,11 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
         in.skew_ring_fits = helix::skew_ring::pick_ring(*area).has_value();
         in.test_cube_fits =
             helix::toolpath::fits(helix::test_cube::kModel, helix::test_cube::kSizeMm, *area);
-        helix::flow_test::PrintParams flow;
-        flow.area = *area;
+        helix::tuning::GeneratedPrint print;
+        print.area = *area;
         in.max_flow_test_fits =
-            helix::flow_test::layout(flow, helix::flow_test::flows_over({10.0, 20.0})).has_value();
+            helix::flow_test::layout(print, helix::flow_test::flows_over({10.0, 20.0})).has_value();
+        in.wall_speed_test_fits = helix::wall_test::fits(print);
     }
 #endif
     in.nozzle_tuned = controls.count(state.temperature_state().active_extruder_name()) != 0;

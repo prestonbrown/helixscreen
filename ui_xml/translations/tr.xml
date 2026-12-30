@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." tr="Sınır kaydedilemedi."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" tr="Yüzey haritası &apos;{}&apos; adıyla kaydedilemedi: {}"/>
   <translation tag="Could not save the printer image tags" tr="Yazıcı görsel etiketleri kaydedilemedi"/>
+  <translation tag="Could not save the result." tr="Sonuç kaydedilemedi."/>
   <translation tag="Could not set the WiFi country" tr="Wi-Fi ülke ayarı yapılamadı"/>
   <translation tag="Could not set the material: {}" tr="Malzeme ayarlanamadı: {}"/>
   <translation tag="Could not skip {}" tr="{} atlanamadı"/>
@@ -2295,6 +2296,7 @@
   <translation tag="Finding the cutter" tr="Kesici aranıyor"/>
   <translation tag="Finding where the print stopped..." tr="Baskının nerede durduğu belirleniyor..."/>
   <translation tag="Finds how fast your hotend can melt this filament." tr="Hotend&apos;inizin bu filamenti ne kadar hızlı eritebildiğini bulur."/>
+  <translation tag="Finds outer wall speeds that print without fine vertical lines." tr="İnce dikey çizgi bırakmayan dış duvar hızlarını bulur."/>
   <translation tag="Finds the filament cutter&apos;s position" tr="Filament kesicinin konumunu bulur"/>
   <translation tag="Finds the speeds that leave fine vertical lines" tr="İnce dikey izlere neden olan hızları bulur"/>
   <translation tag="Fine" tr="İnce"/>
@@ -2921,6 +2923,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." tr="Wi-Fi ağına bağlanmak kablolu ağ bağlantısını keser."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." tr="Ön yüzün hızlı tarafını inceleyin. En temiz göründüğü yüksekliği belirleyin; yandan ışık tutun, farklar küçüktür."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." tr="Kulenin yavaş ve hızlı bölüm arasında geçiş yaptığı sol yüzü inceleyin. Bu geçişlerin en temiz göründüğü yüksekliği belirleyin."/>
+  <translation tag="Judge the printed part" tr="Basılan parçayı değerlendir"/>
   <translation tag="Just now" tr="Az önce"/>
   <translation tag="Just queued" tr="Az önce sıraya eklendi"/>
   <translation tag="Just right" tr="Doğru"/>
@@ -3064,6 +3067,8 @@
   <translation tag="Last print canceled" tr="Son baskı iptal edildi"/>
   <translation tag="Last print failed" tr="Son baskı başarısız oldu"/>
   <translation tag="Last result, {}: {}" tr="Son sonuç, {}: {}"/>
+  <translation tag="Last result: no clean speed" tr="Son sonuç: temiz hız yok"/>
+  <translation tag="Last result: {} is clean" tr="Son sonuç: {} temiz"/>
   <translation tag="Last run {}" tr="Son çalıştırma {}"/>
   <translation tag="Last seen {}" tr="Son görülme {}"/>
   <translation tag="Last strip" tr="Son şerit"/>
@@ -3778,6 +3783,7 @@
   <translation tag="No width sensor detected" tr="Filament çap sensörü algılanmadı"/>
   <translation tag="None" tr="Yok"/>
   <translation tag="None (disable)" tr="Yok (devre dışı)"/>
+  <translation tag="None look clean" tr="Hiçbiri temiz değil"/>
   <translation tag="None of these" tr="Hiçbiri"/>
   <translation tag="Nonlinear" tr="Doğrusal olmayan"/>
   <translation tag="Nonlinear Pressure Advance" tr="Doğrusal Olmayan Pressure Advance"/>
@@ -4367,6 +4373,7 @@
   <translation tag="Print the ring?" tr="Halka basılsın mı?"/>
   <translation tag="Print the test" tr="Testi bas"/>
   <translation tag="Print the test tower?" tr="Test kulesi yazdırılsın mı?"/>
+  <translation tag="Print the wall speed test?" tr="Duvar hızı testi basılsın mı?"/>
   <translation tag="Print timed out waiting for completion" tr="Baskının tamamlanması beklenirken zaman aşımı oluştu"/>
   <translation tag="Printed %d time" tr="%d kez yazdırıldı"/>
   <translation tag="Printed %d times" tr="%d kez yazdırıldı"/>
@@ -5046,6 +5053,7 @@
   <translation tag="Saved, but {} could not be cleared and still shows this spool." tr="Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor."/>
   <translation tag="Saved. It takes effect at the next Klipper restart." tr="Kaydedildi. Klipper bir sonraki yeniden başlatıldığında geçerli olur."/>
   <translation tag="Saved. The Calibration screen shows the new results." tr="Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."/>
+  <translation tag="Saved. Try again with other speeds." tr="Kaydedildi. Başka hızlarla yeniden deneyin."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." tr="2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." tr="Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."/>
   <translation tag="Saves to Klipper config and restarts Klipper." tr="Klipper yapılandırmasına kaydeder ve Klipper&apos;ı yeniden başlatır."/>
@@ -5695,6 +5703,7 @@
   <translation tag="Tap anywhere if this text is right-side up" tr="Bu metin düz görünüyorsa herhangi bir yere dokunun"/>
   <translation tag="Tap anywhere to begin" tr="Başlamak için herhangi bir yere dokunun"/>
   <translation tag="Tap anywhere to begin calibration" tr="Kalibrasyonu başlatmak için herhangi bir yere dokunun"/>
+  <translation tag="Tap every band that looks clean" tr="Temiz görünen her banda dokunun"/>
   <translation tag="Tap the band that looks best" tr="En iyi görünen bandı seçin"/>
   <translation tag="Tap the bed&apos;s back-left corner" tr="Tablanın sol arka köşesine dokunun"/>
   <translation tag="Tap the bed&apos;s back-right corner" tr="Tablanın sağ arka köşesine dokunun"/>
@@ -6082,6 +6091,7 @@
   <translation tag="The print already moved to another toolhead" tr="Baskı zaten başka bir kafaya aktarıldı"/>
   <translation tag="The print can no longer resume from here" tr="Baskı artık bu noktadan sürdürülemez"/>
   <translation tag="The print changed while you were deciding, so nothing was canceled." tr="Siz karar verirken yazdırma değişti, bu yüzden hiçbir şey iptal edilmedi."/>
+  <translation tag="The print did not finish, so there is nothing to judge." tr="Baskı bitmedi, bu yüzden değerlendirilecek bir şey yok."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." tr="Hiçbir katman basılmadan baskı sona erdi. Hiçbir şey değiştirilmedi."/>
   <translation tag="The print ended before the first strip. Nothing was changed." tr="Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."/>
   <translation tag="The print file is damaged" tr="Baskı dosyası bozuk"/>
@@ -6330,6 +6340,7 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." tr="Güncelleyici sürümü indiremedi veya doğrulayamadı. Daha sonra tekrar deneyin."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." tr="Güncelleyici Wi-Fi&apos;ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin."/>
   <translation tag="The updater stopped. Try the update again." tr="Güncelleyici durdu. Güncellemeyi tekrar deneyin."/>
+  <translation tag="The usual speeds for outer walls" tr="Dış duvarlar için alışılmış hızlar"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." tr="Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi."/>
   <translation tag="The {0} motor was not measured: {1}." tr="{0} motoru ölçülemedi: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." tr="{1} ivmeölçeri beklenen kimlikle yanıt vermedi. Büyük olasılıkla bağlantısı çıkmış, kablosu hasarlı veya SPI pinleri yanlış."/>
@@ -6393,6 +6404,7 @@
   <translation tag="This filament system does not report buffer or flow data." tr="Bu filament sistemi tampon veya akış verisi bildirmiyor."/>
   <translation tag="This filament system has no tip forming to tune" tr="Bu filament sisteminde ayarlanabilir uç şekillendirme yok"/>
   <translation tag="This filament system keeps its own spool records" tr="Bu filament sistemi kendi makara kayıtlarını tutar"/>
+  <translation tag="This filament&apos;s max flow is too low for the test." tr="Bu filamentin maks. akışı test için çok düşük."/>
   <translation tag="This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures." tr="Bu dosya {0} ve {1} malzemelerini tek nozulla yazdırır. {0}, {1} sıcaklığında yanıp nozulu tıkayabilir."/>
   <translation tag="This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle." tr="Bu dosya {0} ve {1} malzemelerini birlikte yazdırır. {1} için gereken hazne ve tabla sıcaklığı {0} malzemesini yumuşatıp nozulu sıkıştırabilir."/>
   <translation tag="This file was sliced for {} but {} is loaded." tr="Bu dosya {} için dilimlenmiş, ancak {} yüklü."/>
@@ -6842,6 +6854,9 @@
   <translation tag="Up next: {} (+{})" tr="Sıradaki: {} (+{})"/>
   <translation tag="Up to date" tr="Güncel"/>
   <translation tag="Up to date ({})" tr="Güncel ({})"/>
+  <translation tag="Up to the printer&apos;s top speed" tr="Yazıcının en yüksek hızına kadar"/>
+  <translation tag="Up to this filament&apos;s max flow" tr="Bu filamentin maks. akışına kadar"/>
+  <translation tag="Up to what the printer&apos;s acceleration reaches" tr="Yazıcının ivmesinin ulaştığı hıza kadar"/>
   <translation tag="Up: %s" tr="Çalışma süresi: %s"/>
   <translation tag="Update" tr="Güncelle"/>
   <translation tag="Update Available" tr="Güncelleme Mevcut"/>
@@ -7007,6 +7022,8 @@
   <translation tag="Walk away, about {} min" tr="Başında beklemeniz gerekmez, yaklaşık {} dk"/>
   <translation tag="Wall Speed Shakes This Printer" tr="Duvar Hızı Bu Yazıcıda Titreşime Neden Oluyor"/>
   <translation tag="Wall offset" tr="Duvar ofseti"/>
+  <translation tag="Wall speed" tr="Duvar hızı"/>
+  <translation tag="Wall speed saved: {}" tr="Duvar hızı kaydedildi: {}"/>
   <translation tag="Warm" tr="Ilık"/>
   <translation tag="Warm Bed" tr="Tablayı ısıt"/>
   <translation tag="Warm the bed first" tr="Önce tablayı ısıtın"/>
@@ -7755,7 +7772,12 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." tr="• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar."/>
   <translation tag="• Homing: a homing move is seeking this sensor." tr="• Homing: bir homing hareketi bu sensörü arıyor."/>
   <translation tag="• It never means the nozzle over-extrudes." tr="• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez."/>
+  <translation tag="• Look along all eight sides in slanting light." tr="• Sekiz yüzün hepsine eğik ışıkta bakın."/>
+  <translation tag="• Look for fine, even vertical lines." tr="• İnce, düzenli dikey çizgiler arayın."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." tr="• Z yüzündeki işaretler: 5, 10, 15 ve 20 mm; kusurun yüksekliğini gösterir."/>
+  <translation tag="• Numbers are mm/s, as on the part." tr="• Sayılar parçadaki gibi mm/s cinsindendir."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." tr="• Her biri daha yüksek akışla etiketli alanlar basar. En iyisine dokunursunuz."/>
+  <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." tr="• Her biri kendi hızında altı etiketli bantlı bir parça basar. Temiz olanlara dokunursunuz."/>
+  <translation tag="• Ripples right after a corner do not count." tr="• Köşeden hemen sonraki dalgalar sayılmaz."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." tr="• X, Y ve Z: her biri 25,00 mm. Soğuyunca kumpasla ölçün."/>
 </translations>

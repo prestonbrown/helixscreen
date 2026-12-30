@@ -39,8 +39,13 @@ translations:
   'Test cube': 'Cube de test'
   'Reading the cube': 'Lire le cube'
   'A 25 mm cube that shows how your printer measures and prints.': 'Un cube de 25 mm qui montre les cotes et la qualité de votre imprimante.'
+  • Numbers are mm/s, as on the part.: '• Les nombres sont en mm/s, comme sur la pièce.'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Imprime des zones étiquetées, chacune avec un débit plus élevé. Vous touchez la meilleure.'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Imprime une pièce avec six bandes étiquetées, chacune à sa vitesse. Vous touchez celles qui sont nettes.'
+  • Ripples right after a corner do not count.: '• Les ondulations juste après un angle ne comptent pas.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y et Z : 25,00 mm chacun. Mesurez au pied à coulisse une fois refroidi.'
+  • Look along all eight sides in slanting light.: '• Regardez le long des huit côtés en lumière rasante.'
+  • Look for fine, even vertical lines.: '• Cherchez de fines lignes verticales régulières.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Repères sur la face Z : à 5, 10, 15 et 20 mm, pour situer un défaut en hauteur.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (encore, {} sur {})"
@@ -1664,6 +1669,7 @@ translations:
   Could not save the limit.: 'Impossible d''enregistrer la limite.'
   "Could not save the mesh as '{}': {}": "Impossible d'enregistrer le maillage sous '{}' : {}"
   Could not save the printer image tags: 'Échec de l''enregistrement des repères de l''image'
+  Could not save the result.: 'Impossible d''enregistrer le résultat.'
   Could not set the WiFi country: Impossible de définir le pays du WiFi
   'Could not set the material: {}': 'Impossible de définir le matériau : {}'
   Could not skip {}: 'Impossible d''ignorer {}'
@@ -2467,6 +2473,7 @@ translations:
   Finding the cutter: "Recherche du coupeur"
   Finding where the print stopped...: Recherche de l'endroit où l'impression s'est arrêtée...
   Finds how fast your hotend can melt this filament.: 'Détermine à quelle vitesse votre hotend peut fondre ce filament.'
+  Finds outer wall speeds that print without fine vertical lines.: 'Trouve les vitesses de paroi externe sans fines lignes verticales.'
   Finds the filament cutter's position: "Trouve la position du coupeur de filament"
   Finds the speeds that leave fine vertical lines: 'Trouve les vitesses qui laissent de fines lignes verticales'
   Fine: Fin
@@ -3099,6 +3106,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Jugez l'avant, le côté rapide. Notez la hauteur où il paraît le plus propre ; éclairez-le de côté, les différences sont faibles."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Jugez le côté gauche, où la tour passe du lent au rapide. Notez la hauteur où ces changements paraissent les plus propres."
+  Judge the printed part: 'Évaluer la pièce imprimée'
   Just now: À l'instant
   Just queued: 'Tout juste mis en file'
   Just right: Correcte
@@ -3247,6 +3255,8 @@ translations:
   Last print canceled: Dernière impression annulée
   Last print failed: Dernière impression échouée
   'Last result, {}: {}': 'Dernier résultat, {} : {}'
+  'Last result: no clean speed': 'Dernier résultat : aucune vitesse nette'
+  'Last result: {} is clean': 'Dernier résultat : {} est nette'
   Last run {}: "Dernière exécution {}"
   Last seen {}: 'Vu pour la dernière fois {}'
   Last strip: Dernière bande
@@ -3943,6 +3953,7 @@ translations:
   No width sensor detected: 'Aucun capteur de diamètre détecté'
   None: Aucun
   None (disable): Aucun (désactiver)
+  None look clean: 'Aucune n''est nette'
   None of these: 'Aucun de ceux-ci'
   Nonlinear: "Non linéaire"
   Nonlinear Pressure Advance: "Pressure Advance non linéaire"
@@ -4539,6 +4550,7 @@ translations:
   Print the ring?: Imprimer l'anneau ?
   Print the test: 'Imprimer le test'
   Print the test tower?: Imprimer la tour de test ?
+  Print the wall speed test?: 'Imprimer le test de vitesse de paroi ?'
   Print timed out waiting for completion: Impression — délai dépassé en attendant la fin
   'Printed %d time': 'Imprimé %d fois'
   'Printed %d times': 'Imprimé %d fois'
@@ -5219,6 +5231,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: 'Enregistré, mais {} n''a pas pu être vidé et affiche encore cette bobine.'
   Saved. It takes effect at the next Klipper restart.: "Enregistré. Prend effet au prochain redémarrage de Klipper."
   Saved. The Calibration screen shows the new results.: 'Enregistré. L''écran Calibration affiche les nouveaux résultats.'
+  Saved. Try again with other speeds.: 'Enregistré. Réessayez avec d''autres vitesses.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Enregistre une photo de la caméra après la couche 2 et à la fin de chaque impression, visible dans l''historique d''impression.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Enregistre la position d'impression environ une fois par seconde pour qu'une impression puisse reprendre après une coupure de courant. Sur une carte SD, cela ajoute de l'usure.
   Saves to Klipper config and restarts Klipper.: "Enregistre dans la configuration de Klipper et redémarre Klipper."
@@ -5865,6 +5878,7 @@ translations:
   Tap anywhere if this text is right-side up: Appuyez n'importe où si ce texte est à l'endroit
   Tap anywhere to begin: Appuyez n'importe où pour commencer
   Tap anywhere to begin calibration: Appuyez n'importe où pour démarrer la calibration
+  Tap every band that looks clean: 'Touchez chaque bande qui paraît nette'
   Tap the band that looks best: "Appuyez sur la bande qui rend le mieux"
   Tap the bed's back-left corner: Touchez le coin arrière gauche du plateau
   Tap the bed's back-right corner: Touchez le coin arrière droit du plateau
@@ -6265,6 +6279,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: 'Les paramètres précédents reviennent dans %d secondes, sauf si vous conservez ceux-ci.'
   The print already moved to another toolhead: 'L''impression est déjà passée sur une autre tête d''outil'
   The print can no longer resume from here: 'L''impression ne peut plus reprendre d''ici'
+  The print did not finish, so there is nothing to judge.: 'L''impression ne s''est pas terminée, il n''y a donc rien à évaluer.'
   The print ended before any layer was printed. Nothing was changed.: L'impression s'est terminée avant la première couche. Rien n'a été modifié.
   The print ended before the first strip. Nothing was changed.: L'impression s'est terminée avant la première bande. Rien n'a été modifié.
   The print file is damaged: Le fichier d'impression est endommagé
@@ -6517,6 +6532,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'Le programme de mise à jour n''a pas pu télécharger ou vérifier la version. Réessayez plus tard.'
   The updater couldn't join WiFi. Try again when it's back.: 'Le programme de mise à jour n''a pas pu se connecter au WiFi. Réessayez quand il sera de retour.'
   The updater stopped. Try the update again.: 'Le programme de mise à jour s''est arrêté. Relancez la mise à jour.'
+  The usual speeds for outer walls: 'Les vitesses habituelles des parois externes'
   The weight was saved on the lane, but not in the spool registry.: 'Le poids a été enregistré sur la voie, mais pas dans le registre des bobines.'
   'The {0} motor was not measured: {1}.': 'Le moteur {0} n''a pas été mesuré : {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'La mise à jour ne donne plus de nouvelles. Son résultat est inconnu : vérifiez l''imprimante avant de l''utiliser.'
@@ -6607,6 +6623,7 @@ translations:
   This feature requires different hardware or configuration: Cette fonctionnalité requiert un autre matériel ou une autre configuration
   Stopped. Restart Moonraker to start it again.: "Arrêté. Redémarrez Moonraker pour le relancer."
   This filament system does not report buffer or flow data.: Ce système de filament ne fournit ni données de tampon ni données de débit.
+  This filament's max flow is too low for the test.: 'Le débit max. de ce filament est trop faible pour le test.'
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: 'Ce fichier imprime {0} et {1} avec une seule buse. {0} peut brûler et boucher la buse aux températures de {1}.'
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: 'Ce fichier imprime {0} et {1} ensemble. La chaleur de l''enceinte et du plateau requise par {1} peut ramollir {0} et boucher sa buse.'
   This file was sliced for {} but {} is loaded.: Ce fichier a été tranché pour {} mais {} est chargé.
@@ -7074,6 +7091,9 @@ translations:
   'Up next: {} (+{})': 'À suivre : {} (+{})'
   Up to date: À jour
   Up to date ({}): 'À jour ({})'
+  Up to the printer's top speed: 'Jusqu''à la vitesse maximale de l''imprimante'
+  Up to this filament's max flow: 'Jusqu''au débit max. de ce filament'
+  Up to what the printer's acceleration reaches: 'Jusqu''à ce que permet l''accélération de l''imprimante'
   'Up: %s': 'Temps de fonctionnement : %s'
   Update: Mettre à jour
   Update Available: Mise à jour disponible
@@ -7230,6 +7250,8 @@ translations:
   Walk away, about {} min: Vous pouvez partir, environ {} min
   Wall Speed Shakes This Printer: 'La vitesse des parois fait vibrer cette imprimante'
   Wall offset: Décalage de paroi
+  Wall speed: 'Vitesse de paroi'
+  'Wall speed saved: {}': 'Vitesse de paroi enregistrée : {}'
   Warm: Chaud
   Warm Bed: Préchauffer le plateau
   Warm the bed first: "Préchauffer d'abord le plateau"

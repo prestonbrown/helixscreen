@@ -67,6 +67,7 @@ components/spaghetti_detection_modal.xml
 components/timelapse_macro_card.xml
 components/upgrade_banner.xml
 components/vendor_tile.xml
+components/wall_speed_band.xml
 console_panel.xml
 console_settings_overlay.xml
 crash_report_modal.xml
@@ -100,6 +101,7 @@ telemetry_data_overlay.xml
 telemetry_info_modal.xml
 test_cube_overlay.xml
 max_flow_test_overlay.xml
+wall_speed_test_overlay.xml
 timelapse_install_overlay.xml
 timelapse_player_overlay.xml
 timelapse_settings_overlay.xml

@@ -39,8 +39,13 @@ translations:
   'Test cube': '测试方块'
   'Reading the cube': '查看方块'
   'A 25 mm cube that shows how your printer measures and prints.': '25 mm 方块，用于检查打印机的尺寸和打印质量。'
+  • Numbers are mm/s, as on the part.: '• 数字单位为 mm/s，与零件上一致。'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• 打印带标签的方块，流量依次提高。点选最好的一块。'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 打印一个有六段标签区域的零件，每段速度不同。点选干净的。'
+  • Ripples right after a corner do not count.: '• 转角后紧接着的波纹不算。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。'
+  • Look along all eight sides in slanting light.: '• 在斜光下查看零件的每一面。'
+  • Look for fine, even vertical lines.: '• 查找细而均匀的竖线。'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " （重复，{}/{}）"
@@ -1632,6 +1637,7 @@ translations:
   Could not save the limit.: '无法保存上限。'
   "Could not save the mesh as '{}': {}": "无法将网格保存为 '{}'：{}"
   Could not save the printer image tags: 保存打印机图片标记失败
+  Could not save the result.: '无法保存结果。'
   Could not set the WiFi country: 无法设置 WiFi 地区
   'Could not set the material: {}': '无法设置材料：{}'
   Could not skip {}: '无法跳过 {}'
@@ -2441,6 +2447,7 @@ translations:
   Finding the cutter: "正在定位切刀"
   Finding where the print stopped...: 正在查找打印停止的位置...
   Finds how fast your hotend can melt this filament.: '测出热端熔化此耗材的最快速度。'
+  Finds outer wall speeds that print without fine vertical lines.: '找出不留细竖线的外墙速度。'
   Finds the filament cutter's position: "确定耗材切刀的位置"
   Finds the speeds that leave fine vertical lines: '找出会留下细竖纹的速度'
   Fine: 细调
@@ -3075,6 +3082,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "评判正面，即快速侧。记下它看起来最干净的高度；从侧面打光，差别很小。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "评判左侧，即测试塔在慢速和快速之间切换的位置。记下这些变化看起来最干净的高度。"
+  Judge the printed part: '评判已打印的零件'
   Just now: 刚刚
   Just queued: '刚刚加入队列'
   Just right: 合适
@@ -3223,6 +3231,8 @@ translations:
   Last print canceled: 上次打印已取消
   Last print failed: 上次打印失败
   'Last result, {}: {}': '上次结果，{}：{}'
+  'Last result: no clean speed': '上次结果：没有干净的速度'
+  'Last result: {} is clean': '上次结果：{} 干净'
   Last run {}: "上次运行 {}"
   Last seen {}: '最后在线 {}'
   Last strip: 最后一条
@@ -3926,6 +3936,7 @@ translations:
   No width sensor detected: '未检测到宽度传感器'
   None: 无
   None (disable): 无 (禁用)
+  None look clean: '都不干净'
   None of these: '都不是'
   Nonlinear: "非线性"
   Nonlinear Pressure Advance: "非线性压力提前"
@@ -4530,6 +4541,7 @@ translations:
   Print the ring?: '打印圆环？'
   Print the test: '打印测试'
   Print the test tower?: 打印测试塔?
+  Print the wall speed test?: '打印墙速测试？'
   Print timed out waiting for completion: 等待打印完成超时
   'Printed %d time': '已打印 %d 次'
   'Printed %d times': '已打印 %d 次'
@@ -5213,6 +5225,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: '已保存，但无法清除 {}，它仍显示此料盘。'
   Saved. It takes effect at the next Klipper restart.: "已保存。将在下次 Klipper 重启后生效。"
   Saved. The Calibration screen shows the new results.: '已保存。校准界面会显示新的结果。'
+  Saved. Try again with other speeds.: '已保存。请用其他速度再试。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: '在第 2 层之后和每次打印结束时保存一张摄像头照片，显示在打印历史中。'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: 大约每秒保存一次打印位置，以便断电后可以恢复打印。在 SD 卡上这会增加磨损。
   Saves to Klipper config and restarts Klipper.: "保存到 Klipper 配置并重启 Klipper。"
@@ -5860,6 +5873,7 @@ translations:
   Tap anywhere if this text is right-side up: 如果文字方向正确请点击任意位置
   Tap anywhere to begin: 点击任意位置开始
   Tap anywhere to begin calibration: 点击任意位置开始校准
+  Tap every band that looks clean: '点选每段看起来干净的区域'
   Tap the band that looks best: "点按看起来最好的条带"
   Tap the bed's back-left corner: 点击热床的左后角
   Tap the bed's back-right corner: 点击热床的右后角
@@ -6262,6 +6276,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: '如果不保留这些设置，之前的设置将在 %d 秒后恢复。'
   The print already moved to another toolhead: '打印已转移到另一个工具头'
   The print can no longer resume from here: '无法再从此处恢复打印'
+  The print did not finish, so there is nothing to judge.: '打印未完成，因此无法评判。'
   The print ended before any layer was printed. Nothing was changed.: 打印在任何一层完成前就结束了。未做任何更改。
   The print ended before the first strip. Nothing was changed.: 打印在第一条测试条之前就结束了。未做任何更改。
   The print file is damaged: 打印文件已损坏
@@ -6514,6 +6529,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '更新程序无法下载或验证该版本。请稍后重试。'
   The updater couldn't join WiFi. Try again when it's back.: '更新程序无法连接 WiFi。WiFi 恢复后请重试。'
   The updater stopped. Try the update again.: '更新程序已停止。请重新尝试更新。'
+  The usual speeds for outer walls: '外墙的常用速度'
   The weight was saved on the lane, but not in the spool registry.: '重量已保存到耗材通道，但未保存到料盘注册表。'
   'The {0} motor was not measured: {1}.': '{0} 电机未测量：{1}。'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '更新已停止报告进度。结果未知：使用前请检查打印机。'
@@ -6604,6 +6620,7 @@ translations:
   This feature requires different hardware or configuration: 此功能需要不同的硬件或配置
   Stopped. Restart Moonraker to start it again.: "已停止。重启 Moonraker 以重新启动。"
   This filament system does not report buffer or flow data.: 此耗材系统不报告缓冲器或流量数据。
+  This filament's max flow is too low for the test.: '此耗材的最大流量太低，无法测试。'
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: '此文件通过同一个喷嘴打印 {0} 和 {1}。在 {1} 的温度下，{0} 可能过热并堵塞喷嘴。'
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: '此文件同时打印 {0} 和 {1}。{1} 所需的腔体和热床温度可能使 {0} 软化并堵塞其喷嘴。'
   This file was sliced for {} but {} is loaded.: 此文件为 {} 切片，但当前加载的是 {}。
@@ -7072,6 +7089,9 @@ translations:
   'Up next: {} (+{})': '下一个：{}（+{}）'
   Up to date: 已是最新
   Up to date ({}): '已是最新 ({})'
+  Up to the printer's top speed: '到打印机的最高速度为止'
+  Up to this filament's max flow: '到此耗材的最大流量为止'
+  Up to what the printer's acceleration reaches: '到打印机加速度能达到的速度为止'
   'Up: %s': '运行时长：%s'
   Update: 更新
   Update Available: 有可用更新
@@ -7228,6 +7248,8 @@ translations:
   Walk away, about {} min: 可以离开，约 {} 分钟
   Wall Speed Shakes This Printer: '外墙速度会使此打印机抖动'
   Wall offset: '壁偏移'
+  Wall speed: '墙速'
+  'Wall speed saved: {}': '墙速已保存：{}'
   Warm: 暖色
   Warm Bed: 预热热床
   Warm the bed first: 先预热热床

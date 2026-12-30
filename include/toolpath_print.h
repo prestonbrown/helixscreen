@@ -95,6 +95,10 @@ struct PrintJob {
     double marks_flow_ratio = kSlicedFlowRatio;
 };
 
+/// The acceleration of every tall test print's first layer: its short lines hold at any speed the
+/// printer has.
+inline constexpr double kFirstLayerAccelMmS2 = 500.0;
+
 /// Whether @p accel is a limit the print file sets for its own moves, so a printer that
 /// reports it may still hold one a cut-short print left behind.
 [[nodiscard]] bool is_print_accel(double accel);

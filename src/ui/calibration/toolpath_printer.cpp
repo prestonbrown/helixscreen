@@ -37,6 +37,7 @@
 #include "test_cube_print.h"
 #include "tool_state.h"
 #include "translation_loader.h"
+#include "wall_speed_test.h"
 
 #include <spdlog/spdlog.h>
 
@@ -57,7 +58,8 @@ constexpr const char* kLogTag = "[ToolpathPrinter]";
 constexpr const char* kAccelLogTag = "[ToolpathAccelLimit]";
 /// Whether a test print sets @p accel for its own moves.
 bool is_test_accel(double accel) {
-    return toolpath::is_print_accel(accel) || std::fabs(accel - flow_test::kAccelMmS2) < 1.0;
+    return toolpath::is_print_accel(accel) || std::fabs(accel - flow_test::kAccelMmS2) < 1.0 ||
+           std::fabs(accel - wall_test::kAccelMmS2) < 1.0;
 }
 
 constexpr const char* kAccelDbNamespace = "helix-screen";
@@ -111,7 +113,8 @@ bool ToolpathAccelLimit::names_toolpath_print() const {
     const std::string& file = state_.print_state().get_effective_print_filename();
     return file.find(test_cube::kUploadFilename) != std::string::npos ||
            file.find(skew_ring::upload_filename()) != std::string::npos ||
-           file.find(flow_test::upload_filename()) != std::string::npos;
+           file.find(flow_test::upload_filename()) != std::string::npos ||
+           file.find(wall_test::upload_filename()) != std::string::npos;
 }
 
 void ToolpathAccelLimit::load(IMoonrakerAPI& api) {

@@ -81,6 +81,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Motor sync step at print start** (#1880) - AWD printers running `SYNC_MOTORS` see a Syncing Motors step.
 - **Bed plate setting** (#2383) - warns when a file was sliced for another plate, and can print at your plate's bed temperature with the HelixPrint plugin.
 - **Max flow test** - prints eight numbered patches, each faster than the last, over a range you can set; tap the best one to save how much your hotend can melt of that filament.
+- **Wall speed test** - prints one part with six labeled bands, each with its outer wall at another speed; tap the ones without fine vertical lines, and your printer remembers which speeds are clean and which to avoid.
 
 **Printers**
 

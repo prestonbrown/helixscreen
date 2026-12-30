@@ -39,8 +39,13 @@ translations:
   'Test cube': 'テストキューブ'
   'Reading the cube': 'キューブの見方'
   'A 25 mm cube that shows how your printer measures and prints.': 'プリンターの寸法と印刷品質がわかる 25 mm のキューブです。'
+  • Numbers are mm/s, as on the part.: '• 数値は印刷物と同じ mm/s です。'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• 流量を上げながらラベル付きのパッチを印刷します。最も良いものをタップします。'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 速度の異なる6つのラベル付きの帯がある部品を印刷します。きれいな帯をタップします。'
+  • Ripples right after a corner do not count.: '• 角の直後の波は数えません。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。'
+  • Look along all eight sides in slanting light.: '• 斜めの光で8つの面すべてを見ます。'
+  • Look for fine, even vertical lines.: '• 細く均一な縦線を探します。'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。'
   '%d-%d': '%d〜%d'
   ' (again, {} of {})': " (再度、{}/{})"
@@ -1632,6 +1637,7 @@ translations:
   Could not save the limit.: '上限を保存できませんでした。'
   "Could not save the mesh as '{}': {}": "メッシュを '{}' として保存できませんでした: {}"
   Could not save the printer image tags: プリンター画像のタグの保存に失敗しました
+  Could not save the result.: '結果を保存できませんでした。'
   Could not set the WiFi country: WiFi の地域を設定できませんでした
   'Could not set the material: {}': '材料を設定できませんでした: {}'
   Could not skip {}: '{} をスキップできませんでした'
@@ -2441,6 +2447,7 @@ translations:
   Finding the cutter: "カッターを検出中"
   Finding where the print stopped...: 印刷が止まった位置を探しています...
   Finds how fast your hotend can melt this filament.: 'ホットエンドがこのフィラメントを溶かせる速さを調べます。'
+  Finds outer wall speeds that print without fine vertical lines.: '細い縦線が出ない外壁の速度を見つけます。'
   Finds the filament cutter's position: "フィラメントカッターの位置を検出します"
   Finds the speeds that leave fine vertical lines: '細い縦線が出る速度を見つけます'
   Fine: 微動
@@ -3075,6 +3082,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "手前側（高速側）を確認してください。最もきれいに見える高さを控えます。差はわずかなので、横から光を当ててください。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "左側（タワーが低速と高速で切り替わる部分）を確認してください。その切り替わりが最もきれいに見える高さを控えます。"
+  Judge the printed part: '印刷した部品を判定'
   Just now: たった今
   Just queued: 'たった今キューへ追加'
   Just right: 適正
@@ -3223,6 +3231,8 @@ translations:
   Last print canceled: 前回の印刷がキャンセルされました
   Last print failed: 前回の印刷が失敗しました
   'Last result, {}: {}': '前回の結果、{}: {}'
+  'Last result: no clean speed': '前回の結果: きれいな速度なし'
+  'Last result: {} is clean': '前回の結果: {} がきれい'
   Last run {}: "前回の実行 {}"
   Last seen {}: '最終接続 {}'
   Last strip: 最後のストリップ
@@ -3926,6 +3936,7 @@ translations:
   No width sensor detected: '幅センサーが検出されません'
   None: なし
   None (disable): なし (無効)
+  None look clean: 'きれいな帯なし'
   None of these: 'どれでもない'
   Nonlinear: "非線形"
   Nonlinear Pressure Advance: "非線形 Pressure Advance"
@@ -4530,6 +4541,7 @@ translations:
   Print the ring?: 'リングを印刷しますか？'
   Print the test: 'テストを印刷'
   Print the test tower?: テストタワーを印刷しますか?
+  Print the wall speed test?: '壁の速度テストを印刷しますか?'
   Print timed out waiting for completion: 印刷の完了待ちでタイムアウトしました
   'Printed %d time': '%d 回印刷済み'
   'Printed %d times': '%d 回印刷済み'
@@ -5213,6 +5225,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: '保存しましたが、{} をクリアできず、このスプールが表示されたままです。'
   Saved. It takes effect at the next Klipper restart.: "保存しました。次回の Klipper 再起動後に反映されます。"
   Saved. The Calibration screen shows the new results.: '保存しました。キャリブレーション画面に新しい結果が表示されます。'
+  Saved. Try again with other speeds.: '保存しました。別の速度でもう一度試してください。'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'レイヤー2の後と各印刷の終了時にカメラの写真を保存し、印刷履歴に表示します。'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: 停電後に印刷を再開できるよう、約1秒ごとに印刷位置を保存します。SDカードでは摩耗が多くなります。
   Saves to Klipper config and restarts Klipper.: "Klipper の設定に保存し、Klipper を再起動します。"
@@ -5860,6 +5873,7 @@ translations:
   Tap anywhere if this text is right-side up: この文字が正しい向きならどこかをタップ
   Tap anywhere to begin: どこかをタップして開始
   Tap anywhere to begin calibration: どこかをタップしてキャリブレーション開始
+  Tap every band that looks clean: 'きれいに見える帯をすべてタップ'
   Tap the band that looks best: "一番よく見える帯をタップ"
   Tap the bed's back-left corner: ベッドの奥左の角をタップ
   Tap the bed's back-right corner: ベッドの奥右の角をタップ
@@ -6262,6 +6276,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: 'この設定を保持しない場合、%d 秒後に以前の設定に戻ります。'
   The print already moved to another toolhead: '印刷はすでに別のツールヘッドに移っています'
   The print can no longer resume from here: 'ここからは印刷を再開できなくなりました'
+  The print did not finish, so there is nothing to judge.: '印刷が完了しなかったため、判定できません。'
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print ended before the first strip. Nothing was changed.: 最初のストリップの前に印刷が終了しました。何も変更していません。
   The print file is damaged: 印刷ファイルが破損しています
@@ -6514,6 +6529,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。'
   The updater couldn't join WiFi. Try again when it's back.: '更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。'
   The updater stopped. Try the update again.: '更新ツールが停止しました。もう一度更新してください。'
+  The usual speeds for outer walls: '外壁の通常の速度'
   The weight was saved on the lane, but not in the spool registry.: '重量はレーンに保存されましたが、スプールレジストリには保存されていません。'
   'The {0} motor was not measured: {1}.': '{0} モーターは測定されませんでした: {1}。'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': '更新からの応答がなくなりました。結果は不明です。使用する前にプリンターを確認してください。'
@@ -6604,6 +6620,7 @@ translations:
   This feature requires different hardware or configuration: この機能には別のハードウェアまたは設定が必要です
   Stopped. Restart Moonraker to start it again.: "停止しました。Moonrakerを再起動すると再開します。"
   This filament system does not report buffer or flow data.: このフィラメントシステムはバッファーやフローのデータを報告しません。
+  This filament's max flow is too low for the test.: 'このフィラメントの最大流量はテストには低すぎます。'
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: 'このファイルは {0} と {1} を1つのノズルで印刷します。{1} の温度では {0} が過熱してノズルが詰まる可能性があります。'
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: 'このファイルは {0} と {1} を同時に印刷します。{1} に必要なチャンバーとベッドの熱で {0} が柔らかくなり、ノズルが詰まる可能性があります。'
   This file was sliced for {} but {} is loaded.: このファイルは {} 用にスライスされていますが、{} がロードされています。
@@ -7072,6 +7089,9 @@ translations:
   'Up next: {} (+{})': '次の印刷：{}（+{}）'
   Up to date: 最新の状態です
   Up to date ({}): '最新 ({})'
+  Up to the printer's top speed: 'プリンターの最高速度まで'
+  Up to this filament's max flow: 'このフィラメントの最大流量まで'
+  Up to what the printer's acceleration reaches: 'プリンターの加速度で届く速度まで'
   'Up: %s': '稼働時間: %s'
   Update: 更新
   Update Available: 更新あり
@@ -7228,6 +7248,8 @@ translations:
   Walk away, about {} min: 離れてかまいません 約{}分
   Wall Speed Shakes This Printer: '壁の速度でこのプリンターが揺れます'
   Wall offset: '壁オフセット'
+  Wall speed: '壁の速度'
+  'Wall speed saved: {}': '壁の速度を保存しました: {}'
   Warm: ウォーム
   Warm Bed: ベッドを予熱
   Warm the bed first: 先にベッドを予熱

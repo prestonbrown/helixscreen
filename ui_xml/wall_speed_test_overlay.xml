@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The wall speed test: labeled_test_setup, then the pick of every clean band.
+     WallSpeedTestOverlay publishes every wall_test_* subject.
+     wall_test_stage: 0 setup, 1 pick. -->
+<component>
+  <styles>
+    <style name="pick_row" layout="flex" flex_flow="row"/>
+    <style name="pick_column" layout="flex" flex_flow="column"/>
+    <style name="beside" width="0" height="100%" flex_grow="1"/>
+    <style name="text_above" width="100%" height="content" flex_grow="0"/>
+    <style name="part_below" width="100%" height="0" flex_grow="1"/>
+  </styles>
+  <view name="wall_speed_test_overlay"
+        extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
+        style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
+        flex_flow="column">
+    <header_bar name="overlay_header" title="Wall speed"/>
+    <labeled_test_setup name="wall_test_setup"
+                        test="wall_test" about_text="Finds outer wall speeds that print without fine vertical lines."
+                        how_text="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones."
+                        pick_text="Judge the printed part">
+      <text_small name="wall_test_last"
+                  width="100%" bind_text="wall_test_last" long_mode="wrap" style_text_font="#cal_font_detail"
+                  style_text_color="#text_muted">
+        <bind_flag_if cond="ui_breakpoint eq 0 or wall_test_has_last eq 0" flag="hidden"/>
+      </text_small>
+    </labeled_test_setup>
+    <lv_obj name="wall_test_pick"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+            flex_flow="column" scrollable="false">
+      <bind_flag_if_not_eq subject="wall_test_stage" flag="hidden" ref_value="1"/>
+      <lv_obj name="wall_test_pick_body"
+              width="100%" height="0" flex_grow="1" style_pad_hor="#cal_page_pad_x" style_pad_ver="#space_xs"
+              style_pad_gap="#space_lg" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <bind_style_if_eq name="pick_row" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="pick_column" subject="ui_is_portrait" ref_value="1"/>
+        <lv_obj name="wall_test_text"
+                style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                scrollable="false">
+          <bind_style_if_eq name="beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="text_above" subject="ui_is_portrait" ref_value="1"/>
+          <text_body name="wall_test_ask" width="100%" long_mode="wrap" text="Tap every band that looks clean"/>
+          <text_small name="wall_test_look"
+                      width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                      text="• Look along all eight sides in slanting light."/>
+          <text_small name="wall_test_lines"
+                      width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                      text="• Look for fine, even vertical lines."/>
+          <text_small name="wall_test_ripples"
+                      width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                      text="• Ripples right after a corner do not count."/>
+          <text_small name="wall_test_units"
+                      width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                      text="• Numbers are mm/s, as on the part.">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </text_small>
+        </lv_obj>
+        <lv_obj name="wall_test_part"
+                style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                scrollable="false">
+          <bind_style_if_eq name="beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="part_below" subject="ui_is_portrait" ref_value="1"/>
+          <wall_speed_band name="wall_test_band_5" index="5"/>
+          <wall_speed_band name="wall_test_band_4" index="4"/>
+          <wall_speed_band name="wall_test_band_3" index="3"/>
+          <wall_speed_band name="wall_test_band_2" index="2"/>
+          <wall_speed_band name="wall_test_band_1" index="1"/>
+          <wall_speed_band name="wall_test_band_0" index="0"/>
+        </lv_obj>
+      </lv_obj>
+      <!-- One answer at a time: "None look clean" until a band is marked, then Save. -->
+      <wizard_frame_footer name="wall_test_footer"
+                           back_text="Print again" back_callback="on_labeled_test_again" back_name="btn_wall_test_again"
+                           skip_text="None look clean" skip_callback="on_wall_test_save" skip_name="btn_wall_test_none"
+                           skip_hide_subject="wall_test_any_clean" primary_subject="wall_test_save_text"
+                           primary_callback="on_wall_test_save" primary_name="btn_wall_test_save"
+                           primary_hide_subject="wall_test_none_clean" primary_needs_printer="0"/>
+    </lv_obj>
+  </view>
+</component>

@@ -39,8 +39,13 @@ translations:
   'Test cube': 'Test küpü'
   'Reading the cube': 'Küpü okuma'
   'A 25 mm cube that shows how your printer measures and prints.': 'Yazıcınızın ölçülerini ve baskı kalitesini gösteren 25 mm''lik bir küp.'
+  • Numbers are mm/s, as on the part.: '• Sayılar parçadaki gibi mm/s cinsindendir.'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Her biri daha yüksek akışla etiketli alanlar basar. En iyisine dokunursunuz.'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Her biri kendi hızında altı etiketli bantlı bir parça basar. Temiz olanlara dokunursunuz.'
+  • Ripples right after a corner do not count.: '• Köşeden hemen sonraki dalgalar sayılmaz.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y ve Z: her biri 25,00 mm. Soğuyunca kumpasla ölçün.'
+  • Look along all eight sides in slanting light.: '• Sekiz yüzün hepsine eğik ışıkta bakın.'
+  • Look for fine, even vertical lines.: '• İnce, düzenli dikey çizgiler arayın.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z yüzündeki işaretler: 5, 10, 15 ve 20 mm; kusurun yüksekliğini gösterir.'
   "%d-%d": "%d-%d"
   " (again, {} of {})": " (yeniden, {} / {})"
@@ -1621,6 +1626,7 @@ translations:
   Could not save the limit.: 'Sınır kaydedilemedi.'
   "Could not save the mesh as '{}': {}": "Yüzey haritası '{}' adıyla kaydedilemedi: {}"
   "Could not save the printer image tags": "Yazıcı görsel etiketleri kaydedilemedi"
+  Could not save the result.: 'Sonuç kaydedilemedi.'
   "Could not set the WiFi country": "Wi-Fi ülke ayarı yapılamadı"
   "Could not set the material: {}": "Malzeme ayarlanamadı: {}"
   "Could not skip {}": "{} atlanamadı"
@@ -2419,6 +2425,7 @@ translations:
   "Finding the cutter": "Kesici aranıyor"
   "Finding where the print stopped...": "Baskının nerede durduğu belirleniyor..."
   Finds how fast your hotend can melt this filament.: 'Hotend''inizin bu filamenti ne kadar hızlı eritebildiğini bulur.'
+  Finds outer wall speeds that print without fine vertical lines.: 'İnce dikey çizgi bırakmayan dış duvar hızlarını bulur.'
   "Finds the filament cutter's position": "Filament kesicinin konumunu bulur"
   "Finds the speeds that leave fine vertical lines": "İnce dikey izlere neden olan hızları bulur"
   "Fine": "İnce"
@@ -3039,6 +3046,7 @@ translations:
   ? "Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small."
   : "Ön yüzün hızlı tarafını inceleyin. En temiz göründüğü yüksekliği belirleyin; yandan ışık tutun, farklar küçüktür."
   "Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.": "Kulenin yavaş ve hızlı bölüm arasında geçiş yaptığı sol yüzü inceleyin. Bu geçişlerin en temiz göründüğü yüksekliği belirleyin."
+  Judge the printed part: 'Basılan parçayı değerlendir'
   "Just now": "Az önce"
   "Just queued": "Az önce sıraya eklendi"
   Just right: Doğru
@@ -3182,6 +3190,8 @@ translations:
   "Last print canceled": "Son baskı iptal edildi"
   "Last print failed": "Son baskı başarısız oldu"
   'Last result, {}: {}': "Son sonuç, {}: {}"
+  'Last result: no clean speed': 'Son sonuç: temiz hız yok'
+  'Last result: {} is clean': 'Son sonuç: {} temiz'
   "Last run {}": "Son çalıştırma {}"
   "Last tuned {}": "Son ayarlama {}"
   "Later": "Daha Sonra"
@@ -3869,6 +3879,7 @@ translations:
   "No width sensor detected": "Filament çap sensörü algılanmadı"
   "None": "Yok"
   "None (disable)": "Yok (devre dışı)"
+  None look clean: 'Hiçbiri temiz değil'
   None of these: 'Hiçbiri'
   "Nonlinear": "Doğrusal olmayan"
   "Nonlinear Pressure Advance": "Doğrusal Olmayan Pressure Advance"
@@ -4469,6 +4480,7 @@ translations:
   Print the ring?: "Halka basılsın mı?"
   Print the test: 'Testi bas'
   "Print the test tower?": "Test kulesi yazdırılsın mı?"
+  Print the wall speed test?: 'Duvar hızı testi basılsın mı?'
   "Print timed out waiting for completion": "Baskının tamamlanması beklenirken zaman aşımı oluştu"
   "Printed %d time": "%d kez yazdırıldı"
   "Printed %d times": "%d kez yazdırıldı"
@@ -5150,6 +5162,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: 'Kaydedildi, ancak {} temizlenemedi ve hâlâ bu makarayı gösteriyor.'
   Saved. It takes effect at the next Klipper restart.: "Kaydedildi. Klipper bir sonraki yeniden başlatıldığında geçerli olur."
   "Saved. The Calibration screen shows the new results.": "Kaydedildi. Yeni sonuçlar Kalibrasyon ekranında gösterilir."
+  Saved. Try again with other speeds.: 'Kaydedildi. Başka hızlarla yeniden deneyin.'
   "Saves a camera photo after layer 2 and when each print ends, shown in print history.": "2. katmandan sonra ve her baskının sonunda kamera fotoğrafı kaydeder; baskı geçmişinde gösterilir."
   "Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.": "Elektrik kesintisinden sonra baskının sürdürülebilmesi için baskı konumunu yaklaşık saniyede bir kaydeder. SD kartta yıpranmaya yol açabilir."
   Saves to Klipper config and restarts Klipper.: "Klipper yapılandırmasına kaydeder ve Klipper'ı yeniden başlatır."
@@ -5785,6 +5798,7 @@ translations:
   "Tap anywhere if this text is right-side up": "Bu metin düz görünüyorsa herhangi bir yere dokunun"
   "Tap anywhere to begin": "Başlamak için herhangi bir yere dokunun"
   "Tap anywhere to begin calibration": "Kalibrasyonu başlatmak için herhangi bir yere dokunun"
+  Tap every band that looks clean: 'Temiz görünen her banda dokunun'
   "Tap the band that looks best": "En iyi görünen bandı seçin"
   "Tap the bed's back-left corner": "Tablanın sol arka köşesine dokunun"
   "Tap the bed's back-right corner": "Tablanın sağ arka köşesine dokunun"
@@ -6170,6 +6184,7 @@ translations:
   "The previous settings come back in %d seconds unless you keep these.": "Bu ayarları korumazsanız %d saniye içinde önceki ayarlar geri gelecek."
   "The print already moved to another toolhead": "Baskı zaten başka bir kafaya aktarıldı"
   "The print can no longer resume from here": "Baskı artık bu noktadan sürdürülemez"
+  The print did not finish, so there is nothing to judge.: 'Baskı bitmedi, bu yüzden değerlendirilecek bir şey yok.'
   "The print ended before any layer was printed. Nothing was changed.": "Hiçbir katman basılmadan baskı sona erdi. Hiçbir şey değiştirilmedi."
   "The print file is damaged": "Baskı dosyası bozuk"
   "The print is canceled and you judge what has printed so far.": "Baskı iptal edilecek; şimdiye kadar basılan kısmı değerlendireceksiniz."
@@ -6409,6 +6424,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'Güncelleyici sürümü indiremedi veya doğrulayamadı. Daha sonra tekrar deneyin.'
   The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
   The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
+  The usual speeds for outer walls: 'Dış duvarlar için alışılmış hızlar'
   The weight was saved on the lane, but not in the spool registry.: 'Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi.'
   "The {0} motor was not measured: {1}.": "{0} motoru ölçülemedi: {1}."
   "The update stopped reporting. Its result is unknown: check the printer before using it.": "Güncellemenin durum bildirmesi durdu. Sonuç bilinmiyor; kullanmadan önce yazıcıyı kontrol edin."
@@ -6498,6 +6514,7 @@ translations:
   "This feature requires different hardware or configuration": "Bu özellik farklı donanım veya yapılandırma gerektiriyor"
   "Stopped. Restart Moonraker to start it again.": "Durduruldu. Yeniden başlatmak için Moonraker'ı yeniden başlatın."
   "This filament system does not report buffer or flow data.": "Bu filament sistemi tampon veya akış verisi bildirmiyor."
+  This filament's max flow is too low for the test.: 'Bu filamentin maks. akışı test için çok düşük.'
   "This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.": "Bu dosya {0} ve {1} malzemelerini tek nozulla yazdırır. {0}, {1} sıcaklığında yanıp nozulu tıkayabilir."
   "This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.": "Bu dosya {0} ve {1} malzemelerini birlikte yazdırır. {1} için gereken hazne ve tabla sıcaklığı {0} malzemesini yumuşatıp nozulu sıkıştırabilir."
   "This file was sliced for {} but {} is loaded.": "Bu dosya {} için dilimlenmiş, ancak {} yüklü."
@@ -6950,6 +6967,9 @@ translations:
   "Up next: {} (+{})": "Sıradaki: {} (+{})"
   "Up to date": "Güncel"
   "Up to date ({})": "Güncel ({})"
+  Up to the printer's top speed: 'Yazıcının en yüksek hızına kadar'
+  Up to this filament's max flow: 'Bu filamentin maks. akışına kadar'
+  Up to what the printer's acceleration reaches: 'Yazıcının ivmesinin ulaştığı hıza kadar'
   "Up: %s": "Çalışma süresi: %s"
   "Update": "Güncelle"
   "Update Available": "Güncelleme Mevcut"
@@ -7109,6 +7129,8 @@ translations:
   "Walk away, about {} min": "Başında beklemeniz gerekmez, yaklaşık {} dk"
   "Wall Speed Shakes This Printer": "Duvar Hızı Bu Yazıcıda Titreşime Neden Oluyor"
   Wall offset: "Duvar ofseti"
+  Wall speed: 'Duvar hızı'
+  'Wall speed saved: {}': 'Duvar hızı kaydedildi: {}'
   "Warm": "Ilık"
   "Warm Bed": "Tablayı ısıt"
   "Warm the bed first": "Önce tablayı ısıtın"

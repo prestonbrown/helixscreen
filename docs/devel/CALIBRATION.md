@@ -125,6 +125,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `skew_ring` | Skew and shrinkage | Optional | a shipped ring fits the bed (`skew_ring_fits`) |
 | `test_cube` | Test cube | OnRequest | the cube fits the bed (`test_cube_fits`) |
 | `max_flow` | Max flow | OnRequest | its patches fit the bed (`max_flow_test_fits`); `MAX_VOLUMETRIC_FLOW.md` |
+| `wall_speed` | Wall speed | OnRequest | its part fits the bed (`wall_speed_test_fits`); `WALL_SPEED_TEST.md` |
 
 The "Shown when" column is `applies()` (`src/printer/calibration_catalog.cpp#applies`), which
 mirrors the capability conditions the Advanced panel's old calibration rows used.

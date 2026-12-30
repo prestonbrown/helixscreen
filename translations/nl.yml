@@ -39,8 +39,13 @@ translations:
   'Test cube': 'Testkubus'
   'Reading the cube': 'De kubus aflezen'
   'A 25 mm cube that shows how your printer measures and prints.': 'Een kubus van 25 mm die laat zien hoe maatvast en netjes je printer print.'
+  • Numbers are mm/s, as on the part.: '• De getallen zijn mm/s, zoals op het onderdeel.'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Print gelabelde vlakken, elk met een hogere flow. Jij tikt op het beste.'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Print één onderdeel met zes gelabelde banden, elk op een eigen snelheid. Jij tikt op de schone.'
+  • Ripples right after a corner do not count.: '• Rimpels vlak na een hoek tellen niet mee.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y en Z: elk 25,00 mm. Meet met een schuifmaat als hij is afgekoeld.'
+  • Look along all eight sides in slanting light.: '• Kijk met schuin licht langs alle acht zijden.'
+  • Look for fine, even vertical lines.: '• Let op fijne, gelijkmatige verticale lijnen.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Streepjes op de Z-kant: op 5, 10, 15 en 20 mm, om de hoogte van een fout te vinden.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': ' (opnieuw, {} van {})'
@@ -1631,6 +1636,7 @@ translations:
   Could not save the limit.: 'Kon de limiet niet opslaan.'
   'Could not save the mesh as ''{}'': {}': 'Kon de mesh niet opslaan als ''{}'': {}'
   Could not save the printer image tags: Kon de printerafbeeldingstags niet opslaan
+  Could not save the result.: 'Kon het resultaat niet opslaan.'
   Could not set the WiFi country: Kon het WiFi-land niet instellen
   'Could not set the material: {}': 'Kon het materiaal niet instellen: {}'
   Could not skip {}: Kon {} niet overslaan
@@ -2448,6 +2454,7 @@ translations:
   Finding the cutter: Snijder zoeken
   Finding where the print stopped...: Zoeken waar de print stopte...
   Finds how fast your hotend can melt this filament.: 'Zoekt uit hoe snel je hotend dit filament kan smelten.'
+  Finds outer wall speeds that print without fine vertical lines.: 'Zoekt snelheden voor buitenwanden zonder fijne verticale lijnen.'
   Finds the filament cutter's position: Vindt de positie van de filamentsnijder
   Finds the speeds that leave fine vertical lines: Vindt de snelheden die fijne verticale lijnen geven
   Fine: Fijn
@@ -3090,6 +3097,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen.
+  Judge the printed part: 'Geprint onderdeel beoordelen'
   Just now: Zojuist
   Just queued: Net in de wachtrij
   Just right: Goed
@@ -3236,6 +3244,8 @@ translations:
   Last print canceled: Laatste print geannuleerd
   Last print failed: Laatste print mislukt
   'Last result, {}: {}': 'Laatste resultaat, {}: {}'
+  'Last result: no clean speed': 'Laatste resultaat: geen schone snelheid'
+  'Last result: {} is clean': 'Laatste resultaat: {} is schoon'
   Last run {}: Laatst uitgevoerd {}
   Last seen {}: Laatst gezien {}
   Last strip: Laatste strook
@@ -4013,6 +4023,7 @@ translations:
   No width sensor detected: Geen breedtesensor gedetecteerd
   None: Geen
   None (disable): Geen (uitschakelen)
+  None look clean: 'Geen is schoon'
   None of these: 'Geen van deze'
   Nonlinear: Niet-lineair
   Nonlinear Pressure Advance: Niet-lineaire pressure advance
@@ -4621,6 +4632,7 @@ translations:
   Print the ring?: Ring printen?
   Print the test: 'De test printen'
   Print the test tower?: De testtoren printen?
+  Print the wall speed test?: 'De wandsnelheidstest printen?'
   Print timed out waiting for completion: Time-out bij wachten op voltooiing van de print
   Printed %d time: '%d keer geprint'
   Printed %d times: '%d keer geprint'
@@ -5311,6 +5323,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: 'Opgeslagen, maar {} kon niet worden gewist en toont deze spoel nog.'
   Saved. It takes effect at the next Klipper restart.: "Opgeslagen. Werkt na de volgende herstart van Klipper."
   Saved. The Calibration screen shows the new results.: Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten.
+  Saved. Try again with other speeds.: 'Opgeslagen. Probeer het met andere snelheden.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage.
   Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
@@ -5959,6 +5972,7 @@ translations:
   Tap anywhere if this text is right-side up: Tik ergens als deze tekst rechtop staat
   Tap anywhere to begin: Tik ergens om te beginnen
   Tap anywhere to begin calibration: Tik ergens om de kalibratie te starten
+  Tap every band that looks clean: 'Tik op elke band die er schoon uitziet'
   Tap the band that looks best: Tik op de band die er het best uitziet
   Tap the bed's back-left corner: Tik op de linkerachterhoek van het bed
   Tap the bed's back-right corner: Tik op de rechterachterhoek van het bed
@@ -6356,6 +6370,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: De vorige instellingen komen over %d seconden terug, tenzij je deze behoudt.
   The print already moved to another toolhead: De print is al naar een andere printkop overgegaan
   The print can no longer resume from here: De print kan vanaf hier niet meer hervatten
+  The print did not finish, so there is nothing to judge.: 'De print is niet afgemaakt, dus er valt niets te beoordelen.'
   The print ended before any layer was printed. Nothing was changed.: De print eindigde voordat er een laag geprint was. Er is niets gewijzigd.
   The print ended before the first strip. Nothing was changed.: De print eindigde vóór de eerste strook. Er is niets gewijzigd.
   The print file is damaged: Het printbestand is beschadigd
@@ -6608,6 +6623,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'De updater kon de release niet downloaden of verifiëren. Probeer het later opnieuw.'
   The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
   The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
+  The usual speeds for outer walls: 'De gebruikelijke snelheden voor buitenwanden'
   The weight was saved on the lane, but not in the spool registry.: 'Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister.'
   'The {0} motor was not measured: {1}.': 'De {0}-motor is niet gemeten: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'De update meldt niets meer. Het resultaat is onbekend: controleer de printer voordat je hem gebruikt.'
@@ -6705,6 +6721,7 @@ translations:
   This feature requires different hardware or configuration: Deze functie vereist andere hardware of configuratie
   Stopped. Restart Moonraker to start it again.: Gestopt. Herstart Moonraker om het weer te starten.
   This filament system does not report buffer or flow data.: Dit filamentsysteem meldt geen buffer- of flowgegevens.
+  This filament's max flow is too low for the test.: 'De max flow van dit filament is te laag voor de test.'
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: Dit bestand print {0} en {1} door één nozzle. {0} kan bij de temperaturen voor {1} verbranden en de nozzle verstoppen.
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: Dit bestand print {0} en {1} samen. De kamer- en bedtemperatuur die {1} nodig heeft, kan {0} zacht maken en zijn nozzle verstoppen.
   This file was sliced for {} but {} is loaded.: Dit bestand is gesliced voor {}, maar {} is geladen.
@@ -7190,6 +7207,9 @@ translations:
   'Up next: {} (+{})': 'Hierna: {} (+{})'
   Up to date: Up-to-date
   Up to date ({}): Up-to-date ({})
+  Up to the printer's top speed: 'Tot de topsnelheid van de printer'
+  Up to this filament's max flow: 'Tot de max flow van dit filament'
+  Up to what the printer's acceleration reaches: 'Tot wat de acceleratie van de printer haalt'
   'Up: %s': 'Uptime: %s'
   Update: Bijwerken
   Update Available: Update beschikbaar
@@ -7349,6 +7369,8 @@ translations:
   Walk away, about {} min: Je kunt weglopen, ongeveer {} min
   Wall Speed Shakes This Printer: Wandsnelheid laat deze printer schudden
   Wall offset: Wandoffset
+  Wall speed: 'Wandsnelheid'
+  'Wall speed saved: {}': 'Wandsnelheid opgeslagen: {}'
   Warm: Warm
   Warm Bed: Bed opwarmen
   Warm the bed first: Warm eerst het bed op

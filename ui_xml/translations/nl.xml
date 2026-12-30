@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." nl="Kon de limiet niet opslaan."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" nl="Kon de mesh niet opslaan als &apos;{}&apos;: {}"/>
   <translation tag="Could not save the printer image tags" nl="Kon de printerafbeeldingstags niet opslaan"/>
+  <translation tag="Could not save the result." nl="Kon het resultaat niet opslaan."/>
   <translation tag="Could not set the WiFi country" nl="Kon het WiFi-land niet instellen"/>
   <translation tag="Could not set the material: {}" nl="Kon het materiaal niet instellen: {}"/>
   <translation tag="Could not skip {}" nl="Kon {} niet overslaan"/>
@@ -2295,6 +2296,7 @@
   <translation tag="Finding the cutter" nl="Snijder zoeken"/>
   <translation tag="Finding where the print stopped..." nl="Zoeken waar de print stopte..."/>
   <translation tag="Finds how fast your hotend can melt this filament." nl="Zoekt uit hoe snel je hotend dit filament kan smelten."/>
+  <translation tag="Finds outer wall speeds that print without fine vertical lines." nl="Zoekt snelheden voor buitenwanden zonder fijne verticale lijnen."/>
   <translation tag="Finds the filament cutter&apos;s position" nl="Vindt de positie van de filamentsnijder"/>
   <translation tag="Finds the speeds that leave fine vertical lines" nl="Vindt de snelheden die fijne verticale lijnen geven"/>
   <translation tag="Fine" nl="Fijn"/>
@@ -2921,6 +2923,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." nl="Verbinden met WiFi verbreekt het bekabelde netwerk."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." nl="Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." nl="Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen."/>
+  <translation tag="Judge the printed part" nl="Geprint onderdeel beoordelen"/>
   <translation tag="Just now" nl="Zojuist"/>
   <translation tag="Just queued" nl="Net in de wachtrij"/>
   <translation tag="Just right" nl="Goed"/>
@@ -3064,6 +3067,8 @@
   <translation tag="Last print canceled" nl="Laatste print geannuleerd"/>
   <translation tag="Last print failed" nl="Laatste print mislukt"/>
   <translation tag="Last result, {}: {}" nl="Laatste resultaat, {}: {}"/>
+  <translation tag="Last result: no clean speed" nl="Laatste resultaat: geen schone snelheid"/>
+  <translation tag="Last result: {} is clean" nl="Laatste resultaat: {} is schoon"/>
   <translation tag="Last run {}" nl="Laatst uitgevoerd {}"/>
   <translation tag="Last seen {}" nl="Laatst gezien {}"/>
   <translation tag="Last strip" nl="Laatste strook"/>
@@ -3778,6 +3783,7 @@
   <translation tag="No width sensor detected" nl="Geen breedtesensor gedetecteerd"/>
   <translation tag="None" nl="Geen"/>
   <translation tag="None (disable)" nl="Geen (uitschakelen)"/>
+  <translation tag="None look clean" nl="Geen is schoon"/>
   <translation tag="None of these" nl="Geen van deze"/>
   <translation tag="Nonlinear" nl="Niet-lineair"/>
   <translation tag="Nonlinear Pressure Advance" nl="Niet-lineaire pressure advance"/>
@@ -4367,6 +4373,7 @@
   <translation tag="Print the ring?" nl="Ring printen?"/>
   <translation tag="Print the test" nl="De test printen"/>
   <translation tag="Print the test tower?" nl="De testtoren printen?"/>
+  <translation tag="Print the wall speed test?" nl="De wandsnelheidstest printen?"/>
   <translation tag="Print timed out waiting for completion" nl="Time-out bij wachten op voltooiing van de print"/>
   <translation tag="Printed %d time" nl="%d keer geprint"/>
   <translation tag="Printed %d times" nl="%d keer geprint"/>
@@ -5046,6 +5053,7 @@
   <translation tag="Saved, but {} could not be cleared and still shows this spool." nl="Opgeslagen, maar {} kon niet worden gewist en toont deze spoel nog."/>
   <translation tag="Saved. It takes effect at the next Klipper restart." nl="Opgeslagen. Werkt na de volgende herstart van Klipper."/>
   <translation tag="Saved. The Calibration screen shows the new results." nl="Opgeslagen. Het kalibratiescherm toont de nieuwe resultaten."/>
+  <translation tag="Saved. Try again with other speeds." nl="Opgeslagen. Probeer het met andere snelheden."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." nl="Slaat na laag 2 en aan het eind van elke print een camerafoto op, te zien in de printgeschiedenis."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." nl="Slaat de printpositie ongeveer eens per seconde op zodat een print na een stroomstoring kan hervatten. Op een SD-kaart geeft dit extra slijtage."/>
   <translation tag="Saves to Klipper config and restarts Klipper." nl="Slaat op in de Klipper-configuratie en herstart Klipper."/>
@@ -5695,6 +5703,7 @@
   <translation tag="Tap anywhere if this text is right-side up" nl="Tik ergens als deze tekst rechtop staat"/>
   <translation tag="Tap anywhere to begin" nl="Tik ergens om te beginnen"/>
   <translation tag="Tap anywhere to begin calibration" nl="Tik ergens om de kalibratie te starten"/>
+  <translation tag="Tap every band that looks clean" nl="Tik op elke band die er schoon uitziet"/>
   <translation tag="Tap the band that looks best" nl="Tik op de band die er het best uitziet"/>
   <translation tag="Tap the bed&apos;s back-left corner" nl="Tik op de linkerachterhoek van het bed"/>
   <translation tag="Tap the bed&apos;s back-right corner" nl="Tik op de rechterachterhoek van het bed"/>
@@ -6082,6 +6091,7 @@
   <translation tag="The print already moved to another toolhead" nl="De print is al naar een andere printkop overgegaan"/>
   <translation tag="The print can no longer resume from here" nl="De print kan vanaf hier niet meer hervatten"/>
   <translation tag="The print changed while you were deciding, so nothing was canceled." nl="De print is veranderd terwijl u koos, dus er is niets geannuleerd."/>
+  <translation tag="The print did not finish, so there is nothing to judge." nl="De print is niet afgemaakt, dus er valt niets te beoordelen."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." nl="De print eindigde voordat er een laag geprint was. Er is niets gewijzigd."/>
   <translation tag="The print ended before the first strip. Nothing was changed." nl="De print eindigde vóór de eerste strook. Er is niets gewijzigd."/>
   <translation tag="The print file is damaged" nl="Het printbestand is beschadigd"/>
@@ -6330,6 +6340,7 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." nl="De updater kon de release niet downloaden of verifiëren. Probeer het later opnieuw."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." nl="De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is."/>
   <translation tag="The updater stopped. Try the update again." nl="De updater is gestopt. Probeer de update opnieuw."/>
+  <translation tag="The usual speeds for outer walls" nl="De gebruikelijke snelheden voor buitenwanden"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." nl="Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister."/>
   <translation tag="The {0} motor was not measured: {1}." nl="De {0}-motor is niet gemeten: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." nl="De {1}-accelerometer antwoordde niet met de verwachte ID. Waarschijnlijk is hij losgekoppeld, is de kabel beschadigd of zijn de SPI-pins verkeerd."/>
@@ -6393,6 +6404,7 @@
   <translation tag="This filament system does not report buffer or flow data." nl="Dit filamentsysteem meldt geen buffer- of flowgegevens."/>
   <translation tag="This filament system has no tip forming to tune" nl="Dit filamentsysteem heeft geen tipvorming om af te stellen"/>
   <translation tag="This filament system keeps its own spool records" nl="Dit filamentsysteem houdt zijn eigen spoelgegevens bij"/>
+  <translation tag="This filament&apos;s max flow is too low for the test." nl="De max flow van dit filament is te laag voor de test."/>
   <translation tag="This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures." nl="Dit bestand print {0} en {1} door één nozzle. {0} kan bij de temperaturen voor {1} verbranden en de nozzle verstoppen."/>
   <translation tag="This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle." nl="Dit bestand print {0} en {1} samen. De kamer- en bedtemperatuur die {1} nodig heeft, kan {0} zacht maken en zijn nozzle verstoppen."/>
   <translation tag="This file was sliced for {} but {} is loaded." nl="Dit bestand is gesliced voor {}, maar {} is geladen."/>
@@ -6842,6 +6854,9 @@
   <translation tag="Up next: {} (+{})" nl="Hierna: {} (+{})"/>
   <translation tag="Up to date" nl="Up-to-date"/>
   <translation tag="Up to date ({})" nl="Up-to-date ({})"/>
+  <translation tag="Up to the printer&apos;s top speed" nl="Tot de topsnelheid van de printer"/>
+  <translation tag="Up to this filament&apos;s max flow" nl="Tot de max flow van dit filament"/>
+  <translation tag="Up to what the printer&apos;s acceleration reaches" nl="Tot wat de acceleratie van de printer haalt"/>
   <translation tag="Up: %s" nl="Uptime: %s"/>
   <translation tag="Update" nl="Bijwerken"/>
   <translation tag="Update Available" nl="Update beschikbaar"/>
@@ -7007,6 +7022,8 @@
   <translation tag="Walk away, about {} min" nl="Je kunt weglopen, ongeveer {} min"/>
   <translation tag="Wall Speed Shakes This Printer" nl="Wandsnelheid laat deze printer schudden"/>
   <translation tag="Wall offset" nl="Wandoffset"/>
+  <translation tag="Wall speed" nl="Wandsnelheid"/>
+  <translation tag="Wall speed saved: {}" nl="Wandsnelheid opgeslagen: {}"/>
   <translation tag="Warm" nl="Warm"/>
   <translation tag="Warm Bed" nl="Bed opwarmen"/>
   <translation tag="Warm the bed first" nl="Warm eerst het bed op"/>
@@ -7755,7 +7772,12 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." nl="• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat."/>
   <translation tag="• Homing: a homing move is seeking this sensor." nl="• Homing: een homing-beweging zoekt deze sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." nl="• Het betekent nooit dat de nozzle overextrudeert."/>
+  <translation tag="• Look along all eight sides in slanting light." nl="• Kijk met schuin licht langs alle acht zijden."/>
+  <translation tag="• Look for fine, even vertical lines." nl="• Let op fijne, gelijkmatige verticale lijnen."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." nl="• Streepjes op de Z-kant: op 5, 10, 15 en 20 mm, om de hoogte van een fout te vinden."/>
+  <translation tag="• Numbers are mm/s, as on the part." nl="• De getallen zijn mm/s, zoals op het onderdeel."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." nl="• Print gelabelde vlakken, elk met een hogere flow. Jij tikt op het beste."/>
+  <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." nl="• Print één onderdeel met zes gelabelde banden, elk op een eigen snelheid. Jij tikt op de schone."/>
+  <translation tag="• Ripples right after a corner do not count." nl="• Rimpels vlak na een hoek tellen niet mee."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." nl="• X, Y en Z: elk 25,00 mm. Meet met een schuifmaat als hij is afgekoeld."/>
 </translations>

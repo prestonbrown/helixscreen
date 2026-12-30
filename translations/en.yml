@@ -39,8 +39,13 @@ translations:
   'Test cube': 'Test cube'
   'Reading the cube': 'Reading the cube'
   'A 25 mm cube that shows how your printer measures and prints.': 'A 25 mm cube that shows how your printer measures and prints.'
+  • Numbers are mm/s, as on the part.: • Numbers are mm/s, as on the part.
   • Prints labeled patches, each at a higher flow. You tap the best one.: • Prints labeled patches, each at a higher flow. You tap the best one.
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.
+  • Ripples right after a corner do not count.: • Ripples right after a corner do not count.
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.'
+  • Look along all eight sides in slanting light.: • Look along all eight sides in slanting light.
+  • Look for fine, even vertical lines.: • Look for fine, even vertical lines.
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': ' (again, {} of {})'
@@ -1632,6 +1637,7 @@ translations:
   Could not save the limit.: Could not save the limit.
   "Could not save the mesh as '{}': {}": "Could not save the mesh as '{}': {}"
   Could not save the printer image tags: Could not save the printer image tags
+  Could not save the result.: Could not save the result.
   Could not set the WiFi country: Could not set the WiFi country
   'Could not set the material: {}': 'Could not set the material: {}'
   Could not skip {}: Could not skip {}
@@ -2433,6 +2439,7 @@ translations:
   Finding the cutter: Finding the cutter
   Finding where the print stopped...: Finding where the print stopped...
   Finds how fast your hotend can melt this filament.: Finds how fast your hotend can melt this filament.
+  Finds outer wall speeds that print without fine vertical lines.: Finds outer wall speeds that print without fine vertical lines.
   Finds the filament cutter's position: Finds the filament cutter's position
   Finds the speeds that leave fine vertical lines: Finds the speeds that leave fine vertical lines
   Fine: Fine
@@ -3063,6 +3070,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.
+  Judge the printed part: Judge the printed part
   Just now: Just now
   Just queued: Just queued
   Just right: Just right
@@ -3210,6 +3218,8 @@ translations:
   Last print canceled: Last print canceled
   Last print failed: Last print failed
   'Last result, {}: {}': 'Last result, {}: {}'
+  'Last result: no clean speed': 'Last result: no clean speed'
+  'Last result: {} is clean': 'Last result: {} is clean'
   Last run {}: Last run {}
   Last seen {}: Last seen {}
   Last strip: Last strip
@@ -3903,6 +3913,7 @@ translations:
   No width sensor detected: No width sensor detected
   None: None
   None (disable): None (disable)
+  None look clean: None look clean
   None of these: None of these
   Nonlinear: Nonlinear
   Nonlinear Pressure Advance: Nonlinear Pressure Advance
@@ -4507,6 +4518,7 @@ translations:
   Print the ring?: Print the ring?
   Print the test: Print the test
   Print the test tower?: Print the test tower?
+  Print the wall speed test?: Print the wall speed test?
   Print timed out waiting for completion: Print timed out waiting for completion
   Printed %d time: Printed %d time
   Printed %d times: Printed %d times
@@ -5192,6 +5204,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: Saved, but {} could not be cleared and still shows this spool.
   Saved. It takes effect at the next Klipper restart.: Saved. It takes effect at the next Klipper restart.
   Saved. The Calibration screen shows the new results.: Saved. The Calibration screen shows the new results.
+  Saved. Try again with other speeds.: Saved. Try again with other speeds.
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Saves a camera photo after layer 2 and when each print ends, shown in print history.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.
   Saves to Klipper config and restarts Klipper.: Saves to Klipper config and restarts Klipper.
@@ -5833,6 +5846,7 @@ translations:
   Tap anywhere if this text is right-side up: Tap anywhere if this text is right-side up
   Tap anywhere to begin: Tap anywhere to begin
   Tap anywhere to begin calibration: Tap anywhere to begin calibration
+  Tap every band that looks clean: Tap every band that looks clean
   Tap the band that looks best: Tap the band that looks best
   Tap the bed's back-left corner: Tap the bed's back-left corner
   Tap the bed's back-right corner: Tap the bed's back-right corner
@@ -6232,6 +6246,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: The previous settings come back in %d seconds unless you keep these.
   The print already moved to another toolhead: The print already moved to another toolhead
   The print can no longer resume from here: The print can no longer resume from here
+  The print did not finish, so there is nothing to judge.: The print did not finish, so there is nothing to judge.
   The print ended before any layer was printed. Nothing was changed.: The print ended before any layer was printed. Nothing was changed.
   The print ended before the first strip. Nothing was changed.: The print ended before the first strip. Nothing was changed.
   The print file is damaged: The print file is damaged
@@ -6480,6 +6495,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: The updater couldn't download or verify the release. Try again later.
   The updater couldn't join WiFi. Try again when it's back.: The updater couldn't join WiFi. Try again when it's back.
   The updater stopped. Try the update again.: The updater stopped. Try the update again.
+  The usual speeds for outer walls: The usual speeds for outer walls
   The weight was saved on the lane, but not in the spool registry.: The weight was saved on the lane, but not in the spool registry.
   'The {0} motor was not measured: {1}.': 'The {0} motor was not measured: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'The update stopped reporting. Its result is unknown: check the printer before using it.'
@@ -6571,6 +6587,7 @@ translations:
   This feature requires different hardware or configuration: This feature requires different hardware or configuration
   Stopped. Restart Moonraker to start it again.: "Stopped. Restart Moonraker to start it again."
   This filament system does not report buffer or flow data.: This filament system does not report buffer or flow data.
+  This filament's max flow is too low for the test.: This filament's max flow is too low for the test.
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.
   This file was sliced for {} but {} is loaded.: This file was sliced for {} but {} is loaded.
@@ -7038,6 +7055,9 @@ translations:
   'Up next: {} (+{})': 'Up next: {} (+{})'
   Up to date: Up to date
   Up to date ({}): Up to date ({})
+  Up to the printer's top speed: Up to the printer's top speed
+  Up to this filament's max flow: Up to this filament's max flow
+  Up to what the printer's acceleration reaches: Up to what the printer's acceleration reaches
   'Up: %s': 'Up: %s'
   Update: Update
   Update Available: Update Available
@@ -7197,6 +7217,8 @@ translations:
   Walk away, about {} min: Walk away, about {} min
   Wall Speed Shakes This Printer: Wall Speed Shakes This Printer
   Wall offset: Wall offset
+  Wall speed: Wall speed
+  'Wall speed saved: {}': 'Wall speed saved: {}'
   Warm: Warm
   Warm Bed: Warm Bed
   Warm the bed first: Warm the bed first

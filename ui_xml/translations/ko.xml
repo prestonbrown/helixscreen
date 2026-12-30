@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." ko="한계를 저장하지 못했습니다."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" ko="메시를 &apos;{}&apos;(으)로 저장할 수 없습니다: {}"/>
   <translation tag="Could not save the printer image tags" ko="프린터 이미지 태그를 저장할 수 없습니다"/>
+  <translation tag="Could not save the result." ko="결과를 저장하지 못했습니다."/>
   <translation tag="Could not set the WiFi country" ko="WiFi 국가 코드를 설정할 수 없습니다"/>
   <translation tag="Could not set the material: {}" ko="재질을 설정할 수 없습니다: {}"/>
   <translation tag="Could not skip {}" ko="{}을(를) 건너뛸 수 없습니다"/>
@@ -2295,6 +2296,7 @@
   <translation tag="Finding the cutter" ko="커터 위치 찾는 중"/>
   <translation tag="Finding where the print stopped..." ko="출력이 중단된 위치 찾는 중..."/>
   <translation tag="Finds how fast your hotend can melt this filament." ko="핫엔드가 이 필라멘트를 얼마나 빨리 녹일 수 있는지 알아봅니다."/>
+  <translation tag="Finds outer wall speeds that print without fine vertical lines." ko="가는 세로 줄 없이 출력되는 외벽 속도를 찾습니다."/>
   <translation tag="Finds the filament cutter&apos;s position" ko="필라멘트 커터의 위치를 찾습니다"/>
   <translation tag="Finds the speeds that leave fine vertical lines" ko="미세한 세로 줄무늬가 생기는 속도를 찾습니다"/>
   <translation tag="Fine" ko="정밀하게"/>
@@ -2921,6 +2923,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ko="WiFi에 연결하면 유선 네트워크 연결이 끊어집니다."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ko="고속 구간인 전면을 확인하세요. 측면에서 빛을 비춰 가장 깔끔하게 출력된 높이를 기록하세요(차이가 미세합니다)."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ko="타워에서 저속과 고속이 전환되는 왼쪽 면을 확인하세요. 전환 구간이 가장 깔끔하게 출력된 높이를 기록하세요."/>
+  <translation tag="Judge the printed part" ko="출력한 부품 평가"/>
   <translation tag="Just now" ko="방금 전"/>
   <translation tag="Just queued" ko="방금 대기열에 추가됨"/>
   <translation tag="Just right" ko="적정"/>
@@ -3064,6 +3067,8 @@
   <translation tag="Last print canceled" ko="마지막 출력 취소됨"/>
   <translation tag="Last print failed" ko="마지막 출력 실패함"/>
   <translation tag="Last result, {}: {}" ko="지난 결과, {}: {}"/>
+  <translation tag="Last result: no clean speed" ko="최근 결과: 깨끗한 속도 없음"/>
+  <translation tag="Last result: {} is clean" ko="최근 결과: {} 깨끗함"/>
   <translation tag="Last run {}" ko="마지막 실행 {}"/>
   <translation tag="Last seen {}" ko="마지막 감지 {}"/>
   <translation tag="Last strip" ko="마지막 스트립"/>
@@ -3778,6 +3783,7 @@
   <translation tag="No width sensor detected" ko="감지된 직경(폭) 센서가 없습니다"/>
   <translation tag="None" ko="없음"/>
   <translation tag="None (disable)" ko="없음 (비활성화)"/>
+  <translation tag="None look clean" ko="깨끗한 구간 없음"/>
   <translation tag="None of these" ko="해당 없음"/>
   <translation tag="Nonlinear" ko="비선형"/>
   <translation tag="Nonlinear Pressure Advance" ko="비선형 압력 선행 (Nonlinear Pressure Advance)"/>
@@ -4367,6 +4373,7 @@
   <translation tag="Print the ring?" ko="링을 출력할까요?"/>
   <translation tag="Print the test" ko="테스트 출력"/>
   <translation tag="Print the test tower?" ko="테스트 타워를 출력할까요?"/>
+  <translation tag="Print the wall speed test?" ko="벽 속도 테스트를 출력할까요?"/>
   <translation tag="Print timed out waiting for completion" ko="완료 대기 중 출력 시간이 초과되었습니다"/>
   <translation tag="Printed %d time" ko="%d회 출력됨"/>
   <translation tag="Printed %d times" ko="%d회 출력됨"/>
@@ -5046,6 +5053,7 @@
   <translation tag="Saved, but {} could not be cleared and still shows this spool." ko="저장되었지만 {}을(를) 비울 수 없어 이 스풀이 계속 표시됩니다."/>
   <translation tag="Saved. It takes effect at the next Klipper restart." ko="저장되었습니다. 다음 Klipper 재시작 후 적용됩니다."/>
   <translation tag="Saved. The Calibration screen shows the new results." ko="저장되었습니다. 보정 화면에서 새 결과를 확인할 수 있습니다."/>
+  <translation tag="Saved. Try again with other speeds." ko="저장했습니다. 다른 속도로 다시 해 보세요."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ko="2번 레이어 완료 후와 각 출력 종료 시 카메라 사진을 저장하여 출력 기록에 표시합니다."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." ko="정전 후 출력을 재개할 수 있도록 약 1초마다 출력 위치를 저장합니다. SD 카드 사용 시 수명이 단축될 수 있습니다."/>
   <translation tag="Saves to Klipper config and restarts Klipper." ko="Klipper 설정에 저장하고 Klipper를 재시작합니다."/>
@@ -5695,6 +5703,7 @@
   <translation tag="Tap anywhere if this text is right-side up" ko="이 글자가 똑바로 보이면 화면 아무 곳이나 누르세요"/>
   <translation tag="Tap anywhere to begin" ko="시작하려면 아무 곳이나 누르세요"/>
   <translation tag="Tap anywhere to begin calibration" ko="보정을 시작하려면 아무 곳이나 누르세요"/>
+  <translation tag="Tap every band that looks clean" ko="깨끗해 보이는 구간을 모두 누르세요"/>
   <translation tag="Tap the band that looks best" ko="가장 잘 출력된 구간을 누르세요"/>
   <translation tag="Tap the bed&apos;s back-left corner" ko="베드의 좌측 후면 모서리를 누르세요"/>
   <translation tag="Tap the bed&apos;s back-right corner" ko="베드의 우측 후면 모서리를 누르세요"/>
@@ -6082,6 +6091,7 @@
   <translation tag="The print already moved to another toolhead" ko="출력이 이미 다른 툴헤드로 전환되었습니다"/>
   <translation tag="The print can no longer resume from here" ko="여기에서 더 이상 출력을 재개할 수 없습니다"/>
   <translation tag="The print changed while you were deciding, so nothing was canceled." ko="결정하는 사이 출력이 달라져 아무것도 취소하지 않았습니다."/>
+  <translation tag="The print did not finish, so there is nothing to judge." ko="출력이 끝나지 않아 평가할 것이 없습니다."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ko="레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ko="첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다."/>
   <translation tag="The print file is damaged" ko="출력 파일이 손상되었습니다"/>
@@ -6330,6 +6340,7 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ko="업데이터가 릴리스를 다운로드하거나 확인하지 못했습니다. 나중에 다시 시도하세요."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ko="업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요."/>
   <translation tag="The updater stopped. Try the update again." ko="업데이터가 중지되었습니다. 업데이트를 다시 시도하세요."/>
+  <translation tag="The usual speeds for outer walls" ko="외벽의 일반적인 속도"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ko="무게가 레인에는 저장되었지만 스풀 레지스트리에는 저장되지 않았습니다."/>
   <translation tag="The {0} motor was not measured: {1}." ko="{0} 모터가 측정되지 않았습니다: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." ko="{1} 가속도계가 예상된 ID로 응답하지 않았습니다. 케이블이 빠졌거나 손상되었거나 SPI 핀 설정이 잘못되었을 가능성이 높습니다."/>
@@ -6393,6 +6404,7 @@
   <translation tag="This filament system does not report buffer or flow data." ko="이 필라멘트 시스템은 버퍼 또는 유량 데이터를 보고하지 않습니다."/>
   <translation tag="This filament system has no tip forming to tune" ko="이 필라멘트 시스템에는 튜닝할 끝부분 성형 기능이 없습니다"/>
   <translation tag="This filament system keeps its own spool records" ko="이 필라멘트 시스템은 자체 스풀 기록을 유지합니다"/>
+  <translation tag="This filament&apos;s max flow is too low for the test." ko="이 필라멘트의 최대 유량이 테스트에 너무 낮습니다."/>
   <translation tag="This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures." ko="이 파일은 하나의 노즐로 {0}와(과) {1}을(를) 함께 출력합니다. {1} 출력 온도에서는 {0}이(가) 탄화되어 노즐이 막힐 수 있습니다."/>
   <translation tag="This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle." ko="이 파일은 {0}와(과) {1}을(를) 함께 출력합니다. {1}에 필요한 챔버 및 베드 열기로 인해 {0}이(가) 연화되어 노즐 걸림을 유발할 수 있습니다."/>
   <translation tag="This file was sliced for {} but {} is loaded." ko="이 파일은 {0}용으로 슬라이싱되었지만 현재 {1}이(가) 로드되어 있습니다."/>
@@ -6842,6 +6854,9 @@
   <translation tag="Up next: {} (+{})" ko="다음 예정: {} (+{})"/>
   <translation tag="Up to date" ko="최신 버전입니다"/>
   <translation tag="Up to date ({})" ko="최신 버전입니다 ({})"/>
+  <translation tag="Up to the printer&apos;s top speed" ko="프린터의 최고 속도까지"/>
+  <translation tag="Up to this filament&apos;s max flow" ko="이 필라멘트의 최대 유량까지"/>
+  <translation tag="Up to what the printer&apos;s acceleration reaches" ko="프린터의 가속도로 낼 수 있는 속도까지"/>
   <translation tag="Up: %s" ko="가동 시간: %s"/>
   <translation tag="Update" ko="업데이트"/>
   <translation tag="Update Available" ko="업데이트 사용 가능"/>
@@ -7007,6 +7022,8 @@
   <translation tag="Walk away, about {} min" ko="자리를 비우셔도 됩니다 (약 {}분 소요)"/>
   <translation tag="Wall Speed Shakes This Printer" ko="외벽 속도로 인해 프린터 진동 발생"/>
   <translation tag="Wall offset" ko="벽 오프셋"/>
+  <translation tag="Wall speed" ko="벽 속도"/>
+  <translation tag="Wall speed saved: {}" ko="벽 속도 저장됨: {}"/>
   <translation tag="Warm" ko="따뜻함"/>
   <translation tag="Warm Bed" ko="베드 예열"/>
   <translation tag="Warm the bed first" ko="먼저 베드를 예열하세요"/>
@@ -7755,7 +7772,12 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>
   <translation tag="• Homing: a homing move is seeking this sensor." ko="• 호밍: 호밍 동작이 이 센서를 찾고 있습니다."/>
   <translation tag="• It never means the nozzle over-extrudes." ko="• 노즐 과압출을 뜻하지는 않습니다."/>
+  <translation tag="• Look along all eight sides in slanting light." ko="• 옆에서 비추는 빛으로 8개 면을 모두 살펴보세요."/>
+  <translation tag="• Look for fine, even vertical lines." ko="• 가늘고 고른 세로 줄을 찾으세요."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ko="• Z면의 표시: 높이 5, 10, 15, 20 mm. 결함의 높이를 알 수 있습니다."/>
+  <translation tag="• Numbers are mm/s, as on the part." ko="• 숫자는 출력물과 같은 mm/s입니다."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." ko="• 유량을 높여 가며 라벨이 있는 패치를 출력합니다. 가장 좋은 것을 누르세요."/>
+  <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." ko="• 속도가 다른 라벨 구간 6개가 있는 부품을 출력합니다. 깨끗한 구간을 누르세요."/>
+  <translation tag="• Ripples right after a corner do not count." ko="• 모서리 바로 뒤의 물결은 세지 않습니다."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." ko="• X, Y, Z: 각각 25.00 mm. 식은 후 캘리퍼로 측정하세요."/>
 </translations>

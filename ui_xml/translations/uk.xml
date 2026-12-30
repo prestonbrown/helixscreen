@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}"/>
   <translation tag="Could not save the printer image tags"/>
+  <translation tag="Could not save the result."/>
   <translation tag="Could not set the WiFi country"/>
   <translation tag="Could not set the material: {}"/>
   <translation tag="Could not skip {}"/>
@@ -2295,6 +2296,7 @@
   <translation tag="Finding the cutter"/>
   <translation tag="Finding where the print stopped..."/>
   <translation tag="Finds how fast your hotend can melt this filament."/>
+  <translation tag="Finds outer wall speeds that print without fine vertical lines."/>
   <translation tag="Finds the filament cutter&apos;s position"/>
   <translation tag="Finds the speeds that leave fine vertical lines"/>
   <translation tag="Fine"/>
@@ -2921,6 +2923,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest."/>
+  <translation tag="Judge the printed part"/>
   <translation tag="Just now"/>
   <translation tag="Just queued"/>
   <translation tag="Just right"/>
@@ -3064,6 +3067,8 @@
   <translation tag="Last print canceled"/>
   <translation tag="Last print failed"/>
   <translation tag="Last result, {}: {}"/>
+  <translation tag="Last result: no clean speed"/>
+  <translation tag="Last result: {} is clean"/>
   <translation tag="Last run {}"/>
   <translation tag="Last seen {}"/>
   <translation tag="Last strip"/>
@@ -3778,6 +3783,7 @@
   <translation tag="No width sensor detected"/>
   <translation tag="None"/>
   <translation tag="None (disable)"/>
+  <translation tag="None look clean"/>
   <translation tag="None of these"/>
   <translation tag="Nonlinear"/>
   <translation tag="Nonlinear Pressure Advance"/>
@@ -4367,6 +4373,7 @@
   <translation tag="Print the ring?"/>
   <translation tag="Print the test"/>
   <translation tag="Print the test tower?"/>
+  <translation tag="Print the wall speed test?"/>
   <translation tag="Print timed out waiting for completion"/>
   <translation tag="Printed %d time"/>
   <translation tag="Printed %d times"/>
@@ -5046,6 +5053,7 @@
   <translation tag="Saved, but {} could not be cleared and still shows this spool."/>
   <translation tag="Saved. It takes effect at the next Klipper restart."/>
   <translation tag="Saved. The Calibration screen shows the new results."/>
+  <translation tag="Saved. Try again with other speeds."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear."/>
   <translation tag="Saves to Klipper config and restarts Klipper."/>
@@ -5695,6 +5703,7 @@
   <translation tag="Tap anywhere if this text is right-side up"/>
   <translation tag="Tap anywhere to begin"/>
   <translation tag="Tap anywhere to begin calibration"/>
+  <translation tag="Tap every band that looks clean"/>
   <translation tag="Tap the band that looks best"/>
   <translation tag="Tap the bed&apos;s back-left corner"/>
   <translation tag="Tap the bed&apos;s back-right corner"/>
@@ -6082,6 +6091,7 @@
   <translation tag="The print already moved to another toolhead"/>
   <translation tag="The print can no longer resume from here"/>
   <translation tag="The print changed while you were deciding, so nothing was canceled."/>
+  <translation tag="The print did not finish, so there is nothing to judge."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed."/>
   <translation tag="The print ended before the first strip. Nothing was changed."/>
   <translation tag="The print file is damaged"/>
@@ -6330,6 +6340,7 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back."/>
   <translation tag="The updater stopped. Try the update again."/>
+  <translation tag="The usual speeds for outer walls"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry."/>
   <translation tag="The {0} motor was not measured: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong."/>
@@ -6393,6 +6404,7 @@
   <translation tag="This filament system does not report buffer or flow data."/>
   <translation tag="This filament system has no tip forming to tune"/>
   <translation tag="This filament system keeps its own spool records"/>
+  <translation tag="This filament&apos;s max flow is too low for the test."/>
   <translation tag="This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures."/>
   <translation tag="This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle."/>
   <translation tag="This file was sliced for {} but {} is loaded."/>
@@ -6842,6 +6854,9 @@
   <translation tag="Up next: {} (+{})"/>
   <translation tag="Up to date"/>
   <translation tag="Up to date ({})"/>
+  <translation tag="Up to the printer&apos;s top speed"/>
+  <translation tag="Up to this filament&apos;s max flow"/>
+  <translation tag="Up to what the printer&apos;s acceleration reaches"/>
   <translation tag="Up: %s"/>
   <translation tag="Update"/>
   <translation tag="Update Available"/>
@@ -7007,6 +7022,8 @@
   <translation tag="Walk away, about {} min"/>
   <translation tag="Wall Speed Shakes This Printer"/>
   <translation tag="Wall offset"/>
+  <translation tag="Wall speed"/>
+  <translation tag="Wall speed saved: {}"/>
   <translation tag="Warm"/>
   <translation tag="Warm Bed"/>
   <translation tag="Warm the bed first"/>
@@ -7755,7 +7772,12 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it."/>
   <translation tag="• Homing: a homing move is seeking this sensor."/>
   <translation tag="• It never means the nozzle over-extrudes."/>
+  <translation tag="• Look along all eight sides in slanting light."/>
+  <translation tag="• Look for fine, even vertical lines."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height."/>
+  <translation tag="• Numbers are mm/s, as on the part."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one."/>
+  <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones."/>
+  <translation tag="• Ripples right after a corner do not count."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool."/>
 </translations>

@@ -125,6 +125,9 @@
         <calibration_hub_tile name="cal_tile_max_flow"
                               step="max_flow" icon="water" icon_hidden="false" label="Max flow"
                               callback="on_max_flow_test_clicked"/>
+        <calibration_hub_tile name="cal_tile_wall_speed"
+                              step="wall_speed" icon="speed_up" icon_hidden="false" label="Wall speed"
+                              callback="on_wall_speed_test_clicked"/>
       </lv_obj>
     </overlay_panel-overlay_content>
   </view>

@@ -154,6 +154,7 @@ table above.
 |---|---|
 | `include/max_flow_test.h`, `src/calibration/max_flow_test.cpp` | The flows, the layout and the print file. Pure |
 | `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml` | The screen; publishes `flow_test_*` |
+| `include/generated_test_print.h`, `include/ui_labeled_test_overlay.h`, `ui_xml/components/labeled_test_setup.xml` | What it shares with the wall speed test: the file's opening, numbers and closing; choosing, printing, following and keeping the print; the setup page. `WALL_SPEED_TEST.md` |
 | `ToolpathPrinter::Request::generate` | Uploads, starts and follows the generated file like any test print |
 
 - **The range** (`flow_test::Range`): the user sets its lowest and highest flow. Until then it goes

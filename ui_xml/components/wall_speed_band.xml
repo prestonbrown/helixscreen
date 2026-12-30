@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One band of the wall speed test's part, seen from the front: the side facing you with its
+     speed, and the two beside it. A tap marks it clean or takes the mark back. WallSpeedTestOverlay
+     publishes wall_test_band_<index> and wall_test_clean_<index>; bands count from the bottom. -->
+<component>
+  <api>
+    <prop name="index" type="string" default="0"/>
+  </api>
+  <styles>
+    <style name="band_plain" border_color="#border" bg_color="#elevated_bg" bg_opa="255"/>
+    <style name="band_clean" border_color="#success" bg_color="#success" bg_opa="90"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="0" flex_grow="1" style_radius="#border_radius_small" style_border_width="2"
+        style_pad_all="0" style_pad_gap="0" flex_flow="row" style_flex_cross_place="center" scrollable="false"
+        clickable="true">
+    <style name="band_plain"/>
+    <style name="styles.press_wash" selector="pressed"/>
+    <bind_style_if_eq name="band_clean" subject="wall_test_clean_${index}" ref_value="1"/>
+    <event_cb trigger="clicked" callback="on_wall_test_band" user_data="$index"/>
+    <lv_obj width="0"
+            height="100%" flex_grow="2" style_pad_all="0" style_bg_color="#text_muted" style_bg_opa="40"
+            style_border_width="0" style_radius="0" scrollable="false" clickable="false"/>
+    <lv_obj width="0"
+            height="100%" flex_grow="5" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+            style_border_width="0" flex_flow="row" style_flex_main_place="center" style_flex_cross_place="center"
+            style_flex_track_place="center" scrollable="false" clickable="false">
+      <text_body name="wall_speed_band_label" bind_text="wall_test_band_${index}" style_text_font="#cal_font_name_bold"/>
+      <icon src="check" size="sm" variant="success">
+        <bind_flag_if_eq subject="wall_test_clean_${index}" flag="hidden" ref_value="0"/>
+      </icon>
+    </lv_obj>
+    <lv_obj width="0"
+            height="100%" flex_grow="2" style_pad_all="0" style_bg_color="#text_muted" style_bg_opa="40"
+            style_border_width="0" style_radius="0" scrollable="false" clickable="false"/>
+  </view>
+</component>

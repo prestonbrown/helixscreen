@@ -39,8 +39,13 @@ translations:
   Test cube: Testkub
   Reading the cube: Läser in kuben
   A 25 mm cube that shows how your printer measures and prints.: En kub på 25 mm som visar hur skrivaren mäter och skriver ut.
+  • Numbers are mm/s, as on the part.: '• Siffrorna är mm/s, som på delen.'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Skriver ut märkta ytor, var och en med högre flöde. Du trycker på den bästa.'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Skriver ut en del med sex märkta band, vart och ett med egen hastighet. Du trycker på de rena.'
+  • Ripples right after a corner do not count.: '• Vågor direkt efter ett hörn räknas inte.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y och Z: 25,00 mm vardera. Mät med skjutmått när kuben har svalnat.'
+  • Look along all eight sides in slanting light.: '• Titta längs alla åtta sidorna i snett ljus.'
+  • Look for fine, even vertical lines.: '• Leta efter fina, jämna vertikala linjer.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Markeringar på Z-sidan: 5, 10, 15 och 20 mm höjd för att lokalisera en defekt.'
   '%d-%d': '%d–%d'
   ' (again, {} of {})': ' (igen, {} av {})'
@@ -1641,6 +1646,7 @@ translations:
   Could not save the limit.: 'Det gick inte att spara gränsen.'
   'Could not save the mesh as ''{}'': {}': 'Kunde inte spara höjdkartan som ''{}'': {}'
   Could not save the printer image tags: Kunde inte spara skrivarbildens taggar
+  Could not save the result.: 'Det gick inte att spara resultatet.'
   Could not set the WiFi country: Kunde inte ställa in land för wifi
   'Could not set the material: {}': 'Kunde inte ställa in materialet: {}'
   Could not skip {}: Kunde inte hoppa över {}
@@ -2458,6 +2464,7 @@ translations:
   Finding the cutter: Hittar skäraren
   Finding where the print stopped...: Söker efter var utskriften stoppades...
   Finds how fast your hotend can melt this filament.: 'Tar reda på hur snabbt din hotend kan smälta detta filament.'
+  Finds outer wall speeds that print without fine vertical lines.: 'Hittar hastigheter för ytterväggar utan fina vertikala linjer.'
   Finds the filament cutter's position: Hittar filamentskärarens position
   Finds the speeds that leave fine vertical lines: Hittar hastigheterna som lämnar fina lodräta linjer
   Fine: Fin
@@ -3100,6 +3107,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Bedöm framsidan, den snabba sidan. Notera höjden där den ser renast ut. Lys från sidan eftersom skillnaderna är små.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Bedöm vänstersidan där tornet växlar mellan långsamt och snabbt. Notera höjden där dessa övergångar ser renast ut.
+  Judge the printed part: 'Bedöm den utskrivna delen'
   Just now: Nyss
   Just queued: Nyss kölagd
   Just right: Precis lagom
@@ -3246,6 +3254,8 @@ translations:
   Last print canceled: Senaste utskriften avbröts
   Last print failed: Senaste utskriften misslyckades
   'Last result, {}: {}': 'Senaste resultat, {}: {}'
+  'Last result: no clean speed': 'Senaste resultat: ingen ren hastighet'
+  'Last result: {} is clean': 'Senaste resultat: {} är ren'
   Last run {}: Senaste körning {}
   Last seen {}: Senast sedd {}
   Last strip: Sista remsan
@@ -4021,6 +4031,7 @@ translations:
   No width sensor detected: Ingen breddsensor upptäckt
   None: Ingen
   None (disable): Ingen (inaktivera)
+  None look clean: 'Inget är rent'
   None of these: Ingen av dessa
   Nonlinear: Icke-linjär
   Nonlinear Pressure Advance: Icke-linjär tryckkompensation
@@ -4629,6 +4640,7 @@ translations:
   Print the ring?: Skriv ut ringen?
   Print the test: 'Skriv ut testet'
   Print the test tower?: Skriv ut testtornet?
+  Print the wall speed test?: 'Skriv ut vägghastighetstestet?'
   Print timed out waiting for completion: Tidsgränsen nåddes i väntan på att utskriften skulle slutföras
   Printed %d time: Skrev ut %d gång
   Printed %d times: Skrev ut %d gånger
@@ -5319,6 +5331,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: Sparat, men {} kunde inte rensas och visar fortfarande den här spolen.
   Saved. It takes effect at the next Klipper restart.: Sparat. Det börjar gälla vid nästa omstart av Klipper.
   Saved. The Calibration screen shows the new results.: Sparat. Kalibreringsskärmen visar de nya resultaten.
+  Saved. Try again with other speeds.: 'Sparat. Försök igen med andra hastigheter.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: Sparar ett kamerafoto efter lager 2 och när varje utskrift slutar. Det visas i utskriftshistoriken.
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Sparar utskriftspositionen ungefär en gång i sekunden så att utskriften kan återupptas efter ett strömavbrott. Det ökar slitaget på ett SD-kort.
   Saves to Klipper config and restarts Klipper.: Sparar i Klippers konfiguration och startar om Klipper.
@@ -5998,6 +6011,7 @@ translations:
   Tap anywhere if this text is right-side up: Tryck var som helst om texten står rättvänd
   Tap anywhere to begin: Tryck var som helst för att börja
   Tap anywhere to begin calibration: Tryck var som helst för att börja kalibreringen
+  Tap every band that looks clean: 'Tryck på varje band som ser rent ut'
   Tap the band that looks best: Tryck på bandet som ser bäst ut
   Tap the bed's back-left corner: Tryck på bäddens bakre vänstra hörn
   Tap the bed's back-right corner: Tryck på bäddens bakre högra hörn
@@ -6396,6 +6410,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: De tidigare inställningarna återställs om %d sekunder om du inte behåller dessa.
   The print already moved to another toolhead: Utskriften flyttades redan till ett annat skrivhuvud
   The print can no longer resume from here: Utskriften kan inte längre återupptas här
+  The print did not finish, so there is nothing to judge.: 'Utskriften blev inte klar, så det finns inget att bedöma.'
   The print ended before any layer was printed. Nothing was changed.: Utskriften avslutades innan något lager skrevs ut. Ingenting ändrades.
   The print ended before the first strip. Nothing was changed.: Utskriften avslutades före den första remsan. Ingenting ändrades.
   The print file is damaged: Utskriftsfilen är skadad
@@ -6652,6 +6667,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: Uppdateraren kunde inte hämta eller verifiera versionen. Försök igen senare.
   The updater couldn't join WiFi. Try again when it's back.: Uppdateraren kunde inte ansluta till Wi-Fi. Försök igen när det är tillbaka.
   The updater stopped. Try the update again.: Uppdateraren stannade. Försök uppdatera igen.
+  The usual speeds for outer walls: 'De vanliga hastigheterna för ytterväggar'
   The weight was saved on the lane, but not in the spool registry.: Vikten sparades på kanalen men inte i spolregistret.
   'The {0} motor was not measured: {1}.': 'Motorn {0} mättes inte: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': Uppdateringen slutade rapportera. Resultatet är okänt. Kontrollera skrivaren innan du använder den.
@@ -6749,6 +6765,7 @@ translations:
   This feature requires different hardware or configuration: Funktionen kräver annan maskinvara eller konfiguration
   Stopped. Restart Moonraker to start it again.: Stoppad. Starta om Moonraker för att starta den igen.
   This filament system does not report buffer or flow data.: Filamentsystemet rapporterar inga data om buffert eller flöde.
+  This filament's max flow is too low for the test.: 'Filamentets maxflöde är för lågt för testet.'
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: Filen skriver ut {0} och {1} genom ett munstycke. {0} kan brännas och täppa till munstycket vid temperaturerna för {1}.
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: Filen skriver ut {0} och {1} tillsammans. Värmen i kammaren och bädden som {1} kräver kan mjuka upp {0} och blockera dess munstycke.
   This file was sliced for {} but {} is loaded.: Filen skivades för {} men {} är inmatat.
@@ -7234,6 +7251,9 @@ translations:
   'Up next: {} (+{})': 'Härnäst: {} (+{})'
   Up to date: Uppdaterad
   Up to date ({}): Uppdaterad ({})
+  Up to the printer's top speed: 'Upp till skrivarens toppfart'
+  Up to this filament's max flow: 'Upp till filamentets maxflöde'
+  Up to what the printer's acceleration reaches: 'Upp till vad skrivarens acceleration klarar'
   'Up: %s': 'Upp: %s'
   Update: Uppdatera
   Update Available: Uppdatering tillgänglig
@@ -7393,6 +7413,8 @@ translations:
   Walk away, about {} min: Lämna skrivaren i cirka {} min
   Wall Speed Shakes This Printer: Väggarnas hastighet skakar skrivaren
   Wall offset: Väggförskjutning
+  Wall speed: 'Vägghastighet'
+  'Wall speed saved: {}': 'Vägghastighet sparad: {}'
   Warm: Varm
   Warm Bed: Värm bädden
   Warm the bed first: Värm bädden först

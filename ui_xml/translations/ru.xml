@@ -1548,6 +1548,7 @@
   <translation tag="Could not save the limit." ru="Не удалось сохранить предел."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" ru="Не удалось сохранить сетку как &apos;{}&apos;: {}"/>
   <translation tag="Could not save the printer image tags" ru="Не удалось сохранить отметки изображения"/>
+  <translation tag="Could not save the result." ru="Не удалось сохранить результат."/>
   <translation tag="Could not set the WiFi country" ru="Не удалось задать страну WiFi"/>
   <translation tag="Could not set the material: {}" ru="Не удалось задать материал: {}"/>
   <translation tag="Could not skip {}" ru="Не удалось пропустить {}"/>
@@ -2352,6 +2353,7 @@
   <translation tag="Finding the cutter" ru="Поиск резака"/>
   <translation tag="Finding where the print stopped..." ru="Поиск места, где остановилась печать..."/>
   <translation tag="Finds how fast your hotend can melt this filament." ru="Определяет, как быстро ваш хотенд может плавить этот филамент."/>
+  <translation tag="Finds outer wall speeds that print without fine vertical lines." ru="Находит скорости внешних стенок без тонких вертикальных линий."/>
   <translation tag="Finds the filament cutter&apos;s position" ru="Находит положение резака филамента"/>
   <translation tag="Finds the speeds that leave fine vertical lines" ru="Находит скорости, оставляющие тонкие вертикальные линии"/>
   <translation tag="Fine" ru="Точно"/>
@@ -2981,6 +2983,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ru="Подключение к Wi-Fi отключает проводную сеть."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ru="Оцените переднюю сторону, быструю. Отметьте высоту, где она выглядит чище всего; осветите её сбоку, различия невелики."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ru="Оцените левую сторону, где башня переключается между медленной и быстрой печатью. Отметьте высоту, где эти переходы выглядят чище всего."/>
+  <translation tag="Judge the printed part" ru="Оценить напечатанную деталь"/>
   <translation tag="Just now" ru="Только что"/>
   <translation tag="Just queued" ru="Только что в очереди"/>
   <translation tag="Just right" ru="Норма"/>
@@ -3124,6 +3127,8 @@
   <translation tag="Last print canceled" ru="Последняя печать отменена"/>
   <translation tag="Last print failed" ru="Последняя печать не удалась"/>
   <translation tag="Last result, {}: {}" ru="Последний результат, {}: {}"/>
+  <translation tag="Last result: no clean speed" ru="Последний результат: чистых скоростей нет"/>
+  <translation tag="Last result: {} is clean" ru="Последний результат: {} — чисто"/>
   <translation tag="Last run {}" ru="Последний запуск {}"/>
   <translation tag="Last seen {}" ru="Последний раз в сети {}"/>
   <translation tag="Last strip" ru="Последняя полоска"/>
@@ -3838,6 +3843,7 @@
   <translation tag="No width sensor detected" ru="Датчик диаметра не обнаружен"/>
   <translation tag="None" ru="Нет"/>
   <translation tag="None (disable)" ru="Нет (отключить)"/>
+  <translation tag="None look clean" ru="Чистых нет"/>
   <translation tag="None of these" ru="Ни один из них"/>
   <translation tag="Nonlinear" ru="Нелинейный"/>
   <translation tag="Nonlinear Pressure Advance" ru="Нелинейный Pressure Advance"/>
@@ -4433,6 +4439,7 @@
   <translation tag="Print the ring?" ru="Напечатать кольцо?"/>
   <translation tag="Print the test" ru="Напечатать тест"/>
   <translation tag="Print the test tower?" ru="Напечатать тестовую башню?"/>
+  <translation tag="Print the wall speed test?" ru="Напечатать тест скорости стенок?"/>
   <translation tag="Print timed out waiting for completion" ru="Время ожидания завершения печати истекло"/>
   <translation tag="Printed %d time" ru="Напечатано %d раз"/>
   <translation tag="Printed %d times" ru="Напечатано %d раза"/>
@@ -5118,6 +5125,7 @@
   <translation tag="Saved, but {} could not be cleared and still shows this spool." ru="Сохранено, но {} не удалось очистить, и там всё ещё показана эта катушка."/>
   <translation tag="Saved. It takes effect at the next Klipper restart." ru="Сохранено. Вступит в силу после следующего перезапуска Klipper."/>
   <translation tag="Saved. The Calibration screen shows the new results." ru="Сохранено. На экране калибровки показаны новые результаты."/>
+  <translation tag="Saved. Try again with other speeds." ru="Сохранено. Попробуйте другие скорости."/>
   <translation tag="Saves a camera photo after layer 2 and when each print ends, shown in print history." ru="Сохраняет снимок камеры после 2-го слоя и в конце каждой печати; он показывается в истории печати."/>
   <translation tag="Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear." ru="Сохраняет позицию печати примерно раз в секунду, чтобы печать можно было продолжить после отключения питания. На SD-карте это увеличивает износ."/>
   <translation tag="Saves to Klipper config and restarts Klipper." ru="Сохраняет в конфигурации Klipper и перезапускает Klipper."/>
@@ -5767,6 +5775,7 @@
   <translation tag="Tap anywhere if this text is right-side up" ru="Нажмите в любом месте, если текст расположен правильно"/>
   <translation tag="Tap anywhere to begin" ru="Нажмите в любом месте для начала"/>
   <translation tag="Tap anywhere to begin calibration" ru="Нажмите в любом месте для начала калибровки"/>
+  <translation tag="Tap every band that looks clean" ru="Нажмите каждую полосу, которая выглядит чистой"/>
   <translation tag="Tap the band that looks best" ru="Нажмите на полосу, которая выглядит лучше всего"/>
   <translation tag="Tap the bed&apos;s back-left corner" ru="Нажмите на задний левый угол стола"/>
   <translation tag="Tap the bed&apos;s back-right corner" ru="Нажмите на задний правый угол стола"/>
@@ -6154,6 +6163,7 @@
   <translation tag="The print already moved to another toolhead" ru="Печать уже перешла на другую печатающую головку"/>
   <translation tag="The print can no longer resume from here" ru="Печать больше нельзя продолжить отсюда"/>
   <translation tag="The print changed while you were deciding, so nothing was canceled." ru="Печать изменилась, пока вы решали, поэтому ничего не отменено."/>
+  <translation tag="The print did not finish, so there is nothing to judge." ru="Печать не завершилась, оценивать нечего."/>
   <translation tag="The print ended before any layer was printed. Nothing was changed." ru="Печать завершилась до первого слоя. Ничего не изменено."/>
   <translation tag="The print ended before the first strip. Nothing was changed." ru="Печать закончилась до первой полоски. Ничего не изменено."/>
   <translation tag="The print file is damaged" ru="Файл печати повреждён"/>
@@ -6402,6 +6412,7 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ru="Программа обновления не смогла загрузить или проверить выпуск. Повторите попытку позже."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ru="Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится."/>
   <translation tag="The updater stopped. Try the update again." ru="Программа обновления остановилась. Повторите обновление."/>
+  <translation tag="The usual speeds for outer walls" ru="Обычные скорости внешних стенок"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ru="Вес сохранён в канале, но не в реестре катушек."/>
   <translation tag="The {0} motor was not measured: {1}." ru="Мотор {0} не измерен: {1}."/>
   <translation tag="The {1} accelerometer did not answer with its expected ID. It is most likely unplugged, its cable is damaged, or its SPI pins are wrong." ru="Акселерометр {1} не ответил ожидаемым ID. Скорее всего, он отключён, его кабель повреждён или неверно заданы пины SPI."/>
@@ -6465,6 +6476,7 @@
   <translation tag="This filament system does not report buffer or flow data." ru="Эта система филамента не сообщает данные буфера и потока."/>
   <translation tag="This filament system has no tip forming to tune" ru="У этой системы подачи нет настраиваемого формирования кончика"/>
   <translation tag="This filament system keeps its own spool records" ru="Эта система подачи филамента сама ведёт записи о катушках"/>
+  <translation tag="This filament&apos;s max flow is too low for the test." ru="Макс. поток этого филамента слишком мал для теста."/>
   <translation tag="This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures." ru="Этот файл печатает {0} и {1} через одно сопло. При температурах {1} материал {0} может пригореть и забить сопло."/>
   <translation tag="This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle." ru="Этот файл печатает {0} и {1} вместе. Нагрев камеры и стола, нужный для {1}, может размягчить {0} и забить его сопло."/>
   <translation tag="This file was sliced for {} but {} is loaded." ru="Файл нарезан для {}, но загружен {}."/>
@@ -6914,6 +6926,9 @@
   <translation tag="Up next: {} (+{})" ru="Далее: {} (+{})"/>
   <translation tag="Up to date" ru="Актуальная версия"/>
   <translation tag="Up to date ({})" ru="Актуально ({})"/>
+  <translation tag="Up to the printer&apos;s top speed" ru="До максимальной скорости принтера"/>
+  <translation tag="Up to this filament&apos;s max flow" ru="До макс. потока этого филамента"/>
+  <translation tag="Up to what the printer&apos;s acceleration reaches" ru="До скорости, которую позволяет ускорение принтера"/>
   <translation tag="Up: %s" ru="Время работы: %s"/>
   <translation tag="Update" ru="Обновить"/>
   <translation tag="Update Available" ru="Доступно обновление"/>
@@ -7079,6 +7094,8 @@
   <translation tag="Walk away, about {} min" ru="Можно отойти, около {} мин"/>
   <translation tag="Wall Speed Shakes This Printer" ru="Скорость стенок вызывает тряску принтера"/>
   <translation tag="Wall offset" ru="Смещение стенок"/>
+  <translation tag="Wall speed" ru="Скорость стенок"/>
+  <translation tag="Wall speed saved: {}" ru="Скорость стенок сохранена: {}"/>
   <translation tag="Warm" ru="Тёплый"/>
   <translation tag="Warm Bed" ru="Прогреть стол"/>
   <translation tag="Warm the bed first" ru="Сначала прогреть стол"/>
@@ -7857,7 +7874,12 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ru="• Отключён: игнорируется до повторного включения, и прошивка это запоминает."/>
   <translation tag="• Homing: a homing move is seeking this sensor." ru="• Хоминг: движение хоминга ищет этот датчик."/>
   <translation tag="• It never means the nozzle over-extrudes." ru="• Это никогда не означает переэкструзию сопла."/>
+  <translation tag="• Look along all eight sides in slanting light." ru="• Осмотрите все восемь сторон при косом свете."/>
+  <translation tag="• Look for fine, even vertical lines." ru="• Ищите тонкие ровные вертикальные линии."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ru="• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта."/>
+  <translation tag="• Numbers are mm/s, as on the part." ru="• Числа в mm/s, как на детали."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." ru="• Печатает подписанные участки, каждый с большим потоком. Вы выбираете лучший."/>
+  <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." ru="• Печатает деталь с шестью подписанными полосами, каждая на своей скорости. Вы отмечаете чистые."/>
+  <translation tag="• Ripples right after a corner do not count." ru="• Волны сразу после угла не считаются."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." ru="• X, Y и Z: по 25,00 мм. Измерьте штангенциркулем после остывания."/>
 </translations>

@@ -39,8 +39,13 @@ translations:
   'Test cube': 'Cubo di prova'
   'Reading the cube': 'Leggere il cubo'
   'A 25 mm cube that shows how your printer measures and prints.': 'Un cubo da 25 mm che mostra le misure e la qualità della tua stampante.'
+  • Numbers are mm/s, as on the part.: '• I numeri sono in mm/s, come sul pezzo.'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Stampa zone etichettate, ognuna con un flusso maggiore. Tocca la migliore.'
+  • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Stampa un pezzo con sei fasce etichettate, ognuna alla sua velocità. Tocca quelle pulite.'
+  • Ripples right after a corner do not count.: '• Le ondulazioni subito dopo un angolo non contano.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y e Z: 25,00 mm ciascuno. Misura con un calibro a freddo.'
+  • Look along all eight sides in slanting light.: '• Guarda lungo tutti gli otto lati con luce radente.'
+  • Look for fine, even vertical lines.: '• Cerca linee verticali sottili e regolari.'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Tacche sul lato Z: a 5, 10, 15 e 20 mm, per individuare l''altezza di un difetto.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (di nuovo, {} di {})"
@@ -1632,6 +1637,7 @@ translations:
   Could not save the limit.: 'Impossibile salvare il limite.'
   "Could not save the mesh as '{}': {}": "Impossibile salvare la mesh come '{}': {}"
   Could not save the printer image tags: 'Impossibile salvare i contrassegni dell''immagine'
+  Could not save the result.: 'Impossibile salvare il risultato.'
   Could not set the WiFi country: Impossibile impostare il paese del WiFi
   'Could not set the material: {}': 'Impossibile impostare il materiale: {}'
   Could not skip {}: 'Impossibile saltare {}'
@@ -2441,6 +2447,7 @@ translations:
   Finding the cutter: "Ricerca della taglierina"
   Finding where the print stopped...: Ricerca del punto in cui la stampa si è fermata...
   Finds how fast your hotend can melt this filament.: 'Scopre quanto velocemente il tuo hotend può fondere questo filamento.'
+  Finds outer wall speeds that print without fine vertical lines.: 'Trova le velocità delle pareti esterne senza sottili linee verticali.'
   Finds the filament cutter's position: "Trova la posizione della taglierina del filamento"
   Finds the speeds that leave fine vertical lines: 'Trova le velocità che lasciano sottili linee verticali'
   Fine: Preciso
@@ -3075,6 +3082,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Valuta il lato anteriore, quello veloce. Annota l'altezza in cui appare più pulito; illuminalo di lato, le differenze sono piccole."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Valuta il lato sinistro, dove la torre passa da lento a veloce. Annota l'altezza in cui questi cambi appaiono più puliti."
+  Judge the printed part: 'Valuta il pezzo stampato'
   Just now: Adesso
   Just queued: 'Appena messo in coda'
   Just right: Corretta
@@ -3223,6 +3231,8 @@ translations:
   Last print canceled: Ultima stampa annullata
   Last print failed: Ultima stampa fallita
   'Last result, {}: {}': 'Ultimo risultato, {}: {}'
+  'Last result: no clean speed': 'Ultimo risultato: nessuna velocità pulita'
+  'Last result: {} is clean': 'Ultimo risultato: {} è pulita'
   Last run {}: "Ultima esecuzione {}"
   Last seen {}: 'Visto l''ultima volta {}'
   Last strip: Ultima striscia
@@ -3926,6 +3936,7 @@ translations:
   No width sensor detected: 'Nessun sensore di larghezza rilevato'
   None: Nessuno
   None (disable): Nessuno (disabilita)
+  None look clean: 'Nessuna è pulita'
   None of these: 'Nessuno di questi'
   Nonlinear: "Non lineare"
   Nonlinear Pressure Advance: "Pressure Advance non lineare"
@@ -4530,6 +4541,7 @@ translations:
   Print the ring?: Stampare l'anello?
   Print the test: 'Stampa il test'
   Print the test tower?: Stampare la torre di prova?
+  Print the wall speed test?: 'Stampare il test della velocità delle pareti?'
   Print timed out waiting for completion: Stampa scaduta in attesa del completamento
   'Printed %d time': 'Stampato %d volta'
   'Printed %d times': 'Stampato %d volte'
@@ -5213,6 +5225,7 @@ translations:
   Saved, but {} could not be cleared and still shows this spool.: 'Salvato, ma non è stato possibile svuotare {}, che mostra ancora questa bobina.'
   Saved. It takes effect at the next Klipper restart.: "Salvato. Ha effetto al prossimo riavvio di Klipper."
   Saved. The Calibration screen shows the new results.: 'Salvato. La schermata Calibrazione mostra i nuovi risultati.'
+  Saved. Try again with other speeds.: 'Salvato. Riprova con altre velocità.'
   Saves a camera photo after layer 2 and when each print ends, shown in print history.: 'Salva una foto della telecamera dopo lo strato 2 e alla fine di ogni stampa, visibile nella cronologia stampe.'
   Saves the print position about once a second so a print can resume after a power cut. On an SD card this adds wear.: Salva la posizione di stampa circa una volta al secondo, così una stampa può riprendere dopo un'interruzione di corrente. Su una scheda SD questo aumenta l'usura.
   Saves to Klipper config and restarts Klipper.: "Salva nella configurazione di Klipper e riavvia Klipper."
@@ -5860,6 +5873,7 @@ translations:
   Tap anywhere if this text is right-side up: Tocca ovunque se questo testo è dritto
   Tap anywhere to begin: Tocca ovunque per iniziare
   Tap anywhere to begin calibration: Tocca ovunque per avviare la calibrazione
+  Tap every band that looks clean: 'Tocca ogni fascia che sembra pulita'
   Tap the band that looks best: "Tocca la fascia che sembra migliore"
   Tap the bed's back-left corner: 'Tocca l''angolo posteriore sinistro del piano'
   Tap the bed's back-right corner: 'Tocca l''angolo posteriore destro del piano'
@@ -6262,6 +6276,7 @@ translations:
   The previous settings come back in %d seconds unless you keep these.: 'Le impostazioni precedenti tornano tra %d secondi, a meno che tu non mantenga queste.'
   The print already moved to another toolhead: 'La stampa è già passata a un''altra testina'
   The print can no longer resume from here: 'La stampa non può più riprendere da qui'
+  The print did not finish, so there is nothing to judge.: 'La stampa non è terminata, quindi non c''è nulla da valutare.'
   The print ended before any layer was printed. Nothing was changed.: La stampa è terminata prima di stampare uno strato. Non è stato cambiato nulla.
   The print ended before the first strip. Nothing was changed.: La stampa è terminata prima della prima striscia. Non è cambiato nulla.
   The print file is damaged: Il file di stampa è danneggiato
@@ -6514,6 +6529,7 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'Il programma di aggiornamento non è riuscito a scaricare o verificare la versione. Riprova più tardi.'
   The updater couldn't join WiFi. Try again when it's back.: 'Il programma di aggiornamento non è riuscito a connettersi al WiFi. Riprova quando torna disponibile.'
   The updater stopped. Try the update again.: 'Il programma di aggiornamento si è interrotto. Riprova l''aggiornamento.'
+  The usual speeds for outer walls: 'Le velocità abituali per le pareti esterne'
   The weight was saved on the lane, but not in the spool registry.: 'Il peso è stato salvato sulla corsia, ma non nel registro delle bobine.'
   'The {0} motor was not measured: {1}.': 'Il motore {0} non è stato misurato: {1}.'
   'The update stopped reporting. Its result is unknown: check the printer before using it.': 'L''aggiornamento non dà più notizie. Il risultato è sconosciuto: controlla la stampante prima di usarla.'
@@ -6604,6 +6620,7 @@ translations:
   This feature requires different hardware or configuration: Questa funzione richiede hardware o configurazione diversi
   Stopped. Restart Moonraker to start it again.: "Arrestato. Riavvia Moonraker per avviarlo di nuovo."
   This filament system does not report buffer or flow data.: Questo sistema filamento non riporta dati di buffer o flusso.
+  This filament's max flow is too low for the test.: 'Il flusso max di questo filamento è troppo basso per il test.'
   This file prints {0} and {1} through one nozzle. {0} can burn and clog the nozzle at {1} temperatures.: 'Questo file stampa {0} e {1} con un solo ugello. {0} può bruciarsi e ostruire l''ugello alle temperature di {1}.'
   This file prints {0} and {1} together. The chamber and bed heat {1} needs can soften {0} and jam its nozzle.: 'Questo file stampa {0} e {1} insieme. Il calore di camera e piano richiesto da {1} può ammorbidire {0} e intasarne l''ugello.'
   This file was sliced for {} but {} is loaded.: Questo file è stato sezionato per {} ma è caricato {}.
@@ -7072,6 +7089,9 @@ translations:
   'Up next: {} (+{})': 'Prossimo: {} (+{})'
   Up to date: Aggiornato
   Up to date ({}): 'Aggiornato ({})'
+  Up to the printer's top speed: 'Fino alla velocità massima della stampante'
+  Up to this filament's max flow: 'Fino al flusso max di questo filamento'
+  Up to what the printer's acceleration reaches: 'Fin dove arriva l''accelerazione della stampante'
   'Up: %s': 'Tempo di attività: %s'
   Update: Aggiorna
   Update Available: Aggiornamento Disponibile
@@ -7228,6 +7248,8 @@ translations:
   Walk away, about {} min: Puoi allontanarti, circa {} min
   Wall Speed Shakes This Printer: 'La velocità delle pareti fa vibrare questa stampante'
   Wall offset: Scostamento pareti
+  Wall speed: 'Velocità pareti'
+  'Wall speed saved: {}': 'Velocità pareti salvata: {}'
   Warm: Caldo
   Warm Bed: Preriscalda piano
   Warm the bed first: Preriscalda prima il piano

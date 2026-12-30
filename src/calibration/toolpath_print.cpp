@@ -72,7 +72,6 @@ std::optional<Move> parse_move(std::string_view line) {
     return m;
 }
 
-constexpr double kFirstLayerAccel = 500.0;
 constexpr double kAccel = 3000.0;
 
 /// Accelerate at @p wanted, or at the printer's own limit when that is lower.
@@ -306,7 +305,7 @@ void open_file(const Model& model, const ToolpathInfo& info, const PrintJob& job
     if (job.clear_skew) {
         out("SET_SKEW CLEAR=1");
     }
-    set_accel(kFirstLayerAccel, job, out);
+    set_accel(kFirstLayerAccelMmS2, job, out);
     out("M107");
     if (primed) {
         for (const auto& l : tuning::prime_line_lines(
@@ -353,7 +352,7 @@ const Nozzle* nozzle_for(const Model& model, float nozzle_mm) {
 }
 
 bool is_print_accel(double accel) {
-    return std::fabs(accel - kFirstLayerAccel) < 1.0 || std::fabs(accel - kAccel) < 1.0;
+    return std::fabs(accel - kFirstLayerAccelMmS2) < 1.0 || std::fabs(accel - kAccel) < 1.0;
 }
 
 bool fits(const Model& model, int size_mm, const tuning::PrintArea& bed) {
