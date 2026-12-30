@@ -386,6 +386,9 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
         const auto call = std::find(lines.begin(), lines.end(), "PRINT_START");
         REQUIRE(call != lines.end());
         CHECK((std::count(lines.begin(), call, "G28") == 1) == homes_first);
+        // Speed and flow factors left by an earlier print are gone once the macro has run.
+        CHECK(std::vector<std::string>(lines.end() - 2, lines.end()) ==
+              std::vector<std::string>{"M220 S100", "M221 S100"});
     }
     // A printer's own start command replaces the macro's, and only that.
     own.macros = choose_print_commands({"GO N={nozzle_temp} T={tool}", "", ""}, kStart, kEnd,

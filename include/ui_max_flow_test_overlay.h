@@ -64,6 +64,9 @@ class MaxFlowTestOverlay : public OverlayBase {
         std::string material;
         std::string catalog_id;
         int head = 0;
+        /// Printed from a generic material button, so its limit is every material's that button
+        /// stands for (presets::button_materials()).
+        bool from_button = false;
     };
 
     /// What the user set, else a range around the limit in use, else around a cautious one.
@@ -83,6 +86,8 @@ class MaxFlowTestOverlay : public OverlayBase {
     [[nodiscard]] double ceiling() const;
     void load_run();
     void store_run();
+    /// Sets the user's limit for @p material; false when it could not be stored.
+    static bool save_limit(const std::string& material, float mm3_s);
     [[nodiscard]] std::vector<double> next_flows() const;
     void set_error(const std::string& reason);
     void publish();
