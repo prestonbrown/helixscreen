@@ -5,6 +5,95 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.7] - 2026-12-30
+
+HelixScreen 1.1.7 is a fix release for the stable line. It fixes the screen sharing page answering 401 in your browser after a Moonraker update, stops the Motion screen from moving the head during a print, fixes a long list of filament system problems, and keeps a hung WiFi driver from freezing the screen. It also adds Eddy NG probe support and replaces some of the sound themes.
+
+**Upgrading?** In British Columbia, Alberta or Manitoba, pick your province under the Timezone setting; the new entries are not selected for you. The Miami Vice and Crockett's Theme sounds are gone, and a saved choice moves to Glass or Midnight Toolpath.
+
+### Fixed
+
+**Web browser access**
+
+- **401 Authorization Required on the screen sharing page** (#2453) - after a Moonraker update, `/helixscreen/screen/` could refuse your browser. Updating fixes it; if it still says 401, restart HelixScreen once or run the installer again. A `Host` line you added by hand as a workaround no longer leads to a 500 error. If you use your own domain name, add it to `cors_domains` in `moonraker.conf`.
+
+**Printing and motion**
+
+- **No moving the head during a print** - the Motion screen's jog and coordinate controls could still move the head while a print ran. They are now grayed out while a print is preparing or printing, and a paused print can still be jogged. The QR scanner no longer lowers the bed under a print.
+- **Calibration during print preparation** - Z calibration, the belt test and storing a Z offset now wait while a print is preparing. A Z nudge made just before a print is still saved.
+- **Filament mapping on tool changers** - Print is refused while a job holds the printer, so confirming the mapping during a paused print can't replace it.
+- **Time remaining** (#2470) - when HelixScreen started in the middle of a print, the estimate counted the preparation time and could be off by up to a third.
+- **Speed and flow on the Tune screen** - changes made elsewhere, such as by the print file, now show while the screen is open.
+- **Excluding objects** - the first object of each layer can be tapped and excluded in the preview of a large file.
+
+**Filament systems**
+
+- **AFC** - Unload works for a lane in a tool that isn't mounted, and no longer says nothing is loaded after a status update. A load or unload Klipper rejects stops showing as busy. Toolhead distances show and save your printer's own values. Editing a lane during a print no longer puts the old weight back.
+- **ACE** (#2458) - spool links, brands and weights survive a Klipper restart when ACEPRO's lane sync is on. A changed or cleared slot no longer keeps the old spool or its colors. A failed tool change no longer locks Load and Unload, saving a material without a color no longer stores black, and Cancel is hidden where it could not stop a load.
+- **QIDI** (#2454) - the guided Load now works on a paused print. A failed load or unload no longer leaves the nozzle hot.
+- **QIDI Box** - drying is no longer cut short, box heat with no timer can be stopped, a refused dryer stop no longer shows as off, and the weight of a spool without a tracker counts down as you print.
+- **CFS** - turning bypass off can no longer leave the box disabled for prints.
+- **Happy Hare** - grip, servo and motor controls can no longer disturb a running print, and a refused dryer stop no longer shows as off.
+- **Creality CFS, ACE and OpenAMS long loads** - a load or unload that takes more than five minutes stays busy until it really ends.
+- **INDX** (#2461) - loading asks for the material when none is known, and says so if the one you pick can't be used.
+- **Tool changers** - a tool change whose homing times out no longer stays busy.
+- **Snapmaker U1 with multiACE** - swapping a spool in an ACE bay could crash HelixScreen.
+- **AD5X** - Recover now ends the stuck load or unload it dismisses.
+
+**Spools and filament edits**
+
+- **Edits that were lost** - a slot edit is kept when Klipper answers it late, and a Spoolman refresh no longer overwrites a change to the external spool. Saving a spool edit no longer undoes a tool remap made in the meantime.
+- **Weights and colors** - tracked filament weight no longer slips backward, a cleared slot forgets the old spool's colors and temperatures, and a spool with unknown remaining weight is not drawn empty. A color that looks white is called White.
+- **Clearing a spool** - Archive is pre-ticked only when the spool's weight says it is used up.
+
+**Probes, leveling and input shaper**
+
+- **Newer Klipper** - probe accuracy, bed mesh and print start understand the newer probe messages.
+- **Input shaper on current Klipper** (#2482) - the remaining vibration and curves for the newer shapers are correct.
+- **Snapmaker U1 input shaper and bed screws** (#2462, #2451) - the shaper table fills, a missing chart says why, the bed screws are drawn in their real places, and the printer homes only once. The screen tells you to remove the build plate before you start.
+- **Pressure advance** - a tower whose start gets no answer no longer sits on Starting, and a failed read no longer overwrites stored results.
+
+**Connection, WiFi and setup**
+
+- **WiFi freeze** - a hung WiFi driver, seen on a Centauri Carbon, could freeze the touchscreen.
+- **Saved networks** - connecting with NetworkManager no longer deletes or damages a saved network, and a join counts only once the connection holds. The network test works where ping can't run.
+- **Stopped Klipper** (#2474) - connecting to a printer whose Klipper is stopped shows the error and recovery options instead of "disconnected".
+- **Files screen** - a slow folder no longer piles up requests and timeout messages.
+- **Switching and adding printers** - a late reply from the previous printer is ignored, and backing out of Add Printer no longer risks a crash (#2485).
+- **Helper macros** - installing, updating or removing them no longer shows a connection lost dialog.
+- **`moonraker.conf`** - settings written with `=` or across several lines are read correctly, so no second `server` line is added.
+- **HelixPrint plugin** - the startup check waits for a running print and uses far less memory and processor time.
+
+**Display and touch**
+
+- **Touch calibration** (#2377) - a damaged saved calibration no longer blocks recalibrating.
+- **Touch panel disconnects** (#2215) - a panel that dropped off the system made HelixScreen use more memory every second.
+- **Graphics driver crash** - a driver that crashes while loading is blocked after the first crash, not loaded again at every dialog.
+- **Screen details** - the printer picture dims while disconnected, a stopped fan no longer turns white, and a matched belt stays green.
+- **White-only lights** - LED settings show brightness for print states instead of color choices.
+
+**Crashes, installing and other devices**
+
+- **Out of memory** - when the printer ran out of memory, the crash screen now says so.
+- **Crash reports** - names, addresses and passwords are removed before a report can be made public.
+- **Crashes and saving** - fixed a crash on quit (#2450) and a possible one on the filament path drawing. A save that fails to reach the disk keeps the old file.
+- **Bluetooth** - the label printer list shows your saved printer, and forgetting a scanner says when it could not unpair.
+- **Qidi Q2 setup** - a stock Q2 no longer reports missing hardware that belongs to a modified one.
+- **Uninstall on Forge-X** - HelixScreen no longer starts again at boot after being uninstalled.
+- **Going back from a 1.2 beta** - Klipper starts again after installing 1.1 over 1.2.0-beta.2 through beta.6, and slots 1.2 filled in by itself are not treated as your edits.
+- **Restarts and installs** - screen sharing's network port is no longer held open by other programs HelixScreen starts, and the installer copes with files owned by an unknown user.
+
+### Added
+
+- **Eddy NG probes** (#2297) - HelixScreen recognizes Eddy NG and no longer runs a Z calibration on it that could stop Klipper from starting. It points you to `PROBE_EDDY_NG_SETUP` instead. If an earlier version already saved a `z_offset` for it, 1.1.7 does not remove it: delete that line from the probe's section in `printer.cfg` yourself. A Voron Tap now shows as a standard probe.
+- **Western Canada timezones** (#2467) - British Columbia, Alberta and Manitoba have their own entries, correct even on printers with old timezone data.
+
+### Changed
+
+- **Sounds** - original music and themes replace Miami Vice, Crockett's Theme and Space Debris. Midnight Toolpath and Glass are new, and your own theme files are kept.
+- **Brightness** (#2340) - new installs start at full brightness, so screens with their own brightness buttons, such as the TFT50, don't come up black.
+- **Licenses** - every download now includes its license files and third-party notices.
+
 ## [1.1.6] - 2026-12-24
 
 HelixScreen 1.1.6 is a fix release for the stable line. It corrects the time remaining for files with slicer progress, stops calling a long bed mesh failed, keeps a slow boot from rewriting the home screen, makes filament macros act on the right tool on printers with several heads, and lets a K1 owner keep Creality's background services off across updates.
@@ -11146,6 +11235,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.1.7]: https://github.com/prestonbrown/helixscreen/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/prestonbrown/helixscreen/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/prestonbrown/helixscreen/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/prestonbrown/helixscreen/compare/v1.1.3...v1.1.4
