@@ -695,6 +695,10 @@ ifneq ($(filter pi pi-fbdev pi-both pi32 pi32-fbdev pi32-both,$(PLATFORM_TARGET)
     TARGET_LDFLAGS += -static-libstdc++ -static-libgcc
 endif
 
+# What helix-splash and helix-watchdog link with. They open libdrm and never a GPU driver, so
+# on the 64-bit Pi they use the system's libstdc++: a copy in each costs the package 390 KB.
+COMPANION_LDFLAGS = $(if $(filter pi pi-fbdev pi-both,$(PLATFORM_TARGET)),$(filter-out -static-libstdc++ -static-libgcc,$(TARGET_LDFLAGS)),$(TARGET_LDFLAGS))
+
 # The Pi and x86 targets drop unreferenced code and data at link time, as every
 # embedded target above does: each function and object gets its own section and
 # the linker keeps only what is reachable from the entry point, .init_array and

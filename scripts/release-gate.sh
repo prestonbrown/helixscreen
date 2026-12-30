@@ -15,9 +15,10 @@
 #          release-health prints the newest beta against stable in telemetry (informational,
 #          never fails; its table is in the step log; RELEASE_HEALTH=0 skips it)
 #   heavy  per target: the packaged docker cross build, `make release-<target>` (which
-#          asserts the binary's feature stamps), splash/watchdog present, no mock symbols
+#          asserts the binary's feature stamps), splash/watchdog present, no mock symbols,
+#          the package under its ceiling in scripts/package_size_limits.tsv
 #
-#   RELEASE_GATE_TARGETS   release platforms for the heavy tier (default: mips)
+#   RELEASE_GATE_TARGETS   release platforms for the heavy tier (default: mips pi)
 #
 # Runs the cross builds through the local toolchain images under a heavy:release-gate
 # claim. Each step's output goes to build/release-gate/<step>.log; the table at the
@@ -26,7 +27,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
 MAKE="${MAKE:-make}"
-TARGETS="${RELEASE_GATE_TARGETS:-mips}"
+TARGETS="${RELEASE_GATE_TARGETS:-mips pi}"
 LOGDIR=build/release-gate
 mkdir -p "$LOGDIR"
 
@@ -121,17 +122,21 @@ fast() {
 
 heavy() {
     local t
+    # GitHub's packages carry the pre-rendered pictures, about 15 MB on the Pi.
+    step images "$MAKE" --no-print-directory gen-all-images
     for t in $TARGETS; do
         if ! step "$t:build" scripts/helix-claim run heavy:release-gate -- \
             "$MAKE" --no-print-directory "$(docker_target "$t")" HELIX_PACKAGING=1; then
             skip "$t:package" "build failed"
             skip "$t:binaries" "build failed"
             skip "$t:no-mocks" "build failed"
+            skip "$t:size" "build failed"
             continue
         fi
         step "$t:package" "$MAKE" --no-print-directory "release-$t"
         step "$t:binaries" check_binaries "$t"
         step "$t:no-mocks" check_no_mocks "$t"
+        step "$t:size" python3 scripts/package_size.py release releases
     done
 }
 
