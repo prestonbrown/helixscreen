@@ -2888,7 +2888,7 @@ translations:
   How far filament is pushed back into the box on eject (mm): Hur långt filamentet skjuts tillbaka i boxen vid utmatning (mm)
   How fast filament is pushed back on eject: Hur snabbt filamentet skjuts tillbaka vid utmatning
   How fast the head moves while changing tools: Hur snabbt huvudet rör sig vid verktygsbyte
-  How long after the screen sleeps the light goes off: Hur lång tid efter skärmvila som belysningen släcks
+  How long after that the light goes off: Hur lång tid därefter som belysningen släcks
   ? How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)
   : Hur länge du måste hålla ned för ett långt tryck, i ms. Höj värdet om redigeringsläget eller andra åtgärder utlöses av misstag.
   How many labels to print: Hur många etiketter som ska skrivas ut
@@ -7121,7 +7121,7 @@ translations:
   Turn off when idle: Stäng av vid vila
   Turn on the lights your light buttons control. Off leaves them as they are.: Slå på den belysning som belysningsknapparna styr. Av lämnar den som den är.
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: Vänd skjutmåttet. Sätt varje liten käft i sitt spår och lägg balken plant på de två nedre stängerna.
-  Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: Släck kammarljuset när skärmen somnar och tänd det när den vaknar. Endast när skrivaren är i vila.
+  Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.: Släck kammarljuset när skärmen tonas ned, somnar eller visar en skärmsläckare. Förblir tänt under utskrift.
   Turn the extruder heater off after a load or unload finishes: Stäng av extruderns värmare när in- eller utmatningen är klar
   Turn the nozzle heater off first: Stäng först av munstyckets värmare
   Turn the pairing code off on the printer's own screen.: Stäng av parkopplingskoden på skrivarens egen skärm.

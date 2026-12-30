@@ -10,7 +10,6 @@
 #include "display_settings_manager.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
-#include "klippy_state.h"
 #include "led/chamber_light_sleep.h"
 #include "led/led_controller.h"
 #include "led/light_hold.h"
@@ -62,8 +61,8 @@ bool chamber_light_off() {
 }
 
 /// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
-/// one-shot LVGL timer, which exists only between a sleep and the wake or switch-off that
-/// ends it, so an idle display wakes the main loop for nothing.
+/// one-shot LVGL timer, which exists only from the screen leaving use until it returns or
+/// the light goes off, so a screen in use wakes the main loop for nothing.
 class ChamberLightSleepWiring {
   public:
     ChamberLightSleepWiring() : reporter_(reporter_ports()), follower_(ports()) {}
@@ -72,10 +71,10 @@ class ChamberLightSleepWiring {
         // The firmware is told first. The follower reads the light's power as Klipper
         // last reported it, so on a wake it can also switch on a light the firmware is
         // already switching on: both ask for on, which is harmless.
-        display.register_sleep_callback([this](bool sleeping) {
-            reporter_.on_display_sleep(sleeping);
-            follower_.on_display_sleep(sleeping);
-        });
+        display.register_sleep_callback(
+            [this](bool sleeping) { reporter_.on_display_sleep(sleeping); });
+        display.register_screen_in_use_callback(
+            [this](bool in_use) { follower_.on_screen_in_use(in_use); });
         auto& settings = DisplaySettingsManager::instance();
         if (settings.are_subjects_initialized()) {
             setting_observer_ = ui::observe<int>(
@@ -147,9 +146,11 @@ class ChamberLightSleepWiring {
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },
             [leds](const std::string& id) { return leds().capture_look(id); },
-            [leds](const std::string& id) { leds().set_power({id}, false, /*silent=*/true); },
+            [leds](const std::string& id) {
+                leds().set_power({id}, false, /*silent=*/true, /*fade=*/true);
+            },
             [leds](const std::string& id, const led::LightLook& look) {
-                leds().restore_look(id, look, /*silent=*/true);
+                leds().restore_look(id, look, /*silent=*/true, /*fade=*/true);
             },
             [this](uint32_t delay_ms) {
                 cancel_timer();
@@ -191,11 +192,7 @@ ChamberLightSleepWiring& wiring() {
 } // namespace
 
 bool printer_takes_gcode(PrinterState& state) {
-    auto& net = state.network_state();
-    return lv_subject_get_int(net.get_printer_connection_state_subject()) ==
-               static_cast<int>(ConnectionState::CONNECTED) &&
-           lv_subject_get_int(net.get_klippy_state_subject()) ==
-               static_cast<int>(KlippyState::READY);
+    return state.network_state().takes_gcode();
 }
 
 SleepReportFeed::SleepReportFeed(light_hold::SleepReporter& reporter, PrinterState& state,

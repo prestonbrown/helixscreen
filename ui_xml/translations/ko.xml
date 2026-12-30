@@ -2720,7 +2720,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" ko="배출 시 필라멘트를 박스 안으로 되감는 거리 (mm)"/>
   <translation tag="How fast filament is pushed back on eject" ko="배출 시 필라멘트를 되감는 속도"/>
   <translation tag="How fast the head moves while changing tools" ko="툴 변경 시 헤드 이동 속도"/>
-  <translation tag="How long after the screen sleeps the light goes off" ko="화면 절전 후 조명이 꺼질 때까지의 대기 시간"/>
+  <translation tag="How long after that the light goes off" ko="그 후 조명이 꺼질 때까지의 대기 시간"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ko="길게 누르기로 인식할 유지 시간(ms) (편집 모드나 길게 누르기 동작이 실수로 실행되면 값을 높이세요)"/>
   <translation tag="How many labels to print" ko="인쇄할 라벨 매수"/>
   <translation tag="How much a load pushes through the nozzle" ko="로드 시 노즐을 통해 밀어낼 압출량"/>
@@ -6728,7 +6728,7 @@
   <translation tag="Turn off when idle" ko="유휴 시 끄기"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ko="조명 버튼으로 제어할 조명을 켭니다. 끄면 현재 상태를 그대로 둡니다."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." ko="캘리퍼스를 뒤집으세요. 작은 조를 각각 홈에 넣고, 본체를 낮은 막대 두 개 위에 평평하게 올리세요."/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ko="화면이 절전 모드로 전환되면 챔버 조명을 끄고 깨어날 때 다시 켭니다. 유휴 상태에서만 작동합니다."/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." ko="화면이 어두워지거나 절전 모드 또는 화면 보호기가 되면 챔버 조명을 끕니다. 출력 중에는 켜진 상태를 유지합니다."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ko="로드 또는 언로드 완료 후 익스트루더 히터 끄기"/>
   <translation tag="Turn the nozzle heater off first" ko="먼저 노즐 히터를 끄세요"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ko="프린터 자체 화면에서 페어링 코드를 끄세요."/>

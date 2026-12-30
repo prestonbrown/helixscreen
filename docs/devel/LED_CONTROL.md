@@ -36,6 +36,7 @@ each list lives.
 
 | File | Purpose |
 |------|---------|
+| `include/led/light_fade.h`, `src/led/light_fade.cpp` | `LightFade` - the half-second dim between off and on (see "Fading") |
 | `include/led/led_backend.h` | Data types: `LedStripInfo`, `LedEffectInfo`, `LedMacroInfo`, enums |
 | `include/led/led_controller.h` | `LedController` singleton - orchestrates all 5 backends, discovery, config persistence, and the id-based device API (`device_state()`, `set_power()`, `light_targets()`, `chamber_light()`, …) |
 | `src/led/led_controller.cpp` | Discovery, config persistence, id-based control, startup preference |
@@ -433,6 +434,14 @@ light button's target is set from that button's own edit-mode gear, not from Set
 - **Status updates**: `NativeBackend::update_from_status()`, `OutputPinBackend::update_from_status()`, and `WledBackend::update_strip_state()` called from Moonraker subscription handler (background thread), change callbacks dispatched to main thread
 - **UI updates**: All subject updates and widget manipulation on main thread only
 - **Auto-state lifecycle**: `LedAutoState::init()` / `deinit()` run on the main thread only (init via the `init_subsystems_from_hardware()` discovery path inside a `queue_update()` drain; deinit via `Application::tear_down_printer_state()`). Its `observe<int>` subscriptions defer callbacks through the UpdateQueue, so auto-state actions always apply on the main thread
+
+## Fading
+
+`set_power(..., fade=true)` and `restore_look(..., fade=true)` dim a native strip or a PWM output pin over half a second in seven commands; the light buttons, the LEDs overlay's switch and "Light Off With Screen" ask for it. Everything else, and every other device, gets one plain command.
+
+- The end state is cached at once and status frames for a fading light are dropped, so every reader of its level (`device_state()`, `capture_look()`, the overlay) sees where it is heading.
+- Plain instead when Animations are off, an effect runs on the strip, a job holds the machine or Klipper is busy or not ready; a fade that meets one of these sends its final command at once.
+- Any other write to the light wins and ends the fade. Faded switches do not count as in flight, so a tap during a fade turns it around.
 
 ## In-Flight Command Tracking
 

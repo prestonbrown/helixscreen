@@ -2831,7 +2831,7 @@ translations:
   "How far filament is pushed back into the box on eject (mm)": "Çıkarma sırasında filamentin kutuya geri itilme mesafesi (mm)"
   "How fast filament is pushed back on eject": "Çıkarma sırasında filamentin geri itilme hızı"
   "How fast the head moves while changing tools": "Kafa değişimi sırasında hareket hızı"
-  How long after the screen sleeps the light goes off: "Ekran uykuya geçtikten ne kadar sonra ışığın kapanacağı"
+  How long after that the light goes off: "Bundan ne kadar sonra ışığın kapanacağı"
   ? "How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)"
   : "Basmanın uzun basış sayılması için gereken süre (ms). Yanlışlıkla tetikleniyorsa artırın."
   "How many labels to print": "Yazdırılacak etiket sayısı"
@@ -6837,7 +6837,7 @@ translations:
   Turn off when idle: 'Boşta kalınca kapat'
   Turn on the lights your light buttons control. Off leaves them as they are.: 'Işık düğmelerinin kontrol ettiği ışıkları açar. Kapalıyken ışıklar olduğu gibi kalır.'
   Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: "Kumpası ters çevirin. Her küçük çeneyi yuvasına indirin ve cetveli iki alçak çubuğa düz yaslayın."
-  "Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.": "Ekran uykuya geçince kabin ışığını kapat, uyanınca yeniden aç. Yalnızca boştaki yazıcıda çalışır."
+  "Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print.": "Ekran karardığında, uykuya geçtiğinde veya ekran koruyucu gösterdiğinde kabin ışığını kapat. Baskı sırasında açık kalır."
   "Turn the extruder heater off after a load or unload finishes": "Filament yükleme veya boşaltma bitince ekstrüder ısıtıcısını kapat"
   "Turn the nozzle heater off first": "Önce nozul ısıtıcısını kapat"
   "Turn the pairing code off on the printer's own screen.": "Eşleştirme kodunu yazıcının kendi ekranından kapatın."

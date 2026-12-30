@@ -11,8 +11,8 @@
 namespace helix::led {
 
 namespace {
-/// The shortest wait before a heating printer is looked at again.
-constexpr int kHeatingRecheckSec = 60;
+/// The longest wait between two looks at the printer.
+constexpr int kLookSec = 60;
 } // namespace
 
 int chamber_light_sleep_delay_sec(int index) {
@@ -21,13 +21,32 @@ int chamber_light_sleep_delay_sec(int index) {
 
 ChamberLightSleepFollower::ChamberLightSleepFollower(Ports ports) : ports_(std::move(ports)) {}
 
-void ChamberLightSleepFollower::on_display_sleep(bool sleeping) {
-    if (sleeping) {
+bool ChamberLightSleepFollower::blocked() const {
+    return ports_.printer_busy() || ports_.heating() || ports_.light_held();
+}
+
+void ChamberLightSleepFollower::start_delay() {
+    remaining_sec_ = std::max(0, ports_.delay_sec());
+    schedule_look();
+}
+
+void ChamberLightSleepFollower::schedule_look() {
+    step_sec_ = std::min(kLookSec, remaining_sec_);
+    ports_.schedule(static_cast<uint32_t>(step_sec_) * 1000u);
+}
+
+void ChamberLightSleepFollower::on_screen_in_use(bool in_use) {
+    if (!in_use) {
         if (!ports_.enabled()) {
             return;
         }
         armed_ = true;
-        ports_.schedule(static_cast<uint32_t>(std::max(0, ports_.delay_sec())) * 1000u);
+        blocked_ = blocked();
+        if (blocked_) {
+            ports_.schedule(kLookSec * 1000u);
+        } else {
+            start_delay();
+        }
         return;
     }
     if (armed_) {
@@ -40,10 +59,11 @@ void ChamberLightSleepFollower::on_display_sleep(bool sleeping) {
     const std::string light = std::move(held_light_);
     held_light_.clear();
     if (ports_.power(light) != PowerState::Off) {
-        spdlog::debug("[ChamberLightSleep] {} changed while the display slept; leaving it", light);
+        spdlog::debug("[ChamberLightSleep] {} changed while the screen was not in use; leaving it",
+                      light);
         return;
     }
-    spdlog::info("[ChamberLightSleep] Display woke; restoring {}", light);
+    spdlog::info("[ChamberLightSleep] Screen back in use; restoring {}", light);
     ports_.restore(light, held_look_);
 }
 
@@ -59,20 +79,32 @@ void ChamberLightSleepFollower::fire() {
         return;
     }
     armed_ = false;
-    if (!ports_.enabled() || ports_.printer_busy() || ports_.light_held()) {
+    if (!ports_.enabled()) {
         return;
     }
-    if (ports_.heating()) {
+    if (blocked()) {
+        blocked_ = true;
         armed_ = true;
-        ports_.schedule(static_cast<uint32_t>(std::max(kHeatingRecheckSec, ports_.delay_sec())) *
-                        1000u);
+        ports_.schedule(kLookSec * 1000u);
+        return;
+    }
+    if (blocked_) {
+        blocked_ = false;
+        armed_ = true;
+        start_delay();
+        return;
+    }
+    remaining_sec_ -= step_sec_;
+    if (remaining_sec_ > 0) {
+        armed_ = true;
+        schedule_look();
         return;
     }
     const std::string light = ports_.light();
     if (light.empty() || ports_.power(light) != PowerState::On) {
         return;
     }
-    spdlog::info("[ChamberLightSleep] Display asleep and the printer is idle; switching {} off",
+    spdlog::info("[ChamberLightSleep] Screen not in use and the printer is idle; switching {} off",
                  light);
     held_light_ = light;
     held_look_ = ports_.capture(light);

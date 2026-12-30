@@ -2780,7 +2780,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" ru="Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)"/>
   <translation tag="How fast filament is pushed back on eject" ru="Как быстро филамент задвигается обратно при извлечении"/>
   <translation tag="How fast the head moves while changing tools" ru="Скорость головки при смене инструмента"/>
-  <translation tag="How long after the screen sleeps the light goes off" ru="Через сколько после засыпания экрана гаснет свет"/>
+  <translation tag="How long after that the light goes off" ru="Через сколько после этого гаснет свет"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ru="Сколько удерживать, чтобы нажатие считалось долгим, в мс (увеличьте, если режим редактирования срабатывает случайно)"/>
   <translation tag="How many labels to print" ru="Сколько этикеток напечатать"/>
   <translation tag="How much a load pushes through the nozzle" ru="Сколько филамента загрузка выдавливает через сопло"/>
@@ -6800,7 +6800,7 @@
   <translation tag="Turn off when idle" ru="Выключать при простое"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ru="Включает свет, которым управляют кнопки света. Если выключено, свет остаётся как есть."/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." ru="Переверните штангенциркуль. Вставьте каждую малую губку в её прорезь и положите штангу ровно на две низкие планки."/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ru="Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера."/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." ru="Выключает свет камеры, когда экран тускнеет, засыпает или показывает заставку. Во время печати свет горит."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>
   <translation tag="Turn the nozzle heater off first" ru="Сначала выключите нагреватель сопла"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ru="Отключите код сопряжения на экране самого принтера."/>

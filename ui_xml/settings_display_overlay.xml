@@ -84,17 +84,16 @@
                             label="Sleep While Printing" icon="sleep"
                             description="Allow display to sleep during active prints"
                             subject="settings_sleep_while_printing" callback="on_sleep_while_printing_changed"/>
-        <!-- Chamber light follows the screen's sleep. led_controllable is 1 only while a chamber light
+        <!-- Chamber light follows the screen's use. led_controllable is 1 only while a chamber light
              resolves (the Home light button's target), so both rows hide without one. -->
         <setting_toggle_row name="row_chamber_light_sleep"
                             label="Light Off With Screen" icon="lightbulb_on_50"
-                            description="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only."
+                            description="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print."
                             subject="settings_chamber_light_sleep" callback="on_chamber_light_sleep_changed">
           <bind_flag_if_eq subject="led_controllable" flag="hidden" ref_value="0"/>
         </setting_toggle_row>
         <setting_dropdown_row name="row_chamber_light_sleep_delay"
-                              label="Light Off Delay" icon="clock"
-                              description="How long after the screen sleeps the light goes off"
+                              label="Light Off Delay" icon="clock" description="How long after that the light goes off"
                               options="Immediately&#10;1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
                               options_tag="Immediately&#10;1 minute&#10;5 minutes&#10;10 minutes&#10;30 minutes&#10;1 hour"
                               bind_selected="settings_chamber_light_sleep_delay"

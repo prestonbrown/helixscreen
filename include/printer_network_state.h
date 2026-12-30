@@ -204,6 +204,9 @@ class PrinterNetworkState {
         return &klippy_state_;
     }
 
+    /// Connected to Moonraker with Klipper ready, so a G-code command runs now.
+    [[nodiscard]] bool takes_gcode();
+
     /// Combined nav button enabled state (1 when connected AND klippy ready, else 0)
     lv_subject_t* get_nav_buttons_enabled_subject() {
         return &nav_buttons_enabled_;

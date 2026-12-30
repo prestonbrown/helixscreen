@@ -2720,7 +2720,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" ja="取り出し時にフィラメントをボックスへ押し戻す距離 (mm)"/>
   <translation tag="How fast filament is pushed back on eject" ja="取り出し時にフィラメントを押し戻す速度"/>
   <translation tag="How fast the head moves while changing tools" ja="ツール交換中のヘッドの移動速度"/>
-  <translation tag="How long after the screen sleeps the light goes off" ja="画面がスリープしてからライトが消えるまでの時間"/>
+  <translation tag="How long after that the light goes off" ja="その後ライトが消えるまでの時間"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" ja="長押しと判定されるまでの保持時間（ミリ秒）。編集モードなどが誤動作する場合は大きくしてください"/>
   <translation tag="How many labels to print" ja="印刷するラベル枚数"/>
   <translation tag="How much a load pushes through the nozzle" ja="ロード時にノズルから押し出す量"/>
@@ -6728,7 +6728,7 @@
   <translation tag="Turn off when idle" ja="アイドル時に消灯"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." ja="ライトボタンが操作するライトを点灯します。オフの場合は現在の状態のままです。"/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." ja="ノギスを裏返します。小さいジョウをそれぞれスロットに入れ、ノギス本体を2本の低いバーの上に平らに置きます。"/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ja="画面がスリープするとチャンバーライトを消し、復帰時に再び点灯します。プリンターがアイドル時のみ。"/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." ja="画面が減光、スリープ、またはスクリーンセーバー表示になるとチャンバーライトを消します。印刷中は点灯したままです。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ja="装填または排出の完了後にエクストルーダーヒーターをオフにします"/>
   <translation tag="Turn the nozzle heater off first" ja="先にノズルヒーターをオフにしてください"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." ja="ペアリングコードはプリンター本体の画面でオフにしてください。"/>

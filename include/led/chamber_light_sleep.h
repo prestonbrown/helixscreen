@@ -18,11 +18,12 @@ inline constexpr int kChamberLightSleepDefaultDelayIndex = 2;
 /// The delay for dropdown index @p index, held to the offered range.
 [[nodiscard]] int chamber_light_sleep_delay_sec(int index);
 
-/// Switches the chamber light off a while after the display sleeps and back on
-/// when the display wakes.
+/// Switches the chamber light off a while after the screen leaves use (dimmed, under a
+/// screensaver or asleep) and back on when it returns.
 ///
-/// It acts only for a light that was on, only while nothing is running on the
-/// printer and nothing holds the light on, and gives the light back only if it is still off: a
+/// It acts only for a light that was on, and only once the printer has been idle and nothing
+/// has held the light for the whole delay: while either is not so it looks again every minute,
+/// then counts the delay from the start. It gives the light back only if it is still off: a
 /// light the user switched in the meantime is left alone, and so is one this never switched off.
 /// What comes back is the look the light had (a strip's color and its effects).
 /// Main thread only. The timer is the caller's: schedule() arms a one-shot that
@@ -51,15 +52,14 @@ class ChamberLightSleepFollower {
 
     explicit ChamberLightSleepFollower(Ports ports);
 
-    /// The display went to sleep (true) or woke (false).
-    void on_display_sleep(bool sleeping);
+    /// The screen came back into use (true) or left it (false). Told once per change.
+    void on_screen_in_use(bool in_use);
 
     /// The setting changed: turning it off drops a pending switch-off.
     void on_setting_changed();
 
-    /// The delay has passed. A heating printer is looked at again after another delay. Otherwise
-    /// one attempt per sleep: a busy printer, a held light or an unknown light state at this
-    /// moment leaves the light alone until the next sleep.
+    /// The scheduled wait has passed. Switches the light off once the delay has run on an
+    /// idle printer; an unknown light state, no light or one already off ends the attempt.
     void fire();
 
     /// Whether this switched the light off and has not yet given it back.
@@ -68,8 +68,17 @@ class ChamberLightSleepFollower {
     }
 
   private:
+    /// A job, a heater target or a hold: the light stays on.
+    [[nodiscard]] bool blocked() const;
+    void start_delay();
+    /// Arms the timer for the next look, at most a minute into what is left of the delay.
+    void schedule_look();
+
     Ports ports_;
     bool armed_ = false;
+    bool blocked_ = false; ///< the last look found the printer not idle
+    int remaining_sec_ = 0;
+    int step_sec_ = 0; ///< the wait the timer is armed for
     std::string held_light_;
     LightLook held_look_;
 };

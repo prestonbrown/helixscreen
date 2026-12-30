@@ -2720,7 +2720,7 @@
   <translation tag="How far filament is pushed back into the box on eject (mm)" zh="将耗材在弹出时推回料盒的距离 (mm)"/>
   <translation tag="How fast filament is pushed back on eject" zh="弹出时耗材被推回的速度"/>
   <translation tag="How fast the head moves while changing tools" zh="换工具时打印头的移动速度"/>
-  <translation tag="How long after the screen sleeps the light goes off" zh="屏幕休眠后多久关闭灯光"/>
+  <translation tag="How long after that the light goes off" zh="此后多久关闭灯光"/>
   <translation tag="How long to hold before a press counts as a long-press, in ms (raise if edit mode or other long-press actions trigger by accident)" zh="按住多久才算长按（毫秒）。若编辑模式等误触发，请调大"/>
   <translation tag="How many labels to print" zh="打印多少张标签"/>
   <translation tag="How much a load pushes through the nozzle" zh="装载时从喷嘴挤出多少耗材"/>
@@ -6728,7 +6728,7 @@
   <translation tag="Turn off when idle" zh="空闲时关闭"/>
   <translation tag="Turn on the lights your light buttons control. Off leaves them as they are." zh="开启灯光按钮所控制的灯光。关闭时保持灯光现状。"/>
   <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." zh="将卡尺翻过来。把两个小测量爪分别放入槽中，让尺身平放在两根低条上。"/>
-  <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." zh="屏幕休眠时关闭腔室灯，唤醒时重新打开。仅限打印机空闲时。"/>
+  <translation tag="Turn the chamber light off after the screen dims, sleeps or shows a screensaver. Stays on during a print." zh="屏幕变暗、休眠或显示屏保时关闭腔室灯。打印期间保持开启。"/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" zh="加载或卸载完成后关闭挤出机加热器"/>
   <translation tag="Turn the nozzle heater off first" zh="请先关闭喷嘴加热器"/>
   <translation tag="Turn the pairing code off on the printer&apos;s own screen." zh="请在打印机本身的屏幕上关闭配对码。"/>

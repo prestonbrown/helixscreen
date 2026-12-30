@@ -101,6 +101,12 @@ class DisplaySleepController {
         m_callbacks.push_back(std::move(cb));
     }
 
+    /// Told when the screen leaves use (dimmed, screensaver or sleep) and when it returns,
+    /// once per change. A settings preview of a screensaver is use.
+    void register_in_use_callback(std::function<void(bool in_use)> cb) {
+        m_in_use_callbacks.push_back(std::move(cb));
+    }
+
     bool is_sleeping() const {
         return m_display_sleeping;
     }
@@ -216,6 +222,9 @@ class DisplaySleepController {
 
     DisplaySleepHost m_host;
 
+    /// Tells the in-use callbacks if the idle state has crossed that line since last told.
+    void report_screen_use();
+
     /// tick() is this plus the telemetry publish, which every return path owes.
     void tick_decide_and_act();
 
@@ -295,6 +304,8 @@ class DisplaySleepController {
 #endif
 
     std::vector<std::function<void(bool sleeping)>> m_callbacks;
+    std::vector<std::function<void(bool in_use)>> m_in_use_callbacks;
+    bool m_in_use = true; ///< what m_in_use_callbacks were last told
 };
 
 } // namespace helix
