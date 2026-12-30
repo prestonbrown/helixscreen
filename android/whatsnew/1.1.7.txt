@@ -1,0 +1,1 @@
+HelixScreen 1.1.7 stops the jog controls from moving the head during a print, fixes many AFC, ACE, QIDI and other filament system problems, shows the right time left when you open the app mid-print, and shows the error when Klipper is stopped. Speed and flow changes made elsewhere now appear on the Tune screen. Some sound themes are replaced with new ones.
