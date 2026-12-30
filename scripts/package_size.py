@@ -39,7 +39,7 @@ git notes in refs/notes/package-size, one "<row> <bytes>" line per number on the
 main they were measured on. They are the baseline and the trend, need no artifact that
 expires, and `git fetch origin refs/notes/package-size:refs/notes/package-size` brings all
 of them. `program --local` keeps its numbers in refs/notes/package-size-local, never
-pushed: another machine's compiler gives another size.
+pushed: another machine's compiler or shared libraries give another size.
 
 On GitHub a run without a baseline fails, since it would keep whatever it measured. The first
 run ever passes with --first-run, which the workflows add while the repository variable
@@ -365,10 +365,12 @@ def cmd_program(args) -> int:
     row, ref = f"program/{args.name}", NOTES
     if args.local:
         ref = LOCAL_NOTES
-        # Numbers of two compilers are not compared: the program names the ones that made it.
-        made = subprocess.run(["readelf", "-p", ".comment", args.binary], capture_output=True,
-                              text=True).stdout
-        kept = " ".join([row, *sorted(set(re.findall(r"\]\s+(\S.*)", made)))])
+        # Numbers of two compilers, or of two sets of shared libraries (a library this machine
+        # lacks is built in instead), are not compared: the program names both.
+        made = subprocess.run(["readelf", "-d", "-p", ".comment", args.binary],
+                              capture_output=True, text=True).stdout
+        kept = " ".join([row, *sorted(set(re.findall(r"\][ \t]+(\S.*)", made))),
+                         *sorted(re.findall(r"\(NEEDED\).*\[(.+)\]", made))])
     else:
         gg.fetch_notes(NOTES, args.first_run)
         kept = row
