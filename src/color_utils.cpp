@@ -85,6 +85,7 @@ constexpr std::array<std::string_view, 4> kSaturationNames = {"Grayish", "Muted"
 enum Lightness { kDark, kDeep, kMedium, kLight, kPale };
 constexpr std::array<std::string_view, 5> kLightnessNames = {"Dark", "Deep", "Medium", "Light",
                                                              "Pale"};
+constexpr int kWhiteSpread = 10;
 constexpr std::string_view kWhite = "White";
 constexpr std::string_view kBlack = "Black";
 constexpr std::string_view kDeepBlack = "Deep Black";
@@ -156,11 +157,18 @@ std::string describe_color(uint32_t rgb) {
     // Build final color name
     std::string color_name;
 
+    // Spread of the channels, in 8-bit steps. HSL saturation blows up near white
+    // (0xF4FAFC is 57% saturated), so it cannot say whether a hue shows there.
+    const int r = (rgb >> 16) & 0xFF;
+    const int g = (rgb >> 8) & 0xFF;
+    const int b = rgb & 0xFF;
+    const int spread = std::max({r, g, b}) - std::min({r, g, b});
+
     // Special cases: white, black, gray
     // Below ~8% lightness no hue is perceptible at any saturation; up to ~18% a
     // near-neutral still reads as black, and below ~4.5% a neutral is "Deep Black".
-    // Near-white mirrors the black band.
-    if ((l > 98.0f) || (s < 25.0f && l >= 94.0f)) {
+    // Near-white with a spread too small to see is white.
+    if ((l > 98.0f) || (l >= 94.0f && spread <= kWhiteSpread)) {
         return std::string(kWhite);
     } else if (s < 25.0f && l < 4.5f) {
         return std::string(kDeepBlack);
