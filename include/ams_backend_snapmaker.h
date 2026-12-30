@@ -757,10 +757,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     [[nodiscard]] bool print_in_progress_locked() const;
 
     void on_started() override;
-    /// A store opened anew may hold a `loaded` the last connection failed to save.
-    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore&) override {
-        record_loaded_followed_ = {};
-    }
     void on_lane_records_read_locked() override;
     void handle_status(const nlohmann::json& status) override;
     const char* backend_log_tag() const override {
@@ -902,10 +898,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     }
     /// Override layering and the lane-model ingest, once per slot.
     void converge_lanes_locked(FrameEffects& fx);
-    /// The lane record's `loaded` follows whether the lane holds filament; its identity stays.
-    void follow_record_loaded_locked(int slot_index, bool present);
-    /// What follow_record_loaded_locked() last matched each record to.
-    std::array<std::optional<bool>, kNumTools> record_loaded_followed_{};
     /// The active tool's first-gate (port) presence, flagged for publication
     /// when it changed.
     void track_active_port_present_locked(FrameEffects& fx);

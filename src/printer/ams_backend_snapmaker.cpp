@@ -2741,35 +2741,10 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
             helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
             sensed.present = port_sensor_filament_present_[i] || head_loaded_locked(i);
             helix::ams::ingest(lane_id(i), sensed);
-            follow_record_loaded_locked(i, *sensed.present);
         }
 
         apply_resolved_lane(*slot, i);
     }
-}
-
-void AmsBackendSnapmaker::follow_record_loaded_locked(int i, bool present) {
-    // A feed drops and raises the port flag while it runs, and a batch is feeds back to back.
-    if (!override_store_ || !lane_records_ready() || batch_.active ||
-        helix::snapmaker::channel_state_in_progress(
-            channel_snapshots_[static_cast<size_t>(i)].state) ||
-        override_store_->written_by_another(i)) {
-        return;
-    }
-    const auto record = overrides_.find(i);
-    auto& followed = record_loaded_followed_[static_cast<size_t>(i)];
-    if (record == overrides_.end() || followed == present) {
-        return;
-    }
-    // One attempt per change of the lane: a refused or failed save brings the old record back,
-    // and comparing against that alone would send it again on every status frame.
-    followed = present;
-    if (record->second.loaded == present) {
-        return;
-    }
-    record->second.loaded = present;
-    helix::ams::save_override_async(override_store_.get(), i, record->second, backend_log_tag(),
-                                    "lane presence");
 }
 
 void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const SnapmakerRfidInfo& rfid,
@@ -3128,8 +3103,6 @@ void AmsBackendSnapmaker::restate_tag_after_clear_locked(int slot_index, SlotInf
         return;
     }
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
-    // The next record starts without a `loaded` of its own.
-    record_loaded_followed_[static_cast<size_t>(slot_index)].reset();
     if (const auto& tag = tag_readings_[static_cast<size_t>(slot_index)]) {
         slot.multi_color_hexes = tag->multi_color_hexes;
     }
