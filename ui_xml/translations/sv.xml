@@ -6471,6 +6471,7 @@
   <translation tag="This printer has no timelapse recording" sv="Skrivaren har ingen inspelning av tidsförlopp"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." sv="Skrivaren saknar tidszon, så klockan visar UTC. Välj din tidszon."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." sv="Skrivaren saknar kommandot {}, så Z-förskjutningen kan inte sparas."/>
+  <translation tag="This printer has too little memory to scan files." sv="Den här skrivaren har för lite minne för att skanna filer."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." sv="Skrivaren hanterar Z-förskjutningen själv. Det finns inget att spara."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." sv="Skrivaren ser ut som en {} ({}% säkerhet), men är konfigurerad som en {}. Fel typ tillämpar felaktiga alternativ och förinställningar före utskrift."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." sv="Skrivaren ser ut som en {} ({}% säkerhet). När du väljer modellen aktiveras dess alternativ och förinställningar före utskrift."/>

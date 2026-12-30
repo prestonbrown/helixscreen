@@ -6671,6 +6671,7 @@ translations:
   This printer has no such toolhead: "此打印机没有该工具头"
   This printer has no timelapse recording: '此打印机没有延时摄影录制功能'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "此打印机未设置时区，时钟显示的是 UTC。请选择您的时区。"
+  This printer has too little memory to scan files.: "此打印机内存太小，无法扫描文件。"
   'This printer has no {} command, so the Z-offset cannot be saved.': '此打印机没有 {} 命令，因此无法保存 Z 偏移。'
   'This printer keeps the Z offset on its own: nothing to save.': 这台打印机会自行保存 Z 偏移：无需保存。
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.

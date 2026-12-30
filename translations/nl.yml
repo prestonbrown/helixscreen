@@ -6777,6 +6777,7 @@ translations:
   This printer has no timelapse recording: 'Deze printer kan geen timelapses opnemen'
   This printer has no timezone, so its clock reads UTC. Pick yours.: Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe.
   This printer has no {} command, so the Z-offset cannot be saved.: Deze printer heeft geen {}-commando, dus de Z-offset kan niet worden opgeslagen.
+  This printer has too little memory to scan files.: "Deze printer heeft te weinig geheugen om bestanden te scannen."
   'This printer keeps the Z offset on its own: nothing to save.': 'Deze printer houdt de Z-offset zelf bij: niets op te slaan.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Deze printer lijkt een {} ({}% zekerheid), maar is ingesteld als {}. Een verkeerd type past onjuiste voorbereidingsopties en presets toe.

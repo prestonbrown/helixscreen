@@ -493,17 +493,10 @@ class TestComponent:
         assert reply["analysis"]["bounds"]["print"]["max"][:2] == [70.0, 70.0]
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("cpu_count, memory_kb, held", [
-        (1, 1 << 20, True),
-        (4, 1 << 20, False),
-        (2, 117464, True),
-        (2, None, True),  # None: the host's own memory is read, here a small one
-    ])
-    async def test_whether_a_print_holds_the_queue(
-            self, gc, monkeypatch, cpu_count, memory_kb, held):
-        monkeypatch.setattr(analysis.reader, "host_memory_kb", lambda: 117464)
-        helix, comp = await make(gc, cpu_count=cpu_count, memory_kb=memory_kb,
-                                 state="printing", files={"no_define.gcode"})
+    @pytest.mark.parametrize("cpu_count, held", [(1, True), (4, False)])
+    async def test_whether_a_print_holds_the_queue(self, gc, cpu_count, held):
+        helix, comp = await make(gc, cpu_count=cpu_count, state="printing",
+                                 files={"no_define.gcode"})
         if held:
             await asyncio.sleep(0.05)
             await helix.server.event_handlers["server:klippy_ready"][0]()
@@ -518,7 +511,7 @@ class TestComponent:
     @pytest.mark.asyncio
     async def test_a_print_starting_as_another_ends_keeps_the_hold(self, gc):
         """Both job events can arrive before the waiting queue runs."""
-        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+        helix, comp = await make(gc, cpu_count=1, state="printing",
                                  files={"no_define.gcode"})
         await asyncio.sleep(0.05)
         await comp.on_job_state_changed(None, {}, {"state": "complete"})
@@ -531,20 +524,19 @@ class TestComponent:
         assert "no_define.gcode" in comp.records
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("memory_kb, held", [(117464, True), (1 << 20, False)])
-    async def test_the_hold_follows_the_hosts_own_memory(self, gc, monkeypatch, memory_kb, held):
-        monkeypatch.setattr(analysis.reader, "host_memory_kb", lambda: memory_kb)
+    async def test_a_low_memory_host_never_starts_a_worker(self, gc, monkeypatch):
+        monkeypatch.setattr(analysis.reader, "host_memory_kb", lambda: 117464)
         helix = FakeHelix(gc)
-        helix.klippy_apis.state = "printing"
         comp = HelixAnalysis(helix, cpu_count=2)
+        assert comp.availability() == (False, "low_memory")
         comp.register()
         await comp.start()
-        assert comp.queue_held() is held
-        await comp.close()
+        await settle(comp)
+        assert not comp.tracking() and comp.records == {}
 
     @pytest.mark.asyncio
     async def test_klipper_restarting_mid_print_releases_the_queue(self, gc):
-        helix, comp = await make(gc, cpu_count=2, memory_kb=117464, state="printing",
+        helix, comp = await make(gc, cpu_count=1, state="printing",
                                  files={"no_define.gcode"})
         helix.klippy_apis.state = "standby"
         await helix.server.event_handlers["server:klippy_ready"][0]()
@@ -783,7 +775,7 @@ class TestWorker:
         """Moonraker announces an upload-and-print's file just before its print."""
         argv, _log = fake_worker(tmp_path, "time.sleep(60)")
         monkeypatch.setattr(analysis, "worker_command", lambda root, rel: argv)
-        helix, comp = await make(gc, cpu_count=2, memory_kb=117464,
+        helix, comp = await make(gc, cpu_count=1,
                                  files={"no_define.gcode"})
         spawn = asyncio.create_subprocess_exec
         procs = []

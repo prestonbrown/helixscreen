@@ -6447,6 +6447,7 @@
   <translation tag="This printer has no timelapse recording" nl="Deze printer kan geen timelapses opnemen"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." nl="Deze printer heeft geen tijdzone, dus de klok toont UTC. Kies de jouwe."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." nl="Deze printer heeft geen {}-commando, dus de Z-offset kan niet worden opgeslagen."/>
+  <translation tag="This printer has too little memory to scan files." nl="Deze printer heeft te weinig geheugen om bestanden te scannen."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." nl="Deze printer houdt de Z-offset zelf bij: niets op te slaan."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid), maar is ingesteld als {}. Een verkeerd type past onjuiste voorbereidingsopties en presets toe."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid). Als je het model kiest, worden de voorbereidingsopties en presets ervan ingeschakeld."/>

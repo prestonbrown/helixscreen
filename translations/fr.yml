@@ -6674,6 +6674,7 @@ translations:
   This printer has no such toolhead: "Cette imprimante n'a pas de telle tête d'outil"
   This printer has no timelapse recording: 'Cette imprimante n''a pas d''enregistrement de timelapse'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "Cette imprimante n'a pas de fuseau horaire, son horloge est donc en UTC. Choisissez le vôtre."
+  This printer has too little memory to scan files.: "Cette imprimante a trop peu de mémoire pour analyser les fichiers."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Cette imprimante n''a pas de commande {}, le décalage Z ne peut donc pas être enregistré.'
   'This printer keeps the Z offset on its own: nothing to save.': 'Cette imprimante conserve l''Offset Z elle-même : rien à enregistrer.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.

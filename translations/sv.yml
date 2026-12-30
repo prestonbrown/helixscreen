@@ -6821,6 +6821,7 @@ translations:
   This printer has no timelapse recording: Skrivaren har ingen inspelning av tidsförlopp
   This printer has no timezone, so its clock reads UTC. Pick yours.: Skrivaren saknar tidszon, så klockan visar UTC. Välj din tidszon.
   This printer has no {} command, so the Z-offset cannot be saved.: Skrivaren saknar kommandot {}, så Z-förskjutningen kan inte sparas.
+  This printer has too little memory to scan files.: "Den här skrivaren har för lite minne för att skanna filer."
   'This printer keeps the Z offset on its own: nothing to save.': Skrivaren hanterar Z-förskjutningen själv. Det finns inget att spara.
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Skrivaren ser ut som en {} ({}% säkerhet), men är konfigurerad som en {}. Fel typ tillämpar felaktiga alternativ och förinställningar före utskrift.

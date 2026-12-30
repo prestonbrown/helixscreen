@@ -6671,6 +6671,7 @@ translations:
   This printer has no such toolhead: "このプリンターにそのツールヘッドはありません"
   This printer has no timelapse recording: 'このプリンターにはタイムラプス録画がありません'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "このプリンターにはタイムゾーンがないため、時計は UTC を表示しています。お住まいの地域を選んでください。"
+  This printer has too little memory to scan files.: "このプリンターはメモリが少なすぎるため、ファイルをスキャンできません。"
   'This printer has no {} command, so the Z-offset cannot be saved.': 'このプリンターには {} コマンドがないため、Zオフセットを保存できません。'
   'This printer keeps the Z offset on its own: nothing to save.': 'このプリンターはZオフセットを自身で保持します: 保存は不要です。'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.

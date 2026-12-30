@@ -6519,6 +6519,7 @@
   <translation tag="This printer has no timelapse recording" pl="Ta drukarka nie nagrywa timelapse"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." pl="Ta drukarka nie ma ustawionej strefy czasowej, więc jej zegar pokazuje UTC. Wybierz swoją."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." pl="Ta drukarka nie ma polecenia {}, więc nie można zapisać offsetu Z."/>
+  <translation tag="This printer has too little memory to scan files." pl="Ta drukarka ma za mało pamięci, aby skanować pliki."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." pl="Ta drukarka sama przechowuje Offset Z: nie ma czego zapisywać."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." pl="Ta drukarka wygląda na {} (pewność {}%), ale jest skonfigurowana jako {}. Zły typ stosuje nieprawidłowe opcje przed drukiem i ustawienia."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." pl="Ta drukarka wygląda na {} (pewność {}%). Wybór modelu włącza jego opcje przed drukiem i ustawienia."/>

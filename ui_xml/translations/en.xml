@@ -6447,6 +6447,7 @@
   <translation tag="This printer has no timelapse recording" en="This printer has no timelapse recording"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." en="This printer has no timezone, so its clock reads UTC. Pick yours."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." en="This printer has no {} command, so the Z-offset cannot be saved."/>
+  <translation tag="This printer has too little memory to scan files." en="This printer has too little memory to scan files."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." en="This printer keeps the Z offset on its own: nothing to save."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." en="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." en="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets."/>

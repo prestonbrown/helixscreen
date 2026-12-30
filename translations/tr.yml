@@ -6558,6 +6558,7 @@ translations:
   This printer has no nozzle force sensor.: Bu yazıcıda nozul kuvvet sensörü yok.
   "This printer has no such toolhead": "Bu yazıcıda böyle bir baskı kafası yok"
   This printer has no timelapse recording: 'Bu yazıcıda timelapse kaydı yok'
+  This printer has too little memory to scan files.: "Bu yazıcının belleği dosyaları taramak için çok az."
   "This printer has no timezone, so its clock reads UTC. Pick yours.": "Bu yazıcıda saat dilimi ayarlı değil; saat UTC gösteriyor. Kendi saat diliminizi seçin."
   "This printer has no {} command, so the Z-offset cannot be saved.": "Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."
   ? "This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."

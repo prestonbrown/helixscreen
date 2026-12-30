@@ -6447,6 +6447,7 @@
   <translation tag="This printer has no timelapse recording" tr="Bu yazıcıda timelapse kaydı yok"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." tr="Bu yazıcıda saat dilimi ayarlı değil; saat UTC gösteriyor. Kendi saat diliminizi seçin."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." tr="Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."/>
+  <translation tag="This printer has too little memory to scan files." tr="Bu yazıcının belleği dosyaları taramak için çok az."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." tr="Bu yazıcı Z ofsetini otomatik olarak saklar. Kaydetmeniz gerekmez."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." tr="Bu yazıcı {} gibi görünüyor ({}% güven), ancak {} olarak yapılandırılmış. Yanlış yazıcı türü, hatalı baskı öncesi seçenekleri ve hazır ayarları uygular."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." tr="Bu yazıcı bir {} gibi görünüyor ({}% güven). Modeli seçmek baskı öncesi seçeneklerini ve hazır ayarlarını açar."/>

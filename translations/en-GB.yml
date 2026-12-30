@@ -6637,6 +6637,7 @@ translations:
   This printer has no such toolhead: ''
   This printer has no timelapse recording: ''
   This printer has no timezone, so its clock reads UTC. Pick yours.: ''
+  This printer has too little memory to scan files.: ''
   'This printer has no {} command, so the Z-offset cannot be saved.': ''
   'This printer keeps the Z offset on its own: nothing to save.': ''
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.

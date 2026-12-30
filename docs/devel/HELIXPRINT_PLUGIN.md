@@ -395,6 +395,7 @@ its row there.
 | `needs_file_analysis` | `fit_check_blocks_autostart` | Needs file analysis, which isn't running. |
 | `upload_hook_unsupported` | `fit_check_blocks_autostart` | Needs a newer Moonraker to hold uploads. |
 | `no_gcodes_dir` | `file_analysis` | Moonraker has no G-code folder. |
+| `low_memory` | `file_analysis`, host under 256 MB | This printer has too little memory to scan files. |
 | `python_too_old` | `plr` | Moonraker's Python is too old for this feature. |
 | `no_virtual_sdcard` | `plr` | Klipper has no [virtual_sdcard] section. |
 | `store_unwritable` | `plr` | The plugin can't save its recovery data to disk. |

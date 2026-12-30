@@ -6635,6 +6635,7 @@ translations:
   This printer has no such toolhead: '이 프린터에 해당 툴헤드가 없습니다'
   This printer has no timelapse recording: '이 프린터에는 타임랩스 녹화 기능이 없습니다'
   This printer has no timezone, so its clock reads UTC. Pick yours.: '이 프린터에 시간대가 설정되어 있지 않아 UTC 기준으로 표시됩니다. 현지 시간대를 선택하세요.'
+  This printer has too little memory to scan files.: "이 프린터는 메모리가 부족하여 파일을 스캔할 수 없습니다."
   'This printer has no {} command, so the Z-offset cannot be saved.': '이 프린터에 {} 명령이 없어 Z 오프셋을 저장할 수 없습니다.'
   'This printer keeps the Z offset on its own: nothing to save.': '이 프린터는 Z 오프셋을 자체적으로 유지하므로 별도로 저장할 항목이 없습니다.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
