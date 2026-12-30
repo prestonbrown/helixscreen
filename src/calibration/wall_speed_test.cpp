@@ -29,7 +29,8 @@ const double kHalfSide = std::sqrt(2.0) - 1.0;
 constexpr double kLayerMm = 0.2;
 constexpr double kBrimMm = 5.0;
 constexpr double kEdgeMm = 2.0;
-constexpr int kInnerWalls = 2;
+/// Two inner walls; one where the nozzle is so wide that a third line leaves the numbers no room.
+constexpr double kOneInnerWallAboveMm = 1.0;
 /// The distance between two walls as a part of their width: they overlap a little.
 constexpr double kWallPitch = 0.96;
 
@@ -62,6 +63,8 @@ constexpr double kCornerSpeedMmS = 5.0;
 constexpr double kLayerChangeSeconds = 0.3;
 constexpr double kTravelF = 150.0 * 60.0;
 constexpr double kLiftMm = 5.0;
+/// A shorter move lays no plastic.
+constexpr double kShortestMoveMm = 0.01;
 
 /// The side in front and the one behind, counted from the one right of the front.
 constexpr int kBackSide = 3;
@@ -117,12 +120,36 @@ std::vector<Span> joined(std::vector<Span> spans, double gap) {
     return out;
 }
 
+int inner_walls(const GeneratedPrint& p) {
+    return p.nozzle_diameter_mm > kOneInnerWallAboveMm + 1e-3 ? 1 : 2;
+}
+
+/// How far the middle of wall @p i lies inside the surface, the outer wall being 0.
+double wall_offset_mm(const GeneratedPrint& p, int i) {
+    return wall_mm(p) * (0.5 + i * kWallPitch);
+}
+
+/// The widest a number may be: the innermost wall goes around it and still has a line's half
+/// width of its side left before the corner.
+double number_room_mm(const GeneratedPrint& p) {
+    const double offset = wall_offset_mm(p, inner_walls(p));
+    return 2.0 * ((kApothemMm - offset) * kHalfSide - offset - 0.5 * wall_mm(p));
+}
+
 /// The strokes of @p speed, the middle of its number at (0, 0).
 std::vector<Stroke> number_strokes(const GeneratedPrint& p, double speed) {
-    const double standing = kMinStandingWalls * wall_mm(p);
-    const double width = std::max(kDigitWidthMm, kPenMm + standing);
-    const double step = width + kPenMm + std::max(kDigitGapMm, standing);
     const std::string text = fmt::format("{:.0f}", speed);
+    const auto digits = static_cast<double>(text.size());
+    const double standing = kMinStandingWalls * wall_mm(p);
+    double width = std::max(kDigitWidthMm, kPenMm + standing);
+    double gap = std::max(kDigitGapMm, standing);
+    const double room = number_room_mm(p);
+    if (digits * (width + kPenMm) + (digits - 1.0) * gap > room) {
+        // The plastic in and between the digits shares what the pen leaves.
+        gap = std::max(0.0, (room - 2.0 * digits * kPenMm) / (2.0 * digits - 1.0));
+        width = kPenMm + gap;
+    }
+    const double step = width + kPenMm + gap;
     std::vector<Stroke> out;
     double x = -(static_cast<double>(text.size() - 1) * step + width) / 2.0;
     for (const char c : text) {
@@ -268,8 +295,8 @@ class Part {
             }
         } else {
             const double speed = inner_speed(walls);
-            for (int i = 0; i < kInnerWalls; ++i) {
-                walls[static_cast<size_t>(i)].speed = speed;
+            for (size_t i = 0; i + 1 < walls.size(); ++i) {
+                walls[i].speed = speed;
             }
         }
         std::move(walls.begin(), walls.end(), std::back_inserter(out));
@@ -305,9 +332,9 @@ class Part {
             engraved = covered_at(numbers_[static_cast<size_t>(band)], y);
         }
         std::vector<Loop> out;
-        for (int i = kInnerWalls; i >= 0; --i) {
+        for (int i = inner_walls(p_); i >= 0; --i) {
             const double outer = speeds_[static_cast<size_t>(std::max(0, band))];
-            out.push_back({loop_path(inset + w * (0.5 + i * kWallPitch), engraved, depth, w),
+            out.push_back({loop_path(inset + wall_offset_mm(p_, i), engraved, depth, w),
                            i == 0 ? outer : inner_top_, w, i == 0 ? "Outer wall" : "Inner wall"});
         }
         return out;
@@ -318,8 +345,8 @@ class Part {
     }
     [[nodiscard]] double inner_seconds(const std::vector<Loop>& walls, double speed) const {
         double total = 0.0;
-        for (int i = 0; i < kInnerWalls; ++i) {
-            total += path_seconds(walls[static_cast<size_t>(i)].path, speed, accel_);
+        for (size_t i = 0; i + 1 < walls.size(); ++i) {
+            total += path_seconds(walls[i].path, speed, accel_);
         }
         return total;
     }
@@ -484,12 +511,14 @@ std::string generate_gcode(const GeneratedPrint& p, const std::vector<double>& s
                 double length = std::hypot(end.first - from.first, end.second - from.second);
                 if (i + 1 == l.path.size()) {
                     // Stops short of where it began, which leaves no lump at the corner.
-                    const double kept = 1.0 - l.width * 0.35 / length;
+                    const double kept = std::max(0.0, 1.0 - l.width * 0.35 / length);
                     end = {from.first + (end.first - from.first) * kept,
                            from.second + (end.second - from.second) * kept};
                     length *= kept;
                 }
-                out += fmt::format("G1 {} E{:.5f}\n", to(end), length * e_per_mm(p, l.width));
+                if (length > kShortestMoveMm) {
+                    out += fmt::format("G1 {} E{:.5f}\n", to(end), length * e_per_mm(p, l.width));
+                }
             }
         }
     }
