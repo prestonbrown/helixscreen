@@ -92,11 +92,6 @@ install_missing_unzip() {
     return "$rc"
 }
 
-# True when the dynamic loader already finds library $1.
-_loader_has_library() {
-    { ldconfig -p || /sbin/ldconfig -p; } 2>/dev/null | grep -q "^[[:space:]]*$1 "
-}
-
 # Runtime libraries the Pi build needs that are not installed yet. Read-only:
 # sets MISSING_RUNTIME_DEPS (space-separated package names, empty if none).
 # Required for DRM display and evdev input handling; AD5M uses framebuffer
@@ -144,12 +139,6 @@ detect_missing_runtime_deps() {
     fi
 
     for dep in $deps; do
-        # A vendor's own GPU library, owned by no package, already serves the
-        # binary. Debian's would sit ahead of it for every program there.
-        case "$dep" in
-            libegl1) _loader_has_library libEGL.so.1 && continue ;;
-            libgles2) _loader_has_library libGLESv2.so.2 && continue ;;
-        esac
         # Check if package is installed (dpkg-query returns 0 if installed)
         if ! dpkg-query -W -f='${Status}' "$dep" 2>/dev/null | grep -q "install ok installed"; then
             MISSING_RUNTIME_DEPS="${MISSING_RUNTIME_DEPS:+$MISSING_RUNTIME_DEPS }$dep"
