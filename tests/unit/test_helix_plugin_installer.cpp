@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
@@ -487,11 +488,24 @@ TEST_CASE("restart_moonraker_for_plugin reads install.sh --restart-moonraker's e
         sandbox.write_script("exec sleep 30");
         CHECK(helix::restart_moonraker_for_plugin(script, 1) == Outcome::TimedOut);
     }
-    SECTION("a script that ignores SIGTERM is still killed so the call returns") {
-        sandbox.write_script("trap '' TERM\nwhile :; do sleep 1; done");
+    SECTION("a script that ignores SIGTERM is still killed, with all it started") {
+        const std::string pid_file = sandbox.root + "/child";
+        sandbox.write_script("trap '' TERM\nsleep 30 &\necho $! > '" + pid_file +
+                             "'\nwhile :; do sleep 1; done");
         const auto started = std::chrono::steady_clock::now();
         CHECK(helix::restart_moonraker_for_plugin(script, 1) == Outcome::TimedOut);
         CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(10));
+        std::string child;
+        std::ifstream(pid_file) >> child;
+        REQUIRE_FALSE(child.empty());
+        // A dead process reads as no command line, reaped or not.
+        std::string command = "sleep";
+        for (int i = 0; i < 100 && !command.empty(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            command.clear();
+            std::ifstream("/proc/" + child + "/cmdline") >> command;
+        }
+        CHECK(command.empty());
     }
     SECTION("an inherited HELIX_JOB_STATE never reaches the script, which asks Moonraker") {
         helix::ScopedEnv inherited("HELIX_JOB_STATE", "idle");

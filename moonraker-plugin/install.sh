@@ -489,7 +489,8 @@ helix_conf_file() {
 # which files SDCARD_PRINT_FILE can open. Empty when no Klipper runs here.
 running_klipper_sdcard_source() {
     for f in "${HELIX_PROC_ROOT:-/proc}"/[0-9]*/cmdline; do
-        [ -r "$f" ] || continue
+        proc_args_line "$f"
+        case "$_pal_args" in *klippy/klippy.py*) ;; *) continue ;; esac
         klippy=$(tr '\000' '\n' < "$f" 2>/dev/null | awk '/klippy\/klippy\.py$/ { print; exit }')
         [ -n "$klippy" ] || continue
         root=$(readlink "$(dirname "$f")/root" 2>/dev/null) || root=""
@@ -988,6 +989,7 @@ link_timelapse() {
 # else in the config is touched, and the checkout itself is left on disk.
 # Returns an EXIT_RELINK_* code; a config edit that fails only warns.
 relink() {
+    remember_moonrakers
     components_dir=$(find_moonraker_components "")
     [ -n "$components_dir" ] || error "Could not auto-detect Moonraker installation."
     target="$components_dir/helix_print.py"
