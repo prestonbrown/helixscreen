@@ -78,7 +78,8 @@ void SoundManager::probe_and_install_host_backend() {
         finalize_backend_setup();
         return;
     }
-    spdlog::info("[SoundManager] No host audio backend; awaiting hardware discovery for M300 gate");
+    spdlog::debug(
+        "[SoundManager] No host audio backend; awaiting hardware discovery for M300 gate");
     initialized_ = true;
 }
 
@@ -185,7 +186,7 @@ void SoundManager::finalize_backend_setup() {
         if (AudioSettingsManager::instance().get_sounds_enabled()) {
             load_theme(theme_name_);
         } else {
-            spdlog::info("[SoundManager] Sounds disabled, deferring theme load");
+            spdlog::debug("[SoundManager] Sounds disabled, deferring theme load");
         }
     }
 
@@ -254,7 +255,7 @@ void SoundManager::shutdown() {
     tear_down_active_backend();
     initialized_ = false;
 
-    spdlog::info("[SoundManager] Shutdown complete");
+    spdlog::debug("[SoundManager] Shutdown complete");
 }
 
 void SoundManager::play(const std::string& sound_name) {
@@ -461,7 +462,7 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
 #ifdef HELIX_DISPLAY_SDL
     auto sdl_backend = std::make_shared<SDLSoundBackend>();
     if (sdl_backend->initialize()) {
-        spdlog::info("[SoundManager] Using SDL audio backend");
+        spdlog::debug("[SoundManager] Using SDL audio backend");
         return sdl_backend;
     }
     spdlog::warn("[SoundManager] SDL audio init failed, falling back");

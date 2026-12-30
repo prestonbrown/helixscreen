@@ -177,7 +177,7 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
         }
         // Entering a terminal state: record the outcome
         if (new_state == PrintJobState::COMPLETE) {
-            spdlog::info("[PrinterPrintState] Print completed - setting outcome=COMPLETE");
+            spdlog::debug("[PrinterPrintState] Print completed - setting outcome=COMPLETE");
             lv_subject_set_int(&print_outcome_, static_cast<int>(PrintOutcome::COMPLETE));
             freeze_progress_display(true);
         } else if (new_state == PrintJobState::CANCELLED) {

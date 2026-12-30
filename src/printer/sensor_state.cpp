@@ -144,7 +144,7 @@ void SensorState::set_sensors(const std::vector<SensorInfo>& sensors,
     // built right after discovery already reads them.
     refresh_subjects();
 
-    spdlog::info("[SensorState] Initialized {} sensors", sensors.size());
+    spdlog::debug("[SensorState] Initialized {} sensors", sensors.size());
 }
 
 void SensorState::sync_subjects_locked() {

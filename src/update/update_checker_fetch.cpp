@@ -272,7 +272,7 @@ UpdateChecker::ManifestFetch UpdateChecker::fetch_verified_manifest(const std::s
         spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
         return ManifestFetch::Refused;
     }
-    spdlog::info("[UpdateChecker] {} signature verified", manifest_url);
+    spdlog::debug("[UpdateChecker] {} signature verified", manifest_url);
     return ManifestFetch::Ok;
 }
 

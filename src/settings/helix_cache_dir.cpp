@@ -222,9 +222,9 @@ std::string get_helix_cache_dir(const std::string& subdir) {
         // memory the app is otherwise trying to protect.
         if (helix::paths::is_ram_backed(c.path)) {
             if (first_report(c.path))
-                spdlog::warn("[CacheDir] Cache dir is RAM-backed - cached bytes are memory: {}",
+                spdlog::info("[CacheDir] Cache dir is RAM-backed - cached bytes are memory: {}",
                              c.path);
-        } else if (c.tier)
+        } else if (c.tier && first_report(c.path))
             spdlog::info("[CacheDir] Cache dir ({}): {}", c.tier, c.path);
         return c.path;
     }

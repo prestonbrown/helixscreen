@@ -78,8 +78,8 @@ void GlyphsPanel::populate_glyphs() {
     // Force layout update to ensure scrolling works correctly
     lv_obj_update_layout(panel_);
 
-    spdlog::info("[{}] Setup complete with {} MDI icons", get_name(),
-                 helix::ui::icon::kIconMapSize);
+    spdlog::debug("[{}] Setup complete with {} MDI icons", get_name(),
+                  helix::ui::icon::kIconMapSize);
 }
 
 // GLOBAL INSTANCE (needed by main.cpp)

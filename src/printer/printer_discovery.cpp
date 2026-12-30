@@ -113,7 +113,7 @@ void init_subsystems_from_hardware(const PrinterDiscovery& hardware, IMoonrakerA
     helix::led::LedAutoState::instance().init(printer_state);
     led_ctrl.discover_wled_strips();
 
-    spdlog::info("[PrinterDiscovery] Subsystem initialization complete");
+    spdlog::debug("[PrinterDiscovery] Subsystem initialization complete");
 }
 
 } // namespace helix

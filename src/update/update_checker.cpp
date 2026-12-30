@@ -368,7 +368,7 @@ void UpdateChecker::check_for_updates(Callback callback) {
         return;
     }
 
-    spdlog::info("[UpdateChecker] Starting update check");
+    spdlog::debug("[UpdateChecker] Starting update check");
 
     // CRITICAL: Join any previous thread before starting new one.
     // If a previous check completed naturally, the thread is still joinable
@@ -707,7 +707,7 @@ void UpdateChecker::start_auto_check() {
                      install_suppression_reason());
     }
 
-    spdlog::info("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");
+    spdlog::debug("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");
 
     // 15s before the first check; the callback then makes it repeat every 24h.
     auto_check_timer_ = lv_timer_create(
@@ -716,7 +716,7 @@ void UpdateChecker::start_auto_check() {
             if (self->shutting_down_.load())
                 return;
 
-            spdlog::info("[UpdateChecker] Auto-check: performing initial check");
+            spdlog::debug("[UpdateChecker] Auto-check: performing initial check");
             // Printer firmware checks share this cadence rather than a timer of their own.
             helix::fwupdate::on_update_check_tick();
 

@@ -485,7 +485,7 @@ void PrinterCapabilitiesState::set_supports_belt_compare(bool supports) {
     int new_value = supports ? 1 : 0;
     if (capability_value(Capability::SupportsBeltCompare) != new_value) {
         set_capability(Capability::SupportsBeltCompare, new_value);
-        spdlog::info("[PrinterCapabilitiesState] Supports belt compare: {}", supports);
+        spdlog::debug("[PrinterCapabilitiesState] Supports belt compare: {}", supports);
     }
 }
 
@@ -494,18 +494,18 @@ void PrinterCapabilitiesState::set_bed_moves(bool bed_moves) {
     // Only log when value actually changes (this gets called frequently from status updates)
     if (capability_value(Capability::BedMoves) != new_value) {
         set_capability(Capability::BedMoves, new_value);
-        spdlog::info("[PrinterCapabilitiesState] Bed moves on Z: {}", bed_moves);
+        spdlog::debug("[PrinterCapabilitiesState] Bed moves on Z: {}", bed_moves);
     }
 }
 
 void PrinterCapabilitiesState::set_bed_drying(bool enclosed, bool can_bed_dry) {
     if (capability_value(Capability::IsEnclosed) != (enclosed ? 1 : 0)) {
         set_capability(Capability::IsEnclosed, enclosed ? 1 : 0);
-        spdlog::info("[PrinterCapabilitiesState] Enclosed: {}", enclosed);
+        spdlog::debug("[PrinterCapabilitiesState] Enclosed: {}", enclosed);
     }
     if (capability_value(Capability::CanBedDry) != (can_bed_dry ? 1 : 0)) {
         set_capability(Capability::CanBedDry, can_bed_dry ? 1 : 0);
-        spdlog::info("[PrinterCapabilitiesState] Bed drying available: {}", can_bed_dry);
+        spdlog::debug("[PrinterCapabilitiesState] Bed drying available: {}", can_bed_dry);
     }
 }
 

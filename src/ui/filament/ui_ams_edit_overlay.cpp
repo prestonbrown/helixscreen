@@ -383,7 +383,7 @@ bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrak
     open_lane_page(initial_info, entry);
     observe_lane();
 
-    spdlog::info(
+    spdlog::debug(
         "[AmsEditOverlay] Shown for slot {} (spoolman_id={}, brand={}, material={}, status={})",
         slot_index, initial_info.spoolman_id, initial_info.brand, initial_info.material,
         slot_status_to_string(initial_info.status));
@@ -695,7 +695,7 @@ lv_obj_t* AmsEditOverlay::create(lv_obj_t* parent) {
             LV_EVENT_SIZE_CHANGED, nullptr);
     }
 
-    spdlog::info("[AmsEditOverlay] Overlay created");
+    spdlog::debug("[AmsEditOverlay] Overlay created");
     return overlay_root_;
 }
 

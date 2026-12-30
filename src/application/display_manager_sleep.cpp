@@ -186,7 +186,7 @@ void DisplayManager::install_sleep_aware_input_wrapper() {
 
     // Install our wrapper
     lv_indev_set_read_cb(m_pointer, sleep_aware_read_cb);
-    spdlog::info("[DisplayManager] Sleep-aware input wrapper installed");
+    spdlog::debug("[DisplayManager] Sleep-aware input wrapper installed");
 }
 
 DisplaySleepConfig DisplayManager::read_idle_config(helix::Config& cfg) {

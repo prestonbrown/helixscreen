@@ -143,7 +143,7 @@ void LedController::init(IMoonrakerAPI* api, IMoonrakerClient* client) {
     initialized_ = true;
     load_config();
     publish_controllable_state();
-    spdlog::info("[LedController] Initialized");
+    spdlog::debug("[LedController] Initialized");
 }
 
 void LedController::deinit() {
@@ -248,7 +248,7 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
             pin.supports_white = false;
             pin.is_pwm = true; // Default to PWM; configfile will override if needed
             output_pin_.add_pin(pin);
-            spdlog::info("[LedController] Discovered output_pin LED: {} -> {}", led_id, display);
+            spdlog::debug("[LedController] Discovered output_pin LED: {} -> {}", led_id, display);
             continue;
         }
 
@@ -290,7 +290,7 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     }
 
     if (native_.is_available()) {
-        spdlog::info("[LedController] Discovered {} native LED strip(s)", native_.strips().size());
+        spdlog::debug("[LedController] Discovered {} native LED strip(s)", native_.strips().size());
     }
 
     // LED effects
@@ -302,7 +302,7 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     }
 
     if (effects_.is_available()) {
-        spdlog::info("[LedController] Discovered {} LED effect(s)", effects_.effects().size());
+        spdlog::debug("[LedController] Discovered {} LED effect(s)", effects_.effects().size());
     }
 
     // LED macros — store as candidates for settings UI, don't create devices
@@ -312,8 +312,8 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     }
 
     if (!discovered_led_macros_.empty()) {
-        spdlog::info("[LedController] Discovered {} LED macro candidate(s)",
-                     discovered_led_macros_.size());
+        spdlog::debug("[LedController] Discovered {} LED macro candidate(s)",
+                      discovered_led_macros_.size());
     }
 
     // A bare ON/OFF pair is unambiguous, so promote it to a real device rather
@@ -325,8 +325,8 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     rebuild_macro_backend();
 
     if (macro_.is_available()) {
-        spdlog::info("[LedController] Loaded {} configured macro device(s)",
-                     macro_.macros().size());
+        spdlog::debug("[LedController] Loaded {} configured macro device(s)",
+                      macro_.macros().size());
     }
 
     // The clear() calls above dropped every capability the configfile set.
@@ -437,8 +437,8 @@ void LedController::discover_wled_strips() {
             // MAIN THREAD: apply discovered strips, then chain server config fetch
             token.defer("LedController::wled_strips_apply",
                         [this, gen, discovered = std::move(discovered)]() mutable {
-                            spdlog::info("[LedController] Discovered {} WLED strip(s)",
-                                         discovered.size());
+                            spdlog::debug("[LedController] Discovered {} WLED strip(s)",
+                                          discovered.size());
                             for (auto& strip : discovered) {
                                 wled_.add_strip(strip);
                             }
@@ -546,7 +546,7 @@ void LedController::update_effect_targets(const nlohmann::json& configfile_confi
             }
         });
 
-    spdlog::info("[LedController] Updated effect targets for {} effect(s)", updated);
+    spdlog::debug("[LedController] Updated effect targets for {} effect(s)", updated);
 }
 
 void LedController::update_output_pin_config(const nlohmann::json& configfile_config) {
@@ -2253,8 +2253,8 @@ void LedController::seed_auto_paired_macros() {
         used_names.insert(info.display_name);
         seeded.insert(base);
         added = true;
-        spdlog::info("[LedController] Auto-paired {} / {} as LED device '{}'", on_macro, off_macro,
-                     info.display_name);
+        spdlog::debug("[LedController] Auto-paired {} / {} as LED device '{}'", on_macro, off_macro,
+                      info.display_name);
     }
 
     if (!added) {

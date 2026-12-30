@@ -127,7 +127,7 @@ void PowerPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     lv_subject_set_int(&has_devices_subject_, -1);
     fetch_devices();
 
-    spdlog::info("[{}] Setup complete!", get_name());
+    spdlog::debug("[{}] Setup complete!", get_name());
 }
 
 void PowerPanel::fetch_devices() {

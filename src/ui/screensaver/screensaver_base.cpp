@@ -80,15 +80,15 @@ void SaverBase::start() {
         lv_display_add_event_cb(disp, on_refresh_ready, LV_EVENT_REFR_READY, this);
     }
     saver_phase_timing_start(disp);
-    spdlog::info("[Screensaver] Type {} running at level {} ({} ms frames, {}x{})",
-                 static_cast<int>(type()), level_, period_ms, screen_w_, screen_h_);
+    spdlog::debug("[Screensaver] Type {} running at level {} ({} ms frames, {}x{})",
+                  static_cast<int>(type()), level_, period_ms, screen_w_, screen_h_);
 }
 
 void SaverBase::stop() {
     if (!active_) {
         return;
     }
-    spdlog::info("[Screensaver] Stopping type {}", static_cast<int>(type()));
+    spdlog::debug("[Screensaver] Stopping type {}", static_cast<int>(type()));
     saver_phase_timing_stop();
     unhook_refresh();
     timer_.cancel();

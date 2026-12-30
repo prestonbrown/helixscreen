@@ -70,8 +70,8 @@ void segment_anim_cb(void* var, int32_t value) {
         data->anim.segment_active = false;
         data->anim.direction = AnimDirection::NONE;
         data->anim.prev_segment = data->filament_segment;
-        spdlog::info("[FilamentPath] Segment anim complete at segment {} (flow_active={})",
-                     data->filament_segment, data->anim.flow_active);
+        spdlog::debug("[FilamentPath] Segment anim complete at segment {} (flow_active={})",
+                      data->filament_segment, data->anim.flow_active);
         // The stream ends at either end of the path, and with the slide when no
         // operation is running: an operation can end at any segment, and no
         // further segment change need follow it.
@@ -301,7 +301,7 @@ void start_flow_animation(lv_obj_t* obj, FilamentPathData* data) {
         return;
 
     data->anim.flow_active = true;
-    spdlog::info("[FilamentPath] Flow animation STARTED");
+    spdlog::debug("[FilamentPath] Flow animation STARTED");
     run_flow_cycle(obj, data);
 }
 
@@ -314,7 +314,7 @@ void stop_flow_animation(lv_obj_t* obj, FilamentPathData* data) {
         return;
     }
     if (data->anim.flow_active) {
-        spdlog::info("[FilamentPath] Flow animation STOPPED");
+        spdlog::debug("[FilamentPath] Flow animation STOPPED");
     }
     data->anim.flow_active = false;
     end_flow_cycle_if_unused(obj, data);

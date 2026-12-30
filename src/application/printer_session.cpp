@@ -248,7 +248,7 @@ bool PrinterSession::init_ui() {
         helix::ui::notification_refresh_from_history();
     }
 
-    spdlog::info("[Application] UI created successfully");
+    spdlog::debug("[Application] UI created successfully");
     helix::MemoryMonitor::log_now("after_ui_created");
     return true;
 }
@@ -459,7 +459,7 @@ void PrinterSession::setup_discovery_callbacks() {
                                    app->m_plugin_sync->sync_now();
 #endif
                                app->m_host.discovery_complete();
-                               spdlog::info(
+                               spdlog::debug(
                                    "[Application] Moonraker discovery complete, splash can exit");
                                ctx.prompter = &app->m_prompter;
                                ctx.screen = app->m_screen;

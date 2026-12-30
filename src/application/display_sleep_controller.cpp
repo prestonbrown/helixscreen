@@ -686,11 +686,11 @@ void DisplaySleepController::tick_decide_and_act() {
         job_holds_machine(lifecycle) && !job_holds_machine(m_last_print_lifecycle);
     m_last_print_lifecycle = lifecycle;
     if (print_started) {
-        spdlog::info("[DisplaySleep] Print started ({}) while {}",
-                     helix::print_state_name(lifecycle),
-                     m_display_sleeping ? "sleeping; waking display"
-                     : m_display_dimmed ? "dimmed; waking display"
-                                        : "awake; idle clock restarted");
+        spdlog::debug("[DisplaySleep] Print started ({}) while {}",
+                      helix::print_state_name(lifecycle),
+                      m_display_sleeping ? "sleeping; waking display"
+                      : m_display_dimmed ? "dimmed; waking display"
+                                         : "awake; idle clock restarted");
         lv_display_trigger_activity(lv_display_get_default());
     }
 
@@ -1118,8 +1118,8 @@ bool DisplaySleepController::note_press(int x, int y) {
     if (!request_wake_for_press()) {
         return false;
     }
-    spdlog::info("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
-                 m_display_sleeping ? "sleeping" : "dimmed");
+    spdlog::debug("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
+                  m_display_sleeping ? "sleeping" : "dimmed");
     return true;
 }
 
@@ -1194,7 +1194,7 @@ void DisplaySleepController::ensure_on() {
     if (BacklightBackend* backlight = m_host.backlight.get()) {
         backlight->set_brightness(brightness);
     }
-    spdlog::info("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
+    spdlog::debug("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
 }
 
 void DisplaySleepController::set_dim_timeout(int seconds) {

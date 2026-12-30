@@ -1911,8 +1911,8 @@ bool PanelWidgetConfig::reresolve_default_if_changed(int cols, int rows, bool pe
 
         const std::string from = d.signature;
         install_default(i, std::move(rebuilt), signature, cols, rows);
-        spdlog::info("[PanelWidgetConfig] '{}': re-resolved page {} for the {} grid ({} -> {})",
-                     panel_id_, i, target, from.empty() ? "pending" : from, signature);
+        spdlog::debug("[PanelWidgetConfig] '{}': re-resolved page {} for the {} grid ({} -> {})",
+                      panel_id_, i, target, from.empty() ? "pending" : from, signature);
         changed = true;
     }
     if (changed && persist) {

@@ -140,8 +140,8 @@ static void show_rich_completion_modal(PrintJobState state, const char* filename
     int filament_mm =
         lv_subject_get_int(printer_state.print_state().get_print_filament_used_subject());
 
-    spdlog::info("[PrintComplete] Stats: duration={}s, estimated={}s, layers={}, filament={}mm",
-                 duration_secs, estimated_secs, total_layers, filament_mm);
+    spdlog::debug("[PrintComplete] Stats: duration={}s, estimated={}s, layers={}, filament={}mm",
+                  duration_secs, estimated_secs, total_layers, filament_mm);
 
     const char* icon_src = "check_circle";
     const char* icon_variant = "success";
@@ -224,7 +224,7 @@ static void show_rich_completion_modal(PrintJobState state, const char* filename
         }
     }
 
-    spdlog::info("[PrintComplete] Showing rich completion modal: {} ({})", title, filename);
+    spdlog::debug("[PrintComplete] Showing rich completion modal: {} ({})", title, filename);
 }
 
 namespace {

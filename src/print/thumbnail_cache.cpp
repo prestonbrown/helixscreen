@@ -614,8 +614,8 @@ void ThumbnailCache::evict_locked() {
     }
 
     if (evicted_count > 0) {
-        spdlog::info("[ThumbnailCache] Evicted {} files ({} KB) to stay under limit", evicted_count,
-                     evicted_bytes / 1024);
+        spdlog::debug("[ThumbnailCache] Evicted {} files ({} KB) to stay under limit",
+                      evicted_count, evicted_bytes / 1024);
         // Reached from the main thread AND from HttpExecutor workers, so a
         // crumb here also witnesses eviction overlapping an in-flight decode.
         crash_handler::breadcrumb::note("thumb", "evict", static_cast<long>(evicted_count));

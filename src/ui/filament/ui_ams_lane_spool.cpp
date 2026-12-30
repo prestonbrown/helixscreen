@@ -878,5 +878,5 @@ void ui_ams_lane_spool_register(void) {
         "AmsLaneSpoolWidgets", cleanup_all_lane_spool_data,
         StaticSubjectRegistry::Lifetime::ProcessRunOnSwitch);
 
-    spdlog::info("[AmsLaneSpool] Registered ams_lane_spool widget with XML system");
+    spdlog::debug("[AmsLaneSpool] Registered ams_lane_spool widget with XML system");
 }

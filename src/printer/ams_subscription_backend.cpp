@@ -95,7 +95,7 @@ AmsError AmsSubscriptionBackend::start() {
 
         subscription_ = SubscriptionGuard(client_, id);
         running_ = true;
-        spdlog::info("{} Backend started, subscription ID: {}", backend_log_tag(), id);
+        spdlog::debug("{} Backend started, subscription ID: {}", backend_log_tag(), id);
         should_emit = true;
     }
 

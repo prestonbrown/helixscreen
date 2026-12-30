@@ -1019,7 +1019,7 @@ void PrintStatusWidget::reset_print_card_to_idle() {
         [this, key = req.key, stamp = req.source_modified](const std::string& lvgl_path,
                                                            bool /*degraded*/) {
             publish_idle_render(key, stamp, lvgl_path);
-            spdlog::info("[PrintStatusWidget] Idle thumbnail loaded: {}", lvgl_path);
+            spdlog::debug("[PrintStatusWidget] Idle thumbnail loaded: {}", lvgl_path);
         },
         [](const std::string& error) {
             spdlog::debug("[PrintStatusWidget] Idle thumbnail fetch failed: {}", error);

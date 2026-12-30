@@ -465,7 +465,7 @@ void TemperatureService::select_extruder(const std::string& name) {
         return;
     }
 
-    spdlog::info("[TempPanel] Switching extruder: {} -> {}", active_extruder_name_, name);
+    spdlog::debug("[TempPanel] Switching extruder: {} -> {}", active_extruder_name_, name);
     active_extruder_name_ = name;
 
     // Sync the global active extruder subjects (extruder_temp/extruder_target)

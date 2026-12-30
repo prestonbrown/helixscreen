@@ -133,7 +133,7 @@ void PowerDeviceState::set_devices(const std::vector<PowerDevice>& devices) {
     // machine.
     reevaluate_lock_states();
 
-    spdlog::info("[PowerDeviceState] Initialized {} power devices", devices.size());
+    spdlog::debug("[PowerDeviceState] Initialized {} power devices", devices.size());
 }
 
 lv_subject_t* PowerDeviceState::get_status_subject(const std::string& device, SubjectLifetime& lt) {

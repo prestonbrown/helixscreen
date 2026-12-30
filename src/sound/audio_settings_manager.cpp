@@ -215,8 +215,8 @@ void AudioSettingsManager::refresh_backend_subjects() {
 #else
     const int music = 0; // the tracker is the only music player, and it is not built
 #endif
-    spdlog::info("[AudioSettingsManager] audio_device_available={} music_available={}", device,
-                 music);
+    spdlog::debug("[AudioSettingsManager] audio_device_available={} music_available={}", device,
+                  music);
     lv_subject_set_int(&audio_device_available_subject_, device);
     lv_subject_set_int(&music_available_subject_, music);
 }

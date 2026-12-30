@@ -371,7 +371,7 @@ void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
         pick->role = kZProbe;
         spdlog::info("[ProbeSensorManager] Auto-assigned Z_PROBE role to '{}'", pick->display_name);
     }
-    spdlog::info("[ProbeSensorManager] Discovered {} probe sensors", entries.size());
+    spdlog::debug("[ProbeSensorManager] Discovered {} probe sensors", entries.size());
 }
 
 nlohmann::json ProbeSensorManager::extra_subscriptions(const PrinterDiscovery& hw) const {

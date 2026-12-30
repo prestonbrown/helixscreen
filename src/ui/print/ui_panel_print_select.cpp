@@ -810,7 +810,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
                     bool is_printer_source =
                         !self->usb_source_ || !self->usb_source_->is_usb_active();
                     if (is_printer_source && reconnected) {
-                        spdlog::info(
+                        spdlog::debug(
                             "[{}] Connection (re)established, refreshing file list (existing={})",
                             self->get_name(), self->file_list_.size());
                         // Force: previous RPC was lost with the old socket
@@ -2011,7 +2011,7 @@ void PrintSelectPanel::on_activate() {
 
     if (!is_usb_active && api_) {
         // Printer (Moonraker) source — always refresh to pick up external uploads
-        spdlog::info("[{}] Panel activated, refreshing file list", get_name());
+        spdlog::debug("[{}] Panel activated, refreshing file list", get_name());
         // Give any files with missing thumbnails one retry this visit. Handles the
         // case where Moonraker's metadata extraction failed transiently on upload
         // (JSON-RPC -32601) and later recovered — without this, metadata_fetched
@@ -2020,7 +2020,7 @@ void PrintSelectPanel::on_activate() {
         refresh_files();
     } else if (is_usb_active) {
         // USB source
-        spdlog::info("[{}] Panel activated, refreshing USB file list", get_name());
+        spdlog::debug("[{}] Panel activated, refreshing USB file list", get_name());
         if (usb_source_) {
             usb_source_->refresh_files();
         }

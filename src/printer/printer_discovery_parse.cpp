@@ -613,9 +613,9 @@ void PrinterDiscovery::parse_objects(const nlohmann::json& objects) {
     // stand in for a reading it does not supply. An assignment naming a
     // probe still outranks the heater downstream.
     if (has_chamber_heater_ && has_chamber_sensor_) {
-        spdlog::info("[PrinterDiscovery] Chamber heater '{}' supplies the chamber "
-                     "temperature; '{}' keeps its own sensor role.",
-                     chamber_heater_name_, chamber_sensor_name_);
+        spdlog::debug("[PrinterDiscovery] Chamber heater '{}' supplies the chamber "
+                      "temperature; '{}' keeps its own sensor role.",
+                      chamber_heater_name_, chamber_sensor_name_);
         chamber_sensor_name_.clear();
         has_chamber_sensor_ = false;
     }
