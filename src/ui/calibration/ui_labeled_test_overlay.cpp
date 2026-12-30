@@ -437,7 +437,7 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
         return;
     }
     same_printer();
-    next_.emplace();
+    next_ = Record{};
     next_->run = Run{values, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool),
                      !printer_.lane() && printer_.catalog_id().empty()};
     if (planned->first_piece_seconds) {
