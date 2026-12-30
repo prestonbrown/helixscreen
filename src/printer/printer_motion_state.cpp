@@ -52,6 +52,7 @@ void PrinterMotionState::init_subjects(bool register_xml) {
 
     // Actual speed/velocity subjects
     INIT_SUBJECT_INT(max_velocity, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(max_accel, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(live_extruder_velocity, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(live_velocity, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(gcode_z_offset, 0, subjects_,
@@ -104,6 +105,10 @@ void PrinterMotionState::update_from_status(const nlohmann::json& status) {
         if (const auto max_velocity = json_util::read_field<double>(toolhead, "max_velocity")) {
             int max_vel = static_cast<int>(*max_velocity);
             lv_subject_set_int(&max_velocity_, max_vel);
+        }
+
+        if (const auto max_accel = json_util::read_field<double>(toolhead, "max_accel")) {
+            lv_subject_set_int(&max_accel_, static_cast<int>(std::lround(*max_accel)));
         }
 
         // Kinematic envelope — set has-bits when first values arrive so jog

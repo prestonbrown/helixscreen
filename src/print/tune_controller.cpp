@@ -180,14 +180,31 @@ std::string live_speed_text(int live_velocity_mm_s) {
     return buf;
 }
 
+std::string accel_limit_text(int max_accel_mm_s2) {
+    char buf[24];
+    const int hundreds = (max_accel_mm_s2 + 50) / 100;
+    if (max_accel_mm_s2 < 1000) {
+        std::snprintf(buf, sizeof(buf), "%d", max_accel_mm_s2);
+    } else if (hundreds % 10 == 0) {
+        std::snprintf(buf, sizeof(buf), "%dk", hundreds / 10);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%d.%dk", hundreds / 10, hundreds % 10);
+    }
+    return buf;
+}
+
 std::string live_flow_text(double flow_mm3_s) {
     char buf[24];
     std::snprintf(buf, sizeof(buf), "%.1f mm\xC2\xB3/s", flow_mm3_s);
     return buf;
 }
 
-std::string live_rates_text(int live_velocity_mm_s, double flow_mm3_s) {
-    return live_speed_text(live_velocity_mm_s) + "\n" + live_flow_text(flow_mm3_s);
+std::string live_rates_text(int live_velocity_mm_s, double flow_mm3_s, int max_accel_mm_s2) {
+    std::string speed = live_speed_text(live_velocity_mm_s);
+    if (max_accel_mm_s2 > 0) {
+        speed += " \xC2\xB7 " + accel_limit_text(max_accel_mm_s2);
+    }
+    return speed + "\n" + live_flow_text(flow_mm3_s);
 }
 
 } // namespace helix::tune

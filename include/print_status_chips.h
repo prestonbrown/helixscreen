@@ -131,7 +131,8 @@ struct OtherToolReading {
                                           const std::string& speed_text);
 
 /// The speed/flow chip the layout measures: a three-digit toolhead speed over a
-/// three-digit flow.
+/// three-digit flow. The acceleration limit is left out of it: the chip widens
+/// for the limit, and the layout stays the one the two readings decide.
 [[nodiscard]] ChipContent speed_flow_budget_chip();
 
 /// The light chip: Active when on, expendable when off.

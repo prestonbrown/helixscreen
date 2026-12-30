@@ -648,6 +648,8 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
         const double feed_mm_s = extruding ? 105.0 + 45.0 * std::sin(elapsed / 7.0) : 0.0;
         const double extruder_mm_s =
             feed_mm_s * (speed / 100.0) * (0.2 * 0.45 / 2.405) * (flow / 100.0);
+        // A slicer lowers the limit for the slower features, as with perimeters.
+        const double max_accel = extruding && std::sin(elapsed / 7.0) < 0.0 ? 5000.0 : 10000.0;
 
         // Build notification JSON (enhanced Moonraker format with layer info)
         json status_obj = {
@@ -662,6 +664,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
             {"toolhead",
              {{"position", {x, y, z, 0.0}},
               {"homed_axes", homed},
+              {"max_accel", max_accel},
               {"axis_minimum",
                mock_internal::toolhead_axis_minimum(helix::mock::descriptor(printer_type_))},
               {"axis_maximum",
