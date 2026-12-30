@@ -257,6 +257,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "Filament returning retires the post-unload gr
     step(backend, AmsAction::IDLE);
     REQUIRE(armed());
 
+    // The unload ends while the toolhead sensor still sees filament, which
+    // empties afterwards: that is not filament coming back.
+    backend->report_loaded(true);
+    step(backend, AmsAction::UNLOADING);
+    step(backend, AmsAction::IDLE);
+    CHECK(armed());
+    backend->report_loaded(false);
+    ams.sync_from_backend();
+    CHECK(armed());
+
     // The grace was armed for the removal THIS unload caused. Filament back at
     // the toolhead means anything after it is a new event.
     backend->report_loaded(true);
