@@ -325,6 +325,10 @@ Saved by each group from stock, added in this order (the order shifts the split,
 - Judged side by side by the owner (12-30): largely indistinguishable, surface finish basically the
   same, so 8000 mm/s2 and 200 mm/s on outer walls pass on this part. Both lifted at the thinnest
   corner. One part, one material, one printer.
+- Enlarged photos show small differences on the Fast part: more wisps in the narrow slit, and a wider
+  rough band where the top lines turn at the edge. Top surface settings were the same in both files, so
+  the band would come from the faster solid layers below, or from the light. Not settled. No ripple
+  after corners is visible, but the photos are not sharp enough on the walls to rule it out.
 - A sliced file leaves its last `SET_VELOCITY_LIMIT` behind: `max_accel` read 3000 after this print,
   8000 before. Anything that reads the live limit as the printer's own is wrong after a print.
 - Klipper also keeps M220 and M221 from print to print. A labeled test resets both.
