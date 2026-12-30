@@ -477,6 +477,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." tr="Kaydedilmeyi bekleyenler de var: {}. Kaydet ve Vazgeç işlemleri bunları da kapsar."/>
   <translation tag="Always Show Bypass Spool" tr="Harici Makarayı Her Zaman Göster"/>
   <translation tag="Always show Android navigation bar instead of using gestures" tr="Hareketler yerine Android gezinme çubuğunu her zaman göster"/>
+  <translation tag="Always show E-Stop" tr="Acil Durdurma Her Zaman Görünsün"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." tr="Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor."/>
   <translation tag="Ambient Transfer" tr="Ortam Isı Aktarımı"/>
   <translation tag="AmsIdentify" tr="AmsIdentify"/>
@@ -2938,6 +2939,7 @@
   <translation tag="Keep light on after a failed print" tr="Başarısız baskıdan sonra ışığı açık tut"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." tr="Dış duvarlar bu hızlarda basılmamalı (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" tr="Soğurken filamenti itmeye devam edin"/>
+  <translation tag="Keep the button up when nothing is printing" tr="Baskı yokken de düğme ekranda kalsın"/>
   <translation tag="Keep the bypass spool visible when bypass is off" tr="Harici besleme kapalıyken de harici makarayı göster"/>
   <translation tag="Keep the rotation distance sync feedback tunes" tr="Dönüş mesafesi eşitleme geri bildirim ayarlarını koru"/>
   <translation tag="Keep waiting" tr="Beklemeye devam et"/>

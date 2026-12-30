@@ -8,6 +8,17 @@ Rows for hardware your printer doesn't have are hidden, so your list may be shor
 
 ---
 
+## Always show E-Stop
+
+| Setting | What happens |
+|---------|--------------|
+| **Off** (default) | The E-Stop button shows only while a print or other job is running |
+| **On** | It also stays up when nothing is printing |
+
+When nothing is running and the printer is disconnected or Klipper is not ready, the button is grayed out. It never shows during first-time setup or touch calibration. Added in 1.2.
+
+---
+
 ## E-Stop Confirmation
 
 | Setting | What happens |

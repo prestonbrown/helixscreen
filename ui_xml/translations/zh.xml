@@ -477,6 +477,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." zh="另有待保存项：{}。保存和丢弃都会包含它们。"/>
   <translation tag="Always Show Bypass Spool" zh="始终显示旁路料盘"/>
   <translation tag="Always show Android navigation bar instead of using gestures" zh="始终显示 Android 导航栏而不使用手势"/>
+  <translation tag="Always show E-Stop" zh="始终显示急停"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." zh="警告色：读数与耗材应在的位置不符。"/>
   <translation tag="Ambient Transfer" zh="环境传热"/>
   <translation tag="AmsIdentify" zh="AMS识别"/>
@@ -2938,6 +2939,7 @@
   <translation tag="Keep light on after a failed print" zh="打印失败后保持灯光常亮"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." zh="外墙请避开这些速度（Orca: Outer wall speed; PrusaSlicer: External perimeters）。"/>
   <translation tag="Keep pushing filament while it cools" zh="冷却时继续推送耗材"/>
+  <translation tag="Keep the button up when nothing is printing" zh="未打印时也保留该按钮"/>
   <translation tag="Keep the bypass spool visible when bypass is off" zh="旁路关闭时保持料盘可见"/>
   <translation tag="Keep the rotation distance sync feedback tunes" zh="保存同步反馈调校的旋转距离"/>
   <translation tag="Keep waiting" zh="继续等待"/>

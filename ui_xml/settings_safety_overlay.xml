@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Safety & Alerts Settings Overlay Panel -->
-<!-- E-Stop confirmation, cancel escalation, escalation timeout, print completion alert -->
+<!-- E-Stop visibility and confirmation, cancel escalation, escalation timeout, print completion alert -->
 <component>
   <view name="settings_safety_overlay" extends="overlay_panel" title="Safety &amp; Alerts" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
@@ -12,6 +12,13 @@
       <!-- All safety settings live in a single grouped-list card (no section
            headers in this overlay); the card owns the horizontal inset. -->
       <setting_group name="group_safety">
+        <!-- ================================================================== -->
+        <!-- E-STOP -->
+        <!-- ================================================================== -->
+        <setting_toggle_row name="row_estop_always"
+                            label="Always show E-Stop" icon="alert_octagon"
+                            description="Keep the button up when nothing is printing" subject="settings_estop_always"
+                            callback="on_estop_always_changed"/>
         <!-- ================================================================== -->
         <!-- E-STOP CONFIRMATION -->
         <!-- ================================================================== -->

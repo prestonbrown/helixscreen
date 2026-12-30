@@ -492,6 +492,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." sv="Väntar också på att sparas: {}. Åtgärderna Spara och Kasta omfattar även dessa."/>
   <translation tag="Always Show Bypass Spool" sv="Visa alltid förbikopplingsspolen"/>
   <translation tag="Always show Android navigation bar instead of using gestures" sv="Visa alltid Androids navigeringsfält i stället för att använda gester"/>
+  <translation tag="Always show E-Stop" sv="Visa alltid nödstopp"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." sv="Gult: mätvärdet stämmer inte med filamentets förväntade läge."/>
   <translation tag="Ambient Transfer" sv="Värmeöverföring till omgivningen"/>
   <translation tag="AmsIdentify" sv="AmsIdentify"/>
@@ -2958,6 +2959,7 @@
   <translation tag="Keep light on after a failed print" sv="Låt belysningen vara på efter en misslyckad utskrift"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." sv="Undvik dessa hastigheter för ytterväggar (Orca: Outer wall speed, PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" sv="Fortsätt skjuta in filament medan det svalnar"/>
+  <translation tag="Keep the button up when nothing is printing" sv="Behåll knappen framme när inget skrivs ut"/>
   <translation tag="Keep the bypass spool visible when bypass is off" sv="Visa förbikopplingsspolen när förbikopplingen är avstängd"/>
   <translation tag="Keep the rotation distance sync feedback tunes" sv="Behåll rotationsavståndet som synkroniseringsåterkopplingen justerar"/>
   <translation tag="Keep waiting" sv="Fortsätt vänta"/>

@@ -1,5 +1,7 @@
 locale: nl
 translations:
+  Always show E-Stop: Noodstop altijd tonen
+  Keep the button up when nothing is printing: Knop zichtbaar houden als er niet geprint wordt
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Toon hieronder een shell op deze machine. Iedereen bij het scherm kan er dan commando''s op uitvoeren.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Voor spoelen zonder prijs in Spoolman. Stel dezelfde valuta in als in Spoolman.'
   'Applies to every price on this page': 'Geldt voor alle prijzen op deze pagina'

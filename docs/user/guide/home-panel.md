@@ -51,7 +51,7 @@ On portrait panels, buttons, input fields and headers are sized from the screen'
 
 ### Emergency Stop and the tool badge
 
-While a print is preparing, running or paused, a red **Emergency Stop** button appears in the navigation bar and halts all printer motion at once. By default a confirmation dialog appears first; turn that off with **Settings > Safety & Alerts > E-Stop Confirmation**. On a printer with more than one extruder, the nozzle icon on temperature tiles and on the print status card carries a small **tool badge**: the active tool's number beside the icon. Single-extruder printers never show it.
+While a print is preparing, running or paused, a red **Emergency Stop** button appears in the navigation bar and halts all printer motion at once. Turn on **Settings > Safety & Alerts > Always show E-Stop** (added in 1.2) to keep it up when nothing is printing too, for example while you test homing. It is then grayed out when nothing is running and the printer is disconnected or Klipper is not ready. By default a confirmation dialog appears first; turn that off with **Settings > Safety & Alerts > E-Stop Confirmation**. On a printer with more than one extruder, the nozzle icon on temperature tiles and on the print status card carries a small **tool badge**: the active tool's number beside the icon. Single-extruder printers never show it.
 
 ---
 

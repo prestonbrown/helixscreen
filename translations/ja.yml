@@ -1,5 +1,7 @@
 locale: ja
 translations:
+  Always show E-Stop: 緊急停止を常に表示
+  Keep the button up when nothing is printing: 印刷していないときもボタンを表示
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
   'Applies to every price on this page': 'このページのすべての価格に適用されます'

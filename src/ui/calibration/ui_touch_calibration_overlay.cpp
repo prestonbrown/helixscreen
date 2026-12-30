@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_effects.h"
+#include "ui_emergency_stop.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_next_tick.h"
@@ -319,6 +320,7 @@ void TouchCalibrationOverlay::hide() {
 void TouchCalibrationOverlay::on_activate() {
     // Call base class first
     OverlayBase::on_activate();
+    EmergencyStopOverlay::instance().update_visibility();
 
     spdlog::debug("[{}] on_activate()", get_name());
 
@@ -380,6 +382,11 @@ void TouchCalibrationOverlay::on_activate() {
             },
             kIdleCloseMs, this));
     }
+}
+
+void TouchCalibrationOverlay::on_view_hidden() {
+    OverlayBase::on_view_hidden();
+    EmergencyStopOverlay::instance().update_visibility();
 }
 
 void TouchCalibrationOverlay::on_deactivating(DeactivateReason reason) {

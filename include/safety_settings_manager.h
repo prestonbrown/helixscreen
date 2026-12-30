@@ -19,6 +19,7 @@ enum class PowerTarget : int { Ask = 0, Printer = 1, Screen = 2 };
  *
  * Owns all safety-related LVGL subjects and persistence:
  * - estop_require_confirmation (0/1)
+ * - estop_always_visible (0/1)
  * - cancel_escalation_enabled (0/1)
  * - cancel_escalation_timeout (dropdown index 0-3 -> 15/30/60/120s)
  * - macro_require_confirmation (0/1)
@@ -54,6 +55,14 @@ class SafetySettingsManager {
     }
     void set_estop_require_confirmation(bool require) {
         settings_.set(Key::EstopConfirm, require);
+    }
+
+    /** @brief Whether the E-Stop stays up while no job holds the machine */
+    bool get_estop_always_visible() const {
+        return settings_.get_bool(Key::EstopAlways);
+    }
+    void set_estop_always_visible(bool always) {
+        settings_.set(Key::EstopAlways, always);
     }
 
     bool get_cancel_escalation_enabled() const {
@@ -145,6 +154,16 @@ class SafetySettingsManager {
         return settings_.subject(Key::EstopConfirm);
     }
 
+    /** @brief Always-show-E-Stop subject (integer: 0=only while a job runs, 1=always) */
+    lv_subject_t* subject_estop_always_visible() {
+        return settings_.subject(Key::EstopAlways);
+    }
+
+    /// Death signal for every subject above, for observers outside this manager.
+    [[nodiscard]] SubjectLifetime get_subjects_lifetime() const {
+        return subjects_.get_subjects_lifetime();
+    }
+
     /** @brief Cancel escalation enabled subject (integer: 0=disabled, 1=enabled) */
     lv_subject_t* subject_cancel_escalation_enabled() {
         return settings_.subject(Key::CancelEscalation);
@@ -201,6 +220,7 @@ class SafetySettingsManager {
 
     enum class Key : uint8_t {
         EstopConfirm,
+        EstopAlways,
         CancelEscalation,
         MacroConfirm,
         AllowColdExtrude,

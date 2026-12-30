@@ -277,12 +277,12 @@
       </icon>
       <!-- Update-available dot: the same 8px dot as nav_printer_dot, red. Shown while
            UpgradeNudge::should_show_settings_badge() holds (intensity Normal or above) and no
-           job holds the machine (estop_visible), which the subject alone only learns on an update event. -->
+           job holds the machine (machine_held), which the subject alone only learns on an update event. -->
       <lv_obj name="nav_settings_update_dot"
               width="8" height="8" style_radius="4" style_bg_opa="255" style_bg_color="#danger" style_border_width="0"
               floating="true" align="center" x="#nav_update_dot_x" y="#nav_update_dot_y" clickable="false"
               event_bubble="true" hidden="true">
-        <bind_flag_if cond="upgrade_settings_badge eq 0 or estop_visible eq 1" flag="hidden"/>
+        <bind_flag_if cond="upgrade_settings_badge eq 0 or machine_held eq 1" flag="hidden"/>
       </lv_obj>
     </ui_button>
     <!-- Advanced Button (Panel 5) -->
@@ -337,7 +337,7 @@
             clickable="false" scrollable="false" hidden="true">
       <bind_flag_if_eq subject="bed_drying_state" flag="hidden" ref_value="0"/>
     </lv_obj>
-    <!-- Room for the E-stop while a job holds the machine. The button itself is
+    <!-- Room for the E-stop while estop_visible is set. The button itself is
          the navbar_estop component, which NavigationManager keeps over this slot
          on the screen so backdrops never dim it. Last in the bar: the bottom of
          the navbar, the end of the portrait bar. -->

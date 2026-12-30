@@ -1,5 +1,7 @@
 locale: tr
 translations:
+  "Always show E-Stop": "Acil Durdurma Her Zaman Görünsün"
+  "Keep the button up when nothing is printing": "Baskı yokken de düğme ekranda kalsın"
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Bu cihazda aşağıda bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman''da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin.'
   'Applies to every price on this page': 'Bu sayfadaki tüm fiyatlar için geçerlidir'
