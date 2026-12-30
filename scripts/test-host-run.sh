@@ -798,7 +798,9 @@ hold() {
         # Started from a subshell that exits at once, so it is not this
         # shell's child: the cat below would never reap it.
         (
-            nohup \$_s bash -c 'bash "\$0/script" 9>&- > "\$0/log" 2>&1; echo \$? > "\$0/rc.new"; mv "\$0/rc.new" "\$0/rc"' "$JOB_DIR" < /dev/null > /dev/null 2>&1 &
+            # The log is opened to append: the watchdog writes its reason there while
+            # the job still has it open.
+            nohup \$_s bash -c 'bash "\$0/script" 9>&- >> "\$0/log" 2>&1; echo \$? > "\$0/rc.new"; mv "\$0/rc.new" "\$0/rc"' "$JOB_DIR" < /dev/null > /dev/null 2>&1 &
             echo \$! > "$JOB_DIR/pid"
         )
         # The watchdog runs in a session of its own, so nothing that kills the
