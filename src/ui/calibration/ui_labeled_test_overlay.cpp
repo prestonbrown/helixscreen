@@ -239,6 +239,8 @@ void LabeledTestOverlay::open() {
     if (!live_) {
         error_text_.clear(); // else why the running print will not be offered
     }
+    printer_.forget_filament_picks();
+    own_range_.reset();
     to_setup();
     show(lv_screen_active());
 }

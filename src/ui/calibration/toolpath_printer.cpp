@@ -6,6 +6,7 @@
 #include "ui_panel_print_select.h"
 #include "ui_print_start_controller.h"
 
+#include "active_material_provider.h"
 #include "ams_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -273,10 +274,27 @@ ToolpathPrinter::ToolpathPrinter(PrinterState& state, Events events)
 
 // The filament
 
+void ToolpathPrinter::forget_filament_picks() {
+    if (preparing_) {
+        return; // the print being started still reads them
+    }
+    preset_.reset();
+    lane_.reset();
+    marks_lane_.reset();
+}
+
 void ToolpathPrinter::select_preset(int slot) {
     if (slot >= 0 && slot < presets::kPresetCount) {
         preset_ = slot;
     }
+}
+
+int ToolpathPrinter::preset() const {
+    if (preset_) {
+        return *preset_;
+    }
+    const auto loaded = get_active_material();
+    return loaded ? std::max(0, presets::slot_for_material(loaded->material_name)) : 0;
 }
 
 std::vector<helix::AvailableSlot> ToolpathPrinter::lanes() const {
@@ -332,20 +350,20 @@ std::optional<helix::AvailableSlot> ToolpathPrinter::marks_lane() const {
 
 std::string ToolpathPrinter::material() const {
     const auto from = lane();
-    return from ? from->material : presets::name(preset_);
+    return from ? from->material : presets::name(preset());
 }
 
 std::string ToolpathPrinter::catalog_id() const {
     if (const auto from = lane()) {
         return AmsState::instance().get_backend()->get_slot_info(from->slot_index).catalog_id;
     }
-    const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset_);
+    const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset());
     return branded ? branded->filament_id : std::string();
 }
 
 tuning::MachineSetup ToolpathPrinter::machine_setup() const {
     tuning::MachineSetup m;
-    auto temps = presets::slot_temps(preset_);
+    auto temps = presets::slot_temps(preset());
     if (const auto from = lane()) {
         temps = lane_temps(AmsState::instance().get_backend()->get_slot_info(from->slot_index));
     }

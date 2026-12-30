@@ -481,3 +481,28 @@ TEST_CASE_METHOD(RunFixture, "Wall speed test: only the part that printed as lab
         CHECK(offers_none());
     }
 }
+
+// The preset sets the nozzle and bed temperature, so without lanes it has to follow the spool.
+TEST_CASE_METHOD(RunFixture, "Test prints open on the filament that is loaded",
+                 "[wall_speed][calibration]") {
+    AmsState::instance().set_moonraker_api(api_mock.get()); // keeps the spool's record
+    helix::ui::ToolpathPrinter printer(state(), {});
+    SlotInfo spool;
+    spool.slot_index = -2;
+    spool.global_index = -2;
+    spool.material = "ASA";
+    AmsState::instance().set_external_spool_info(spool);
+    drain();
+    CHECK(printer.material() == "ABS"); // the ABS/ASA button
+    CHECK(printer.machine_setup().nozzle_temp >= 230);
+
+    printer.select_preset(1);
+    CHECK(printer.material() == "PETG");
+    printer.forget_filament_picks();
+    CHECK(printer.material() == "ABS");
+
+    AmsState::instance().clear_external_spool_info();
+    drain();
+    CHECK(printer.material() == "PLA");
+    AmsState::instance().set_moonraker_api(nullptr);
+}

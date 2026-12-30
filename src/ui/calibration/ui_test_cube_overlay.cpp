@@ -143,6 +143,7 @@ void TestCubeOverlay::register_callbacks() {
 
 void TestCubeOverlay::before_show() {
     error_text_.clear();
+    printer_.forget_filament_picks();
     publish();
 }
 

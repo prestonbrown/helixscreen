@@ -117,10 +117,11 @@ class ToolpathPrinter {
 
     // The filament
 
+    /// Back to what is loaded, for a test that opens: the filament picked last time may be gone.
+    void forget_filament_picks();
     void select_preset(int slot);
-    [[nodiscard]] int preset() const {
-        return preset_;
-    }
+    /// The preset picked, else the one that fits the loaded filament, else the first.
+    [[nodiscard]] int preset() const;
     /// The lanes a part can print from: loaded, reachable by a tool, and with known
     /// temperatures. Empty without a filament system, while it is bypassed, and on a tool
     /// changer, where the part prints from the mounted head: the presets apply there.
@@ -181,7 +182,7 @@ class ToolpathPrinter {
 
     PrinterState& state_;
     Events events_;
-    int preset_ = 0;
+    std::optional<int> preset_;
     std::optional<int> lane_;
     std::optional<int> marks_lane_;
     Request request_;

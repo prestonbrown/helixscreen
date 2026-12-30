@@ -450,6 +450,7 @@ void SkewRingRunner::prepare_setup() {
     save_.close();
     choosing_ = false;
     message_text_.clear();
+    printer_.forget_filament_picks();
     if (!lanes_observer_) {
         AmsState& ams = AmsState::instance();
         lanes_observer_ = observe<int>(
