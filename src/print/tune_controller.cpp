@@ -180,6 +180,12 @@ std::string live_speed_text(int live_velocity_mm_s) {
     return buf;
 }
 
+std::string accel_limit_text(int max_accel_mm_s2) {
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "%d mm/s\xC2\xB2", max_accel_mm_s2);
+    return buf;
+}
+
 std::string live_flow_text(double flow_mm3_s) {
     char buf[24];
     std::snprintf(buf, sizeof(buf), "%.1f mm\xC2\xB3/s", flow_mm3_s);

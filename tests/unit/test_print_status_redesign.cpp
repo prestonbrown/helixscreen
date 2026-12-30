@@ -1773,6 +1773,14 @@ TEST_CASE_METHOD(Ultrawide1480, "ultrawide shows the Tune column instead of the 
     CHECK(shown(root_, "ps_uw_tune_slot"));
     CHECK(lv_obj_get_width(find("ps_uw_tune")) == cols.tune_w);
     CHECK_FALSE(shown(root_, "btn_tune"));
+    // The speed chip gains the acceleration limit, kept over a frame without it.
+    state().update_from_status(
+        {{"print_stats", {{"state", "printing"}}}, {"toolhead", {{"max_accel", 5000.0}}}});
+    state().update_from_status({{"toolhead", {{"homed_axes", "xyz"}}}});
+    UpdateQueue::instance().drain();
+    process_lvgl(50);
+    CHECK(std::string(subject_str("ps_chip_speed_flow_text")).find("\n5000 mm/s\xC2\xB2") !=
+          std::string::npos);
     // The printer picture keeps its column, at least as wide as it is tall.
     CHECK(shown(root_, "ps_printer_tile"));
     CHECK(lv_obj_get_width(find("ps_printer_tile")) >= h);

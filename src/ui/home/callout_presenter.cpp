@@ -48,45 +48,12 @@ const CalloutPresenter::Chip* part_for(const CalloutPresenter::Parts& parts, Cal
     return nullptr;
 }
 
-} // namespace
-
-bool CalloutPresenter::place_image(lv_obj_t* img, const CalloutRect* moved) {
-    if (!img)
-        return false;
-    const int32_t x = moved ? moved->x : 0;
-    const int32_t y = moved ? moved->y : 0;
-    const int32_t w = moved ? moved->w : LV_PCT(100);
-    const int32_t h = moved ? moved->h : LV_PCT(100);
-    if (lv_obj_get_style_x(img, LV_PART_MAIN) == x && lv_obj_get_style_y(img, LV_PART_MAIN) == y &&
-        lv_obj_get_style_width(img, LV_PART_MAIN) == w &&
-        lv_obj_get_style_height(img, LV_PART_MAIN) == h)
-        return false;
-    // DECLARATIVE_OK: measured callout layout
-    lv_obj_set_pos(img, x, y);
-    // DECLARATIVE_OK: measured callout layout
-    lv_obj_set_size(img, w, h);
-    return true;
-}
-
-CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* regions,
-                                      int natural_w, int natural_h, const Config& config) {
-    image_changed_ = false;
-    CalloutLayout out;
-    const Chip* probe_part = nullptr;
-    for (const auto& c : parts.chips)
-        if (c.chip) {
-            probe_part = &c;
-            break;
-        }
-    if (!parts.area || !probe_part)
-        return out;
-
+/// The layout's input as the area stands, without its chips. An area with no
+/// size yet leaves area_w or area_h at 0.
+CalloutLayoutInput layout_input(const CalloutPresenter::Parts& parts, const ImageRegions* regions,
+                                int natural_w, int natural_h,
+                                const CalloutPresenter::Config& config) {
     const bool has_row = parts.row && parts.layer && lv_obj_get_parent(parts.row);
-    if (has_row) {
-        // The row's visibility follows the mode subject at once, the area's
-        // size only at the next layout: settle it before reading either.
-        lv_obj_update_layout(parts.area);
-    }
     CalloutLayoutInput in;
     if (has_row && config.offer_row) {
         in.row.w = lv_obj_get_content_width(lv_obj_get_parent(parts.row));
@@ -97,12 +64,8 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     in.area_w = lv_obj_get_content_width(parts.area);
     in.area_h = lv_obj_get_content_height(parts.area);
     in.single_cell = config.single_cell;
-    if (in.area_w <= 0 || in.area_h <= 0) {
-        image_changed_ = place_image(parts.image, nullptr);
-        if (has_row)
-            home_chips(parts, out.mode);
-        return out;
-    }
+    if (in.area_w <= 0 || in.area_h <= 0)
+        return in;
     in.tagged = regions != nullptr;
     in.image_w = regions ? regions->src_w : natural_w;
     in.image_h = regions ? regions->src_h : natural_h;
@@ -115,6 +78,14 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
         in.edge_pad = std::min(lv_obj_get_style_pad_left(parts.area, LV_PART_MAIN),
                                lv_obj_get_style_pad_right(parts.area, LV_PART_MAIN));
 
+    return in;
+}
+
+/// The whole decision for `parts` on `in`: which mode, and where everything goes.
+CalloutLayout solve(const CalloutPresenter::Parts& parts, const ImageRegions* regions,
+                    CalloutLayoutInput& in, const CalloutPresenter::Config& config) {
+    using Chip = CalloutPresenter::Chip;
+    CalloutLayout out;
     const auto anchor = [&](CalloutKind k) -> std::optional<NormPoint> {
         return regions ? region_anchor(*regions, k) : std::nullopt;
     };
@@ -185,6 +156,101 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
         }
     }
     spdlog::trace("[CalloutPresenter] placed {} chips, chip_h {}", out.chips.size(), in.chip_h);
+    return out;
+}
+
+bool rects_overlap(const CalloutRect& a, const CalloutRect& b) {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+const CalloutChipOut* placed_chip(const CalloutLayout& l, CalloutKind kind) {
+    for (const auto& c : l.chips)
+        if (c.kind == kind)
+            return &c;
+    return nullptr;
+}
+
+} // namespace
+
+bool CalloutPresenter::can_grow(const Parts& now, const Parts& grown, CalloutKind kind,
+                                const ImageRegions* regions, int natural_w, int natural_h,
+                                const Config& config) const {
+    if (!now.area)
+        return false;
+    CalloutLayoutInput in = layout_input(now, regions, natural_w, natural_h, config);
+    if (in.area_w <= 0 || in.area_h <= 0)
+        return false;
+    CalloutLayoutInput tall_in = in;
+    const CalloutLayout base = solve(now, regions, in, config);
+    const CalloutLayout tall = solve(grown, regions, tall_in, config);
+    const CalloutChipOut* chip = placed_chip(tall, kind);
+    if (!chip || tall.mode != base.mode || tall.unlabeled != base.unlabeled ||
+        tall.row_plain != base.row_plain || tall.row_h != base.row_h ||
+        tall.toolhead_merged != base.toolhead_merged || tall.dropped != base.dropped ||
+        tall.chips.size() != base.chips.size() || tall.image.x != base.image.x ||
+        tall.image.y != base.image.y || tall.image.w != base.image.w ||
+        tall.image.h != base.image.h)
+        return false;
+    // A row's chips are placed in the row, whose height row_h already held.
+    if (tall.mode != CalloutMode::RowBelow &&
+        (chip->rect.y < 0 || chip->rect.y + chip->rect.h > in.area_h ||
+         chip->rect.x < -in.edge_pad || chip->rect.x + chip->rect.w > in.area_w + in.edge_pad))
+        return false;
+    for (const CalloutChipOut& other : tall.chips) {
+        if (other.kind == kind)
+            continue;
+        const CalloutChipOut* before = placed_chip(base, other.kind);
+        if (!before || before->rect.w != other.rect.w || before->rect.h != other.rect.h ||
+            rects_overlap(chip->rect, other.rect))
+            return false;
+    }
+    return true;
+}
+
+bool CalloutPresenter::place_image(lv_obj_t* img, const CalloutRect* moved) {
+    if (!img)
+        return false;
+    const int32_t x = moved ? moved->x : 0;
+    const int32_t y = moved ? moved->y : 0;
+    const int32_t w = moved ? moved->w : LV_PCT(100);
+    const int32_t h = moved ? moved->h : LV_PCT(100);
+    if (lv_obj_get_style_x(img, LV_PART_MAIN) == x && lv_obj_get_style_y(img, LV_PART_MAIN) == y &&
+        lv_obj_get_style_width(img, LV_PART_MAIN) == w &&
+        lv_obj_get_style_height(img, LV_PART_MAIN) == h)
+        return false;
+    // DECLARATIVE_OK: measured callout layout
+    lv_obj_set_pos(img, x, y);
+    // DECLARATIVE_OK: measured callout layout
+    lv_obj_set_size(img, w, h);
+    return true;
+}
+
+CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* regions,
+                                      int natural_w, int natural_h, const Config& config) {
+    image_changed_ = false;
+    const Chip* probe_part = nullptr;
+    for (const auto& c : parts.chips)
+        if (c.chip) {
+            probe_part = &c;
+            break;
+        }
+    if (!parts.area || !probe_part)
+        return {};
+
+    const bool has_row = parts.row && parts.layer && lv_obj_get_parent(parts.row);
+    if (has_row) {
+        // The row's visibility follows the mode subject at once, the area's
+        // size only at the next layout: settle it before reading either.
+        lv_obj_update_layout(parts.area);
+    }
+    CalloutLayoutInput in = layout_input(parts, regions, natural_w, natural_h, config);
+    if (in.area_w <= 0 || in.area_h <= 0) {
+        image_changed_ = place_image(parts.image, nullptr);
+        if (has_row)
+            home_chips(parts, CalloutMode::ImageOnly);
+        return {};
+    }
+    const CalloutLayout out = solve(parts, regions, in, config);
 
     // A moved or shrunk image leaves the container's contain-fit rect.
     const CalloutRect fit = fit_image(in.area_w, in.area_h, in.image_w, in.image_h);

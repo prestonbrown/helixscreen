@@ -28,6 +28,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_fan_state.h"
 #include "printer_image_manager.h"
+#include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
@@ -253,6 +254,9 @@ void PrintStatusTiles::init_subjects(SubjectManager& subjects) {
     message_current_observer_ = observe<int>(
         printer_state_.print_state().get_preparing_message_visible_subject(), this,
         [](PrintStatusTiles* self, int) { self->update_step_message(); }, ps);
+    max_accel_observer_ = observe<int>(
+        printer_state_.motion_state().get_max_accel_subject(), this,
+        [](PrintStatusTiles* self, int) { self->request_value_update(); }, ps);
     const auto heaters = [](PrintStatusTiles* self, int) { self->request_heater_update(); };
     nozzle_power_observer_ = observe<int>(
         printer_state_.get_heater_power_subject(HeaterType::Nozzle), this, heaters, ps);
@@ -1009,14 +1013,46 @@ int PrintStatusTiles::needed_width(size_t i, const CalloutPresenter::Chip& part)
     return out.unlabeled && is_fan(chip) ? part.w_full_unlabeled : part.w_full;
 }
 
+int PrintStatusTiles::max_accel() const {
+    return subject_int_or_zero(printer_state_.motion_state().get_max_accel_subject());
+}
+
+CalloutPresenter::Parts PrintStatusTiles::parts_with_accel_line() const {
+    const LaidOut& lo = laid_out_;
+    CalloutPresenter::Parts parts = lo.parts;
+    const size_t i = index_of(PrintStatusChip::SpeedFlow);
+    CalloutPresenter::Chip& part = parts.chips[i];
+    const CalloutChipMetrics m = measure_callout_chip(lo.probe);
+    // Sized for the widest limit, so a new one never needs another placement.
+    const std::string line = "\n" + helix::tune::accel_limit_text(99999);
+    const std::string budget = speed_flow_budget_chip().text + line;
+    part.w_budget = m.chip_w(part.icons, budget);
+    part.w_full = m.chip_w(part.icons, lo.contents[i].text + line);
+    part.w_compact_budget = compact_callout_chip_w(lo.probe, budget, 0);
+    part.w_compact = compact_callout_chip_w(lo.probe, lo.bare[i].text + line, part.icons_compact);
+    part.h = m.chip_h_for(budget);
+    part.h_compact = compact_callout_chip_h(
+        lo.probe, lo.contents[index_of(PrintStatusChip::Light)].shown, text_line_count(budget));
+    return parts;
+}
+
 void PrintStatusTiles::place_and_publish(const std::string& th_text) {
     LaidOut& lo = laid_out_;
-    last_layout_ = presenter_.apply(lo.parts, lo.image.regions, lo.image.natural_w,
-                                    lo.image.natural_h, lo.cfg);
+    lo.accel_known = max_accel() > 0;
+    accel_line_ = false;
+    CalloutPresenter::Parts tall;
+    if (lo.accel_known && lo.contents[index_of(PrintStatusChip::SpeedFlow)].shown) {
+        tall = parts_with_accel_line();
+        accel_line_ = presenter_.can_grow(lo.parts, tall, CalloutKind::SpeedFlow, lo.image.regions,
+                                          lo.image.natural_w, lo.image.natural_h, lo.cfg);
+    }
+    const CalloutPresenter::Parts& parts = accel_line_ ? tall : lo.parts;
+    last_layout_ =
+        presenter_.apply(parts, lo.image.regions, lo.image.natural_w, lo.image.natural_h, lo.cfg);
     // After the layout sized the picture, so the copy is cut for its rect.
     exact_image_.apply(lo.image.path);
     for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
-        lo.fit_w[i] = needed_width(i, lo.parts.chips[i]);
+        lo.fit_w[i] = needed_width(i, parts.chips[i]);
     }
     lo.toolhead_fit_w = lo.parts.toolhead ? lo.parts.toolhead->w_compact : 0;
     publish_chips(th_text);
@@ -1055,6 +1091,9 @@ void PrintStatusTiles::publish_chips(const std::string& th_text) {
         const bool yields = chip == PrintStatusChip::Light &&
                             light_glow_yields(lo.contents[index_of(PrintStatusChip::Chamber)]);
         const bool glow = glows && shown.glow && !yields;
+        if (chip == PrintStatusChip::SpeedFlow && accel_line_) {
+            shown.text += "\n" + helix::tune::accel_limit_text(max_accel());
+        }
         publish(chip, shown, shown.shown && !dropped, glow, line);
         if (chip == PrintStatusChip::Bed || chip == PrintStatusChip::Chamber) {
             ui::heat_glow_update_pulse(lo.parts.chips[i].glow, shown.heat, glow);
@@ -1150,6 +1189,7 @@ void PrintStatusTiles::update_values(unsigned pass) {
         }
         const ChipContent rates = speed_flow();
         take(PrintStatusChip::SpeedFlow, rates, rates);
+        place = place || (max_accel() > 0) != laid_out_.accel_known;
     }
 
     const std::string th_text =

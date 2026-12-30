@@ -293,6 +293,9 @@ class PrintStatusTiles {
         /// The heaters as the row below shows them, their readings alone.
         std::array<ChipContent, kPrintStatusChipCount> row{};
         int column_w = 0;
+        /// The acceleration limit was known at the last placement, so the chip was
+        /// judged for it.
+        bool accel_known = false;
         /// Each chip's needed_width() when it was last placed.
         std::array<int, kPrintStatusChipCount> fit_w{};
         int toolhead_fit_w = 0;
@@ -301,6 +304,11 @@ class PrintStatusTiles {
         int theme_generation = 0;
     };
     LaidOut laid_out_;
+    /// The speed/flow chip has room for its acceleration line, as last placed.
+    bool accel_line_ = false;
+    /// laid_out_.parts with the speed/flow chip sized for its third line.
+    [[nodiscard]] CalloutPresenter::Parts parts_with_accel_line() const;
+    [[nodiscard]] int max_accel() const;
 
     /// The widgets update_now() places, found by name once per tree. A tree that
     /// is rebuilt has a new root, and on_tree_destroyed() drops them all.
@@ -331,6 +339,7 @@ class PrintStatusTiles {
     ObserverGuard bed_power_observer_;
     ObserverGuard chamber_power_observer_;
     ObserverGuard temp_unit_observer_;
+    ObserverGuard max_accel_observer_;
     ObserverGuard print_active_observer_; ///< the speed/flow chip shows only while a job runs
 
     // Lifetimes before observers: members destroy in reverse, so each guard

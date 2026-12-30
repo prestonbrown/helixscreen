@@ -1878,7 +1878,7 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
         json::array({"progress", "layer", "layer_count", "is_active", "file_position"});
     subscription_objects["toolhead"] =
         json::array({"position", "homed_axes", "kinematics", "extruder", "max_velocity",
-                     "axis_minimum", "axis_maximum"});
+                     "max_accel", "axis_minimum", "axis_maximum"});
     subscription_objects["gcode_move"] =
         json::array({"gcode_position", "speed", "speed_factor", "extrude_factor", "homing_origin"});
     subscription_objects["motion_report"] =

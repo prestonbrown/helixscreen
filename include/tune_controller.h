@@ -113,6 +113,9 @@ SpeedFlowText status_speed_flow_text(bool physical_units, int speed_pct, int flo
 /// The measured toolhead speed, the one format every readout shows: "187 mm/s".
 std::string live_speed_text(int live_velocity_mm_s);
 
+/// The acceleration limit in force: "5000 mm/s²".
+std::string accel_limit_text(int max_accel_mm_s2);
+
 /// A volumetric flow, the one format every readout shows: "12.0 mm³/s".
 std::string live_flow_text(double flow_mm3_s);
 

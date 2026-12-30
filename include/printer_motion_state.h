@@ -157,6 +157,11 @@ class PrinterMotionState {
     lv_subject_t* get_max_velocity_subject() {
         return &max_velocity_;
     }
+    /// The acceleration limit in force (mm/s²), 0 until Klipper reports one. A slicer's
+    /// M204 or SET_VELOCITY_LIMIT moves it; it is not a measured acceleration.
+    lv_subject_t* get_max_accel_subject() {
+        return &max_accel_;
+    }
     lv_subject_t* get_live_extruder_velocity_subject() {
         return &live_extruder_velocity_;
     }
@@ -266,6 +271,7 @@ class PrinterMotionState {
 
     // Actual speed/velocity subjects
     helix::Subject max_velocity_{};           // mm/s (from toolhead.max_velocity)
+    helix::Subject max_accel_{};              // mm/s² (from toolhead.max_accel)
     helix::Subject live_extruder_velocity_{}; // centimm/s (from motion_report, ×100 for precision)
     helix::Subject live_velocity_{};          // mm/s, measured toolhead speed (from motion_report)
     RecentPeak print_speed_peak_;             // mm/s at a 100% speed factor

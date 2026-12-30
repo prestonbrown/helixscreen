@@ -94,6 +94,14 @@ class CalloutPresenter {
     CalloutLayout apply(const Parts& parts, const ImageRegions* regions, int natural_w,
                         int natural_h, const Config& config);
 
+    /// Whether `kind`'s chip can stand at its size in `grown` rather than in `now`
+    /// without costing anything else: the same mode and picture, the same chips
+    /// shown at the same sizes, and the grown chip on no other chip and inside
+    /// the area. `grown` differs from `now` only in that chip. Places nothing.
+    [[nodiscard]] bool can_grow(const Parts& now, const Parts& grown, CalloutKind kind,
+                                const ImageRegions* regions, int natural_w, int natural_h,
+                                const Config& config) const;
+
     /// Moves and sizes `image` to `moved`, or back to filling its container when null.
     /// True when the rect changed, so the owner can refresh the image for its new size.
     bool place_image(lv_obj_t* image, const CalloutRect* moved);

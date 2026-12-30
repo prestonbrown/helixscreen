@@ -487,6 +487,7 @@
       "kinematics",
       "extruder",
       "max_velocity",
+      "max_accel",
       "axis_minimum",
       "axis_maximum"
     ],
