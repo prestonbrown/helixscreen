@@ -12,7 +12,7 @@
 //
 // Pure: no LVGL, no network. docs/devel/MAX_VOLUMETRIC_FLOW.md.
 
-#include "tuning_test_print.h"
+#include "generated_test_print.h"
 
 #include <optional>
 #include <string>
@@ -30,10 +30,7 @@ inline constexpr int kPatches = 8;
 inline constexpr double kMinReach = 1.2;
 
 /// The flows a test covers, from its first patch to its last.
-struct Range {
-    double low = 0.0;
-    double high = 0.0;
-};
+using Range = tuning::ValueRange;
 
 /// The range to test a hotend with that is thought to melt @p limit_mm3_s: from a little under it
 /// to twice it, since stock limits are careful, or less far when it was @p measured.
@@ -51,22 +48,7 @@ struct Range {
 /// "22" or "3.5": a flow as the plastic and the screen both show it.
 [[nodiscard]] std::string flow_text(double mm3_s);
 
-/// Everything the generator needs. Coordinates are gcode space.
-struct PrintParams : tuning::MachineSetup {
-    /// Where the patches and the prime line may go (tuning::printable_area()).
-    tuning::PrintArea area{0.0f, 220.0f, 0.0f, 220.0f};
-    float nozzle_diameter_mm = 0.4f;
-    float filament_diameter_mm = 1.75f;
-    /// The flow known to be safe: the numbers and the prime line print within it.
-    double safe_flow_mm3_s = 8.0;
-    /// The start macro already purged: no prime line of our own.
-    bool skip_prime = false;
-    /// The tool (T<n>) whose filament prints the test; nullopt prints what is loaded. With one,
-    /// the caller ends the file with toolpath::tool_usage().
-    std::optional<int> filament_tool;
-    /// The printer's acceleration, put back at the end; 0: unknown, and the file sets none.
-    double max_accel_mm_s2 = 0.0;
-};
+using PrintParams = tuning::GeneratedPrint;
 
 /// The height and width of the patches' lines. As thick and wide as the nozzle lays flat, so a
 /// high flow needs only a moderate speed.

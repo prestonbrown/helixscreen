@@ -54,7 +54,8 @@
 1   ui_xml/skew_ring_overlay.xml
 # Print the cube; the lane list and the presets only choose.
 1   ui_xml/test_cube_overlay.xml
-1   ui_xml/max_flow_test_overlay.xml
+# Print on the setup page of the max flow and wall speed tests; their pick pages only choose.
+1   ui_xml/components/labeled_test_setup.xml
 # Start only: the back-off controls act during the coach's own print.
 1   ui_xml/first_layer_coach_overlay.xml
 1   ui_xml/pa_tuning_overlay.xml
@@ -342,6 +343,7 @@
 -   ui_xml/components/zone_row.xml
 -   ui_xml/components/zone_tab.xml
 -   ui_xml/components/flow_test_patch.xml
+-   ui_xml/max_flow_test_overlay.xml
 -   ui_xml/console_panel.xml
 -   ui_xml/console_settings_overlay.xml
 -   ui_xml/crash_report_modal.xml

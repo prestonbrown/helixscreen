@@ -6,10 +6,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <string_view>
-#include <utility>
 
 namespace helix::flow_test {
+
+using tuning::Stroke;
 
 namespace {
 
@@ -21,10 +21,6 @@ constexpr double kMinPatchLengthMm = 25.0;
 constexpr double kMaxPatchWidthMm = 32.0;
 constexpr double kMaxPatchLengthMm = 60.0;
 constexpr double kLabelRoomMm = 12.0;
-/// What the prime line takes of the front edge (tuning::prime_line_lines()).
-constexpr double kPrimeRoomMm = 9.0;
-/// Kept clear along the front when the start macro purges: many draw a line there.
-constexpr double kMacroPurgeRoomMm = 6.0;
 constexpr double kEdgeMm = 2.0;
 
 constexpr double kTravelSpeedMmS = 150.0;
@@ -40,70 +36,11 @@ constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kLabelSpeedMmS = 20.0;
 constexpr double kFlowTextMm = 8.0;
-/// A character's width and its step to the next, as parts of its height.
-constexpr double kCharWidth = 0.55;
-constexpr double kCharGap = 0.27;
-constexpr double kMinCharGapMm = 1.2;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
 constexpr double kAboveStockLimit = 2.0;
 constexpr double kAboveMeasuredLimit = 1.4;
-
-using Point = std::pair<double, double>;
-using Stroke = std::vector<Point>;
-
-/// A character as strokes on a grid 1 wide and 2 high.
-std::vector<Stroke> strokes_of(char c) {
-    switch (c) {
-    case '0':
-        return {{{0, 0}, {1, 0}, {1, 2}, {0, 2}, {0, 0}}};
-    case '1':
-        return {{{0.2, 1.6}, {0.5, 2}, {0.5, 0}}};
-    case '2':
-        return {{{0, 2}, {1, 2}, {1, 1}, {0, 1}, {0, 0}, {1, 0}}};
-    case '3':
-        return {{{0, 2}, {1, 2}, {1, 0}, {0, 0}}, {{0.2, 1}, {1, 1}}};
-    case '4':
-        return {{{0, 2}, {0, 1}, {1, 1}}, {{1, 2}, {1, 0}}};
-    case '5':
-        return {{{1, 2}, {0, 2}, {0, 1}, {1, 1}, {1, 0}, {0, 0}}};
-    case '6':
-        return {{{1, 2}, {0, 2}, {0, 0}, {1, 0}, {1, 1}, {0, 1}}};
-    case '7':
-        return {{{0, 2}, {1, 2}, {0.4, 0}}};
-    case '8':
-        return {{{0, 0}, {1, 0}, {1, 2}, {0, 2}, {0, 0}}, {{0, 1}, {1, 1}}};
-    case '9':
-        return {{{1, 1}, {0, 1}, {0, 2}, {1, 2}, {1, 0}, {0, 0}}};
-    case '.':
-        return {{{0.4, 0}, {0.6, 0}}};
-    default:
-        return {};
-    }
-}
-
-double text_step(double height) {
-    return height * kCharWidth + std::max(kMinCharGapMm, height * kCharGap);
-}
-
-double text_width(std::string_view text, double height) {
-    return text.empty()
-               ? 0.0
-               : static_cast<double>(text.size() - 1) * text_step(height) + height * kCharWidth;
-}
-
-void add_text(std::vector<Stroke>& out, std::string_view text, double x, double y, double height) {
-    for (char c : text) {
-        for (Stroke s : strokes_of(c)) {
-            for (Point& pt : s) {
-                pt = {x + pt.first * height * kCharWidth, y + pt.second * height / 2.0};
-            }
-            out.push_back(std::move(s));
-        }
-        x += text_step(height);
-    }
-}
 
 /// The patch's flow, centered on the bare plate in front of it: on ridges of the same color the
 /// strokes along them cannot be seen.
@@ -111,17 +48,9 @@ std::vector<Stroke> label_strokes(const Patch& patch) {
     const std::string flow = flow_text(patch.flow);
     const double middle = (patch.x_min + patch.x_max) / 2.0;
     std::vector<Stroke> out;
-    add_text(out, flow, middle - text_width(flow, kFlowTextMm) / 2.0,
-             patch.label_y_min + (kLabelRoomMm - kFlowTextMm) / 2.0, kFlowTextMm);
+    tuning::add_text(out, flow, middle - tuning::text_width(flow, kFlowTextMm) / 2.0,
+                     patch.label_y_min + (kLabelRoomMm - kFlowTextMm) / 2.0, kFlowTextMm);
     return out;
-}
-
-double stroke_length(const Stroke& s) {
-    double length = 0.0;
-    for (size_t i = 1; i < s.size(); ++i) {
-        length += std::hypot(s[i].first - s[i - 1].first, s[i].second - s[i - 1].second);
-    }
-    return length;
 }
 
 double travel_z_mm(const PrintParams& p) {
@@ -217,7 +146,7 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
     }
     const int count = static_cast<int>(flows.size());
     const int rows = (count + kColumns - 1) / kColumns;
-    const double front = p.area.y_min + (p.skip_prime ? kMacroPurgeRoomMm : kPrimeRoomMm);
+    const double front = p.area.y_min + tuning::front_room_mm(p);
     const double room_x =
         (p.area.x_max - p.area.x_min - 2.0 * kEdgeMm - (kColumns - 1) * kGapMm) / kColumns;
     const double room_y =
@@ -257,7 +186,7 @@ int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patch
         seconds += tuning::move_seconds(fill_length(p, patch, patch.y_min, patch.y_max),
                                         speed_for(p, patch.flow));
         for (const Stroke& s : label_strokes(patch)) {
-            seconds += stroke_length(s) / label_speed_mm_s(p) + 1.0;
+            seconds += tuning::stroke_length(s) / label_speed_mm_s(p) + 1.0;
         }
     }
     return static_cast<int>(std::lround(seconds));
@@ -268,7 +197,7 @@ double filament_mm(const PrintParams& p, const std::vector<Patch>& patches) {
     for (const Patch& patch : patches) {
         length += fill_length(p, patch, patch.y_min, patch.y_max) * e_per_mm(p);
         for (const Stroke& s : label_strokes(patch)) {
-            length += stroke_length(s) * e_per_mm(p);
+            length += tuning::stroke_length(s) * e_per_mm(p);
         }
     }
     return length;
@@ -291,52 +220,13 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int est = estimate_print_seconds(p, patches);
 
-    std::string out;
+    std::string out = tuning::opening(p, {"Max Flow Test", est, 1, h, h, filament_mm(p, patches)});
     auto line = [&out](const std::string& s) {
         out += s;
         out += '\n';
     };
-
-    line("; generated by HelixScreen Max Flow Test");
-    line(fmt::format("; estimated printing time (normal mode) = {}m {}s", est / 60, est % 60));
-    line("; total layer number: 1");
-    line(fmt::format("; layer_height = {:.2f}", h));
-    line(fmt::format("; first_layer_height = {:.2f}", h));
-    line(fmt::format("; max_z_height = {:.2f}", h));
-    line(fmt::format("; first_layer_temperature = {}", p.nozzle_temp));
-    line(fmt::format("; first_layer_bed_temperature = {}", p.bed_temp));
-    if (!p.filament_tool) {
-        line(fmt::format("; filament used [mm] = {:.1f}", filament_mm(p, patches)));
-    }
-    if (!p.material.empty()) {
-        line(fmt::format("; filament_type = {}", p.material));
-    }
-    for (const auto& l : tuning::machine_ready_lines(p)) {
-        line(l);
-    }
-    if (p.filament_tool) {
-        for (const auto& l : tuning::filament_change_lines(p, *p.filament_tool)) {
-            line(l);
-        }
-    }
-    line("G90");
-    line("M83");
-    line("M107");
-
-    bool retracted = false;
-    if (!p.skip_prime) {
-        const double prime_h = p.nozzle_diameter_mm * 0.5;
-        for (const auto& l : tuning::prime_line_lines(
-                 p.area, static_cast<float>(prime_h), tuning::line_width_mm(p.nozzle_diameter_mm),
-                 p.filament_diameter_mm, static_cast<float>(p.safe_flow_mm3_s), p.flow_ratio)) {
-            line(l);
-        }
-        retracted = true;
-    }
-    if (p.max_accel_mm_s2 > 0.0) {
-        line(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}",
-                         std::min(kAccelMmS2, p.max_accel_mm_s2)));
-    }
+    bool retracted = !p.skip_prime;
+    out += tuning::accel_line(p, kAccelMmS2);
 
     /// Retract, lift and go to (x, y); down(z) then puts the nozzle on the part, primed.
     auto travel = [&](double x, double y) {
@@ -389,14 +279,7 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
         fill(patch, patch.y_min, patch.y_max, speed_for(p, patch.flow));
     }
 
-    line(fmt::format("G1 E-{} F2100", kRetractMm));
-    line(fmt::format("G1 Z{:.3f} F600", travel_z));
-    if (p.max_accel_mm_s2 > 0.0) {
-        line(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}", p.max_accel_mm_s2));
-    }
-    for (const auto& l : tuning::machine_finish_lines(p)) {
-        line(l);
-    }
+    out += tuning::closing(p, travel_z);
     return out;
 }
 

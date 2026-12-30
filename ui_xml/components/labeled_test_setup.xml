@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The setup page of a test print with labeled pieces (max flow, wall speed): what it does, the
+     filament, the range and Print. `test` is the prefix of the subjects LabeledTestOverlay
+     publishes for it; the page shows while <test>_stage is 0. -->
+<component>
+  <api>
+    <slot name="more" target="labeled_test_more" default="true" hide_empty="true"/>
+    <prop name="test" type="string" default=""/>
+    <prop name="about_text" type="string" default=""/>
+    <prop name="about_tag" type="string" default=""/>
+    <prop name="how_text" type="string" default=""/>
+    <prop name="how_tag" type="string" default=""/>
+    <!-- The button back to a print that waits for its pick. -->
+    <prop name="pick_text" type="string" default=""/>
+    <prop name="pick_tag" type="string" default=""/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+    <bind_flag_if_not_eq subject="${test}_stage" flag="hidden" ref_value="0"/>
+    <calibration_intro name="${test}_intro"
+                       settings_micro_hidden_cond="0" left_label="What it does" right_label="Filament"
+                       primary_name="btn_${test}_print" primary_bind_text="${test}_primary"
+                       primary_callback="on_labeled_test_print"
+                       primary_disabled_cond="${test}_refusal ne 0 or ${test}_busy eq 1" primary_moves_machine="true">
+      <text_small name="${test}_about"
+                  width="100%" long_mode="wrap" style_text_font="#cal_font_detail" text="$about_text"
+                  translation_tag="$about_tag">
+        <bind_flag_if_not_eq subject="${test}_has_error" flag="hidden" ref_value="0"/>
+      </text_small>
+      <!-- Why it cannot print takes the lead line's place, so the longest one still fits. -->
+      <text_small name="${test}_message_text"
+                  width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#danger"
+                  bind_text="${test}_message">
+        <bind_flag_if_eq subject="${test}_has_error" flag="hidden" ref_value="0"/>
+      </text_small>
+      <text_small name="${test}_how"
+                  width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                  text="$how_text" translation_tag="$how_tag"/>
+      <!-- What a test adds under its two lines. -->
+      <lv_obj name="labeled_test_more"
+              width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+              style_border_width="0" flex_flow="column" scrollable="false"/>
+      <ui_button name="btn_${test}_to_pick" width="100%" text="$pick_text" translation_tag="$pick_tag" variant="outline">
+        <bind_flag_if_eq subject="${test}_has_run" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_labeled_test_to_pick"/>
+      </ui_button>
+      <calibration_intro-settings>
+        <cal_lane_row name="${test}_lane"
+                      bind_label="${test}_lane_text" color_subject="${test}_lane_color" dot_subject="${test}_has_lanes"
+                      callback="on_labeled_test_lane">
+          <bind_flag_if_eq subject="${test}_has_lanes" flag="hidden" ref_value="0"/>
+        </cal_lane_row>
+        <lv_obj name="${test}_presets_a"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" scrollable="false">
+          <bind_flag_if_eq subject="${test}_has_lanes" flag="hidden" ref_value="1"/>
+          <cal_intro_chip name="${test}_preset_0"
+                          bind_label="preset_material_0_name" no_detail="true" choice="${test}_preset" value="0"
+                          index="0" callback="on_labeled_test_preset"/>
+          <cal_intro_chip name="${test}_preset_1"
+                          bind_label="preset_material_1_name" no_detail="true" choice="${test}_preset" value="1"
+                          index="1" callback="on_labeled_test_preset"/>
+        </lv_obj>
+        <lv_obj name="${test}_presets_b"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" scrollable="false">
+          <bind_flag_if_eq subject="${test}_has_lanes" flag="hidden" ref_value="1"/>
+          <cal_intro_chip name="${test}_preset_2"
+                          bind_label="preset_material_2_name" no_detail="true" choice="${test}_preset" value="2"
+                          index="2" callback="on_labeled_test_preset"/>
+          <cal_intro_chip name="${test}_preset_3"
+                          bind_label="preset_material_3_name" no_detail="true" choice="${test}_preset" value="3"
+                          index="3" callback="on_labeled_test_preset"/>
+        </lv_obj>
+        <test_print_flow_row name="${test}_low"
+                             label="Lowest" bind_value="${test}_low" callback="on_labeled_test_low_step"
+                             value_callback="on_labeled_test_low_type"/>
+        <test_print_flow_row name="${test}_high"
+                             label="Highest" bind_value="${test}_high" callback="on_labeled_test_high_step"
+                             value_callback="on_labeled_test_high_type"/>
+        <text_small name="${test}_source"
+                    width="100%" bind_text="${test}_source" long_mode="dots" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted">
+          <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+        </text_small>
+      </calibration_intro-settings>
+      <calibration_intro-badges>
+        <cal_intro_badge name="${test}_badge_time" bind="${test}_time"/>
+        <!-- Two rows of presets leave the smallest screen one line of badges. -->
+        <cal_intro_badge name="${test}_badge_filament" bind="${test}_filament">
+          <bind_flag_if cond="ui_breakpoint eq 0" flag="hidden"/>
+        </cal_intro_badge>
+      </calibration_intro-badges>
+    </calibration_intro>
+  </view>
+</component>

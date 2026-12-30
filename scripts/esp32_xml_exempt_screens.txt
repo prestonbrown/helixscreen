@@ -57,6 +57,7 @@ components/flow_test_patch.xml
 components/heater_mpc_switch_steps.xml
 components/home_layout_card.xml
 components/ipp_print_modal.xml
+components/labeled_test_setup.xml
 components/pa_reference.xml
 components/panel_widget_camera.xml
 components/panel_widget_gcode_console.xml
