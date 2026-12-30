@@ -808,7 +808,7 @@ void DisplayBackendFbdev::suppress_console() {
         }
     }
 
-    spdlog::debug("[Fbdev Backend] Could not suppress console — kernel messages may bleed through");
+    spdlog::info("[Fbdev Backend] Could not suppress console — kernel messages may bleed through");
 }
 
 void DisplayBackendFbdev::restore_console() {
