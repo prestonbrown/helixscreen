@@ -102,28 +102,34 @@ bool has_usable_nozzle_range(const nlohmann::json& t) {
     return lo > 0 && hi >= lo;
 }
 
-/// The asset's `types` array, without materializing the ~360 products beside
-/// it: a freed DOM does not hand its pages back, so parsing them here would
-/// raise the arena high-water mark for good on the smallest boards.
-nlohmann::json read_asset_types(const std::string& path) {
+/// One top-level member of the asset, without materializing the ~360 products
+/// beside it: a freed DOM does not hand its pages back, so parsing them here
+/// would raise the arena high-water mark for good on the smallest boards.
+/// Null when the file is missing, unparseable or has no such member.
+nlohmann::json read_asset_member(const std::string& path, std::string_view member) {
     auto text = helix::text_io::read_file(path);
     if (!text) {
-        spdlog::error("[filament] material types asset not found: '{}'", path);
-        return nlohmann::json::array();
+        spdlog::error("[filament] asset not found: '{}'", path);
+        return nullptr;
     }
     auto doc = nlohmann::json::parse(
         *text,
-        [](int depth, nlohmann::json::parse_event_t event, nlohmann::json& parsed) {
-            return !(depth == 1 && event == nlohmann::json::parse_event_t::key &&
-                     parsed != "types");
+        [member](int depth, nlohmann::json::parse_event_t event, nlohmann::json& parsed) {
+            return !(depth == 1 && event == nlohmann::json::parse_event_t::key && parsed != member);
         },
         false);
     if (doc.is_discarded()) {
-        spdlog::error("[filament] material types parse failed: {}", path);
-        return nlohmann::json::array();
+        spdlog::error("[filament] parse failed: {}", path);
+        return nullptr;
     }
-    if (nlohmann::json* types = helix::json_util::find_array(doc, "types"))
-        return std::move(*types);
+    auto it = doc.find(member);
+    return it != doc.end() ? std::move(*it) : nlohmann::json(nullptr);
+}
+
+nlohmann::json read_asset_types(const std::string& path) {
+    nlohmann::json types = read_asset_member(path, "types");
+    if (types.is_array())
+        return types;
     spdlog::error("[filament] {} has no `types` array", path);
     return nlohmann::json::array();
 }
@@ -213,6 +219,27 @@ std::shared_ptr<const std::vector<MaterialInfo>> materials() {
 // NAMESPACE_OK: extends filament::, the material table's existing namespace
 std::shared_ptr<const std::vector<MaterialInfo>> shipped_materials() {
     return current_tables().shipped;
+}
+
+// NAMESPACE_OK: extends filament::, the material table's existing namespace
+float printer_max_flow(const std::string& printer, const std::string& material) {
+    static std::mutex mutex;
+    static std::string loaded_for;
+    static nlohmann::json limits;
+    if (printer.empty() || material.empty())
+        return 0.0f;
+    std::lock_guard<std::mutex> lock(mutex);
+    if (loaded_for != printer) {
+        nlohmann::json all = read_asset_member(
+            helix::printer::FilamentCatalog::builtin_asset_path(), "printer_flow_limits");
+        limits = nlohmann::json::object();
+        if (nlohmann::json* own = helix::json_util::find_object(all, printer.c_str()))
+            limits = std::move(*own);
+        loaded_for = printer;
+    }
+    const auto shipped = find_shipped_material(material);
+    return shipped ? helix::json_util::read_field<float>(limits, shipped->name).value_or(0.0f)
+                   : 0.0f;
 }
 
 } // namespace filament

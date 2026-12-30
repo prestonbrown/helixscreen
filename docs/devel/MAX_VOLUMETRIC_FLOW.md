@@ -68,6 +68,9 @@ OrcaFilamentLibrary's `Generic <type> @System` profile, else a base template tha
 that `filament_type` (`fdm_filament_pps` for PPS), trying each Orca spelling of the type
 (`ORCA_TYPE_OVERRIDES`, `TYPE_MAP`: "Silk PLA" is Orca's "PLA Silk"). A type neither covers
 carries none and falls back to its family at run time. No number is HelixScreen's own.
+`printer_flow_limits` beside the types holds what the printer packs say per model, from their
+generic profiles for a 0.4 mm nozzle at `ORCA_ID_TAG`; only where it differs from the type's.
+A model Orca names differently is mapped in `ORCA_MODEL_FOR_PRINTER`.
 Examples at v2.4.1: PLA 12, PETG 10, ABS 12, PA 8, TPU 3.2, PHA 6, PPS 4.
 
 PEEK, PEI, PSU and PPSU have no Orca profile and their family's first type (PEEK) has none,
@@ -159,7 +162,10 @@ table above.
 
 - **The range** (`flow_test::Range`): the user sets its lowest and highest flow. Until then it goes
   around the limit in use, from the limit / 1.2 to twice it (`range_around()`): stock limits are
-  careful. Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
+  careful. Where the material's type is all that is known, OrcaSlicer's own profiles for this
+  printer model come first (`filament::printer_max_flow()`): 25 mm³/s for PLA on an Adventurer 5M,
+  against 12 for PLA in general. They only place the range; no print is held to them.
+  Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
   material gets a range around 8 mm³/s. `flows_over()` spaces the eight patches by one factor.
 - **The V0 that set the reach**: OrcaSlicer says 12 mm³/s for ASA; its patches were clean at 21
   and had gaps at 22. A range to five times the limit spent half the plate on flows no such hotend

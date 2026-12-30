@@ -13,6 +13,8 @@
 #include "material_settings_manager.h"
 #include "max_flow.h"
 #include "preset_materials.h"
+#include "printer_profile_state.h"
+#include "printer_state.h"
 #include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -111,8 +113,31 @@ tuning::ValueRange MaxFlowTestOverlay::clamped(tuning::ValueRange range) const {
     return flow_test::clamped(range, ceiling());
 }
 
-tuning::ValueRange MaxFlowTestOverlay::default_range() const {
+max_flow::Limit MaxFlowTestOverlay::expected_limit() const {
     const auto limit = flow_limit();
+    switch (limit.source) {
+    case max_flow::Source::User:
+    case max_flow::Source::Product:
+    case max_flow::Source::Hotend:
+        return limit;
+    case max_flow::Source::Type:
+    case max_flow::Source::Family:
+    case max_flow::Source::None:
+        break;
+    }
+    const float printers = filament::printer_max_flow(
+        get_printer_state().profile_state().printer_type(), printer_.material());
+    if (printers <= 0.0f) {
+        return limit;
+    }
+    max_flow::MaterialInputs of_printer;
+    of_printer.type = printers;
+    return max_flow::resolve(of_printer,
+                             max_flow::hotend_cap(std::max(0, printer_.machine_setup().tool)));
+}
+
+tuning::ValueRange MaxFlowTestOverlay::default_range() const {
+    const auto limit = expected_limit();
     const bool own =
         limit.source == max_flow::Source::User || limit.source == max_flow::Source::Hotend;
     return clamped(flow_test::range_around(
@@ -138,7 +163,7 @@ std::string MaxFlowTestOverlay::value_label(double value) const {
 }
 
 std::string MaxFlowTestOverlay::source_text() const {
-    switch (flow_limit().source) {
+    switch (expected_limit().source) {
     case max_flow::Source::User:
         return lv_tr("Around your saved limit");
     case max_flow::Source::Product:
