@@ -340,7 +340,7 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: controls act on the focused dev
     drain();
     mock_client.clear_gcode_script_history();
     access.tap_power();
-    drain();
+    process_lvgl(600);
 
     CHECK(wire_mentions("strip_a"));
     CHECK_FALSE(wire_mentions("strip_b"));

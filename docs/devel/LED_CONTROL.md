@@ -440,7 +440,7 @@ light button's target is set from that button's own edit-mode gear, not from Set
 `set_power(..., fade=true)` and `restore_look(..., fade=true)` dim a native strip or a PWM output pin over half a second in seven commands; the light buttons, the LEDs overlay's switch and "Light Off With Screen" ask for it. Everything else, and every other device, gets one plain command.
 
 - The end state is cached at once and status frames for a fading light are dropped, so every reader of its level (`device_state()`, `capture_look()`, the overlay) sees where it is heading.
-- Plain instead when Animations are off, an effect runs on the strip, a job holds the machine or Klipper is busy or not ready; a fade that meets one of these sends its final command at once.
+- Plain instead when an effect runs on the strip, a job holds the machine or Klipper is busy or not ready; a fade that meets one of these sends its final command at once. The Animations setting does not matter: a fade draws nothing, and slow printers have it off by default.
 - Any other write to the light wins and ends the fade. Faded switches do not count as in flight, so a tap during a fade turns it around.
 
 ## In-Flight Command Tracking

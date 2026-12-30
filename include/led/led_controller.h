@@ -713,7 +713,7 @@ class LedController {
 
     /// Start fading @p id on or off and record the end state at once. False, having done
     /// nothing, when this switch is to be one plain command: a device that cannot dim or
-    /// is already there, an unknown look, a running effect, Animations off or a busy
+    /// is already there, an unknown look, a running effect or a busy
     /// printer. @p to is a native strip's on color when it is not set_power()'s.
     bool fade_power(const std::string& id, bool on, bool silent,
                     const NativeBackend::StripColor* to = nullptr);
