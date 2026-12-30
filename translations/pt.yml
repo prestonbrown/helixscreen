@@ -188,6 +188,7 @@ translations:
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: 'Uma macro que limpa o bico. O HelixScreen pode executá-la antes de uma impressão pelas opções de pré-impressão.'
   ? A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets
   : Uma predefinição de material define a mesa e a câmara junto com o bico; desligada, aquece apenas o bico. Uma macro de pré-aquecimento que controla o aquecimento define os aquecedores que ela mesma escolher
+  A memory limit was reached, so HelixScreen was closed.: 'Um limite de memória foi atingido, por isso o HelixScreen foi fechado.'
   A motor IO pin couldn't be restored. Power-cycle the printer to recover: Não foi possível restaurar um pino de E/S do motor. Desligue e ligue a impressora para recuperar
   A motor's parameters couldn't be written. Power-cycle the printer to retry: Não foi possível gravar os parâmetros de um motor. Desligue e ligue a impressora para tentar novamente
   "A new Print Status screen": "Uma nova tela de Status da Impressão"
@@ -4402,6 +4403,7 @@ translations:
   The printer lost power while printing {}. The resumed layer may not line up exactly.: A impressora perdeu energia ao imprimir {}. A camada retomada pode não se alinhar exatamente.
   The printer moves the toolhead and measures its motors.: 'A impressora move o cabeçote e mede seus motores.'
   The printer no longer has a print to resume.: A impressora não tem mais uma impressão para retomar.
+  The printer ran out of memory, so HelixScreen was closed.: 'A impressora ficou sem memória, por isso o HelixScreen foi fechado.'
   The printer reads the file up to the last saved position. A large file can take a minute.: A impressora lê o arquivo até a última posição salva. Um arquivo grande pode levar um minuto.
   The printer records lane {} in the toolhead, not this one: 'A impressora registra a lane {} no cabeçote, não esta'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "A impressora recusou essa porta: verifique a porta (o Moonraker costuma usar a 7125)."

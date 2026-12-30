@@ -282,6 +282,12 @@ enum class OomScope {
 /// OOM's kill of a cgroup member moves the member's oom_kill too.
 OomScope oom_scope(const KillEvidence& evidence);
 
+/// The kill_cause text a record carries for @p scope.
+const char* kill_cause_name(OomScope scope);
+
+/// The scope a record's kill_cause names; None for "unknown", "" or any other text.
+OomScope oom_scope_from_cause(std::string_view cause);
+
 /// oom_scope() is System: the case where other processes are being killed too, so a
 /// relaunch waits out the episode.
 bool killed_by_system_oom(const KillEvidence& evidence);

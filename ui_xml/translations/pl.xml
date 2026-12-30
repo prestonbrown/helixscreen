@@ -201,6 +201,7 @@
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" pl="Makro wypisało zbędny tekst szablonu „{}”: sprawdź jego znaczniki Jinja"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." pl="Makro wycierające dyszę. HelixScreen może je uruchomić przed drukiem z opcji przed drukiem."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" pl="Preset materiału ustawia stół i komorę razem z dyszą; wyłączony grzeje tylko dyszę. Makro podgrzewania, które obsługuje grzanie, ustawia te grzałki, które samo ustawia"/>
+  <translation tag="A memory limit was reached, so HelixScreen was closed." pl="Osiągnięto limit pamięci, więc HelixScreen został zamknięty."/>
   <translation tag="A motor IO pin couldn&apos;t be restored. Power-cycle the printer to recover" pl="Nie udało się przywrócić pinu IO silnika. Wyłącz i włącz drukarkę"/>
   <translation tag="A motor&apos;s parameters couldn&apos;t be written. Power-cycle the printer to retry" pl="Nie udało się zapisać parametrów silnika. Wyłącz i włącz drukarkę, aby ponowić"/>
   <translation tag="A new Print Status screen" pl="Nowy ekran stanu druku"/>
@@ -4095,6 +4096,7 @@
   <translation tag="The printer lost power while printing {}. The resumed layer may not line up exactly." pl="Drukarka straciła zasilanie podczas drukowania {}. Wznowiona warstwa może nie pasować idealnie."/>
   <translation tag="The printer moves the toolhead and measures its motors." pl="Drukarka porusza głowicą i mierzy jej silniki."/>
   <translation tag="The printer no longer has a print to resume." pl="Drukarka nie ma już wydruku do wznowienia."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." pl="W drukarce zabrakło pamięci, więc HelixScreen został zamknięty."/>
   <translation tag="The printer reads the file up to the last saved position. A large file can take a minute." pl="Drukarka czyta plik do ostatniej zapisanej pozycji. Duży plik może zająć minutę."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" pl="Drukarka zapisuje w głowicy tor {}, nie ten"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." pl="Drukarka odrzuciła ten port: sprawdź port (Moonraker zwykle 7125)."/>
