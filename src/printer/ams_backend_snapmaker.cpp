@@ -3128,6 +3128,8 @@ void AmsBackendSnapmaker::restate_tag_after_clear_locked(int slot_index, SlotInf
         return;
     }
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
+    // The next record starts without a `loaded` of its own.
+    record_loaded_followed_[static_cast<size_t>(slot_index)].reset();
     if (const auto& tag = tag_readings_[static_cast<size_t>(slot_index)]) {
         slot.multi_color_hexes = tag->multi_color_hexes;
     }

@@ -242,6 +242,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "No unload means nothing for the toast to supp
     step(backend, AmsAction::HEATING);
     step(backend, AmsAction::IDLE);
     CHECK_FALSE(ams.post_unload_runout_grace_armed());
+    // A swap ends with filament in, so it excuses no removal.
+    step(backend, AmsAction::UNLOADING);
+    step(backend, AmsAction::LOADING);
+    step(backend, AmsAction::IDLE);
+    CHECK_FALSE(ams.post_unload_runout_grace_armed());
 
     ams.clear_backends();
 }

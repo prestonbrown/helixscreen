@@ -757,6 +757,10 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend {
     [[nodiscard]] bool print_in_progress_locked() const;
 
     void on_started() override;
+    /// A store opened anew may hold a `loaded` the last connection failed to save.
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore&) override {
+        record_loaded_followed_ = {};
+    }
     void on_lane_records_read_locked() override;
     void handle_status(const nlohmann::json& status) override;
     const char* backend_log_tag() const override {

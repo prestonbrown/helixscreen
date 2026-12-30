@@ -11,6 +11,9 @@ void RunoutGrace::on_action(AmsAction prev, AmsAction now) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (now == AmsAction::UNLOADING) {
         saw_unload_in_op_ = true;
+    } else if (now == AmsAction::LOADING) {
+        // A swap ends with filament in: there is no removal left to excuse.
+        saw_unload_in_op_ = false;
     }
     if (now == AmsAction::IDLE && prev != AmsAction::IDLE) {
         armed_ = saw_unload_in_op_;
