@@ -381,7 +381,7 @@ cross_submake() {
 orphan() {
     local kind=$1 args=(60); shift
     if [ "$kind" = ninja ]; then
-        cp "$(command -v sleep)" "$BIN/ninja"
+        cp "$(command -v gnusleep || command -v sleep)" "$BIN/ninja"
     else
         args=(--jobs 60)
         printf '#!/usr/bin/env bash\nsleep "$2"\n' > "$BIN/bats"
