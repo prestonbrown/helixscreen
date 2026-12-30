@@ -276,6 +276,10 @@ TEST_CASE_METHOD(InputShaperDeltaFixture,
         // mock recommends mzv@53.8).
         CHECK(subject_string("is_x_delta_text") == "zv @ 100.0 Hz -> mzv @ 53.8 Hz");
         CHECK(subject_int("is_x_has_delta") == 1);
+        // Picking another shaper changes what Save writes, so the delta's end follows it.
+        panel_->handle_chip_x_clicked(2);
+        CHECK(subject_string("is_x_delta_text") == "zv @ 100.0 Hz -> ei @ 56.2 Hz");
+        panel_->handle_chip_x_clicked(1);
 
         // Verdict: the old setting re-scored on today's PSD must show MORE
         // residual than the new fit (the old notch at 69.8 Hz sits off the

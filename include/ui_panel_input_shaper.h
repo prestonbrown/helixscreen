@@ -270,7 +270,9 @@ class InputShaperPanel : public OverlayBase {
     static int get_vibration_quality(float vibrations);
     static const char* get_quality_description(float vibrations);
     void populate_axis_result(char axis, const InputShaperResult& result);
-    void populate_axis_delta(char axis, const InputShaperResult& result);
+    /// The before/after lines, with @p new_type (the pick Save would write) as the after.
+    void populate_axis_delta(char axis, const InputShaperResult& result,
+                             const std::string& new_type, float new_freq);
 
     /**
      * @brief Write the six result-card display subjects for one axis
