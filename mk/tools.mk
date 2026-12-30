@@ -353,7 +353,7 @@ regen-scrub-rules:
 
 # What a tag push builds and per-push CI does not, run before tagging: version and
 # changelog sanity, the installer bundles, then packaged docker cross builds of
-# RELEASE_GATE_TARGETS (default mips). TIERS=fast skips the cross builds. It lives
+# RELEASE_GATE_TARGETS (default mips pi). TIERS=fast skips the cross builds. It lives
 # here because in mk/cross.mk a release-<name> target means a packaged platform.
 .PHONY: release-gate
 release-gate:

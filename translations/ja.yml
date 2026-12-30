@@ -323,6 +323,7 @@ translations:
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: 'ノズルを拭き取るマクロ。HelixScreenは印刷前オプションから印刷前に実行できます。'
   ? A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets
   : 材料プリセットはノズルとともにベッドとチャンバーも設定します。オフにするとノズルのみを加熱します。加熱を行う予熱マクロは、設定するヒーターを自分で決めます
+  A memory limit was reached, so HelixScreen was closed.: 'メモリ上限に達したため、HelixScreen を終了しました。'
   A motor IO pin couldn't be restored. Power-cycle the printer to recover: モーターのIOピンを復元できませんでした。プリンターの電源を入れ直してください
   A motor driver reported a fault such as overheating or a short.: 'モータードライバーが過熱や短絡などの異常を報告しました。'
   A motor's parameters couldn't be written. Power-cycle the printer to retry: モーターのパラメーターを書き込めませんでした。プリンターの電源を入れ直して再試行してください
@@ -6389,6 +6390,7 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "プリンターがツールヘッドを動かし、モーターを測定します。先にベッドの上を片付けてください。"
   The printer needs homing first: 先にプリンターのホーミングが必要です
   The printer no longer has a print to resume.: プリンターに再開できる印刷がありません。
+  The printer ran out of memory, so HelixScreen was closed.: 'プリンターのメモリが不足したため、HelixScreen を終了しました。'
   The printer records lane {} in the toolhead, not this one: 'プリンターの記録ではツールヘッドにあるのはレーン{}で、このレーンではありません'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "プリンターがそのポートを拒否しました: ポートを確認してください(Moonrakerは通常7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'プリンターが速度制限を元に戻すコマンドを拒否しました。印刷する前に Klipper を再起動してください。'

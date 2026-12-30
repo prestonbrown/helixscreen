@@ -323,6 +323,7 @@ translations:
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: 'Uma macro que limpa o bico. O HelixScreen pode executá-la antes de uma impressão pelas opções de pré-impressão.'
   ? A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets
   : Uma predefinição de material define a mesa e a câmara junto com o bico; desligada, aquece apenas o bico. Uma macro de pré-aquecimento que controla o aquecimento define os aquecedores que ela mesma escolher
+  A memory limit was reached, so HelixScreen was closed.: 'Um limite de memória foi atingido, por isso o HelixScreen foi fechado.'
   A motor IO pin couldn't be restored. Power-cycle the printer to recover: Não foi possível restaurar um pino de E/S do motor. Desligue e ligue a impressora para recuperar
   A motor driver reported a fault such as overheating or a short.: 'Um driver de motor relatou uma falha, como superaquecimento ou curto-circuito.'
   A motor's parameters couldn't be written. Power-cycle the printer to retry: Não foi possível gravar os parâmetros de um motor. Desligue e ligue a impressora para tentar novamente
@@ -6389,6 +6390,7 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "A impressora move o cabeçote e mede seus motores. Libere a mesa primeiro."
   The printer needs homing first: A impressora precisa fazer home primeiro
   The printer no longer has a print to resume.: A impressora não tem mais uma impressão para retomar.
+  The printer ran out of memory, so HelixScreen was closed.: 'A impressora ficou sem memória, por isso o HelixScreen foi fechado.'
   The printer records lane {} in the toolhead, not this one: 'A impressora registra a lane {} no cabeçote, não esta'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "A impressora recusou essa porta: verifique a porta (o Moonraker costuma usar a 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'A impressora recusou o comando que restaura seus limites de velocidade. Reinicie o Klipper antes de imprimir.'

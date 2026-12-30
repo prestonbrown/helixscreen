@@ -15,8 +15,8 @@ WATCHDOG_BIN := $(BUILD_DIR)/bin/helix-watchdog
 # Use -isystem lib for "lvgl/lvgl.h" include pattern (same as main build's INCLUDES)
 WATCHDOG_CXXFLAGS := $(CXXFLAGS) -I$(INC_DIR) -isystem lib $(LVGL_INC) $(SPDLOG_INC) $(LIBHV_INC) -DHELIX_WATCHDOG
 # Note: LVGL is compiled as objects, not a library - link directly against LVGL_OBJS
-# Include TARGET_LDFLAGS to inherit -static flag for AD5M (glibc 2.25 compatibility)
-WATCHDOG_LDFLAGS := $(TARGET_LDFLAGS) -lm -lpthread
+# COMPANION_LDFLAGS (mk/cross.mk): the target's flags, -static for AD5M (glibc 2.25) among them
+WATCHDOG_LDFLAGS := $(COMPANION_LDFLAGS) -lm -lpthread
 # Yocto: preserve bitbake's env LDFLAGS (--hash-style=gnu, relro, etc.) so
 # do_package_qa [ldflags] passes on the watchdog binary.
 ifeq ($(YOCTO_BUILD),yes)

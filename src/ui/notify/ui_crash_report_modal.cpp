@@ -41,9 +41,21 @@ void CrashReportModal::set_report(const CrashReporter::CrashReport& report) {
 bool CrashReportModal::show_modal(lv_obj_t* parent) {
     register_callbacks();
     init_subjects();
-    std::string details = "Signal: " + std::to_string(report_.signal) + " (" + report_.signal_name +
-                          ")\nVersion: " + report_.app_version +
-                          "\nUptime: " + std::to_string(report_.uptime_sec) + "s";
+    // A kill for memory is said in words; the signal would tell the user nothing.
+    std::string details;
+    switch (report_.kill.oom_scope()) {
+    case helix::crash_record::OomScope::System:
+        details = lv_tr("The printer ran out of memory, so HelixScreen was closed.");
+        break;
+    case helix::crash_record::OomScope::Cgroup:
+        details = lv_tr("A memory limit was reached, so HelixScreen was closed.");
+        break;
+    case helix::crash_record::OomScope::None:
+        details = "Signal: " + std::to_string(report_.signal) + " (" + report_.signal_name + ")";
+        break;
+    }
+    details += "\nVersion: " + report_.app_version +
+               "\nUptime: " + std::to_string(report_.uptime_sec) + "s";
     if (!report_.timestamp.empty()) {
         details += "\nTime: " + report_.timestamp;
     }

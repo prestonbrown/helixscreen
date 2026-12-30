@@ -21,6 +21,7 @@ shift
 exec "$@"
 CLAIM
     chmod +x "$T/scripts/helix-claim"
+    echo 'import os, sys; sys.exit(os.environ["FAKE_BUILD"] == "toobig")' >"$T/scripts/package_size.py"
     printf '#!/usr/bin/env bash\necho "release-health ran"\n' >"$T/scripts/release-health.sh"
     chmod +x "$T/scripts/release-health.sh"
     git -C "$T" init -q
@@ -59,7 +60,7 @@ FAKE
     RELEASE_GATE_TARGETS="mips pi k2" run scripts/release-gate.sh
     [ "$status" -eq 0 ] || fail "$output"
     [[ "$output" == *"RELEASE GATE: PASS"* ]] || fail "$output"
-    for s in version installer release-health mips:build mips:package mips:binaries mips:no-mocks; do
+    for s in version installer release-health mips:build mips:package mips:binaries mips:no-mocks pi:size; do
         echo "$output" | grep -qE "^  PASS  $s " || fail "no PASS row for $s: $output"
     done
     grep -qx -- "--no-print-directory mips-docker HELIX_PACKAGING=1" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
@@ -77,9 +78,9 @@ FAKE
     ! grep -q release-mips "$MAKE_ARGS_FILE" || fail "packaged a failed build"
 }
 
-@test "mock symbols in a packaged binary, or a splash without its watchdog, fail the gate" {
+@test "mock symbols, a splash without its watchdog or a package over its ceiling fail the gate" {
     local build stage
-    for build in "mocks mips:no-mocks" "nowatchdog mips:binaries"; do
+    for build in "mocks mips:no-mocks" "nowatchdog mips:binaries" "toobig mips:size"; do
         read -r build stage <<< "$build"
         rm -rf build
         FAKE_BUILD=$build run scripts/release-gate.sh heavy

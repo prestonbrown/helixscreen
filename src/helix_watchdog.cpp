@@ -1006,29 +1006,58 @@ static void create_crash_dialog(lv_obj_t* screen, int /*width*/, int /*height*/,
     lv_obj_set_style_border_width(container, 2, 0);
     lv_obj_set_style_border_color(container, lv_color_hex(kBorderError), 0);
     lv_obj_set_style_radius(container, 12, 0);
-    lv_obj_set_style_pad_all(container, 24, 0);
+    // A short screen has no room for the icon or the wide spacing.
+    const bool compact = lv_display_get_vertical_resolution(lv_obj_get_display(screen)) < 400;
+    lv_obj_set_style_pad_all(container, compact ? 12 : 24, 0);
     lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(container, false);
 
     // Warning icon
-    lv_obj_t* icon = lv_label_create(container);
-    lv_label_set_text(icon, ICON_TRIANGLE_EXCLAMATION);
-    lv_obj_set_style_text_font(icon, &mdi_icons_64, 0);
-    lv_obj_set_style_text_color(icon, lv_color_hex(kBorderError), 0);
+    if (!compact) {
+        lv_obj_t* icon = lv_label_create(container);
+        lv_label_set_text(icon, ICON_TRIANGLE_EXCLAMATION);
+        lv_obj_set_style_text_font(icon, &mdi_icons_64, 0);
+        lv_obj_set_style_text_color(icon, lv_color_hex(kBorderError), 0);
+    }
+
+    // A kill for memory is said in words; the signal would tell the user nothing.
+    const char* memory_title = nullptr;
+    switch (helix::crash_record::oom_scope(crash.kill_evidence)) {
+    case helix::crash_record::OomScope::System:
+        memory_title = "Printer Ran Out of Memory";
+        break;
+    case helix::crash_record::OomScope::Cgroup:
+        memory_title = "A Memory Limit Was Reached";
+        break;
+    case helix::crash_record::OomScope::None:
+        break;
+    }
 
     // Title
     lv_obj_t* title = lv_label_create(container);
-    lv_label_set_text(title,
-                      crash_loop_detected ? "HelixScreen Keeps Crashing" : "HelixScreen Crashed");
+    lv_label_set_text(title, crash_loop_detected ? "HelixScreen Keeps Crashing"
+                             : memory_title      ? memory_title
+                                                 : "HelixScreen Crashed");
+    lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(title, LV_PCT(100));
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(title, &noto_sans_bold_24, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(kTextPrimary), 0);
-    lv_obj_set_style_pad_top(title, 16, 0);
+    lv_obj_set_style_pad_top(title, compact ? 0 : 16, 0);
 
     // Crash details
     lv_obj_t* details = lv_label_create(container);
-    if (crash.was_signaled) {
+    if (memory_title) {
+        // The loop dialog keeps its own title, so the memory line goes here.
+        lv_label_set_text(details, crash_loop_detected ? memory_title
+                                                       : "HelixScreen was closed to free memory. "
+                                                         "Closing it does not stop a print.");
+        lv_label_set_long_mode(details, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_width(details, LV_PCT(100));
+        lv_obj_set_style_text_align(details, LV_TEXT_ALIGN_CENTER, 0);
+    } else if (crash.was_signaled) {
         lv_label_set_text_fmt(details, "Signal: %d (%s)", crash.signal_num,
                               crash.signal_name.c_str());
     } else {
@@ -1051,7 +1080,7 @@ static void create_crash_dialog(lv_obj_t* screen, int /*width*/, int /*height*/,
         lv_obj_set_style_text_font(hint, &noto_sans_14, 0);
         lv_obj_set_style_text_color(hint, lv_color_hex(kTextSecondary), 0);
         lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_pad_top(hint, 12, 0);
+        lv_obj_set_style_pad_top(hint, compact ? 6 : 12, 0);
     }
 
     // Countdown timer (hidden if auto_restart_sec == 0 OR loop detected —
@@ -1064,7 +1093,7 @@ static void create_crash_dialog(lv_obj_t* screen, int /*width*/, int /*height*/,
                               g_countdown_seconds);
         lv_obj_set_style_text_font(g_countdown_label, &noto_sans_14, 0);
         lv_obj_set_style_text_color(g_countdown_label, lv_color_hex(kTextMuted), 0);
-        lv_obj_set_style_pad_top(g_countdown_label, 12, 0);
+        lv_obj_set_style_pad_top(g_countdown_label, compact ? 6 : 12, 0);
     } else {
         g_countdown_seconds = 0;
         lv_obj_set_hidden(g_countdown_label, true);
@@ -1079,7 +1108,7 @@ static void create_crash_dialog(lv_obj_t* screen, int /*width*/, int /*height*/,
     lv_obj_set_flex_flow(btn_container, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(btn_container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_top(btn_container, 24, 0);
+    lv_obj_set_style_pad_top(btn_container, compact ? 8 : 24, 0);
     lv_obj_set_style_pad_column(btn_container, 16, 0);
     lv_obj_set_scrollable(btn_container, false);
 
