@@ -1,5 +1,7 @@
 locale: de
 translations:
+  Always show E-Stop: Notaus immer anzeigen
+  Keep the button up when nothing is printing: Taste bleibt sichtbar, wenn nicht gedruckt wird
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Zeigt darunter eine Shell auf diesem Rechner. Jeder am Bildschirm kann dann Befehle darauf ausführen.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Für Spulen ohne Preis in Spoolman. Stelle dieselbe Währung wie in Spoolman ein.'
   'Applies to every price on this page': 'Gilt für alle Preise auf dieser Seite'

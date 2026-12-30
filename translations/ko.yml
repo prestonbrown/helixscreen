@@ -1,5 +1,7 @@
 locale: ko
 translations:
+  Always show E-Stop: 비상 정지 항상 표시
+  Keep the button up when nothing is printing: 출력 중이 아니어도 버튼 유지
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요.'
   'Applies to every price on this page': '이 페이지의 모든 가격에 적용됩니다'

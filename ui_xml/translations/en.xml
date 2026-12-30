@@ -478,6 +478,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." en="Also waiting to be saved: {}. Save and Discard include them."/>
   <translation tag="Always Show Bypass Spool" en="Always Show Bypass Spool"/>
   <translation tag="Always show Android navigation bar instead of using gestures" en="Always show Android navigation bar instead of using gestures"/>
+  <translation tag="Always show E-Stop" en="Always show E-Stop"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." en="Amber: the reading disagrees with where the filament should be."/>
   <translation tag="Ambient Transfer" en="Ambient Transfer"/>
   <translation tag="AmsIdentify" en="AmsIdentify"/>
@@ -2948,6 +2949,7 @@
   <translation tag="Keep light on after a failed print" en="Keep light on after a failed print"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" en="Keep pushing filament while it cools"/>
+  <translation tag="Keep the button up when nothing is printing" en="Keep the button up when nothing is printing"/>
   <translation tag="Keep the bypass spool visible when bypass is off" en="Keep the bypass spool visible when bypass is off"/>
   <translation tag="Keep the rotation distance sync feedback tunes" en="Keep the rotation distance sync feedback tunes"/>
   <translation tag="Keep waiting" en="Keep waiting"/>

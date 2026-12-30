@@ -71,8 +71,8 @@
       </lv_slider>
       <text_small name="player_total" bind_text="timelapse_player_total" clickable="false"/>
     </lv_obj>
-    <!-- This view covers the navbar, so it carries its own E-stop while a job
-         holds the machine. The inset host keeps it off the screen edge. -->
+    <!-- This view covers the navbar, so it carries its own E-stop, shown with
+         the navbar's. The inset host keeps it off the screen edge. -->
     <lv_obj width="100%"
             height="100%" style_bg_opa="0" style_border_width="0" style_pad_all="#space_lg" clickable="false"
             event_bubble="true" scrollable="false">
@@ -80,6 +80,7 @@
                  width="#button_height" height="#button_height" align="right_mid" style_radius="9999" variant="danger"
                  solid="true" focusable="false" hidden="true">
         <bind_flag_if_eq subject="estop_visible" flag="hidden" ref_value="0"/>
+        <bind_state_if cond="machine_held eq 0 and nav_buttons_enabled ne 1" state="disabled"/>
         <icon src="alert_octagon"
               size="#disc_icon_size" variant="text" align="center" clickable="false" event_bubble="true"/>
         <event_cb trigger="clicked" callback="emergency_stop_clicked"/>

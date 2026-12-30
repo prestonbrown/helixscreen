@@ -1,5 +1,7 @@
 locale: ru
 translations:
+  Always show E-Stop: Всегда показывать аварийную остановку
+  Keep the button up when nothing is printing: Кнопка остаётся на экране и без печати
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Показывает ниже командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman.'
   'Applies to every price on this page': 'Применяется ко всем ценам на этой странице'

@@ -574,9 +574,12 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
         spdlog::trace("[{}] Subjects deinitialized", get_name());
     }
 
+  protected:
+    /// Clears is_visible(). An override calls this first.
+    void on_view_hidden() override;
+
   private:
     bool rebuilding_tree_ = false; ///< set by rebuild() around on_ui_destroyed()
-    void on_view_hidden() override;
     void report_foreign_close_callback() const;
     /// destroy_overlay_ui() and release_kept_tree(); @p unless_reshown stops the
     /// teardown when its drain pushed the tree again.

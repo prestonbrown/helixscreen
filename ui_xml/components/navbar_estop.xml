@@ -2,15 +2,17 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
-  <!-- The E-stop that sits over the navbar's nav_estop_slot while a
-       job holds the machine. It lives on the screen rather than in the navbar so
+  <!-- The E-stop that sits over the navbar's nav_estop_slot while
+       estop_visible is set. It lives on the screen rather than in the navbar so
        it can stay bright and tappable above overlay and modal backdrops, which
        dim the rest of the navbar (NavigationManager keeps it in place). It is
-       solid danger red under every theme button_style. -->
+       solid danger red under every theme button_style. It is grayed out only
+       when no job holds the machine and Klipper cannot take commands. -->
   <view extends="ui_button"
         width="#nav_estop_size" height="#nav_estop_size" ext_click_area="#nav_estop_reach" style_radius="9999"
         variant="danger" solid="true" focusable="false" hidden="true">
     <bind_flag_if_eq subject="estop_visible" flag="hidden" ref_value="0"/>
+    <bind_state_if cond="machine_held eq 0 and nav_buttons_enabled ne 1" state="disabled"/>
     <icon src="alert_octagon" size="#disc_icon_size" variant="text" align="center" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="emergency_stop_clicked"/>
   </view>

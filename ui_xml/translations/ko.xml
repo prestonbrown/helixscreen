@@ -478,6 +478,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." ko="저장 대기 중인 항목: {}. 저장 및 취소 시 함께 처리됩니다."/>
   <translation tag="Always Show Bypass Spool" ko="바이패스 스풀 항상 표시"/>
   <translation tag="Always show Android navigation bar instead of using gestures" ko="제스처 대신 Android 내비게이션 바 항상 표시"/>
+  <translation tag="Always show E-Stop" ko="비상 정지 항상 표시"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." ko="호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>
   <translation tag="Ambient Transfer" ko="앰비언트 전송"/>
   <translation tag="AmsIdentify" ko="AmsIdentify"/>
@@ -2948,6 +2949,7 @@
   <translation tag="Keep light on after a failed print" ko="출력 실패 후 조명 켜 두기"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ko="외벽 속도가 이 범위에 들지 않도록 설정하세요 (Orca: 외벽 속도, PrusaSlicer: 외부 외곽선)."/>
   <translation tag="Keep pushing filament while it cools" ko="냉각되는 동안 필라멘트를 계속 밀어 넣으세요"/>
+  <translation tag="Keep the button up when nothing is printing" ko="출력 중이 아니어도 버튼 유지"/>
   <translation tag="Keep the bypass spool visible when bypass is off" ko="바이패스가 꺼져 있을 때도 바이패스 스풀 표시 유지"/>
   <translation tag="Keep the rotation distance sync feedback tunes" ko="동기화 피드백으로 튜닝된 회전 거리(rotation distance) 유지"/>
   <translation tag="Keep waiting" ko="계속 대기"/>

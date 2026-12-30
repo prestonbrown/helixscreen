@@ -3,6 +3,8 @@
 # "Regional variants").
 locale: en-GB
 translations:
+  Always show E-Stop: ''
+  Keep the button up when nothing is printing: ''
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': ''
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': ''
   'Applies to every price on this page': ''

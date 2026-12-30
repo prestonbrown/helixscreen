@@ -1,5 +1,7 @@
 locale: zh
 translations:
+  Always show E-Stop: 始终显示急停
+  Keep the button up when nothing is printing: 未打印时也保留该按钮
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '在下方显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': '用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。'
   'Applies to every price on this page': '适用于本页的所有价格'

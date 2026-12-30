@@ -523,6 +523,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." ru="Также ожидают сохранения: {}. «Сохранить» и «Отменить» затронут и их."/>
   <translation tag="Always Show Bypass Spool" ru="Всегда показывать катушку байпаса"/>
   <translation tag="Always show Android navigation bar instead of using gestures" ru="Всегда показывать панель навигации Android вместо жестов"/>
+  <translation tag="Always show E-Stop" ru="Всегда показывать аварийную остановку"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." ru="Янтарный: показание не совпадает с ожидаемым положением филамента."/>
   <translation tag="Ambient Transfer" ru="Теплообмен с окружающей средой"/>
   <translation tag="AmsIdentify" ru="Определение AMS"/>
@@ -3008,6 +3009,7 @@
   <translation tag="Keep light on after a failed print" ru="Оставлять свет после неудачной печати"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." ru="Не используйте эти скорости для внешних стенок (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" ru="Продолжайте подавать филамент, пока он остывает"/>
+  <translation tag="Keep the button up when nothing is printing" ru="Кнопка остаётся на экране и без печати"/>
   <translation tag="Keep the bypass spool visible when bypass is off" ru="Показывать катушку байпаса, даже когда байпас выключен"/>
   <translation tag="Keep the rotation distance sync feedback tunes" ru="Сохранять дистанцию вращения, подобранную обратной связью синхронизации"/>
   <translation tag="Keep waiting" ru="Продолжить ожидание"/>

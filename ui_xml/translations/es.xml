@@ -478,6 +478,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." es="También pendiente de guardar: {}. Guardar y Descartar los incluyen."/>
   <translation tag="Always Show Bypass Spool" es="Mostrar siempre la bobina de bypass"/>
   <translation tag="Always show Android navigation bar instead of using gestures" es="Mostrar siempre la barra de navegación de Android en lugar de usar gestos"/>
+  <translation tag="Always show E-Stop" es="Mostrar siempre la Parada de Emergencia"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." es="Ámbar: la lectura no coincide con donde debería estar el filamento."/>
   <translation tag="Ambient Transfer" es="Transferencia ambiente"/>
   <translation tag="AmsIdentify" es="Identificación AMS"/>
@@ -2948,6 +2949,7 @@
   <translation tag="Keep light on after a failed print" es="Mantener la luz encendida tras una impresión fallida"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." es="Mantén las paredes exteriores fuera de estas velocidades (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" es="Siga empujando el filamento mientras se enfría"/>
+  <translation tag="Keep the button up when nothing is printing" es="Mantener el botón visible cuando no se imprime"/>
   <translation tag="Keep the bypass spool visible when bypass is off" es="Mantener visible la bobina de bypass cuando el bypass está desactivado"/>
   <translation tag="Keep the rotation distance sync feedback tunes" es="Guardar la distancia de rotación que ajusta la retroalimentación de sincronización"/>
   <translation tag="Keep waiting" es="Seguir esperando"/>

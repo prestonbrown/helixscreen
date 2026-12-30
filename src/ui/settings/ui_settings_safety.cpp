@@ -34,6 +34,10 @@ void SafetySettingsOverlay::register_callbacks() {
              SafetySettingsManager::instance().set_estop_require_confirmation(on);
              EmergencyStopOverlay::instance().set_require_confirmation(on);
          }},
+        {"on_estop_always_changed",
+         [](lv_event_t* e) {
+             SafetySettingsManager::instance().set_estop_always_visible(event_checked(e));
+         }},
         {"on_cancel_escalation_changed",
          [](lv_event_t* e) {
              SafetySettingsManager::instance().set_cancel_escalation_enabled(event_checked(e));

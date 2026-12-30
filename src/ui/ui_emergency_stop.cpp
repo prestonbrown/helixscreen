@@ -7,6 +7,7 @@
 #include "ui_modal.h"
 #include "ui_notification.h"
 #include "ui_toast_manager.h"
+#include "ui_touch_calibration_overlay.h"
 #include "ui_utils.h"
 
 #include "abort_manager.h"
@@ -30,6 +31,7 @@
 #include "printer_print_state.h"
 #include "printer_recovery_service.h"
 #include "printer_state.h"
+#include "safety_settings_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -148,6 +150,7 @@ void EmergencyStopOverlay::init_subjects() {
 
     // Initialize visibility subject (default hidden)
     UI_MANAGED_SUBJECT_INT(estop_visible_, 0, "estop_visible", subjects_);
+    UI_MANAGED_SUBJECT_INT(machine_held_, 0, "machine_held", subjects_);
 
     // Recovery dialog subjects (bound in klipper_recovery_dialog.xml)
     UI_MANAGED_SUBJECT_STRING(recovery_title_subject_, recovery_title_buf_, "Printer Shutdown",
@@ -244,6 +247,7 @@ void EmergencyStopOverlay::deinit_subjects() {
     klippy_state_observer_.reset();
     klippy_message_observer_.reset();
     wizard_observer_.reset();
+    always_visible_observer_.reset();
 
     // Same reasoning as the dialog pointers above, one level up: init() stored
     // borrowed pointers, and neither object survives what this runs ahead of.
@@ -423,11 +427,17 @@ void EmergencyStopOverlay::create() {
     wizard_observer_ = observe<int>(
         &get_wizard_active_subject(), this,
         [](EmergencyStopOverlay* self, int active) {
+            self->update_visibility();
             if (!active) {
                 self->surface_reported_klippy_fault();
             }
         },
         get_app_globals_subjects_lifetime());
+
+    always_visible_observer_ = observe<int>(
+        SafetySettingsManager::instance().subject_estop_always_visible(), this,
+        [](EmergencyStopOverlay* self, int /*always*/) { self->update_visibility(); },
+        SafetySettingsManager::instance().get_subjects_lifetime());
 
     // Initial visibility update
     update_visibility();
@@ -452,13 +462,21 @@ void EmergencyStopOverlay::update_visibility() {
     const auto lifecycle = printer_state_->print_state().get_print_lifecycle();
 
     // A script the app sent holds the machine with no job to report it.
-    int new_value = (job_holds_machine(lifecycle) || machine_busy_count_ > 0) ? 1 : 0;
-    int current_value = lv_subject_get_int(&estop_visible_);
+    const int held = (job_holds_machine(lifecycle) || machine_busy_count_ > 0) ? 1 : 0;
+    // "Always show E-Stop" stays out of setup and touch calibration, which cover
+    // the navbar and the button kept over it.
+    const bool always = SafetySettingsManager::instance().get_estop_always_visible() &&
+                        !is_wizard_active() &&
+                        !helix::ui::get_touch_calibration_overlay().is_visible();
+    const int visible = (held || always) ? 1 : 0;
 
-    if (new_value != current_value) {
-        lv_subject_set_int(&estop_visible_, new_value);
-        spdlog::debug("[EmergencyStop] Visibility changed: {} (lifecycle={})", new_value,
-                      static_cast<int>(lifecycle));
+    // Unchanged values notify nobody. Held goes first, so a button that appears
+    // is never briefly grayed out for a job.
+    lv_subject_set_int(&machine_held_, held);
+    if (lv_subject_get_int(&estop_visible_) != visible) {
+        lv_subject_set_int(&estop_visible_, visible);
+        spdlog::debug("[EmergencyStop] Visibility changed: {} (lifecycle={}, held={})", visible,
+                      static_cast<int>(lifecycle), held);
     }
 }
 
@@ -504,8 +522,8 @@ bool EmergencyStopOverlay::advance_lock_hold() {
     if (!lock_hold_armed_) {
         return false;
     }
-    // The job ended under the finger: the button is hidden and an idle printer
-    // has nothing to stop.
+    // The button left the screen under the finger (the job ended and it does not
+    // stay up when idle), so the hold stops nothing.
     if (lv_subject_get_int(&estop_visible_) == 0) {
         reset_lock_hold();
         return false;

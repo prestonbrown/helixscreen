@@ -144,7 +144,7 @@ class EmergencyStopOverlay {
      */
     void deinit_subjects();
 
-    /// The estop_visible subject (1 while a job holds the machine).
+    /// The estop_visible subject: 1 while the E-Stop buttons show.
     lv_subject_t* get_visible_subject() {
         return &estop_visible_;
     }
@@ -360,6 +360,9 @@ class EmergencyStopOverlay {
 
     // Visibility subject (1=visible, 0=hidden) - drives XML bindings
     helix::Subject estop_visible_{};
+    // 1 while a job or an app script holds the machine, whether or not the
+    // button also shows when idle.
+    helix::Subject machine_held_{};
 
     // Recovery dialog subjects (drive XML bindings in klipper_recovery_dialog.xml)
     helix::Subject recovery_title_subject_{};
@@ -392,6 +395,7 @@ class EmergencyStopOverlay {
     ObserverGuard klippy_state_observer_;
     ObserverGuard klippy_message_observer_;
     ObserverGuard wizard_observer_;
+    ObserverGuard always_visible_observer_;
 
     // Event handlers
     void execute_emergency_stop();

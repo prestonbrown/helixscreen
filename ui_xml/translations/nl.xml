@@ -478,6 +478,7 @@
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." nl="Wacht ook nog op opslaan: {}. Opslaan en Verwerpen gelden ook daarvoor."/>
   <translation tag="Always Show Bypass Spool" nl="Bypass-spoel altijd tonen"/>
   <translation tag="Always show Android navigation bar instead of using gestures" nl="Altijd de Android-navigatiebalk tonen in plaats van gebaren"/>
+  <translation tag="Always show E-Stop" nl="Noodstop altijd tonen"/>
   <translation tag="Amber: the reading disagrees with where the filament should be." nl="Amber: de meting klopt niet met waar het filament zou moeten zijn."/>
   <translation tag="Ambient Transfer" nl="Warmteoverdracht omgeving"/>
   <translation tag="AmsIdentify" nl="AmsIdentify"/>
@@ -2948,6 +2949,7 @@
   <translation tag="Keep light on after a failed print" nl="Licht aan laten na een mislukte print"/>
   <translation tag="Keep outer walls out of these speeds (Orca: Outer wall speed; PrusaSlicer: External perimeters)." nl="Houd buitenwanden buiten deze snelheden (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Keep pushing filament while it cools" nl="Blijf filament doorduwen terwijl het afkoelt"/>
+  <translation tag="Keep the button up when nothing is printing" nl="Knop zichtbaar houden als er niet geprint wordt"/>
   <translation tag="Keep the bypass spool visible when bypass is off" nl="Bypass-spoel zichtbaar houden als bypass uit staat"/>
   <translation tag="Keep the rotation distance sync feedback tunes" nl="De rotation distance behouden die de sync-feedback afstelt"/>
   <translation tag="Keep waiting" nl="Blijven wachten"/>

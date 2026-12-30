@@ -1,5 +1,7 @@
 locale: pl
 translations:
+  Always show E-Stop: Zawsze pokazuj E-Stop
+  Keep the button up when nothing is printing: Przycisk widoczny także, gdy nic się nie drukuje
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Pokaż poniżej powłokę tej maszyny. Każdy przy ekranie może wtedy wykonywać na niej polecenia.'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Dla szpul bez ceny w Spoolman. Ustaw tę samą walutę co w Spoolman.'
   'Applies to every price on this page': 'Dotyczy wszystkich cen na tej stronie'
