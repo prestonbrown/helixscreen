@@ -320,8 +320,11 @@ Saved by each group from stock, added in this order (the order shifts the split,
 | Outer wall speed | 0:37 | 1:41 |
 
 - Acceleration is most of the gain. Outer wall speed is chosen for looks.
-- Measured: the stock file printed in 35m15 against 34m36 estimated. The Fast file is not printed yet,
-  so 8000 mm/s2 on walls is still a calculation, not a judged part.
+- Printed, 9 g part, same spool: stock 35m15 (34m36 estimated), Fast 28m27 (27m38 estimated). Saved
+  6m48, 19%, against 6m58 estimated. Both used 3829 mm of filament.
+- Judged side by side by the owner (12-30): largely indistinguishable, surface finish basically the
+  same, so 8000 mm/s2 and 200 mm/s on outer walls pass on this part. Both lifted at the thinnest
+  corner. One part, one material, one printer.
 - A sliced file leaves its last `SET_VELOCITY_LIMIT` behind: `max_accel` read 3000 after this print,
   8000 before. Anything that reads the live limit as the printer's own is wrong after a print.
 - Klipper also keeps M220 and M221 from print to print. A labeled test resets both.
