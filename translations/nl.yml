@@ -1237,6 +1237,7 @@ translations:
   Choose Layer: Laag kiezen
   Choose Model: Model kiezen
   Choose an existing filament, or tap + New to create one.: Kies een bestaand filament of tik op + Nieuw om er een te maken.
+  Choose both axes or one, then tap Measure resonances.: 'Kies beide assen of één en tik op ''Resonanties meten''.'
   Choose display language: Kies de schermtaal
   Choose head: Kies kop
   Choose how frames are captured during printing: Kies hoe beelden worden vastgelegd tijdens het printen
@@ -2758,6 +2759,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: De Moonraker-plug-in van HelixScreen is geïnstalleerd; die gebruikt hij voor de opties vóór het printen. Beheer hem in het scherm Geavanceerd.
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: De hulpmacro's van HelixScreen zijn geïnstalleerd in de printerconfig. Installeer updates in het scherm Geavanceerd.
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: De hulpmacro's van HelixScreen zijn geïnstalleerd in de printerconfig. Werk ze bij of verwijder ze in het scherm Geavanceerd.
+  Help: 'Help'
   Help & About: Help & info
   Help Improve HelixScreen: Help HelixScreen verbeteren
   Help improve HelixScreen?: HelixScreen helpen verbeteren?
@@ -3302,6 +3304,7 @@ translations:
   Length of filament to purge: Lengte filament om te purgen
   'Length:': 'Lengte:'
   Less ramming, or a higher band: Minder ramming, of een hogere band
+  Less vibration is better. Less smoothing keeps more detail.: 'Minder trilling is beter. Minder afvlakking behoudt meer detail.'
   Let a browser tap and drag on this screen: Laat een browser tikken en slepen op dit scherm
   Let the ring cool: Laat de ring afkoelen
   Let's take a quick tour so you can find things fast.: Laten we een korte rondleiding doen, zodat je alles snel vindt.
@@ -3637,6 +3640,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Meet de X-, Y- en Z-offset van elke printkop, zodat elke kop op dezelfde plek print. Duurt ongeveer 20 minuten.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: Meet het bed bij elke stelschroef en geeft aan hoe ver je moet draaien. Uitvoeren op het scherm Bedschroeven afstellen.
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: Meet trillingen voor input shaping. Voer resonantietests uit op het scherm Input shaper.
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Meet de trillingen van de printer en kiest een shaper tegen ringing.'
   Measuring: Meten
   Measuring accelerometer noise...: Ruis van accelerometer meten...
   'Measuring again. Before: {}': 'Opnieuw meten. Eerder: {}'
@@ -3783,6 +3787,7 @@ translations:
   Needed for Web Setup, and for control when required: Nodig voor Web Setup, en voor bediening waar vereist
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : Door de printventilator te benoemen kan MPC rekening houden met de koeling. Klipper herstart, daarna wordt deze verwarming gekalibreerd. Dat duurt enkele minuten op temperatuur.
+  Needs an accelerometer set up in your printer's configuration.: 'Vereist een versnellingsmeter in de printerconfiguratie.'
   Needs attention: Aandacht nodig
   Needs repair from a web interface: Moet worden hersteld via een webinterface
   Needs sync feedback on, or an encoder: 'Vereist sync-feedback aan, of een encoder'
@@ -5258,6 +5263,7 @@ translations:
   Save to Spoolman: Opslaan in Spoolman
   Save to the printer config?: Opslaan in de printerconfiguratie?
   Save writes the print's material; off, it saves one offset for every print: Opslaan schrijft het materiaal van de print; uit, slaat het één offset op voor elke print
+  Save writes the shaper to your printer.: '''Opslaan'' schrijft de shaper naar de printer.'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Opslaan schrijft deze waarden naar de extrudersectie van de config en herstart Klipper. Behouden gebruikt ze tot de volgende herstart.
   Save {} mm for {}? Other materials keep their own offsets.: '{} mm opslaan voor {}? Andere materialen behouden hun eigen offsets.'
   Saved: Opgeslagen
@@ -6541,6 +6547,7 @@ translations:
   : De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Mogelijk weigert de printer een slot te laden tot het eruit is. Toch starten?
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : De printkop homet indien nodig, laat de riemen één keer rondlopen en parkeert waar de riemen gemeten worden. De motoren blijven aan, zodat elke riem op zijn eigen stuk trilt. Handen weg.
+  The toolhead homes, then shakes loudly for a few minutes.: 'De printkop gaat naar home en trilt dan enkele minuten luid.'
   The toolhead is already loaded: De printkop is al geladen
   The toolhead is not homed, so this would home into the print: De printkop is niet gehomed, dus homen zou in de print rijden
   The toolhead is not loaded: De printkop is niet geladen
@@ -6888,6 +6895,7 @@ translations:
 
 
     De plug-in installeren duurt even en vereist geen herstart.'
+  To use another shaper, tap its name above the chart.: 'Tik voor een andere shaper op de naam boven de grafiek.'
   To use the lanes, pull the filament out of the toolhead by hand.: Trek het filament met de hand uit de printkop om de banen te gebruiken.
   'Today: {} · last tuned {}': 'Vandaag: {} · laatst afgesteld {}'
   Toggle: Schakelen

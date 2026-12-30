@@ -1232,6 +1232,7 @@ translations:
   "Choose Layer": "Katman Seç"
   "Choose Model": "Model Seç"
   "Choose an existing filament, or tap + New to create one.": "Mevcut bir filament seçin veya oluşturmak için + Yeni'ye dokunun."
+  Choose both axes or one, then tap Measure resonances.: 'İki ekseni veya birini seçip “Rezonansları ölç”e dokunun.'
   "Choose display language": "Ekran dilini seçin"
   "Choose head": "Baskı kafası seçin"
   "Choose how frames are captured during printing": "Baskı sırasında görüntülerin nasıl yakalanacağını seçin"
@@ -2712,6 +2713,7 @@ translations:
   "HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.": "Baskı öncesi seçenekleri çalıştıran HelixScreen Moonraker eklentisi kurulu. Gelişmiş ekranından yönetebilirsiniz."
   "HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.": "HelixScreen yardımcı makroları yazıcı yapılandırmasında kurulu. Güncellemeleri Gelişmiş ekranından yükleyebilirsiniz."
   "HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.": "HelixScreen yardımcı makroları yazıcı yapılandırmasında kurulu. Gelişmiş ekranından güncelleyebilir veya kaldırabilirsiniz."
+  Help: 'Yardım'
   "Help & About": "Yardım ve Hakkında"
   "Help Improve HelixScreen": "HelixScreen’i Geliştirmeye Yardımcı Ol"
   "Help improve HelixScreen?": "HelixScreen’in geliştirilmesine yardımcı olmak ister misiniz?"
@@ -3220,6 +3222,7 @@ translations:
   "Length of filament to purge": "Temizleme sırasında atılacak filament uzunluğu"
   "Length:": "Uzunluk:"
   "Less ramming, or a higher band": "Daha az filament itme veya daha yüksek soğutma bölgesi"
+  Less vibration is better. Less smoothing keeps more detail.: 'Az titreşim daha iyidir. Az yumuşatma daha çok ayrıntı korur.'
   "Let a browser tap and drag on this screen": "Tarayıcının bu ekranda dokunma ve sürükleme yapmasına izin ver"
   Let the ring cool: "Halkanın soğumasını bekleyin"
   "Let's take a quick tour so you can find things fast.": "Özellikleri kolay bulabilmeniz için kısa bir tur yapalım."
@@ -3514,6 +3517,7 @@ translations:
   "Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.": "Her baskı kafasının X, Y ve Z ofsetlerini ölçerek tüm kafaların aynı noktaya baskı yapmasını sağlar. Yaklaşık 20 dakika sürer."
   "Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.": "Her ayar vidasının bulunduğu noktada tablayı ölçer ve vidanın ne kadar döndürülmesi gerektiğini belirtir. Vida Eğimi ekranından çalıştırın."
   "Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.": "Input Shaper için titreşimi ölçer. Rezonans testlerini Input Shaper ekranından çalıştırın."
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Yazıcının titreşimini ölçer ve ringing''i azaltan bir shaper seçer.'
   "Measuring": "Ölçülüyor"
   "Measuring accelerometer noise...": "İvmeölçer gürültüsü ölçülüyor..."
   'Measuring again. Before: {}': "Yeniden ölçülüyor. Önceki: {}"
@@ -3647,6 +3651,7 @@ translations:
   "Needed for Web Setup, and for control when required": "Web Kurulumu ve gerektiğinde kontrol için gerekli"
   ? "Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature."
   : "Parça fanının adlandırılması, MPC’nin soğutma etkisini hesaba katmasını sağlar. Klipper yeniden başlar ve ardından bu ısıtıcı kalibre edilir. İşlem çalışma sıcaklığında birkaç dakika sürer."
+  Needs an accelerometer set up in your printer's configuration.: 'Yazıcı yapılandırmasında kurulu bir ivmeölçer gerekir.'
   "Needs attention": "Müdahale gerekiyor"
   "Needs repair from a web interface": "Web arayüzünden onarım gerekiyor"
   Needs sync feedback on, or an encoder: 'Senkronizasyon geri bildirimi açık olmalı ya da bir enkoder gerekir'
@@ -5097,6 +5102,7 @@ translations:
   "Save to Spoolman": "Spoolman'a Kaydet"
   "Save to the printer config?": "Yazıcı yapılandırmasına kaydedilsin mi?"
   "Save writes the print's material; off, it saves one offset for every print": "Kaydet seçeneği baskının malzeme ofsetini yazar; kapalıyken tüm baskılar için tek bir ofset kaydeder"
+  Save writes the shaper to your printer.: '“Kaydet” shaper''ı yazıcıya yazar.'
   "Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.": "Kaydet, değerleri ekstrüder yapılandırmasına yazar ve Klipper'ı yeniden başlatır. Koru ise sonraki yeniden başlatmaya kadar uygular."
   "Save {} mm for {}? Other materials keep their own offsets.": "{} için {} mm kaydedilsin mi? Diğer malzemelerin ofsetleri korunur."
   "Saved": "Kaydedildi"
@@ -6342,6 +6348,7 @@ translations:
   : "Baskı kafasında filament var ancak hiçbir AMS yuvası yüklü göstermiyor. Temizlenene kadar yazıcı yeni yuvadan yüklemeyi reddedebilir. Yine de başlatılsın mı?"
   ? "The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off."
   : "Baskı kafası gerekirse referans konumuna gider, kayışları bir tur hareket ettirir ve ölçüm konumunda park eder. Her kayışın kendi açıklığında titreşmesi için motorlar açık kalır. Dokunmayın."
+  The toolhead homes, then shakes loudly for a few minutes.: 'Baskı kafası sıfırlanır, sonra birkaç dakika gürültüyle titrer.'
   "The toolhead is already loaded": "Baskı kafasında zaten filament yüklü"
   "The toolhead is not homed, so this would home into the print": "Baskı kafası referanslanmamış; bu işlem baskının üzerine referanslama yapabilir"
   "The toolhead is not loaded": "Baskı kafasında filament yüklü değil"
@@ -6661,6 +6668,7 @@ translations:
   : "Filament eşlemesi için HelixScreen, baskıdan önce iş dosyasını yeniden yazar. Bu yazıcının Moonraker sürümü, HelixPrint eklentisinin daha sonra özgün dosya adını geri yüklemesi için fazla eskidir. Bu yüzden tamamlanan baskı, yeniden yazılmış dosya adıyla listelenir. Filament Eşleme normal çalışır."
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "HelixScreen, filament eşlemesi için baskıdan önce iş dosyasını yeniden yazar. HelixPrint eklentisi yoksa yazdırma geçmişine bu değiştirilmiş kopya kaydedilir. Bu nedenle tamamlanan işler, seçtiğiniz dosya adı yerine modified_1730824_benchy.gcode benzeri adlarla listelenir.\n\nEklentinin kurulumu kısa sürer ve yeniden başlatma gerektirmez."
+  To use another shaper, tap its name above the chart.: 'Başka bir shaper için grafiğin üstündeki adına dokunun.'
   "To use the lanes, pull the filament out of the toolhead by hand.": "Kanalları kullanmak için filamenti baskı kafasından elle çıkarın."
   "Today: {} · last tuned {}": "Bugün: {} · son ayarlama: {}"
   "Toggle": "Değiştir"

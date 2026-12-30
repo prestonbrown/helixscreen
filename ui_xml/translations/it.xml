@@ -1155,6 +1155,7 @@
   <translation tag="Choose a lane" it="Scegli una corsia"/>
   <translation tag="Choose a material to save this." it="Scegli un materiale per salvare."/>
   <translation tag="Choose an existing filament, or tap + New to create one." it="Scegli un filamento esistente, o tocca + Nuovo per crearne uno."/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." it="Scegli entrambi gli assi o uno, poi tocca «Misura risonanze»."/>
   <translation tag="Choose display language" it="Scegli lingua di visualizzazione"/>
   <translation tag="Choose head" it="Scegli testina"/>
   <translation tag="Choose how frames are captured during printing" it="Scegli come vengono catturati i fotogrammi durante la stampa"/>
@@ -2602,6 +2603,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." it="Il plugin Moonraker di HelixScreen è installato e serve per le opzioni pre-stampa. Gestiscilo nella schermata Avanzate."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." it="Le macro di supporto di HelixScreen sono installate nella configurazione della stampante. Installa gli aggiornamenti nella schermata Avanzate."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." it="Le macro di supporto di HelixScreen sono installate nella configurazione della stampante. Aggiornale o rimuovile nella schermata Avanzate."/>
+  <translation tag="Help" it="Aiuto"/>
   <translation tag="Help &amp; About" it="Aiuto e info"/>
   <translation tag="Help Improve HelixScreen" it="Aiuta a migliorare HelixScreen"/>
   <translation tag="Help improve HelixScreen?" it="Aiutare a migliorare HelixScreen?"/>
@@ -3103,6 +3105,7 @@
   <translation tag="Length of filament to purge" it="Lunghezza di filamento da spurgare"/>
   <translation tag="Length:" it="Lunghezza:"/>
   <translation tag="Less ramming, or a higher band" it="Meno compattazione o una zona più alta"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." it="Meno vibrazione è meglio. Meno levigatura conserva più dettagli."/>
   <translation tag="Let a browser tap and drag on this screen" it="Consenti a un browser di toccare e trascinare su questo schermo"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." it="Lascialo raffreddare, riduci run_current per {1} o migliora il raffreddamento dei driver, poi riavvia il firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" it="Lascia che i tenditori della stampante regolino le cinghie"/>
@@ -3415,6 +3418,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." it="Misura l&apos;offset X, Y e Z di ogni testina perché tutte stampino nello stesso punto. Richiede circa 20 minuti."/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." it="Misura il piano a ogni vite di regolazione e indica di quanto girarla. Eseguilo nella schermata Inclinazione viti."/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." it="Misura le vibrazioni per l&apos;input shaping. Esegui i test di risonanza nella schermata Input Shaper."/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." it="Misura le vibrazioni della stampante e sceglie uno shaper contro il ringing."/>
   <translation tag="Measuring" it="Misurazione"/>
   <translation tag="Measuring accelerometer noise..." it="Misurazione del rumore dell&apos;accelerometro..."/>
   <translation tag="Measuring again. Before: {}" it="Nuova misura. Prima: {}"/>
@@ -3547,6 +3551,7 @@
   <translation tag="Needed for Web Setup, and for control when required" it="Necessario per Web Setup e per il controllo quando richiesto"/>
   <translation tag="Needs a bigger tile" it="Serve un riquadro più grande"/>
   <translation tag="Needs a newer Moonraker to hold uploads." it="Richiede un Moonraker più recente per trattenere i caricamenti."/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." it="Richiede un accelerometro configurato nella stampante."/>
   <translation tag="Needs attention" it="Richiede attenzione"/>
   <translation tag="Needs file analysis, which isn&apos;t running." it="Richiede l&apos;analisi dei file, che non è attiva."/>
   <translation tag="Needs repair from a web interface" it="Da riparare tramite un&apos;interfaccia web"/>
@@ -4995,6 +5000,7 @@
   <translation tag="Save to Spoolman" it="Salva su Spoolman"/>
   <translation tag="Save to the printer config?" it="Salvare nella configurazione della stampante?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" it="Salva scrive il materiale della stampa; disattivato, salva un offset per tutte le stampe"/>
+  <translation tag="Save writes the shaper to your printer." it="«Salva» scrive lo shaper nella stampante."/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." it="Salva scrive questi valori nella sezione dell&apos;estrusore della configurazione e riavvia Klipper. Mantieni li usa fino al prossimo riavvio."/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." it="Salvare {} mm per {}? Gli altri materiali mantengono i propri offset."/>
   <translation tag="Saved" it="Salvato"/>
@@ -6265,6 +6271,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" it="La testina contiene filamento ma nessuno slot AMS lo riporta come caricato. Estrailo manualmente prima di stampare. Avviare comunque?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" it="La testina contiene filamento ma nessuno slot AMS lo riporta come caricato. La stampante potrebbe rifiutare il caricamento di uno slot finché non viene svuotata. Avviare comunque?"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." it="La testina esegue l’homing se serve, fa girare le cinghie una volta e si parcheggia dove le cinghie vengono misurate. I motori restano accesi, così ogni cinghia vibra sul proprio tratto. Non toccare la stampante."/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." it="La testina fa l&apos;homing, poi vibra rumorosamente per qualche minuto."/>
   <translation tag="The toolhead is already loaded" it="La testina è già carica"/>
   <translation tag="The toolhead is not homed, so this would home into the print" it="La testina non ha eseguito l&apos;homing, l&apos;homing finirebbe contro la stampa"/>
   <translation tag="The toolhead is not loaded" it="La testina non è carica"/>
@@ -6545,6 +6552,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" it="Per creare i video, esegui questo sulla stampante via SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." it="Per mappare il filamento, HelixScreen riscrive il file di stampa prima di stamparlo. Il Moonraker di questa stampante è troppo vecchio perché il plugin HelixPrint ripristini in seguito il nome del file originale, quindi il lavoro completato viene elencato con il nome riscritto. La mappatura filamento stessa funziona normalmente."/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." it="Per mappare il filamento, HelixScreen riscrive il file di stampa prima di stamparlo. Senza il plugin HelixPrint, la copia riscritta è quella che finisce nella cronologia di stampa, quindi i lavori completati vengono elencati con nomi come modified_1730824_benchy.gcode invece del file scelto.&#10;&#10;L&apos;installazione del plugin richiede un momento e non è necessario riavviare."/>
+  <translation tag="To use another shaper, tap its name above the chart." it="Per un altro shaper, tocca il suo nome sopra il grafico."/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." it="Per usare le corsie, estrai il filamento dalla testina a mano."/>
   <translation tag="Today: {} · last tuned {}" it="Ora: {} · ultima regolazione: {}"/>
   <translation tag="Toggle" it="Alterna"/>

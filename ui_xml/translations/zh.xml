@@ -1155,6 +1155,7 @@
   <translation tag="Choose a lane" zh="选择耗材通道"/>
   <translation tag="Choose a material to save this." zh="请选择材料以保存。"/>
   <translation tag="Choose an existing filament, or tap + New to create one." zh="选择已有耗材，或点击 + 新建来创建。"/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." zh="选择两个轴或一个轴，然后点按“测量共振”。"/>
   <translation tag="Choose display language" zh="选择显示语言"/>
   <translation tag="Choose head" zh="选择打印头"/>
   <translation tag="Choose how frames are captured during printing" zh="选择打印期间的帧捕获方式"/>
@@ -1936,7 +1937,7 @@
   <translation tag="Everything else was saved. Rename the material as one word using letters, digits, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字以及 + - _ . ( ) / 将材料重命名为不含空格的名称"/>
   <translation tag="Everything else was saved. Rename the material using letters, digits, spaces, and + - _ . ( ) /" zh="其他内容均已保存。请使用字母、数字、空格以及 + - _ . ( ) / 重命名材料"/>
   <translation tag="Everything&apos;s ready" zh="一切就绪"/>
-  <translation tag="Excellent" zh="优秀"/>
+  <translation tag="Excellent" zh="极佳"/>
   <translation tag="Excellent Accuracy" zh="精度极佳"/>
   <translation tag="Exception: {}" zh="异常: {}"/>
   <translation tag="Exclude" zh="排除"/>
@@ -2120,7 +2121,7 @@
   <translation tag="Failed: {}. Saves {}" zh="失败：{}。将保存 {}"/>
   <translation tag="Failure Reason" zh="失败原因"/>
   <translation tag="Faint lines: compensation off. Bright lines: compensation on." zh="浅色线条：补偿关闭。亮色线条：补偿开启。"/>
-  <translation tag="Fair" zh="一般"/>
+  <translation tag="Fair" zh="尚可"/>
   <translation tag="Fair match" zh="匹配中等"/>
   <translation tag="Fan" zh="风扇"/>
   <translation tag="Fan Calibration" zh="风扇校准"/>
@@ -2602,6 +2603,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." zh="已安装 HelixScreen 的 Moonraker 插件，用于执行打印前选项。可在高级页面管理。"/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." zh="HelixScreen 辅助宏已安装在打印机配置中。可在高级页面安装更新。"/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." zh="HelixScreen 辅助宏已安装在打印机配置中。可在高级页面更新或移除。"/>
+  <translation tag="Help" zh="帮助"/>
   <translation tag="Help &amp; About" zh="帮助与关于"/>
   <translation tag="Help Improve HelixScreen" zh="帮助改进 HelixScreen"/>
   <translation tag="Help improve HelixScreen?" zh="帮助改进 HelixScreen？"/>
@@ -3103,6 +3105,7 @@
   <translation tag="Length of filament to purge" zh="要排出的耗材长度"/>
   <translation tag="Length:" zh="长度："/>
   <translation tag="Less ramming, or a higher band" zh="减少填充或抬高区间"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." zh="振动越小越好。平滑越少，细节保留越多。"/>
   <translation tag="Let a browser tap and drag on this screen" zh="允许浏览器在此屏幕上点击和拖动"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." zh="请等待冷却，降低 {1} 的 run_current 或改善驱动散热，然后重启固件。"/>
   <translation tag="Let the printer&apos;s tensioners set the belts" zh="由打印机的张紧器调整皮带"/>
@@ -3415,6 +3418,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." zh="测量每个工具头的 X、Y、Z 偏移，使所有工具头打印在同一位置。约需 20 分钟。"/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." zh="在每个调节螺丝处测量热床,并告诉你该拧多少。在螺丝倾斜界面运行。"/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." zh="测量振动以进行输入整形。在输入整形器界面运行共振测试。"/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." zh="测量打印机振动，并选择可减少振纹的整形器。"/>
   <translation tag="Measuring" zh="测量中"/>
   <translation tag="Measuring accelerometer noise..." zh="正在测量加速度计噪声..."/>
   <translation tag="Measuring again. Before: {}" zh="重新测量。之前：{}"/>
@@ -3547,6 +3551,7 @@
   <translation tag="Needed for Web Setup, and for control when required" zh="Web Setup 需要此代码；开启要求时，控制也需要"/>
   <translation tag="Needs a bigger tile" zh="需要更大的磁贴"/>
   <translation tag="Needs a newer Moonraker to hold uploads." zh="需要更新的 Moonraker 才能暂缓上传。"/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." zh="需要在打印机配置中设置加速度计。"/>
   <translation tag="Needs attention" zh="需要处理"/>
   <translation tag="Needs file analysis, which isn&apos;t running." zh="需要文件分析，但它未在运行。"/>
   <translation tag="Needs repair from a web interface" zh="需要通过网页界面修复"/>
@@ -4995,6 +5000,7 @@
   <translation tag="Save to Spoolman" zh="保存到 Spoolman"/>
   <translation tag="Save to the printer config?" zh="保存到打印机配置？"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" zh="保存会写入本次打印的材料；关闭时为所有打印保存同一个偏移"/>
+  <translation tag="Save writes the shaper to your printer." zh="点按“保存”将整形器写入打印机。"/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." zh="保存会将这些值写入挤出机配置段并重启 Klipper。保留则使用这些值直到下次重启。"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." zh="保存 {} mm 到 {}？其他材料保持各自的偏移。"/>
   <translation tag="Saved" zh="已保存"/>
@@ -6265,6 +6271,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" zh="工具头内有耗材，但没有 AMS 槽位报告已装载。请在打印前手动取出耗材。仍要开始打印吗？"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" zh="工具头内有耗材，但没有 AMS 槽位报告已装载。在清空之前，打印机可能拒绝装载槽位。仍要开始打印吗？"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." zh="如有需要，打印头会先归零，让皮带运转一圈，然后停在测量皮带的位置。电机保持通电，这样每条皮带只在自己的那一段上振动。请勿触碰打印机。"/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." zh="工具头先归零，然后大幅振动几分钟，声音很大。"/>
   <translation tag="The toolhead is already loaded" zh="工具头已加载"/>
   <translation tag="The toolhead is not homed, so this would home into the print" zh="工具头尚未归位，归位会使喷嘴碰到打印件"/>
   <translation tag="The toolhead is not loaded" zh="工具头未加载"/>
@@ -6545,6 +6552,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" zh="要生成视频，请通过 SSH 在打印机上运行："/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." zh="为了映射耗材，HelixScreen 会在打印前改写任务文件。此打印机的 Moonraker 版本过旧，HelixPrint 插件无法在之后恢复原始文件名，因此完成的任务将以改写后的名称显示。耗材映射本身可正常工作。"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." zh="为了映射耗材，HelixScreen 会在打印前改写任务文件。如果没有 HelixPrint 插件，进入打印历史的就是改写后的副本，因此完成的任务会以类似 modified_1730824_benchy.gcode 的名称显示，而不是您选择的文件。&#10;&#10;安装插件很快，无需重启。"/>
+  <translation tag="To use another shaper, tap its name above the chart." zh="要改用其他整形器，请点按图表上方的名称。"/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." zh="要使用耗材通道，请用手将耗材从工具头中拔出。"/>
   <translation tag="Today: {} · last tuned {}" zh="当前：{} · 上次调校：{}"/>
   <translation tag="Toggle" zh="切换"/>

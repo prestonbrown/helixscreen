@@ -1236,6 +1236,7 @@ translations:
   Choose Layer: 'Выбрать слой'
   Choose Model: Выберите модель
   Choose an existing filament, or tap + New to create one.: Выберите существующий филамент или нажмите + Новый, чтобы создать.
+  Choose both axes or one, then tap Measure resonances.: 'Выберите обе оси или одну и нажмите «Измерить резонансы».'
   Choose display language: Выберите язык интерфейса
   Choose head: Выберите головку
   Choose how frames are captured during printing: Выберите способ захвата кадров во время печати
@@ -2745,6 +2746,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: 'Плагин Moonraker для HelixScreen установлен; он нужен для параметров перед печатью. Управляйте им на экране «Дополнительно».'
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: 'Вспомогательные макросы HelixScreen установлены в конфигурации принтера. Устанавливайте обновления на экране «Дополнительно».'
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: 'Вспомогательные макросы HelixScreen установлены в конфигурации принтера. Обновите или удалите их на экране «Дополнительно».'
+  Help: 'Справка'
   Help & About: Помощь и о программе
   Help Improve HelixScreen: Помогите улучшить HelixScreen
   Help improve HelixScreen?: Помочь улучшить HelixScreen?
@@ -3272,6 +3274,7 @@ translations:
   Length of filament to purge: 'Длина филамента для прочистки'
   'Length:': 'Длина:'
   Less ramming, or a higher band: 'Меньше рэмминга или выше зона'
+  Less vibration is better. Less smoothing keeps more detail.: 'Меньше вибрации — лучше. Меньше сглаживания — больше деталей.'
   Let a browser tap and drag on this screen: 'Разрешить браузеру нажимать и перетаскивать на этом экране'
   Let the ring cool: Дайте кольцу остыть
   Let's take a quick tour so you can find things fast.: 'Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное.'
@@ -3568,6 +3571,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Измеряет смещение X, Y и Z каждой головки, чтобы все печатали в одной точке. Занимает около 20 минут.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: 'Измеряет стол у каждого регулировочного винта и показывает, насколько его повернуть. Запускается на экране «Наклон винтов».'
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: 'Измеряет вибрацию для input shaping. Тесты резонанса запускаются на экране Input Shaper.'
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Измеряет вибрации принтера и подбирает шейпер против эха.'
   Measuring: 'Измерение'
   Measuring accelerometer noise...: 'Измерение шума акселерометра...'
   'Measuring again. Before: {}': 'Измеряем снова. До этого: {}'
@@ -3698,6 +3702,7 @@ translations:
   Needed for Web Setup, and for control when required: 'Нужен для Web Setup, а также для управления, если он требуется'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Указание вентилятора детали позволяет MPC учитывать его охлаждение. Klipper перезапустится, затем этот нагреватель будет откалиброван. Это займёт несколько минут при рабочей температуре.'
+  Needs an accelerometer set up in your printer's configuration.: 'Нужен акселерометр, настроенный в конфигурации принтера.'
   Needs attention: Требует внимания
   Needs repair from a web interface: 'Требуется восстановление через веб-интерфейс'
   Needs sync feedback on, or an encoder: 'Нужна включённая обратная связь синхронизации или энкодер'
@@ -5160,6 +5165,7 @@ translations:
   Save to Spoolman: Сохранить в Spoolman
   Save to the printer config?: "Сохранить в конфигурацию принтера?"
   Save writes the print's material; off, it saves one offset for every print: "Сохранение пишет материал печати; выкл. — одно смещение для всех печатей"
+  Save writes the shaper to your printer.: '«Сохранить» записывает шейпер в принтер.'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Сохранить записывает эти значения в секцию экструдера конфигурации и перезапускает Klipper. Оставить применяет их до следующего перезапуска."
   Save {} mm for {}? Other materials keep their own offsets.: "Сохранить {} мм для {}? Другие материалы сохранят свои смещения."
   Saved: 'Сохранено'
@@ -6447,6 +6453,7 @@ translations:
   : 'В печатающей головке есть филамент, но ни один слот AMS не сообщает о его загрузке. Принтер может отказаться загружать слот, пока она не будет очищена. Всё равно начать?'
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : 'Голова при необходимости паркуется в ноль, прогоняет ремни один круг и встаёт туда, где ремни измеряются. Моторы остаются включёнными, поэтому каждый ремень звучит на своём участке. Не трогайте принтер.'
+  The toolhead homes, then shakes loudly for a few minutes.: 'Головка паркуется, затем несколько минут громко вибрирует.'
   The toolhead is already loaded: Печатающая головка уже загружена
   The toolhead is not homed, so this would home into the print: 'Печатающая головка не запаркована, парковка ударит её о модель'
   The toolhead is not loaded: Печатающая головка не загружена
@@ -6777,6 +6784,7 @@ translations:
   : Чтобы сопоставить филамент, HelixScreen переписывает файл задания перед печатью. Moonraker этого принтера слишком старый, чтобы плагин HelixPrint потом восстановил исходное имя файла, поэтому выполненное задание отображается под изменённым именем. Само сопоставление филамента работает нормально.
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "Чтобы сопоставить филамент, HelixScreen переписывает файл задания перед печатью. Без плагина HelixPrint в историю печати попадает изменённая копия, поэтому выполненные задания отображаются под именами вроде modified_1730824_benchy.gcode вместо выбранного файла.\n\nУстановка плагина занимает немного времени и не требует перезапуска."
+  To use another shaper, tap its name above the chart.: 'Чтобы выбрать другой шейпер, нажмите его имя над графиком.'
   To use the lanes, pull the filament out of the toolhead by hand.: "Чтобы использовать каналы, вытяните филамент из печатающей головки вручную."
   'Today: {} · last tuned {}': 'Сейчас: {} · последняя настройка: {}'
   Toggle: Переключить

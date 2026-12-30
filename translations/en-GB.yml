@@ -1245,6 +1245,7 @@ translations:
   Choose Layer: ''
   Choose Model: ''
   Choose an existing filament, or tap + New to create one.: ''
+  Choose both axes or one, then tap Measure resonances.: ''
   Choose display language: ''
   Choose head: ''
   Choose how frames are captured during printing: ''
@@ -2738,6 +2739,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: ''
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: ''
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: ''
+  Help: ''
   Help & About: ''
   Help Improve HelixScreen: ''
   Help improve HelixScreen?: ''
@@ -3253,6 +3255,7 @@ translations:
   Length of filament to purge: ''
   'Length:': ''
   Less ramming, or a higher band: ''
+  Less vibration is better. Less smoothing keeps more detail.: ''
   Let a browser tap and drag on this screen: ''
   Let the ring cool: ''
   Let's take a quick tour so you can find things fast.: ''
@@ -3546,6 +3549,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: ''
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: ''
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: ''
+  Measures your printer's vibration and picks a shaper to reduce ringing.: ''
   Measuring: ''
   Measuring accelerometer noise...: ''
   'Measuring again. Before: {}': ''
@@ -3680,6 +3684,7 @@ translations:
   Needed for Web Setup, and for control when required: ''
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : ''
+  Needs an accelerometer set up in your printer's configuration.: ''
   Needs attention: ''
   Needs repair from a web interface: ''
   Needs sync feedback on, or an encoder: ''
@@ -5142,6 +5147,7 @@ translations:
   Save to Spoolman: ''
   Save to the printer config?: ''
   Save writes the print's material; off, it saves one offset for every print: ''
+  Save writes the shaper to your printer.: ''
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: ''
   Save {} mm for {}? Other materials keep their own offsets.: ''
   Saved: ''
@@ -6416,6 +6422,7 @@ translations:
   : ''
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : ''
+  The toolhead homes, then shakes loudly for a few minutes.: ''
   The toolhead is already loaded: ''
   The toolhead is not homed, so this would home into the print: ''
   The toolhead is not loaded: ''
@@ -6743,6 +6750,7 @@ translations:
   : ''
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : ""
+  To use another shaper, tap its name above the chart.: ''
   To use the lanes, pull the filament out of the toolhead by hand.: ''
   'Today: {} · last tuned {}': ''
   Toggle: ''

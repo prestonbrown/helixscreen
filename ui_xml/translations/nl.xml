@@ -1155,6 +1155,7 @@
   <translation tag="Choose a lane" nl="Kies een baan"/>
   <translation tag="Choose a material to save this." nl="Kies een materiaal om dit op te slaan."/>
   <translation tag="Choose an existing filament, or tap + New to create one." nl="Kies een bestaand filament of tik op + Nieuw om er een te maken."/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." nl="Kies beide assen of één en tik op &apos;Resonanties meten&apos;."/>
   <translation tag="Choose display language" nl="Kies de schermtaal"/>
   <translation tag="Choose head" nl="Kies kop"/>
   <translation tag="Choose how frames are captured during printing" nl="Kies hoe beelden worden vastgelegd tijdens het printen"/>
@@ -2602,6 +2603,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." nl="De Moonraker-plug-in van HelixScreen is geïnstalleerd; die gebruikt hij voor de opties vóór het printen. Beheer hem in het scherm Geavanceerd."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." nl="De hulpmacro&apos;s van HelixScreen zijn geïnstalleerd in de printerconfig. Installeer updates in het scherm Geavanceerd."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." nl="De hulpmacro&apos;s van HelixScreen zijn geïnstalleerd in de printerconfig. Werk ze bij of verwijder ze in het scherm Geavanceerd."/>
+  <translation tag="Help" nl="Help"/>
   <translation tag="Help &amp; About" nl="Help &amp; info"/>
   <translation tag="Help Improve HelixScreen" nl="Help HelixScreen verbeteren"/>
   <translation tag="Help improve HelixScreen?" nl="HelixScreen helpen verbeteren?"/>
@@ -3103,6 +3105,7 @@
   <translation tag="Length of filament to purge" nl="Lengte filament om te purgen"/>
   <translation tag="Length:" nl="Lengte:"/>
   <translation tag="Less ramming, or a higher band" nl="Minder ramming, of een hogere band"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." nl="Minder trilling is beter. Minder afvlakking behoudt meer detail."/>
   <translation tag="Let a browser tap and drag on this screen" nl="Laat een browser tikken en slepen op dit scherm"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." nl="Laat afkoelen, verlaag run_current voor {1} of verbeter de koeling van de drivers en herstart dan de firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" nl="Laat de spanners van de printer de riemen afstellen"/>
@@ -3415,6 +3418,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." nl="Meet de X-, Y- en Z-offset van elke printkop, zodat elke kop op dezelfde plek print. Duurt ongeveer 20 minuten."/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." nl="Meet het bed bij elke stelschroef en geeft aan hoe ver je moet draaien. Uitvoeren op het scherm Bedschroeven afstellen."/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." nl="Meet trillingen voor input shaping. Voer resonantietests uit op het scherm Input shaper."/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." nl="Meet de trillingen van de printer en kiest een shaper tegen ringing."/>
   <translation tag="Measuring" nl="Meten"/>
   <translation tag="Measuring accelerometer noise..." nl="Ruis van accelerometer meten..."/>
   <translation tag="Measuring again. Before: {}" nl="Opnieuw meten. Eerder: {}"/>
@@ -3547,6 +3551,7 @@
   <translation tag="Needed for Web Setup, and for control when required" nl="Nodig voor Web Setup, en voor bediening waar vereist"/>
   <translation tag="Needs a bigger tile" nl="Heeft een grotere tegel nodig"/>
   <translation tag="Needs a newer Moonraker to hold uploads." nl="Vereist een nieuwere Moonraker om uploads in de wacht te zetten."/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." nl="Vereist een versnellingsmeter in de printerconfiguratie."/>
   <translation tag="Needs attention" nl="Aandacht nodig"/>
   <translation tag="Needs file analysis, which isn&apos;t running." nl="Vereist bestandsanalyse, die niet draait."/>
   <translation tag="Needs repair from a web interface" nl="Moet worden hersteld via een webinterface"/>
@@ -4995,6 +5000,7 @@
   <translation tag="Save to Spoolman" nl="Opslaan in Spoolman"/>
   <translation tag="Save to the printer config?" nl="Opslaan in de printerconfiguratie?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" nl="Opslaan schrijft het materiaal van de print; uit, slaat het één offset op voor elke print"/>
+  <translation tag="Save writes the shaper to your printer." nl="&apos;Opslaan&apos; schrijft de shaper naar de printer."/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." nl="Opslaan schrijft deze waarden naar de extrudersectie van de config en herstart Klipper. Behouden gebruikt ze tot de volgende herstart."/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." nl="{} mm opslaan voor {}? Andere materialen behouden hun eigen offsets."/>
   <translation tag="Saved" nl="Opgeslagen"/>
@@ -6265,6 +6271,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" nl="De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Trek het er handmatig uit voor het printen. Toch starten?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" nl="De printkop bevat filament, maar geen AMS-slot meldt het als geladen. Mogelijk weigert de printer een slot te laden tot het eruit is. Toch starten?"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." nl="De printkop homet indien nodig, laat de riemen één keer rondlopen en parkeert waar de riemen gemeten worden. De motoren blijven aan, zodat elke riem op zijn eigen stuk trilt. Handen weg."/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." nl="De printkop gaat naar home en trilt dan enkele minuten luid."/>
   <translation tag="The toolhead is already loaded" nl="De printkop is al geladen"/>
   <translation tag="The toolhead is not homed, so this would home into the print" nl="De printkop is niet gehomed, dus homen zou in de print rijden"/>
   <translation tag="The toolhead is not loaded" nl="De printkop is niet geladen"/>
@@ -6545,6 +6552,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" nl="Voer dit via SSH op je printer uit om video&apos;s te maken:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." nl="Om filament toe te wijzen, herschrijft HelixScreen het printbestand vóór het printen. De Moonraker van deze printer is te oud voor de HelixPrint-plug-in om daarna de oorspronkelijke bestandsnaam te herstellen, dus de voltooide print staat onder de herschreven naam. Filamenttoewijzing zelf werkt normaal."/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." nl="Om filament toe te wijzen, herschrijft HelixScreen het printbestand vóór het printen. Zonder de HelixPrint-plug-in komt de herschreven kopie in je printgeschiedenis, dus voltooide prints staan onder namen als modified_1730824_benchy.gcode in plaats van het bestand dat je koos.&#10;&#10;De plug-in installeren duurt even en vereist geen herstart."/>
+  <translation tag="To use another shaper, tap its name above the chart." nl="Tik voor een andere shaper op de naam boven de grafiek."/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." nl="Trek het filament met de hand uit de printkop om de banen te gebruiken."/>
   <translation tag="Today: {} · last tuned {}" nl="Vandaag: {} · laatst afgesteld {}"/>
   <translation tag="Toggle" nl="Schakelen"/>

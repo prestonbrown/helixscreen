@@ -1155,6 +1155,7 @@
   <translation tag="Choose a lane" en="Choose a lane"/>
   <translation tag="Choose a material to save this." en="Choose a material to save this."/>
   <translation tag="Choose an existing filament, or tap + New to create one." en="Choose an existing filament, or tap + New to create one."/>
+  <translation tag="Choose both axes or one, then tap Measure resonances." en="Choose both axes or one, then tap Measure resonances."/>
   <translation tag="Choose display language" en="Choose display language"/>
   <translation tag="Choose head" en="Choose head"/>
   <translation tag="Choose how frames are captured during printing" en="Choose how frames are captured during printing"/>
@@ -2602,6 +2603,7 @@
   <translation tag="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen." en="HelixScreen&apos;s Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen." en="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Install updates on the Advanced screen."/>
   <translation tag="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen." en="HelixScreen&apos;s helper macros are installed in the printer&apos;s config. Update or remove them on the Advanced screen."/>
+  <translation tag="Help" en="Help"/>
   <translation tag="Help &amp; About" en="Help &amp; About"/>
   <translation tag="Help Improve HelixScreen" en="Help Improve HelixScreen"/>
   <translation tag="Help improve HelixScreen?" en="Help improve HelixScreen?"/>
@@ -3103,6 +3105,7 @@
   <translation tag="Length of filament to purge" en="Length of filament to purge"/>
   <translation tag="Length:" en="Length:"/>
   <translation tag="Less ramming, or a higher band" en="Less ramming, or a higher band"/>
+  <translation tag="Less vibration is better. Less smoothing keeps more detail." en="Less vibration is better. Less smoothing keeps more detail."/>
   <translation tag="Let a browser tap and drag on this screen" en="Let a browser tap and drag on this screen"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." en="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" en="Let the printer&apos;s tensioners set the belts"/>
@@ -3415,6 +3418,7 @@
   <translation tag="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes." en="Measures each toolhead&apos;s X, Y and Z offset so every head prints in the same place. Takes about 20 minutes."/>
   <translation tag="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen." en="Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen."/>
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." en="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen."/>
+  <translation tag="Measures your printer&apos;s vibration and picks a shaper to reduce ringing." en="Measures your printer&apos;s vibration and picks a shaper to reduce ringing."/>
   <translation tag="Measuring" en="Measuring"/>
   <translation tag="Measuring accelerometer noise..." en="Measuring accelerometer noise..."/>
   <translation tag="Measuring again. Before: {}" en="Measuring again. Before: {}"/>
@@ -3547,6 +3551,7 @@
   <translation tag="Needed for Web Setup, and for control when required" en="Needed for Web Setup, and for control when required"/>
   <translation tag="Needs a bigger tile" en="Needs a bigger tile"/>
   <translation tag="Needs a newer Moonraker to hold uploads." en="Needs a newer Moonraker to hold uploads."/>
+  <translation tag="Needs an accelerometer set up in your printer&apos;s configuration." en="Needs an accelerometer set up in your printer&apos;s configuration."/>
   <translation tag="Needs attention" en="Needs attention"/>
   <translation tag="Needs file analysis, which isn&apos;t running." en="Needs file analysis, which isn&apos;t running."/>
   <translation tag="Needs repair from a web interface" en="Needs repair from a web interface"/>
@@ -4995,6 +5000,7 @@
   <translation tag="Save to Spoolman" en="Save to Spoolman"/>
   <translation tag="Save to the printer config?" en="Save to the printer config?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" en="Save writes the print&apos;s material; off, it saves one offset for every print"/>
+  <translation tag="Save writes the shaper to your printer." en="Save writes the shaper to your printer."/>
   <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." en="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart."/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." en="Save {} mm for {}? Other materials keep their own offsets."/>
   <translation tag="Saved" en="Saved"/>
@@ -6265,6 +6271,7 @@
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?"/>
   <translation tag="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?" en="The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?"/>
   <translation tag="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off." en="The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off."/>
+  <translation tag="The toolhead homes, then shakes loudly for a few minutes." en="The toolhead homes, then shakes loudly for a few minutes."/>
   <translation tag="The toolhead is already loaded" en="The toolhead is already loaded"/>
   <translation tag="The toolhead is not homed, so this would home into the print" en="The toolhead is not homed, so this would home into the print"/>
   <translation tag="The toolhead is not loaded" en="The toolhead is not loaded"/>
@@ -6545,6 +6552,7 @@
   <translation tag="To make videos, run this on your printer via SSH:" en="To make videos, run this on your printer via SSH:"/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally." en="To map filament, HelixScreen rewrites the job file before printing it. This printer&apos;s Moonraker is too old for the HelixPrint plugin to restore the original filename afterwards, so the finished job is listed under the rewritten name. Filament Mapping itself works normally."/>
   <translation tag="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart." en="To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.&#10;&#10;Installing the plugin takes a moment and needs no restart."/>
+  <translation tag="To use another shaper, tap its name above the chart." en="To use another shaper, tap its name above the chart."/>
   <translation tag="To use the lanes, pull the filament out of the toolhead by hand." en="To use the lanes, pull the filament out of the toolhead by hand."/>
   <translation tag="Today: {} · last tuned {}" en="Today: {} · last tuned {}"/>
   <translation tag="Toggle" en="Toggle"/>

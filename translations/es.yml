@@ -1236,6 +1236,7 @@ translations:
   Choose Layer: 'Elegir capa'
   Choose Model: Elegir Modelo
   Choose an existing filament, or tap + New to create one.: Elige un filamento o toca + Nuevo para crear uno.
+  Choose both axes or one, then tap Measure resonances.: 'Elige ambos ejes o uno y toca «Medir resonancias».'
   Choose display language: Elija el idioma de visualización
   Choose head: Elegir cabezal
   Choose how frames are captured during printing: Elija cómo se capturan los cuadros durante la impresión
@@ -2745,6 +2746,7 @@ translations:
   HelixScreen's Moonraker plugin is installed, which it uses to run pre-print options. Manage it on the Advanced screen.: 'El plugin de Moonraker de HelixScreen está instalado y lo usa para las opciones previas a la impresión. Gestiónalo en la pantalla Avanzado.'
   HelixScreen's helper macros are installed in the printer's config. Install updates on the Advanced screen.: 'Las macros auxiliares de HelixScreen están instaladas en la configuración de la impresora. Instala las actualizaciones en la pantalla Avanzado.'
   HelixScreen's helper macros are installed in the printer's config. Update or remove them on the Advanced screen.: 'Las macros auxiliares de HelixScreen están instaladas en la configuración de la impresora. Actualízalas o elimínalas en la pantalla Avanzado.'
+  Help: 'Ayuda'
   Help & About: Ayuda y acerca de
   Help Improve HelixScreen: Ayude a mejorar HelixScreen
   Help improve HelixScreen?: ¿Ayudar a mejorar HelixScreen?
@@ -3272,6 +3274,7 @@ translations:
   Length of filament to purge: 'Longitud de filamento a purgar'
   'Length:': 'Longitud:'
   Less ramming, or a higher band: 'Menos compactación o una zona más alta'
+  Less vibration is better. Less smoothing keeps more detail.: 'Menos vibración es mejor. Menos suavizado conserva más detalle.'
   Let a browser tap and drag on this screen: 'Permitir que un navegador toque y arrastre en esta pantalla'
   Let the ring cool: Deja enfriar el anillo
   Let's take a quick tour so you can find things fast.: Hagamos un recorrido rápido para que encuentres las cosas fácilmente.
@@ -3568,6 +3571,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Mide el offset X, Y y Z de cada cabezal para que todos impriman en el mismo lugar. Tarda unos 20 minutos.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: 'Mide la cama en cada tornillo de ajuste e indica cuánto girarlo. Ejecútalo en la pantalla Inclinación de Tornillos.'
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: 'Mide la vibración para el input shaping. Ejecuta las pruebas de resonancia en la pantalla Moldeador de Entrada.'
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Mide la vibración de la impresora y elige un shaper contra el ringing.'
   Measuring: 'Midiendo'
   Measuring accelerometer noise...: 'Midiendo el ruido del acelerómetro...'
   'Measuring again. Before: {}': 'Midiendo de nuevo. Antes: {}'
@@ -3698,6 +3702,7 @@ translations:
   Needed for Web Setup, and for control when required: 'Necesario para Web Setup y para el control cuando se requiere'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Indicar el ventilador de pieza permite a MPC tener en cuenta su refrigeración. Klipper se reinicia y después se calibra este calentador. Tarda varios minutos a temperatura.'
+  Needs an accelerometer set up in your printer's configuration.: 'Necesita un acelerómetro configurado en la impresora.'
   Needs attention: Requiere atención
   Needs repair from a web interface: 'Necesita reparación desde una interfaz web'
   Needs sync feedback on, or an encoder: 'Requiere la retroalimentación de sincronización activa o un encoder'
@@ -5160,6 +5165,7 @@ translations:
   Save to Spoolman: Guardar en Spoolman
   Save to the printer config?: "¿Guardar en la configuración de la impresora?"
   Save writes the print's material; off, it saves one offset for every print: "Guardar escribe el material de la impresión; desactivado, guarda un offset para todas las impresiones"
+  Save writes the shaper to your printer.: '«Guardar» escribe el shaper en la impresora.'
   Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Guardar escribe estos valores en la sección del extrusor de la configuración y reinicia Klipper. Mantener los usa hasta el próximo reinicio."
   Save {} mm for {}? Other materials keep their own offsets.: "¿Guardar {} mm para {}? Los demás materiales conservan sus propios offsets."
   Saved: 'Guardado'
@@ -6447,6 +6453,7 @@ translations:
   : El cabezal tiene filamento, pero ninguna ranura del AMS informa que esté cargado. La impresora puede negarse a cargar una ranura hasta que se vacíe. ¿Iniciar de todos modos?
   ? The toolhead homes if it needs to, runs the belts once around, and parks where the belts are measured. Its motors stay on, so each belt rings on its own span. Hands off.
   : 'El cabezal hace home si lo necesita, hace girar las correas una vez y se aparca donde se miden las correas. Los motores siguen encendidos, así cada correa vibra en su propio tramo. No toques la impresora.'
+  The toolhead homes, then shakes loudly for a few minutes.: 'El cabezal va al origen y vibra con ruido unos minutos.'
   The toolhead is already loaded: El cabezal ya está cargado
   The toolhead is not homed, so this would home into the print: 'El cabezal no está referenciado, referenciarlo chocaría contra la impresión'
   The toolhead is not loaded: El cabezal no está cargado
@@ -6777,6 +6784,7 @@ translations:
   : Para mapear el filamento, HelixScreen reescribe el archivo de impresión antes de imprimirlo. El Moonraker de esta impresora es demasiado antiguo para que el plugin HelixPrint restaure después el nombre de archivo original, por lo que el trabajo terminado aparece con el nombre reescrito. El mapeo de filamento en sí funciona con normalidad.
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "Para mapear el filamento, HelixScreen reescribe el archivo de impresión antes de imprimirlo. Sin el plugin HelixPrint, la copia reescrita es la que queda en el historial de impresión, por lo que los trabajos terminados aparecen con nombres como modified_1730824_benchy.gcode en lugar del archivo elegido.\n\nInstalar el plugin toma un momento y no requiere reiniciar."
+  To use another shaper, tap its name above the chart.: 'Para usar otro shaper, toca su nombre sobre el gráfico.'
   To use the lanes, pull the filament out of the toolhead by hand.: "Para usar los carriles, saca el filamento del cabezal a mano."
   'Today: {} · last tuned {}': 'Ahora: {} · último ajuste: {}'
   Toggle: Alternar
