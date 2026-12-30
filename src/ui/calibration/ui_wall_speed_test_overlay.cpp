@@ -268,7 +268,7 @@ void WallSpeedTestOverlay::publish_test() {
 }
 
 void resume_wall_speed_test(IMoonrakerAPI& api) {
-    resume_labeled_print(api, kRunDbKey,
+    resume_labeled_print(api, kRunDbKey, lazy_global_if_exists<WallSpeedTestOverlay>(),
                          []() -> LabeledTestOverlay& { return get_wall_speed_test_overlay(); });
 }
 

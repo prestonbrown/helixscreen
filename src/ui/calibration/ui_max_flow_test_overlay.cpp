@@ -318,7 +318,7 @@ void MaxFlowTestOverlay::publish_test() {
 }
 
 void resume_max_flow_test(IMoonrakerAPI& api) {
-    resume_labeled_print(api, kRunDbKey,
+    resume_labeled_print(api, kRunDbKey, lazy_global_if_exists<MaxFlowTestOverlay>(),
                          []() -> LabeledTestOverlay& { return get_max_flow_test_overlay(); });
 }
 

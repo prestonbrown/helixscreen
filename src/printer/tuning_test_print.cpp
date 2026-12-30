@@ -327,6 +327,8 @@ std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool) 
     out.emplace_back("M83");
     out.push_back(set_nozzle_line(m, m.nozzle_temp));
     out.push_back(heat_wait_line(m.heater, m.nozzle_temp));
+    out.emplace_back("M220 S100");
+    out.emplace_back("M221 S100");
     return out;
 }
 

@@ -10,6 +10,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
+#include "connection_state.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "filament_database.h"
@@ -17,10 +18,10 @@
 #include "moonraker_history_api.h"
 #include "pa_tower_start.h"
 #include "print_area.h"
-#include "print_history_manager.h"
 #include "print_job_state.h"
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
+#include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "translation_loader.h"
@@ -42,18 +43,15 @@ namespace {
 constexpr const char* kDbNamespace = "helix-screen";
 /// The jobs of the printer's history looked through for the test's own.
 constexpr int kHistoryJobs = 50;
-/// How far the first labeled piece's place in the file and the reported progress may differ.
+/// Two readings of one job's start time differ by less, in seconds.
+constexpr double kSameStartS = 1.0;
+/// How far a labeled piece's place in the file and the reported progress may differ.
 constexpr int kProgressMargin = 2;
 constexpr int kFullFactor = 100;
 
 /// RAW_PRINT_STATE_OK: the printer's own job, whoever started it.
 PrintJobState job_state() {
     return get_printer_state().print_state().get_print_job_state();
-}
-
-bool prints_file(const std::string& filename) {
-    return get_printer_state().print_state().get_effective_print_filename().find(filename) !=
-           std::string::npos;
 }
 
 /// The newest of @p jobs, which come newest first, that printed @p filename.
@@ -85,16 +83,10 @@ LabeledTestOverlay* test_of(lv_event_t* e) {
 
 LabeledTestOverlay::LabeledTestOverlay(Test test)
     : test_(std::move(test)),
-      printer_(get_printer_state(), {[this]() {
-                                         if (print_) {
-                                             print_->started = true;
-                                             check_print();
-                                             store_run();
-                                         }
-                                     },
-                                     [this]() { publish(); },
+      printer_(get_printer_state(), {[this]() { start_seen_ = true; },
+                                     [this]() { on_printing(); },
                                      [this](const std::string& reason) { on_start_failed(reason); },
-                                     [this](PrintJobState state) { on_ended(state); }}) {}
+                                     {}}) {}
 
 void LabeledTestOverlay::init_subjects() {
     if (subjects_initialized_) {
@@ -137,6 +129,15 @@ void LabeledTestOverlay::init_subjects() {
         state.print_state().get_print_lifecycle_subject(), this,
         [](LabeledTestOverlay* self, PrintState) { self->publish_if_visible(); },
         state.get_subjects_lifetime());
+    // RAW_PRINT_STATE_OK: the printer's own job, whoever started it.
+    job_observer_ = observe_print_state(
+        state.print_state().get_print_state_enum_subject(), this,
+        [](LabeledTestOverlay* self, PrintJobState s) { self->on_job_state(s); },
+        state.get_subjects_lifetime());
+    connection_observer_ = observe<int>(
+        state.network_state().get_printer_connection_state_subject(), this,
+        [](LabeledTestOverlay* self, int s) { self->on_connection(s); },
+        state.get_subjects_lifetime());
     duration_observer_ = observe<int>(
         state.print_state().get_print_duration_subject(), this,
         [](LabeledTestOverlay* self, int) { self->check_print(); }, state.get_subjects_lifetime());
@@ -154,6 +155,8 @@ void LabeledTestOverlay::init_subjects() {
 void LabeledTestOverlay::deinit_subjects() {
     lanes_observer_.reset();
     lifecycle_observer_.reset();
+    job_observer_.reset();
+    connection_observer_.reset();
     duration_observer_.reset();
     progress_observer_.reset();
     speed_observer_.reset();
@@ -222,7 +225,7 @@ void LabeledTestOverlay::register_callbacks() {
 }
 
 void LabeledTestOverlay::before_show() {
-    load_run();
+    settle();
     refresh_limit({});
     publish();
 }
@@ -233,7 +236,9 @@ void LabeledTestOverlay::on_activate() {
 }
 
 void LabeledTestOverlay::open() {
-    error_text_.clear();
+    if (!live_) {
+        error_text_.clear(); // else why the running print will not be offered
+    }
     to_setup();
     show(lv_screen_active());
 }
@@ -428,16 +433,17 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
         return;
     }
     same_printer();
-    print_.emplace();
-    print_->run = Run{values, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool),
-                      !printer_.lane() && printer_.catalog_id().empty()};
-    print_->partial = planned->partial;
+    next_.emplace();
+    next_->run = Run{values, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool),
+                     !printer_.lane() && printer_.catalog_id().empty()};
+    next_->partial = planned->partial;
+    start_seen_ = false;
     ToolpathPrinter::Request request;
     request.filename = test_.filename;
     request.no_file_text = range_changed_text();
     request.generate = [p = params(machine), values, plan = test_.plan, generate = test_.generate,
-                        first_piece = test_.first_piece,
-                        pieces_from = print_->pieces_from](const toolpath::PrintJob& job) mutable {
+                        first_piece = test_.first_piece, this,
+                        tok = object_lifetime_.token()](const toolpath::PrintJob& job) mutable {
         static_cast<tuning::MachineSetup&>(p) = job.machine;
         p.max_accel_mm_s2 = job.max_accel_mm_s2;
         p.filament_tool = job.filament_tool;
@@ -451,8 +457,17 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
             gcode += line;
             gcode += '\n';
         });
-        const size_t first = std::min(gcode.find(first_piece), gcode.size());
-        *pieces_from = static_cast<int>(100 * first / gcode.size()) + kProgressMargin;
+        const auto percent = [size = gcode.size()](size_t at) {
+            return static_cast<int>(100 * std::min(at, size) / size);
+        };
+        tok.defer("LabeledTestOverlay::pieces",
+                  [this, from = percent(gcode.find(first_piece)) + kProgressMargin,
+                   to = percent(gcode.rfind(tuning::kPiecesEnd)) - kProgressMargin]() {
+                      if (next_) {
+                          next_->pieces_from = from;
+                          next_->pieces_to = to;
+                      }
+                  });
         return gcode;
     };
     printer_.begin(request);
@@ -461,11 +476,7 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
 
 void LabeledTestOverlay::on_start_failed(const std::string& reason) {
     same_printer();
-    const bool stored = print_ && print_->started;
-    print_.reset();
-    if (stored) {
-        store_run(); // the run before it waits again
-    }
+    next_.reset();
     set_error(reason);
 }
 
@@ -475,103 +486,93 @@ bool LabeledTestOverlay::same_printer() {
         return true;
     }
     printer_id_ = id;
-    print_.reset();
-    run_ = {};
-    on_new_run();
+    record_.reset();
+    next_.reset();
+    live_ = false;
+    ++settle_gen_;
+    offer();
     return false;
 }
 
-void LabeledTestOverlay::check_print() {
-    if (!print_ || !print_->started || !same_printer()) {
-        return;
+void LabeledTestOverlay::on_printing() {
+    if (same_printer() && next_) {
+        // After a break in the connection the job may be another one of the same name. The part
+        // before it is gone either way.
+        live_ = start_seen_;
+        record_ = live_ ? std::move(next_) : std::nullopt;
+        next_.reset();
+        ++settle_gen_;
+        store();
+        offer();
+        check_print();
     }
-    // The last print's progress stands until the printer resets it for this one.
-    const int progress =
-        lv_subject_get_int(get_printer_state().print_state().get_print_progress_subject());
-    print_->own_progress = print_->own_progress || progress < *print_->pieces_from;
-    // RAW_PRINT_STATE_OK: the file is being read, a start macro's heat-up included.
-    if (printer_.preparing() || job_state() != PrintJobState::PRINTING) {
-        return;
-    }
-    if (print_->job_start <= 0.0) {
-        const auto* history = get_print_history_manager();
-        const auto* job = history ? newest_of(history->get_jobs(), test_.filename) : nullptr;
-        if (job && job->status == PrintJobStatus::IN_PROGRESS) {
-            print_->job_start = job->start_time;
-            store_run();
-        }
-    }
-    check_factors();
-    if (print_->judgeable || print_->mislabeled || !print_->partial) {
-        return;
-    }
-    // The duration runs through a start macro's purge and a filament change, in which the file does
-    // not advance; the progress may still be the last print's when this one starts.
-    auto& print = get_printer_state().print_state();
-    if (lv_subject_get_int(print.get_print_duration_subject()) >= print_->partial->seconds &&
-        lv_subject_get_int(print.get_print_progress_subject()) >= print_->partial->percent) {
-        keep_print();
-    }
-}
-
-void LabeledTestOverlay::check_factors() {
-    // The file sets both factors to 100% before its first piece, so only what they are while the
-    // pieces print counts.
-    PrinterState& state = get_printer_state();
-    const bool at_pieces = lv_subject_get_int(state.print_state().get_print_progress_subject()) >=
-                           *print_->pieces_from;
-    if (print_->mislabeled || !print_->own_progress || !at_pieces || full_factors()) {
-        return;
-    }
-    spdlog::warn("{} The speed or flow factor changed during the print", test_.log_tag);
-    print_->mislabeled = true;
-    print_->judgeable = false;
-    run_ = {};
-    on_new_run();
-    store_run();
-    stage_ = Setup;
     publish();
 }
 
-void LabeledTestOverlay::keep_print() {
-    run_ = print_->run;
-    print_->judgeable = true;
-    on_new_run();
-    store_run();
-    publish();
+void LabeledTestOverlay::on_connection(int state) {
+    if (state != static_cast<int>(ConnectionState::CONNECTED)) {
+        live_ = false;
+        start_seen_ = false;
+        ++settle_gen_;
+    }
 }
 
-bool LabeledTestOverlay::has_pick() const {
-    return !run_.values.empty() && (!print_ || !print_->started || print_->judgeable);
-}
-
-void LabeledTestOverlay::on_ended(PrintJobState state) {
-    if (!same_printer() || !print_) {
+void LabeledTestOverlay::on_job_state(PrintJobState state) {
+    if (printer_has_job(state)) {
         return;
     }
-    if (state == PrintJobState::COMPLETE && !print_->judgeable && !print_->mislabeled) {
-        keep_print();
-    }
-    // A canceled print may still answer. One that ended too soon has nothing to pick, and the run
-    // before it is offered again only when no plastic was laid since.
-    error_text_.clear();
-    if (print_->judgeable) {
-        stage_ = Pick;
+    if (same_printer() && live_) {
+        finish(state == PrintJobState::COMPLETE);
     } else {
-        error_text_ =
-            print_->mislabeled
-                ? std::string(lv_tr("The speed or flow was changed during the print, so its "
-                                    "numbers are wrong. Print it again."))
-                : cut_short_text();
-        stage_ = Setup;
-        auto& print = get_printer_state().print_state();
-        if (lv_subject_get_int(print.get_print_duration_subject()) > 0) {
-            run_ = {};
-            on_new_run();
-        }
+        settle();
     }
-    print_.reset();
-    store_run();
+}
+
+void LabeledTestOverlay::check_print() {
+    // RAW_PRINT_STATE_OK: the file is being read, a start macro's heat-up included.
+    if (!same_printer() || !live_ || !record_ || job_state() != PrintJobState::PRINTING) {
+        return;
+    }
+    if (record_->run.job_start <= 0.0) {
+        look_up_job();
+    }
+    auto& print = get_printer_state().print_state();
+    const int progress = lv_subject_get_int(print.get_print_progress_subject());
+    // The file sets both factors to 100% before its first piece, and an end macro may set its own.
+    if (progress >= record_->pieces_from && progress < record_->pieces_to && !full_factors()) {
+        spdlog::warn("{} The speed or flow factor changed during the print", test_.log_tag);
+        error_text_ = lv_tr("The speed or flow was changed during the print, so its numbers are "
+                            "wrong. Print it again.");
+        record_.reset();
+    } else if (!record_->judgeable && record_->partial &&
+               // The duration runs through a start macro's purge and a filament change, in which
+               // the file does not advance.
+               lv_subject_get_int(print.get_print_duration_subject()) >=
+                   record_->partial->seconds &&
+               progress >= record_->partial->percent) {
+        record_->judgeable = true;
+    } else {
+        return;
+    }
+    store();
+    offer();
+    publish();
+}
+
+void LabeledTestOverlay::finish(bool completed) {
+    live_ = false;
+    ++settle_gen_;
+    if (record_) {
+        // A canceled print may still answer, by the pieces it laid.
+        record_->judgeable = record_->judgeable || completed;
+        error_text_ = record_->judgeable ? std::string() : cut_short_text();
+        if (!record_->judgeable) {
+            record_.reset();
+        }
+        store();
+    }
+    offer();
+    stage_ = record_ ? Pick : Setup;
     publish();
     // Off the print's own call stack: the job's observer is what asked.
     object_lifetime_.defer("LabeledTestOverlay::return_from_print", [this]() {
@@ -593,121 +594,150 @@ void LabeledTestOverlay::on_ended(PrintJobState state) {
 
 // What was printed
 
-void LabeledTestOverlay::load_run() {
+void LabeledTestOverlay::on_printer_ready() {
+    init_subjects();
+    settle();
+}
+
+void LabeledTestOverlay::settle() {
     same_printer();
     IMoonrakerAPI* api = get_moonraker_api();
-    if (!api || print_ || !run_.values.empty()) {
-        return;
+    if (!api || live_) {
+        return; // what this app sees of the job is newer than anything stored
     }
+    const auto take = [this, gen = ++settle_gen_](std::optional<Record> stored) {
+        if (gen == settle_gen_ && same_printer()) {
+            record_ = std::move(stored);
+            if (record_) {
+                look_up_job();
+            } else {
+                offer();
+                publish();
+            }
+        }
+    };
     api->database_get_item(
         kDbNamespace, test_.db_key,
-        object_lifetime_.bg_cb("LabeledTestOverlay::load_run",
-                               [this](const nlohmann::json& doc) { take_stored(doc); }),
-        [tag = test_.log_tag](const MoonrakerError& err) {
-            spdlog::debug("{} Nothing stored: {}", tag, err.message);
-        });
+        object_lifetime_.bg_cb("LabeledTestOverlay::settle",
+                               [this, take](const nlohmann::json& doc) { take(parse(doc)); }),
+        object_lifetime_.bg_cb("LabeledTestOverlay::settle_failed", [this, take](
+                                                                        const MoonrakerError& err) {
+            if (err.is_not_found()) {
+                take(std::nullopt);
+            } else {
+                spdlog::warn("{} Could not read the last print: {}", test_.log_tag, err.message);
+            }
+        }));
 }
 
-void LabeledTestOverlay::resume_print() {
-    init_subjects();
-    load_run();
-}
-
-void LabeledTestOverlay::take_stored(const nlohmann::json& doc) {
-    const nlohmann::json* values = json_util::find_array(doc, test_.db_values);
-    if (!values || print_ || !run_.values.empty()) {
-        return;
-    }
-    Run run;
-    for (const auto& v : *values) {
-        if (v.is_number() && test_.plausible(v.get<double>())) {
-            run.values.push_back(v.get<double>());
-        }
-    }
-    run.material = json_util::safe_string(doc, "material");
-    run.catalog_id = json_util::safe_string(doc, "catalog_id");
-    run.head = std::max(0, json_util::safe_int(doc, "head"));
-    run.from_button = json_util::safe_bool(doc, "from_button");
-    const bool rising = std::adjacent_find(run.values.begin(), run.values.end(),
-                                           std::greater_equal<>()) == run.values.end();
-    if (run.material.empty() || !rising || run.values.size() < test_.min_values ||
-        run.values.size() > test_.max_values) {
-        return;
-    }
-    const nlohmann::json* printing = json_util::find_object(doc, "printing");
-    if (!printing) {
-        run_ = std::move(run);
-        on_new_run();
-        publish();
-        return;
-    }
-    Print print;
-    print.run = std::move(run);
-    print.started = true;
-    print.own_progress = true;
-    print.job_start = json_util::safe_double(*printing, "job_start");
-    *print.pieces_from = std::clamp(json_util::safe_int(*printing, "pieces_from"), 1, 100);
-    print.judgeable = json_util::safe_bool(*printing, "judgeable");
-    if (const auto* partial = json_util::find_object(*printing, "partial")) {
-        print.partial = tuning::PrintPlan::Partial{json_util::safe_int(*partial, "seconds"),
-                                                   json_util::safe_int(*partial, "percent")};
-    }
-    if (printer_has_job(job_state()) && prints_file(test_.filename)) {
-        follow(std::move(print));
-        return;
-    }
+void LabeledTestOverlay::look_up_job() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
         return;
     }
+    const auto answered = [this, gen = settle_gen_](const std::vector<PrintHistoryJob>& jobs) {
+        if (gen == settle_gen_ && same_printer() && record_) {
+            judge(jobs);
+            offer();
+            publish();
+        }
+    };
+    // The job that runs is the newest of all.
     api->history().get_history_list(
-        kHistoryJobs, 0, 0.0, 0.0,
-        [this, print, tok = object_lifetime_.token()](const std::vector<PrintHistoryJob>& jobs,
-                                                      uint64_t) {
-            tok.defer("LabeledTestOverlay::settle", [this, print, jobs]() { settle(print, jobs); });
-        },
-        [tag = test_.log_tag](const MoonrakerError& err) {
-            spdlog::warn("{} No history to look the print up in: {}", tag, err.message);
-        });
+        live_ ? 1 : kHistoryJobs, 0, 0.0, 0.0,
+        object_lifetime_.bg_cb(
+            "LabeledTestOverlay::jobs",
+            [answered](const std::vector<PrintHistoryJob>& jobs, uint64_t) { answered(jobs); }),
+        // Without a history the record alone counts: judgeable by what an app saw of the job.
+        object_lifetime_.bg_cb(
+            "LabeledTestOverlay::no_jobs", [this, answered](const MoonrakerError& err) {
+                spdlog::debug("{} No job history: {}", test_.log_tag, err.message);
+                answered({});
+            }));
 }
 
-void LabeledTestOverlay::follow(Print print) {
-    spdlog::info("{} Following the print again", test_.log_tag);
-    print_ = std::move(print);
-    if (print_->judgeable) {
-        run_ = print_->run;
-        on_new_run();
-    }
-    printer_.resume(test_.filename);
-    check_print();
-    publish();
-}
-
-void LabeledTestOverlay::settle(const Print& print, const std::vector<PrintHistoryJob>& jobs) {
-    if (print_ || !run_.values.empty()) {
-        return;
-    }
+void LabeledTestOverlay::judge(const std::vector<PrintHistoryJob>& jobs) {
     const auto* job = newest_of(jobs, test_.filename);
-    if (job && job->status == PrintJobStatus::IN_PROGRESS) {
-        follow(print);
+    if (!job) {
         return;
     }
-    // Another job of the same name made another part.
-    const bool this_one =
-        job && print.job_start > 0.0 && std::fabs(job->start_time - print.job_start) < 1.0;
-    // The print leaves both factors as they were last, so one that is off was changed during it.
-    const bool labeled = !prints_file(test_.filename) || full_factors();
-    if (this_one && labeled && (print.judgeable || job->status == PrintJobStatus::COMPLETED)) {
-        run_ = print.run;
-        on_new_run();
-    } else {
-        spdlog::info("{} The last print cannot be judged, so it is not offered", test_.log_tag);
+    const bool in_progress = job->status == PrintJobStatus::IN_PROGRESS;
+    const bool running = printer_has_job(job_state());
+    double& start = record_->run.job_start;
+    if (live_) {
+        if (start <= 0.0 && in_progress && running) {
+            start = job->start_time;
+            store();
+        }
+        return;
     }
-    store_run();
-    publish();
+    if (start <= 0.0) {
+        return;
+    }
+    if (std::fabs(job->start_time - start) < kSameStartS) {
+        if (in_progress && running) {
+            spdlog::info("{} Following the print again", test_.log_tag);
+            live_ = true;
+            printer_.resume(test_.filename);
+            check_print();
+        } else if (job->status == PrintJobStatus::COMPLETED && !record_->judgeable) {
+            record_->judgeable = true;
+            store();
+        }
+    } else if (job->start_time > start) {
+        spdlog::info("{} A newer part was printed over the last one", test_.log_tag);
+        record_.reset();
+        if (!running) {
+            store(); // while it runs, the app that started it may be storing its record
+        }
+    }
 }
 
-void LabeledTestOverlay::store_run() {
+void LabeledTestOverlay::offer() {
+    const Run offered = record_ && record_->judgeable ? record_->run : Run{};
+    const bool same = offered.job_start == run_.job_start && offered.values == run_.values;
+    run_ = offered;
+    if (!same) {
+        on_new_run();
+    }
+    if (run_.values.empty()) {
+        stage_ = Setup;
+    }
+}
+
+std::optional<LabeledTestOverlay::Record>
+LabeledTestOverlay::parse(const nlohmann::json& doc) const {
+    Record record;
+    Run& run = record.run;
+    if (const auto* values = json_util::find_array(doc, test_.db_values)) {
+        for (const auto& v : *values) {
+            if (v.is_number() && test_.plausible(v.get<double>())) {
+                run.values.push_back(v.get<double>());
+            }
+        }
+    }
+    run.material = json_util::safe_string(doc, "material");
+    const bool rising = std::adjacent_find(run.values.begin(), run.values.end(),
+                                           std::greater_equal<>()) == run.values.end();
+    if (run.material.empty() || !rising || run.values.size() < test_.min_values ||
+        run.values.size() > test_.max_values) {
+        return std::nullopt;
+    }
+    run.catalog_id = json_util::safe_string(doc, "catalog_id");
+    run.head = std::max(0, json_util::safe_int(doc, "head"));
+    run.from_button = json_util::safe_bool(doc, "from_button");
+    run.job_start = json_util::safe_double(doc, "job_start");
+    record.judgeable = json_util::safe_bool(doc, "judgeable");
+    record.pieces_from = json_util::safe_int(doc, "pieces_from");
+    record.pieces_to = json_util::safe_int(doc, "pieces_to", 100);
+    if (const auto* partial = json_util::find_object(doc, "partial")) {
+        record.partial = tuning::PrintPlan::Partial{json_util::safe_int(*partial, "seconds"),
+                                                    json_util::safe_int(*partial, "percent")};
+    }
+    return record;
+}
+
+void LabeledTestOverlay::store() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
         return;
@@ -715,38 +745,41 @@ void LabeledTestOverlay::store_run() {
     const auto failed = [tag = test_.log_tag](const MoonrakerError& err) {
         spdlog::warn("{} Could not store the test: {}", tag, err.message);
     };
-    const bool printing = print_ && print_->started && !print_->mislabeled;
-    const Run& run = printing ? print_->run : run_;
-    if (run.values.empty()) {
+    if (!record_) {
         api->database_delete_item(kDbNamespace, test_.db_key, []() {}, failed);
         return;
     }
-    nlohmann::json doc = {{test_.db_values, run.values},
-                          {"material", run.material},
-                          {"catalog_id", run.catalog_id},
-                          {"head", run.head},
-                          {"from_button", run.from_button}};
-    if (printing) {
-        nlohmann::json job = {{"job_start", print_->job_start},
-                              {"pieces_from", print_->pieces_from->load()},
-                              {"judgeable", print_->judgeable}};
-        if (print_->partial) {
-            job["partial"] = {{"seconds", print_->partial->seconds},
-                              {"percent", print_->partial->percent}};
-        }
-        doc["printing"] = std::move(job);
+    const Run& run = record_->run;
+    nlohmann::json doc = {{test_.db_values, run.values},     {"material", run.material},
+                          {"catalog_id", run.catalog_id},    {"head", run.head},
+                          {"from_button", run.from_button},  {"job_start", run.job_start},
+                          {"judgeable", record_->judgeable}, {"pieces_from", record_->pieces_from},
+                          {"pieces_to", record_->pieces_to}};
+    if (record_->partial) {
+        doc["partial"] = {{"seconds", record_->partial->seconds},
+                          {"percent", record_->partial->percent}};
     }
     api->database_post_item(kDbNamespace, test_.db_key, doc, []() {}, failed);
 }
 
-void resume_labeled_print(IMoonrakerAPI& api, const char* db_key,
-                          std::function<LabeledTestOverlay&()> overlay) {
+void resume_labeled_print(IMoonrakerAPI& api, const char* db_key, LabeledTestOverlay* existing,
+                          std::function<LabeledTestOverlay&()> make) {
+    if (existing) {
+        existing->on_printer_ready();
+        return;
+    }
     api.database_get_item(
         kDbNamespace, db_key,
-        [overlay = std::move(overlay)](const nlohmann::json& doc) {
-            if (json_util::find_object(doc, "printing")) {
-                queue_update("resume_labeled_print", [overlay]() { overlay().resume_print(); });
+        [make = std::move(make)](const nlohmann::json& doc) {
+            if (!doc.is_object()) {
+                return;
             }
+            queue_update("resume_labeled_print",
+                         [make, judgeable = json_util::safe_bool(doc, "judgeable")]() {
+                             if (!judgeable || printer_has_job(job_state())) {
+                                 make().on_printer_ready();
+                             }
+                         });
         },
         [db_key](const MoonrakerError& err) {
             spdlog::debug("[LabeledTest] No {} stored: {}", db_key, err.message);
@@ -761,7 +794,7 @@ void LabeledTestOverlay::to_setup() {
 }
 
 void LabeledTestOverlay::to_pick() {
-    if (has_pick()) {
+    if (!run_.values.empty()) {
         error_text_.clear();
         stage_ = Pick;
         publish();
@@ -829,7 +862,7 @@ void LabeledTestOverlay::publish() {
     }
     lv_subject_set_string(&time_, time.c_str());
     lv_subject_set_string(&filament_, filament.c_str());
-    lv_subject_set_int(&has_run_, has_pick() ? 1 : 0);
+    lv_subject_set_int(&has_run_, run_.values.empty() ? 0 : 1);
     publish_test();
     lv_subject_set_int(&stage_subject_, stage_);
 }

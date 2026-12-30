@@ -169,7 +169,7 @@ struct MachineSetup {
 std::string start_macro_call(const MachineSetup& m);
 
 /// The lines that change to @p tool's filament and wait until the nozzle is at the print's
-/// temperature again.
+/// temperature again, at 100% speed and flow whatever the change left.
 std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool);
 
 /// The part fan a test print runs at: an enclosure material warps under a full one.

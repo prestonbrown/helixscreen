@@ -205,10 +205,15 @@ class JobHistory : public MoonrakerHistoryAPI {
   public:
     using MoonrakerHistoryAPI::MoonrakerHistoryAPI;
     void get_history_list(int, int, double, double, HistoryListCallback on_success,
-                          ErrorCallback) override {
-        on_success(jobs, jobs.size());
+                          ErrorCallback on_error) override {
+        if (answers) {
+            on_success(jobs, jobs.size());
+        } else {
+            on_error(MoonrakerError{});
+        }
     }
     std::vector<PrintHistoryJob> jobs;
+    bool answers = true;
 };
 
 /// The printer's database entry of the run, and its job history.
@@ -218,9 +223,15 @@ class RunApi : public MoonrakerAPIMock {
         : MoonrakerAPIMock(client, state), jobs(client) {}
     void database_get_item(const std::string&, const std::string& key,
                            helix::SharedCallback<void(const json&)> on_success,
-                           ErrorCallback) override {
+                           ErrorCallback on_error) override {
         if (key == "wall_speed_run") {
-            on_success(run);
+            if (answers && !run.is_null()) {
+                on_success(run);
+            } else {
+                MoonrakerError err;
+                err.code = answers ? 404 : 0;
+                on_error(err);
+            }
         }
     }
     void database_post_item(const std::string&, const std::string& key, const json& value,
@@ -239,6 +250,7 @@ class RunApi : public MoonrakerAPIMock {
         return jobs;
     }
     json run;
+    bool answers = true;
     JobHistory jobs;
 };
 
@@ -287,7 +299,14 @@ struct RunFixture : XMLTestFixture {
         screen.reset();
         drain();
         screen = std::make_unique<Screen>();
-        screen->resume_print();
+        ready();
+    }
+    void ready() {
+        screen->on_printer_ready();
+        drain();
+    }
+    void connection(bool up) {
+        state().set_printer_connection_state(up ? 2 : 3, "");
         drain();
     }
     void status(const json& s) {
@@ -299,7 +318,8 @@ struct RunFixture : XMLTestFixture {
                 {"virtual_sdcard", {{"progress", percent / 100.0}}},
                 {"gcode_move", {{"speed_factor", speed}, {"extrude_factor", 1.0}}}});
     }
-    void ended_in_history(PrintJobStatus how, double start) {
+    /// The newest job of the test's file.
+    void history(PrintJobStatus how, double start) {
         PrintHistoryJob done;
         done.filename = kFile;
         done.status = how;
@@ -328,22 +348,26 @@ struct RunFixture : XMLTestFixture {
 } // namespace
 
 // The picked bands become slicer speeds, so the numbers shown have to be those of the part in the
-// user's hand, printed at the speeds it says.
+// user's hand: the job that printed them, by its file and its start time, and at those speeds.
 TEST_CASE_METHOD(RunFixture, "Wall speed test: only the part that printed as labeled is judged",
                  "[wall_speed][calibration]") {
-    const json waiting = {{"speeds", {50, 60, 70, 80, 90, 100}}, {"material", "PLA"}};
-    json printing = {{"speeds", {40, 50, 60, 70, 80, 90}}, {"material", "PLA"}};
-    printing["printing"] = {{"job_start", 5000.0}, {"pieces_from", 5}, {"judgeable", false}};
+    using Job = PrintJobStatus;
+    json record = {{"speeds", {50, 60, 70, 80, 90, 100}},
+                   {"material", "PLA"},
+                   {"job_start", 5000.0},
+                   {"judgeable", false},
+                   {"pieces_from", 5},
+                   {"pieces_to", 98}};
 
-    SECTION("a new print takes the waiting run's place, leftover factors and a restart included") {
-        api_mock->run = waiting;
+    SECTION("a new print takes the last part's place once its job runs") {
+        record["judgeable"] = true;
+        api_mock->run = record;
         app_start();
         REQUIRE(offers("50"));
         helix::ui::modal_init_subjects();
         REQUIRE(register_component("modal_dialog"));
         screen->print_range();
         drain();
-        CHECK(offers("50")); // nothing printed yet
         helix::test::answer_top_modal("btn_primary");
         REQUIRE(wait_until(
             [this]() {
@@ -351,38 +375,109 @@ TEST_CASE_METHOD(RunFixture, "Wall speed test: only the part that printed as lab
                 return !api_mock->job_mock().started_prints().empty();
             },
             10000));
-        REQUIRE(api_mock->run.contains("printing"));
-        CHECK(api_mock->run["speeds"][0] != 50);
+        CHECK(offers("50")); // nothing printed yet
+        const bool has_history = GENERATE(true, false);
+        api_mock->jobs.answers = has_history;
+        const bool drops = GENERATE(false, true);
+        const char* end = GENERATE("complete", "standby");
+        CAPTURE(has_history, drops, end);
         job("printing", 0, 0.8);
-        job("printing", 1, 0.8);
         CHECK(offers_none());
+        CHECK(api_mock->run["speeds"][0] != 50);
+        history(Job::IN_PROGRESS, 9000.0);
+        job("printing", 1, 0.8);
+        CHECK(api_mock->run["job_start"] == (has_history ? 9000.0 : 0.0));
+        if (drops) {
+            connection(false);
+            connection(true);
+            ready();
+        }
         job("printing", 50);
+        const bool completes = std::string(end) == "complete";
+        history(completes ? Job::COMPLETED : Job::CANCELLED, 9000.0);
+        job(end, completes ? 100 : 0, 1.2); // the end macro's own factor
+        // Without a history only what was seen from start to end counts.
+        const bool good = completes && (has_history || !drops);
+        CHECK(offers_none() != good);
         app_start();
-        CHECK(offers_none());
-        job("complete", 100);
-        CHECK_FALSE(offers_none());
-        CHECK_FALSE(api_mock->run.contains("printing"));
+        CHECK(offers_none() != good);
     }
-    SECTION("a speed changed while the bands print") {
-        api_mock->run = printing;
+    SECTION("a speed changed while the bands print, and one changed after them") {
+        const auto [percent, good] = GENERATE(table<int, bool>({{50, false}, {99, true}}));
+        api_mock->run = record;
+        history(Job::IN_PROGRESS, 5000.0);
         job("printing", 1, 0.8);
         app_start();
-        job("printing", 40);
-        job("printing", 50, 1.2);
-        job("printing", 60);
+        job("printing", percent, 1.2);
+        job("printing", percent);
+        history(Job::COMPLETED, 5000.0);
         job("complete", 100);
-        CHECK(offers_none());
-        CHECK(api_mock->run.is_null());
+        CHECK(offers_none() != good);
     }
-    SECTION("a print that ended while the app was away") {
-        api_mock->run = printing;
-        const auto [how, start, offered] = GENERATE(
-            table<PrintJobStatus, double, bool>({{PrintJobStatus::COMPLETED, 5000.0, true},
-                                                 {PrintJobStatus::CANCELLED, 5000.0, false},
-                                                 {PrintJobStatus::COMPLETED, 9000.0, false}}));
-        ended_in_history(how, start);
+    SECTION("a print cut short is judged by the pieces it laid, where the test allows it") {
+        const auto [percent, good] = GENERATE(table<int, bool>({{10, false}, {30, true}}));
+        record["partial"] = {{"seconds", 5}, {"percent", 20}};
+        api_mock->run = record;
+        history(Job::IN_PROGRESS, 5000.0);
+        job("printing", 1);
         app_start();
-        CHECK(offers_none() != offered);
-        CHECK(api_mock->run.is_null() != offered);
+        job("printing", percent);
+        history(Job::CANCELLED, 5000.0);
+        job("cancelled", percent);
+        CHECK(offers_none() != good);
+    }
+    SECTION("what became of the job while nothing watched") {
+        const auto [how, start, judgeable, offered] =
+            GENERATE(table<Job, double, bool, bool>({{Job::COMPLETED, 5000.0, false, true},
+                                                     {Job::CANCELLED, 5000.0, false, false},
+                                                     {Job::IN_PROGRESS, 5000.0, false, false},
+                                                     {Job::COMPLETED, 9000.0, false, false},
+                                                     {Job::COMPLETED, 9000.0, true, false},
+                                                     {Job::CANCELLED, 9000.0, true, false},
+                                                     {Job::COMPLETED, 3000.0, true, true}}));
+        const bool other_job_runs = GENERATE(false, true);
+        const bool reads_fail_first = GENERATE(false, true);
+        CAPTURE(how, start, judgeable, other_job_runs, reads_fail_first);
+        record["judgeable"] = judgeable;
+        api_mock->run = record;
+        if (reads_fail_first) {
+            api_mock->answers = false;
+            app_start();
+            api_mock->answers = true;
+            api_mock->jobs.answers = false;
+            ready();
+            CHECK(offers_none() != judgeable);
+            CHECK(api_mock->run == record);
+            api_mock->jobs.answers = true;
+        }
+        history(how, start);
+        if (other_job_runs && how != Job::IN_PROGRESS) {
+            // Of the same name, and its end is not this one's.
+            history(Job::IN_PROGRESS, 9500.0);
+            job("printing", 50);
+            ready();
+            history(Job::COMPLETED, 9500.0);
+            job("complete", 100);
+            CHECK(offers_none());
+        } else {
+            ready();
+            CHECK(offers_none() != offered);
+        }
+    }
+    SECTION("a screen that still shows a part another one printed over") {
+        record["judgeable"] = true;
+        api_mock->run = record;
+        history(Job::COMPLETED, 5000.0);
+        app_start();
+        REQUIRE(offers("50"));
+        record["speeds"] = {40, 50, 60, 70, 80, 90};
+        record["job_start"] = 9000.0;
+        api_mock->run = record;
+        history(Job::COMPLETED, 9000.0);
+        ready();
+        CHECK(offers("40"));
+        api_mock->run = nullptr;
+        ready();
+        CHECK(offers_none());
     }
 }

@@ -183,8 +183,9 @@ table above.
   filament box reads (`toolpath::tool_usage()`).
 - **The run counts once its first patch is down**: `first_patch_seconds()` have passed since the
   first extrusion and the file has advanced by one patch's share. The time alone also runs through
-  a start macro's purge and a filament change. A print that ended before it laid any plastic keeps the run before it.
-- **A changed speed or flow factor, a restart in the middle of the print**: `WALL_SPEED_TEST.md`
+  a start macro's purge and a filament change. A print that ended before
+  that leaves nothing to pick: the run before it went when its job started.
+- **Which print is offered, a changed factor, a restart or a lost connection**: `WALL_SPEED_TEST.md`
   § "The pick".
 - **What was printed is stored** in the printer's Moonraker database (`helix-screen` /
   `max_flow_test`), so the pick can wait, or happen after a restart of the app.

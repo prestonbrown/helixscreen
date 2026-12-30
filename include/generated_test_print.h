@@ -77,6 +77,9 @@ struct FileInfo {
 /// The file's facts, then everything up to the part: machine ready, the filament picked, relative
 /// extrusion, fan off and the prime line, which leaves the nozzle kPrimeRetractMm retracted.
 [[nodiscard]] std::string opening(const GeneratedPrint& p, const FileInfo& info);
+/// Starts the line after the last labeled piece.
+inline constexpr const char* kPiecesEnd = "; pieces end";
+
 /// Everything after the part: retract, lift to @p lift_z_mm, the printer's own acceleration again
 /// and the end of the print.
 [[nodiscard]] std::string closing(const GeneratedPrint& p, double lift_z_mm);

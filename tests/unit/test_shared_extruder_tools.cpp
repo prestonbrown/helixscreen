@@ -227,10 +227,14 @@ TEST_CASE("Shared extruder: a test print heats and waits on the nozzle Klipper k
     m.heater = "heater_generic Nozzle_3";
     m.nozzle_temp = 210;
     const auto lines = tuning::filament_change_lines(m, 3);
-    REQUIRE(lines.size() >= 2);
-    CHECK(lines[lines.size() - 2] == "SET_HEATER_TEMPERATURE HEATER=Nozzle_3 TARGET=210");
-    CHECK(lines.back() == "TEMPERATURE_WAIT SENSOR=\"heater_generic Nozzle_3\" MINIMUM=208");
-    CHECK(classify_wait_line(lines.back()).sensor == "heater_generic nozzle_3");
+    REQUIRE(lines.size() >= 4);
+    const auto* end = lines.data() + lines.size() - 4;
+    CHECK(end[0] == "SET_HEATER_TEMPERATURE HEATER=Nozzle_3 TARGET=210");
+    CHECK(end[1] == "TEMPERATURE_WAIT SENSOR=\"heater_generic Nozzle_3\" MINIMUM=208");
+    CHECK(classify_wait_line(end[1]).sensor == "heater_generic nozzle_3");
+    // A change macro may leave its own speed or flow behind.
+    CHECK(end[2] == "M220 S100");
+    CHECK(end[3] == "M221 S100");
 }
 
 TEST_CASE("Shared extruder: the active nozzle is the heater it has borrowed",

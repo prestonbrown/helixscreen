@@ -45,18 +45,26 @@ set higher slows the fastest bands on short moves; the test does not read that s
 ## The pick
 
 Only a completed print can be judged: a band that was never printed would count as one to avoid.
-The printed speeds wait under the key `wall_speed_run` until the user picks.
 
-`LabeledTestOverlay` keeps the run, for this test and the max flow test:
+`LabeledTestOverlay` decides for this test and the max flow test which part is offered. The truth is
+one record per test in the printer's database (`wall_speed_run`): the printed values, the filament,
+`job_start` and `judgeable`. The file name and `job_start`, the start time in the printer's job
+history, tell its job from every other one.
 
-- **From the start of a print** its run is stored in place of the one before it, with a `printing`
-  object. A start that fails puts the old one back.
-- **After an app restart** the session's start (`resume_labeled_print()`) follows the job again. A
-  job that ended meanwhile is offered only when the printer's history says that this very job, by
-  file name and start time, completed; without that the run is dropped.
+- **It replaces the last one as soon as the printer reports the job**, so a part printed over is
+  never offered. A start that fails changes nothing.
+- **Progress and the end of a job count for it only while the app knows the job is that one**: seen
+  from its start, or found in progress in the history, on a connection that has held since.
+- **`settle()` brings it up to date** on every open, job end and reconnect: read the record, find the
+  newest job of the file, `judge()`. Completed makes it judgeable, a newer job drops it. A failed
+  read keeps the record for the next time.
+- **Without a job history** only what this app saw from start to end counts, and a newer print
+  started outside HelixScreen is not noticed.
+- **A connection lost, or an app restarted, before the history named the job** (the first second or
+  so) leaves the print without an identity, and it is not offered.
 - **A speed or flow factor other than 100%** while labeled pieces print makes the numbers wrong, so
-  the part is not offered. Before the first piece it does not count: the file sets both factors.
-  A change made and undone while the app was away is not seen.
+  the part is not offered. Before the first piece and after the last it does not count: the file
+  sets both factors, and an end macro may. A change the app was not there to see is not noticed.
 - **The acceleration limit is read again** when the screen opens and before the confirmation. When
   that changes the range, the screen says so and asks again.
 

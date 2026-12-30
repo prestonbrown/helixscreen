@@ -112,6 +112,7 @@ std::string opening(const GeneratedPrint& p, const FileInfo& info) {
 
 std::string closing(const GeneratedPrint& p, double lift_z_mm) {
     std::string out;
+    add_line(out, kPiecesEnd);
     add_line(out, fmt::format("G1 E-{} F2100", kPrimeRetractMm));
     add_line(out, fmt::format("G1 Z{:.3f} F600", lift_z_mm));
     out += accel_line(p, p.max_accel_mm_s2);
