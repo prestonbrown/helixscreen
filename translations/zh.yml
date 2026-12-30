@@ -2750,6 +2750,7 @@ translations:
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: 'HelixScreen 无法在此打印机上重启 Klipper。请关闭打印机电源后重新开启以重启它。'
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'HelixScreen 无法在此打印机上重启 Moonraker。请关闭打印机电源后重新开启。'
   HelixScreen is detecting your display orientation: HelixScreen正在检测显示屏方向
+  HelixScreen reached its memory limit and was closed.: 'HelixScreen 达到内存上限，已被关闭。'
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen 会从 printer.cfg 中移除其 [include helix-plr/*.cfg] 行。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。恢复时将使用打印机的默认网格配置。
   HelixScreen restarts when you press Next, to apply the new size.: "点击“下一步”后，HelixScreen 会重启以应用新的大小。"
@@ -6371,6 +6372,7 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "打印机将移动打印头并测量电机。请先清空热床。"
   The printer needs homing first: 打印机需要先归位
   The printer no longer has a print to resume.: 打印机已没有可恢复的打印。
+  The printer ran out of memory, so HelixScreen was closed.: '打印机内存不足，因此 HelixScreen 已被关闭。'
   The printer records lane {} in the toolhead, not this one: '打印机记录的工具头里是耗材通道{}，不是这个'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: '打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。'

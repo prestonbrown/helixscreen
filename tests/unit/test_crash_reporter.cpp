@@ -166,7 +166,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
 
     auto report = cr.collect_report();
     CHECK(report.kill.cause == "oom_kill_on_system");
-    CHECK(report.kill.is_oom());
+    CHECK(report.kill.oom_scope() == cr_rec::OomScope::System);
 
     const auto j = cr.report_to_json(report);
     CHECK(j.value("kill_cause", "") == "oom_kill_on_system");
@@ -205,7 +205,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
         cr_rec::format_kill_record(ev, "1.2.3", 1707350400, "watchdog"), 0));
 
     auto report = cr.collect_report();
-    CHECK(report.kill.cause == "oom_kill_in_cgroup");
+    CHECK(report.kill.oom_scope() == cr_rec::OomScope::Cgroup);
     const auto j = cr.report_to_json(report);
     CHECK(j.value("kill_oom_constraint", "") == "CONSTRAINT_MEMCG");
     CHECK(j.value("kill_oom_memcg", "") == "/ext/firmware-config");

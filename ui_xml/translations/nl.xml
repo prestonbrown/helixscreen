@@ -2605,6 +2605,7 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." nl="HelixScreen kan Klipper op deze printer niet herstarten. Zet de printer uit en weer aan om hem te herstarten."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." nl="HelixScreen kan Moonraker op deze printer niet herstarten. Zet de printer uit en weer aan."/>
   <translation tag="HelixScreen is detecting your display orientation" nl="HelixScreen detecteert je schermoriëntatie"/>
+  <translation tag="HelixScreen reached its memory limit and was closed." nl="HelixScreen heeft zijn geheugenlimiet bereikt en is afgesloten."/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." nl="HelixScreen verwijdert zijn regels [include helix-plr/*.cfg] uit printer.cfg. Er blijft een back-up naast printer.cfg staan, en Klipper moet herstarten om het actief te maken. Hervatten gebruikt daarna het standaard meshprofiel van de printer."/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." nl="HelixScreen herstart zodra je op Volgende drukt, om de nieuwe grootte toe te passen."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." nl="HelixScreen werkt samen met je filamentwisselaar voor prints met meerdere spoelen/kleuren."/>
@@ -6184,6 +6185,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." nl="De printer beweegt de printkop en meet zijn motoren. Maak eerst het bed leeg."/>
   <translation tag="The printer needs homing first" nl="De printer moet eerst gehomed worden"/>
   <translation tag="The printer no longer has a print to resume." nl="De printer heeft geen print meer om te hervatten."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." nl="De printer had te weinig geheugen, daarom is HelixScreen afgesloten."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" nl="De printer registreert baan {} in de printkop, niet deze"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." nl="De printer weigerde die poort: controleer de poort (Moonraker is meestal 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." nl="De printer weigerde het commando dat zijn snelheidslimieten herstelt. Herstart Klipper voor het printen."/>

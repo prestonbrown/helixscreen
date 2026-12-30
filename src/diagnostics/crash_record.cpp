@@ -853,6 +853,27 @@ OomScope oom_scope(const KillEvidence& ev) {
                                                                                  : OomScope::System;
 }
 
+const char* kill_cause_name(OomScope scope) {
+    switch (scope) {
+    case OomScope::Cgroup:
+        return "oom_kill_in_cgroup";
+    case OomScope::System:
+        return "oom_kill_on_system";
+    case OomScope::None:
+        break;
+    }
+    return "unknown";
+}
+
+OomScope oom_scope_from_cause(std::string_view cause) {
+    for (const OomScope scope : {OomScope::Cgroup, OomScope::System}) {
+        if (cause == kill_cause_name(scope)) {
+            return scope;
+        }
+    }
+    return OomScope::None;
+}
+
 bool killed_by_system_oom(const KillEvidence& ev) {
     return oom_scope(ev) == OomScope::System;
 }
@@ -873,18 +894,7 @@ std::string format_kill_record(const KillEvidence& ev, const char* version, long
 
     const long long cgroup_kills = counter_delta(ev.at_start.cgroup, ev.at_death.cgroup);
     const long long system_kills = counter_delta(ev.at_start.system, ev.at_death.system);
-    const char* cause = "unknown";
-    switch (oom_scope(ev)) {
-    case OomScope::Cgroup:
-        cause = "oom_kill_in_cgroup";
-        break;
-    case OomScope::System:
-        cause = "oom_kill_on_system";
-        break;
-    case OomScope::None:
-        break;
-    }
-    add_line(out, "kill_cause", cause);
+    add_line(out, "kill_cause", kill_cause_name(oom_scope(ev)));
     if (ev.oom_victim_logged >= 0) {
         add_number(out, "kill_oom_victim_logged", ev.oom_victim_logged);
     }

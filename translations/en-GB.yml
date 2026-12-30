@@ -2743,6 +2743,7 @@ translations:
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: ''
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: ''
   HelixScreen is detecting your display orientation: ''
+  HelixScreen reached its memory limit and was closed.: ''
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : ''
   HelixScreen restarts when you press Next, to apply the new size.: ''
@@ -6340,6 +6341,7 @@ translations:
   The printer moves the toolhead and measures its motors. Clear the bed first.: ''
   The printer needs homing first: ''
   The printer no longer has a print to resume.: ''
+  The printer ran out of memory, so HelixScreen was closed.: ''
   The printer records lane {} in the toolhead, not this one: ''
   'The printer refused that port: check the port (Moonraker is usually 7125).': ''
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: ''

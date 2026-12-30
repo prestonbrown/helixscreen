@@ -2605,6 +2605,7 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ko="HelixScreen에서 이 프린터의 Klipper를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ko="HelixScreen에서 이 프린터의 Moonraker를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜세요."/>
   <translation tag="HelixScreen is detecting your display orientation" ko="HelixScreen이 디스플레이 방향을 감지하고 있습니다"/>
+  <translation tag="HelixScreen reached its memory limit and was closed." ko="HelixScreen이 메모리 한도에 도달하여 종료되었습니다."/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." ko="HelixScreen이 printer.cfg에서 [include helix-plr/*.cfg] 줄을 제거합니다. printer.cfg 옆에 백업이 보관되며 적용하려면 Klipper를 재시작해야 합니다. 이후 재개 시 프린터의 기본 메시 프로필을 사용합니다."/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." ko="&apos;다음&apos;을 누르면 새 크기를 적용하기 위해 HelixScreen이 재시작됩니다."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." ko="멀티 스풀/다색 출력 작업을 위해 HelixScreen을 필라멘트 체인저와 연동합니다."/>
@@ -6184,6 +6185,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." ko="프린터가 툴헤드를 이동하며 모터를 측정합니다. 먼저 베드를 비우세요."/>
   <translation tag="The printer needs homing first" ko="먼저 프린터 원점 복귀가 필요합니다"/>
   <translation tag="The printer no longer has a print to resume." ko="프린터에 재개할 출력 작업이 더 이상 없습니다."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." ko="프린터의 메모리가 부족하여 HelixScreen이 종료되었습니다."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" ko="프린터에는 이 레인이 아닌 레인 {}이(가) 툴헤드에 로드된 것으로 기록되어 있습니다"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." ko="프린터가 해당 포트를 거부했습니다: 포트 번호를 확인하세요 (Moonraker 기본값은 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." ko="프린터가 속도 제한을 복원하는 명령을 거부했습니다. 출력 전에 Klipper를 재시작하세요."/>

@@ -2613,6 +2613,7 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." fr="HelixScreen ne peut pas redémarrer Klipper sur cette imprimante. Éteignez puis rallumez l&apos;imprimante pour le redémarrer."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." fr="HelixScreen ne peut pas redémarrer Moonraker sur cette imprimante. Éteignez puis rallumez l&apos;imprimante."/>
   <translation tag="HelixScreen is detecting your display orientation" fr="HelixScreen détecte l&apos;orientation de votre écran"/>
+  <translation tag="HelixScreen reached its memory limit and was closed." fr="HelixScreen a atteint sa limite de mémoire et a été fermé."/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." fr="HelixScreen supprime ses lignes [include helix-plr/*.cfg] de printer.cfg. Une sauvegarde est conservée à côté de printer.cfg, et Klipper doit redémarrer pour que le changement prenne effet. Une reprise utilisera alors le profil de maillage par défaut de l&apos;imprimante."/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." fr="HelixScreen redémarre quand vous appuyez sur Suivant, pour appliquer la nouvelle taille."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." fr="HelixScreen s&apos;intégrera avec votre changeur de filament pour les opérations d&apos;impression multi-bobines/couleurs."/>
@@ -6192,6 +6193,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." fr="L&apos;imprimante déplace la tête et mesure ses moteurs. Dégagez d&apos;abord le plateau."/>
   <translation tag="The printer needs homing first" fr="L&apos;imprimante doit d&apos;abord faire la prise d&apos;origine"/>
   <translation tag="The printer no longer has a print to resume." fr="L&apos;imprimante n&apos;a plus d&apos;impression à reprendre."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." fr="L’imprimante a manqué de mémoire, HelixScreen a donc été fermé."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" fr="L&apos;imprimante enregistre la voie {} dans la tête, pas celle-ci"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." fr="L&apos;imprimante a refusé ce port : vérifiez le port (Moonraker utilise généralement 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." fr="L&apos;imprimante a refusé la commande qui rétablit ses limites de vitesse. Redémarrez Klipper avant d&apos;imprimer."/>

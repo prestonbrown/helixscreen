@@ -2717,6 +2717,7 @@ translations:
   "HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.": "HelixScreen bu yazıcıda Klipper’ı yeniden başlatamıyor. Klipper’ı yeniden başlatmak için yazıcıyı kapatıp açın."
   "HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.": "HelixScreen bu yazıcıda Moonraker'ı yeniden başlatamıyor. Yazıcıyı kapatıp açın."
   "HelixScreen is detecting your display orientation": "HelixScreen ekran yönünü algılıyor"
+  HelixScreen reached its memory limit and was closed.: 'HelixScreen bellek sınırına ulaştı ve kapatıldı.'
   ? "HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile."
   : "HelixScreen, printer.cfg içindeki [include helix-plr/*.cfg] satırlarını kaldırır. Aynı klasörde yedek tutulur; etkinleşmesi için Klipper yeniden başlatılmalıdır. Baskıya devam edilirken artık yazıcının varsayılan tabla haritası kullanılır."
   HelixScreen restarts when you press Next, to apply the new size.: "Yeni boyutu uygulamak için İleri'ye bastığınızda HelixScreen yeniden başlatılır."
@@ -6267,6 +6268,7 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "Yazıcı baskı kafasını hareket ettirerek motorlarını ölçer. Önce tablayı boşaltın."
   "The printer needs homing first": "Önce yazıcının eksenleri referanslaması gerekiyor"
   "The printer no longer has a print to resume.": "Yazıcıda sürdürülebilecek baskı kalmadı."
+  The printer ran out of memory, so HelixScreen was closed.: 'Yazıcının belleği tükendi, bu yüzden HelixScreen kapatıldı.'
   "The printer records lane {} in the toolhead, not this one": "Yazıcı, bu değil {} kanalının baskı kafasında yüklü olduğunu kaydediyor"
   "The printer refused that port: check the port (Moonraker is usually 7125).": "Yazıcı bu bağlantı noktasını reddetti: portu kontrol edin (Moonraker genellikle 7125 kullanır)."
   "The printer refused the command that puts its speed limits back. Restart Klipper before printing.": "Yazıcı hız sınırlarını geri yükleyen komutu reddetti. Baskıdan önce Klipper'ı yeniden başlatın."

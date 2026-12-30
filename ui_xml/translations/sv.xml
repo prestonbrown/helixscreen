@@ -2625,6 +2625,7 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." sv="HelixScreen kan inte starta om Klipper på den här skrivaren. Stäng av och slå på skrivaren igen för att starta om den."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." sv="HelixScreen kan inte starta om Moonraker på den här skrivaren. Stäng av och slå på skrivaren igen."/>
   <translation tag="HelixScreen is detecting your display orientation" sv="HelixScreen identifierar skärmens orientering"/>
+  <translation tag="HelixScreen reached its memory limit and was closed." sv="HelixScreen nådde sin minnesgräns och stängdes."/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." sv="HelixScreen tar bort sina [include helix-plr/*.cfg]-rader från printer.cfg. En säkerhetskopia sparas bredvid printer.cfg och Klipper måste startas om för att ändringen ska träda i kraft. Vid återupptagning används sedan skrivarens standardprofil för höjdkartan."/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." sv="HelixScreen startas om när du trycker på Nästa för att tillämpa den nya storleken."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." sv="HelixScreen integreras med filamentbytaren för utskrifter med flera spolar och färger."/>
@@ -6208,6 +6209,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." sv="Skrivaren flyttar skrivhuvudet och mäter motorerna. Frigör först bädden."/>
   <translation tag="The printer needs homing first" sv="Skrivaren måste referensköras först"/>
   <translation tag="The printer no longer has a print to resume." sv="Skrivaren har inte längre någon utskrift att återuppta."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." sv="Skrivaren fick slut på minne, så HelixScreen stängdes."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" sv="Skrivaren registrerar kanal {} i skrivhuvudet, inte den här"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." sv="Skrivaren nekade porten. Kontrollera porten (Moonraker använder vanligen 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." sv="Skrivaren nekade kommandot som återställer hastighetsgränserna. Starta om Klipper före utskrift."/>

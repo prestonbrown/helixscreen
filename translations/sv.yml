@@ -2773,6 +2773,7 @@ translations:
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: HelixScreen kan inte starta om Klipper på den här skrivaren. Stäng av och slå på skrivaren igen för att starta om den.
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: HelixScreen kan inte starta om Moonraker på den här skrivaren. Stäng av och slå på skrivaren igen.
   HelixScreen is detecting your display orientation: HelixScreen identifierar skärmens orientering
+  HelixScreen reached its memory limit and was closed.: 'HelixScreen nådde sin minnesgräns och stängdes.'
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen tar bort sina [include helix-plr/*.cfg]-rader från printer.cfg. En säkerhetskopia sparas bredvid printer.cfg och Klipper måste startas om för att ändringen ska träda i kraft. Vid återupptagning används sedan skrivarens standardprofil för höjdkartan.
   HelixScreen restarts when you press Next, to apply the new size.: HelixScreen startas om när du trycker på Nästa för att tillämpa den nya storleken.
@@ -6509,6 +6510,7 @@ translations:
   The printer moves the toolhead and measures its motors. Clear the bed first.: Skrivaren flyttar skrivhuvudet och mäter motorerna. Frigör först bädden.
   The printer needs homing first: Skrivaren måste referensköras först
   The printer no longer has a print to resume.: Skrivaren har inte längre någon utskrift att återuppta.
+  The printer ran out of memory, so HelixScreen was closed.: 'Skrivaren fick slut på minne, så HelixScreen stängdes.'
   The printer records lane {} in the toolhead, not this one: Skrivaren registrerar kanal {} i skrivhuvudet, inte den här
   'The printer refused that port: check the port (Moonraker is usually 7125).': Skrivaren nekade porten. Kontrollera porten (Moonraker använder vanligen 7125).
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: Skrivaren nekade kommandot som återställer hastighetsgränserna. Starta om Klipper före utskrift.

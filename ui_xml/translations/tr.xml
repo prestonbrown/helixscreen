@@ -2605,6 +2605,7 @@
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." tr="HelixScreen bu yazıcıda Klipper’ı yeniden başlatamıyor. Klipper’ı yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." tr="HelixScreen bu yazıcıda Moonraker&apos;ı yeniden başlatamıyor. Yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen is detecting your display orientation" tr="HelixScreen ekran yönünü algılıyor"/>
+  <translation tag="HelixScreen reached its memory limit and was closed." tr="HelixScreen bellek sınırına ulaştı ve kapatıldı."/>
   <translation tag="HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer&apos;s default mesh profile." tr="HelixScreen, printer.cfg içindeki [include helix-plr/*.cfg] satırlarını kaldırır. Aynı klasörde yedek tutulur; etkinleşmesi için Klipper yeniden başlatılmalıdır. Baskıya devam edilirken artık yazıcının varsayılan tabla haritası kullanılır."/>
   <translation tag="HelixScreen restarts when you press Next, to apply the new size." tr="Yeni boyutu uygulamak için İleri&apos;ye bastığınızda HelixScreen yeniden başlatılır."/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." tr="HelixScreen, çok makaralı veya çok renkli baskılar için filament değiştirme sisteminizle bütünleşecek."/>
@@ -6184,6 +6185,7 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." tr="Yazıcı baskı kafasını hareket ettirerek motorlarını ölçer. Önce tablayı boşaltın."/>
   <translation tag="The printer needs homing first" tr="Önce yazıcının eksenleri referanslaması gerekiyor"/>
   <translation tag="The printer no longer has a print to resume." tr="Yazıcıda sürdürülebilecek baskı kalmadı."/>
+  <translation tag="The printer ran out of memory, so HelixScreen was closed." tr="Yazıcının belleği tükendi, bu yüzden HelixScreen kapatıldı."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" tr="Yazıcı, bu değil {} kanalının baskı kafasında yüklü olduğunu kaydediyor"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." tr="Yazıcı bu bağlantı noktasını reddetti: portu kontrol edin (Moonraker genellikle 7125 kullanır)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." tr="Yazıcı hız sınırlarını geri yükleyen komutu reddetti. Baskıdan önce Klipper&apos;ı yeniden başlatın."/>

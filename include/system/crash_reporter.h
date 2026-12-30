@@ -21,6 +21,7 @@
  */
 
 #include "json_fwd.h"
+#include "system/crash_record.h"
 
 #include <string>
 #include <vector>
@@ -230,8 +231,12 @@ class CrashReporter {
             long long gpu_mem_kb = -1;
             long long gpu_mem_peak_kb = -1;
 
+            /// Which OOM killer the record names.
+            [[nodiscard]] helix::crash_record::OomScope oom_scope() const {
+                return helix::crash_record::oom_scope_from_cause(cause);
+            }
             [[nodiscard]] bool is_oom() const {
-                return cause == "oom_kill_on_system" || cause == "oom_kill_in_cgroup";
+                return oom_scope() != helix::crash_record::OomScope::None;
             }
         };
         KillInfo kill;

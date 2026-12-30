@@ -2774,6 +2774,7 @@ translations:
   HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it.: 'HelixScreen ne peut pas redémarrer Klipper sur cette imprimante. Éteignez puis rallumez l''imprimante pour le redémarrer.'
   HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again.: 'HelixScreen ne peut pas redémarrer Moonraker sur cette imprimante. Éteignez puis rallumez l''imprimante.'
   HelixScreen is detecting your display orientation: HelixScreen détecte l'orientation de votre écran
+  HelixScreen reached its memory limit and was closed.: 'HelixScreen a atteint sa limite de mémoire et a été fermé.'
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : 'HelixScreen supprime ses lignes [include helix-plr/*.cfg] de printer.cfg. Une sauvegarde est conservée à côté de printer.cfg, et Klipper doit redémarrer pour que le changement prenne effet. Une reprise utilisera alors le profil de maillage par défaut de l''imprimante.'
   HelixScreen restarts when you press Next, to apply the new size.: "HelixScreen redémarre quand vous appuyez sur Suivant, pour appliquer la nouvelle taille."
@@ -6374,6 +6375,7 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "L'imprimante déplace la tête et mesure ses moteurs. Dégagez d'abord le plateau."
   The printer needs homing first: L'imprimante doit d'abord faire la prise d'origine
   The printer no longer has a print to resume.: L'imprimante n'a plus d'impression à reprendre.
+  The printer ran out of memory, so HelixScreen was closed.: 'L’imprimante a manqué de mémoire, HelixScreen a donc été fermé.'
   The printer records lane {} in the toolhead, not this one: 'L''imprimante enregistre la voie {} dans la tête, pas celle-ci'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "L'imprimante a refusé ce port : vérifiez le port (Moonraker utilise généralement 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'L''imprimante a refusé la commande qui rétablit ses limites de vitesse. Redémarrez Klipper avant d''imprimer.'
