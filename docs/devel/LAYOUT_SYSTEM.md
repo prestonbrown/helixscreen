@@ -708,7 +708,7 @@ the caller fall back to `build_default_grid`'s hardcoded printer image, print st
   temperature tiles, fans and notifications along the top beside it and the temperature graph
   in the right-hand column. The Air 13 and Pro 13 (988) tables give the image 8x8 tracks over
   the bed mesh, with the temperature graph under Print Status. `xlarge@14x12` matches no
-  Apple device.
+  Apple device. The Pro 13 (988) strip is five tracks wide, which holds four lanes.
 - the iOS app's portrait grids: `tiny@10x14` (SE), `medium@8x14` (iPhone 16), `large@10x16`
   (16 Pro, 17, Air, Plus), `large@10x18` (Pro Max), `xlarge@10x12` and `xlarge@10x14` (mini),
   `xlarge@12x14` (11-inch iPads) and `xxlarge@14x16` (13-inch iPads). A wider tier takes a

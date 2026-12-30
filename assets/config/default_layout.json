@@ -1019,15 +1019,15 @@
           "rowspan": 2
         },
         "xlarge@18x14": {
-          "col": 12,
+          "col": 13,
           "row": 2,
-          "colspan": 6,
+          "colspan": 5,
           "rowspan": 2
         },
         "xlarge@18x14+ams_is_tool_changer": {
-          "col": 16,
-          "row": 2,
-          "colspan": 2,
+          "col": 13,
+          "row": 0,
+          "colspan": 3,
           "rowspan": 2
         },
         "xlarge@18x14+ams_is_tool_changer+tool_heads_many": {
@@ -2309,13 +2309,13 @@
         "xlarge@18x14": {
           "col": 8,
           "row": 2,
-          "colspan": 4,
+          "colspan": 5,
           "rowspan": 2
         },
         "xlarge@18x14+ams_is_tool_changer": {
           "col": 8,
           "row": 0,
-          "colspan": 4,
+          "colspan": 5,
           "rowspan": 2
         },
         "xlarge@18x14+ams_is_tool_changer+tool_heads_many": null
@@ -2365,7 +2365,44 @@
               "at": [
                 0,
                 0,
+                5,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": [
+                "ams"
+              ],
+              "at": [
+                0,
+                0,
                 4,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                0,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "candidates": "ENV_FIL",
+              "at": [
+                2,
+                0,
+                3,
                 2
               ]
             }
@@ -2559,6 +2596,7 @@
           "colspan": 2,
           "rowspan": 2
         },
+        "xlarge@18x14+ams_is_tool_changer": null,
         "xlarge@18x14+ams_is_tool_changer+tool_heads_many": null
       },
       "alternatives": [
@@ -2603,6 +2641,12 @@
         "xlarge@18x14": {
           "col": 14,
           "row": 0,
+          "colspan": 2,
+          "rowspan": 2
+        },
+        "xlarge@18x14+ams_is_tool_changer": {
+          "col": 16,
+          "row": 2,
           "colspan": 2,
           "rowspan": 2
         },
