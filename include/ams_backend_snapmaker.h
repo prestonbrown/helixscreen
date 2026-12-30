@@ -731,6 +731,10 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     }
     /// Override layering and the lane-model ingest, once per slot.
     void converge_lanes_locked(FrameEffects& fx);
+    /// The lane record's `loaded` follows whether the lane holds filament; its identity stays.
+    void follow_record_loaded_locked(int slot_index, bool present);
+    /// What follow_record_loaded_locked() last matched each record to.
+    std::array<std::optional<bool>, kNumTools> record_loaded_followed_{};
     /// The active tool's port presence.
     void track_active_port_present_locked(FrameEffects& fx);
     /// Retires an active batch plan the firmware reports no longer running.
