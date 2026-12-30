@@ -41,6 +41,8 @@ constexpr double kFlowTextMm = 8.0;
 constexpr double kBelowLimit = 1.2;
 constexpr double kAboveStockLimit = 2.0;
 constexpr double kAboveMeasuredLimit = 1.4;
+/// About where a hotend that is not built for high flow gives up, whatever the material.
+constexpr double kStandardHotendTopMm3S = 35.0;
 
 /// The patch's flow, centered on the bare plate in front of it: on ridges of the same color the
 /// strokes along them cannot be seen.
@@ -91,8 +93,11 @@ void add_flow(std::vector<double>& flows, double mm3_s) {
 } // namespace
 
 Range range_around(double limit_mm3_s, bool measured) {
-    return {rounded_flow(limit_mm3_s / kBelowLimit),
-            rounded_flow(limit_mm3_s * (measured ? kAboveMeasuredLimit : kAboveStockLimit))};
+    double high = limit_mm3_s * kAboveMeasuredLimit;
+    if (!measured) {
+        high = std::max(high, std::min(limit_mm3_s * kAboveStockLimit, kStandardHotendTopMm3S));
+    }
+    return {rounded_flow(limit_mm3_s / kBelowLimit), rounded_flow(high)};
 }
 
 Range clamped(Range range, double ceiling_mm3_s) {

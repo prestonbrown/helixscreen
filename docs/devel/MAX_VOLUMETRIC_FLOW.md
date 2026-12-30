@@ -162,7 +162,8 @@ table above.
 
 - **The range** (`flow_test::Range`): the user sets its lowest and highest flow. Until then it goes
   around the limit in use, from the limit / 1.2 to twice it (`range_around()`): stock limits are
-  careful. Where the material's type is all that is known, OrcaSlicer's own profiles for this
+  careful. Doubling stops at 35 mm³/s, about the most a hotend not built for high flow melts;
+  a limit already near or above that goes to 1.4 times itself. Where the material's type is all that is known, OrcaSlicer's own profiles for this
   printer model come first (`filament::printer_max_flow()`): 25 mm³/s for PLA on an Adventurer 5M,
   against 12 for PLA in general. They only place the range; no print is held to them.
   Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
