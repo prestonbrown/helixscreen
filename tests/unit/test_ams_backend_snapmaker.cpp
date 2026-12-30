@@ -2589,7 +2589,23 @@ TEST_CASE_METHOD(SnapmakerFixture,
         auto ovr = SnapmakerTestAccess::get_override(*session2, 0);
         REQUIRE(ovr.has_value());
         CHECK(ovr->brand == "Polymaker");
-        CHECK(!mock_printer.client.mock_db_get("lane_data", "T0").is_null());
+
+        // The record says loaded only while filament is there: one save per change.
+        const auto saves = [&] {
+            return mock_printer.client.call_count("server.database.post_item");
+        };
+        for (const bool there : {false, true}) {
+            const int before = saves();
+            for (int frame = 0; frame < 3; ++frame) {
+                SnapmakerTestAccess::handle_status(
+                    *session2,
+                    make_feed_status(0, there ? "preload_finish" : "wait_insert", there));
+            }
+            const json now = mock_printer.client.mock_db_get("lane_data", "T0");
+            CHECK(now.at("loaded") == there);
+            CHECK(now.at("vendor_name") == "Polymaker");
+            CHECK(saves() == before + 1);
+        }
     }
 
     SECTION("a record without a stored fingerprint stays a first-observation baseline") {
