@@ -568,15 +568,9 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
 
         const std::string homed = get_homed_axes();
 
-        // Simulate speed/flow oscillation (90-110%) - only during printing
-        int speed = 100;
-        int flow = 100;
-        if (phase == MockPrintPhase::PRINTING) {
-            speed = 100 + static_cast<int>(10.0 * std::sin(tick / 20.0));
-            flow = 100 + static_cast<int>(5.0 * std::cos(tick / 30.0));
-        }
-        speed_factor_.store(speed);
-        flow_factor_.store(flow);
+        // Set by M220 and M221 only, as on a printer.
+        const int speed = speed_factor_.load();
+        const int flow = flow_factor_.load();
 
         // Part fan at ~30% during printing (typical for PLA)
         int fan = 0;

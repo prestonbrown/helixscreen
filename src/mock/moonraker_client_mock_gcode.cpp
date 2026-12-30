@@ -1616,6 +1616,18 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
         gcode_emergency_stop(g);
     }
 
+    if (has_token(g, "M220") || has_token(g, "M221")) {
+        const size_t at = g.find('S');
+        const int percent =
+            at == std::string::npos
+                ? 0
+                : helix::text_io::parse_leading<int>(std::string_view(g).substr(at + 1))
+                      .value_or(0);
+        if (percent > 0) {
+            (has_token(g, "M220") ? speed_factor_ : flow_factor_).store(percent);
+        }
+    }
+
     if (has_token(g, "M106")) {
         gcode_fan_m106(g);
     } else if (has_token(g, "M107")) {
