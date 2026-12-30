@@ -117,11 +117,11 @@ jobs:
       uses: ./.github/actions/apt-prepare
 
     # The clang divergence gate compiles every changed translation unit, including the
-    # Bluetooth ones that include <systemd/sd-bus.h>.
+    # Bluetooth ones that include <systemd/sd-bus.h> and the 3D preview's <GLES2/gl2.h>.
     - name: Install rsvg-convert and the system headers the clang gate compiles against
       run: |
         helix-apt update -qq
-        helix-apt install -y --no-install-recommends librsvg2-bin libsystemd-dev libbluetooth-dev libusb-1.0-0-dev
+        helix-apt install -y --no-install-recommends librsvg2-bin libsystemd-dev libbluetooth-dev libusb-1.0-0-dev libgles-dev
 
     - name: Run Python script tests
       run: .venv/bin/pytest tests/python/ -n auto -v --tb=short
