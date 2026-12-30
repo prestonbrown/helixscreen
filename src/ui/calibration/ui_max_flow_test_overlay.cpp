@@ -22,6 +22,7 @@
 #include "print_area.h"
 #include "print_job_state.h"
 #include "printer_discovery.h"
+#include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "translation_loader.h"
@@ -88,16 +89,12 @@ MaxFlowTestOverlay& get_max_flow_test_overlay() {
 
 MaxFlowTestOverlay::MaxFlowTestOverlay()
     : printer_(get_printer_state(), {{},
-                                     [this]() {
-                                         // Printing: the plate now holds these patches, whatever
-                                         // becomes of the job.
-                                         run_ = pending_;
-                                         picked_ = -1;
-                                         store_run();
-                                         publish();
+                                     [this]() { publish(); },
+                                     [this](const std::string& reason) {
+                                         pending_ = {};
+                                         set_error(reason);
                                      },
-                                     [this](const std::string& reason) { set_error(reason); },
-                                     [this](PrintJobState) { on_ended(); }}) {}
+                                     [this](PrintJobState state) { on_ended(state); }}) {}
 
 void MaxFlowTestOverlay::init_subjects() {
     if (subjects_initialized_) {
@@ -142,12 +139,24 @@ void MaxFlowTestOverlay::init_subjects() {
         [](MaxFlowTestOverlay* self, PrintState) { self->publish_if_visible(); },
         state.get_subjects_lifetime());
 
+    // Counts from the first extrusion, so heating and a start macro that homes do not.
+    duration_observer_ = observe<int>(
+        state.print_state().get_print_duration_subject(), this,
+        [](MaxFlowTestOverlay* self, int seconds) {
+            if (!self->pending_.flows.empty() && !self->printer_.preparing() &&
+                seconds >= self->pending_seconds_) {
+                self->keep_pending();
+            }
+        },
+        state.get_subjects_lifetime());
+
     // Runs from StaticSubjectRegistry::deinit_all(), which may come after
     // StaticPanelRegistry has destroyed the overlay.
     StaticSubjectRegistry::instance().register_deinit("MaxFlowTestOverlay", []() {
         if (auto* self = lazy_global_if_exists<MaxFlowTestOverlay>()) {
             self->lanes_observer_.reset();
             self->lifecycle_observer_.reset();
+            self->duration_observer_.reset();
             self->subjects_.deinit_all();
             self->subjects_initialized_ = false;
         }
@@ -216,9 +225,17 @@ void MaxFlowTestOverlay::pick_lane(lv_obj_t* row) {
                        });
 }
 
+double MaxFlowTestOverlay::ceiling() const {
+    auto& motion = get_printer_state().motion_state();
+    const auto p = params(printer_.machine_setup(), {});
+    return std::clamp(
+        flow_test::flow_ceiling(p, lv_subject_get_int(motion.get_max_velocity_subject())), 2.0,
+        static_cast<double>(max_flow::kMaxSettableMm3S));
+}
+
 flow_test::Range MaxFlowTestOverlay::range() const {
     if (own_range_) {
-        return *own_range_;
+        return flow_test::clamped(*own_range_, ceiling());
     }
     const int head = std::max(0, printer_.machine_setup().tool);
     const auto limit = max_flow::limit_for(printer_.material(), printer_.catalog_id(), head);
@@ -227,13 +244,13 @@ flow_test::Range MaxFlowTestOverlay::range() const {
     return flow_test::clamped(
         flow_test::range_around(
             limit.known() ? static_cast<double>(limit.mm3_s) : kUnknownLimitMm3S, own),
-        max_flow::kMaxSettableMm3S);
+        ceiling());
 }
 
 void MaxFlowTestOverlay::set_end(End end, double mm3_s) {
     auto ends = range();
     (end == End::Low ? ends.low : ends.high) = mm3_s;
-    own_range_ = flow_test::clamped(ends, max_flow::kMaxSettableMm3S);
+    own_range_ = flow_test::clamped(ends, ceiling());
     publish();
 }
 
@@ -245,11 +262,11 @@ void MaxFlowTestOverlay::step_end(End end, int steps) {
 
 void MaxFlowTestOverlay::type_end(End end) {
     const auto ends = range();
-    constexpr float kTop = max_flow::kMaxSettableMm3S;
+    const auto top = static_cast<float>(ceiling());
     const auto reach = static_cast<float>(flow_test::kMinReach);
     ui_keypad_config_t config{};
     config.min_value = end == End::Low ? 1.0f : static_cast<float>(ends.low) * reach;
-    config.max_value = end == End::Low ? kTop / reach : kTop;
+    config.max_value = end == End::Low ? top / reach : top;
     config.allow_decimal = true;
     config.max_fraction_digits = 1;
     config.title_label = end == End::Low ? lv_tr("Lowest") : lv_tr("Highest");
@@ -305,6 +322,7 @@ void MaxFlowTestOverlay::print_fine() {
         to_setup();
         return;
     }
+    to_setup(); // which shows why a print did not start
     confirm(flows);
 }
 
@@ -337,21 +355,51 @@ void MaxFlowTestOverlay::begin_print(const std::vector<double>& flows) {
     pending_ = Run{flows, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool)};
     auto p = params(machine, *area);
     p.safe_flow_mm3_s = std::min(kSafeFlowMm3S, flows.front());
+    const auto planned = flow_test::layout(p, flows);
+    pending_seconds_ = planned ? flow_test::first_patch_seconds(p, *planned) : 0;
     ToolpathPrinter::Request request;
     request.filename = flow_test::upload_filename();
     request.generate = [p, flows](const toolpath::PrintJob& job) mutable {
         static_cast<tuning::MachineSetup&>(p) = job.machine;
         p.max_accel_mm_s2 = job.max_accel_mm_s2;
+        p.filament_tool = job.filament_tool;
         const auto patches = flow_test::layout(p, flows);
-        return patches ? flow_test::generate_gcode(p, *patches) : std::string();
+        if (!patches) {
+            return std::string();
+        }
+        std::string gcode = flow_test::generate_gcode(p, *patches);
+        toolpath::tool_usage(job, flow_test::filament_mm(p, *patches), 0.0,
+                             [&gcode](std::string_view line) {
+                                 gcode += line;
+                                 gcode += '\n';
+                             });
+        return gcode;
     };
     printer_.begin(request);
     publish();
 }
 
-void MaxFlowTestOverlay::on_ended() {
-    // A canceled test still answers: the user stops it once the extruder gives up.
-    stage_ = Pick;
+void MaxFlowTestOverlay::keep_pending() {
+    run_ = std::move(pending_);
+    pending_ = {};
+    picked_ = -1;
+    store_run();
+    publish();
+}
+
+void MaxFlowTestOverlay::on_ended(PrintJobState state) {
+    if (state == PrintJobState::COMPLETE && !pending_.flows.empty()) {
+        keep_pending();
+    }
+    // A canceled test still answers: the user stops it once the extruder gives up. One that ended
+    // before its first patch has nothing to pick, and the run before it stays.
+    if (pending_.flows.empty()) {
+        stage_ = Pick;
+    } else {
+        pending_ = {};
+        stage_ = Setup;
+        error_text_ = lv_tr("The print ended before any layer was printed. Nothing was changed.");
+    }
     publish();
     // Off the print's own call stack: the job's observer is what asked.
     object_lifetime_.defer("MaxFlowTestOverlay::return_from_print", [this]() {
@@ -436,7 +484,7 @@ void MaxFlowTestOverlay::print_again() {
     if (picked_ >= 0 && picked_ == static_cast<int>(run_.flows.size()) - 1 &&
         printer_.material() == run_.material) {
         const double clean = run_.flows.back();
-        own_range_ = flow_test::clamped({clean, clean * 2.0}, max_flow::kMaxSettableMm3S);
+        own_range_ = flow_test::clamped({clean, clean * 2.0}, ceiling());
     }
     to_setup();
 }

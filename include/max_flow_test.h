@@ -22,7 +22,8 @@ namespace helix::flow_test {
 
 /// The acceleration the patches print with, unless the printer's own is lower. Pressure advance
 /// stays as the printer has it: a print cut short would leave a changed one behind.
-inline constexpr double kAccelMmS2 = 5000.0;
+/// Not a round number: ToolpathAccelLimit tells it from a limit the user set.
+inline constexpr double kAccelMmS2 = 4990.0;
 
 inline constexpr int kPatches = 8;
 /// The highest flow of a range is at least this many times the lowest.
@@ -60,6 +61,9 @@ struct PrintParams : tuning::MachineSetup {
     double safe_flow_mm3_s = 8.0;
     /// The start macro already purged: no prime line of our own.
     bool skip_prime = false;
+    /// The tool (T<n>) whose filament prints the test; nullopt prints what is loaded. With one,
+    /// the caller ends the file with toolpath::tool_usage().
+    std::optional<int> filament_tool;
     /// The printer's acceleration, put back at the end; 0: unknown, and the file sets none.
     double max_accel_mm_s2 = 0.0;
 };
@@ -71,6 +75,10 @@ struct PrintParams : tuning::MachineSetup {
 
 /// The speed that extrudes @p mm3_s with these lines.
 [[nodiscard]] double speed_for(const PrintParams& p, double mm3_s);
+
+/// The most a patch can show on this printer: its lines reach the speed for more neither under
+/// @p max_velocity_mm_s (0: unknown) nor within the shortest patch at p's acceleration.
+[[nodiscard]] double flow_ceiling(const PrintParams& p, double max_velocity_mm_s);
 
 /// One patch and its tab, gcode space. The tab is in front of the patch and shares its width.
 struct Patch {
@@ -91,6 +99,9 @@ struct Patch {
 [[nodiscard]] int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patches);
 /// The filament it takes, mm.
 [[nodiscard]] double filament_mm(const PrintParams& p, const std::vector<Patch>& patches);
+
+/// How long the first tab and patch take: a print that extruded for less left nothing to judge.
+[[nodiscard]] int first_patch_seconds(const PrintParams& p, const std::vector<Patch>& patches);
 
 /// The name the print uploads under; tuning::is_tuner_print() knows it.
 [[nodiscard]] std::string upload_filename();

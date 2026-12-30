@@ -74,7 +74,11 @@ class MaxFlowTestOverlay : public OverlayBase {
     [[nodiscard]] ToolpathRefusal refusal() const;
     void confirm(const std::vector<double>& flows);
     void begin_print(const std::vector<double>& flows);
-    void on_ended();
+    void on_ended(PrintJobState state);
+    /// The plate holds the pending print's first patch: it is what waits for a pick now.
+    void keep_pending();
+    /// The most this printer can show, and the test takes.
+    [[nodiscard]] double ceiling() const;
     void load_run();
     void store_run();
     [[nodiscard]] std::vector<double> next_flows() const;
@@ -87,13 +91,16 @@ class MaxFlowTestOverlay : public OverlayBase {
     /// The user's own; empty follows the limit in use.
     std::optional<flow_test::Range> own_range_;
     Run run_;
-    /// What the print being prepared will leave as run_.
+    /// What the print under way will leave as run_, once it has extruded for as long as its first
+    /// patch takes; no flows without one.
     Run pending_;
+    int pending_seconds_ = 0;
     int picked_ = -1;
     std::string error_text_;
 
     ObserverGuard lanes_observer_;
     ObserverGuard lifecycle_observer_;
+    ObserverGuard duration_observer_;
 
     SubjectManager subjects_;
     helix::Subject stage_subject_{};

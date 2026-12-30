@@ -29,6 +29,8 @@ constexpr double kEdgeMm = 2.0;
 
 constexpr double kTravelSpeedMmS = 150.0;
 constexpr double kTravelZMm = 3.0;
+/// Kept between a travel and the top of the labels.
+constexpr double kTravelClearanceMm = 2.0;
 constexpr double kRetractMm = tuning::kPrimeRetractMm;
 /// Before each patch: the melt left from its tab gets time to even out.
 constexpr int kSettleMs = 10000;
@@ -123,6 +125,26 @@ double stroke_length(const Stroke& s) {
     return length;
 }
 
+double label_height_mm(const PrintParams& p) {
+    return p.nozzle_diameter_mm * 0.5;
+}
+
+double part_top_mm(const PrintParams& p) {
+    return layer_height_mm(p) + kLabelLayers * label_height_mm(p);
+}
+
+double travel_z_mm(const PrintParams& p) {
+    return std::max(kTravelZMm, part_top_mm(p) + kTravelClearanceMm);
+}
+
+double label_speed_mm_s(const PrintParams& p) {
+    auto speed = static_cast<float>(kLabelSpeedMmS);
+    tuning::hold_speed_to_flow(
+        speed, static_cast<float>(p.safe_flow_mm3_s), static_cast<float>(label_height_mm(p)),
+        static_cast<float>(tuning::line_width_mm(p.nozzle_diameter_mm)), p.flow_ratio);
+    return speed;
+}
+
 int lines_across(const PrintParams& p, const Patch& patch) {
     return std::max(
         1, static_cast<int>(std::floor((patch.x_max - patch.x_min) / line_width_mm(p) + 1e-6)));
@@ -191,6 +213,17 @@ double speed_for(const PrintParams& p, double mm3_s) {
     return mm3_s / (e_per_mm(p) * M_PI * r * r);
 }
 
+double flow_ceiling(const PrintParams& p, double max_velocity_mm_s) {
+    const double accel =
+        p.max_accel_mm_s2 > 0.0 ? std::min(kAccelMmS2, p.max_accel_mm_s2) : kAccelMmS2;
+    // At least half of the shortest line at its full speed.
+    double speed = std::sqrt(accel * kMinPatchLengthMm / 2.0);
+    if (max_velocity_mm_s > 0.0) {
+        speed = std::min(speed, max_velocity_mm_s);
+    }
+    return std::floor(speed / speed_for(p, 1.0));
+}
+
 std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector<double>& flows) {
     if (flows.empty() || flows.size() > static_cast<size_t>(kPatches)) {
         return std::nullopt;
@@ -239,7 +272,7 @@ int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patch
         seconds +=
             tuning::move_seconds(fill_length(p, patch, patch.tab_y_min, patch.y_min), tab_speed);
         for (const Stroke& s : label_strokes(patch)) {
-            seconds += kLabelLayers * stroke_length(s) / kLabelSpeedMmS + 1.0;
+            seconds += kLabelLayers * stroke_length(s) / label_speed_mm_s(p) + 1.0;
         }
     }
     return static_cast<int>(std::lround(seconds));
@@ -261,6 +294,10 @@ double filament_mm(const PrintParams& p, const std::vector<Patch>& patches) {
     return length;
 }
 
+int first_patch_seconds(const PrintParams& p, const std::vector<Patch>& patches) {
+    return patches.empty() ? 0 : estimate_print_seconds(p, {patches.front()});
+}
+
 std::string upload_filename() {
     return std::string(tuning::kMaxFlowTestFilePrefix) + ".gcode";
 }
@@ -269,7 +306,9 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     const double w = line_width_mm(p);
     const double h = layer_height_mm(p);
     const double epm = e_per_mm(p);
-    const double label_h = p.nozzle_diameter_mm * 0.5;
+    const double label_h = label_height_mm(p);
+    const double label_f = label_speed_mm_s(p) * 60.0;
+    const double travel_z = travel_z_mm(p);
     const double label_w = tuning::line_width_mm(p.nozzle_diameter_mm);
     const double label_epm =
         tuning::e_per_mm(label_w, label_h, p.filament_diameter_mm, p.flow_ratio);
@@ -287,16 +326,25 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     line(fmt::format("; total layer number: {}", 1 + kLabelLayers));
     line(fmt::format("; layer_height = {:.2f}", h));
     line(fmt::format("; first_layer_height = {:.2f}", h));
-    line(fmt::format("; max_z_height = {:.2f}", h + kLabelLayers * label_h));
+    line(fmt::format("; max_z_height = {:.2f}", part_top_mm(p)));
     line(fmt::format("; first_layer_temperature = {}", p.nozzle_temp));
     line(fmt::format("; first_layer_bed_temperature = {}", p.bed_temp));
-    line(fmt::format("; filament used [mm] = {:.1f}", filament_mm(p, patches)));
+    if (!p.filament_tool) {
+        line(fmt::format("; filament used [mm] = {:.1f}", filament_mm(p, patches)));
+    }
     if (!p.material.empty()) {
         line(fmt::format("; filament_type = {}", p.material));
     }
     for (const auto& l : tuning::machine_ready_lines(p)) {
         line(l);
     }
+    if (p.filament_tool) {
+        for (const auto& l : tuning::filament_change_lines(p, *p.filament_tool)) {
+            line(l);
+        }
+    }
+    line("G90");
+    line("M83");
     line("M107");
 
     bool retracted = false;
@@ -320,7 +368,7 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
             line(fmt::format("G1 E-{} F2100", kRetractMm));
             retracted = true;
         }
-        line(fmt::format("G1 Z{:.3f} F600", kTravelZMm));
+        line(fmt::format("G1 Z{:.3f} F600", travel_z));
         line(fmt::format("G1 X{:.3f} Y{:.3f} F{:.0f}", x, y, travel_f));
     };
     auto down = [&](double z) {
@@ -359,7 +407,7 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
                     const double length = std::hypot(pass[i].first - pass[i - 1].first,
                                                      pass[i].second - pass[i - 1].second);
                     line(fmt::format("G1 X{:.3f} Y{:.3f} E{:.5f} F{:.0f}", pass[i].first,
-                                     pass[i].second, length * label_epm, kLabelSpeedMmS * 60.0));
+                                     pass[i].second, length * label_epm, label_f));
                 }
             }
         }
@@ -377,7 +425,7 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     }
 
     line(fmt::format("G1 E-{} F2100", kRetractMm));
-    line(fmt::format("G1 Z{:.3f} F600", kTravelZMm));
+    line(fmt::format("G1 Z{:.3f} F600", travel_z));
     if (p.max_accel_mm_s2 > 0.0) {
         line(fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}", p.max_accel_mm_s2));
     }

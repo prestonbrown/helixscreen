@@ -261,29 +261,6 @@ class Placer {
     std::string text_;
 };
 
-/// What each tool uses, as a slicer's footer lists it: one value per tool from T0. A filament
-/// box reads it from the end of the file and refuses to map tools the file does not list.
-void tool_usage(const PrintJob& job, double body_mm, double marks_mm, const LineSink& out) {
-    if (!job.filament_tool) {
-        return;
-    }
-    const int marks_tool = job.marks_tool.value_or(*job.filament_tool);
-    std::string lengths;
-    std::string materials;
-    std::string temps;
-    for (int tool = 0; tool <= std::max(*job.filament_tool, marks_tool); ++tool) {
-        const double mm =
-            (tool == *job.filament_tool ? body_mm : 0.0) + (tool == marks_tool ? marks_mm : 0.0);
-        lengths += fmt::format("{}{:.2f}", tool > 0 ? ", " : "", mm);
-        materials += fmt::format("{}{}", tool > 0 ? ";" : "", job.machine.material);
-        temps += fmt::format("{}{}", tool > 0 ? "," : "", job.machine.nozzle_temp);
-    }
-    out(fmt::format("; filament used [mm] = {}", lengths));
-    out(fmt::format("; filament_type = {}", materials));
-    out(fmt::format("; nozzle_temperature = {}", temps));
-    out(fmt::format("; nozzle_temperature_initial_layer = {}", temps));
-}
-
 bool prime_fits(const tuning::PrintArea& bed, double span_mm) {
     const double front = (bed.y_min + bed.y_max) / 2.0 - span_mm / 2.0;
     return front - (bed.y_min + kPrimeInsetMm) >= kPrimeClearMm;
@@ -344,6 +321,27 @@ void open_file(const Model& model, const ToolpathInfo& info, const PrintJob& job
 }
 
 } // namespace
+
+void tool_usage(const PrintJob& job, double body_mm, double marks_mm, const LineSink& out) {
+    if (!job.filament_tool) {
+        return;
+    }
+    const int marks_tool = job.marks_tool.value_or(*job.filament_tool);
+    std::string lengths;
+    std::string materials;
+    std::string temps;
+    for (int tool = 0; tool <= std::max(*job.filament_tool, marks_tool); ++tool) {
+        const double mm =
+            (tool == *job.filament_tool ? body_mm : 0.0) + (tool == marks_tool ? marks_mm : 0.0);
+        lengths += fmt::format("{}{:.2f}", tool > 0 ? ", " : "", mm);
+        materials += fmt::format("{}{}", tool > 0 ? ";" : "", job.machine.material);
+        temps += fmt::format("{}{}", tool > 0 ? "," : "", job.machine.nozzle_temp);
+    }
+    out(fmt::format("; filament used [mm] = {}", lengths));
+    out(fmt::format("; filament_type = {}", materials));
+    out(fmt::format("; nozzle_temperature = {}", temps));
+    out(fmt::format("; nozzle_temperature_initial_layer = {}", temps));
+}
 
 const Nozzle* nozzle_for(const Model& model, float nozzle_mm) {
     for (const Nozzle& n : model.nozzles) {

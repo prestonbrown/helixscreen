@@ -1218,7 +1218,7 @@
   <translation tag="Clear the bed and the nozzle, then restart the firmware." zh="请清理热床和喷嘴，然后重启固件。"/>
   <translation tag="Clear the bed and the nozzle, then try again." zh="请清理热床和喷嘴，然后重试。"/>
   <translation tag="Clear the bed first." zh="请先清空热床。"/>
-  <translation tag="Clear the bed first. The extruder may click on the last patches." zh="请先清空热床。打印最后几块时挤出机可能会发出咔嗒声。"/>
+  <translation tag="Clear the bed first. The extruder may click on the last patches." zh="请先清空热床。打印最后几块时挤出机可能会发出跳齿声。"/>
   <translation tag="Clear the bed, then clean the plate and the nozzle tip." zh="请清空热床，然后清洁打印板和喷嘴尖端。"/>
   <translation tag="Clear the bed, then stay and watch each strip." zh="请清空热床，然后留在旁边观察每条线。"/>
   <translation tag="Clear the bed: this replaces the readings typed so far." zh="请清空热床：此前输入的读数将被替换。"/>
@@ -2461,7 +2461,7 @@
   <translation tag="Good evening" zh="晚上好"/>
   <translation tag="Good match" zh="匹配良好"/>
   <translation tag="Good morning" zh="早上好"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." zh="好的方块平整，线条彼此相接。流量过大会留下缝隙或又细又糙的线条。数字单位为 mm³/s。"/>
+  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s." zh="好的方块平整，线条相互接触。流量过大会留下缝隙或细而粗糙的线条。数字单位为 mm³/s。"/>
   <translation tag="Got it" zh="知道了"/>
   <translation tag="Gradient" zh="渐变"/>
   <translation tag="Gray" zh="灰色"/>
@@ -7749,11 +7749,11 @@
   <translation tag="· changed" zh="· 已更改"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." zh="• 警告色：读数与耗材应在的位置不符。"/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." zh="• 低于 100%：挤出机拉入的少于齿轮送出的。"/>
-  <translation tag="• Clicking near the end is normal. You can cancel then and still pick." zh="• 接近结束时有咔嗒声是正常的。此时可以取消，仍可选择。"/>
+  <translation tag="• Clicking near the end is normal. You can cancel then and still pick." zh="• 接近结束时有跳齿声是正常的。此时可以取消，仍可选择。"/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." zh="• 已禁用：在重新启用前将被忽略，固件会记住此设置。"/>
   <translation tag="• Homing: a homing move is seeking this sensor." zh="• 归位：归位动作正在定位此传感器。"/>
   <translation tag="• It never means the nozzle over-extrudes." zh="• 这从不表示喷嘴挤出过量。"/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." zh="• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。"/>
-  <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." zh="• 打印带标签的方块，流量逐块提高。点选最好的一块。"/>
+  <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." zh="• 打印带标签的方块，流量依次提高。点选最好的一块。"/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." zh="• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。"/>
 </translations>

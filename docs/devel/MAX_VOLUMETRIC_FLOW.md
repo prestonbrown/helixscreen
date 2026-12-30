@@ -173,6 +173,13 @@ table above.
   screen shows the patches where they lie on the bed, lowest at the back left.
 - **Pressure advance is left alone.** A print cut short would leave a changed value behind.
   Acceleration is changed, and `ToolpathAccelLimit` puts it back after a cancel too.
+- **No more than the printer can show**: the range stops at the flow its `max_velocity` and the
+  shortest patch reach (`flow_ceiling()`), so a label never promises more than was printed.
+- **A picked lane is changed to after the start macro**, and the file ends with the per-tool usage a
+  filament box reads (`toolpath::tool_usage()`).
+- **The run counts once its first patch is down**: the print's duration, which Klipper starts at
+  the first extrusion, passes `first_patch_seconds()`. A print that ended sooner keeps the run
+  before it.
 - **What was printed is stored** in the printer's Moonraker database (`helix-screen` /
   `max_flow_test`), so the pick can wait, or happen after a restart of the app.
 - A head's own cap still wins over a higher saved limit; saving then says so.

@@ -19,7 +19,7 @@ translations:
   'Uses your printer''s {} macro.': '使用您打印机的 {} 宏。'
   'Uses your printer''s {} and {} macros.': '使用您打印机的 {} 和 {} 宏。'
   'Clear the bed: this replaces the readings typed so far.': '请清空热床：此前输入的读数将被替换。'
-  Clear the bed first. The extruder may click on the last patches.: '请先清空热床。打印最后几块时挤出机可能会发出咔嗒声。'
+  Clear the bed first. The extruder may click on the last patches.: '请先清空热床。打印最后几块时挤出机可能会发出跳齿声。'
   'Clear the bed, then clean the plate and the nozzle tip.': '请清空热床，然后清洁打印板和喷嘴尖端。'
   'Clear the bed and load {}.': '请清空热床并装入 {}。'
   'Clear the bed, then stay and watch each strip.': '请清空热床，然后留在旁边观察每条线。'
@@ -37,7 +37,7 @@ translations:
   'Test cube': '测试方块'
   'Reading the cube': '查看方块'
   'A 25 mm cube that shows how your printer measures and prints.': '25 mm 方块，用于检查打印机的尺寸和打印质量。'
-  • Prints labeled patches, each at a higher flow. You tap the best one.: '• 打印带标签的方块，流量逐块提高。点选最好的一块。'
+  • Prints labeled patches, each at a higher flow. You tap the best one.: '• 打印带标签的方块，流量依次提高。点选最好的一块。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。'
   '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。'
   '%d-%d': '%d-%d'
@@ -2606,7 +2606,7 @@ translations:
   Good evening: "晚上好"
   Good match: "匹配良好"
   Good morning: "早上好"
-  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: '好的方块平整，线条彼此相接。流量过大会留下缝隙或又细又糙的线条。数字单位为 mm³/s。'
+  Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Numbers are mm³/s.: '好的方块平整，线条相互接触。流量过大会留下缝隙或细而粗糙的线条。数字单位为 mm³/s。'
   Got it: 知道了
   Gradient: 渐变
   Gray: 灰色
@@ -7995,7 +7995,7 @@ translations:
   · changed: '· 已更改'
   ±{:.2f} mm. Too small to tell from the measuring error.: '±{:.2f} mm。数值太小，无法与测量误差区分。'
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
-  • Clicking near the end is normal. You can cancel then and still pick.: '• 接近结束时有咔嗒声是正常的。此时可以取消，仍可选择。'
+  • Clicking near the end is normal. You can cancel then and still pick.: '• 接近结束时有跳齿声是正常的。此时可以取消，仍可选择。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
   '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'
   'Bed plate': '打印板'
