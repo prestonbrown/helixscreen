@@ -153,7 +153,7 @@ void SkewRingOverlay::clicked(SkewRingButton SkewRingButtons::*button) {
         runner->measure_again();
         break;
     case SkewRingAct::ToSetup:
-        runner->prepare_setup();
+        runner->prepare_setup(true);
         break;
     }
 }

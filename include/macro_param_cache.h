@@ -44,6 +44,8 @@ struct TemplateTemperatureUse {
     /// The upper-case first word of each line once leading Jinja blocks are
     /// stripped: the commands and macros the template runs.
     std::vector<std::string> commands;
+    /// Those outside every {% if %} and {% for %}: they run each time the macro does.
+    std::vector<std::string> always_run;
     /// A line sets a bed target above 0 (M140, M190 or SET_HEATER_TEMPERATURE).
     bool heats_bed = false;
     /// One of those targets is a plain number, so no parameter decides it.
@@ -119,9 +121,9 @@ class MacroParamCache {
     /// calls, has no body in configfile.
     [[nodiscard]] std::optional<bool> macro_homes(const std::string& macro_name) const;
 
-    /// Whether running @p macro_name may purge: it, or a macro it calls, runs a command named as a
-    /// purge or prime (OperationCategory::PURGE_LINE), even under a condition. False when nothing
-    /// is seen to.
+    /// Whether every run of @p macro_name purges: it, or a macro it calls, runs a command named as
+    /// a purge or prime (OperationCategory::PURGE_LINE) under no condition. A purge an option can
+    /// turn off does not count: a second purge costs less than a print that starts without one.
     [[nodiscard]] bool macro_purges(const std::string& macro_name) const;
 
     /// What running @p command (case-insensitive) does to the bed, following the

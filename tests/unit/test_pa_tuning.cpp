@@ -390,9 +390,12 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
         CHECK(std::vector<std::string>(lines.end() - 2, lines.end()) ==
               std::vector<std::string>{"M220 S100", "M221 S100"});
     }
-    // A purge anywhere in the start macro stands in for the print's own prime line, unless a
+    // A purge the start macro always runs stands in for the print's own prime line, unless a
     // filament change the macro was not told of follows it.
-    for (const auto& [body, purges] : {std::pair{"PREP", true}, {"M117 PURGE", false}}) {
+    for (const auto& [body, purges] : {std::pair{"{% if 1 %}\nM117\n{% endif %}\nPREP", true},
+                                       {"M117 PURGE", false},
+                                       {"{% if 0 %}\nPREP\n{% endif %}", false},
+                                       {"{% if 0 %}M117{% else %}PREP{% endif %}", false}}) {
         INFO(body);
         const test::ScopedMacrosRead macros({{"gcode_macro PRINT_START", {{"gcode", body}}},
                                              {"gcode_macro PREP", {{"gcode", "LINE_PURGE"}}}},

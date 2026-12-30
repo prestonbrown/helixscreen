@@ -160,7 +160,7 @@ struct MachineSetup {
     double flow_ratio = 1.0;
     /// The rectangle the print stays inside, for commands that ask for it.
     PrintArea covers;
-    /// The start macro pushes filament out itself (MacroParamCache::macro_purges()).
+    /// The start macro always pushes filament out itself (MacroParamCache::macro_purges()).
     bool start_purges = false;
 };
 
@@ -235,7 +235,7 @@ std::vector<std::string> prime_line_lines(const PrintArea& bed, float first_laye
                                           float max_flow_mm3_s, double flow_ratio);
 
 /// Whether the print draws a prime line: not behind a start macro that purges, unless the print
-/// changes to @p filament_tool after a macro that was not told of it.
+/// then mounts a head or changes to @p filament_tool, and the macro was not told of it.
 [[nodiscard]] bool draws_prime(const MachineSetup& m, std::optional<int> filament_tool = {});
 
 /// About how long the prime line of such a print takes.

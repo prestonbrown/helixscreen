@@ -146,7 +146,7 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
     }
     const int count = static_cast<int>(flows.size());
     const int rows = (count + kColumns - 1) / kColumns;
-    const double front = p.area.y_min + tuning::front_room_mm(p);
+    const double front = p.area.y_min + tuning::kFrontRoomMm;
     const double room_x =
         (p.area.x_max - p.area.x_min - 2.0 * kEdgeMm - (kColumns - 1) * kGapMm) / kColumns;
     const double room_y =

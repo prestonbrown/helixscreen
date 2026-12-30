@@ -449,7 +449,7 @@ std::vector<double> speeds_over(const Range& range) {
 bool fits(const GeneratedPrint& p) {
     const double half = kApothemMm + kBrimMm + tuning::line_width_mm(p.nozzle_diameter_mm);
     return (p.area.x_max - p.area.x_min) / 2.0 >= half + kEdgeMm &&
-           (p.area.y_max - p.area.y_min) / 2.0 >= half + tuning::front_room_mm(p);
+           (p.area.y_max - p.area.y_min) / 2.0 >= half + tuning::kFrontRoomMm;
 }
 
 std::optional<tuning::PrintPlan> plan(const GeneratedPrint& p, const std::vector<double>& speeds) {

@@ -123,8 +123,9 @@ class SkewRingRunner {
     [[nodiscard]] std::vector<int> rings_that_fit() const;
     [[nodiscard]] ToolpathRefusal can_print() const;
 
-    /// Shows Setup unless a print or the cooling after it is under way.
-    void prepare_setup();
+    /// Shows Setup unless a print or the cooling after it is under way. @p again keeps the filament
+    /// picked, to retry a print that did not start; else Setup is back to what is loaded.
+    void prepare_setup(bool again = false);
     void select_preset(int slot);
     void step_flow(int steps);
 

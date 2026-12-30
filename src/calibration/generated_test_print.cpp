@@ -11,11 +11,6 @@ namespace helix::tuning {
 
 namespace {
 
-/// What the prime line takes of the front edge (prime_line_lines()).
-constexpr double kPrimeRoomMm = 9.0;
-/// Kept clear along the front when the start macro purges: many draw a line there.
-constexpr double kMacroPurgeRoomMm = 6.0;
-
 /// A character's step to the next, as a part of its height.
 constexpr double kCharGap = 0.27;
 constexpr double kMinCharGapMm = 1.2;
@@ -66,10 +61,6 @@ double text_step(double height) {
 }
 
 } // namespace
-
-double front_room_mm(const GeneratedPrint& p) {
-    return draws_prime(p, p.filament_tool) ? kPrimeRoomMm : kMacroPurgeRoomMm;
-}
 
 std::string accel_line(const GeneratedPrint& p, double wanted) {
     return p.max_accel_mm_s2 > 0.0 ? fmt::format("SET_VELOCITY_LIMIT ACCEL={:.0f}\n",

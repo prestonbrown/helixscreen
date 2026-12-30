@@ -439,7 +439,7 @@ void SkewRingRunner::select_marks_lane(std::optional<int> slot) {
 
 // Setup
 
-void SkewRingRunner::prepare_setup() {
+void SkewRingRunner::prepare_setup(bool again) {
     if (stage_ == SkewRingStage::Preparing || stage_ == SkewRingStage::Printing ||
         stage_ == SkewRingStage::Cooling) {
         publish();
@@ -452,7 +452,7 @@ void SkewRingRunner::prepare_setup() {
     save_.close();
     choosing_ = false;
     message_text_.clear();
-    if (stage_ != SkewRingStage::Failed) { // trying again prints what was picked
+    if (!again) {
         printer_.forget_filament_picks();
     }
     if (!lanes_observer_) {

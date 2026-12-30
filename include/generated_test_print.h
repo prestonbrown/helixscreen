@@ -51,8 +51,8 @@ struct PrintPlan {
     std::optional<int> first_piece_seconds;
 };
 
-/// What the prime line, or a start macro's own, takes of the front edge.
-[[nodiscard]] double front_room_mm(const GeneratedPrint& p);
+/// Kept clear along the front edge for the prime line, or a start macro's own.
+inline constexpr double kFrontRoomMm = 9.0;
 
 /// What a file says about itself in its first lines.
 struct FileInfo {

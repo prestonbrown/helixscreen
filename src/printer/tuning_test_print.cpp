@@ -495,7 +495,8 @@ std::vector<std::string> prime_line_lines(const PrintArea& bed, float first_laye
 }
 
 bool draws_prime(const MachineSetup& m, std::optional<int> filament_tool) {
-    return !m.start_purges || (filament_tool && !m.macros.start_takes(StartArg::Tool));
+    const bool changes = filament_tool || !m.select_head_gcode.empty();
+    return !m.start_purges || (changes && !m.macros.start_takes(StartArg::Tool));
 }
 
 double prime_seconds(const MachineSetup& m, std::optional<int> filament_tool) {

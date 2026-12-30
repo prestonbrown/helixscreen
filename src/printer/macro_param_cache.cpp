@@ -125,6 +125,26 @@ std::string_view skip_jinja_prefix(std::string_view line) {
     }
 }
 
+/// How many `{% if %}` and `{% for %}` blocks upper-cased @p text opens, less those it closes.
+int blocks_opened(std::string_view text) {
+    int opened = 0;
+    for (size_t at = text.find("{%"); at != std::string_view::npos; at = text.find("{%", at)) {
+        at += 2;
+        const size_t word = text.find_first_not_of(" \t-+", at);
+        if (word == std::string_view::npos) {
+            break;
+        }
+        size_t end = word;
+        while (end < text.size() && is_word_char(text[end])) {
+            ++end;
+        }
+        const std::string_view tag = text.substr(word, end - word);
+        opened += static_cast<int>(tag == "IF" || tag == "FOR") -
+                  static_cast<int>(tag == "ENDIF" || tag == "ENDFOR");
+    }
+    return opened;
+}
+
 /// The value of `key=` in an upper-cased command line, or empty.
 std::string_view param_value(std::string_view upper_line, std::string_view key) {
     for (size_t pos = upper_line.find(key); pos != std::string_view::npos;
@@ -177,9 +197,14 @@ TemplateTemperatureUse template_temperature_use(std::string_view gcode_template)
     TemplateTemperatureUse use;
     const std::string upper = helix::text_io::to_upper(gcode_template);
     std::string_view rest = upper;
+    int open_blocks = 0;
     while (!rest.empty()) {
         const size_t nl = rest.find('\n');
-        std::string_view line = skip_jinja_prefix(rest.substr(0, nl));
+        const std::string_view whole = rest.substr(0, nl);
+        const std::string_view line = skip_jinja_prefix(whole);
+        const int blocks_here =
+            open_blocks + blocks_opened(whole.substr(0, whole.size() - line.size()));
+        open_blocks += blocks_opened(whole);
         rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);
 
         size_t word_end = 0;
@@ -191,6 +216,9 @@ TemplateTemperatureUse template_temperature_use(std::string_view gcode_template)
         }
         const std::string_view command = line.substr(0, word_end);
         use.commands.emplace_back(command);
+        if (blocks_here <= 0) {
+            use.always_run.emplace_back(command);
+        }
         if (line.find('{') == std::string_view::npos) {
             use.commands_given_no_value.emplace(command);
         }
@@ -355,16 +383,18 @@ std::optional<bool> sets_target(const std::unordered_map<std::string, CachedMacr
     return unknown ? std::nullopt : std::optional<bool>(false);
 }
 
-/// Whether @p macro, or a macro it calls, runs a command (upper-case) that @p matches.
+/// Whether @p macro, or a macro it calls, runs a command (upper-case) that @p matches. @p which
+/// picks the commands that count: every one, or those that always run.
 template <typename Match>
-bool runs_command(const std::unordered_map<std::string, CachedMacroInfo>& cache,
-                  const std::string& macro, const Match& matches, int depth,
-                  std::unordered_set<std::string>& visited) {
+bool runs_command(
+    const std::unordered_map<std::string, CachedMacroInfo>& cache, const std::string& macro,
+    const Match& matches, int depth, std::unordered_set<std::string>& visited,
+    std::vector<std::string> TemplateTemperatureUse::*which = &TemplateTemperatureUse::commands) {
     const auto it = cache.find(macro);
     if (it == cache.end()) {
         return false;
     }
-    const auto& commands = it->second.temperature_use.commands;
+    const auto& commands = it->second.temperature_use.*which;
     if (std::any_of(commands.begin(), commands.end(), matches)) {
         return true;
     }
@@ -375,7 +405,7 @@ bool runs_command(const std::unordered_map<std::string, CachedMacroInfo>& cache,
         std::string callee = line_command;
         to_lower_inplace(callee);
         if (cache.find(callee) != cache.end() && visited.insert(callee).second &&
-            runs_command(cache, callee, matches, depth + 1, visited)) {
+            runs_command(cache, callee, matches, depth + 1, visited, which)) {
             return true;
         }
     }
@@ -455,7 +485,7 @@ bool MacroParamCache::macro_purges(const std::string& macro_name) const {
     std::string macro = macro_name;
     to_lower_inplace(macro);
     std::unordered_set<std::string> visited{macro};
-    return runs_command(cache_, macro, purges, 0, visited);
+    return runs_command(cache_, macro, purges, 0, visited, &TemplateTemperatureUse::always_run);
 }
 
 std::optional<bool> MacroParamCache::macro_homes(const std::string& macro_name) const {
