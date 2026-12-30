@@ -43,6 +43,10 @@ bool printer_busy() {
            lv_subject_get_int(ps.calibration_state().get_idle_timeout_printing_subject()) != 0;
 }
 
+bool takes_gcode_now() {
+    return printer_takes_gcode(get_printer_state());
+}
+
 bool heating() {
     auto& temps = get_printer_state().temperature_state();
     if (lv_subject_get_int(temps.get_bed_target_subject()) > 0 ||
@@ -108,7 +112,7 @@ class ChamberLightSleepWiring {
             [] { return printer_busy() || heating(); },
             [] { return light_held(); },
             [] { return chamber_light_off(); },
-            [] { return printer_takes_gcode(get_printer_state()); },
+            [] { return takes_gcode_now(); },
             [](const std::string& gcode) {
                 IMoonrakerAPI* api = get_moonraker_api();
                 IMoonrakerClient* client = get_moonraker_client();
@@ -141,7 +145,7 @@ class ChamberLightSleepWiring {
                     DisplaySettingsManager::instance().get_chamber_light_sleep_delay_index());
             },
             // A printer that takes no command cannot switch the light yet either.
-            [] { return printer_busy() || !printer_takes_gcode(get_printer_state()); },
+            [] { return printer_busy() || !takes_gcode_now(); },
             [] { return heating(); },
             [] { return light_held(); },
             [leds] { return leds().chamber_light(); },
