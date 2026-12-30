@@ -253,7 +253,7 @@ ActivePrintMediaManager::fetched_thumbnail_callback(const std::string& filename,
                     spdlog::info("[ActivePrintMediaManager] Thumbnail loaded after {} retries: {}",
                                  thumbnail_retry_count_, path);
                 } else {
-                    spdlog::info("[ActivePrintMediaManager] Thumbnail path set: {}", path);
+                    spdlog::debug("[ActivePrintMediaManager] Thumbnail path set: {}", path);
                 }
                 thumbnail_origin_ = ThumbnailOrigin::Fetched;
                 thumbnail_retry_count_ = 0;

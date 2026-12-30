@@ -1003,7 +1003,7 @@ int UpdateChecker::run_restore_user_config(const std::string& install_root,
         return -1;
     }
 
-    spdlog::info("[UpdateChecker] Relinking the user config: {}", script);
+    spdlog::debug("[UpdateChecker] Relinking the user config: {}", script);
     spdlog::default_logger()->flush();
     const auto start = std::chrono::steady_clock::now();
 
@@ -1045,7 +1045,7 @@ int UpdateChecker::run_restore_user_config(const std::string& install_root,
     }
     const int code = wait.exit_code();
     if (code == 0) {
-        spdlog::info("[UpdateChecker] User config relinked in {} ms", elapsed_ms);
+        spdlog::debug("[UpdateChecker] User config relinked in {} ms", elapsed_ms);
     } else {
         spdlog::warn("[UpdateChecker] {} exited {} after {} ms; starting anyway", script, code,
                      elapsed_ms);

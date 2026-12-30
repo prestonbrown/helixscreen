@@ -298,10 +298,10 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
         return nullptr;
     }
 
-    spdlog::info("[GCode Viewer] {}: built geometry: {} vertices, {} triangles (tier {})",
-                 context_tag, geometry->vertices.size(),
-                 geometry->extrusion_triangle_count + geometry->travel_triangle_count,
-                 budget_config.tier);
+    spdlog::debug("[GCode Viewer] {}: built geometry: {} vertices, {} triangles (tier {})",
+                  context_tag, geometry->vertices.size(),
+                  geometry->extrusion_triangle_count + geometry->travel_triangle_count,
+                  budget_config.tier);
 
     // Moving mesh: what a finger-down frame draws on a GPU too slow to draw the
     // whole model. It is sized to the rate an earlier 3D draw measured, so a
@@ -340,10 +340,10 @@ build_3d_geometry_in_budget(const helix::gcode::ParsedGCodeFile& file, const cha
                              context_tag, mesh->drawn_memory_usage() / (1024 * 1024));
             } else {
                 geometry->moving_mesh = std::move(mesh);
-                spdlog::info("[GCode Viewer] Moving mesh: {}-layer bands, skins on {} layer, {} "
-                             "triangles",
-                             band_layers, bands.surfaces_every_layer ? "every" : "band",
-                             mesh_triangles);
+                spdlog::debug("[GCode Viewer] Moving mesh: {}-layer bands, skins on {} layer, {} "
+                              "triangles",
+                              band_layers, bands.surfaces_every_layer ? "every" : "band",
+                              mesh_triangles);
                 spdlog::debug("[GCode Viewer] Moving mesh budget {} triangles at {:.0f} tris/ms{}",
                               moving_budget, measured_rate,
                               measured_rate > 0.0f ? "" : " (unmeasured, seed rate)");
@@ -576,7 +576,7 @@ static void finish_full_load_on_ui(lv_obj_t* obj, gcode_viewer_state_t* st,
     st->first_render = false;
     lv_obj_invalidate(obj);
 
-    spdlog::info("[GCode Viewer] Async load completed successfully");
+    spdlog::debug("[GCode Viewer] Async load completed successfully");
 
     if (st->load_callback) {
         spdlog::debug("[GCode Viewer] Invoking load callback");
@@ -602,7 +602,7 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
         return;
     }
 
-    spdlog::info("[GCode Viewer] Loading file async: {}", file_path);
+    spdlog::debug("[GCode Viewer] Loading file async: {}", file_path);
     const uint64_t gen = reset_viewer_data_for_load(st);
 
     // PHASE 0: Streaming Mode Detection

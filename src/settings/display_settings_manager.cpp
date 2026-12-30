@@ -867,8 +867,8 @@ void DisplaySettingsManager::set_animations_enabled(bool enabled) {
 }
 
 void DisplaySettingsManager::set_hardware_keyboard_present(bool present) {
-    spdlog::info("[DisplaySettingsManager] Hardware keyboard {}",
-                 present ? "attached" : "not attached");
+    spdlog::debug("[DisplaySettingsManager] Hardware keyboard {}",
+                  present ? "attached" : "not attached");
     hardware_keyboard_present_ = present;
     if (subjects_initialized_) {
         lv_subject_set_int(&hardware_keyboard_present_subject_, present ? 1 : 0);

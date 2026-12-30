@@ -372,7 +372,7 @@ bool helix::ui::teardown_overlay_ui(WidgetRef& root, const char* owner_name, Tea
         return false;
     }
 
-    spdlog::info("[{}] Destroying overlay UI to free memory", owner_name);
+    spdlog::debug("[{}] Destroying overlay UI to free memory", owner_name);
 
     // Drain deferred observer callbacks while all pointers are still valid.
     // observe<int> queues lambdas via queue_update() that capture raw

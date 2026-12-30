@@ -429,7 +429,7 @@ WiFiError WifiBackendWpaSupplicant::start() {
         init_complete_ = false;
         loop()->runInLoop(std::bind(&WifiBackendWpaSupplicant::init_wpa, this));
     } else {
-        spdlog::info("[WifiBackend] Starting event loop thread");
+        spdlog::debug("[WifiBackend] Starting event loop thread");
         init_complete_ = false;
         try {
             hv::EventLoopThread::start(true, [this]() -> int {
@@ -1223,8 +1223,8 @@ void WifiBackendWpaSupplicant::resolve_and_store_interface() {
     // whether a second wpa_supplicant was the reason SAVE_CONFIG "failed".
     // Interface names and paths are not secrets; SSIDs and PSKs never appear.
     for (const auto& d : helix::wifi::detail::list_wpa_daemons(roots.proc)) {
-        spdlog::info("[WifiBackend] wpa_supplicant pid={} -i='{}' -c='{}'", d.pid, d.iface,
-                     d.conf_path);
+        spdlog::debug("[WifiBackend] wpa_supplicant pid={} -i='{}' -c='{}'", d.pid, d.iface,
+                      d.conf_path);
     }
     if (resolved) {
         // describe_conf_access() supersedes the bare writable= flag: on the

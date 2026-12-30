@@ -30,7 +30,7 @@ void AfcConfigManager::load_attempt(const std::string& filename, Callback on_don
         return;
     }
 
-    spdlog::info("[AfcConfigManager] Loading config file: {}", filename);
+    spdlog::debug("[AfcConfigManager] Loading config file: {}", filename);
 
     auto token = token_;
     api_->transfers().download_file(

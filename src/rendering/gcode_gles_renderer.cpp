@@ -378,7 +378,7 @@ bool GCodeGLESRenderer::init_gl() {
                                                       SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN)
                                    : nullptr;
     if (!window) {
-        spdlog::warn("[GCode GLES] SDL_CreateWindow failed: {}", SDL_GetError());
+        spdlog::debug("[GCode GLES] SDL_CreateWindow failed: {}", SDL_GetError());
         release_sdl_video();
         gl_init_failed_ = true;
         return false;

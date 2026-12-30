@@ -87,7 +87,7 @@ void AmsBackendAfc::load_afc_configs() {
             // Every load complete — release barrier ensures parser state is visible
             configs_loading_.store(false, std::memory_order_relaxed);
             configs_loaded_.store(true, std::memory_order_release);
-            spdlog::info("[AMS AFC] Config files loaded");
+            spdlog::debug("[AMS AFC] Config files loaded");
 
             // MARKER(AFCProject/AFC-Klipper-Add-On#863): from the config until AFC's status carries
             // tool_cut and form_tip.

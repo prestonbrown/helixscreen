@@ -126,8 +126,8 @@ AmsBackendCfs::AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client
                          : CfsMacroVariant::K2;
     model_macro_variant_ = macro_variant_;
 
-    spdlog::info("[AMS CFS] Backend created — macro variant: {}",
-                 macro_variant_ == CfsMacroVariant::K1 ? "K1 (BOX_*)" : "K2 (CR_BOX_*)");
+    spdlog::debug("[AMS CFS] Backend created — macro variant: {}",
+                  macro_variant_ == CfsMacroVariant::K1 ? "K1 (BOX_*)" : "K2 (CR_BOX_*)");
 }
 
 bool AmsBackendCfs::owns_filament_sensor(const std::string& bare_name,
@@ -146,7 +146,7 @@ helix::ams::SkewSupport AmsBackendCfs::skew_support() const {
 }
 
 void AmsBackendCfs::on_started() {
-    spdlog::info("[AMS CFS] Backend started — querying initial box state");
+    spdlog::debug("[AMS CFS] Backend started — querying initial box state");
 
     // A start is a new session: the merged stock and flat frames and whether
     // the auto-refill bit has been seen describe the last one.
@@ -192,7 +192,7 @@ void AmsBackendCfs::query_box_state() {
                     // to main.
                     token.defer("AmsBackendCfs::initial_state", [this, status = *status_obj]() {
                         handle_status(status);
-                        spdlog::info("[AMS CFS] Initial state loaded");
+                        spdlog::debug("[AMS CFS] Initial state loaded");
                     });
                 } else {
                     spdlog::warn("[AMS CFS] Initial state query returned unexpected format");

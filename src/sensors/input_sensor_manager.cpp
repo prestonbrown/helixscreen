@@ -134,7 +134,7 @@ void InputSensorManager::on_discovered(const PrinterDiscovery& hw) {
         }
     }
     known_ = std::move(now);
-    spdlog::info("[InputSensorManager] Discovered {} inputs", entries_locked().size());
+    spdlog::debug("[InputSensorManager] Discovered {} inputs", entries_locked().size());
 }
 
 bool InputSensorManager::parse_status(const nlohmann::json& status) {

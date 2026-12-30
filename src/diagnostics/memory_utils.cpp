@@ -640,9 +640,9 @@ bool apply_oom_score_adj_from_env() {
         return false;
     }
 
-    spdlog::info("[Memory] oom_score_adj set to {} — helix-screen volunteers as "
-                 "the first OOM victim so Klipper survives",
-                 adj);
+    spdlog::debug("[Memory] oom_score_adj set to {} — helix-screen volunteers as "
+                  "the first OOM victim so Klipper survives",
+                  adj);
     return true;
 }
 

@@ -610,7 +610,7 @@ static void filament_path_xml_apply(lv_xml_parser_state_t* state, const char** a
 void ui_filament_path_canvas_register(void) {
     lv_xml_register_widget("filament_path_canvas", filament_path_xml_create,
                            filament_path_xml_apply);
-    spdlog::info("[FilamentPath] Registered filament_path_canvas widget with XML system");
+    spdlog::debug("[FilamentPath] Registered filament_path_canvas widget with XML system");
 }
 
 lv_obj_t* ui_filament_path_canvas_create(lv_obj_t* parent) {

@@ -596,7 +596,7 @@ verify_github_fallback_release(const UpdateChecker::ReleaseInfo& api_release,
         spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
         return api_release;
     }
-    spdlog::info("[UpdateChecker] {} signature verified for {}", manifest_url, channel);
+    spdlog::debug("[UpdateChecker] {} signature verified for {}", manifest_url, channel);
     return verified;
 }
 } // namespace helix

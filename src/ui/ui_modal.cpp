@@ -1093,7 +1093,7 @@ lv_obj_t* Modal::show(const char* component_name, const char** attrs) {
 
     ModalStack::instance().animate_entrance(dialog);
 
-    spdlog::info("[Modal] Modal shown successfully");
+    spdlog::debug("[Modal] Modal shown successfully");
     return dialog;
 }
 

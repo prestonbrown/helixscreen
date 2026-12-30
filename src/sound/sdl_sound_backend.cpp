@@ -37,8 +37,8 @@ bool SDLSoundBackend::initialize() {
     // say "Audio initialized" right up until the user notices nothing is
     // coming out of the speakers.
     const char* driver_name = SDL_GetCurrentAudioDriver();
-    spdlog::info("[SDLSound] Audio subsystem ready (device opens on first sound): driver '{}'",
-                 driver_name ? driver_name : "(unknown)");
+    spdlog::debug("[SDLSound] Audio subsystem ready (device opens on first sound): driver '{}'",
+                  driver_name ? driver_name : "(unknown)");
     return true;
 }
 
@@ -58,7 +58,7 @@ void SDLSoundBackend::shutdown() {
     // those threads running against state the device close already freed.
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     initialized_ = false;
-    spdlog::info("[SDLSound] Audio shutdown");
+    spdlog::debug("[SDLSound] Audio shutdown");
 }
 
 void SDLSoundBackend::suspend() {

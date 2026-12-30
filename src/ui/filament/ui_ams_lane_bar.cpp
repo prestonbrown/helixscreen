@@ -554,5 +554,5 @@ void ui_ams_lane_bar_register(void) {
         "AmsLaneBarWidgets", cleanup_all_lane_bar_data,
         StaticSubjectRegistry::Lifetime::ProcessRunOnSwitch);
 
-    spdlog::info("[AmsLaneBar] Registered ams_lane_bar widget with XML system");
+    spdlog::debug("[AmsLaneBar] Registered ams_lane_bar widget with XML system");
 }

@@ -259,9 +259,9 @@ void ControlsPanel::init_subjects() {
             }
 
             if (changed) {
-                spdlog::info("[ControlsPanel] Homing status changed: x={}, y={}, z={}, all={} "
-                             "(axes='{}')",
-                             x, y, z, all, axes);
+                spdlog::debug("[ControlsPanel] Homing status changed: x={}, y={}, z={}, all={} "
+                              "(axes='{}')",
+                              x, y, z, all, axes);
             }
         },
         printer_state_.get_subjects_lifetime());

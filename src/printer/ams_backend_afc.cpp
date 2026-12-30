@@ -281,8 +281,8 @@ void AmsBackendAfc::on_started() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!discovered_lane_names_.empty() && !slots_.is_initialized()) {
-            spdlog::info("[AMS AFC] Initializing {} lanes from discovery",
-                         discovered_lane_names_.size());
+            spdlog::debug("[AMS AFC] Initializing {} lanes from discovery",
+                          discovered_lane_names_.size());
             initialize_slots(discovered_lane_names_);
         }
     }

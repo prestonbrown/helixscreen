@@ -369,24 +369,24 @@ void RibbonGeometry::validate() const {
 // BuildStats Implementation
 
 void GeometryBuilder::BuildStats::log() const {
-    spdlog::info("[GCode::Builder] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    spdlog::info("[GCode::Builder] Geometry Build Statistics:");
-    spdlog::info("[GCode::Builder]   G-code Parsing:");
-    spdlog::info("[GCode::Builder]     Raw toolpath segments:    {:>8}", input_segments);
-    spdlog::info("[GCode::Builder]     After simplification:     {:>8} ({:.1f}% reduction)",
-                 output_segments, simplification_ratio * 100.0f);
-    spdlog::info("[GCode::Builder]   3D Geometry Generation:");
-    spdlog::info("[GCode::Builder]     Vertices (triangle strips): {:>8}", vertices_generated);
-    spdlog::info("[GCode::Builder]     Triangles rendered:         {:>8}", triangles_generated);
-    spdlog::info("[GCode::Builder]   Memory:");
-    spdlog::info("[GCode::Builder]     Total geometry memory:    {:>8} KB ({:.2f} MB)",
-                 memory_bytes / 1024, memory_bytes / (1024.0 * 1024.0));
+    spdlog::debug("[GCode::Builder] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    spdlog::debug("[GCode::Builder] Geometry Build Statistics:");
+    spdlog::debug("[GCode::Builder]   G-code Parsing:");
+    spdlog::debug("[GCode::Builder]     Raw toolpath segments:    {:>8}", input_segments);
+    spdlog::debug("[GCode::Builder]     After simplification:     {:>8} ({:.1f}% reduction)",
+                  output_segments, simplification_ratio * 100.0f);
+    spdlog::debug("[GCode::Builder]   3D Geometry Generation:");
+    spdlog::debug("[GCode::Builder]     Vertices (triangle strips): {:>8}", vertices_generated);
+    spdlog::debug("[GCode::Builder]     Triangles rendered:         {:>8}", triangles_generated);
+    spdlog::debug("[GCode::Builder]   Memory:");
+    spdlog::debug("[GCode::Builder]     Total geometry memory:    {:>8} KB ({:.2f} MB)",
+                  memory_bytes / 1024, memory_bytes / (1024.0 * 1024.0));
 
     if (input_segments > 0) {
         float bytes_per_segment = static_cast<float>(memory_bytes) / input_segments;
-        spdlog::info("[GCode::Builder]     Bytes per toolpath segment: {:.1f}", bytes_per_segment);
+        spdlog::debug("[GCode::Builder]     Bytes per toolpath segment: {:.1f}", bytes_per_segment);
     }
-    spdlog::info("[GCode::Builder] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    spdlog::debug("[GCode::Builder] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 }
 
 // GeometryBuilder Implementation
@@ -402,8 +402,8 @@ GeometryBuilder::GeometryBuilder() {
             tube_sides_);
         tube_sides_ = 16;
     }
-    spdlog::info("[GCode Geometry] G-code tube geometry: N={} sides (elliptical cross-section)",
-                 tube_sides_);
+    spdlog::debug("[GCode Geometry] G-code tube geometry: N={} sides (elliptical cross-section)",
+                  tube_sides_);
 }
 
 // Palette Management
@@ -478,15 +478,15 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
 
     if (budget_tube_sides_ > 0) {
         tube_sides_ = budget_tube_sides_;
-        spdlog::info("[GCode::Builder] Budget override: tube_sides={}", tube_sides_);
+        spdlog::debug("[GCode::Builder] Budget override: tube_sides={}", tube_sides_);
     }
 
     SimplificationOptions validated_opts = options;
     validated_opts.validate();
 
-    spdlog::info("[GCode::Builder] Config: layer_height={:.3f}mm, extrusion_width={:.3f}mm, "
-                 "tube_sides={}, tolerance={:.3f}mm",
-                 layer_height_mm_, extrusion_width_mm_, tube_sides_, validated_opts.tolerance_mm);
+    spdlog::debug("[GCode::Builder] Config: layer_height={:.3f}mm, extrusion_width={:.3f}mm, "
+                  "tube_sides={}, tolerance={:.3f}mm",
+                  layer_height_mm_, extrusion_width_mm_, tube_sides_, validated_opts.tolerance_mm);
 
     // Calculate quantization parameters from bounding box.
     //
@@ -530,7 +530,7 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     }
     for (size_t li = 0; li < gcode.layers.size(); ++li) {
         if (li % 64 == 0 && cancelled()) {
-            spdlog::info("[GCode::Builder] Build cancelled during collection");
+            spdlog::debug("[GCode::Builder] Build cancelled during collection");
             return {};
         }
         for (const auto& seg : gcode.layers[li].segments) {
@@ -572,7 +572,7 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     if (validated_opts.enable_merging) {
         simplified = simplify_segments(all_segments, validated_opts, should_cancel);
         if (cancelled()) {
-            spdlog::info("[GCode::Builder] Build cancelled during simplification");
+            spdlog::debug("[GCode::Builder] Build cancelled during simplification");
             return {};
         }
 
@@ -586,15 +586,15 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
         stats_.simplification_ratio =
             1.0f - (static_cast<float>(simplified.size()) / raw_segment_count);
 
-        spdlog::info(
+        spdlog::debug(
             "[GCode::Builder] Toolpath simplification: {} → {} segments ({:.1f}% reduction)",
             raw_segment_count, simplified.size(), stats_.simplification_ratio * 100.0f);
     } else {
         simplified = std::move(all_segments);
         stats_.output_segments = simplified.size();
         stats_.simplification_ratio = 0.0f;
-        spdlog::info("[GCode::Builder] Toolpath simplification DISABLED: using {} raw segments",
-                     simplified.size());
+        spdlog::debug("[GCode::Builder] Toolpath simplification DISABLED: using {} raw segments",
+                      simplified.size());
     }
 
     // Step 2: Generate ribbon geometry with vertex sharing
@@ -716,7 +716,7 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
             if (segments_since_budget_check >= GeometryBudgetManager::kCheckIntervalSegments) {
                 segments_since_budget_check = 0;
                 if (cancelled()) {
-                    spdlog::info("[GCode::Builder] Build cancelled during emission");
+                    spdlog::debug("[GCode::Builder] Build cancelled during emission");
                     return {};
                 }
                 // The VBOs every strip so far expands into are part of what
@@ -725,9 +725,9 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
                 float threshold = static_cast<float>(budget_limit_bytes_) *
                                   GeometryBudgetManager::kBudgetThreshold;
                 if (static_cast<float>(current_mem) > threshold) {
-                    spdlog::warn("[GCode::Builder] Budget exceeded: {}MB / {}MB at segment {}/{}",
-                                 current_mem / (1024 * 1024), budget_limit_bytes_ / (1024 * 1024),
-                                 i, simplified.size());
+                    spdlog::debug("[GCode::Builder] Budget exceeded: {}MB / {}MB at segment {}/{}",
+                                  current_mem / (1024 * 1024), budget_limit_bytes_ / (1024 * 1024),
+                                  i, simplified.size());
                     budget_exceeded_ = true;
                     break;
                 }
@@ -981,8 +981,8 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     auto build_end = std::chrono::high_resolution_clock::now();
     auto build_duration =
         std::chrono::duration_cast<std::chrono::milliseconds>(build_end - build_start);
-    spdlog::info("[GCode::Builder] Geometry build completed in {:.3f} seconds",
-                 build_duration.count() / 1000.0);
+    spdlog::debug("[GCode::Builder] Geometry build completed in {:.3f} seconds",
+                  build_duration.count() / 1000.0);
 
     return geometry;
 }

@@ -1855,7 +1855,7 @@ void crash_handler::install(const std::string& crash_file_path) {
     }
 
     s_installed = 1;
-    spdlog::info("[CrashHandler] Installed signal handlers (crash file: {})", s_crash_path);
+    spdlog::debug("[CrashHandler] Installed signal handlers (crash file: {})", s_crash_path);
 
     // Seed the ring with a boot marker so crashes very early in startup still
     // show at least one breadcrumb — absence of any crumb then indicates the

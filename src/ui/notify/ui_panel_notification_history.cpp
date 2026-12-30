@@ -99,7 +99,7 @@ void NotificationHistoryPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
 
     refresh();
 
-    spdlog::info("[{}] Setup complete", get_name());
+    spdlog::debug("[{}] Setup complete", get_name());
 }
 
 // PUBLIC API

@@ -165,8 +165,8 @@ uint32_t image_cache_budget() {
     }
     const uint32_t bytes = helix::image_cache_budget_bytes(
         env_kb >= 0 ? std::optional<long>(env_kb) : std::nullopt, helix::get_system_memory_info());
-    spdlog::info("[DisplayManager] Image cache budget: {} KB{}", bytes / 1024u,
-                 env_kb >= 0 ? " (HELIX_IMAGE_CACHE_KB)" : "");
+    spdlog::debug("[DisplayManager] Image cache budget: {} KB{}", bytes / 1024u,
+                  env_kb >= 0 ? " (HELIX_IMAGE_CACHE_KB)" : "");
     return bytes;
 }
 
@@ -272,7 +272,7 @@ bool DisplayManager::init(const Config& config) {
             detected.width <= 8192 && detected.height <= 8192) {
             m_width = detected.width;
             m_height = detected.height;
-            spdlog::info("[DisplayManager] Auto-detected resolution: {}x{}", m_width, m_height);
+            spdlog::debug("[DisplayManager] Auto-detected resolution: {}x{}", m_width, m_height);
         } else if (detected.valid) {
             // Detection returned but with bogus values
             m_width = 800;
@@ -436,12 +436,12 @@ bool DisplayManager::init(const Config& config) {
     // Configure scroll behavior and sleep-aware wrapper
     m_refresh_timing = helix::refresh_timing_from_env();
     finish_input_setup(config.scroll_throw, config.scroll_limit);
-    spdlog::info("[DisplayManager] Refresh pacing: period {} ms (0 = LVGL default, scope {}), "
-                 "screensaver {} ms (0 = global period), loop floor {} ms, {} ms while a "
-                 "screensaver runs",
-                 m_refresh_timing.refr_period_ms, m_refresh_timing.scope_all ? "all" : "display",
-                 m_refresh_timing.screensaver_refr_period_ms, m_refresh_timing.loop_min_sleep_ms,
-                 m_refresh_timing.screensaver_loop_min_sleep_ms);
+    spdlog::debug("[DisplayManager] Refresh pacing: period {} ms (0 = LVGL default, scope {}), "
+                  "screensaver {} ms (0 = global period), loop floor {} ms, {} ms while a "
+                  "screensaver runs",
+                  m_refresh_timing.refr_period_ms, m_refresh_timing.scope_all ? "all" : "display",
+                  m_refresh_timing.screensaver_refr_period_ms, m_refresh_timing.loop_min_sleep_ms,
+                  m_refresh_timing.screensaver_loop_min_sleep_ms);
     start_touch_pacing();
 
 #if HELIX_ENABLE_SCREENSAVER
@@ -462,12 +462,12 @@ bool DisplayManager::init(const Config& config) {
             helix::Config::get_instance()->get<int>("/display/hardware_blank", -1);
         if (hw_blank_override >= 0) {
             use_hardware_blank = (hw_blank_override != 0);
-            spdlog::info("[DisplayManager] Hardware blank: {} (config override)",
-                         use_hardware_blank);
+            spdlog::debug("[DisplayManager] Hardware blank: {} (config override)",
+                          use_hardware_blank);
         } else {
             use_hardware_blank = m_backlight && m_backlight->supports_hardware_blank();
-            spdlog::info("[DisplayManager] Hardware blank: {} (auto-detected from {})",
-                         use_hardware_blank, m_backlight ? m_backlight->name() : "none");
+            spdlog::debug("[DisplayManager] Hardware blank: {} (auto-detected from {})",
+                          use_hardware_blank, m_backlight ? m_backlight->name() : "none");
         }
     }
 
@@ -844,10 +844,10 @@ void DisplayManager::start_touch_pacing() {
     m_touch_pacer.start(m_display, pacing,
                         facts.global_period_set ? m_refresh_timing.refr_period_ms
                                                 : LV_DEF_REFR_PERIOD);
-    spdlog::info("[FramePacing] While touched: {} ({}; board {}, panel {:.2f} Hz, {} cores)",
-                 pacing.period_ms != 0 ? fmt::format("{} ms", pacing.period_ms) : "unchanged",
-                 pacing.reason, helix::board::current_info().key, facts.panel_mhz / 1000.0,
-                 facts.cores);
+    spdlog::debug("[FramePacing] While touched: {} ({}; board {}, panel {:.2f} Hz, {} cores)",
+                  pacing.period_ms != 0 ? fmt::format("{} ms", pacing.period_ms) : "unchanged",
+                  pacing.reason, helix::board::current_info().key, facts.panel_mhz / 1000.0,
+                  facts.cores);
 }
 
 void DisplayManager::service_vt_switch() {

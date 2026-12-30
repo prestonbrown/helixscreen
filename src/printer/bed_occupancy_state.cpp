@@ -240,12 +240,12 @@ void BedOccupancyState::refresh() {
             reason = "the newest job left no part";
         }
     }
-    spdlog::info("[BedOccupancy] {} (job '{}', height {}): {}",
-                 verdict.occupied ? "occupied" : "clear",
-                 in.newest ? in.newest->job_id : std::string(),
-                 verdict.part_height_mm ? fmt::format("{:.2f}mm", *verdict.part_height_mm)
-                                        : std::string("unknown"),
-                 reason);
+    spdlog::debug("[BedOccupancy] {} (job '{}', height {}): {}",
+                  verdict.occupied ? "occupied" : "clear",
+                  in.newest ? in.newest->job_id : std::string(),
+                  verdict.part_height_mm ? fmt::format("{:.2f}mm", *verdict.part_height_mm)
+                                         : std::string("unknown"),
+                  reason);
 
     if (subjects_initialized_) {
         lv_subject_set_int(&occupied_, verdict.occupied ? 1 : 0);
@@ -344,8 +344,8 @@ void BedOccupancyState::capture_outline_snapshot() {
                                  bed_outline_snapshot_to_json(snapshot));
         config->save();
     }
-    spdlog::info("[BedOccupancy] Captured {} object outline(s) for '{}'", snapshot.objects.size(),
-                 snapshot.filename);
+    spdlog::debug("[BedOccupancy] Captured {} object outline(s) for '{}'", snapshot.objects.size(),
+                  snapshot.filename);
     snapshot_ = std::move(snapshot);
     bump_version();
 }

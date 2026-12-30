@@ -64,7 +64,7 @@ void PrinterImageManager::init(const std::string& config_dir) {
                       std::strerror(errno));
         return;
     }
-    spdlog::info("[PrinterImageManager] Initialized, custom_dir: {}", custom_dir_);
+    spdlog::debug("[PrinterImageManager] Initialized, custom_dir: {}", custom_dir_);
 }
 
 void PrinterImageManager::init_subjects() {

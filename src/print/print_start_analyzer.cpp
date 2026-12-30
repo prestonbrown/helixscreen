@@ -419,9 +419,9 @@ std::optional<PrintStartAnalysis> analyze_start_macro(const MacroDefinitions& de
         for (const auto& macro : contributing) {
             sources += (sources.empty() ? "" : ", ") + macro;
         }
-        spdlog::info("[PrintStartAnalyzer] Found macro '{}' in {} ({} chars), operations from: {}",
-                     name, definition.file.empty() ? "Klipper's configfile" : definition.file,
-                     definition.gcode.size(), sources.empty() ? "none" : sources);
+        spdlog::debug("[PrintStartAnalyzer] Found macro '{}' in {} ({} chars), operations from: {}",
+                      name, definition.file.empty() ? "Klipper's configfile" : definition.file,
+                      definition.gcode.size(), sources.empty() ? "none" : sources);
         spdlog::debug("[PrintStartAnalyzer] Analyzed {}", chain_text(result));
         return result;
     }

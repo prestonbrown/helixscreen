@@ -188,7 +188,7 @@ bool connect_printer(MoonrakerManager& manager, const moonraker_auth::Credential
     // The capability subjects describe whichever printer was connected before until this
     // one's own discovery completes.
     get_printer_state().capabilities_state().set_hardware_discovered(false);
-    spdlog::info("[PrinterRetarget] Connecting to {}", ws_url);
+    spdlog::debug("[PrinterRetarget] Connecting to {}", ws_url);
     if (manager.connect(ws_url, http_url) != 0) {
         spdlog::error("[PrinterRetarget] Connecting to {} could not start", ws_url);
         manager.release_print_start_collector();

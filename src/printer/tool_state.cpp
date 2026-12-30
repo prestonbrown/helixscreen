@@ -342,7 +342,7 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
 
     // Tool badge formatting handled by UI-layer observer on tools_version_
 
-    spdlog::info("[ToolState] Initialized {} tools (version {})", tools_.size(), version);
+    spdlog::debug("[ToolState] Initialized {} tools (version {})", tools_.size(), version);
 }
 
 void ToolState::set_ams_topology(const ToolTopology& topo) {
@@ -451,8 +451,8 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
         lv_subject_set_int(&tool_count_, static_cast<int>(tools_.size()));
         int version = lv_subject_get_int(&tools_version_) + 1;
         lv_subject_set_int(&tools_version_, version);
-        spdlog::info("[ToolState] AMS topology applied: {} tools (version {})", tools_.size(),
-                     version);
+        spdlog::debug("[ToolState] AMS topology applied: {} tools (version {})", tools_.size(),
+                      version);
     }
 
     // Which lane a head holds moves with every load and unload, without the
@@ -505,7 +505,7 @@ void ToolState::clear_ams_topology() {
     refresh_any_tool_dirty();
     int version = lv_subject_get_int(&tools_version_) + 1;
     lv_subject_set_int(&tools_version_, version);
-    spdlog::info("[ToolState] AMS topology cleared");
+    spdlog::debug("[ToolState] AMS topology cleared");
 }
 
 void ToolState::set_backend_active_tool(int index) {

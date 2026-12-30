@@ -100,7 +100,7 @@ void MaterialSettingsManager::init() {
     load_from_overlay();
     load_presets_from_config();
     initialized_ = true;
-    spdlog::info("[MaterialSettingsManager] Initialized with {} override(s)", overrides_.size());
+    spdlog::debug("[MaterialSettingsManager] Initialized with {} override(s)", overrides_.size());
 }
 
 const filament::MaterialOverride*

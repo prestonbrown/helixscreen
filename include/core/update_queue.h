@@ -403,8 +403,11 @@ class UpdateQueue {
     void enqueue_locked(const char* tag, UpdateCallback callback, const char* file, int line) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (shut_down_) {
+            // The main thread drops its own leftovers while it tears down. Another
+            // thread still enqueueing has outlived the queue.
             if (tag)
-                spdlog::warn("[UpdateQueue] DROPPED (shutdown): {}", tag);
+                spdlog::log(is_main_thread() ? spdlog::level::debug : spdlog::level::warn,
+                            "[UpdateQueue] DROPPED (shutdown): {}", tag);
             return;
         }
         if (freeze_depth_ > 0) {

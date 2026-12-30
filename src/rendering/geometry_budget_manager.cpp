@@ -89,8 +89,8 @@ GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, si
     };
 
     if (est_n16 < budget_bytes && tris_fit(tris_n16)) {
-        spdlog::info("[GeometryBudget] Tier 1 (full): est {}MB / {}MB budget{}",
-                     est_n16 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n16));
+        spdlog::debug("[GeometryBudget] Tier 1 (full): est {}MB / {}MB budget{}",
+                      est_n16 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n16));
         return {.tier = 1,
                 .tube_sides = 16,
                 .simplification_tolerance = 0.01f,
@@ -98,8 +98,8 @@ GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, si
                 .budget_bytes = budget_bytes};
     }
     if (est_n8 < budget_bytes && tris_fit(tris_n8)) {
-        spdlog::info("[GeometryBudget] Tier 2 (medium): est {}MB / {}MB budget{}",
-                     est_n8 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n8));
+        spdlog::debug("[GeometryBudget] Tier 2 (medium): est {}MB / {}MB budget{}",
+                      est_n8 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n8));
         return {.tier = 2,
                 .tube_sides = 8,
                 .simplification_tolerance = tris_excluded_a_tier ? 0.01f : 0.2f,
@@ -108,8 +108,8 @@ GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, si
                 .triangle_capped = tris_excluded_a_tier};
     }
     if (est_n4 < budget_bytes && tris_fit(tris_n4)) {
-        spdlog::info("[GeometryBudget] Tier 3 (low): est {}MB / {}MB budget{}",
-                     est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
+        spdlog::debug("[GeometryBudget] Tier 3 (low): est {}MB / {}MB budget{}",
+                      est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
         return {.tier = 3,
                 .tube_sides = 4,
                 .simplification_tolerance = tris_excluded_a_tier ? 0.01f : 1.0f,
@@ -118,13 +118,13 @@ GeometryBudgetManager::select_tier(size_t segment_count, size_t budget_bytes, si
                 .triangle_capped = tris_excluded_a_tier};
     }
     if (est_n4 < budget_bytes) {
-        spdlog::info("[GeometryBudget] Tier 4 (2D fallback): est {}k tris over the {}k cap "
-                     "(est {}MB fits the {}MB budget)",
-                     tris_n4 / 1000, max_triangles / 1000, est_n4 / (1024 * 1024),
-                     budget_bytes / (1024 * 1024));
+        spdlog::debug("[GeometryBudget] Tier 4 (2D fallback): est {}k tris over the {}k cap "
+                      "(est {}MB fits the {}MB budget)",
+                      tris_n4 / 1000, max_triangles / 1000, est_n4 / (1024 * 1024),
+                      budget_bytes / (1024 * 1024));
     } else {
-        spdlog::info("[GeometryBudget] Tier 4 (2D fallback): est {}MB exceeds {}MB budget{}",
-                     est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
+        spdlog::debug("[GeometryBudget] Tier 4 (2D fallback): est {}MB exceeds {}MB budget{}",
+                      est_n4 / (1024 * 1024), budget_bytes / (1024 * 1024), tris_note(tris_n4));
     }
     // Capped here means the bytes fit tier 3 and only the triangle cap refused
     // it, so a coarser 3D build (a banded still) is still affordable.
@@ -194,16 +194,17 @@ GeometryBudgetManager::BudgetConfig GeometryBudgetManager::settle_tier(
         }
         if (!built.exceeded &&
             build_fits(built.bytes, built.triangles, moving_mesh_triangles, config.budget_bytes)) {
-            spdlog::info("[GeometryBudget] Tier {} N{} at {:.2f}mm fits: {}MB / {}MB budget",
-                         config.tier, config.tube_sides, config.simplification_tolerance,
-                         built.bytes / (1024 * 1024), config.budget_bytes / (1024 * 1024));
+            spdlog::debug("[GeometryBudget] Tier {} N{} at {:.2f}mm fits: {}MB / {}MB budget",
+                          config.tier, config.tube_sides, config.simplification_tolerance,
+                          built.bytes / (1024 * 1024), config.budget_bytes / (1024 * 1024));
             return config;
         }
-        spdlog::info("[GeometryBudget] Tier {} N{} at {:.2f}mm does not fit: {}MB{} / {}MB "
-                     "budget, trying the next tier",
-                     config.tier, config.tube_sides, config.simplification_tolerance,
-                     built.bytes / (1024 * 1024), built.exceeded ? " and over the build limit" : "",
-                     config.budget_bytes / (1024 * 1024));
+        spdlog::debug("[GeometryBudget] Tier {} N{} at {:.2f}mm does not fit: {}MB{} / {}MB "
+                      "budget, trying the next tier",
+                      config.tier, config.tube_sides, config.simplification_tolerance,
+                      built.bytes / (1024 * 1024),
+                      built.exceeded ? " and over the build limit" : "",
+                      config.budget_bytes / (1024 * 1024));
         config = next_tier(config);
     }
     return config;

@@ -63,10 +63,10 @@ void finish() {
                                                t.to_after_ms, t.after.layout_ms, t.after.render_ms,
                                                sync_ms + t.to_after_ms)
                                  : std::string("no frame rendered after the switch");
-    spdlog::info("[NavigationManager] Panel switch to {} took {:.1f}ms:{} | in-switch "
-                 "frames={} layout={:.1f} render={:.1f} | {}",
-                 t.panel_id, sync_ms, phases, t.during.renders, t.during.layout_ms,
-                 t.during.render_ms, next);
+    spdlog::debug("[NavigationManager] Panel switch to {} took {:.1f}ms:{} | in-switch "
+                  "frames={} layout={:.1f} render={:.1f} | {}",
+                  t.panel_id, sync_ms, phases, t.during.renders, t.during.layout_ms,
+                  t.during.render_ms, next);
 }
 
 void on_display_event(lv_event_t* e) {

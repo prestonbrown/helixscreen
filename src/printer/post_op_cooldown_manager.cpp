@@ -42,7 +42,7 @@ PostOpCooldownManager& PostOpCooldownManager::instance() {
 
 void PostOpCooldownManager::init() {
     initialized_ = true;
-    spdlog::info("[PostOpCooldown] Initialized");
+    spdlog::debug("[PostOpCooldown] Initialized");
 }
 
 void PostOpCooldownManager::schedule(std::string heater) {
@@ -230,7 +230,7 @@ void PostOpCooldownManager::shutdown() {
     if (!initialized_)
         return;
 
-    spdlog::info("[PostOpCooldown] Shutting down");
+    spdlog::debug("[PostOpCooldown] Shutting down");
 
     // Shutdown runs on main thread, so we can delete directly
     if (timer_) {

@@ -57,7 +57,7 @@ bool SocketServerBase::start(RequestHandler handler) {
 
     running_.store(true);
     accept_thread_ = helix::make_thread(&SocketServerBase::accept_loop, this);
-    spdlog::info("[RemoteControl] Transport started on {}", endpoint());
+    spdlog::debug("[RemoteControl] Transport started on {}", endpoint());
     return true;
 }
 

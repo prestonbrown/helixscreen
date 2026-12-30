@@ -81,7 +81,7 @@ static void on_print_state_changed_for_navigation(lv_observer_t* observer, lv_su
             return;
         }
 
-        spdlog::info("[PrintStartNav] Auto-navigating to print status (print job active)");
+        spdlog::debug("[PrintStartNav] Auto-navigating to print status (print job active)");
         queue_push_print_status_overlay();
     }
 
