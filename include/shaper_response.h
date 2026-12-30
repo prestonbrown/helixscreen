@@ -16,7 +16,10 @@
 
 #pragma once
 
+#include "calibration_types.h"
+
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace helix {
@@ -64,6 +67,22 @@ std::vector<double> shaper_transfer_curve(const std::string& shaper_type, double
  */
 double residual_vibration_percent(const std::vector<double>& psd,
                                   const std::vector<double>& transfer_curve);
+
+/**
+ * @brief Rebuild fitted curves whose CSV columns do not line up with its rows
+ *
+ * Mainline Klipper writes a single-dataset CSV with row i of each shaper column
+ * taken from the fit's 0.2 Hz grid, while the row's frequency and PSD step by
+ * about 1.5 Hz. Such a column does not dip at its own shaper frequency. Curves
+ * come from one writer, so one misaligned curve condemns them all: each is
+ * recomputed from shaper_transfer_curve(), and one with no ported taps is
+ * removed. An aligned set keeps the firmware's values.
+ *
+ * @param freq_response Measured (frequency Hz, PSD) per bin
+ * @param curves        Fitted curves as shaped PSD on those bins
+ */
+void realign_shaper_curves(const std::vector<std::pair<float, float>>& freq_response,
+                           std::vector<ShaperResponseCurve>& curves);
 
 } // namespace calibration
 } // namespace helix

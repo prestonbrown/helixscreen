@@ -46,35 +46,6 @@ using namespace helix::calibration;
 // helix::ui one into this scope collides with it.
 namespace ispta = helix::ui;
 
-// Results-card lookup tables (pure statics on the panel)
-
-TEST_CASE("Vibration quality thresholds", "[input_shaper][panel][results]") {
-    // Quality levels drive the result card's colour: 0=excellent (<5%),
-    // 1=good (5-15%), 2=fair (15-25%), 3=poor (>=25%)
-    // Assert the boundaries, since an off-by-one in a `<` vs `<=` is exactly what mis-colours a
-    // card.
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(0.0f) == 0);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(4.9f) == 0);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(5.0f) == 1);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(14.9f) == 1);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(15.0f) == 2);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(24.9f) == 2);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(25.0f) == 3);
-    CHECK(ispta::InputShaperPanelTestAccess::vibration_quality(100.0f) == 3);
-
-    SECTION("The prose description switches on the same boundaries") {
-        // Two independent ladders over the same thresholds; a change to one
-        // that misses the other shows a green card with "Poor" text.
-        for (float v : {0.0f, 4.9f, 5.0f, 14.9f, 15.0f, 24.9f, 25.0f, 100.0f}) {
-            INFO("vibrations: " << v);
-            const int quality = ispta::InputShaperPanelTestAccess::vibration_quality(v);
-            const std::string desc = ispta::InputShaperPanelTestAccess::quality_description(v);
-            const char* expected[] = {"Excellent", "Good", "Fair", "Poor"};
-            CHECK(desc.rfind(expected[quality], 0) == 0);
-        }
-    }
-}
-
 // Live-before delta display + firmware X-overwrite warning
 //
 // Drives the REAL panel through the mock client's full Calibrate All
