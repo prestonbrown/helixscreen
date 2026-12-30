@@ -1181,16 +1181,20 @@ void InputShaperPanel::save_configuration() {
 // RESULT CALLBACKS (from API)
 // ============================================================================
 
-void InputShaperPanel::on_calibration_result(const InputShaperResult& result) {
+void InputShaperPanel::on_calibration_result(const InputShaperResult& received) {
     spdlog::debug(
         "[InputShaper] on_calibration_result: axis={}, calibrate_all={}, state={}, current_axis={}",
-        result.axis, calibrate_all_mode_, static_cast<int>(state_), current_axis_);
+        received.axis, calibrate_all_mode_, static_cast<int>(state_), current_axis_);
 
     // Ignore if we're not in measuring state (user may have cancelled)
     if (state_ != State::MEASURING) {
         spdlog::debug("[InputShaper] Ignoring result - not in measuring state");
         return;
     }
+
+    // Chart, chips and verdict all read the curves as corrected here.
+    InputShaperResult result = received;
+    calibration::realign_shaper_curves(result.freq_response, result.shaper_curves);
 
     spdlog::info("[InputShaper] Calibration complete: {} @ {:.1f} Hz (vib: {:.1f}%)",
                  result.shaper_type, result.shaper_freq, result.vibrations);

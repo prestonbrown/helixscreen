@@ -100,14 +100,6 @@ struct InputShaperPanelTestAccess {
         return InputShaperPanel::get_shaper_explanation(type);
     }
 
-    static int vibration_quality(float vibrations) {
-        return InputShaperPanel::get_vibration_quality(vibrations);
-    }
-
-    static const char* quality_description(float vibrations) {
-        return InputShaperPanel::get_quality_description(vibrations);
-    }
-
     // Live sweep chart (MEASURING): the stream source, the printer facts the
     // gate reads, and the root the chart host is looked up under (the
     // integration fixture builds the view without create()).

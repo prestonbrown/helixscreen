@@ -7,10 +7,13 @@
  */
 
 #include "../../include/shaper_csv_parser.h"
+#include "../../include/shaper_response.h"
 
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -320,4 +323,49 @@ TEST_CASE("resonance CSV: a CSV with psd_xyz but no psd_x or psd_y has an empty 
 TEST_CASE("resonance CSV: no freq or psd_xyz column", "[shaper_csv][belt]") {
     TempCsvFile csv("freq,psd_x,psd_y\n5.0,1,2\n");
     CHECK(parse_resonance_csv(csv.path).error == ResonanceCsvError::NO_PSD_COLUMN);
+}
+
+TEST_CASE("misaligned fitted columns are rebuilt, aligned ones kept",
+          "[shaper_response][shaper_csv]") {
+    // Klipper's misalignment: row i holds its fit's value at 0.2*i Hz, not at the row's bin.
+    std::vector<double> bins, grid;
+    for (int i = 0; i < 128; ++i) {
+        bins.push_back(i * 1.5625);
+        grid.push_back(i * 0.2);
+    }
+    const auto load = [&](const std::vector<double>& at) {
+        const auto column = shaper_transfer_curve("2hump_ei", 76.4, 0.1, at);
+        std::ostringstream text;
+        text << "freq,psd_x,shapers:,2hump_ei(76.4),smooth_ei(60.0)\n";
+        for (size_t i = 0; i < bins.size(); ++i) {
+            const double psd = i ? 1.0 / (1.0 + std::pow((bins[i] - 45.0) / 5.0, 2)) : 0.0;
+            text << bins[i] << ',' << psd << ",," << column[i] << ',' << column[i] << '\n';
+        }
+        return parse_shaper_csv(TempCsvFile(text.str()).path, 'X');
+    };
+    const auto repaired = [](ShaperCsvData data) {
+        std::vector<std::pair<float, float>> response;
+        for (size_t i = 0; i < data.raw_psd.size(); ++i)
+            response.emplace_back(data.frequencies[i], data.raw_psd[i]);
+        realign_shaper_curves(response, data.shaper_curves);
+        return data;
+    };
+    const auto residual = [](const ShaperCsvData& data) {
+        std::vector<double> psd(data.raw_psd.begin(), data.raw_psd.end()), transfer;
+        for (size_t i = 0; i < psd.size(); ++i)
+            transfer.push_back(psd[i] > 0 ? data.shaper_curves[0].values[i] / psd[i] : 0.0);
+        return residual_vibration_percent(psd, transfer);
+    };
+
+    const auto aligned = load(bins);
+    const auto kept = repaired(aligned);
+    REQUIRE(kept.shaper_curves.size() == 2);
+    CHECK(kept.shaper_curves[0].values == aligned.shaper_curves[0].values);
+
+    const auto shifted = load(grid);
+    REQUIRE(residual(shifted) > 50.0);
+    const auto rebuilt = repaired(shifted);
+    // The type with no ported taps cannot be rebuilt, so it goes.
+    REQUIRE(rebuilt.shaper_curves.size() == 1);
+    CHECK(residual(rebuilt) == Catch::Approx(residual(aligned)).margin(0.5));
 }

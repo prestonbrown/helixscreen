@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace helix {
 namespace calibration {
@@ -136,6 +137,29 @@ ShaperTaps taps_for(const std::string& type, double freq, double zeta) {
     return {};
 }
 
+/// Largest transfer an aligned curve shows at the bin nearest its own shaper
+/// frequency. For the ported types at 20-130 Hz, aligned columns read at most
+/// 0.08 and misaligned ones at least 0.26.
+constexpr double kAlignedNotchMax = 0.2;
+
+/// True when the curve leaves most of the vibration at its own frequency
+bool misses_notch(const std::vector<std::pair<float, float>>& freq_response,
+                  const ShaperResponseCurve& curve) {
+    double nearest = std::numeric_limits<double>::max();
+    double transfer = 0.0;
+    const size_t n = std::min(freq_response.size(), curve.values.size());
+    for (size_t i = 0; i < n; i++) {
+        const auto& [freq, psd] = freq_response[i];
+        const double distance = std::abs(freq - curve.frequency);
+        // A zero-PSD bin has no recoverable transfer
+        if (psd > 0.0f && distance < nearest) {
+            nearest = distance;
+            transfer = curve.values[i] / psd;
+        }
+    }
+    return transfer > kAlignedNotchMax;
+}
+
 } // anonymous namespace
 
 std::vector<double> shaper_transfer_curve(const std::string& shaper_type, double shaper_freq_hz,
@@ -208,6 +232,42 @@ double residual_vibration_percent(const std::vector<double>& psd,
         return -1.0;
     }
     return residual / total * 100.0;
+}
+
+void realign_shaper_curves(const std::vector<std::pair<float, float>>& freq_response,
+                           std::vector<ShaperResponseCurve>& curves) {
+    const auto ported = [](const ShaperResponseCurve& c) {
+        return taps_for(c.name, 1.0, kShaperDefaultDampingRatio).count > 0;
+    };
+    // An unported type may have no notch at its frequency at all, so it only
+    // testifies when no ported curve can.
+    const bool any_ported = std::any_of(curves.begin(), curves.end(), ported);
+    const bool misaligned = std::any_of(curves.begin(), curves.end(), [&](const auto& c) {
+        return (!any_ported || ported(c)) && misses_notch(freq_response, c);
+    });
+    if (!misaligned) {
+        return;
+    }
+
+    std::vector<double> bins;
+    bins.reserve(freq_response.size());
+    for (const auto& bin : freq_response) {
+        bins.push_back(bin.first);
+    }
+    std::vector<ShaperResponseCurve> rebuilt;
+    for (auto& curve : curves) {
+        const std::vector<double> transfer =
+            shaper_transfer_curve(curve.name, curve.frequency, kShaperDefaultDampingRatio, bins);
+        if (transfer.empty()) {
+            continue;
+        }
+        curve.values.resize(bins.size());
+        for (size_t i = 0; i < bins.size(); i++) {
+            curve.values[i] = static_cast<float>(transfer[i] * freq_response[i].second);
+        }
+        rebuilt.push_back(std::move(curve));
+    }
+    curves = std::move(rebuilt);
 }
 
 } // namespace calibration

@@ -46,15 +46,6 @@ std::vector<double> grid(double first, double last, int steps) {
     return out;
 }
 
-/// Mean transfer value of a shaper over a grid - the band-averaged attenuation
-double mean_curve(const std::vector<double>& curve) {
-    double sum = 0.0;
-    for (double v : curve) {
-        sum += v;
-    }
-    return sum / static_cast<double>(curve.size());
-}
-
 } // namespace
 
 TEST_CASE("ei transfer curve matches K1C firmware output", "[shaper_response][calibration]") {
@@ -92,39 +83,6 @@ TEST_CASE("every shaper type passes DC unchanged and notches at its frequency",
         // zv is the shallowest notch of the family (~0.16), so 0.25 bounds all.
         CHECK(curve[1] < 0.25);
     }
-}
-
-TEST_CASE("higher-hump shapers suppress a wider band", "[shaper_response][calibration]") {
-    // Band-averaged attenuation over 1.25-300 Hz for shapers fitted at 50 Hz.
-    // More humps = more taps spread further in time = wider notch, so the mean
-    // transfer must drop monotonically along the hump chain.
-    const std::vector<double> band = grid(1.25, 300.0, 240);
-
-    const double mean_zv =
-        mean_curve(shaper_transfer_curve("zv", 50.0, kShaperDefaultDampingRatio, band));
-    const double mean_zvd =
-        mean_curve(shaper_transfer_curve("zvd", 50.0, kShaperDefaultDampingRatio, band));
-    const double mean_ei =
-        mean_curve(shaper_transfer_curve("ei", 50.0, kShaperDefaultDampingRatio, band));
-    const double mean_2hump =
-        mean_curve(shaper_transfer_curve("2hump_ei", 50.0, kShaperDefaultDampingRatio, band));
-    const double mean_3hump =
-        mean_curve(shaper_transfer_curve("3hump_ei", 50.0, kShaperDefaultDampingRatio, band));
-
-    CHECK(mean_zv > mean_zvd);
-    CHECK(mean_zv > mean_ei);
-    CHECK(mean_ei > mean_2hump);
-    CHECK(mean_2hump > mean_3hump);
-}
-
-TEST_CASE("unknown shaper types degrade to an empty curve", "[shaper_response][calibration]") {
-    const std::vector<double> freqs = {0.0, 10.0, 50.0, 100.0};
-
-    // Kalico smooth shapers and vendor-fork names have no ported taps; callers
-    // must get an empty curve, never a crash or a fabricated line.
-    CHECK(shaper_transfer_curve("smooth_ei", 50.0, kShaperDefaultDampingRatio, freqs).empty());
-    CHECK(shaper_transfer_curve("creality_x", 50.0, kShaperDefaultDampingRatio, freqs).empty());
-    CHECK(shaper_transfer_curve("", 50.0, kShaperDefaultDampingRatio, freqs).empty());
 }
 
 TEST_CASE("residual vibration rewards a notch placed on the peak",

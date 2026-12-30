@@ -133,6 +133,8 @@ The parser auto-discovers shaper columns from the CSV header. Any column matchin
 
 Client-side re-scoring (`shaper_response.h`) is stricter: it ports each shaper's tap definitions, so a genuinely new shaper type needs a new taps function there. Unknown types degrade gracefully — `shaper_transfer_curve()` returns an empty vector and callers hide the verdict row / chart overlay rather than guessing.
 
+**Misaligned fitted columns.** Mainline Klipper writes a single-dataset CSV with row *i* of each shaper column taken from the fit's 0.2 Hz grid, while the row's frequency and PSD step by about 1.5 Hz. The panel runs `realign_shaper_curves()` (`shaper_response.h`) on every result: when a column does not dip at its own shaper frequency, every curve is rebuilt from the ported taps times the PSD, and a type with no taps is dropped. Aligned files keep the firmware's values.
+
 ---
 
 ## Frequency Response Chart Widget
