@@ -151,7 +151,7 @@ bool MoonrakerManager::init(const RuntimeConfig& runtime_config, Config* config)
     create_down_monitor(runtime_config);
 
     m_initialized = true;
-    spdlog::info("[MoonrakerManager] Initialized (not connected yet)");
+    spdlog::debug("[MoonrakerManager] Initialized (not connected yet)");
 
     return true;
 }
@@ -971,7 +971,7 @@ void MoonrakerManager::init_print_start_collector() {
                                              current_print_duration)) {
                 if (!collector->is_active()) {
                     collector->start();
-                    spdlog::info("[MoonrakerManager] PRINT_START collector started");
+                    spdlog::debug("[MoonrakerManager] PRINT_START collector started");
                 }
                 // A printer-announced start arms with fallbacks off: they finish
                 // a pre-print the printer is running, and until now it held no job.
@@ -1048,7 +1048,7 @@ void MoonrakerManager::init_print_start_collector() {
             }
             collector->start();
             collector->enable_fallbacks();
-            spdlog::info("[MoonrakerManager] PRINT_START collector started (commit)");
+            spdlog::debug("[MoonrakerManager] PRINT_START collector started (commit)");
         },
         nullptr);
 
@@ -1064,7 +1064,7 @@ void MoonrakerManager::init_print_start_collector() {
             if (phase == PrintStartPhase::COMPLETE) {
                 if (collector->is_active()) {
                     collector->stop();
-                    spdlog::info(
+                    spdlog::debug(
                         "[MoonrakerManager] PRINT_START collector stopped (phase=COMPLETE)");
                 }
             }

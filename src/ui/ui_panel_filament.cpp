@@ -146,7 +146,7 @@ FilamentPanel::FilamentPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     register_xml_callbacks({
         {"filament_manage_slots_cb",
          [](lv_event_t*) {
-             spdlog::info("[FilamentPanel] Opening AMS panel overlay");
+             spdlog::debug("[FilamentPanel] Opening AMS panel overlay");
              navigate_to_ams_panel();
          }},
         {"on_filament_load", [](lv_event_t*) { get_global_filament_panel().handle_load_button(); }},

@@ -197,7 +197,7 @@ void ThermalRateManager::load_from_config(helix::Config& config) {
         float rate = config.get<float>(path, 0.0f);
         if (rate > 0.0f) {
             models_[heater].load_history(rate);
-            spdlog::info("thermal: loaded {} rate {:.3f} s/°C from config", heater, rate);
+            spdlog::debug("thermal: loaded {} rate {:.3f} s/°C from config", heater, rate);
         }
     }
 }
@@ -233,8 +233,8 @@ void ThermalRateManager::apply_archetype_defaults(float bed_x_max,
     }
     models_["heater_bed"].set_default_rate(bed_rate);
 
-    spdlog::info("thermal: archetype defaults — extruder=0.25, bed={:.1f} (bed_x_max={:.0f})",
-                 bed_rate, bed_x_max);
+    spdlog::debug("thermal: archetype defaults — extruder=0.25, bed={:.1f} (bed_x_max={:.0f})",
+                  bed_rate, bed_x_max);
 
     for (const auto& [heater, rate] : PrinterDetector::get_thermal_rates(printer_type)) {
         models_[heater].set_default_rate(rate, /*measured=*/true);

@@ -143,7 +143,7 @@ void manual_probe_autoopen_step(DiscoveryContext& ctx) {
         auto& ps = get_printer_state();
         int probe_active =
             lv_subject_get_int(ps.calibration_state().get_manual_probe_active_subject());
-        spdlog::info("[Application] Checking manual_probe at startup: is_active={}", probe_active);
+        spdlog::debug("[Application] Checking manual_probe at startup: is_active={}", probe_active);
         if (probe_active == 1 && ps.profile_state().z_offset_cal_refused()) {
             // Accepting there ends in an absolute offset on the mounted head.
             spdlog::info("[Application] Manual probe active at startup, not opening Z-Offset "

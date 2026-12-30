@@ -259,7 +259,7 @@ void apply_locale(const std::string& lang_code) {
     // on its own locale, whose %p is empty in most of them.
     if (lang_code == "en") {
         std::setlocale(LC_TIME, "C");
-        spdlog::info("locale: language='en', using C locale (English default)");
+        spdlog::debug("locale: language='en', using C locale (English default)");
         return;
     }
 

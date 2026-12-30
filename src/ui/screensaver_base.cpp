@@ -52,15 +52,15 @@ void SaverBase::start() {
     // The display refreshes as often as the saver draws.
     helix::active_refresh_period_hold().follow(period_ms);
     active_ = true;
-    spdlog::info("[Screensaver] Type {} running at level {} ({} ms frames, {}x{})",
-                 static_cast<int>(type()), level_, period_ms, screen_w_, screen_h_);
+    spdlog::debug("[Screensaver] Type {} running at level {} ({} ms frames, {}x{})",
+                  static_cast<int>(type()), level_, period_ms, screen_w_, screen_h_);
 }
 
 void SaverBase::stop() {
     if (!active_) {
         return;
     }
-    spdlog::info("[Screensaver] Stopping type {}", static_cast<int>(type()));
+    spdlog::debug("[Screensaver] Stopping type {}", static_cast<int>(type()));
     timer_.cancel();
     canvas_.release();
     overlay_.destroy();

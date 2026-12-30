@@ -95,7 +95,7 @@ void ensure_ams_widgets_registered() {
         return;
     }
 
-    spdlog::info("[AMS Panel] Lazy-registering AMS widgets and XML components");
+    spdlog::debug("[AMS Panel] Lazy-registering AMS widgets and XML components");
 
     // Register custom widgets (order matters - dependencies first)
     ui_spool_canvas_register();
@@ -714,7 +714,7 @@ void AmsPanel::create_slots(int count) {
         ui_filament_path_canvas_set_slot_width(path_canvas_, result.layout.slot_width);
     }
 
-    spdlog::info("[{}] Created {} slot widgets via shared helpers", get_name(), result.slot_count);
+    spdlog::debug("[{}] Created {} slot widgets via shared helpers", get_name(), result.slot_count);
 
     // Wire per-slot LIVE path observers so pushing/pulling filament redraws the
     // path in real time (Task 1). Re-built here because the slot count is known.
@@ -1241,7 +1241,7 @@ void AmsPanel::on_slot_clicked(lv_event_t* e) {
 // ============================================================================
 
 void AmsPanel::handle_slot_tap(int slot_index, lv_point_t click_pt) {
-    spdlog::info("[{}] Slot {} tapped", get_name(), slot_index);
+    spdlog::debug("[{}] Slot {} tapped", get_name(), slot_index);
 
     // Validate slot index against configured slot count
     int slot_count = lv_subject_get_int(AmsState::instance().get_slot_count_subject());
@@ -1509,7 +1509,7 @@ AmsPanel& get_global_ams_panel() {
             // close callback on every open.
             helix::nav::register_overlay(s_ams_panel_obj, &panel);
 
-            spdlog::info("[AMS Panel] Lazy-created panel UI");
+            spdlog::debug("[AMS Panel] Lazy-created panel UI");
         } else {
             spdlog::error("[AMS Panel] Failed to create panel from XML");
         }

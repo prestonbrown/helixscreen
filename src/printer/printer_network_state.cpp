@@ -334,7 +334,7 @@ void PrinterNetworkState::set_klippy_state_message(const std::string& message,
         lv_subject_set_int(&klippy_state_message_seq_,
                            lv_subject_get_int(&klippy_state_message_seq_) + 1);
     }
-    if (!message.empty()) {
+    if (changed && !message.empty()) {
         spdlog::info("[PrinterNetworkState] Klippy state message: {}", message);
     }
 }

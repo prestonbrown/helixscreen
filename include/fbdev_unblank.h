@@ -19,7 +19,7 @@ inline void unblank(int fd) {
     if (ioctl(fd, FBIOBLANK, FB_BLANK_UNBLANK) != 0) {
         spdlog::warn("[Fbdev Backend] FBIOBLANK unblank failed: {}", strerror(errno));
     } else {
-        spdlog::info("[Fbdev Backend] Display unblanked via FBIOBLANK");
+        spdlog::debug("[Fbdev Backend] Display unblanked via FBIOBLANK");
     }
 
     // The pan reset puts drawing back on the visible part of the framebuffer.
@@ -33,7 +33,7 @@ inline void unblank(int fd) {
         spdlog::debug("[Fbdev Backend] FBIOPAN_DISPLAY failed: {} (may be unsupported)",
                       strerror(errno));
     } else {
-        spdlog::info("[Fbdev Backend] Display pan reset to yoffset=0");
+        spdlog::debug("[Fbdev Backend] Display pan reset to yoffset=0");
     }
 }
 

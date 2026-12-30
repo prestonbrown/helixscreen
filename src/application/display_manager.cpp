@@ -228,7 +228,7 @@ bool DisplayManager::init(const Config& config) {
             detected.width <= 8192 && detected.height <= 8192) {
             m_width = detected.width;
             m_height = detected.height;
-            spdlog::info("[DisplayManager] Auto-detected resolution: {}x{}", m_width, m_height);
+            spdlog::debug("[DisplayManager] Auto-detected resolution: {}x{}", m_width, m_height);
         } else if (detected.valid) {
             // Detection returned but with bogus values
             m_width = 800;
@@ -393,12 +393,12 @@ bool DisplayManager::init(const Config& config) {
     // Configure scroll behavior and sleep-aware wrapper
     m_refresh_timing = helix::refresh_timing_from_env();
     finish_input_setup(config.scroll_throw, config.scroll_limit);
-    spdlog::info("[DisplayManager] Refresh pacing: period {} ms (0 = LVGL default, scope {}), "
-                 "screensaver {} ms (0 = global period), loop floor {} ms, {} ms while a "
-                 "screensaver runs",
-                 m_refresh_timing.refr_period_ms, m_refresh_timing.scope_all ? "all" : "display",
-                 m_refresh_timing.screensaver_refr_period_ms, m_refresh_timing.loop_min_sleep_ms,
-                 m_refresh_timing.screensaver_loop_min_sleep_ms);
+    spdlog::debug("[DisplayManager] Refresh pacing: period {} ms (0 = LVGL default, scope {}), "
+                  "screensaver {} ms (0 = global period), loop floor {} ms, {} ms while a "
+                  "screensaver runs",
+                  m_refresh_timing.refr_period_ms, m_refresh_timing.scope_all ? "all" : "display",
+                  m_refresh_timing.screensaver_refr_period_ms, m_refresh_timing.loop_min_sleep_ms,
+                  m_refresh_timing.screensaver_loop_min_sleep_ms);
 
 #if HELIX_ENABLE_SCREENSAVER
     // The gate halves the screensaver budget during prints and keys stored levels by display path.
@@ -418,12 +418,12 @@ bool DisplayManager::init(const Config& config) {
             helix::Config::get_instance()->get<int>("/display/hardware_blank", -1);
         if (hw_blank_override >= 0) {
             use_hardware_blank = (hw_blank_override != 0);
-            spdlog::info("[DisplayManager] Hardware blank: {} (config override)",
-                         use_hardware_blank);
+            spdlog::debug("[DisplayManager] Hardware blank: {} (config override)",
+                          use_hardware_blank);
         } else {
             use_hardware_blank = m_backlight && m_backlight->supports_hardware_blank();
-            spdlog::info("[DisplayManager] Hardware blank: {} (auto-detected from {})",
-                         use_hardware_blank, m_backlight ? m_backlight->name() : "none");
+            spdlog::debug("[DisplayManager] Hardware blank: {} (auto-detected from {})",
+                          use_hardware_blank, m_backlight ? m_backlight->name() : "none");
         }
     }
 
@@ -1063,7 +1063,7 @@ void DisplayManager::install_sleep_aware_input_wrapper() {
 
     // Install our wrapper
     lv_indev_set_read_cb(m_pointer, sleep_aware_read_cb);
-    spdlog::info("[DisplayManager] Sleep-aware input wrapper installed");
+    spdlog::debug("[DisplayManager] Sleep-aware input wrapper installed");
 }
 
 // ============================================================================

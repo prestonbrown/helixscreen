@@ -1054,7 +1054,7 @@ void ui_ams_slot_register(void) {
         "AmsSlotWidgets", cleanup_all_slot_data,
         StaticSubjectRegistry::Lifetime::ProcessRunOnSwitch);
 
-    spdlog::info("[AmsSlot] Registered ams_slot widget with XML system");
+    spdlog::debug("[AmsSlot] Registered ams_slot widget with XML system");
 }
 
 int ui_ams_slot_get_index(lv_obj_t* obj) {

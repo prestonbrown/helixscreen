@@ -199,7 +199,7 @@ lv_obj_t* SpoolmanPanel::create(lv_obj_t* parent) {
         }
     }
 
-    spdlog::info("[{}] Overlay created successfully", get_name());
+    spdlog::debug("[{}] Overlay created successfully", get_name());
     return overlay_root_;
 }
 
@@ -285,7 +285,7 @@ void SpoolmanPanel::refresh_spools() {
             // L081_OK: skips the active-spool RPC for a dead panel; apply_spools defers.
             if (tok.expired_no_lvgl())
                 return;
-            spdlog::info("[{}] Received {} spools from Spoolman", name, spools.size());
+            spdlog::debug("[{}] Received {} spools from Spoolman", name, spools.size());
 
             // Also get active spool ID before updating UI
             helix::IMoonrakerAPI* api_inner = get_moonraker_api();

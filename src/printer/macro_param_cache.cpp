@@ -267,8 +267,8 @@ void MacroParamCache::populate_from_configfile(
     }
 
     populated_ = true;
-    spdlog::info("[MacroParamCache] Populated: {} entries from configfile, {} unknown macros",
-                 config_count, unknown_count);
+    spdlog::debug("[MacroParamCache] Populated: {} entries from configfile, {} unknown macros",
+                  config_count, unknown_count);
 }
 
 namespace {

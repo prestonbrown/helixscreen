@@ -175,7 +175,7 @@ void RemoteControlServer::stop() {
         return;
     }
 
-    spdlog::info("[RemoteControl] Stopping server...");
+    spdlog::debug("[RemoteControl] Stopping server...");
     running_.store(false);
 
     if (transport_) {
@@ -184,7 +184,7 @@ void RemoteControlServer::stop() {
     }
 
     handlers_.clear();
-    spdlog::info("[RemoteControl] Server stopped");
+    spdlog::debug("[RemoteControl] Server stopped");
 }
 
 void RemoteControlServer::register_handler(const std::string& method, CommandHandler handler) {

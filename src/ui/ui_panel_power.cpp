@@ -123,7 +123,7 @@ void PowerPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // Fetch devices from Moonraker
     fetch_devices();
 
-    spdlog::info("[{}] Setup complete!", get_name());
+    spdlog::debug("[{}] Setup complete!", get_name());
 }
 
 void PowerPanel::fetch_devices() {

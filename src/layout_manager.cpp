@@ -37,8 +37,8 @@ void LayoutManager::init(int width, int height) {
     initialized_ = true;
     width_ = width;
     height_ = height;
-    spdlog::info("LayoutManager: {}x{} -> layout '{}'{}", width, height, name_,
-                 override_name_.empty() ? "" : " (override)");
+    spdlog::debug("LayoutManager: {}x{} -> layout '{}'{}", width, height, name_,
+                  override_name_.empty() ? "" : " (override)");
 }
 
 void LayoutManager::set_override(const std::string& name) {

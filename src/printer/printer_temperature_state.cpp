@@ -459,8 +459,8 @@ void PrinterTemperatureState::set_active_extruder(const std::string& name) {
         return; // No change needed
     }
 
-    spdlog::info("[PrinterTemperatureState] Active extruder: {} -> {}", active_extruder_name_,
-                 name);
+    spdlog::debug("[PrinterTemperatureState] Active extruder: {} -> {}", active_extruder_name_,
+                  name);
     active_extruder_name_ = name;
 
     // Sync current values from per-extruder subjects to active subjects

@@ -2880,7 +2880,7 @@ int UpdateChecker::run_restore_user_config(const std::string& install_root,
         return -1;
     }
 
-    spdlog::info("[UpdateChecker] Relinking the user config: {}", script);
+    spdlog::debug("[UpdateChecker] Relinking the user config: {}", script);
     spdlog::default_logger()->flush();
     const auto start = std::chrono::steady_clock::now();
 
@@ -2922,7 +2922,7 @@ int UpdateChecker::run_restore_user_config(const std::string& install_root,
     }
     const int code = wait.exit_code();
     if (code == 0) {
-        spdlog::info("[UpdateChecker] User config relinked in {} ms", elapsed_ms);
+        spdlog::debug("[UpdateChecker] User config relinked in {} ms", elapsed_ms);
     } else {
         spdlog::warn("[UpdateChecker] {} exited {} after {} ms; starting anyway", script, code,
                      elapsed_ms);
@@ -3215,7 +3215,7 @@ void UpdateChecker::check_for_updates(Callback callback) {
         return;
     }
 
-    spdlog::info("[UpdateChecker] Starting update check");
+    spdlog::debug("[UpdateChecker] Starting update check");
 
     // CRITICAL: Join any previous thread before starting new one.
     // If a previous check completed naturally, the thread is still joinable
@@ -4059,7 +4059,7 @@ void UpdateChecker::start_auto_check() {
                      suppression_reason());
     }
 
-    spdlog::info("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");
+    spdlog::debug("[UpdateChecker] Starting auto-check (15s initial delay, 24h periodic)");
 
     // One-shot 15s timer for initial check after startup
     auto_check_timer_ = lv_timer_create(
@@ -4068,7 +4068,7 @@ void UpdateChecker::start_auto_check() {
             if (self->shutting_down_.load())
                 return;
 
-            spdlog::info("[UpdateChecker] Auto-check: performing initial check");
+            spdlog::debug("[UpdateChecker] Auto-check: performing initial check");
 
             // Perform check with notification callback
             self->check_for_updates([self](Status status, std::optional<ReleaseInfo> info) {

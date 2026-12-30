@@ -768,8 +768,8 @@ bool DisplaySleepController::note_press(int x, int y) {
         return false;
     }
     m_wake_requested = true;
-    spdlog::info("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
-                 m_display_sleeping ? "sleeping" : "dimmed");
+    spdlog::debug("[DisplaySleep] Wake touch at ({},{}) while {}: swallowed until release", x, y,
+                  m_display_sleeping ? "sleeping" : "dimmed");
     return true;
 }
 
@@ -833,7 +833,7 @@ void DisplaySleepController::ensure_on() {
     if (BacklightBackend* backlight = m_host.backlight.get()) {
         backlight->set_brightness(brightness);
     }
-    spdlog::info("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
+    spdlog::debug("[DisplaySleep] Startup: forcing display ON at {}% brightness", brightness);
 }
 
 void DisplaySleepController::set_dim_timeout(int seconds) {

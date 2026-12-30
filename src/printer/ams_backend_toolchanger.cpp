@@ -110,7 +110,7 @@ void AmsBackendToolChanger::set_discovered_tools(std::vector<std::string> tool_n
         initialize_tools();
     }
 
-    spdlog::info("[AMS ToolChanger] Set {} discovered tools", tool_names_.size());
+    spdlog::debug("[AMS ToolChanger] Set {} discovered tools", tool_names_.size());
 }
 
 void AmsBackendToolChanger::set_configured_tool_numbers(
@@ -1897,7 +1897,7 @@ void AmsBackendToolChanger::initialize_tools() {
     }
 
     tools_initialized_ = true;
-    spdlog::info("[AMS ToolChanger] Initialized {} tools", tool_count);
+    spdlog::debug("[AMS ToolChanger] Initialized {} tools", tool_count);
 }
 
 int AmsBackendToolChanger::find_slot_for_tool(const std::string& tool_name) const {

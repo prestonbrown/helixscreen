@@ -238,9 +238,9 @@ int AssetManager::register_fonts_for_tier(int tier) {
     s_fonts_registered = true;
 
     if (prev < 0) {
-        spdlog::info("[AssetManager] Fonts registered for tier {} ({} faces; larger tiers "
-                     "deferred until the breakpoint needs them)",
-                     tier, registered);
+        spdlog::debug("[AssetManager] Fonts registered for tier {} ({} faces; larger tiers "
+                      "deferred until the breakpoint needs them)",
+                      tier, registered);
     } else {
         spdlog::info("[AssetManager] Breakpoint rose {}→{}: registered {} additional font faces",
                      prev, tier, registered);

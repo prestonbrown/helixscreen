@@ -350,7 +350,7 @@ void MoonrakerSpoolmanAPI::get_spoolman_spool(int spool_id, SpoolCallback on_suc
 
 void MoonrakerSpoolmanAPI::set_active_spool(int spool_id, SuccessCallback on_success,
                                             ErrorCallback on_error) {
-    spdlog::info("[SpoolmanAPI] set_active_spool({})", spool_id);
+    spdlog::debug("[SpoolmanAPI] set_active_spool({})", spool_id);
 
     // POST to server.spoolman.post_spool_id
     json params;

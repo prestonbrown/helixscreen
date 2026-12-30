@@ -356,8 +356,8 @@ void AmsBackendAfc::on_started() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!discovered_lane_names_.empty() && !slots_.is_initialized()) {
-            spdlog::info("[AMS AFC] Initializing {} lanes from discovery",
-                         discovered_lane_names_.size());
+            spdlog::debug("[AMS AFC] Initializing {} lanes from discovery",
+                          discovered_lane_names_.size());
             initialize_slots(discovered_lane_names_);
         }
     }
@@ -7264,7 +7264,7 @@ void AmsBackendAfc::load_afc_configs() {
             // Both loads complete — release barrier ensures parser state is visible
             configs_loading_.store(false, std::memory_order_relaxed);
             configs_loaded_.store(true, std::memory_order_release);
-            spdlog::info("[AMS AFC] Config files loaded");
+            spdlog::debug("[AMS AFC] Config files loaded");
 
             // Detect tip method from AFC config.
             // MARKER(AFCProject/AFC-Klipper-Add-On#863): parse configs until
