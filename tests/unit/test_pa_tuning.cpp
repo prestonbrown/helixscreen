@@ -126,7 +126,7 @@ TEST_CASE("the generated tower reports layers, heats, and never sets K", "[pa_tu
     CHECK(with_prime.find("G1 E-0.8 F2100") != std::string::npos);
     CHECK(with_prime.find("G1 E0.8 F2100") != std::string::npos);
 
-    plain.skip_prime = true;
+    plain.start_purges = true;
     const std::string without = generate_test_gcode(plain);
     CHECK(without.find("G1 E-0.8 F2100") == std::string::npos);
     // Nothing was retracted, so layer 1 has nothing to un-retract.
@@ -389,6 +389,20 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
         // Speed and flow factors left by an earlier print are gone once the macro has run.
         CHECK(std::vector<std::string>(lines.end() - 2, lines.end()) ==
               std::vector<std::string>{"M220 S100", "M221 S100"});
+    }
+    // A purge anywhere in the start macro stands in for the print's own prime line, unless a
+    // filament change the macro was not told of follows it.
+    for (const auto& [body, purges] : {std::pair{"PREP", true}, {"M117 PURGE", false}}) {
+        INFO(body);
+        const test::ScopedMacrosRead macros({{"gcode_macro PRINT_START", {{"gcode", body}}},
+                                             {"gcode_macro PREP", {{"gcode", "LINE_PURGE"}}}},
+                                            {});
+        MachineSetup m;
+        helix::ui::add_test_print_commands(m, "");
+        CHECK(open_test_print(m, {}).retracted == !purges);
+        PrintOpening lane;
+        lane.filament_tool = 1;
+        CHECK(open_test_print(m, lane).retracted);
     }
     // A printer's own start command replaces the macro's, and only that.
     own.macros = choose_print_commands({"GO N={nozzle_temp} T={tool}", "", ""}, kStart, kEnd,

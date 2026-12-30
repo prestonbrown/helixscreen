@@ -152,6 +152,8 @@ void add_test_print_commands(helix::tuning::MachineSetup& machine, const std::st
         });
     machine.macros.home_before_start =
         !machine.macros.start.empty() && cache.macro_homes(machine.macros.start) == false;
+    machine.start_purges =
+        machine.macros.commands.start.empty() && cache.macro_purges(machine.macros.start);
     machine.covers = test_print_area().value_or(helix::tuning::PrintArea{});
     const AmsBackend* backend = AmsState::instance().get_backend();
     machine.start_tool = machine.tool >= 0 ? machine.tool

@@ -126,8 +126,6 @@ struct TestPrintParams : tuning::MachineSetup {
     float first_layer_speed_mm_s = 25.0f;
     /// Part-cooling fan from the third layer on, 0-100.
     int fan_percent = 100;
-    /// The start macro already purged: the tower draws no prime line of its own.
-    bool skip_prime = false;
 };
 
 /// Generate the test print: starts through the printer's start macro (or homes

@@ -132,7 +132,7 @@ no known limit keeps the speed it always had. Printer-side macros HelixScreen on
 
 | Extrusion | Where | Held how |
 |---|---|---|
-| Prime line of the classic PA tower and the first-layer coach | `tuning::prime_line_lines()` | 20 mm/s lowered, in whole mm/s, until a 1.5 x line-width line at the first-layer height fits (`hold_speed_to_flow()`) |
+| Prime line of every test print | `tuning::prime_line_lines()` | 20 mm/s lowered, in whole mm/s, until a 1.5 x line-width line at the first-layer height fits (`hold_speed_to_flow()`) |
 | Filament panel Purge without a purge macro | `ui::filament_purge_fallback_gcode()` | 10 mm/s lowered through the strand's cross-section (`max_flow::hold_feed_rate_mm_min()`), for the loaded material on the active head |
 | Mount-to-feed load's feed and purge on a toolchanger | `mount_feed::feed_or_retract_gcode()` | 5 mm/s lowered the same way, per head, from that tool's lane material |
 | AD5X runout recovery Purge without the zMod bin macros | `AmsBackendAd5xIfs::runout_purge_gcode()` | 10 mm/s lowered the same way, from the lane that ran out |

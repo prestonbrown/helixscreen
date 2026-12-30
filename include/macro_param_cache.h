@@ -119,6 +119,11 @@ class MacroParamCache {
     /// calls, has no body in configfile.
     [[nodiscard]] std::optional<bool> macro_homes(const std::string& macro_name) const;
 
+    /// Whether running @p macro_name may purge: it, or a macro it calls, runs a command named as a
+    /// purge or prime (OperationCategory::PURGE_LINE), even under a condition. False when nothing
+    /// is seen to.
+    [[nodiscard]] bool macro_purges(const std::string& macro_name) const;
+
     /// What running @p command (case-insensitive) does to the bed, following the
     /// macros it calls.
     [[nodiscard]] MacroBedUse bed_use(const std::string& command) const;

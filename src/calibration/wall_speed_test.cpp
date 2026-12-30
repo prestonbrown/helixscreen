@@ -407,7 +407,7 @@ double filament_mm(const GeneratedPrint& p, const Part& part) {
 }
 
 int total_seconds(const GeneratedPrint& p, const Part& part) {
-    const double prime = p.skip_prime ? 0.0 : 6.0;
+    const double prime = tuning::prime_seconds(p, p.filament_tool);
     return static_cast<int>(
         std::lround(prime + part.seconds(0) + (part.layers() - 1) * part.seconds(1)));
 }
@@ -477,9 +477,10 @@ std::string generate_gcode(const GeneratedPrint& p, const std::vector<double>& s
     const double cy = (p.area.y_min + p.area.y_max) / 2.0;
     const double height = part.layers() * h;
 
-    std::string out = tuning::opening(p, {"Wall Speed Test", total_seconds(p, part), part.layers(),
-                                          h, height, filament_mm(p, part)});
-    bool retracted = !p.skip_prime;
+    auto opened = tuning::opening(p, {"Wall Speed Test", total_seconds(p, part), part.layers(), h,
+                                      height, filament_mm(p, part)});
+    std::string out = std::move(opened.text);
+    bool retracted = opened.retracted;
     out += tuning::accel_line(p, toolpath::kFirstLayerAccelMmS2);
     out += fmt::format("G1 Z{:.3f} F600\n", kLiftMm);
 

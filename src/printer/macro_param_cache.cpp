@@ -5,6 +5,7 @@
 #include "core/text_io.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
+#include "operation_patterns.h"
 
 #include <spdlog/spdlog.h>
 
@@ -354,26 +355,27 @@ std::optional<bool> sets_target(const std::unordered_map<std::string, CachedMacr
     return unknown ? std::nullopt : std::optional<bool>(false);
 }
 
+/// Whether @p macro, or a macro it calls, runs a command (upper-case) that @p matches.
+template <typename Match>
 bool runs_command(const std::unordered_map<std::string, CachedMacroInfo>& cache,
-                  const std::string& macro, const std::string& command, int depth,
+                  const std::string& macro, const Match& matches, int depth,
                   std::unordered_set<std::string>& visited) {
     const auto it = cache.find(macro);
     if (it == cache.end()) {
         return false;
     }
-    for (const auto& line_command : it->second.temperature_use.commands) {
-        if (line_command == command) {
-            return true;
-        }
+    const auto& commands = it->second.temperature_use.commands;
+    if (std::any_of(commands.begin(), commands.end(), matches)) {
+        return true;
     }
     if (depth >= kMaxMacroCallDepth) {
         return false;
     }
-    for (const auto& line_command : it->second.temperature_use.commands) {
+    for (const auto& line_command : commands) {
         std::string callee = line_command;
         to_lower_inplace(callee);
         if (cache.find(callee) != cache.end() && visited.insert(callee).second &&
-            runs_command(cache, callee, command, depth + 1, visited)) {
+            runs_command(cache, callee, matches, depth + 1, visited)) {
             return true;
         }
     }
@@ -439,7 +441,21 @@ bool MacroParamCache::macro_runs(const std::string& macro_name, const std::strin
     std::string macro = macro_name;
     to_lower_inplace(macro);
     std::unordered_set<std::string> visited{macro};
-    return runs_command(cache_, macro, helix::text_io::to_upper(command), 0, visited);
+    const std::string wanted = helix::text_io::to_upper(command);
+    return runs_command(
+        cache_, macro, [&wanted](const std::string& run) { return run == wanted; }, 0, visited);
+}
+
+bool MacroParamCache::macro_purges(const std::string& macro_name) const {
+    const auto purges = [](const std::string& run) {
+        const OperationKeyword* keyword = find_keyword(run);
+        return keyword && keyword->category == OperationCategory::PURGE_LINE;
+    };
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::string macro = macro_name;
+    to_lower_inplace(macro);
+    std::unordered_set<std::string> visited{macro};
+    return runs_command(cache_, macro, purges, 0, visited);
 }
 
 std::optional<bool> MacroParamCache::macro_homes(const std::string& macro_name) const {
@@ -453,10 +469,11 @@ std::optional<bool> MacroParamCache::macro_homes(const std::string& macro_name) 
 std::set<std::string> MacroParamCache::macros_running(const std::string& command) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const std::string wanted = helix::text_io::to_upper(command);
+    const auto matches = [&wanted](const std::string& run) { return run == wanted; };
     std::set<std::string> names;
     for (const auto& [name, info] : cache_) {
         std::unordered_set<std::string> visited{name};
-        if (runs_command(cache_, name, wanted, 0, visited)) {
+        if (runs_command(cache_, name, matches, 0, visited)) {
             names.insert(helix::text_io::to_upper(name));
         }
     }

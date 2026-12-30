@@ -252,9 +252,6 @@ class PaTuningOverlay : public OverlayBase {
     /// Whether the chosen head's firmware offers a nonlinear model, and the
     /// Linear K / Nonlinear choice that follows from it.
     void refresh_model_choice();
-    /// Learn once whether the start macro draws its own purge line, so the tower
-    /// does not add a second one.
-    void analyze_start_macro();
     /// The toolhead's max_accel, which the firmware tower prints at, into the
     /// nonlinear setup's acceleration note.
     void query_max_accel();
@@ -365,8 +362,6 @@ class PaTuningOverlay : public OverlayBase {
     std::optional<helix::pa::LaneTarget> lane_target_;
     bool raise_on_start_ = true;
     std::function<lv_obj_t*()> print_status_page_source_;
-    bool start_analysis_in_flight_ = false;
-    bool start_macro_purges_ = false;
     /// The toolhead's max_accel, mm/s²; 0 until the printer has said.
     double max_accel_ = 0.0;
 

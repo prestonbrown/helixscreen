@@ -180,7 +180,7 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
 }
 
 int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patches) {
-    double seconds = p.skip_prime ? 0.0 : 6.0;
+    double seconds = tuning::prime_seconds(p, p.filament_tool);
     for (const Patch& patch : patches) {
         seconds += kSettleMs / 1000.0 + 6.0;
         seconds += tuning::move_seconds(fill_length(p, patch, patch.y_min, patch.y_max),
@@ -220,12 +220,13 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int est = estimate_print_seconds(p, patches);
 
-    std::string out = tuning::opening(p, {"Max Flow Test", est, 1, h, h, filament_mm(p, patches)});
+    auto opened = tuning::opening(p, {"Max Flow Test", est, 1, h, h, filament_mm(p, patches)});
+    std::string out = std::move(opened.text);
     auto line = [&out](const std::string& s) {
         out += s;
         out += '\n';
     };
-    bool retracted = !p.skip_prime;
+    bool retracted = opened.retracted;
     out += tuning::accel_line(p, kAccelMmS2);
 
     /// Retract, lift and go to (x, y); down(z) then puts the nozzle on the part, primed.

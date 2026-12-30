@@ -40,7 +40,6 @@
 #include "panel_widget_size.h"
 #include "part_thumbnail.h"
 #include "preset_materials.h"
-#include "print_start_analyzer.h"
 #include "print_start_watch.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
@@ -341,7 +340,6 @@ void PaTuningOverlay::on_activate() {
             tools.get_subjects_lifetime());
         heads_.refresh();
         pick_loaded_material();
-        analyze_start_macro();
         query_max_accel();
     } else if (stage_ == RUNNING || stage_ == STARTING) {
         refresh_running();
@@ -494,7 +492,6 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     auto& state = get_printer_state();
     p.heated_bed = state.get_discovery().has_heater_bed();
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
-    p.skip_prime = start_macro_purges_;
     if (const auto area = test_print_area()) {
         p.bed_x_min = area->x_min;
         p.bed_x_max = area->x_max;
@@ -527,32 +524,6 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     p.max_flow_is_hotend_cap = limit.source == helix::max_flow::Source::Hotend;
     helix::pa::hold_to_flow_limit(p);
     return p;
-}
-
-void PaTuningOverlay::analyze_start_macro() {
-    if (!api_ || start_analysis_in_flight_) {
-        return;
-    }
-    start_analysis_in_flight_ = true;
-    auto tok = object_lifetime_.token();
-    PrintStartAnalyzer analyzer;
-    analyzer.analyze(
-        api_,
-        [tok, this](const PrintStartAnalysis& analysis) {
-            tok.defer("PaTuningOverlay::start_macro_analysed",
-                      [this, purges = analysis.has_operation(PrintStartOpCategory::PURGE_LINE)]() {
-                          start_analysis_in_flight_ = false;
-                          start_macro_purges_ = purges;
-                          spdlog::debug("[{}] Start macro {} a purge line", get_name(),
-                                        purges ? "draws" : "draws no");
-                      });
-        },
-        [tok, this](const MoonrakerError& err) {
-            tok.defer("PaTuningOverlay::start_macro_analysis_failed", [this, msg = err.message]() {
-                start_analysis_in_flight_ = false;
-                spdlog::debug("[{}] Start macro analysis failed: {}", get_name(), msg);
-            });
-        });
 }
 
 void PaTuningOverlay::query_max_accel() {

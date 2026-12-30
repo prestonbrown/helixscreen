@@ -31,8 +31,6 @@ struct GeneratedPrint : MachineSetup {
     double safe_flow_mm3_s = 8.0;
     /// The flow limit in use; 0: none.
     double max_flow_mm3_s = 0.0;
-    /// The start macro already purged: no prime line of our own.
-    bool skip_prime = false;
     /// The tool (T<n>) whose filament prints the test; nullopt prints what is loaded. With one,
     /// the caller ends the file with toolpath::tool_usage().
     std::optional<int> filament_tool;
@@ -70,9 +68,12 @@ struct FileInfo {
 /// the printer's is unknown: there would be none to put back.
 [[nodiscard]] std::string accel_line(const GeneratedPrint& p, double wanted);
 
-/// The file's facts, then everything up to the part: machine ready, the filament picked, relative
-/// extrusion, fan off and the prime line, which leaves the nozzle kPrimeRetractMm retracted.
-[[nodiscard]] std::string opening(const GeneratedPrint& p, const FileInfo& info);
+/// The start of the file up to its part (open_test_print()), and whether the nozzle is retracted.
+struct Opening {
+    std::string text;
+    bool retracted = false;
+};
+[[nodiscard]] Opening opening(const GeneratedPrint& p, const FileInfo& info);
 /// Starts the line after the last labeled piece.
 inline constexpr const char* kPiecesEnd = "; pieces end";
 

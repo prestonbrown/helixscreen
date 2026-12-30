@@ -160,8 +160,6 @@ struct PrintParams : tuning::MachineSetup {
     float second_layer_speed_mm_s = 40.0f;
     /// The most the hotend melts of @c material, mm³/s; 0 when unknown.
     float max_flow_mm3_s = 0.0f;
-    /// The start macro already purged: no prime line of our own.
-    bool skip_prime = false;
     int budget_seconds = kBudgetSeconds;
     /// The offset the run starts from, which the file puts back itself once its
     /// last strip is done, so a HelixScreen that restarts or loses the printer
