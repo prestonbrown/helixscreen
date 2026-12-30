@@ -6748,7 +6748,7 @@ translations:
   : '필라멘트 매핑을 적용하기 위해 HelixScreen이 출력 전 작업 파일을 다시 씁니다. 이 프린터의 Moonraker 버전이 오래되어 HelixPrint 플러그인이 완료 후 원래 파일 이름을 복원할 수 없으므로 완료된 작업이 변경된 이름으로 표시됩니다. 필라멘트 매핑 기능 자체는 정상 작동합니다.'
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "필라멘트 매핑을 적용하기 위해 HelixScreen이 출력 전 작업 파일을 다시 씁니다. HelixPrint 플러그인이 없으면 재작성된 사본이 출력 기록에 남게 되어 선택한 파일 대신 modified_1730824_benchy.gcode 같은 이름으로 표시됩니다.\n\n플러그인 설치는 잠시만 걸리며 재시작이 필요하지 않습니다."
-  To use another shaper, tap its name above the chart.: '다른 셰이퍼는 그래프 위의 이름을 누르세요.'
+  To use another shaper, tap its name below the chart.: '다른 셰이퍼는 그래프 아래의 이름을 누르세요.'
   To use the lanes, pull the filament out of the toolhead by hand.: '레인을 사용하려면 툴헤드에서 필라멘트를 손으로 빼내세요.'
   'Today: {} · last tuned {}': '오늘: {} · 마지막 튜닝 {}'
   Toggle: '전환'

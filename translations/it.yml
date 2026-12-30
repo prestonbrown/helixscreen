@@ -6784,7 +6784,7 @@ translations:
   : Per mappare il filamento, HelixScreen riscrive il file di stampa prima di stamparlo. Il Moonraker di questa stampante è troppo vecchio perché il plugin HelixPrint ripristini in seguito il nome del file originale, quindi il lavoro completato viene elencato con il nome riscritto. La mappatura filamento stessa funziona normalmente.
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "Per mappare il filamento, HelixScreen riscrive il file di stampa prima di stamparlo. Senza il plugin HelixPrint, la copia riscritta è quella che finisce nella cronologia di stampa, quindi i lavori completati vengono elencati con nomi come modified_1730824_benchy.gcode invece del file scelto.\n\nL'installazione del plugin richiede un momento e non è necessario riavviare."
-  To use another shaper, tap its name above the chart.: 'Per un altro shaper, tocca il suo nome sopra il grafico.'
+  To use another shaper, tap its name below the chart.: 'Per un altro shaper, tocca il suo nome sotto il grafico.'
   To use the lanes, pull the filament out of the toolhead by hand.: "Per usare le corsie, estrai il filamento dalla testina a mano."
   'Today: {} · last tuned {}': 'Ora: {} · ultima regolazione: {}'
   Toggle: Alterna

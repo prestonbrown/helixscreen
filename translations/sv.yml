@@ -6939,7 +6939,7 @@ translations:
 
 
     Det tar bara en stund att installera tillägget och ingen omstart behövs.'
-  To use another shaper, tap its name above the chart.: 'Tryck på namnet ovanför diagrammet för en annan shaper.'
+  To use another shaper, tap its name below the chart.: 'Tryck på namnet under diagrammet för en annan shaper.'
   To use the lanes, pull the filament out of the toolhead by hand.: Dra ut filamentet ur skrivhuvudet för hand för att använda kanalerna.
   'Today: {} · last tuned {}': 'I dag: {} · senast justerad {}'
   Toggle: Växla

@@ -6887,7 +6887,7 @@ translations:
 
 
     Instalacja wtyczki trwa chwilę i nie wymaga restartu.'
-  To use another shaper, tap its name above the chart.: 'Aby użyć innego shapera, dotknij jego nazwy nad wykresem.'
+  To use another shaper, tap its name below the chart.: 'Aby użyć innego shapera, dotknij jego nazwy pod wykresem.'
   To use the lanes, pull the filament out of the toolhead by hand.: Aby użyć torów, wyciągnij filament z głowicy ręcznie.
   'Today: {} · last tuned {}': 'Dziś: {} · ostatnio strojono {}'
   Toggle: Przełącz

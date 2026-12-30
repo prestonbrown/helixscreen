@@ -1411,7 +1411,7 @@ void InputShaperPanel::populate_axis_result(char axis, const InputShaperResult& 
             // Five columns leave no room for the word on a portrait or 480 px wide screen
             const int32_t width = lv_display_get_horizontal_resolution(nullptr);
             const bool narrow = width <= 480 || width < lv_display_get_vertical_resolution(nullptr);
-            snprintf(cmp[i].vib_buf, kCmpValueBuf, "%.1f%% %s", opt.vibrations,
+            snprintf(cmp[i].vib_buf, kCmpValueBuf, "%.1f%%%s%s", opt.vibrations, narrow ? "" : " ",
                      narrow ? "" : get_quality_description(opt.vibrations));
             lv_subject_set_string(&cmp[i].vib, cmp[i].vib_buf);
 
@@ -2119,7 +2119,7 @@ void InputShaperPanel::handle_help_clicked() {
              lv_tr("The toolhead homes, then shakes loudly for a few minutes."),
              lv_tr("Needs an accelerometer set up in your printer's configuration."),
              lv_tr("Less vibration is better. Less smoothing keeps more detail."),
-             lv_tr("To use another shaper, tap its name above the chart."),
+             lv_tr("To use another shaper, tap its name below the chart."),
              lv_tr("Save writes the shaper to your printer."),
          }) {
         help_message += "\n\xE2\x80\xA2 ";

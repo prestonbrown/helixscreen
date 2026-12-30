@@ -6750,7 +6750,7 @@ translations:
   : ''
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : ""
-  To use another shaper, tap its name above the chart.: ''
+  To use another shaper, tap its name below the chart.: ''
   To use the lanes, pull the filament out of the toolhead by hand.: ''
   'Today: {} · last tuned {}': ''
   Toggle: ''

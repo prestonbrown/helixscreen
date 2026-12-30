@@ -6784,7 +6784,7 @@ translations:
   : 为了映射耗材，HelixScreen 会在打印前改写任务文件。此打印机的 Moonraker 版本过旧，HelixPrint 插件无法在之后恢复原始文件名，因此完成的任务将以改写后的名称显示。耗材映射本身可正常工作。
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "为了映射耗材，HelixScreen 会在打印前改写任务文件。如果没有 HelixPrint 插件，进入打印历史的就是改写后的副本，因此完成的任务会以类似 modified_1730824_benchy.gcode 的名称显示，而不是您选择的文件。\n\n安装插件很快，无需重启。"
-  To use another shaper, tap its name above the chart.: '要改用其他整形器，请点按图表上方的名称。'
+  To use another shaper, tap its name below the chart.: '要改用其他整形器，请点按图表下方的名称。'
   To use the lanes, pull the filament out of the toolhead by hand.: "要使用耗材通道，请用手将耗材从工具头中拔出。"
   'Today: {} · last tuned {}': 当前：{} · 上次调校：{}
   Toggle: 切换

@@ -6784,7 +6784,7 @@ translations:
   : フィラメントをマッピングするため、HelixScreenは印刷前にジョブファイルを書き換えます。このプリンターのMoonrakerは旧バージョンのため、HelixPrintプラグインが後から元のファイル名を復元できず、完了したジョブは書き換え後の名前で表示されます。フィラメントマッピング自体は正常に動作します。
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "フィラメントをマッピングするため、HelixScreenは印刷前にジョブファイルを書き換えます。HelixPrintプラグインがない場合、書き換えられたコピーが印刷履歴に残るため、完了したジョブは選んだファイルではなくmodified_1730824_benchy.gcodeのような名前で表示されます。\n\nプラグインのインストールはすぐに完了し、再起動は必要ありません。"
-  To use another shaper, tap its name above the chart.: '別のシェーパーはグラフ上の名前をタップします。'
+  To use another shaper, tap its name below the chart.: '別のシェーパーはグラフ下の名前をタップします。'
   To use the lanes, pull the filament out of the toolhead by hand.: "レーンを使うには、ツールヘッドからフィラメントを手で引き抜いてください。"
   'Today: {} · last tuned {}': '現在: {} · 最終調整: {}'
   Toggle: トグル

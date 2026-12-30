@@ -6668,7 +6668,7 @@ translations:
   : "Filament eşlemesi için HelixScreen, baskıdan önce iş dosyasını yeniden yazar. Bu yazıcının Moonraker sürümü, HelixPrint eklentisinin daha sonra özgün dosya adını geri yüklemesi için fazla eskidir. Bu yüzden tamamlanan baskı, yeniden yazılmış dosya adıyla listelenir. Filament Eşleme normal çalışır."
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "HelixScreen, filament eşlemesi için baskıdan önce iş dosyasını yeniden yazar. HelixPrint eklentisi yoksa yazdırma geçmişine bu değiştirilmiş kopya kaydedilir. Bu nedenle tamamlanan işler, seçtiğiniz dosya adı yerine modified_1730824_benchy.gcode benzeri adlarla listelenir.\n\nEklentinin kurulumu kısa sürer ve yeniden başlatma gerektirmez."
-  To use another shaper, tap its name above the chart.: 'Başka bir shaper için grafiğin üstündeki adına dokunun.'
+  To use another shaper, tap its name below the chart.: 'Başka bir shaper için grafiğin altındaki adına dokunun.'
   "To use the lanes, pull the filament out of the toolhead by hand.": "Kanalları kullanmak için filamenti baskı kafasından elle çıkarın."
   "Today: {} · last tuned {}": "Bugün: {} · son ayarlama: {}"
   "Toggle": "Değiştir"
