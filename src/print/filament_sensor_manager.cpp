@@ -1519,6 +1519,16 @@ bool FilamentSensorManager::is_in_startup_grace_period() const {
 // Private Helpers
 // ============================================================================
 
+bool FilamentSensorManager::covers_missing_locked(const SensorEntry& present,
+                                                  const SensorEntry& holder,
+                                                  const nlohmann::json& saved,
+                                                  bool single_toolhead) const {
+    const int saved_lane = json_util::safe_int(saved, "lane", -1);
+    const int gone = saved_lane >= 0 ? saved_lane : lane_index_for_sensor(holder);
+    const int lane = lane_index_for_sensor(present);
+    return gone >= 0 || lane >= 0 ? gone == lane : single_toolhead;
+}
+
 int FilamentSensorManager::lane_index_for_sensor(const SensorEntry& sensor) const {
     if (const auto lane = lanes_.find(sensor.klipper_name);
         lane != lanes_.end() && lane->second >= 0) {

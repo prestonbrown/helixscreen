@@ -128,6 +128,11 @@ class SensorManager {
     /// or not discovery lists it now. Empty when the manager has no config key
     /// or nothing is saved. Reads like load_settings(): malformed entries are skipped.
     [[nodiscard]] std::vector<std::string> saved_sensor_names() const;
+    /// Whether @p klipper_name is a role holder discovery does not list whose job a listed
+    /// sensor does in its place. @p single_toolhead: the printer has one head, so a role
+    /// cannot belong to another.
+    [[nodiscard]] bool unlisted_role_covered(std::string_view klipper_name,
+                                             bool single_toolhead) const;
 
     [[nodiscard]] size_t sensor_count() const;
     [[nodiscard]] std::vector<SensorEntry> entries() const;
@@ -246,6 +251,14 @@ class SensorManager {
     void apply_settings_locked(const nlohmann::json& saved);
     /// Mutex held: apply one saved sensor object to @p entry.
     void apply_saved_item_locked(SensorEntry& entry, const nlohmann::json& item);
+    /// Mutex held: whether @p present does the job of missing holder @p holder
+    /// (@p saved: its saved settings object). Same role is already true.
+    [[nodiscard]] virtual bool covers_missing_locked(const SensorEntry& /*present*/,
+                                                     const SensorEntry& /*holder*/,
+                                                     const nlohmann::json& /*saved*/,
+                                                     bool single_toolhead) const {
+        return single_toolhead;
+    }
     /// Mutex held: the saved object of a sensor discovery does not list, kept when it holds a
     /// role, so a sensor absent at one boot (a CAN toolhead late to answer) keeps its role.
     void keep_unlisted_locked(const nlohmann::json& item);

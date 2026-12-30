@@ -443,6 +443,26 @@ void SensorManager::load_settings() {
     publish();
 }
 
+bool SensorManager::unlisted_role_covered(std::string_view klipper_name,
+                                          bool single_toolhead) const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    for (const auto& item : unlisted_) {
+        if (saved_klipper_name(item) != klipper_name) {
+            continue;
+        }
+        SensorEntry holder;
+        holder.klipper_name = std::string(klipper_name);
+        holder.display_name = holder.klipper_name.substr(holder.klipper_name.rfind(' ') + 1);
+        holder.role = role_from_config_name(saved_role(item));
+        return holder.role != 0 &&
+               std::any_of(entries_.begin(), entries_.end(), [&](const SensorEntry& e) {
+                   return e.role == holder.role &&
+                          covers_missing_locked(e, holder, item, single_toolhead);
+               });
+    }
+    return false;
+}
+
 std::vector<std::string> SensorManager::saved_sensor_names() const {
     std::vector<std::string> names;
     if (options_.config_key == nullptr) {

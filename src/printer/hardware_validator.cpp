@@ -13,6 +13,7 @@
 #include "hardware_role_registry.h"
 #include "i18n_plural.h"
 #include "json_utils.h"
+#include "klipper_extruder_naming.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "printer_discovery.h"
 #include "printer_hardware.h"
@@ -642,8 +643,11 @@ void HardwareValidator::validate_configured_hardware(Config* config,
     }
 
     // Check configured filament sensors
-    for (const auto& sensor_name : FilamentSensorManager::instance().saved_sensor_names()) {
+    const bool single_toolhead = helix::count_extruder_names(hardware.heaters()) <= 1;
+    auto& sensors = FilamentSensorManager::instance();
+    for (const auto& sensor_name : sensors.saved_sensor_names()) {
         if (!contains_name(filament_sensors, sensor_name) &&
+            !sensors.unlisted_role_covered(sensor_name, single_toolhead) &&
             !is_hardware_optional(config, sensor_name)) {
             result.expected_missing.push_back(
                 HardwareIssue::warning(sensor_name, HardwareType::FILAMENT_SENSOR,
