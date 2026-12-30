@@ -574,6 +574,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Snapmaker an untagged channel insert offers
     helix::ams::FilamentSlotOverride ovr;
     ovr.material = "PETG";
     ovr.color_rgb = 0x1188FF;
+    backend.wire().respond_to_namespace("lane_data",
+                                        {{"T0", helix::ams::to_lane_data_record(0, ovr)}});
     SnapmakerTestAccess::seed_override(backend, 0, ovr);
     REQUIRE(SnapmakerTestAccess::get_override(backend, 0).has_value());
 

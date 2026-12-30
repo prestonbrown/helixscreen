@@ -1053,6 +1053,7 @@ void AmsState::sync_tool_topology(AmsBackend* backend, const AmsSystemInfo& info
 }
 
 void AmsState::sync_filament_runout(const AmsSystemInfo& info) {
+    const bool was_loaded = lv_subject_get_int(&filament_loaded_) != 0;
     int new_loaded = info.filament_loaded ? 1 : 0;
     lv_subject_set_int(&filament_loaded_, new_loaded);
 
@@ -1116,7 +1117,8 @@ void AmsState::sync_filament_runout(const AmsSystemInfo& info) {
     }
     // Filament back at the toolhead retires the grace: it was armed for the
     // removal this unload caused, and anything after a reload is a new event.
-    if (info.filament_loaded) {
+    // Only the arrival counts: an unload can end before the sensor empties.
+    if (info.filament_loaded && !was_loaded) {
         runout_grace_.on_filament_loaded();
     }
 }
