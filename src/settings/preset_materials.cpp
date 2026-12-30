@@ -112,19 +112,12 @@ int slot_for_material(const std::string& material) {
     return -1;
 }
 
-namespace {
-
-/// The materials a preset button stands for, its own first: ABS and ASA share
-/// a nozzle range and compat group, so the generic ABS button stands for both.
-/// name() stays "ABS": it keys temps and compat.
 std::vector<std::string> button_materials(const std::string& material) {
     if (helix::text_io::to_lower(material) == "abs") {
         return {material, "ASA"};
     }
     return {material};
 }
-
-} // namespace
 
 std::string display_label(int slot) {
     if (!slot_valid(slot)) {

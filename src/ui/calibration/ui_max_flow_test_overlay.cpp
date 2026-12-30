@@ -19,6 +19,7 @@
 #include "material_settings_manager.h"
 #include "max_flow.h"
 #include "pa_tower_start.h"
+#include "preset_materials.h"
 #include "print_area.h"
 #include "print_job_state.h"
 #include "printer_discovery.h"
@@ -354,7 +355,8 @@ void MaxFlowTestOverlay::begin_print(const std::vector<double>& flows) {
         return;
     }
     const auto machine = printer_.machine_setup();
-    pending_ = Run{flows, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool)};
+    pending_ = Run{flows, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool),
+                   !printer_.lane() && printer_.catalog_id().empty()};
     auto p = params(machine, *area);
     p.safe_flow_mm3_s = std::min(kSafeFlowMm3S, flows.front());
     const auto planned = flow_test::layout(p, flows);
@@ -461,6 +463,7 @@ void MaxFlowTestOverlay::load_run() {
                 run.material = json_util::safe_string(doc, "material");
                 run.catalog_id = json_util::safe_string(doc, "catalog_id");
                 run.head = std::max(0, json_util::safe_int(doc, "head"));
+                run.from_button = json_util::safe_bool(doc, "from_button");
                 if (run.flows.empty() || run.material.empty() ||
                     run.flows.size() > static_cast<size_t>(flow_test::kPatches)) {
                     return;
@@ -483,7 +486,8 @@ void MaxFlowTestOverlay::store_run() {
         {{"flows", run_.flows},
          {"material", run_.material},
          {"catalog_id", run_.catalog_id},
-         {"head", run_.head}},
+         {"head", run_.head},
+         {"from_button", run_.from_button}},
         []() {},
         [](const MoonrakerError& err) {
             spdlog::warn("[MaxFlowTest] Could not store the test: {}", err.message);
@@ -521,6 +525,16 @@ void MaxFlowTestOverlay::pick(int patch) {
     }
 }
 
+bool MaxFlowTestOverlay::save_limit(const std::string& material, float mm3_s) {
+    auto& settings = MaterialSettingsManager::instance();
+    const auto* stored = settings.get_override(material);
+    filament::MaterialOverride edited = stored ? *stored : filament::MaterialOverride{};
+    edited.max_flow_mm3_s = mm3_s;
+    settings.set_override(material, edited);
+    const auto* now = settings.get_override(material);
+    return now && now->max_flow_mm3_s == mm3_s;
+}
+
 void MaxFlowTestOverlay::save() {
     if (picked_ < 0 || picked_ >= static_cast<int>(run_.flows.size())) {
         return;
@@ -528,22 +542,21 @@ void MaxFlowTestOverlay::save() {
     const auto flow = static_cast<float>(run_.flows[static_cast<size_t>(picked_)]);
     const auto known = filament::find_material(run_.material);
     const std::string material = known ? std::string(known->name) : run_.material;
-    auto& settings = MaterialSettingsManager::instance();
-    const auto* stored = settings.get_override(material);
-    filament::MaterialOverride edited = stored ? *stored : filament::MaterialOverride{};
-    edited.max_flow_mm3_s = flow;
-    settings.set_override(material, edited);
-    const auto* now = settings.get_override(material);
-    if (!now || now->max_flow_mm3_s != flow) {
-        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not save the limit."),
-                                      6000);
-        return;
+    std::string saved_for;
+    for (const auto& name : run_.from_button ? presets::button_materials(material)
+                                             : std::vector<std::string>{material}) {
+        if (!save_limit(name, flow)) {
+            ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not save the limit."),
+                                          6000);
+            return;
+        }
+        saved_for += (saved_for.empty() ? "" : "/") + name;
     }
     const std::string label = max_flow::flow_label(flow);
-    spdlog::info("[MaxFlowTest] {} saved for {}", label, material);
+    spdlog::info("[MaxFlowTest] {} saved for {}", label, saved_for);
     if (IMoonrakerAPI* api = get_moonraker_api()) {
         calibration::CalibrationHistory::instance().record(
-            *api, "max_flow", fmt::format("{} {}", material, label),
+            *api, "max_flow", fmt::format("{} {}", saved_for, label),
             {{"material", material}, {"mm3_s", flow}});
     }
     const auto in_use = max_flow::limit_for(material, run_.catalog_id, run_.head);
@@ -558,7 +571,7 @@ void MaxFlowTestOverlay::save() {
     } else {
         ToastManager::instance().show(
             ToastSeverity::SUCCESS,
-            fmt::format(fmt::runtime(lv_tr("{} max flow saved: {}")), material, label).c_str(),
+            fmt::format(fmt::runtime(lv_tr("{} max flow saved: {}")), saved_for, label).c_str(),
             3000);
     }
     own_range_.reset();
