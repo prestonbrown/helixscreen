@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace helix::ui {
 
@@ -48,9 +49,10 @@ class NewFilamentOverlay : public FormPanelOverlay {
     NewFilamentOverlay();
     ~NewFilamentOverlay() override;
 
-    /// @p brand and @p material prefill the form; an empty or unknown material takes the
-    /// first one.
-    bool open(lv_obj_t* parent, std::string brand, std::string material, AddCallback on_add);
+    /// @p materials are the ones offered. @p brand and @p material prefill the form; an empty
+    /// or unlisted material takes the first one.
+    bool open(lv_obj_t* parent, std::string brand, std::string material,
+              std::vector<std::string> materials, AddCallback on_add);
 
     [[nodiscard]] const char* get_name() const override {
         return "New Filament";
@@ -81,6 +83,7 @@ class NewFilamentOverlay : public FormPanelOverlay {
     helix::Subject brand_error_subject_{};
     std::string opening_brand_;
     std::string opening_material_;
+    std::vector<std::string> materials_;
     std::string material_;
     float density_ = 0;
     NewFilamentDraft baseline_;

@@ -24,6 +24,7 @@ struct PickableProduct {
     spoolman::ColorChoice color; ///< filament_id is the Spoolman record's, else 0
     float weight_g = 0;          ///< net filament weight of a full spool, 0 when unstated
     float spool_weight_g = 0;    ///< the empty spool's, 0 when unstated
+    std::string color_name;      ///< the color's name, where the record states one apart
 };
 
 /// One product per filament record among @p spools, in list order.

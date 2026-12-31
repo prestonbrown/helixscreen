@@ -35,6 +35,7 @@ std::vector<PickableProduct> products_from_spools(const std::vector<SpoolInfo>& 
         p.color = spoolman::record_colors(spool.color_hex, spool.multi_color_hexes,
                                           spool.multi_color_direction);
         p.color.filament_id = spool.filament_id;
+        p.color_name = spool.color_name;
         p.weight_g = static_cast<float>(spool.filament_weight_g);
         p.spool_weight_g = static_cast<float>(spool.filament_spool_weight_g);
         products.push_back(std::move(p));

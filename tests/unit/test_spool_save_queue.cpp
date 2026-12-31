@@ -640,6 +640,7 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
     SECTION("filament was used, or the size corrected, before the retry") {
         add.wanted.remaining_weight_g = 240.0f;
         add.wanted.total_weight_g = 250.0f;
+        add.details_patch = {{"spool_weight", 180.0}};
         submit_watched(add);
         settle();
         CHECK(made.size() == 1);
@@ -651,6 +652,8 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
                                      [](const SpoolInfo& s) { return s.id == 500; });
         REQUIRE(it != spools.end());
         CHECK(it->remaining_weight_g == Catch::Approx(240.0));
+        CHECK(it->initial_weight_g == Catch::Approx(250.0));
+        CHECK(it->spool_weight_g == Catch::Approx(180.0));
     }
     SECTION("otherwise a second spool is made") {
         const int why = GENERATE(0, 1, 2);
@@ -697,7 +700,7 @@ TEST_CASE_METHOD(QueueFixture, "a new brand and filament are made once over a re
     describe_lane(2, "ABS");
     client.spoolman_mock().next_created_spool_id = 501;
     SpoolChange other = change_for(2, SpoolOp::CreateSpoolman);
-    other.wanted.brand = "PUSH plastic";
+    other.wanted.brand = "PUSH   plastic";
     submit_watched(other);
     settle();
     CHECK(mock.created_vendors.size() == 1);

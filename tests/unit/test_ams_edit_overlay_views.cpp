@@ -52,6 +52,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
+#include "spool_products.h"
 #include "spool_tag_controller.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
@@ -132,6 +133,34 @@ struct CommitViewFixture : OverlayConsumerCommitFixture {
     AmsEditOverlay& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access{overlay};
 };
+
+/// A lane that stores one color, on firmware that takes two materials.
+struct NarrowLanes : AmsBackendMock {
+    using AmsBackendMock::AmsBackendMock;
+    bool stores_multi_color() const override {
+        return false;
+    }
+    std::optional<std::vector<std::string>> get_supported_materials() const override {
+        return std::vector<std::string>{"PETG", "PLA"};
+    }
+};
+
+/// A SpoolmanDB product of 750 g on a 201 g spool, in @p colors.
+PickableProduct db_product(std::vector<std::string> colors) {
+    ExternalFilament f;
+    f.id = "prusament_pla_galaxyblack";
+    f.manufacturer = "Prusament";
+    f.name = "Galaxy Black";
+    f.material = "PLA";
+    f.weight = 750;
+    f.spool_weight = 201;
+    if (colors.size() == 1) {
+        f.color_hex = colors.front();
+    } else {
+        f.color_hexes = std::move(colors);
+    }
+    return product_from_external(f);
+}
 
 } // namespace
 
@@ -2709,5 +2738,106 @@ TEST_CASE_METHOD(ViewFixture,
     CHECK(subject_value("ams_edit_color_mode") == AmsEditOverlay::kColorModeSingle);
     access.call_apply_color(0x00FF00);
     CHECK(access.draft_colors() == std::vector<uint32_t>{0x00FF00});
+    close_editor_overlay();
+}
+
+TEST_CASE_METHOD(CommitViewFixture, "a new spool's form keeps what the user chose",
+                 "[ams_edit_overlay][spoolman]") {
+    auto owned = std::make_unique<NarrowLanes>(4);
+    AmsBackendMock* lanes = owned.get();
+    AmsState::instance().set_backend(std::move(owned));
+    set_spoolman_available(true);
+    client.spoolman_mock().get_mock_spools().clear();
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, lanes->get_slot_info(0), &api));
+    settle(*this);
+    access.call_add_new_spool();
+    access.call_open_brand_panel();
+    settle(*this);
+    const auto save_to_spoolman = [&] {
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
+        access.call_handle_save();
+        settle(*this);
+    };
+    const auto& made = client.spoolman_mock().created_filaments;
+
+    SECTION("a typed product is sent whole again after a declined save") {
+        REQUIRE(
+            access.call_use_new_filament({"Acme", "Matte Rock", "PETG", 251, 259, 91, 91, 1.31f}));
+        settle(*this);
+        access.set_details_color(0x112233);
+        SpoolInfo have;
+        have.id = 6;
+        have.filament_id = 40;
+        have.vendor = "Acme";
+        have.material = "PETG";
+        have.filament_name = "Matte Rock";
+        have.color_hex = "112233";
+        have.remaining_weight_g = 500;
+        client.spoolman_mock().get_mock_spools().push_back(have);
+        save_to_spoolman();
+        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        helix::test::dismiss_top_modal();
+        settle(*this);
+        // With no look-alike left, the next Save files the filament itself.
+        client.spoolman_mock().get_mock_spools().clear();
+        save_to_spoolman();
+        REQUIRE(made.size() == 1);
+        CHECK(made[0]["name"] == "Matte Rock");
+        CHECK(made[0]["density"].get<float>() == Catch::Approx(1.31f));
+        CHECK(made[0]["settings_extruder_temp"] == 255);
+        CHECK(made[0]["settings_bed_temp"] == 91);
+    }
+    SECTION("another product takes back the last one's size and empty weight") {
+        access.call_pick_product(db_product({"000000", "0000FF"}));
+        CHECK(access.working_info().total_weight_g == 750);
+        CHECK(access.field_text("detail_field_empty") == "201");
+        const bool typed = GENERATE(false, true);
+        if (typed) {
+            access.set_detail_field("detail_field_size", "500");
+            access.set_detail_field("detail_field_empty", "180");
+        }
+        access.pick_filament("PETG");
+        CHECK(access.working_info().total_weight_g == (typed ? 500 : 1000));
+        CHECK(access.field_text("detail_field_empty") == (typed ? "180" : ""));
+    }
+    SECTION("a remaining weight typed survives a new size") {
+        access.pick_filament("PETG");
+        access.call_apply_weight(600);
+        // Digit by digit, as the keyboard sends it.
+        for (const char* size : {"7", "75", "750"}) {
+            access.set_detail_field("detail_field_size", size);
+        }
+        CHECK(access.working_info().remaining_weight_g == 600);
+        CHECK(access.working_info().total_weight_g == 750);
+    }
+    SECTION("two colors reach Spoolman, and the one-color lane gets the first") {
+        access.call_pick_product(db_product({"FF0000", "0000FF"}));
+        const bool tracked = GENERATE(true, false);
+        if (tracked) {
+            save_to_spoolman();
+            REQUIRE(made.size() == 1);
+            CHECK(made[0].value("multi_color_hexes", "") == "FF0000,0000FF");
+        } else {
+            CHECK(access.draft_colors() == std::vector<uint32_t>{0xFF0000, 0x0000FF});
+            access.call_handle_save();
+            settle(*this);
+            CHECK(lanes->get_slot_info(0).color_rgb == 0xFF0000u);
+            CHECK(lanes->get_slot_info(0).multi_color_hexes.empty());
+        }
+    }
+    SECTION("another color keeps the product's name") {
+        access.call_pick_product(db_product({"000000"}));
+        access.set_details_color(0xFFFFFF);
+        save_to_spoolman();
+        REQUIRE(made.size() == 1);
+        CHECK(made[0]["name"] == "Galaxy Black");
+    }
+    SECTION("New Filament offers only what the firmware takes") {
+        access.call_open_new_filament();
+        settle(*this);
+        lv_obj_t* dropdown = access.panel_widget("material_dropdown");
+        REQUIRE(dropdown != nullptr);
+        CHECK(std::string(lv_dropdown_get_options(dropdown)) == "PLA\nPETG");
+    }
     close_editor_overlay();
 }

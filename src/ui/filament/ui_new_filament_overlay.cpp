@@ -49,7 +49,8 @@ NewFilamentOverlay::NewFilamentOverlay() = default;
 NewFilamentOverlay::~NewFilamentOverlay() = default;
 
 bool NewFilamentOverlay::open(lv_obj_t* parent, std::string brand, std::string material,
-                              AddCallback on_add) {
+                              std::vector<std::string> materials, AddCallback on_add) {
+    materials_ = std::move(materials);
     opening_brand_ = std::move(brand);
     opening_material_ = std::move(material);
     on_add_ = std::move(on_add);
@@ -84,9 +85,8 @@ void NewFilamentOverlay::before_show() {
         lv_textarea_set_text(brand, opening_brand_.c_str());
     }
 
-    // The material list comes from the filament database; picking one fills the
-    // temperatures and density.
-    const auto names = filament::get_all_material_names();
+    // Picking a material the filament database knows fills the temperatures and density.
+    const auto& names = materials_;
     lv_obj_t* dropdown = field_in(root, "material_dropdown");
     material_.clear();
     if (dropdown && !names.empty()) {
