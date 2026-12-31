@@ -816,8 +816,12 @@ ifneq ($(SPDLOG_SYSTEM_HEADER),)
 else
     # No system spdlog - use submodule
     SPDLOG_DIR := lib/spdlog
+    # A copy of spdlog's logger.h with patches/spdlog-shared-formatter.patch, found before the
+    # original. lib/spdlog is one checkout for every worktree, so it is never patched in place.
+    SPDLOG_OVERLAY := $(BUILD_DIR)/generated/spdlog-overlay
+    SPDLOG_OVERLAY_H := $(SPDLOG_OVERLAY)/include/spdlog/logger.h
     # Use -isystem to suppress warnings from third-party headers in strict mode
-    SPDLOG_INC := -isystem $(SPDLOG_DIR)/include
+    SPDLOG_INC := -isystem $(SPDLOG_OVERLAY)/include -isystem $(SPDLOG_DIR)/include
     # Compiled once from lib/spdlog/src and linked into every binary, instead of
     # header-only code instantiated in every translation unit. A system spdlog
     # above stays header-only.

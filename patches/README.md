@@ -212,6 +212,16 @@ Upstream master now does what these did:
 | `libhv-hloop-preallocate-ios.patch` | f7b8cd2 (ithewei/libhv#900): `hloop_init()` allocates `loop->ios` |
 | `libhv-hloop-status-atomic.patch` | 7ed167c (ithewei/libhv#942): the loop's status and thread id are `hatomic_t` |
 
+## spdlog Patches
+
+`lib/spdlog` is one checkout for every worktree, so it is never patched in place: the build copies
+the header into `build/generated/spdlog-overlay/`, patches the copy and finds it first
+(`SPDLOG_OVERLAY` in the `Makefile`, the rule in `mk/patches.mk`).
+
+| Patch | Purpose |
+|-------|---------|
+| `spdlog-shared-formatter.patch` | `logger::log_()` is compiled once per combination of argument types; formatting, building the message and catching errors move into one shared function, about 800 KB less program on x86 |
+
 ## Lua Patches
 
 Base: Lua v5.4.9 (`lib/lua`). Lua is compiled as C++ for the plugin runtime (`src/plugin/`).

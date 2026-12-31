@@ -217,6 +217,19 @@ $(shell mkdir -p $(BUILD_DIR); \
 		|| printf "%s" "$(ABI_HASH)" > $(ABI_STAMP))
 export ABI_STAMPED_FOR := $(BUILD_DIR)
 
+# spdlog's patched logger.h, in place before any object compiles. The patch is part of
+# ABI_HASH, so editing it recompiles them.
+ifneq ($(SPDLOG_OVERLAY_H),)
+$(SPDLOG_OVERLAY_H): $(SPDLOG_DIR)/include/spdlog/logger.h patches/spdlog-shared-formatter.patch
+	$(Q)rm -rf $(SPDLOG_OVERLAY) && mkdir -p $(dir $@) && cp $< $@
+	$(Q)$(APPLY_PATCH) $(SPDLOG_OVERLAY) patches/spdlog-shared-formatter.patch "spdlog shared formatter patch" \
+		"Without it every combination of logged argument types carries its own copy of the formatter, about 1 MB." \
+		|| { rm -rf $(SPDLOG_OVERLAY); exit 1; }
+	$(Q)grep -q log_args_ $@ || { rm -rf $(SPDLOG_OVERLAY); \
+		echo "✗ patches/spdlog-shared-formatter.patch no longer fits lib/spdlog"; exit 1; }
+$(ABI_STAMP): | $(SPDLOG_OVERLAY_H)
+endif
+
 # Record the headers as they stand now. Applying the patches and installing
 # libhv's headers both change them, and both happen inside the build, after the
 # parse-time value above was computed and before the first object that sees the
