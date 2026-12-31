@@ -150,6 +150,22 @@ bool lane_feeds_print(int lane) {
                                         backend->slot_is_actively_loaded(lane));
 }
 
+int spool_holder(const LinkedSpool& link, int except) {
+    if (const int lane = spool_change::lane_holding_spool(link, except); lane >= 0) {
+        return lane;
+    }
+    if (except == kExternalSpoolSlot || !link.any()) {
+        return -1;
+    }
+    const std::optional<SlotInfo> external = AmsState::instance().get_external_spool_info();
+    return external && spool_link_of(*external) == spool_link_of(link) ? kExternalSpoolSlot : -1;
+}
+
+bool holder_feeds_print(int holder) {
+    return holder == kExternalSpoolSlot ? AmsState::instance().external_feeds_print()
+                                        : lane_feeds_print(holder);
+}
+
 std::string spool_place_refusal(const SpoolPlace& place, const SpoolInfo& spool) {
     const AmsBackend* backend = AmsState::instance().get_backend();
     if (place.slot_index >= 0 &&
@@ -167,8 +183,8 @@ std::string spool_place_refusal(const SpoolPlace& place, const SpoolInfo& spool)
     }
     // A target no lane holds leaves the spool in its lane.
     if (place.slot_index != kSpoolTargetSlot) {
-        const int held_by = AmsState::instance().lane_holding_spool(link, place.slot_index);
-        if (held_by >= 0 && lane_feeds_print(held_by)) {
+        const int held_by = spool_holder(link, place.slot_index);
+        if (held_by != -1 && holder_feeds_print(held_by)) {
             return fmt::format(fmt::runtime(lv_tr("in {}, feeding the print")),
                                active_place_label(held_by));
         }

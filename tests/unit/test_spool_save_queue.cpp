@@ -777,6 +777,28 @@ TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is le
     }
 }
 
+TEST_CASE_METHOD(QueueFixture, "the external spool moves to a lane, and Undo puts both back",
+                 "[live_save][ams][external_spool]") {
+    SlotInfo spool = lane(0);
+    spool.spoolman_id = 9;
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    SpoolChange take = change_for(0, SpoolOp::Take);
+    take.wanted.spoolman_id = 9;
+    take.announce = true;
+    submit(take);
+    settle();
+    const auto external = [] {
+        return AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id;
+    };
+    CHECK(lane(0).spoolman_id == 9);
+    CHECK(external() == 0);
+    REQUIRE(helix::ui::fire_last_toast_action());
+    settle();
+    CHECK(lane(0).spoolman_id == 7);
+    CHECK(external() == 9);
+}
+
 TEST_CASE_METHOD(QueueFixture, "a printer switch midway through a move names the emptied lane",
                  "[live_save][ams]") {
     put_in_lane(2, 9);

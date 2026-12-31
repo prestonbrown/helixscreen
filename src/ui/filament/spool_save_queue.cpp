@@ -26,6 +26,7 @@
 #include "printer_state.h"
 #include "spool_assign.h"
 #include "spool_assigned_notice.h"
+#include "spool_place.h"
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 #include "spoolman_manager.h"
@@ -141,20 +142,23 @@ bool still_let_go(const SlotInfo& now, const SlotInfo& was) {
     return (now.material.empty() && (unnamed || own_color)) || same_filament(left, was);
 }
 
-/// Give the lane @p from, which a move emptied, the spool in @p held again. False, with nothing
+/// Give the place @p from, which a move emptied, the spool in @p held again. False, with nothing
 /// written, when the lane holds something else by now.
 bool put_spool_back(int from, const SlotInfo& held, const WrittenDone& done) {
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend) {
+    if (!AmsState::instance().get_backend()) {
         return false;
     }
-    const SlotInfo now = backend->get_slot_info(from);
+    const SlotInfo now = spool_change::read_place(from, {}).value_or(SlotInfo{});
     if (!still_let_go(now, held)) {
         return false;
     }
     write_and_await(
         from,
         [from, &now, restored = held]() mutable {
+            if (from == kExternalSpoolSlot) {
+                AmsState::instance().commit_external_spool_edit(restored);
+                return AmsErrorHelper::success();
+            }
             // The spool goes back; the tool the lane serves stays as it is now.
             restored.mapped_tool = now.mapped_tool;
             return AmsState::instance().commit_slot_edit(from, now, restored);
@@ -861,8 +865,8 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     const SpoolChange& change = run->change;
     const AmsBackend* backend = AmsState::instance().get_backend();
     const LinkedSpool link = spool_link_of(change.wanted);
-    const int from = spool_change::lane_holding_spool(link, change.slot_index);
-    if (from < 0 || !backend) {
+    const int from = spool_holder(link, change.slot_index);
+    if (from == -1 || !backend) {
         return true;
     }
     if (busy(from)) {
@@ -871,22 +875,28 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
                               active_place_label(from)));
         return false;
     }
-    if (const std::string refusal = clear_slot_refusal(from); !refusal.empty()) {
+    std::string refusal = clear_slot_refusal(from);
+    if (from == kExternalSpoolSlot && holder_feeds_print(from)) {
+        refusal = not_saved_message(
+            PendingOutcome::Failed,
+            fmt::format(fmt::runtime(lv_tr("in {}, feeding the print")), active_place_label(from)));
+    }
+    if (!refusal.empty()) {
         fail(run, refusal);
         return false;
     }
     // Firmware that refuses a spool another lane holds needs that lane empty first, so a link
     // that cannot work is found out before it is emptied.
-    const auto* one_lane = change.slot_index >= 0 && link.spoolman_id > 0
+    const auto* one_lane = from >= 0 && change.slot_index >= 0 && link.spoolman_id > 0
                                ? backend->as<helix::IOneLanePerSpool>()
                                : nullptr;
-    if (const std::string refusal = one_lane ? one_lane->link_spool_refusal() : "";
-        !refusal.empty()) {
-        fail(run, not_saved_message(PendingOutcome::Failed, refusal));
+    if (const std::string unlinkable = one_lane ? one_lane->link_spool_refusal() : "";
+        !unlinkable.empty()) {
+        fail(run, not_saved_message(PendingOutcome::Failed, unlinkable));
         return false;
     }
     run->from = from;
-    run->from_held = backend->get_slot_info(from);
+    run->from_held = spool_change::read_place(from, {}).value_or(SlotInfo{});
     run->from_name = active_place_label(from);
     if (run->from_held.remaining_weight_g >= 0.0f) {
         // What is left on the spool is what its lane says now, not what the list said.
@@ -917,13 +927,13 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
 void SpoolSaveQueue::finish_move(const std::shared_ptr<Run>& run) {
     run->report.saved = true;
     const AmsBackend* backend = AmsState::instance().get_backend();
-    if (run->from < 0 || run->from_cleared || !backend || !same_printer(run->change)) {
+    if (run->from == -1 || run->from_cleared || !backend || !same_printer(run->change)) {
         settle(run);
         return;
     }
     // Firmware or the registry may have dropped the link already, leaving the filament
     // described. Anything else there is another spool's.
-    const SlotInfo now = backend->get_slot_info(run->from);
+    const SlotInfo now = spool_change::read_place(run->from, {}).value_or(SlotInfo{});
     const bool still_there = spool_link_of(now) == spool_link_of(run->from_held);
     const bool described = !now.material.empty() && still_let_go(now, run->from_held);
     if (!still_there && !described) {
@@ -975,9 +985,8 @@ void SpoolSaveQueue::undo_assignment(int slot_index, const std::function<AmsErro
         return;
     }
     // Both places go back or neither does, so the old lane is judged before the first write.
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (backend) {
-        const SlotInfo now = backend->get_slot_info(from.slot);
+    if (AmsState::instance().get_backend()) {
+        const SlotInfo now = spool_change::read_place(from.slot, {}).value_or(SlotInfo{});
         if (spool_link_of(now) != spool_link_of(from.held) && !still_let_go(now, from.held)) {
             warn(fmt::format(fmt::runtime(lv_tr("Not undone: {} changed since that save.")),
                              from.name));
@@ -991,39 +1000,38 @@ void SpoolSaveQueue::undo_assignment(int slot_index, const std::function<AmsErro
     // its spool while the new one still has it.
     write_and_await(
         slot_index, restore,
-        reply("SpoolSaveQueue::undo_restored", [this, warn, slot_index,
-                                                from](const Written& restored) {
-            // The place has its old spool back by then; only the moved one is left over.
-            const auto not_put_back = [warn, name = from.name] {
-                warn(fmt::format(fmt::runtime(lv_tr("The spool could not be put back on {}.")),
-                                 name));
-            };
-            if (restored.outcome != PendingOutcome::Echoed) {
-                warn(fmt::format(fmt::runtime(lv_tr("Not undone: {}")),
-                                 why_not(restored.outcome, restored.reason)));
-                release(slot_index, from.slot);
-                return;
-            }
-            const AmsBackend* backend = AmsState::instance().get_backend();
-            // The lane still names the spool where clearing it did not take.
-            if (backend &&
-                spool_link_of(backend->get_slot_info(from.slot)) == spool_link_of(from.held)) {
-                release(slot_index, from.slot);
-                return;
-            }
-            if (!put_spool_back(
-                    from.slot, from.held,
-                    reply("SpoolSaveQueue::undo_put_back",
-                          [this, not_put_back, slot_index, from](const Written& written) {
-                              if (written.outcome != PendingOutcome::Echoed) {
-                                  not_put_back();
-                              }
-                              release(slot_index, from.slot);
-                          }))) {
-                not_put_back();
-                release(slot_index, from.slot);
-            }
-        }));
+        reply("SpoolSaveQueue::undo_restored",
+              [this, warn, slot_index, from](const Written& restored) {
+                  // The place has its old spool back by then; only the moved one is left over.
+                  const auto not_put_back = [warn, name = from.name] {
+                      warn(fmt::format(
+                          fmt::runtime(lv_tr("The spool could not be put back on {}.")), name));
+                  };
+                  if (restored.outcome != PendingOutcome::Echoed) {
+                      warn(fmt::format(fmt::runtime(lv_tr("Not undone: {}")),
+                                       why_not(restored.outcome, restored.reason)));
+                      release(slot_index, from.slot);
+                      return;
+                  }
+                  // The old place still names the spool where clearing it did not take.
+                  if (const auto now = spool_change::read_place(from.slot, {});
+                      now && spool_link_of(*now) == spool_link_of(from.held)) {
+                      release(slot_index, from.slot);
+                      return;
+                  }
+                  if (!put_spool_back(
+                          from.slot, from.held,
+                          reply("SpoolSaveQueue::undo_put_back",
+                                [this, not_put_back, slot_index, from](const Written& written) {
+                                    if (written.outcome != PendingOutcome::Echoed) {
+                                        not_put_back();
+                                    }
+                                    release(slot_index, from.slot);
+                                }))) {
+                      not_put_back();
+                      release(slot_index, from.slot);
+                  }
+              }));
 }
 
 void SpoolSaveQueue::fail(const std::shared_ptr<Run>& run, const std::string& message) {
@@ -1074,7 +1082,7 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
         }
     }
     report.more_waiting = !lane.waiting.empty();
-    if (run->from >= 0) {
+    if (run->from != -1) {
         lanes_[run->from].gives_spool = false;
     }
     tell(change, report);
@@ -1087,7 +1095,7 @@ void SpoolSaveQueue::settle(const std::shared_ptr<Run>& run) {
         tell(waited, never_ran);
     }
     start_next(slot);
-    if (run->from >= 0) {
+    if (run->from != -1) {
         start_next(run->from);
     }
 }
@@ -1129,7 +1137,7 @@ void SpoolSaveQueue::announce(const Run& run) {
     in.undoable = !report.record_edited && spool_assign::save_changed_lane(run.before, report.lane);
     in.read_target = change.read_target;
     in.undo_target = change.undo_target;
-    if (run.from >= 0) {
+    if (run.from != -1) {
         in.moved = MovedFrom{run.from, run.from_held, run.from_name};
     }
     show_assigned_toast(in, printed);

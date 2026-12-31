@@ -692,13 +692,13 @@ helix::ui::SpoolRowChoice SpoolmanPanel::row_choice(const SpoolInfo& spool) cons
     if (spool.id <= 0) {
         return choice;
     }
-    const int lane = helix::ui::spool_change::lane_holding_spool(spool.link(), place.slot_index);
-    if (lane >= 0) {
-        const bool pinned =
-            place.slot_index != helix::ui::kSpoolTargetSlot && helix::ui::lane_feeds_print(lane);
+    const int holder = helix::ui::spool_holder(spool.link(), place.slot_index);
+    if (holder != -1) {
+        const bool pinned = place.slot_index != helix::ui::kSpoolTargetSlot &&
+                            helix::ui::holder_feeds_print(holder);
         choice.held_in =
             fmt::format(fmt::runtime(pinned ? lv_tr("in {}, feeding the print") : lv_tr("in {}")),
-                        helix::ui::active_place_label(lane));
+                        helix::ui::active_place_label(holder));
     }
     return choice;
 }

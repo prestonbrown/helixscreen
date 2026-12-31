@@ -71,6 +71,13 @@ struct SpoolPick {
 /// Whether a running job draws from @p lane, which then keeps its spool.
 [[nodiscard]] bool lane_feeds_print(int lane);
 
+/// Where the spool @p link names sits, other than @p except: a lane, else
+/// kExternalSpoolSlot; -1 when neither holds it.
+[[nodiscard]] int spool_holder(const LinkedSpool& link, int except);
+
+/// Whether a running job draws from @p holder, a lane or kExternalSpoolSlot.
+[[nodiscard]] bool holder_feeds_print(int holder);
+
 /// Why @p spool cannot go in @p place now, translated; "" when it can.
 [[nodiscard]] std::string spool_place_refusal(const SpoolPlace& place, const SpoolInfo& spool);
 

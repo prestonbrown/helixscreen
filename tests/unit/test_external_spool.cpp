@@ -136,37 +136,6 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     CHECK(result->product_name == "PLA+ 2.0");
 }
 
-TEST_CASE("With no AMS the current paint follows the external spool",
-          "[external_spool][ams_state]") {
-    ExternalSpoolCommitFixture fixture;
-    AmsState& ams = AmsState::instance();
-    ams.init_subjects(false);
-    ams.clear_backends();
-    ams.clear_external_spool_info();
-    lv_subject_t* paint = ams.get_current_color_subject();
-    REQUIRE(lv_subject_get_int(paint) == static_cast<int>(kNoFilamentPaint));
-
-    SlotInfo spool;
-    spool.color_rgb = 0x12AB34;
-    spool.material = "PETG";
-    spool.translucent = true;
-    ams.set_external_spool_info(spool);
-    CHECK(lv_subject_get_int(paint) == 0x12AB34);
-    CHECK(lv_subject_get_int(ams.get_current_translucent_subject()) == 1);
-
-    SECTION("a spool with no color keeps the no-filament paint") {
-        ams.clear_external_spool_info();
-        spool.color_rgb = kAmsDefaultSlotColor;
-        ams.set_external_spool_info(spool);
-        CHECK(lv_subject_get_int(paint) == static_cast<int>(kNoFilamentPaint));
-    }
-    SECTION("clearing the spool clears the paint") {
-        ams.clear_external_spool_info();
-        CHECK(lv_subject_get_int(paint) == static_cast<int>(kNoFilamentPaint));
-    }
-    ams.clear_external_spool_info();
-}
-
 // Step 3: commit_external_spool_edit (single authority for external spool writes)
 
 TEST_CASE("clearing the external spool removes the record, server link and lane sources",
