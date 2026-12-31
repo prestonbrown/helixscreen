@@ -2758,9 +2758,13 @@ void AmsEditOverlay::apply_panel_filter() {
         kept = panel_brands_[static_cast<size_t>(panel_brand_)];
     }
     rebuild_panel_brands();
+    // With the last favorite gone, the list falls back to the selection's brand.
+    if (kept && kept->empty() && (panel_brands_.empty() || !panel_brands_.front().empty())) {
+        kept = form_.sel.brand;
+    }
     int index = -1;
     for (size_t i = 0; i < panel_brands_.size() && kept; ++i) {
-        if (panel_brands_[i] == *kept) {
+        if (helix::text_io::equals_ignore_case(panel_brands_[i], *kept)) {
             index = static_cast<int>(i);
         }
     }
@@ -2856,9 +2860,10 @@ void AmsEditOverlay::handle_brand_chip(int index) {
             }
         }
     }
-    // The "Other" row after the products is the brand without a catalog product.
-    panel_other_shown_ =
-        !favorites && filament_picker::row_visible(panel_query_, panel_material_, brand, "", "");
+    // The "Other" row after the products is the brand without a catalog product. Generic
+    // lists every plain material, so it has none.
+    panel_other_shown_ = !favorites && !helix::text_io::equals_ignore_case(brand, "Generic") &&
+                         filament_picker::row_visible(panel_query_, panel_material_, brand, "", "");
     const size_t rows = panel_products_.size() + (panel_other_shown_ ? 1 : 0);
     s_product_labels.ensure_size(rows);
     s_product_details.ensure_size(rows);
@@ -2909,9 +2914,7 @@ void AmsEditOverlay::handle_product_chip(int index) {
     if (index < 0 || index >= rows || panel_brand_ < 0) {
         return;
     }
-    if (index == static_cast<int>(panel_products_.size()) &&
-        !helix::text_io::equals_ignore_case(panel_brands_[static_cast<size_t>(panel_brand_)],
-                                            "Generic")) {
+    if (index == static_cast<int>(panel_products_.size())) {
         // Deferred: the question replaces the row whose click this is.
         lifetime_.defer("AmsEditOverlay::ask_other_material", [this]() { ask_other_material(); });
         return;
@@ -3027,23 +3030,15 @@ void AmsEditOverlay::handle_pick_star(int index) {
 }
 
 void AmsEditOverlay::confirm_brand_panel() {
-    if (!brand_panel_open_ || brand_panel_confirmed_ || panel_brand_ < 0 || panel_product_ < 0) {
+    if (!brand_panel_open_ || brand_panel_confirmed_ || panel_product_ < 0 ||
+        panel_product_ >= static_cast<int>(panel_products_.size())) {
         return;
     }
     clear_save_problem();
-    const std::string brand = panel_brands_[static_cast<size_t>(panel_brand_)];
-    if (panel_product_ < static_cast<int>(panel_products_.size())) {
-        const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
-        spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='{}' material='{}'",
-                     slot_index_, ef.brand, ef.name, ef.type);
-        apply_catalog_pick(ef);
-    } else {
-        spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='Other'", slot_index_,
-                     brand);
-        form_.sel.brand = brand;
-        form_.sel.product_id.clear();
-        selection_changed();
-    }
+    const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
+    spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='{}' material='{}'",
+                 slot_index_, ef.brand, ef.name, ef.type);
+    apply_catalog_pick(ef);
     brand_panel_confirmed_ = true;
     helix::nav::go_back();
 }
