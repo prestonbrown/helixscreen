@@ -1,5 +1,7 @@
 locale: zh
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': '新耗材已保留在 Spoolman 中；重试时会复用。'
+  'Spoolman kept the new brand; a retry reuses it.': '新品牌已保留在 Spoolman 中；重试时会复用。'
   Next Load: '下次进料'
   here now: '当前在此'
   printing: 打印中

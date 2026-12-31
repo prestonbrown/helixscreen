@@ -311,10 +311,12 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a new spool Spoolman took is not made again 
     access.pick_filament("ABS");
     access.call_apply_color(0x12F0A0);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
+    access.set_detail_field("detail_field_lot_nr", "L7");
     lanes->refuse = true;
     access.call_handle_save(); // the spool is made, and the lane refuses it
     settle();
     REQUIRE(spoolman.created_spools.size() == 1);
+    CHECK(spoolman.created_spools[0]["lot_nr"] == "L7"); // in the one request
     lanes->refuse = false;
     access.call_handle_save();
     settle();

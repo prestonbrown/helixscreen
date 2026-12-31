@@ -614,6 +614,9 @@ void SpoolSaveQueue::save_to_spoolman(const std::shared_ptr<Run>& run,
     auto saver = std::make_shared<SpoolmanSlotSaver>(
         change.api, get_printer_state().get_discovery().filament_diameter_mm());
     saver->set_chosen_filament_id(change.chosen_filament_id);
+    if (change.op == SpoolOp::CreateSpoolman && !change.details_patch.empty()) {
+        saver->set_new_spool_fields(change.details_patch);
+    }
     const spool_change::RecordEdit edit = spool_change::record_edit(change);
     saver->save(
         edit.from, edit.to, intent,
@@ -636,10 +639,18 @@ void SpoolSaveQueue::spoolman_answered(const std::shared_ptr<Run>& run, const Sa
         if (!result.cancelled) {
             spdlog::error("[SpoolSaveQueue] Spoolman save failed; nothing written");
         }
-        fail(run, run->report.details_saved
-                      ? lv_tr("Spoolman saved the price, location, lot and notes, but not the "
-                              "rest. Nothing else changed on this printer.")
-                      : lv_tr("Couldn't save to Spoolman. Nothing changed on this printer."));
+        std::string why =
+            run->report.details_saved
+                ? lv_tr("Spoolman saved the price, location, lot and notes, but not the "
+                        "rest. Nothing else changed on this printer.")
+                : lv_tr("Couldn't save to Spoolman. Nothing changed on this printer.");
+        // What a new spool needs is made before it, and stays when the spool is not.
+        if (result.made_filament) {
+            why = sentences(why, lv_tr("Spoolman kept the new filament; a retry reuses it."));
+        } else if (result.made_vendor) {
+            why = sentences(why, lv_tr("Spoolman kept the new brand; a retry reuses it."));
+        }
+        fail(run, why);
         return;
     }
     SpoolChange& change = run->change;

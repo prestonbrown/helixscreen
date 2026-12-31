@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -76,6 +77,8 @@ struct SaveResult {
     /// on a save that stopped for them, so it never accompanies success.
     MissingFilamentFields missing;
     bool created_new_spool = false;  ///< set when a new spool was POSTed
+    bool made_vendor = false;        ///< this save added the vendor to Spoolman
+    bool made_filament = false;      ///< this save added the filament to Spoolman
     bool repointed_filament = false; ///< set when PATCH spool changed filament_id
     int new_spool_id = 0;            ///< spool_id assigned on create (0 if unchanged)
     /// filament_id after find-or-create (0 if unchanged). On a failed save: the filament of a
@@ -171,6 +174,9 @@ class SpoolmanSlotSaver {
      * temperature.
      */
     static NewFilament new_filament_for(const SlotInfo& original, const SlotInfo& edited);
+
+    /// Spool fields (price, location, lot, comment) a new spool is created with.
+    void set_new_spool_fields(const nlohmann::json& fields);
 
     /// File the next save under Spoolman filament record @p id, with no vendor, material
     /// or color lookup. 0 (the default) looks the record up.
@@ -328,6 +334,9 @@ class SpoolmanSlotSaver {
   private:
     IMoonrakerAPI* api_;
     float filament_diameter_mm_;
+    std::shared_ptr<const nlohmann::json> new_spool_fields_;
+    bool made_vendor_ = false;
+    bool made_filament_ = false;
     /// The filament record the next save files under; 0 looks one up.
     int chosen_filament_id_ = 0;
 

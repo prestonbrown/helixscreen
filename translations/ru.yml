@@ -1,5 +1,7 @@
 locale: ru
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Новый филамент остался в Spoolman; повторная попытка использует его.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Новый бренд остался в Spoolman; повторная попытка использует его.'
   Next Load: 'Следующая загрузка'
   here now: 'сейчас здесь'
   printing: печатает

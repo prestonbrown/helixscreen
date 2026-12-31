@@ -1272,6 +1272,8 @@ void AmsEditOverlay::start_new(const SlotInfo* from) {
     lv_subject_set_int(&print_label_subject_, 0);
     resolve_named_product();
     update_ui();
+    // The fields may still show the spool that was here.
+    populate_detail_fields();
 }
 
 void AmsEditOverlay::handle_start_new_spool() {
@@ -3462,11 +3464,11 @@ void AmsEditOverlay::handle_save() {
     spdlog::info("[AmsEditOverlay] Saving edits for slot {}", slot_index_);
     // A new spool is filed in Spoolman when the Add to Spoolman box is ticked, else assigned
     // to the lane alone.
-    if (editor_.state.is_new) {
-        save_new_spool(spoolman_set_up() && lv_subject_get_int(&add_to_spoolman_subject_) == 1);
+    if (!details_can_save()) {
         return;
     }
-    if (!details_can_save()) {
+    if (editor_.state.is_new) {
+        save_new_spool(spoolman_set_up() && lv_subject_get_int(&add_to_spoolman_subject_) == 1);
         return;
     }
     if (form_.lane_settings_dirty() && !form_.spool_dirty()) {

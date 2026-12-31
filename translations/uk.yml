@@ -2,6 +2,8 @@
 # Write the apostrophe as ’ (U+2019): the fonts have no U+02BC.
 locale: uk
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Новий філамент залишився в Spoolman; повторна спроба використає його.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Новий бренд залишився в Spoolman; повторна спроба використає його.'
   Next Load: ''
   here now: ''
   printing: ''

@@ -5497,6 +5497,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." sv="Spoolman är frånkopplat, så märke och material kan inte sparas."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." sv="Spoolman är frånkopplat. Märke och material kan ändras när det är tillbaka."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." sv="Spoolman konfigureras via skrivarens fasta programvara, inte på den här skärmen."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." sv="Spoolman behöll det nya märket; ett nytt försök återanvänder det."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." sv="Spoolman behöll det nya filamentet; ett nytt försök återanvänder det."/>
   <translation tag="Spoolman needs a brand for this filament." sv="Spoolman behöver ett märke för det här filamentet."/>
   <translation tag="Spoolman needs a color for this filament." sv="Spoolman behöver en färg för det här filamentet."/>
   <translation tag="Spoolman needs a material for this filament." sv="Spoolman behöver ett material för det här filamentet."/>

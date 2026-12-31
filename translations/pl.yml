@@ -1,5 +1,7 @@
 locale: pl
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman zachował nowy filament; ponowna próba użyje go.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman zachował nową markę; ponowna próba użyje jej.'
   Next Load: 'Następne ładowanie'
   here now: 'teraz tutaj'
   printing: drukuje

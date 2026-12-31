@@ -3,6 +3,8 @@
 # "Regional variants").
 locale: en-GB
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman kept the new filament; a retry reuses it.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman kept the new brand; a retry reuses it.'
   Next Load: ''
   here now: ''
   printing: ''

@@ -1,5 +1,7 @@
 locale: ja
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': '新しいフィラメントはSpoolmanに残っています。再試行で再利用します。'
+  'Spoolman kept the new brand; a retry reuses it.': '新しいブランドはSpoolmanに残っています。再試行で再利用します。'
   Next Load: '次のロード'
   here now: '現在ここ'
   printing: 印刷中

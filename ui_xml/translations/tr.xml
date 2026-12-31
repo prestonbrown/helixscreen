@@ -5474,6 +5474,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." tr="Spoolman çevrimdışı olduğundan marka ve malzeme kaydedilemiyor."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." tr="Spoolman çevrimdışı. Yeniden bağlandığında marka ve malzeme değiştirilebilir."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." tr="Spoolman bu ekran üzerinden değil, yazıcınızın firmware&apos;i üzerinden yapılandırılır."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." tr="Yeni marka Spoolman&apos;de kaldı; yeniden deneme onu kullanır."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." tr="Yeni filament Spoolman&apos;de kaldı; yeniden deneme onu kullanır."/>
   <translation tag="Spoolman needs a brand for this filament." tr="Spoolman için bu filamentin markası gerekli."/>
   <translation tag="Spoolman needs a color for this filament." tr="Spoolman için bu filamentin rengi gerekli."/>
   <translation tag="Spoolman needs a material for this filament." tr="Spoolman için bu filamentin malzemesi gerekli."/>

@@ -1,5 +1,7 @@
 locale: tr
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Yeni filament Spoolman''de kaldı; yeniden deneme onu kullanır.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Yeni marka Spoolman''de kaldı; yeniden deneme onu kullanır.'
   Next Load: 'Sonraki yükleme'
   here now: 'şu an burada'
   printing: yazdırıyor

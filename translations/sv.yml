@@ -1,5 +1,7 @@
 locale: sv
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman behöll det nya filamentet; ett nytt försök återanvänder det.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman behöll det nya märket; ett nytt försök återanvänder det.'
   Next Load: 'Nästa laddning'
   here now: 'här nu'
   printing: skriver ut
