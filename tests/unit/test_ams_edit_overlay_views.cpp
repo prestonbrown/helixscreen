@@ -2736,6 +2736,7 @@ TEST_CASE_METHOD(CommitViewFixture,
     REQUIRE(backend->get_slot_info(0).material == "ASA");
 
     // The next session lists it, read back from the printer's database.
+    const float held = backend->get_slot_info(1).remaining_weight_g;
     REQUIRE(overlay.show_for_slot(test_screen(), 1, backend->get_slot_info(1), &api,
                                   /*open_on_picker=*/true));
     pump(*this);
@@ -2754,6 +2755,7 @@ TEST_CASE_METHOD(CommitViewFixture,
     CHECK(lane.material == "ASA");
     CHECK(lane.color_rgb == 0x7F7F7F);
     CHECK(lane.spoolman_id == 0);
+    CHECK(lane.remaining_weight_g == Catch::Approx(held));
     close_editor_overlay();
 }
 
@@ -2857,16 +2859,11 @@ TEST_CASE_METHOD(CommitViewFixture,
 // guard, history writes, list cost.
 
 namespace {
-/// Use spool @p spool_id on @p slot through a pick-a-spool session, committed
-/// the way the AMS panel commits.
+/// Put spool @p spool_id in lane @p slot with no editor open.
 void use_on_lane(OverlayConsumerCommitFixture& fx, int slot, int spool_id) {
-    auto& overlay = get_ams_edit_overlay();
-    AmsEditOverlayViewTestAccess access(overlay);
-    REQUIRE(overlay.show_for_slot(fx.test_screen(), slot, fx.backend->get_slot_info(slot), nullptr,
-                                  /*open_on_picker=*/true));
-    pump(fx);
-    access.set_cached_spools(two_spools());
-    access.use_spool(spool_id);
+    const auto spools = two_spools();
+    const SpoolInfo& spool = spools[spool_id == spools[0].id ? 0 : 1];
+    REQUIRE(helix::ui::assign_spool(lane_place(slot), {spool, ""}, nullptr, nullptr));
     pump(fx);
     REQUIRE(fx.backend->get_slot_info(slot).spoolman_id == spool_id);
 }
@@ -3024,12 +3021,8 @@ TEST_CASE_METHOD(ViewFixture, "Undo on an External Filament toast puts the exter
     REQUIRE(stored_id() == before.spoolman_id);
     helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
 
-    REQUIRE(overlay.show_for_slot(
-        test_screen(), -2, AmsState::instance().get_external_spool_info().value_or(before), &api,
-        /*open_on_picker=*/true));
-    pump(*this);
-    access.set_cached_spools(two_spools());
-    access.use_spool(22);
+    REQUIRE(
+        helix::ui::assign_spool(helix::ui::external_place(), {two_spools()[1], ""}, &api, nullptr));
     for (int i = 0; i < 3; ++i) {
         pump(*this);
     }
@@ -3055,13 +3048,12 @@ TEST_CASE_METHOD(CommitViewFixture, "Undo checks the lane against what it settle
         stored.material = "PETG-HF";
         return lane(stored);
     };
-    REQUIRE(
-        overlay.show_for_place(test_screen(), place, nullptr, EditorEvent::Entry::List, before));
-    pump(*this);
-    access.set_cached_spools(two_spools());
-    access.use_spool(22);
+    REQUIRE(helix::ui::assign_spool(place, {two_spools()[1], ""}, nullptr, nullptr));
+    // A second choice waits for the first to save, and the spool already there is not put in.
+    CHECK_FALSE(helix::ui::assign_spool(place, {two_spools()[0], ""}, nullptr, nullptr));
     pump(*this);
     REQUIRE(backend->get_slot_info(0).material == "PETG-HF");
+    CHECK_FALSE(helix::ui::assign_spool(place, {two_spools()[1], ""}, nullptr, nullptr));
 
     REQUIRE(helix::ui::fire_last_toast_action());
     pump(*this);

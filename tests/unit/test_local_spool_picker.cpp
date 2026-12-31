@@ -80,6 +80,13 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
             process_lvgl(10);
         }
     }
+    /// Registry spool @p id as the source holds it.
+    SpoolInfo registry_spool(int id) {
+        helix::registry_spool_source()->list([](helix::SpoolListing) {}, [](const std::string&) {});
+        const auto* record = helix::registry_spool_source()->held().find(id);
+        REQUIRE(record != nullptr);
+        return record->info;
+    }
     /// The registry spool lane @p slot holds, 0 for none.
     int local_spool_in(int slot) {
         return backend->get_slot_info(slot).local_spool_id;
@@ -109,13 +116,10 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
 TEST_CASE_METHOD(RegistryEditorFixture,
                  "a spool another lane holds is shown there, and picking it moves it",
                  "[local_spools][ams_edit_overlay]") {
-    {
-        REQUIRE(open_picker(0));
-        AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-        access.call_row_use(row_of(access, "3"));
-        settle();
-        REQUIRE(local_spool_in(0) == 3);
-    }
+    REQUIRE(helix::ui::assign_spool(helix::ui::lane_place(0), {registry_spool(3), ""}, nullptr,
+                                    nullptr));
+    settle();
+    REQUIRE(local_spool_in(0) == 3);
     REQUIRE(open_picker(3));
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     const size_t row = row_of(access, "3");
@@ -279,15 +283,8 @@ namespace {
 struct LocalLaneEditor : RegistryEditorFixture {
     int lane = 2;
     void hold_spool(int id) {
-        const auto* record = helix::registry_spool_source()->held().find(id);
-        if (record == nullptr) {
-            helix::registry_spool_source()->list([](helix::SpoolListing) {},
-                                                 [](const std::string&) {});
-            record = helix::registry_spool_source()->held().find(id);
-        }
-        REQUIRE(record != nullptr);
         REQUIRE(helix::AmsState::instance()
-                    .link_spool_to_slot(lane, record->info, helix::SlotEditOrigin::User)
+                    .link_spool_to_slot(lane, registry_spool(id), helix::SlotEditOrigin::User)
                     .error.success());
         settle();
         REQUIRE(local_spool_in(lane) == id);
