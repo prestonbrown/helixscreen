@@ -347,7 +347,7 @@ Tap **Filament** on the summary to say what the spool is.
 2. Pick the **brand** on the left.
 3. Tap the **product** on the right. Each shows its material. The page closes and the summary takes the product's material and temperatures. The **star** at the right of a product makes it a [favorite](#favorite-filaments) without picking it.
 
-The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. **Other**, under a brand, takes the brand without a product and then asks which material it is; Back returns to the products. Under **Generic** it keeps the material. Back closes the page without picking. Nothing is written until you tap **Save** on the summary.
+The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. **Other**, under a brand, takes the brand without a product and then asks which material it is; Back returns to the products. Back closes the page without picking. Nothing is written until you tap **Save** on the summary.
 
 A slot with no filament picked yet reads **Not set**.
 
