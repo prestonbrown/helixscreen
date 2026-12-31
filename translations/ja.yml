@@ -1,5 +1,7 @@
 locale: ja
 translations:
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'プリンターのロードセルが校正されていないため、Z軸を原点復帰できません。校正してから、もう一度お試しください。'
+  'The printer did not home every axis. Its console says why.': '一部の軸が原点復帰していません。理由はコンソールに表示されています。'
   '%d-%d': '%d〜%d'
   '%d-%d°C': '%d〜%d°C'
   ' (timed out)': （タイムアウト）

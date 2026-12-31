@@ -1,5 +1,7 @@
 locale: it
 translations:
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'La cella di carico della stampante non è calibrata, quindi Z non può andare in home. Calibrala e riprova.'
+  'The printer did not home every axis. Its console says why.': 'La stampante non ha eseguito l''home di tutti gli assi. La console indica il motivo.'
   '%d-%d': '%d-%d'
   '%d-%d°C': '%d-%d°C'
   ' (timed out)': ' (tempo scaduto)'

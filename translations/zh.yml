@@ -1,5 +1,7 @@
 locale: zh
 translations:
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': '打印机的称重传感器尚未校准，因此 Z 轴无法归零。请先校准，然后重试。'
+  'The printer did not home every axis. Its console says why.': '打印机未能使所有轴归零。原因请查看控制台。'
   '%d-%d': '%d-%d'
   '%d-%d°C': '%d-%d°C'
   ' (timed out)': （超时）

@@ -232,6 +232,8 @@ void InputShaperPanel::init_subjects() {
                               "An error occurred during calibration.", "is_error_message",
                               subjects_);
 
+    UI_MANAGED_SUBJECT_INT(is_error_sensor_tips_, 1, "is_error_sensor_tips", subjects_);
+
     // Current config display subjects
     UI_MANAGED_SUBJECT_INT(is_shaper_configured_, 0, "is_shaper_configured", subjects_);
     UI_MANAGED_SUBJECT_STRING(is_current_x_type_, is_current_x_type_buf_, "", "is_current_x_type",
@@ -427,6 +429,7 @@ void InputShaperPanel::fail_before_start(const std::string& message) {
     calibrate_all_mode_ = false;
     snprintf(is_error_message_buf_, sizeof(is_error_message_buf_), "%s", message.c_str());
     lv_subject_copy_string(&is_error_message_, is_error_message_buf_);
+    lv_subject_set_int(&is_error_sensor_tips_, calibrator_ && calibrator_->homing_failed() ? 0 : 1);
     set_state(State::ERROR);
 }
 
@@ -1272,6 +1275,7 @@ void InputShaperPanel::on_calibration_error(const std::string& message) {
 
     snprintf(is_error_message_buf_, sizeof(is_error_message_buf_), "%s", message.c_str());
     lv_subject_copy_string(&is_error_message_, is_error_message_buf_);
+    lv_subject_set_int(&is_error_sensor_tips_, calibrator_ && calibrator_->homing_failed() ? 0 : 1);
     set_state(State::ERROR);
 }
 

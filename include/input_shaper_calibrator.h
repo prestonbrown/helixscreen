@@ -249,6 +249,11 @@ class InputShaperCalibrator {
         return results_;
     }
 
+    /// Whether the last on_error came from homing, before the accelerometer was used.
+    [[nodiscard]] bool homing_failed() const {
+        return homing_failed_;
+    }
+
     /**
      * @brief Apply input shaper settings to printer
      *
@@ -276,6 +281,7 @@ class InputShaperCalibrator {
     IMoonrakerAPI* api_ = nullptr; ///< Non-owning pointer to API
     State state_ = State::IDLE;
     CalibrationResults results_;
+    bool homing_failed_ = false;
 
     /**
      * @brief Async callback safety guard for ensure_homed_then().

@@ -1,5 +1,7 @@
 locale: pl
 translations:
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'Czujnik nacisku drukarki nie jest skalibrowany, więc oś Z nie może się bazować. Skalibruj go i spróbuj ponownie.'
+  'The printer did not home every axis. Its console says why.': 'Drukarka nie zbazowała wszystkich osi. Powód podaje jej konsola.'
   '%d-%d': '%d-%d'
   '%d-%d°C': '%d-%d°C'
   ' (timed out)': ' (przekroczono czas)'

@@ -4074,6 +4074,7 @@
   <translation tag="The printer did not change its bed check" pl="Drukarka nie zmieniła sprawdzania stołu"/>
   <translation tag="The printer did not change its bed check: {}" pl="Drukarka nie zmieniła sprawdzania stołu: {}"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pl="Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie."/>
+  <translation tag="The printer did not home every axis. Its console says why." pl="Drukarka nie zbazowała wszystkich osi. Powód podaje jej konsola."/>
   <translation tag="The printer did not reply. Check that Klipper is running." pl="Drukarka nie odpowiedziała. Sprawdź, czy Klipper działa."/>
   <translation tag="The printer did not reset the filter" pl="Drukarka nie zresetowała filtra"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." pl="Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie."/>
@@ -4114,6 +4115,7 @@
   <translation tag="The printer restarts with the Snapmaker screen, and HelixScreen no longer starts. Your HelixScreen settings stay on the printer; run the installer again to come back." pl="Drukarka uruchomi się z ekranem Snapmakera, a HelixScreen nie będzie startować. Ustawienia HelixScreen zostają na drukarce; uruchom instalator ponownie, aby wrócić."/>
   <translation tag="The printer swaps between several toolheads. Manage the tools on the filament system screen." pl="Drukarka przełącza się między kilkoma głowicami. Zarządzaj narzędziami na ekranie systemu filamentu."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" pl="Firmware drukarki wybiera, na co przełączyć po skończeniu filamentu"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." pl="Czujnik nacisku drukarki nie jest skalibrowany, więc oś Z nie może się bazować. Skalibruj go i spróbuj ponownie."/>
   <translation tag="The queue prints this .3mf&apos;s default plate. Print this plate from here instead." pl="Kolejka drukuje domyślną płytę tego pliku .3mf. Tę płytę wydrukuj stąd."/>
   <translation tag="The requested position is outside the printer&apos;s bounds" pl="Żądana pozycja jest poza zakresem drukarki"/>
   <translation tag="The right RFID reader in this CFS unit may need service" pl="Prawy czytnik RFID w tej jednostce CFS może wymagać serwisu"/>

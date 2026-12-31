@@ -99,6 +99,7 @@ std::string InputShaperCalibrator::homing_error_message(const MoonrakerError& er
 
 void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
                                                 ErrorCallback on_error) {
+    homing_failed_ = false;
     // Check if API is available
     if (!api_) {
         spdlog::warn("[InputShaperCalibrator] check_accelerometer called without API");
@@ -150,6 +151,7 @@ void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
         },
         [this, on_error](const MoonrakerError& err) {
             std::string msg = homing_error_message(err);
+            homing_failed_ = true;
             state_ = State::IDLE;
             if (on_error) {
                 on_error(msg);
@@ -163,6 +165,7 @@ void InputShaperCalibrator::check_accelerometer(AccelCheckCallback on_complete,
 
 void InputShaperCalibrator::run_calibration(char axis, ProgressCallback on_progress,
                                             ResultCallback on_complete, ErrorCallback on_error) {
+    homing_failed_ = false;
     // Normalize axis to uppercase
     char normalized_axis = static_cast<char>(std::toupper(static_cast<unsigned char>(axis)));
 
@@ -255,6 +258,7 @@ void InputShaperCalibrator::run_calibration(char axis, ProgressCallback on_progr
         },
         [this, on_error](const MoonrakerError& err) {
             std::string msg = homing_error_message(err);
+            homing_failed_ = true;
             state_ = State::IDLE;
             if (on_error) {
                 on_error(msg);

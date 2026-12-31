@@ -1,5 +1,7 @@
 locale: ru
 translations:
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'Тензодатчик принтера не откалиброван, поэтому Z не может выйти в ноль. Откалибруйте его и повторите попытку.'
+  'The printer did not home every axis. Its console says why.': 'Принтер вывел в ноль не все оси. Причина указана в консоли.'
   '%d-%d': '%d-%d'
   '%d-%d°C': '%d-%d°C'
   ' (timed out)': ' (время ожидания истекло)'
