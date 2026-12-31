@@ -74,15 +74,9 @@
   <translation tag="%s: %.0fg of %.0fg needed" sv="%s: %.0fg av %.0fg som behövs"/>
   <translation tag="%u layers" sv="%u lager"/>
   <translation tag="%u layers_one" sv="%u lager"/>
-  <translation tag="%zu Spool" sv="%zu spole"/>
-  <translation tag="%zu Spools" sv="%zu spolar"/>
-  <translation tag="%zu Spools_one" sv="%zu spole"/>
   <translation tag="%zu events queued" sv="%zu köade händelser"/>
   <translation tag="%zu events queued_one" sv="%zu köad händelse"/>
   <translation tag="%zu plugins failed to load" sv="%zu tillägg kunde inte läsas in"/>
-  <translation tag="%zu/%zu Spool" sv="%zu/%zu spole"/>
-  <translation tag="%zu/%zu Spools" sv="%zu/%zu spolar"/>
-  <translation tag="%zu/%zu Spools_one" sv="%zu/%zu spole"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" sv="&apos;{}&apos; finns redan. Ersätta det sparade nätet?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" sv="&apos;{}&apos; och &apos;{}&apos; finns redan. Ersätta de sparade näten?"/>
   <translation tag="(Auto: {})" sv="(Automatiskt: {})"/>
@@ -2212,7 +2206,6 @@
   <translation tag="Filament Humidity" sv="Filamentets fuktighet"/>
   <translation tag="Filament In The Toolhead" sv="Filament i skrivhuvudet"/>
   <translation tag="Filament Jam" sv="Filamentstopp"/>
-  <translation tag="Filament Management" sv="Filamenthantering"/>
   <translation tag="Filament Mapping" sv="Filamentmappning"/>
   <translation tag="Filament Mapping at print start" sv="Filamentmappning vid utskriftsstart"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." sv="Filamentmappningen kan inte skriva om denna .3mf-fil. Skriv ut den utan ommappning."/>
@@ -3510,7 +3503,7 @@
   <translation tag="Moonraker has no G-code folder." sv="Moonraker saknar en G-kodsmapp."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." sv="Moonraker har stannat på den här skrivaren och HelixScreen kan inte starta om det här. Stäng av och slå på skrivaren igen för att starta om det."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." sv="Moonraker har stannat på den här skrivaren, så HelixScreen når inte Klipper. Starta om det för att återansluta."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." sv="Moonraker är anslutet till Spoolman, som håller reda på spolarna och hur mycket filament som återstår. Visa dem på skärmen för filamenthantering."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." sv="Moonraker är anslutet till Spoolman, som håller reda på spolarna och hur mycket filament som återstår. Visa dem på skärmen Mina spolar."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." sv="Moonraker svarar inte på {}. Det körs på den här skrivaren, så kontrollera att tjänsterna Klipper och Moonraker har startat."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." sv="Moonraker körs inte på {}. Starta om det på den maskinen eller stäng av och slå på skrivaren igen."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." sv="Moonraker har en kö för utskrifter som ska köras efter varandra. Visa den i jobbkön."/>
@@ -5170,6 +5163,9 @@
   <translation tag="Scroll Buttons" sv="Rullknappar"/>
   <translation tag="Scroll Engage Distance" sv="Avstånd innan rullning börjar"/>
   <translation tag="Scroll Guard" sv="Rullspärr"/>
+  <translation tag="Search %zu spool..." sv="Sök bland %zu spole..."/>
+  <translation tag="Search %zu spools..." sv="Sök bland %zu spolar..."/>
+  <translation tag="Search %zu spools..._one" sv="Sök bland %zu spole..."/>
   <translation tag="Search brand or product..." sv="Sök efter märke eller produkt..."/>
   <translation tag="Search filename..." sv="Sök efter filnamn..."/>
   <translation tag="Search printers..." sv="Sök efter skrivare..."/>

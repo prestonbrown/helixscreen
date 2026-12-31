@@ -96,21 +96,11 @@
   <translation tag="%u layers_few" pl="%u warstwy"/>
   <translation tag="%u layers_many" pl="%u warstw"/>
   <translation tag="%u layers_one" pl="%u warstwa"/>
-  <translation tag="%zu Spool" pl="%zu szpula"/>
-  <translation tag="%zu Spools" pl="%zu szpuli"/>
-  <translation tag="%zu Spools_few" pl="%zu szpule"/>
-  <translation tag="%zu Spools_many" pl="%zu szpul"/>
-  <translation tag="%zu Spools_one" pl="%zu szpula"/>
   <translation tag="%zu events queued" pl="%zu zdarzenia w kolejce"/>
   <translation tag="%zu events queued_few" pl="%zu zdarzenia w kolejce"/>
   <translation tag="%zu events queued_many" pl="%zu zdarzeń w kolejce"/>
   <translation tag="%zu events queued_one" pl="%zu zdarzenie w kolejce"/>
   <translation tag="%zu plugins failed to load" pl="Nie udało się wczytać %zu wtyczek"/>
-  <translation tag="%zu/%zu Spool" pl="%zu/%zu szpula"/>
-  <translation tag="%zu/%zu Spools" pl="%zu/%zu szpuli"/>
-  <translation tag="%zu/%zu Spools_few" pl="%zu/%zu szpule"/>
-  <translation tag="%zu/%zu Spools_many" pl="%zu/%zu szpul"/>
-  <translation tag="%zu/%zu Spools_one" pl="%zu/%zu szpula"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" pl="„{}” już istnieje. Zastąpić zapisaną siatkę?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" pl="„{}” i „{}” już istnieją. Zastąpić zapisane siatki?"/>
   <translation tag="(Auto: {})" pl="(Auto: {})"/>
@@ -2250,7 +2240,6 @@
   <translation tag="Filament Humidity" pl="Wilgotność filamentu"/>
   <translation tag="Filament In The Toolhead" pl="Filament w głowicy"/>
   <translation tag="Filament Jam" pl="Zacięty filament"/>
-  <translation tag="Filament Management" pl="Zarządzanie filamentem"/>
   <translation tag="Filament Mapping" pl="Mapowanie filamentu"/>
   <translation tag="Filament Mapping at print start" pl="Mapowanie filamentu przy starcie druku"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." pl="Mapowanie filamentu nie może przepisać tego pliku .3mf. Wydrukuj go bez zmiany mapowania."/>
@@ -3550,7 +3539,7 @@
   <translation tag="Moonraker has no G-code folder." pl="Moonraker nie ma folderu G-code."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." pl="Moonraker zatrzymał się na tej drukarce, a HelixScreen nie może go tutaj zrestartować. Wyłącz i włącz drukarkę, aby go zrestartować."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." pl="Moonraker zatrzymał się na tej drukarce, więc HelixScreen nie może połączyć się z Klipperem. Uruchom go ponownie, aby się połączyć."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." pl="Moonraker jest połączony ze Spoolman, który śledzi twoje szpule i ilość pozostałego filamentu. Przeglądasz je na ekranie Zarządzanie filamentem."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." pl="Moonraker jest połączony ze Spoolman, który śledzi twoje szpule i ilość pozostałego filamentu. Przeglądasz je na ekranie Moje szpule."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." pl="Moonraker nie odpowiada pod {}. Działa na tej drukarce, więc sprawdź, czy usługi Klipper i Moonraker wystartowały."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." pl="Moonraker nie działa na {}. Uruchom go ponownie na tamtej maszynie albo wyłącz i włącz drukarkę."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." pl="Moonraker prowadzi kolejkę wydruków uruchamianych jeden po drugim. Zobaczysz ją w kolejce zadań."/>
@@ -5218,6 +5207,11 @@
   <translation tag="Scroll Buttons" pl="Przyciski przewijania"/>
   <translation tag="Scroll Engage Distance" pl="Dystans aktywacji przewijania"/>
   <translation tag="Scroll Guard" pl="Ochrona przewijania"/>
+  <translation tag="Search %zu spool..." pl="Szukaj wśród szpul (%zu)..."/>
+  <translation tag="Search %zu spools..." pl="Szukaj wśród szpul (%zu)..."/>
+  <translation tag="Search %zu spools..._few" pl="Szukaj wśród %zu szpul..."/>
+  <translation tag="Search %zu spools..._many" pl="Szukaj wśród %zu szpul..."/>
+  <translation tag="Search %zu spools..._one" pl="Szukaj wśród %zu szpuli..."/>
   <translation tag="Search brand or product..." pl="Szukaj marki lub produktu..."/>
   <translation tag="Search filename..." pl="Szukaj pliku..."/>
   <translation tag="Search printers..." pl="Szukaj drukarek..."/>

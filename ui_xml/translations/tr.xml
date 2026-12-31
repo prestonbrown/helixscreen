@@ -63,12 +63,8 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." tr="%s, filament takılı ancak malzemesi tanımlanmamış %s konumunu kullanıyor. Bu baskının kalibrasyonu için malzeme bilgisi gerekli."/>
   <translation tag="%s: %.0fg of %.0fg needed" tr="%s: gereken %.0f g / %.0f g"/>
   <translation tag="%u layers" tr="%u katman"/>
-  <translation tag="%zu Spool" tr="%zu makara"/>
-  <translation tag="%zu Spools" tr="%zu makara"/>
   <translation tag="%zu events queued" tr="%zu olay sıraya alındı"/>
   <translation tag="%zu plugins failed to load" tr="%zu eklenti yüklenemedi"/>
-  <translation tag="%zu/%zu Spool" tr="%zu/%zu makara"/>
-  <translation tag="%zu/%zu Spools" tr="%zu/%zu makara"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" tr="&apos;{}&apos; zaten mevcut. Kayıtlı tabla yüzey haritası değiştirilsin mi?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" tr="&apos;{}&apos; ve &apos;{}&apos; zaten mevcut. Kayıtlı tabla yüzey haritaları değiştirilsin mi?"/>
   <translation tag="(Auto: {})" tr="(Otomatik: {})"/>
@@ -2193,7 +2189,6 @@
   <translation tag="Filament Humidity" tr="Filament Nemi"/>
   <translation tag="Filament In The Toolhead" tr="Baskı Kafasında Filament Var"/>
   <translation tag="Filament Jam" tr="Filament Sıkışması"/>
-  <translation tag="Filament Management" tr="Filament yönetimi"/>
   <translation tag="Filament Mapping" tr="Filament Eşleştirmesi"/>
   <translation tag="Filament Mapping at print start" tr="Baskı başlangıcında filament eşleştirmesi"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." tr="Filament eşleştirmesi bu .3mf dosyasını yeniden düzenleyemiyor. Eşleştirmeyi değiştirmeden yazdırın."/>
@@ -3490,7 +3485,7 @@
   <translation tag="Moonraker has no G-code folder." tr="Moonraker&apos;da G-code klasörü yok."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." tr="Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." tr="Moonraker bu yazıcıda durdu; HelixScreen Klipper&apos;a ulaşamıyor. Yeniden bağlanmak için Moonraker&apos;ı yeniden başlatın."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." tr="Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman&apos;a bağlı. Makaraları Filament yönetimi ekranından görüntüleyin."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." tr="Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman&apos;a bağlı. Makaraları Makaralarım ekranından görüntüleyin."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." tr="{} adresindeki Moonraker yanıt vermiyor. Klipper ve Moonraker servislerinin başlatıldığını kontrol edin."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." tr="Moonraker {} üzerinde çalışmıyor. O cihazda yeniden başlatın veya yazıcıyı kapatıp açın."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." tr="Moonraker, baskıları sırayla çalıştırmak için kuyrukta tutar. İş kuyruğundan görüntüleyin."/>
@@ -5146,6 +5141,8 @@
   <translation tag="Scroll Buttons" tr="Kaydırma Düğmeleri"/>
   <translation tag="Scroll Engage Distance" tr="Kaydırmayı Başlatma Mesafesi"/>
   <translation tag="Scroll Guard" tr="Kaydırma Koruması"/>
+  <translation tag="Search %zu spool..." tr="%zu makarada ara..."/>
+  <translation tag="Search %zu spools..." tr="%zu makarada ara..."/>
   <translation tag="Search brand or product..." tr="Marka veya ürün ara..."/>
   <translation tag="Search filename..." tr="Dosya adı ara..."/>
   <translation tag="Search printers..." tr="Yazıcı ara..."/>

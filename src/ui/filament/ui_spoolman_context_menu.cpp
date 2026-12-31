@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_plugin_menu_rows.h"
+#include "ui_spool_row.h"
 
 #include "ams_backend.h"
 #include "ams_error.h"
@@ -32,11 +33,9 @@ helix::WidgetSubjects s_subjects{"SpoolmanContextMenuSubjects",
                                  StaticSubjectRegistry::Lifetime::Process};
 HELIX_PSRAM_BSS helix::Subject s_header_subject;
 HELIX_PSRAM_BSS char s_header_buf[128];
-// Spoolman's filament.name, the subtitle under a header that already carries
-// vendor + material; hidden when the filament has no name.
-HELIX_PSRAM_BSS helix::Subject s_filament_subject;
-HELIX_PSRAM_BSS char s_filament_buf[128];
-HELIX_PSRAM_BSS helix::Subject s_filament_shown_subject;
+// The list row's detail line, under the spool's name.
+HELIX_PSRAM_BSS helix::Subject s_detail_subject;
+HELIX_PSRAM_BSS char s_detail_buf[128];
 // 0 for the active spool: it is feeding the printer.
 HELIX_PSRAM_BSS helix::Subject s_archive_shown_subject;
 // "Price: €24.99", hidden when neither the spool nor its filament has a price.
@@ -57,10 +56,8 @@ void init_menu_subjects() {
     s_subjects.ensure_init([] {
         UI_MANAGED_SUBJECT_STRING(s_header_subject, s_header_buf, "", "spoolman_menu_header",
                                   s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_filament_subject, s_filament_buf, "", "spoolman_menu_filament",
+        UI_MANAGED_SUBJECT_STRING(s_detail_subject, s_detail_buf, "", "spoolman_menu_detail",
                                   s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_filament_shown_subject, 0, "spoolman_menu_filament_shown",
-                               s_subjects);
         UI_MANAGED_SUBJECT_INT(s_archive_shown_subject, 1, "spoolman_menu_archive_shown",
                                s_subjects);
         UI_MANAGED_SUBJECT_STRING(s_price_subject, s_price_buf, "", "spoolman_menu_price",
@@ -137,21 +134,10 @@ bool SpoolmanContextMenu::show_for_spool(lv_obj_t* parent, const SpoolInfo& spoo
 // ContextMenu override
 
 void SpoolmanContextMenu::on_created(lv_obj_t* menu_obj) {
-    // Header: "Vendor Material" (e.g., "Polymaker PLA")
-    std::string name = pending_spool_.vendor;
-    if (!pending_spool_.material.empty()) {
-        if (!name.empty()) {
-            name += " ";
-        }
-        name += pending_spool_.material;
-    }
-    if (name.empty()) {
-        name = fmt::format(lv_tr("Spool #{}"), pending_spool_.id);
-    }
-    lv_subject_set_string(&s_header_subject, name.c_str());
-
-    lv_subject_set_string(&s_filament_subject, pending_spool_.filament_name.c_str());
-    lv_subject_set_int(&s_filament_shown_subject, pending_spool_.filament_name.empty() ? 0 : 1);
+    lv_subject_set_string(&s_header_subject, pending_spool_.list_name().c_str());
+    lv_subject_set_string(
+        &s_detail_subject,
+        spool_row_detail(pending_spool_, parse_spool_timestamp(pending_spool_.last_used)).c_str());
     lv_subject_set_int(&s_archive_shown_subject, archive_allowed_ ? 1 : 0);
 
     lv_subject_set_int(&s_set_active_shown_subject, caps_.active_spool ? 1 : 0);

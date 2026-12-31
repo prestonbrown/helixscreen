@@ -112,10 +112,8 @@ TEST_CASE("context menu withholds Archive from the active spool only, and titles
     struct Case {
         int id;
         bool archive_shown;
-        const char* subtitle; ///< nullptr: hidden, the filament has no name
     };
-    const Case cases[] = {
-        {41, false, "Ambrosia Pink"}, {42, true, nullptr}, {41, false, "Ambrosia Pink"}};
+    const Case cases[] = {{41, false}, {42, true}, {41, false}};
     for (const Case& c : cases) {
         CAPTURE(c.id);
         lv_obj_t* row = make_spool_row(c.id);
@@ -126,12 +124,11 @@ TEST_CASE("context menu withholds Archive from the active spool only, and titles
         CHECK(lv_obj_is_hidden(archive) == !c.archive_shown);
         lv_obj_t* header = lv_obj_find_by_name(lv_screen_active(), "spool_header");
         REQUIRE(header != nullptr);
-        CHECK(std::string(lv_label_get_text(header)) == "Polymaker PLA");
-        lv_obj_t* subtitle = lv_obj_find_by_name(lv_screen_active(), "spool_color_label");
-        REQUIRE(subtitle != nullptr);
-        CHECK(lv_obj_is_hidden(subtitle) == (c.subtitle == nullptr));
-        if (c.subtitle)
-            CHECK(std::string(lv_label_get_text(subtitle)) == c.subtitle);
+        // Cut with dots where it is long, so only the start is compared.
+        CHECK(std::string(lv_label_get_text(header)).find("Polymaker") == 0);
+        lv_obj_t* detail = lv_obj_find_by_name(lv_screen_active(), "spool_detail_label");
+        REQUIRE(detail != nullptr);
+        CHECK(std::string(lv_label_get_text(detail)).find("#" + std::to_string(c.id)) == 0);
         // Spool 41 is priced; 42 is not and shows no price line.
         lv_obj_t* price = lv_obj_find_by_name(lv_screen_active(), "spool_price_label");
         REQUIRE(price != nullptr);

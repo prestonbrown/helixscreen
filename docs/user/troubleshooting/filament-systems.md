@@ -215,7 +215,7 @@ spool off for that lane, or clear the id from AFC.
 ### Only some of my spools show in Spoolman lists
 
 **Symptoms:**
-- Spool picker or Filament Management panel only shows a subset of your spools
+- Spool picker or My Spools list only shows a subset of your spools
 - Missing spools that exist in Spoolman
 
 **Cause:**

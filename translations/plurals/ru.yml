@@ -84,14 +84,10 @@ translations:
     one: 'Замер... ({} точка)'
     few: 'Замер... ({} точки)'
     many: 'Замер... ({} точек)'
-  '%zu Spools':
-    one: '%zu катушка'
-    few: '%zu катушки'
-    many: '%zu катушек'
-  '%zu/%zu Spools':
-    one: '%zu/%zu катушка'
-    few: '%zu/%zu катушки'
-    many: '%zu/%zu катушек'
+  'Search %zu spools...':
+    one: 'Поиск среди %zu катушки...'
+    few: 'Поиск среди %zu катушек...'
+    many: 'Поиск среди %zu катушек...'
   'extruders':
     one: 'экструдер'
     few: 'экструдера'

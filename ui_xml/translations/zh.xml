@@ -63,12 +63,8 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." zh="%s 使用 %s，该位置有耗材但未设置材料。本次打印的校准需要它。"/>
   <translation tag="%s: %.0fg of %.0fg needed" zh="%s：%.0fg / 需要 %.0fg"/>
   <translation tag="%u layers" zh="%u 层"/>
-  <translation tag="%zu Spool" zh="%zu 个线轴"/>
-  <translation tag="%zu Spools" zh="%zu 个线轴"/>
   <translation tag="%zu events queued" zh="%zu 个事件已排队"/>
   <translation tag="%zu plugins failed to load" zh="%zu 个插件加载失败"/>
-  <translation tag="%zu/%zu Spool" zh="%zu/%zu 个线轴"/>
-  <translation tag="%zu/%zu Spools" zh="%zu/%zu 个线轴"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" zh="&apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" zh="&apos;{}&apos; 和 &apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="(Auto: {})" zh="（自动：{}）"/>
@@ -2193,7 +2189,6 @@
   <translation tag="Filament Humidity" zh="耗材湿度"/>
   <translation tag="Filament In The Toolhead" zh="工具头处有耗材"/>
   <translation tag="Filament Jam" zh="耗材堵塞"/>
-  <translation tag="Filament Management" zh="耗材管理"/>
   <translation tag="Filament Mapping" zh="耗材映射"/>
   <translation tag="Filament Mapping at print start" zh="打印开始时的耗材映射"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." zh="耗材映射无法改写此 .3mf。请不重新映射直接打印。"/>
@@ -3490,7 +3485,7 @@
   <translation tag="Moonraker has no G-code folder." zh="Moonraker 没有 G-code 文件夹。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." zh="此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." zh="此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。"/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材管理界面浏览。"/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在我的耗材盘界面浏览。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." zh="Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。"/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." zh="{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." zh="Moonraker 维护一个依次执行的打印队列。在任务队列中查看。"/>
@@ -5146,6 +5141,8 @@
   <translation tag="Scroll Buttons" zh="滚动按钮"/>
   <translation tag="Scroll Engage Distance" zh="滚动触发距离"/>
   <translation tag="Scroll Guard" zh="滚动保护"/>
+  <translation tag="Search %zu spool..." zh="搜索 %zu 个料盘..."/>
+  <translation tag="Search %zu spools..." zh="搜索 %zu 个料盘..."/>
   <translation tag="Search brand or product..." zh="搜索品牌或产品..."/>
   <translation tag="Search filename..." zh="搜索文件名..."/>
   <translation tag="Search printers..." zh="搜索打印机..."/>

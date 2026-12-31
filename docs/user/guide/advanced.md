@@ -9,7 +9,7 @@ The panel groups its rows into sections. A row that does not apply to your print
 | Section | Rows |
 |---------|------|
 | **CONSOLE** | **Macro Browser**, **G-code Console**, the **Host Terminal** switch and, once it is on, the **Open Terminal** row |
-| **MAINTENANCE** | **Calibration**, **Probe Management**, **Filament Management** (it reads **Spoolman**, **Not configured** when your printer has neither a Spoolman server nor a local spool registry), **Cold Pull**, **Dry Filament** |
+| **MAINTENANCE** | **Calibration**, **Probe Management**, **My Spools** (it reads **Spoolman**, **Not configured** when your printer has neither a Spoolman server nor a local spool registry), **Cold Pull**, **Dry Filament** |
 | **HISTORY** | **Print History**, **Notification History**, **Timelapse Videos** |
 | **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
 | **POWER** | **Shutdown**, **Reboot** |

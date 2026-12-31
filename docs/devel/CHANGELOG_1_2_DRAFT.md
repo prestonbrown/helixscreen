@@ -115,7 +115,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Three old songs are gone** - we had no license to ship them. A sound theme that used one plays its replacement.
 - **Updates carry post-quantum signatures** (#2434) - an update installs only when its Ed25519, ML-DSA-87 and SLH-DSA signatures all verify.
 - **Belt Balance** - the belt check has a new name.
-- **The spool screen is named Filament Management.**
+- **My Spools** - the spool list has a new name, one-line rows showing where each spool is loaded, and a Scan button.
 - **Config edits restart Klipper with RESTART** instead of FIRMWARE_RESTART, so the printer's boards are not reset, and a running print refuses a restart.
 - **Install guide** - a short chooser with its own page per platform, plus pages on beta releases and going back to stable.
 - **Lower memory use**, and the K1 and other MIPS printers page in less of the program from flash.

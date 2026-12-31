@@ -2356,7 +2356,6 @@ translations:
   Filament In The Toolhead: Filamento nella testina
   Filament is still in {}. Pull it out by hand.: 'C''è ancora filamento in {}. Estrailo a mano.'
   Filament Jam: 'Blocco del filamento'
-  Filament Management: 'Gestione filamento'
   Filament Mapping: Mappatura filamento
   Filament Mapping is not available on this device.: La mappatura filamento non è disponibile su questo dispositivo.
   Filament Mapping is unavailable: La mappatura filamento non è disponibile
@@ -3654,8 +3653,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'Moonraker si è fermato su questa stampante e HelixScreen non può riavviarlo qui. Spegni e riaccendi la stampante per riavviarlo.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'Moonraker si è fermato su questa stampante, quindi HelixScreen non raggiunge Klipper. Riavvialo per riconnetterti.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
-  : 'Moonraker è connesso a Spoolman, che tiene traccia delle tue bobine e del filamento rimasto. Sfogliale nella schermata Gestione filamento.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
+  : 'Moonraker è connesso a Spoolman, che tiene traccia delle tue bobine e del filamento rimasto. Sfogliale nella schermata Le mie bobine.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker non risponde su {}. Funziona su questa stampante, quindi verifica che i servizi Klipper e Moonraker siano avviati.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'Moonraker non è in esecuzione su {}. Riavvialo su quella macchina, oppure spegni e riaccendi la stampante.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker mantiene una coda di stampe da eseguire una dopo l''altra. Consultala nella coda lavori.'
@@ -5326,6 +5325,8 @@ translations:
   Search filename...: Cerca nome file...
   Search printers...: Cerca stampanti...
   Search spools...: Cerca bobine...
+  'Search %zu spool...': 'Cerca in %zu bobina...'
+  'Search %zu spools...': 'Cerca in %zu bobine...'
   Search vendors...: Cerca fornitori...
   Search widgets...: Cerca widget...
   Searching...: Ricerca...
@@ -5657,10 +5658,6 @@ translations:
   Spoolman support is off in Happy Hare: "Il supporto Spoolman è disattivato in Happy Hare"
   Spoolman unavailable — filament weights may be stale: Spoolman non disponibile — i pesi del filamento potrebbero non essere aggiornati
   Spoolman was not configured.: Spoolman non era configurato.
-  '%zu Spool': '%zu bobina'
-  '%zu Spools': '%zu bobine'
-  '%zu/%zu Spool': '%zu/%zu bobina'
-  '%zu/%zu Spools': '%zu/%zu bobine'
   SpoolmanDB search failed: 'Ricerca in SpoolmanDB non riuscita'
   Spools: 'Bobine'
   Spools Used on This Printer: Bobine usate su questa stampante

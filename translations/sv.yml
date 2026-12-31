@@ -2374,7 +2374,6 @@ translations:
   Filament In The Toolhead: Filament i skrivhuvudet
   Filament is still in {}. Pull it out by hand.: Filamentet finns kvar i {}. Dra ut det för hand.
   Filament Jam: Filamentstopp
-  Filament Management: Filamenthantering
   Filament Mapping: Filamentmappning
   Filament Mapping is not available on this device.: Filamentmappning är inte tillgänglig på den här enheten.
   Filament Mapping is unavailable: Filamentmappning är inte tillgänglig
@@ -3735,8 +3734,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker har stannat på den här skrivaren och HelixScreen kan inte starta om det här. Stäng av och slå på skrivaren igen för att starta om det.
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker har stannat på den här skrivaren, så HelixScreen når inte Klipper. Starta om det för att återansluta.
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
-  : Moonraker är anslutet till Spoolman, som håller reda på spolarna och hur mycket filament som återstår. Visa dem på skärmen för filamenthantering.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
+  : Moonraker är anslutet till Spoolman, som håller reda på spolarna och hur mycket filament som återstår. Visa dem på skärmen Mina spolar.
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker svarar inte på {}. Det körs på den här skrivaren, så kontrollera att tjänsterna Klipper och Moonraker har startat.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker körs inte på {}. Starta om det på den maskinen eller stäng av och slå på skrivaren igen.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker har en kö för utskrifter som ska köras efter varandra. Visa den i jobbkön.
@@ -5431,6 +5430,8 @@ translations:
   Search filename...: Sök efter filnamn...
   Search printers...: Sök efter skrivare...
   Search spools...: Sök efter spolar...
+  'Search %zu spool...': 'Sök bland %zu spole...'
+  'Search %zu spools...': 'Sök bland %zu spolar...'
   Search vendors...: Sök efter leverantörer...
   Search widgets...: Sök efter widgetar...
   Searching...: Söker...
@@ -5780,10 +5781,6 @@ translations:
   Spoolman support is off in Happy Hare: Stödet för Spoolman är avstängt i Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman är inte tillgängligt. Filamentvikterna kan vara inaktuella
   Spoolman was not configured.: Spoolman konfigurerades inte.
-  '%zu Spool': '%zu spole'
-  '%zu Spools': '%zu spolar'
-  '%zu/%zu Spool': '%zu/%zu spole'
-  '%zu/%zu Spools': '%zu/%zu spolar'
   SpoolmanDB search failed: Sökningen i SpoolmanDB misslyckades
   Spools: Spolar
   Spools Used on This Printer: Spolar som används på den här skrivaren

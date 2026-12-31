@@ -104,11 +104,12 @@ HelixScreen writes to Spoolman only when you make a change (linking a spool, edi
 
 ![Spoolman inventory panel](../../images/user/advanced-spoolman.png)
 
-With Spoolman connected, **Advanced > Filament Management** opens the spool inventory:
+With Spoolman connected, **Advanced > My Spools** lists your spools:
 
-- **The list.** Every spool in your Spoolman database, each with a color-coded spool picture, its weight and the percentage left. The name ends with the color: the one saved in a Spoolman extra field called `color_name` (Bambuddy's own field works too), or else one worked out from the swatch. A warning icon marks any spool under 100 g. The title shows how many spools there are.
-- **Search and filter.** Type in **Search spools...** to find a spool by vendor, material, filament name, color, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
-- **Header buttons.** **+** creates a spool (below), the refresh button reloads the list, and the gear opens [Spoolman settings](settings/printing.md#spoolman).
+- **The list.** Every spool in your Spoolman database, most recently used first. Each row has a color-coded spool picture, the name, then the spool number, weight and percentage left, when it was last used and where it is stored. On the right is the lane or external spool that holds it, with a check mark on the active spool. The name ends with the color: the one saved in a Spoolman extra field called `color_name` (Bambuddy's own field works too), or else one worked out from the swatch. A warning icon marks any spool that is running low. A spool nothing was taken from reads **Full**.
+- **Search and filter.** Type in the search box, which says how many spools there are, to find a spool by vendor, material, filament name, color, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
+- **Header buttons.** **New Spool** (**+** on small screens) creates a spool (below), the QR button scans a spool label and opens that spool's menu, the refresh button reloads the list, and the gear opens [Spoolman settings](settings/printing.md#spoolman).
+- **If the list cannot be read**, it says so; tap the message to try again.
 - **The spool menu.** Tap a spool for **Set Active**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**, plus **Use for Next Load** on Happy Hare and AFC (see [Next load](filament-ams-panel.md#sidebar)). Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
 - **Set Active** tells Spoolman and HelixScreen that this is the spool feeding the printer. The Home panel's **Active Spool** widget shows it. Where the printer switches the active spool itself, a message says so and nothing changes.
 - **Link a spool to a slot.** Tap a slot and choose **Select Spool**, or tap **New Spool** at the top of the slot's spool editor, then tap **Use** on a spool. The slot takes that spool's brand, material, color and temperatures. A spool already in another slot moves to this one, unless it is feeding the current print. See [Putting in a different spool](filament-ams-panel.md#putting-in-a-different-spool).
@@ -116,12 +117,12 @@ With Spoolman connected, **Advanced > Filament Management** opens the spool inve
 
 ### Spools without Spoolman
 
-A printer that keeps its spools in the local spool registry (kept by the tag reader's Klipper module, `lanetag-klipper`) has no Spoolman, but **Advanced > Filament Management** still opens its spools. The list, search and location filter work as above. Tap a spool for **Edit**, **Archive** and **Delete**:
+A printer that keeps its spools in the local spool registry (kept by the tag reader's Klipper module, `lanetag-klipper`) has no Spoolman, but **Advanced > My Spools** still opens its spools. The list, search and location filter work as above. Tap a spool for **Edit**, **Archive** and **Delete**:
 
 - **Edit** changes the remaining weight, the empty spool weight, location, lot number, notes and color. A remaining weight you type is what is left on the spool; the registry works out how much was used.
-- A spool whose full weight nobody stated shows **Unknown** instead of a weight. Type what is left to set it.
+- A spool whose full weight nobody stated shows no weight. Type what is left to set it.
 - **Archive** hides the spool from the list. **Delete** removes it for good, and is refused while the spool is feeding.
-- There is no price, **Set Active**, **Duplicate**, **Print Label**, **+** or Spoolman settings gear: those belong to Spoolman.
+- There is no price, **Set Active**, **Duplicate**, **Print Label**, scan button or Spoolman settings gear: those belong to Spoolman.
 
 When a tag reader or another screen changes a spool, the open list updates by itself.
 
