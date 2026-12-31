@@ -45,6 +45,8 @@ class ChamberLightSleepFollower {
         /// The chamber light's device id; empty when the printer has none.
         std::function<std::string()> light;
         std::function<PowerState(const std::string&)> power;
+        /// The printer the owed light belongs to is connected and accepts commands.
+        std::function<bool()> can_restore;
         std::function<LightLook(const std::string&)> capture;
         std::function<void(const std::string&)> switch_off;
         std::function<void(const std::string&, const LightLook&)> restore;
@@ -62,8 +64,9 @@ class ChamberLightSleepFollower {
     /// What save_owed() kept for the printer now connected; empty when nothing is owed.
     void owe(const std::string& light, const LightLook& look);
 
-    /// The printer reported its lights: gives back one that waited to be known as off.
-    void on_light_state();
+    /// The printer reported its lights, or accepts commands again: gives back a light that
+    /// waited for either.
+    void on_printer_update();
 
     /// The setting changed: turning it off drops a pending switch-off.
     void on_setting_changed();
@@ -81,7 +84,8 @@ class ChamberLightSleepFollower {
     /// A job, a heater target or a hold: the light stays on.
     [[nodiscard]] bool blocked() const;
     void start_delay();
-    /// Restores the owed light if it is still off; waits while its state is unknown.
+    /// Restores the owed light if it is still off; stays owed while its state is unknown or the
+    /// printer cannot take the command.
     void give_back();
     /// Arms the timer for the next look, at most a minute into what is left of the delay.
     void schedule_look();

@@ -60,17 +60,17 @@ void ChamberLightSleepFollower::on_screen_in_use(bool in_use) {
 void ChamberLightSleepFollower::owe(const std::string& light, const LightLook& look) {
     held_light_ = light;
     held_look_ = look;
-    on_light_state();
+    on_printer_update();
 }
 
-void ChamberLightSleepFollower::on_light_state() {
+void ChamberLightSleepFollower::on_printer_update() {
     if (in_use_) {
         give_back();
     }
 }
 
 void ChamberLightSleepFollower::give_back() {
-    if (held_light_.empty()) {
+    if (held_light_.empty() || !ports_.can_restore()) {
         return;
     }
     const PowerState power = ports_.power(held_light_);

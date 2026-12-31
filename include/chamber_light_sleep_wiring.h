@@ -5,6 +5,7 @@
 #include "core/observer_guard.h"
 #include "led/light_hold.h"
 
+#include <functional>
 #include <string>
 
 class DisplayManager; // NAMESPACE_OK: declared in the global namespace
@@ -36,11 +37,11 @@ void bind_chamber_light_sleep(PrinterState& state, const std::string& printer_id
 /// Tells @p reporter when @p state's printer can take G-code again, which pays a wake
 /// owed across a Klipper restart or a socket drop. One per discovery: constructing it
 /// names the printer (dropping a wake owed to another one) and pays a wake owed to
-/// this one if it can.
+/// this one if it can. @p on_ready runs each time after the reporter was told.
 class SleepReportFeed {
   public:
     SleepReportFeed(light_hold::SleepReporter& reporter, PrinterState& state,
-                    const std::string& printer_id);
+                    const std::string& printer_id, std::function<void()> on_ready = {});
 
     /// Bound to @p state's current subjects.
     [[nodiscard]] bool follows(PrinterState& state) const;
@@ -50,6 +51,7 @@ class SleepReportFeed {
 
     light_hold::SleepReporter& reporter_;
     PrinterState& state_;
+    std::function<void()> on_ready_;
     SubjectLifetime lifetime_;
     ObserverGuard klippy_observer_;
     ObserverGuard connection_observer_;

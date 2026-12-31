@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -113,13 +114,14 @@ class ChamberLightSleepWiring {
 
     void bind(PrinterState& state, const std::string& printer_id) {
         feed_.reset();
-        feed_.emplace(reporter_, state, printer_id);
+        bound_config_ = Config::get_instance()->df();
+        owe_saved_light();
+        feed_.emplace(reporter_, state, printer_id, [this] { follower_.on_printer_update(); });
         auto& leds = led::LedController::instance();
         light_state_observer_ = ui::observe<int>(
             leds.get_led_state_version_subject(), this,
-            [](ChamberLightSleepWiring* self, int) { self->follower_.on_light_state(); },
+            [](ChamberLightSleepWiring* self, int) { self->follower_.on_printer_update(); },
             leds.get_subjects_lifetime());
-        owe_saved_light();
     }
 
     [[nodiscard]] bool follows(PrinterState& state) const {
@@ -196,6 +198,8 @@ class ChamberLightSleepWiring {
             [] { return light_held(); },
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },
+            // Between a printer switch and the next bind() the owed light is the other printer's.
+            [this] { return takes_gcode_now() && Config::get_instance()->df() == bound_config_; },
             [leds](const std::string& id) { return leds().capture_look(id); },
             [leds](const std::string& id) {
                 leds().set_power({id}, false, /*silent=*/true, /*fade=*/true);
@@ -230,6 +234,7 @@ class ChamberLightSleepWiring {
     light_hold::SleepReporter reporter_;
     led::ChamberLightSleepFollower follower_;
     lv_timer_t* timer_ = nullptr;
+    std::string bound_config_; ///< config path of the printer last bound
     ObserverGuard setting_observer_;
     ObserverGuard light_state_observer_;
     std::optional<SleepReportFeed> feed_;
@@ -249,8 +254,9 @@ bool printer_takes_gcode(PrinterState& state) {
 }
 
 SleepReportFeed::SleepReportFeed(light_hold::SleepReporter& reporter, PrinterState& state,
-                                 const std::string& printer_id)
-    : reporter_(reporter), state_(state), lifetime_(state.get_subjects_lifetime()) {
+                                 const std::string& printer_id, std::function<void()> on_ready)
+    : reporter_(reporter), state_(state), on_ready_(std::move(on_ready)),
+      lifetime_(state.get_subjects_lifetime()) {
     reporter_.on_printer_changed(printer_id);
     // Both observers fire once on registration, which pays a wake owed to this printer.
     auto& net = state.network_state();
@@ -274,6 +280,9 @@ void SleepReportFeed::on_change() {
     }
     if (printer_takes_gcode(state_)) {
         reporter_.on_printer_ready();
+        if (on_ready_) {
+            on_ready_();
+        }
     }
 }
 
