@@ -4607,6 +4607,7 @@ translations:
   This will restart Klipper firmware. Any active operations will be interrupted.: Klipper-Firmware
     wird neu gestartet. Aktive Vorgänge werden unterbrochen.
   This will restart Klipper.: Dies startet Klipper neu.
+  This will restart Klipper. The running print will be lost.: Dies startet Klipper neu. Der laufende Druck geht verloren.
   This will restore the default jog step distances for all three modes.: Dies stellt die Standard-Schrittweiten für alle drei Modi wieder her.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Dies speichert den Z-offset und startet Klipper neu, um die Konfiguration zu schreiben. Der Drucker wird kurz getrennt.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

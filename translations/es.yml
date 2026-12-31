@@ -4600,6 +4600,7 @@ translations:
   This will restart Klipper firmware. Any active operations will be interrupted.: Se
     reiniciará el firmware de Klipper. Las operaciones activas se interrumpirán.
   This will restart Klipper.: Esto reiniciará Klipper.
+  This will restart Klipper. The running print will be lost.: Esto reiniciará Klipper. Se perderá la impresión en curso.
   This will restore the default jog step distances for all three modes.: Esto restablecerá las distancias de paso predeterminadas para los tres modos.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Esto guardará el Z-offset y reiniciará Klipper para escribir la configuración. La impresora se desconectará brevemente.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

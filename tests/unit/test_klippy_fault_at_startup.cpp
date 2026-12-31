@@ -16,6 +16,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/fake_connection_test.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "app_globals.h"
 #include "klippy_state.h"
@@ -202,6 +203,13 @@ TEST_CASE_METHOD(StartupFaultFixture, "Nothing shows before Klippy reports a sta
     CHECK(recovery_card() == nullptr);
     CHECK(EmergencyStopOverlayTestAccess::recovery_reason(EmergencyStopOverlay::instance()) ==
           RecoveryReason::NONE);
+
+    // Nor does it prove Klipper has halted: a restart still asks.
+    lv_xml_get_event_cb(nullptr, "advanced_firmware_restart_clicked")(nullptr);
+    process_lvgl(50);
+    REQUIRE_FALSE(helix::test::top_modal_text().empty());
+    helix::test::answer_top_modal("btn_secondary");
+    process_lvgl(50);
 }
 
 TEST_CASE_METHOD(StartupFaultFixture, "A printer in error at connect shows Klipper's reason",
