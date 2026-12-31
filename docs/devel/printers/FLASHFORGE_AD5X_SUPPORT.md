@@ -4,7 +4,7 @@
 
 The FlashForge Adventurer 5X is served by the **unified MIPS32 target**: `ad5x` is an alias of `mips`, so it shares one binary, toolchain and release asset with the Creality K1 series and the Creator 5 Pro. The AD5X is a multi-color 3D printer with a 4-channel IFS (Intelligent Filament System).
 
-**Status: Active testing** — prebuilt binaries are included in releases. See [issue #203](https://github.com/prestonbrown/helixscreen/issues/203).
+**Status: Tested**: prebuilt binaries are included in releases. See [issue #203](https://github.com/prestonbrown/helixscreen/issues/203).
 
 ## Hardware
 
@@ -99,7 +99,7 @@ Consequences, all handled in `include/z_offset_persistence.h`:
 | Live offset reads 0.000 whenever idle | Display the stored value instead while idle; the live one is authoritative only mid-print |
 | Stored value lives in `save_variables.variables.gcode_offsets.z` (mm) | `save_variables` is subscribed for any printer exposing `SAVE_ZMOD_DATA`, independently of the IFS subscription |
 | Relative `SET_GCODE_OFFSET Z_ADJUST=` resolves against the zeroed live offset, and the override persists the result | Idle adjustments send an absolute `Z=` computed from the displayed base |
-| Reload at print start ships off | `SAVE_ZMOD_DATA LOAD_ZOFFSET=1` sent once per session, while idle |
+| Reload at print start ships off | `SAVE_ZMOD_DATA LOAD_ZOFFSET=1` sent once per printer, while idle, and recorded in the config |
 
 ZMOD's own docs describe the idle reading as "for reference only". Note also that
 the native-screen and screenless offsets are stored separately — `LOAD_ZOFFSET_NATIVE`
@@ -108,7 +108,7 @@ copies one to the other, and HelixScreen does not call it.
 ### Z-Mod 1.7.5: native .3mf and the print-start tool map
 
 This section applies to every Z-Mod printer (AD5M, AD5X, Creator 5 Pro), because the
-behaviour lives in Z-Mod's Moonraker fork,
+behavior lives in Z-Mod's Moonraker fork,
 [ghzserg/zmod_moonraker](https://github.com/ghzserg/zmod_moonraker), which all three run.
 The AD5M and Creator 5 pages link here.
 
@@ -135,7 +135,7 @@ metadata's `plate_index`. The start becomes `_ZSDCARD_PRINT_FILE FILENAME="..."`
 otherwise, followed by `PLATE=<n>` when a plate is known. A non-empty `tools` appends
 `SILENT=1 AUTO_ASSIGN=0` and one `T<i>=<slot>` for each numeric entry, where the index is the
 G-code tool and the value the 1-based physical slot (`"2,,1"` gives `T0=2 T2=1`). `SILENT=1`
-suppresses Z-Mod's colour prompt, and `AUTO_ASSIGN=0` stops its auto-assign from overriding
+suppresses Z-Mod's color prompt, and `AUTO_ASSIGN=0` stops its auto-assign from overriding
 the map ([#2033](https://github.com/prestonbrown/helixscreen/issues/2033)). Plugins reach
 the same path through `klippy_apis.start_print(filename, tools=...)`, which is how the
 HelixPrint plugin can carry the map for a rewritten file
@@ -155,7 +155,7 @@ further; see that page's tool changer section.
 
 **The preprocessor is G-code only.** Z-Mod's slicer post-processing script
 (the `zmod_preprocess` binaries, or the zmod-preprocess Python and shell scripts) is not needed for a .3mf: the
-[Global settings page](https://wiki.zmod.link/Global/) says scanning and colour mapping are
+[Global settings page](https://wiki.zmod.link/Global/) says scanning and color mapping are
 instant for 3MF, and that `FORCE_MD5` "only applies when sending G-code. Not required for
 3MF."
 
@@ -435,17 +435,17 @@ Two major IFS macro packages exist for ZMOD. Both use the same `save_variables` 
 | **Start UI** | No | Dialog-based tool-to-port assignment at print start |
 
 **Backup/failover** in both plugins (and in stock zMod — see below) requires a candidate slot
-whose material type AND colour both exactly match the spent slot's, and whose own port sensor
+whose material type AND color both exactly match the spent slot's, and whose own port sensor
 reads filament present. In a typical multicolor print each slicer tool maps to a distinct
-colour, so switchover silently falls through to "no match → pause" unless the user has loaded
-a same-colour duplicate spool. That is the user-config outcome ninjamida's report described as
+color, so switchover silently falls through to "no match → pause" unless the user has loaded
+a same-color duplicate spool. That is the user-config outcome ninjamida's report described as
 "bambufy does not support multicolor" — no plugin (nor stock zMod) disables switchover in
 multicolor by code.
 
 > **Stock zMod has its own switchover.** Before any plugin is installed, `ANALOG_PRUTOK`
 > (`zmod_ifs.py:cmd_ANALOG_PRUTOK`) is wired to `head_switch_sensor`'s `runout_gcode`
 > (`ad5x_display_off.cfg`). zmod's user-facing name for this is **"Infinite Spool
-> Mode"**. Same type+colour+present match rule as the plugins. Always on, no toggle.
+> Mode"**. Same type+color+present match rule as the plugins. Always on, no toggle.
 > Confirmed from zmod 1.7.1 source and on-device by raza616.
 
 Both packages use **1-based port numbering** for hardware (ports 1-4) and define the same G-code commands (`IFS_F10`, `IFS_F11`, `IFS_F24`, `IFS_F39`, `SET_EXTRUDER_SLOT`).
@@ -462,7 +462,7 @@ Mostly unused by HelixScreen; `variable_backup` is the exception.
 | `variable_e_feedrates` | Per-tool extrusion feedrates |
 | `variable_kamp` | KAMP (adaptive bed mesh) enabled |
 | `variable_line_purge` | Purge line at print start |
-| `PAUSE REASON=` values | `jam`, `broken`, `runout`, `empty`, `backup`, `nobackup`, `loading` (the `nobackup` reason is bambufy-only, emitted on a backup-enabled runout with no same-type+colour match — `bambufy.cfg`) |
+| `PAUSE REASON=` values | `jam`, `broken`, `runout`, `empty`, `backup`, `nobackup`, `loading` (the `nobackup` reason is bambufy-only, emitted on a backup-enabled runout with no same-type+color match: `bambufy.cfg`) |
 
 ### Known Issue: Zmod Slot Renumbering
 

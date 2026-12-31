@@ -1,6 +1,6 @@
 # The Settings File
 
-HelixScreen keeps every setting in one file called `settings.json`. Almost everything in it can be changed from the touchscreen, so you rarely need to open it. This page explains where it lives, how it is organised, and how to recover or reset it.
+HelixScreen keeps every setting in one file called `settings.json`. Almost everything in it can be changed from the touchscreen, so you rarely need to open it. This page explains where it lives, how it is organized, and how to recover or reset it.
 
 [Back to the Configuration Reference](../CONFIGURATION.md)
 
@@ -32,7 +32,7 @@ The setup wizard creates the file on first start. Installing or updating HelixSc
 
 ---
 
-## How the file is organised
+## How the file is organized
 
 The file is JSON. It holds two kinds of settings:
 

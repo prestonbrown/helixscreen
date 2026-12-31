@@ -18,7 +18,7 @@ Once COSMOS runs on the printer, the steps are the Centauri Carbon's: [Step 2: I
 
 What was checked on that printer:
 
-- the picture is the right way round, touch lines up and greys look grey;
+- the picture is the right way round, touch lines up and grays look gray;
 - about 27 MB of memory was still free after a print.
 
 A Centauri Carbon 2 without CANVAS has not been tried yet.

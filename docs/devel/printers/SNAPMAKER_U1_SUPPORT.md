@@ -142,10 +142,10 @@ make package-snapmaker-u1
 
 ### One-Line Install (Recommended)
 
-For end users with Extended Firmware already installed, the easiest path is the hosted installer:
+The hosted installer works on stock 1.2+ with Root access and on PAXX:
 
 ```bash
-# Install on U1 (requires extended firmware and SSH access)
+# Run on the U1 over SSH
 curl -sSL https://releases.helixscreen.org/install.sh | sh
 ```
 
@@ -204,6 +204,11 @@ ssh root@<printer-ip> "curl -sSL https://releases.helixscreen.org/install.sh | s
 > ```bash
 > ssh root@<printer-ip> "killall helix-screen helix-watchdog 2>/dev/null; chmod +x /usr/bin/gui; rm -rf /userdata/helixscreen; reboot"
 > ```
+
+On stock firmware the same restore is on the screen, with no SSH: **Settings > System >
+Restore Stock Screen** (refused while a print is running). It writes a trigger file that the
+boot hook acts on, running the uninstaller's own restore
+(`scripts/lib/installer/u1_stock_ui.sh`, `include/u1_stock_screen.h#restore_stock_screen_offered`).
 
 The stock UI binary lives on the read-only SquashFS rootfs and is only disabled, never deleted — it cannot be damaged by HelixScreen deployment.
 
@@ -407,7 +412,7 @@ Verified against two real slices: a single-color file with `enable_pressure_adva
 
 **HelixScreen relevance:** the routine is gated on the print task's `flow_calibrate` flag (disable-able per job), and emits `SET_MAIN_STATE MAIN_STATE=FLOW_CALIBRATION` plus per-extruder `{EXTRUDER}_FLOW_CALIBRATING` action codes — both surfaceable in the UI during the pre-print phase.
 
-**Running it outside a print.** `SM_PRINT_FLOW_CALIBRATE` is the print-job wrapper and returns without a word when no print task is running. The routine itself is `FLOW_CALIBRATE`, registered by the same Python extra (listed in `/printer/gcode/help`, never a `gcode_macro`). `FLOW_CALIBRATE TEMP=<c>` calibrates the **mounted** extruder: it homes X/Y if needed, moves to the discard position, heats to `TEMP` (clamped to the heater's limits), purges through about five candidates and applies and saves the result. The flow calibrator has no status object, so the capability is recognised by `filament_parameters`, the Snapmaker extra it cannot run without. Its console lines:
+**Running it outside a print.** `SM_PRINT_FLOW_CALIBRATE` is the print-job wrapper and returns without a word when no print task is running. The routine itself is `FLOW_CALIBRATE`, registered by the same Python extra (listed in `/printer/gcode/help`, never a `gcode_macro`). `FLOW_CALIBRATE TEMP=<c>` calibrates the **mounted** extruder: it homes X/Y if needed, moves to the discard position, heats to `TEMP` (clamped to the heater's limits), purges through about five candidates and applies and saves the result. The flow calibrator has no status object, so the capability is recognized by `filament_parameters`, the Snapmaker extra it cannot run without. Its console lines:
 
 | Line | Meaning |
 |---|---|
@@ -793,7 +798,7 @@ The `AmsBackendSnapmaker` backend parses RFID data from `filament_detect.info` w
 The U1 maps 32 logical tools onto 4 physical heads through `extruder_map_table`, and that table
 — not the physical toolhead layout — is what decides which head prints a given `Tn`. HelixScreen
 both writes it (the pre-print `SET_PRINT_EXTRUDER_MAP` sequence, one line per used tool) and
-reads it back (`AmsBackendSnapmaker::get_tool_mapping()`), so the live preview colours each
+reads it back (`AmsBackendSnapmaker::get_tool_mapping()`), so the live preview colors each
 tool by the toolhead that will actually print it instead of inferring a mapping from the slicer
 palette. Two properties make the read safe:
 
@@ -827,7 +832,7 @@ The primary source for filament info. Populated by the stock firmware's task man
 | `filament_sku` | `[900001,...]` | ❌ | Snapmaker product SKU |
 | `filament_soft` | `[false,...]` | ❌ | Soft filament flag (TPU etc.) |
 | `filament_edit` | `[false,...]` | ❌ | Whether user has edited filament info |
-| `extruder_map_table` | `[0,1,2,3,0,...(x32)]` | ✅ | **Logical tool → physical head routing for the running print.** Published by `AmsBackendSnapmaker::get_tool_mapping()`; the live preview colours each tool by the toolhead that actually prints it. Only read while `extruders_used` says a task is configured — idle it holds a default identity that would read as "no remap". |
+| `extruder_map_table` | `[0,1,2,3,0,...(x32)]` | ✅ | **Logical tool → physical head routing for the running print.** Published by `AmsBackendSnapmaker::get_tool_mapping()`; the live preview colors each tool by the toolhead that actually prints it. Only read while `extruders_used` says a task is configured: idle it holds a default identity that would read as "no remap". |
 | `extruders_used` | `[false,...]` | ✅ | Which heads the current task uses. Gates whether `extruder_map_table` may be read at all (all-false = no task configured). |
 | `extruders_replenished` | `[0,1,2,3]` | ❌ | Auto-replenish mapping |
 | `auto_replenish_filament` | `true` | ❌ | Auto-replenish enabled |

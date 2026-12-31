@@ -23,6 +23,7 @@ you want the 15-minute whole-app mental model.
 | change boot or shutdown ordering, or what a printer switch rebuilds | [11 - Startup & shutdown](11-startup-shutdown.md) |
 | work on updates, sound, LED, telemetry, or plugins | [12 - System services](12-system-services.md) |
 | add a peripheral or remote-control the UI | [13 - Peripherals & remote](13-peripherals.md) |
+| work on Screen Sharing or Web Setup | [13 - Peripherals & remote](13-peripherals.md#screen-sharing-and-web-setup), then [REMOTE_SCREEN](../REMOTE_SCREEN.md) and [WEB_SETUP](../WEB_SETUP.md) |
 | make HelixScreen run on a new board | [14 - Build & platforms](14-build-platforms.md), then [BUILD_SYSTEM](../BUILD_SYSTEM.md) |
 | pay down tech debt | [15 - Known debt](15-known-debt.md) |
 | work on the G-code viewer, the print-status preview, or object picking | [16 - G-code pipeline](16-gcode-pipeline.md), then [EXCLUDE_OBJECTS](../EXCLUDE_OBJECTS.md) |

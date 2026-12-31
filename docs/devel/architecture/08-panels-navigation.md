@@ -8,12 +8,12 @@ How many of each, with the command that counts it so you can re-run it:
 |---------|-------|--------|
 | Nav-root panels | 6 | `helix::PanelId` ([`include/ui_nav.h#PanelId`](../../../include/ui_nav.h)) - matches the six panel children of [`ui_xml/app_layout.xml#panel_container`](../../../ui_xml/app_layout.xml) |
 | `PanelBase` subclasses | 11 | `rg -l '^class \w+ : public PanelBase' include src -g '*.h'` - 6 roots + 5 pushed as overlays or dev-only (AMS, AMS Overview, notification history, power, glyphs) |
-| `OverlayBase` subclasses | 81 | `rg -l '^class \w+ : public OverlayBase' include src -g '*.h'` |
-| `Modal` subclasses | 46 | `rg 'class \w+ : public Modal \{' include src -g '*.{h,cpp}'` minus the doc comment in [`include/ui_modal.h`](../../../include/ui_modal.h) |
-| XML overlay/modal/panel files | 68 / 51 / 34 | `ls ui_xml | grep -c overlay` (and `modal`, `_panel`) out of ~280 top-level XML files plus ~195 in `ui_xml/components/` |
-| `src/ui` file prefixes | 30 / 15 / 35 | `find src/ui -name 'ui_panel_*.cpp'`, `ui_overlay_*.cpp`, `*_modal.cpp` - the prefix spread is itself evidence of the naming trap |
+| `OverlayBase` subclasses | 128 | `rg 'class \w+ (final )?: public OverlayBase' include src` |
+| `Modal` subclasses | 33 | `rg 'class \w+ (final )?: public Modal\b' include src`, not counting the doc comment in [`include/ui_modal.h`](../../../include/ui_modal.h) |
+| XML overlay/modal/panel files | 115 / 41 / 40 | `ls ui_xml | grep -c overlay` (and `modal`, `_panel`) out of ~360 top-level XML files plus ~340 in `ui_xml/components/` |
+| `src/ui` file prefixes | 32 / 18 / 27 | `find src/ui -name 'ui_panel_*.cpp'`, `ui_overlay_*.cpp`, `*_modal.cpp` - the prefix spread is itself evidence of the naming trap |
 
-Filename counts are the trap, in both directions: [`console_panel.xml`](../../../ui_xml/console_panel.xml), [`bed_mesh_panel.xml`](../../../ui_xml/bed_mesh_panel.xml), and [`ams_panel.xml`](../../../ui_xml/ams_panel.xml) are pushed as *overlays* (the first two classes derive from `OverlayBase`; `AmsPanel` is a `PanelBase` opened by hand), while only 13 of the 81 overlay classes are declared in `ui_overlay_*.h` headers - the rest are spread across `ui_panel_*.cpp`, `ui_settings_*.cpp`, and feature files. The C++ base class is the taxonomy; the filename is not.
+Filename counts are the trap, in both directions: [`console_panel.xml`](../../../ui_xml/console_panel.xml), [`bed_mesh_panel.xml`](../../../ui_xml/bed_mesh_panel.xml), and [`ams_panel.xml`](../../../ui_xml/ams_panel.xml) are pushed as *overlays* (the first two classes derive from `OverlayBase`; `AmsPanel` is a `PanelBase` opened by hand), while only 16 of the 128 overlay classes are declared in `ui_overlay_*.h` headers - the rest are spread across `ui_panel_*.cpp`, `ui_settings_*.cpp`, and feature files. The C++ base class is the taxonomy; the filename is not.
 
 Scope boundaries: chapter 01 owns the XML engine - how a file becomes widgets and how bindings resolve - so this chapter starts at "the widget tree exists." Chapter 03 owns the queueing and deferred-deletion rules the navigation bodies apply mechanically. Home-screen widgets take the `PanelWidget` path instead (chapter 09 of this series). Modal internals below the API - `ui_dialog` rendering, animation details - belong to [`docs/devel/MODAL_SYSTEM.md`](../MODAL_SYSTEM.md).
 

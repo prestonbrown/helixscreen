@@ -5,7 +5,7 @@ first-run configuration wizard (`src/ui/wizard/ui_wizard_printer_identify.cpp`),
 Image picker overlay (`src/ui/printers/ui_overlay_printer_image.cpp`), and the home panel's
 printer widget (`src/ui/panel_widgets/printer_image_widget.cpp`).
 
-92 PNGs, ~30 MB. PNG is the only format here; nothing loads a `.jpg` or `.webp` from
+92 PNGs, ~15 MB. PNG is the only format here; nothing loads a `.jpg` or `.webp` from
 this directory.
 
 ## Which printer gets which image
@@ -128,7 +128,7 @@ hand-tagged in `assets/images/printers/regions.json`:
 ```
 
 - Points are normalized 0..1 over the source PNG. The prerendered tiers and the exact-size
-  cache are aspect-preserving, centred resizes of that PNG, so one set of numbers holds at
+  cache are aspect-preserving, centered resizes of that PNG, so one set of numbers holds at
   every rendered size.
 - `bed` is the plate's top surface as a quad, in perspective as pictured: near-left,
   near-right, far-right, far-left corner. It hugs the build sheet the print sits on, not the

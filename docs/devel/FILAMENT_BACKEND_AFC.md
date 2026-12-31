@@ -100,8 +100,9 @@ dialogs hold slot numbers, so `reorganize_slots()` never moves a lane once the n
   its bays read EMPTY, carry no tool, and take no commands. Back again, it has its old numbers.
   AFC wipes a released lane's spool; those frames are skipped (`lane_released_locked()`), so
   they are not read as an eject.
-- The next connect builds a new backend, which puts the units in lane order again. A unit
-  removed from the config stays absent until then: a Klipper restart keeps the backend.
+- The next connect, or a Klipper restart (`AmsBackendAfc::on_klipper_restarted`), numbers the
+  slots anew from the units' lists, in lane order. So a unit or lane removed from the config
+  goes away at the restart that applies the change.
 - Only a lane that moves to another unit, or a unit other than the last that gains lanes, still
   numbers the slots anew. BridgeBox does neither: a bay's lanes are fixed.
 
@@ -129,6 +130,11 @@ Real production data from a 6-toolhead mixed system:
 **The `map` field represents virtual tool numbers for AFC's internal routing, not physical toolheads.** The UI must use topology to determine physical tool count for drawing nozzles:
 - PARALLEL: `tool_count = max_tool - min_tool + 1` (each map value = different nozzle)
 - HUB: `tool_count = 1` (all map values = same nozzle)
+
+**A lane can carry several tools** (AFC's virtual-tools firmware). `map` then lists them and
+`current_map` names the one in use. The slot resolves tool changes through one of them, the
+`current_map` tool, else the lowest listed, and keeps the whole list in `SlotInfo::lane_tools`
+for display (`src/printer/ams_backend_afc_status.cpp#apply_lane_status`).
 
 **Multiple tool mapping refuses remaps here.** AFC's `enable_multiple_mapping` (turned on
 with `AFC_ENABLE_MULTIPLE_MAPPING`, published as the `multiple_tool_mapping` value on the
@@ -203,7 +209,7 @@ registers, so none of them is offered as a standalone runout switch in sensor se
 setup wizard: the bare `tool_start` / `tool_end`, `quiet_mode`, each lane's `<lane>_prep`,
 `<lane>_load` and `<lane>_selector`, each hub's `<hub>_Hub`, each buffer's `<buffer>_expanded` /
 `<buffer>_compressed`, every `*_home_pin`, and each `[AFC_extruder <name>]`'s `<name>_tool_start` /
-`<name>_tool_end`. On a CANVAS it also claims the stock `filament_sensor` and `filament_motion`.
+`<name>_tool_end`. On a CANVAS whose config has removed the stock `filament_sensor` switch or `filament_motion` sensor (COSMOS's `canvas.cfg` removes both), it also claims that name.
 The per-extruder names are matched against `PrinterDiscovery::afc_extruder_names()`, collected
 from the `AFC_extruder <name>` objects. Claiming them is a safety matter, not tidiness: AFC DEV's
 `pin_tool_start: virtual` sensor is a software switch whose `ENABLE` sets AFC's toolhead load
@@ -430,7 +436,7 @@ returned it, nothing on that unit owns the obstruction, no lane reset can ever c
 comes out by hand. AFC reaches the same conclusion on the load path: AFC.py raises *"Hub not
 clear when trying to load. Please check that hub does not contain broken filament and is
 clear"*. This case is not exotic; it occurred twice in one evening on the `.112` rig. A recovery
-flow modelled only on "which lane is it" never terminates here.
+flow modeled only on "which lane is it" never terminates here.
 
 **`AFC_LANE_RESET`'s toolhead guard does not actually stop it.** In v1.2.0 (`a06f14d`) the
 hub-clear guard has a `return`; the toolhead guard does not:
@@ -683,7 +689,7 @@ and substring-matches, so `AFC_Brush: Clean Nozzle`, `AFC Brush - Clean nozzle` 
 | `// AFC_Brush: …` (`Clean Nozzle`, `Move to Brush.`, `Y Brush Moves`, `X Brush Moves`) | `brush` |
 | `// AFC_Poop: …` (`Starting poop`, `Move To Purge Location`) | `poop` |
 | `// AFC_Kick: …` | `kick` |
-| `// AFC_Park: Park Toolhead` | *(none)* — AFC's park has no step in the template, so it stays unmatched rather than borrowing a neighbour. Adding it would mean adding a real phase. |
+| `// AFC_Park: Park Toolhead` | *(none)* — AFC's park has no step in the template, so it stays unmatched rather than borrowing a neighbor. Adding it would mean adding a real phase. |
 | `// Smart Park location: N,N.`, `// Moving filament tip N.Nmms`, `// DESCRIBE_COLOR: …`, `// TOOLCHANGE: filament …`, `// Run Current: …`, `// pressure_advance: N`, `//      Change N out of N` | *(none)* |
 
 `// KAMP purge is not using firmware retraction…` does match `poop` via the loose `purg` needle.
@@ -716,7 +722,7 @@ When neither matcher claims a line, `INarrationMatcher::is_narration_drift_candi
 is worth a deduped `debug` log. AFC's answer is deliberately looser than its matchers (any line
 naming `afc` or a `lane` — the hint exists to catch *rewording*, which by definition no matcher
 recognizes) minus the lines it emits every toolchange that have no phase by design (`tool change`,
-`already loaded`, `total change time`, `rotation distance reset`). Grep `[GcodeNarration] no phase
+`toolchange`, `already loaded`, `total change time`, `rotation distance reset`). Grep `[GcodeNarration] no phase
 matched` after an AFC upgrade.
 
 #### Channel 3 — `!!` lane faults, and the position diagram welded to them
@@ -776,21 +782,21 @@ to the int subject `fault_path_segment` and returns the stripped text:
 | `printer.AFC.message` -> `AmsAction::ERROR` -> `AmsPanel` | `AmsLoadingErrorModal` | `ui_panel_ams.cpp` `show_loading_error_modal()` |
 
 All three can fire for the same fault. The graphic itself is `ui_xml/components/fault_path.xml` —
-four labelled checkpoints joined by the three **gaps** between them, all bound to
+four labeled checkpoints joined by the three **gaps** between them, all bound to
 `fault_path_segment` alone; 0 (`PathSegment::NONE`) hides the whole component.
 
 **The gap, not the checkpoint, is what gets marked**, and that is not cosmetic. AFC's own art is
 three sections under four labels (`Spool`→`Lane`, `Lane`→`Hub`, `Hub`→`Toolhead`), which is why it
 is so often misread as being off by one. The source settles it: `did not trigger hub sensor` fires
 *after* `cur_lane.loaded_to_hub = True`, and `pre extruder gear toolhead sensor` fires while homing
-down the bowden past an already-cleared hub. Both are failures *between* checkpoints. Colouring the
+down the bowden past an already-cleared hub. Both are failures *between* checkpoints. Coloring the
 checkpoint red would tell the user the hub failed, about a hub the filament passed cleanly. The one
 exception is `post extruder gear toolhead sensor`, which genuinely fails *at* the toolhead — the
 filament cleared the sensor and jammed in the extruder gears — so `TOOLHEAD` marks the node itself.
 
 Position alone is not enough on its own, though: it says which element differs from its
-neighbours, not that the difference means failure, and red-against-green is precisely the pair a
-colourblind user cannot separate (#1196). So the label row names the failure in words: *Stopped*
+neighbors, not that the difference means failure, and red-against-green is precisely the pair a
+colorblind user cannot separate (#1196). So the label row names the failure in words: *Stopped*
 sits under the failing gap, between the two checkpoint names that bound it, and for `TOOLHEAD`
 *Jammed* takes the toolhead's own label, since that fault happens at a node rather than in a gap.
 Each word is bound to one segment value, so exactly one shows and the strip stays two rows tall.
@@ -860,7 +866,8 @@ punctuation:
 | `clean nozzle`, `cleaning nozzle`, `brush` | `brush` | `config/macros/Brush.cfg` (`AFC_BRUSH`) |
 | `purg`, `poop` | `poop` | `AFC_POOP`, in AFC's shipped `config/macros/` |
 | `kick` | `kick` | `AFC_KICK`, same |
-| `cut` | `cut` | `AFC_CUT`, same |
+| `cut`, a line starting `afc cut ` | `cut` | `AFC_CUT`, same |
+| `tip form` | `form_tip` | extras/AFC_form_tip.py |
 | `retract` | `unload` | `AFC_CUT`'s retract step (#1046) |
 | `to hub`, `feed`, `loading lane` | `feed` | extras/AFC_functions.py, extras/AFC_BoxTurtle.py |
 | `heat` | `heat` | toolhead heat-up narration |
@@ -1285,12 +1292,13 @@ The assign moves the lane to that extruder, unloading it first where it is loade
 keeps the choice outside a print. Outside a print a refused assign raises, which ends the load.
 In a paused print AFC reports the refusal as its own error and still answers ok
 (AFC_BridgeBox_switch.py `_refuse`), so Klipper's answer proves nothing: `AmsBackendAfc::send_job()`
-sends the assign alone, asks for the switch's `lanes`, and sends the `CHANGE_TOOL` only when they
-show the lane on the picked head's extruder. Otherwise the load ends in ERROR and nothing is
-loaded. The assign can take minutes, so the print state is checked again before the `CHANGE_TOOL`:
-a print that runs, or a Resume this screen has sent (`PrinterPrintState::resume_sent()`), ends the
-load the same way, and so does an assign that outlasts its command timeout, once Klipper is through
-it. Picking the head the lane feeds now sends the load alone.
+sends the assign alone, waits with `M400` until Klipper's queue is through, asks for the switch's
+`lanes` and `pause_resume`, and sends the `CHANGE_TOOL` only when they show the lane on the picked
+head's extruder. Otherwise the load ends in ERROR and nothing is loaded. The assign can take
+minutes, so the print is checked again: a load asked for in a paused print ends the same way once
+the print is no longer paused (a Resume from any screen), as does any load while a print runs, and
+an assign that outlasts its command timeout, once Klipper is through it. Picking the head the lane
+feeds now sends the load alone.
 
 #### Spool tags from ACE and CFS units
 
@@ -1306,13 +1314,20 @@ view and Reset to tag work as on the native ACE and CFS backends. A TD-1 scan is
 measurement (`scanned_color_rgb`), shown on the editor's own Measured row. AFC applies a tag itself (`SET_COLOR` / `SET_MATERIAL` /
 `SET_SPOOL_ID`), so nothing here writes one back.
 
+#### Scanning a tag on request (`AFC_RFID_scan`)
+
+The `AFC_RFID_scan` object's `lanes` names every lane with a tag reader, each true while a read
+can run. The backend answers `IRfidScan` (`include/ams_rfid_scan.h`) from it: **Scan Spool Tag**
+in the slot menu shows on those lanes and sends `AFC_RFID_SCAN LANE=<lane>`. What it reads
+arrives as the lane's ordinary spool data.
+
 #### Unit drawings
 
 The `kShellRows` table in `src/ui/filament/ams_unit_shell.cpp` matches AFC's type token at the
 start of the unit's name: an `ACE <name>` or `ACE2 <name>` unit draws as the ACE Pro (one
 drawing serves the ACE Pro and the ACE Pro 2), and a `CFS <name>` unit as the CFS. A
-`Claymore` unit keeps the generic tray: no drawing of it exists, and the HTLF drawing is
-deliberately not matched to it. A `canvas <name>` unit draws as the Elegoo CANVAS.
+`Claymore <name>` unit (the HTLF 2) has its own drawing, and `AFC_BambuAMS` and BMCU units
+draw as the model AFC reports. A `canvas <name>` unit draws as the Elegoo CANVAS.
 
 #### Elegoo CANVAS (`AFC_canvas <name>`)
 
@@ -1434,9 +1449,9 @@ Only one of the three missing capabilities is unavailable by any other route:
 |---|---|---|
 | Filament name / vendor | **Available** — `SpoolmanManager::find_identity()` resolves them from the lane's `spool_id`, and `resolve_filament_label()` (`ams_state.cpp`) already consumes it. Bundle L53W5PKG rendered "LDO Industry Blue" on a pre-1.2.0 lane. | Needs the upgrade |
 | Weights | Available — the Spoolman poll updates slot weights directly | Needs the upgrade |
-| Multi-colour swatch | **Needs the upgrade.** The automatic lane sync only ever takes `multi_color_hexes` from `lane_data`; `apply_spool_to_slot()`, the one path that copies Spoolman's copy of it, serves manual external-spool assignment rather than the AFC lane refresh. | Needs the upgrade |
+| Multi-color swatch | **Needs the upgrade.** The automatic lane sync only ever takes `multi_color_hexes` from `lane_data`; `apply_spool_to_slot()`, the one path that copies Spoolman's copy of it, serves manual external-spool assignment rather than the AFC lane refresh. | Needs the upgrade |
 
-So the toast leads with multi-colour and qualifies names as needing Spoolman otherwise. It is
+So the toast leads with multi-color and qualifies names as needing Spoolman otherwise. It is
 deliberately **not** branched on `is_spoolman_available()`: the feature probe and Spoolman
 discovery both land during startup with no ordering guarantee, and the notice is latched to
 fire once ever, so a mis-timed read would pin the wrong variant permanently.
@@ -1447,7 +1462,7 @@ AFC's `lane_data_enabled` reports whether Moonraker has the (now unused) `[lane_
 section, not whether the namespace holds data; `send_lane_data()` writes regardless. A
 live BoxTurtle on 2026-07-26 had `lane_data_enabled=false` with a fully populated
 namespace. Lanes are initialized from `PrinterCapabilities` discovery first, so the query
-only ever supplements colours / materials / spool ids; a missing namespace just errors and
+only ever supplements colors / materials / spool ids; a missing namespace just errors and
 the probe stays silent.
 
 ---

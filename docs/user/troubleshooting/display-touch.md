@@ -20,7 +20,7 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
    # Check assets exist (Pi: ~/helixscreen or /opt/helixscreen)
    ls -la ~/helixscreen/assets/
    ls -la ~/helixscreen/assets/fonts/
-   ls -la ~/helixscreen/xml/
+   ls -la ~/helixscreen/ui_xml/
    ```
 
 2. **Wrong display backend for your hardware**
@@ -260,7 +260,7 @@ The interface is sized by the screen's resolution and by the **UI Scale** settin
 
 **Fix:**
 
-- **Everything too small:** open **Settings > Display > UI Scale**, pick a size above 100%, and restart HelixScreen. See [UI Scale](../guide/settings/display.md#ui-scale). The `helixscreen.env` equivalent is a `HELIX_DPI` above `225` (for example `300` is about 124%, `400` about 156%), which only applies while UI Scale is on Automatic.
+- **Everything too small:** open **Settings > Display > UI Scale**, pick a size above 100%, and restart HelixScreen. See [UI Scale](../guide/settings/display.md#ui-scale). The `helixscreen.env` equivalent is a `HELIX_DPI` above `225` (for example `300` is about 133%, `400` about 178%), which only applies while UI Scale is on Automatic.
 - **Everything too large:** if UI Scale is above 100%, set it to 100%. Nothing shrinks the interface below 100%, and a `HELIX_DPI` of 225 or lower changes nothing. Controls are sized for the resolution's layout size, so on a monitor that offers several modes a higher resolution (`HELIX_SCREEN_SIZE`) gives them proportionally less of the screen.
 
 > **Tip:** If instead the *whole layout tier* is wrong, for example a compact phone-style layout on a big screen, or vice versa, the resolution rather than the DPI is being mis-detected. Force a layout size with `HELIX_SCREEN_SIZE` (named preset `micro`/`tiny`/`small`/`medium`/`large`/`xlarge`, or `WxH` like `1024x600`), covered in [The picture is the wrong size or resolution](#the-picture-is-the-wrong-size-or-resolution).
@@ -295,10 +295,10 @@ Contributions are very welcome here and only need XML, not C++, see the [UI Cont
 
 - A widget vanished from the home screen and did not come back after a restart or an update
 - **Tips** in particular is missing on a portrait-mounted screen
-- You saw a message like *"'Tips' removed, grid full"* even though the grid looked far from full
-- A *"'Fan Speeds' removed, grid full"* message appears again on every launch
+- You saw a message that **'Tips' was removed** because of **grid full**, even though the grid looked far from full
+- The same message about another widget appears again on every launch
 
-**Why it happens.** A widget is switched off, and put back in the Widget Catalog, when it is too big for the grid at any size (a wide widget on a narrow portrait screen), or when the grid had no free cell for it. A widget that only lacks a free cell keeps its enabled setting and places itself again as soon as a cell frees up. The *"removed, grid full"* message appears only when the widget was on your screen and lost its spot. If it repeats on every launch, check that the widget fits the grid at your screen size, as described above.
+**Why it happens.** A widget is switched off, and put back in the Widget Catalog, when it is too big for the grid at any size (a wide widget on a narrow portrait screen), or when the grid had no free cell for it. A widget that only lacks a free cell keeps its enabled setting and places itself again as soon as a cell frees up. The message appears only when the widget was on your screen and lost its spot, and gives the reason: **grid full** or **too big for this screen**. If it repeats on every launch, check that the widget fits the grid at your screen size, as described above.
 
 If your dashboard is full and you want a specific widget back, make room for it: remove a widget you care less about, or move it to a second page (see [Multiple Pages](../guide/home-panel.md#multiple-pages)).
 
@@ -308,14 +308,14 @@ If your dashboard is full and you want a specific widget back, make room for it:
 
 1. **Long-press the widget grid** to enter Edit Mode
 2. **Long-press an empty area** of the grid, the Widget Catalog opens
-3. Tap the widget you want. Widgets already on your dashboard are dimmed and labeled "Placed"; the ones you lost will not be
+3. Open the widget's category and tap it. A count such as **(2 Placed)** shows how many copies are on your dashboard
 4. Tap **Done** to leave Edit Mode
 
 **Fix, put back everything at once:**
 
-Enter Edit Mode and tap **Reset**. This restores the default layout *and* the default set of enabled widgets, and because the defaults are now portrait-aware you get the corrected portrait layout. Your per-widget settings (display mode preferences and so on) are preserved.
+Enter Edit Mode, open the Widget Catalog, tap **Reset** in its header and confirm. This restores the default layout and the default set of widgets for your screen.
 
-Reset is not free, though: it collapses **all pages back to a single page**, so any extra pages you created are removed, and every widget position and size goes back to default. If you have a layout you like and only lost one or two widgets, re-add them from the catalog instead.
+Reset is not free: it collapses **all pages back to a single page**, so any extra pages you created are removed, every widget position and size goes back to default, and per-widget settings are lost too. If you have a layout you like and only lost one or two widgets, re-add them from the catalog instead.
 
 See [Home Panel](../guide/home-panel.md) for the full Edit Mode walkthrough.
 
@@ -344,6 +344,8 @@ video=DSI-1:panel_orientation=upside_down
 ```
 
 Valid orientations: `normal`, `upside_down`, `left_side_up`, `right_side_up`. HelixScreen reads this on startup and applies the corresponding rotation.
+
+**Android and iOS apps:** use **Settings > Display > Screen Orientation** (**Auto**, **Landscape** or **Portrait**) instead of the rotation settings below.
 
 **Rotate from Settings:** open **Settings > Display > Screen Rotation** and pick **Normal**, **90° Clockwise**, **180° Upside Down** or **270° Clockwise**. The change applies after a restart. The row is hidden on screens where HelixScreen cannot rotate the picture (the desktop app).
 
@@ -663,6 +665,8 @@ Raising it too far makes real scrolls feel unresponsive, so move in steps of a f
 - The Bed tab's plate is grayed out and ignores taps and drags
 - The Move tab's positions and **Park** are grayed out
 
+Tap a grayed-out button to see why it is locked.
+
 **Cause:** These controls only move the toolhead when it is safe and you asked for it. They stay inert while:
 
 - **Any axis is not homed.** Nothing on the plate or the Move tab homes by itself. Tap **Home All** on the Toolhead widget, or the home button on the Motion screen's Jog or Bed tab.
@@ -713,7 +717,7 @@ Note that this is a separate problem from the phantom click *after* a scroll (se
 }
 ```
 
-This is enabled by default on AD5M and AD5X via their hardware presets. If you see this on other hardware, enable it manually (or test with `HELIX_SCROLL_GUARD=1 helix-screen`).
+This is enabled by default on the AD5M, AD5X and Creator 5 via their hardware presets. If you see this on other hardware, enable it manually (or test with `HELIX_SCROLL_GUARD=1 helix-screen`).
 
 **Still getting phantom clicks with the guard enabled?** The 80 ms cooldown works for most capacitive controllers but some need longer. Raise `scroll_guard_cooldown_ms` (range 20–500):
 
@@ -733,6 +737,8 @@ Or test temporarily with `HELIX_SCROLL_GUARD_COOLDOWN_MS=150 helix-screen`. Try 
 ### Taps land in the wrong place
 
 If taps are landing in the wrong place on screen:
+
+> **Tip:** If they are so far off that you cannot reach Settings, hold one finger still anywhere for 10 seconds and calibration opens. It closes again, keeping the old calibration, after 60 seconds with no touch. If nothing happens, try another spot: sliders, dials, keyboards and jog buttons keep the press for themselves. See [Forcing Recalibration](../guide/touch-calibration.md#forcing-recalibration).
 
 1. **Visualize touch points:** Enable touch debug to draw a ripple at every touch point, easiest way to see if taps are landing where you think they are.
 

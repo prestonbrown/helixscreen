@@ -118,6 +118,10 @@ To go back to BigTreeTech's firmware, write the backup you made:
 python3 -m esptool --chip esp32s3 -p PORT -b 460800 write_flash 0x0 ktouch-stock-backup.bin
 ```
 
+## Removing HelixScreen
+
+Nothing is installed on the printer. To put BigTreeTech's firmware back on the panel, write the backup you made, as shown at the end of [Recovery](#recovery).
+
 ## Install the HelixPrint plugin on your printer
 
 The K-Touch is too small to read whole G-code files itself. With the HelixPrint plugin installed on the printer, the printer reads each file once after upload, and the K-Touch shows:
@@ -141,7 +145,8 @@ The K-Touch dims and sleeps on the same timers as other screens. Set them under 
 
 - The camera feed and QR code features
 - The 2D G-code view and the 3D bed mesh view
-- Chinese, Japanese, Korean and Turkish (the panel has no room for them)
+- Chinese, Japanese and Korean (the firmware carries no font for them)
+- Custom icons
 - Sounds, screensavers, label printers, belt tuning, the timelapse viewer, and screen plugins (the ones listed under Settings > Plugins on other screens)
 - Updating over WiFi
 

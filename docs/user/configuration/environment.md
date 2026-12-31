@@ -83,7 +83,7 @@ Put these in your `helixscreen.env` file, normally `~/helixscreen/config/helixsc
 The rules for the file:
 
 - Values are plain text. One pair of surrounding quotes is removed, and nothing is expanded or run. A line whose value contains `$VAR`, `$(...)`, `${...}` or a backtick is skipped with a warning, so write the final value itself.
-- Only the variables listed on this page and in the file's own comments are read. Any other line is ignored and noted in the log.
+- Only variables HelixScreen knows are read. The ones meant for you are listed on this page and in the file's own comments. Any other name is ignored and noted in the log.
 - A variable used as an on-off switch is on for `1`, `true`, `yes` or `on` and off for anything else, including `0`, `false` and an empty value.
 - The file is used only when it is owned by root or by the user HelixScreen runs as and nobody else can write to it. If a stray write permission is the only fault, HelixScreen repairs it to `0644` and loads the file.
 - Most people never need any of this. The settings file is preferred. Variables are for testing and for when the settings file cannot be reached.
@@ -107,7 +107,7 @@ The rules for the file:
 | `HELIX_KEYBOARD_DEVICE` | A USB keyboard device, for example `/dev/input/event5`. |
 | `HELIX_REQUIRE_POINTER` | `0` lets HelixScreen start with no touchscreen or mouse, for headless setups. |
 | `HELIX_SCROLL_GUARD`, `HELIX_SCROLL_GUARD_COOLDOWN_MS` | Override the Scroll Guard switch and its cooldown. See [Touch and Input](input.md). |
-| `HELIX_DEBUG_TOUCH` | `1` logs touch and calibration detail, which helps when reporting a calibration problem. |
+| `HELIX_DEBUG_TOUCH` | Draws a ripple at every touch and logs touch and calibration detail, which helps when reporting a calibration problem. Any value turns it on, even `0`, so remove the line to turn it off. |
 
 ### Theme, G-code and sound
 
@@ -129,6 +129,7 @@ The rules for the file:
 | `HELIX_LOG_FILE` | The log file, used only when the destination is `file`. It must be an absolute path ending in `.log` under `/tmp`, `/var/log` or the install folder. |
 | `HELIX_SKIP_SPLASH` | `1` skips the splash screen. |
 | `HELIX_DISABLE_AUTO_UPDATES` | `1` declares that updates are managed outside HelixScreen and hides its own update flow. Meant for firmware images. |
+| `HELIX_DIAGNOSTIC_UPLOADS` | `1` allows debug bundle uploads from a build you compiled yourself, `0` blocks them on any build. |
 | `HELIX_USB_AUTOMOUNT` | `0` stops HelixScreen mounting USB drives itself. Without it, a root HelixScreen mounts an unmounted removable drive read-only after three seconds when nothing else on the device does. |
 
 ### Example

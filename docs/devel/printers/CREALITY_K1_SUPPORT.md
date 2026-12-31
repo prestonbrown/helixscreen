@@ -245,7 +245,7 @@ Sets `HELIX_CACHE_DIR=/usr/data/helixscreen-state/cache`: `/usr/data/` is the wr
 
 HelixScreen renders directly to `/dev/fb0`. The framebuffer is 480x800 portrait (virtual size 480x1600 for double-buffering). Software rotation to landscape yields an effective resolution of 800x480.
 
-The K1, K1C and K1 Max mount that panel the same way, so a first boot applies 270° from the board's known-panel entry (`src/application/display_metrics.cpp#"kKnownPanels[]"`) and saves it, without the interactive rotation probe. It applies only on a 480x800 framebuffer: Board::K1 is also what any unrecognised mips box resolves to, and those keep the probe. The k1/k1c presets carry no rotation of their own. An explicit `/display/rotate`, `--rotate` or `HELIX_DISPLAY_ROTATION` still wins, and `HELIX_FORCE_ROTATION_PROBE=1` brings the probe back.
+The K1, K1C and K1 Max mount that panel the same way, so a first boot applies 270° from the board's known-panel entry (`src/application/display_metrics.cpp#"kKnownPanels[]"`) and saves it, without the interactive rotation probe. It applies only on a 480x800 framebuffer: Board::K1 is also what any unrecognized mips box resolves to, and those keep the probe. The k1/k1c presets carry no rotation of their own. An explicit `/display/rotate`, `--rotate` or `HELIX_DISPLAY_ROTATION` still wins, and `HELIX_FORCE_ROTATION_PROBE=1` brings the probe back.
 
 ## Touch Input
 
@@ -330,7 +330,7 @@ A K1C with the official CFS upgrade reported these values from its `printer.cfg`
 |---------|-------|
 | `[stepper_x]` `position_max` / `gcode_position_max` | 229 / 220 |
 | `[stepper_y]` `position_max` / `gcode_position_max` | 227.5 / 215 |
-| `extrude_pos_x` / `extrude_pos_y` (chute centre, park) | 152.5 / 221.5 |
+| `extrude_pos_x` / `extrude_pos_y` (chute center, park) | 152.5 / 221.5 |
 | `clean_left_pos` / `clean_right_pos` (wiper, X/Y) | 153.5/225.3 and 178.0/225.3 |
 | `cut_pos` / `pre_cut_pos` (X/Y) | 46.0/221.5 and 46.0/180.0 |
 | `safe_pos_y` / `extrude_pos_z` | 160 / 40 |
@@ -357,7 +357,7 @@ one slot:
   "pressure": "0.04"}}}
 ```
 
-`boxId` 1 to 4 is box T1 to T4 and 0 the external spool; `id` 0 to 3 is slot A to D. Colours are
+`boxId` 1 to 4 is box T1 to T4 and 0 the external spool; `id` 0 to 3 is slot A to D. Colors are
 `#0RRGGBB`, the same seven-digit form `BOX_MODIFY_TN_DATA ... PART=color_value` stores without
 the `#`. A `get` with `{"boxsInfo": 1}` returns every box and slot. A spool with a third-party
 RFID tag reports only the raw tag UID, and Creality's software then locks the slot's editor.
@@ -392,7 +392,7 @@ report is unexplained. Mainline Klipper's [probe_eddy_current.py](https://github
 `[stepper_x]` and `[stepper_y]` below `position_max`. The reporter describes it as a Creality
 option that clamps ordinary G-code travel while macros and service moves reach
 `position_max`. Klipper rejects unknown options, so the shipped firmware accepts it, but the
-public CrealityOfficial source does not contain it, and we have not checked its behaviour.
+public CrealityOfficial source does not contain it, and we have not checked its behavior.
 
 
 ## Sound

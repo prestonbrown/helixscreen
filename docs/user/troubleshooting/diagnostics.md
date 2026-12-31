@@ -102,6 +102,20 @@ free -h
 
 **Settings > Help & About > About** shows the same version and printer information on the screen.
 
+### Sending a debug bundle
+
+A debug bundle holds the log, system information and settings, with secrets removed. Sending one gives you a share code to post with your report. Pick the way that still works:
+
+| Your situation | How |
+|----------------|-----|
+| The screen works | **Settings > Help & About > Upload Debug Bundle** ([what it contains](../guide/settings/help-about.md#what-a-debug-bundle-contains)) |
+| The screen is frozen or black | [Type `HELIX_DEBUG_BUNDLE` in the Mainsail or Fluidd console](display-touch.md#the-screen-is-frozen-or-black-send-a-debug-bundle-from-mainsail-or-fluidd) |
+| You restarted after a freeze of a minute or more | HelixScreen asks once at the next start, **Your screen froze**. Tap **Send** |
+| You are at a computer | [The Web Setup debug bundle card](../guide/web-setup/files.md#debug-bundle), which can also download it |
+| HelixScreen does not start | Over SSH, below |
+
+Nothing is sent unless you ask.
+
 ### Sending a debug bundle over SSH
 
 For a HelixScreen that does not start. While it runs, [the Mainsail or Fluidd console](display-touch.md#the-screen-is-frozen-or-black-send-a-debug-bundle-from-mainsail-or-fluidd) is easier.
@@ -200,7 +214,7 @@ Example:
 
 ```markdown
 ## Environment
-- HelixScreen version: 1.1.0
+- HelixScreen version: 1.2.0
 - Hardware: Raspberry Pi 4 4GB, official 7" touchscreen
 - OS: MainsailOS
 

@@ -82,7 +82,7 @@ bed-mesh tile, which must not hold two frame buffers and a thread for a thumbnai
   `PixelBuffer` through the same `bed_mesh_renderer_render_to_buffer` only when something marked
   it dirty: new mesh data, bounds, a render mode change (`ui_bed_mesh_redraw()` and
   `ui_bed_mesh_set_render_mode()` both mark it), a different widget size, or a new theme
-  generation, since the frame bakes the theme colours in. Every other draw blits the cached
+  generation, since the frame bakes the theme colors in. Every other draw blits the cached
   frame, and the 2D overlay (`render_heatmap_overlay`) is drawn over it as in async mode.
 - **A running render thread takes precedence.** The static path is reached only when
   `data->render_thread` is null, so the Bed Mesh panel's async mode and a static widget do not
@@ -111,9 +111,9 @@ range and profile count as subjects, plus `bed_mesh_version`, which bumps on eve
 update. `helix::compute_mesh_stats()` (`include/bed_mesh_stats.h`) is the one pure function that
 turns a parsed `BedMeshProfile` into a `MeshStats` (min, max and mean Z, range, grid size, and the
 printer coordinates of the extremes). `BedMeshState::apply()` publishes it, `BedMeshPanel`
-normalises the matrix it hands the renderer with the same mean, and the home tile classifies the
+normalizes the matrix it hands the renderer with the same mean, and the home tile classifies the
 range with `helix::status::mesh_flatness_status()` (`include/value_status.h`), so the figure the
-panel shows and the colour the tile draws cannot disagree.
+panel shows and the color the tile draws cannot disagree.
 
 ### Coordinate Space Transformations
 

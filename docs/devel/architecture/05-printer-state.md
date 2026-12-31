@@ -1,6 +1,6 @@
 # 05 - Printer State & the Singleton Map
 
-Every fact the UI shows about the printer lives in one object graph rooted at `PrinterState`, a Meyers singleton reached through `get_printer_state()`. It is not a god class: it owns fourteen domain components (temperature, motion, print, capabilities, ...), each owning the LVGL subjects for exactly one concern, and callers reach a domain through its accessor (`temperature_state()`, `print_state()`, ...). Around it orbit two satellites with different jobs and different access patterns - `ToolState` (a classic `::instance()` singleton for multi-tool tracking) and `TemperatureController` (owned by `SubjectInitializer`, and the only code allowed to send a heater target). This chapter covers the decomposition, the two satellites, and the map of every global in the tree: 87 `::instance()` singletons plus four other access shapes, and which of them register with the two shutdown registries.
+Every fact the UI shows about the printer lives in one object graph rooted at `PrinterState`, a Meyers singleton reached through `get_printer_state()`. It is not a god class: it owns sixteen domain components (temperature, motion, print, capabilities, ...), each owning the LVGL subjects for exactly one concern, and callers reach a domain through its accessor (`temperature_state()`, `print_state()`, ...). Around it orbit two satellites with different jobs and different access patterns - `ToolState` (a classic `::instance()` singleton for multi-tool tracking) and `TemperatureController` (owned by `SubjectInitializer`, and the only code allowed to send a heater target). This chapter covers the decomposition, the two satellites, and the map of every global in the tree: 99 `::instance()` singletons plus four other access shapes, and which of them register with the two shutdown registries.
 
 Chapter 02 covered the subject machinery itself - init macros, observer factories, the `SubjectInitializer` phase ordering - so this chapter stays on the map: which class owns which data, and how you are allowed to reach it.
 
@@ -11,12 +11,12 @@ flowchart TB
 
     PS["PrinterState - get_printer_state()<br/>orchestrator,<br/>cross-domain setters + lifecycle"]
 
-    subgraph DOM["13 domain components, heap-owned"]
+    subgraph DOM["16 domain components"]
         D1["PrinterTemperatureState<br/>nozzle/bed/chamber + dynamic ExtruderInfo[]"]
         D2["PrinterMotionState<br/>position, speed/flow, live + persisted z-offset"]
         D3["PrinterPrintState<br/>progress, filename, ETA, print-start"]
         D4["PrinterCapabilitiesState<br/>one subject per Capability"]
-        D5["fan - calibration - network - versions - profile<br/>excluded-objects - hardware-validation<br/>plugin-status - composite-visibility"]
+        D5["fan - calibration - network - versions - profile<br/>excluded-objects - hardware-validation<br/>plugin-status - composite-visibility<br/>timelapse - chamber-air - light-idle"]
     end
 
     TS["ToolState - ToolState::instance()<br/>ToolInfo[], AMS topology override,<br/>tool badge + offset subjects"]
@@ -25,7 +25,7 @@ flowchart TB
     MR -->|"dispatch_status_frame()"| PS
     PS --> DOM
     MR -->|"dispatch_status_frame()"| TS
-    MR -->|"dispatch_status_frame()"| OTH["LedController colour cache,<br/>sensor managers"]
+    MR -->|"dispatch_status_frame()"| OTH["material Z offsets, per-lane PA,<br/>dryers, spool tags,<br/>LedController color cache,<br/>sensor managers"]
     DOM -->|"subjects"| UI
     TS -->|"subjects"| UI
     UI -->|"set_target(HeaterType, degC)"| TC
@@ -36,9 +36,9 @@ flowchart TB
 
 | File | Role |
 |------|------|
-| [`include/printer_state.h`](../../../include/printer_state.h) | `PrinterState` orchestrator; the 13 domain members live at the bottom of the class |
+| [`include/printer_state.h`](../../../include/printer_state.h) | `PrinterState` orchestrator; the domain members live at the bottom of the class |
 | [`src/printer/printer_state.cpp`](../../../src/printer/printer_state.cpp) | `init_subjects()` / `deinit_subjects()` fan-out, `update_from_status()` for its own domains, `set_hardware()`, setter marshalling |
-| [`src/printer/status_dispatch.cpp`](../../../src/printer/status_dispatch.cpp) | `dispatch_status_frame()`: hands one status frame to `PrinterState`, `ToolState`, the LED controller and the sensor managers |
+| [`src/printer/status_dispatch.cpp`](../../../src/printer/status_dispatch.cpp) | `dispatch_status_frame()`: hands one status frame to `PrinterState`, `ToolState`, material Z offsets, per-lane pressure advance (not on ESP32), standalone dryers, spool tags, the LED controller and the sensor managers |
 | [`include/tool_state.h`](../../../include/tool_state.h) | `ToolState` singleton: `ToolInfo`, AMS topology override, tool offsets |
 | [`include/temperature_controller.h`](../../../include/temperature_controller.h) | The single authority for heater target sends |
 | [`include/app_globals.h`](../../../include/app_globals.h) | Access to every published global: printer state, API/client, controller, histories |
@@ -48,9 +48,9 @@ flowchart TB
 
 ## How it works
 
-### One orchestrator, thirteen domains
+### One orchestrator, sixteen domains
 
-`PrinterState` (`include/printer_state.h#PrinterState`) owns fourteen domain components: `temperature_state_`, `motion_state_`, `fan_state_`, `print_domain_`, `capabilities_state_`, `plugin_status_state_`, `calibration_state_`, `hardware_validation_state_`, `composite_visibility_state_`, `timelapse_state_`, `network_state_`, `versions_state_`, `excluded_objects_state_`, `profile_state_`. Each has one accessor named after it (`temperature_state()`, `print_state()` for `print_domain_`, ...), const and non-const, and callers reach the domain's subjects and queries through it. Each is heap-allocated behind a `unique_ptr`, as is the live `PrinterDiscovery`, so `printer_state.h` forward-declares those classes: a file that calls into a domain includes that domain's header itself. `PrinterState`'s own member functions reach a domain through the same accessor, so a const method sees the domain const. What stays on `PrinterState` is what spans domains or threads: the setters the WebSocket thread calls (they defer through `async_lifetime_`), `update_from_status()`, `set_hardware()`, the blocking-operation predicates, `set_printer_type_sync()` and its cross-domain follow-ups, and init/deinit. Cross-domain work that does not need the orchestrator's state lives in free functions that take the domains as arguments: `chamber::apply_resolution()` ([`include/chamber_heater_assignment.h#"void apply_resolution("`](../../../include/chamber_heater_assignment.h)), called from `set_hardware()`, resolves the chamber sensor and heater and writes the temperature domain, the capability flags and the `TemperatureController`. Each domain follows the same shape: `init_subjects(bool register_xml)`, `deinit_subjects()`, `update_from_status()`, change-gated setters.
+`PrinterState` (`include/printer_state.h#PrinterState`) owns sixteen domain components: `temperature_state_`, `motion_state_`, `fan_state_`, `print_domain_`, `capabilities_state_`, `plugin_status_state_`, `calibration_state_`, `hardware_validation_state_`, `composite_visibility_state_`, `timelapse_state_`, `network_state_`, `versions_state_`, `excluded_objects_state_`, `light_idle_state_`, `chamber_air_state_`, `profile_state_`. Each has one accessor named after it (`temperature_state()`, `print_state()` for `print_domain_`, ...), const and non-const, and callers reach the domain's subjects and queries through it. Each is heap-allocated behind a `unique_ptr` except `ChamberAirState`, which is a value member, as is the live `PrinterDiscovery`, so `printer_state.h` forward-declares those classes: a file that calls into a domain includes that domain's header itself. `PrinterState`'s own member functions reach a domain through the same accessor, so a const method sees the domain const. What stays on `PrinterState` is what spans domains or threads: the setters the WebSocket thread calls (they defer through `async_lifetime_`), `update_from_status()`, `set_hardware()`, the blocking-operation predicates, `set_printer_type_sync()` and its cross-domain follow-ups, and init/deinit. Cross-domain work that does not need the orchestrator's state lives in free functions that take the domains as arguments: `chamber::apply_resolution()` ([`include/chamber_heater_assignment.h#"void apply_resolution("`](../../../include/chamber_heater_assignment.h)), called from `set_hardware()`, resolves the chamber sensor and heater and writes the temperature domain, the capability flags and the `TemperatureController`. Each domain follows the same shape: `init_subjects(bool register_xml)`, `deinit_subjects()`, `update_from_status()`, change-gated setters.
 
 | Domain | Owns (from its header) |
 |--------|------------------------|
@@ -64,15 +64,18 @@ flowchart TB
 | `PrinterVersionsState` | Klipper, MCU, Moonraker software versions |
 | `PrinterExcludedObjectsState` | Klipper `EXCLUDE_OBJECT` state |
 | `PrinterHardwareValidationState` | Hardware health-check results |
-| `PrinterPluginStatusState` | HelixPrint plugin status gating, and `plugin_feature(name, min_version)` over the plugin's `features` map: `Absent`, `Disabled` or `Ready` (`include/helix_plugin_features.h`). Plugin-backed behaviour gates on that, never on the plugin's version string; a plugin without the map reads every feature `Absent` |
+| `PrinterPluginStatusState` | HelixPrint plugin status gating, and `plugin_feature(name, min_version)` over the plugin's `features` map: `Absent`, `Disabled` or `Ready` (`include/helix_plugin_features.h`). Plugin-backed behavior gates on that, never on the plugin's version string; a plugin without the map reads every feature `Absent` |
 | `PrinterCompositeVisibilityState` | The aggregate `has_any_preprint_options` visibility subject |
+| `ChamberAirState` | Chamber air modes and what the chamber is doing |
+| `PrinterLightIdleState` | The firmware's idle light timer, as the picker shows it |
+| `PrinterTimelapseState` | Timelapse settings and availability |
 | `PrinterProfileState` | Printer type, its pre-print option set and z-offset calibration strategy (`printer_type`, `z_offset_can_save`) |
 
-Across the fourteen headers (orchestrator + domains) there are well over a hundred fixed subjects, a count that moves almost every release, plus heap-allocated dynamic subjects created at runtime (per-extruder `ExtruderInfo`, rediscovered fans and sensors).
+Across the orchestrator and domain headers there are well over a hundred fixed subjects, a count that moves almost every release, plus heap-allocated dynamic subjects created at runtime (per-extruder `ExtruderInfo`, rediscovered fans and sensors).
 
-Status frames do not go to `PrinterState` alone. `dispatch_status_frame()` ([`src/printer/status_dispatch.cpp#dispatch_status_frame`](../../../src/printer/status_dispatch.cpp)), called on the main thread from `MoonrakerManager`, hands each frame to `PrinterState::update_from_status()`, then `ToolState`, the LED controller's strip-colour cache and every sensor manager through `sensors::sensor_managers()`; `dispatch_status()` is the same hand-off for a one-off `printer.objects.query` result. `PrinterState::update_from_status()` updates only its own domains, so a new consumer of status joins the dispatch rather than growing a call inside `PrinterState`.
+Status frames do not go to `PrinterState` alone. `dispatch_status_frame()` ([`src/printer/status_dispatch.cpp#dispatch_status_frame`](../../../src/printer/status_dispatch.cpp)), called on the main thread from `MoonrakerManager`, hands each frame to `PrinterState::update_from_status()`, then `ToolState`, `MaterialZOffsetState`, the per-lane pressure advance applier (not on ESP32), `StandaloneDryerRegistry`, the spool tag controller, the LED controller's strip-color cache and every sensor manager through `sensors::sensor_managers()`; `dispatch_status()` is the same hand-off for a one-off `printer.objects.query` result. `PrinterState::update_from_status()` updates only its own domains, so a new consumer of status joins the dispatch rather than growing a call inside `PrinterState`.
 
-Lifecycle is a fan-out, not thirteen registrations. `PrinterState::init_subjects()` ([`src/printer/printer_state.cpp#init_subjects`](../../../src/printer/printer_state.cpp)) calls each domain's `init_subjects(register_xml)` in a fixed order, then self-registers **one** cleanup entry (`"PrinterState"`) with `StaticSubjectRegistry`. `deinit_subjects()` ([`src/printer/printer_state.cpp#deinit_subjects`](../../../src/printer/printer_state.cpp)) runs the mirror: drop its own `StaticSubjectRegistry` entry, invalidate the `AsyncLifetimeGuard` (drops setter callbacks still queued on the UpdateQueue), unregister the per-printer cache invalidator from `PrinterCacheRegistry`, flip the `SubjectLifetime` death token **before** tearing anything down (so surviving `ObserverGuard`s skip removal on soon-to-be-freed observer lists), then deinit all thirteen domains plus the orchestrator's own subject (`active_printer_name_`). Domains never register themselves; the single orchestrator entry covers them. The destructor also drops the registry entry, so a per-test `PrinterState` cannot leave a dangling deinit callback behind.
+Lifecycle is a fan-out, not sixteen registrations. `PrinterState::init_subjects()` ([`src/printer/printer_state.cpp#init_subjects`](../../../src/printer/printer_state.cpp)) calls each domain's `init_subjects(register_xml)` in a fixed order, then self-registers **one** cleanup entry (`"PrinterState"`) with `StaticSubjectRegistry`. `deinit_subjects()` ([`src/printer/printer_state.cpp#deinit_subjects`](../../../src/printer/printer_state.cpp)) runs the mirror: drop its own `StaticSubjectRegistry` entry, invalidate the `AsyncLifetimeGuard` (drops setter callbacks still queued on the UpdateQueue), unregister the per-printer cache invalidator from `PrinterCacheRegistry`, flip the `SubjectLifetime` death token **before** tearing anything down (so surviving `ObserverGuard`s skip removal on soon-to-be-freed observer lists), then deinit all sixteen domains plus the orchestrator's own subject (`active_printer_name_`). Domains never register themselves; the single orchestrator entry covers them. The destructor also drops the registry entry, so a per-test `PrinterState` cannot leave a dangling deinit callback behind.
 
 ### Reading print state: typed accessors, not hand-cast ints
 
@@ -102,11 +105,11 @@ Like `PrinterState`, `ToolState` is fed `update_from_status()` on the main threa
 - Subjects `bed_occupied` (0/1, which the Cleared buttons bind; both buttons call `confirm_bed_cleared()` in `src/ui/home/bed_plate_context.cpp`, which asks before `mark_cleared()`) and `bed_occupancy_version` (bumped on any change of the verdict or the outlines, and whenever a print starts or stops holding the machine, since `outlines()` switches source then). Homing never clears it: a home proves only that the Z homing point was clear.
 - One instance per printer session: `PrinterSession` creates it beside the `PrintHistoryManager`, calls `detach_history()` before it destroys the manager, and publishes it with `set_bed_occupancy_state()` (`src/application/printer_session.cpp#init_moonraker`). Main thread only.
 
-### The singleton census: five access shapes, 87 `::instance()` classes
+### The singleton census: five access shapes, 99 `::instance()` classes
 
-The tree has **87 classes with a `static X& instance()` (or pointer) declaration** in `include/`, plus four other shapes worth knowing before you grep:
+The tree has **99 classes with a `static X& instance()` (or pointer) declaration** in `include/`, plus four other shapes worth knowing before you grep:
 
-1. **Meyers `::instance()` singletons** - the 87 in the table below, which also lists the two † classes from shape 4.
+1. **Meyers `::instance()` singletons** - the 99 in the table below, which also lists the two † classes from shape 4.
 2. **`get_printer_state()`** ([`include/app_globals.h#get_printer_state`](../../../include/app_globals.h)) - same Meyers technique, free-function spelling; there is no `PrinterState::instance()`.
 3. **Published pointers** - get/set pairs in [`app_globals.h`](../../../include/app_globals.h) for objects owned elsewhere and published as globals (nullable!): `MoonrakerManager` (owned by `PrinterSession`, itself an `Application` member; `set_moonraker_manager()` in [`src/application/printer_session.cpp#init_moonraker`](../../../src/application/printer_session.cpp)), `IMoonrakerClient` / `IMoonrakerAPI` (owned by MoonrakerManager behind interfaces), `JobQueueState`, `PrintHistoryManager`, `TemperatureHistoryManager`. `BedOccupancyState` follows the same shape with its pair in its own header (`include/bed_occupancy_state.h#get_bed_occupancy_state`), owned by `PrinterSession`.
 4. **`Config::get_instance()`** ([`include/config.h#get_instance`](../../../include/config.h)) and `TipsManager::get_instance()`: static-member-pointer spelling of the same idea.
@@ -128,6 +131,10 @@ The tree has **87 classes with a `static X& instance()` (or pointer) declaration
 | `BedMeshState` | [`bed_mesh_state.h`](../../../include/bed_mesh_state.h) | The active bed mesh as subjects, from connect, for home tiles and the Bed Mesh panel |
 | `ActionPromptManager` ‡ | [`action_prompt_manager.h`](../../../include/action_prompt_manager.h) | Klipper `action:prompt` parser and state machine |
 | `LocalEventJournal` | [`printer_event_journal.h`](../../../include/printer_event_journal.h) | The screen's own event journal, bounded by count and age |
+| `ChangeTracker` | [`tune_change_log.h`](../../../include/tune_change_log.h) | The running print's Tune changes, behind Reset |
+| `OwedCleanup` | [`owed_cleanup.h`](../../../include/owed_cleanup.h) | A cleanup script a paused job is owed after a guided load |
+| `LanePaApplier` | [`lane_pa_applier.h`](../../../include/lane_pa_applier.h) | Sets an extruder's pressure advance when a lane's spool starts feeding it at idle |
+| `MissingNoticeGate` | [`hardware_inventory.h`](../../../include/hardware_inventory.h) | Says each missing piece of hardware once per printer |
 | **Sensor managers** (each derives [`sensor_manager.h`](../../../include/sensor_manager.h)) | | |
 | `TemperatureSensorManager` | [`temperature_sensor_manager.h`](../../../include/temperature_sensor_manager.h) | `temperature_sensor` / `temperature_fan` objects |
 | `HumiditySensorManager` | [`humidity_sensor_manager.h`](../../../include/humidity_sensor_manager.h) | BME280, HTU21D, SHT3X, AHT10/20/20-F |
@@ -145,6 +152,8 @@ The tree has **87 classes with a `static X& instance()` (or pointer) declaration
 | `LaneSourceStore` | [`lane_source_store.h`](../../../include/lane_source_store.h) | Per-lane source records (ch. 07); reached only through its two funnels |
 | `MaterialZOffsetState` | [`material_z_offset_state.h`](../../../include/material_z_offset_state.h) | Z offset by material: the table read from status, the per-printer setting, and the writes |
 | `AfcMessageDedup` | [`system/afc_message_dedup.h`](../../../include/system/afc_message_dedup.h) | Per-printer seed so a restart does not re-toast a latched AFC error; loaded and released by `AmsBackend::init_persistent_state()` / `shutdown_persistent_state()`, so startup never names it |
+| `SpoolSaveQueue` | [`spool_save_queue.h`](../../../include/spool_save_queue.h) | The one path a confirmed spool change takes to its record and lane |
+| `StandaloneDryerRegistry` | [`standalone_dryer.h`](../../../include/standalone_dryer.h) | Dryers that are not part of a filament system, native or from a plugin |
 | **Settings & config** | | |
 | `SettingsManager` | [`settings_manager.h`](../../../include/settings_manager.h) | Persistent settings root |
 | `SystemSettingsManager` | [`system_settings_manager.h`](../../../include/system_settings_manager.h) | System-level settings slice |
@@ -167,6 +176,10 @@ The tree has **87 classes with a `static X& instance()` (or pointer) declaration
 | `LockScreenOverlay` | [`ui_lock_screen.h`](../../../include/ui_lock_screen.h) | Full-screen PIN entry |
 | `FirstRunTour` | [`first_run_tour.h`](../../../include/first_run_tour.h) | First-run tour overlay |
 | `EmergencyStopOverlay` | [`ui_emergency_stop.h`](../../../include/ui_emergency_stop.h) | E-Stop overlay |
+| `VolumeHud` | [`ui_volume_hud.h`](../../../include/ui_volume_hud.h) | Hardware volume keys and the volume HUD |
+| `KeyNavigator` | [`ui_key_nav.h`](../../../include/ui_key_nav.h) | Arrow and OK key navigation |
+| `OverlayRetention` | [`overlay_retention.h`](../../../include/overlay_retention.h) | Which closed overlays keep their widget tree |
+| `OverlayPrewarm` | [`overlay_prewarm.h`](../../../include/overlay_prewarm.h) | Builds the most used screens in quiet moments after boot |
 | `PrinterStatusIcon` | [`ui_printer_status_icon.h`](../../../include/ui_printer_status_icon.h) | Status icon state for XML |
 | **Dev overlays** | | |
 | `UiOverlayPerformance` | [`ui_overlay_performance.h`](../../../include/ui_overlay_performance.h) | CPU/memory + per-MCU load overlay |
@@ -177,6 +190,8 @@ The tree has **87 classes with a `static X& instance()` (or pointer) declaration
 | `LayoutManager` | [`layout_manager.h`](../../../include/layout_manager.h) | Breakpoint detection (sm/md/lg) |
 | `PrinterImageManager` | [`printer_image_manager.h`](../../../include/printer_image_manager.h) | Printer model image cache |
 | `ThumbnailProcessor` | [`thumbnail_processor.h`](../../../include/thumbnail_processor.h) | Background thumbnail pre-scaling |
+| `ActivePrintRender` | [`active_print_render.h`](../../../include/active_print_render.h) | The one rendered preview of the running print that views share |
+| `MotionProbe` | [`motion_probe.h`](../../../include/motion_probe.h) | Measures frame evenness and touch latency |
 | `CjkFontManager` | [`cjk_font_manager.h`](../../../include/cjk_font_manager.h) | CJK font loading |
 | `PageScrollAutoInject` | [`page_scroll_auto_inject.h`](../../../include/page_scroll_auto_inject.h) | Page-scroll chevron auto-attach |
 | **Background work & caches** | | |
@@ -191,6 +206,7 @@ The tree has **87 classes with a `static X& instance()` (or pointer) declaration
 | `CalibrationHistory` | [`calibration_history_store.h`](../../../include/calibration_history_store.h) | What each calibration step last measured and when, kept in the Moonraker database |
 | `RippleResultCache` | [`motor_ripple_store.h`](../../../include/motor_ripple_store.h) | The last motor ripple sweep, kept in the Moonraker database |
 | `ActivePrintCost` | [`print_cost_service.h`](../../../include/print_cost_service.h) | Gathers the spool, currency, settings and shared record that price the active print file |
+| `BundleSendLimiter` | [`system/bundle_send_limiter.h`](../../../include/system/bundle_send_limiter.h) | One debug bundle send at a time, spaced apart |
 | **Network & remote** | | |
 | `RemotePointer` | [`remote_pointer.h`](../../../include/remote_pointer.h) | `ctl`-driven pointer input device |
 | `BluetoothLoader` | [`bluetooth_loader.h`](../../../include/bluetooth_loader.h) | Bluetooth subsystem loader |
@@ -236,13 +252,13 @@ Registration order is load-bearing: `SubjectInitializer` initializes `Navigation
 - **State stays Celsius; the display unit is applied at the edge.** Temperature subjects, settings and G-code carry Celsius (decidegrees in `PrinterTemperatureState`). Strings built from them go through `helix::units` (`include/core/temperature_units.h`), and a state object that caches such a string observes `helix::ui::observe_temp_unit_change()` (`include/core/temp_unit_subject.h`) to format it again. A °C/°F switch publishes only that unit subject, so the numeric temperature subjects and their observers stay quiet. See [`../TRANSLATION_SYSTEM.md`](../TRANSLATION_SYSTEM.md) § "Temperature Units, Date Order and Region Defaults".
 - **Never send a heater target except through `TemperatureController::set_target()`.** Lint-enforced ([`scripts/code_lint.sh`](../../../scripts/code_lint.sh)); the controller's own `->set_temperature()` is the sole sanctioned RPC.
 - **Never compose a keypad ceiling at a call site.** `effective_keypad_max()` ([`include/temperature_controller.h#TemperatureController`](../../../include/temperature_controller.h)) is the only composition of `ensure_limits()` + `keypad_range()`; every temperature-input surface derives its ceiling from it through the null-safe `keypad_ceiling()` face or `TemperatureService::custom_keypad_max()`, never the primitives, so no two input surfaces can disagree about the ceiling.
-- **Do not add `StaticSubjectRegistry` registration inside a domain class.** `PrinterState` registers once and its `deinit_subjects()` fans out to all thirteen. A second registration would deinit a domain twice.
+- **Do not add `StaticSubjectRegistry` registration inside a domain class.** `PrinterState` registers once and its `deinit_subjects()` fans out to all sixteen. A second registration would deinit a domain twice.
 - **`deinit_subjects()` expires the lifetime token before any domain tears down.** Registrations and the setter guard go first, then the token flips, then the domains deinit. Keep that order if you touch it: surviving observers depend on the token flipping before the observer lists free (ch. 03).
 - **New global panel? Use `helix::lazy_global<T>(name)`** ([`include/core/static_panel_registry.h`](../../../include/core/static_panel_registry.h)). It gets the `StaticPanelRegistry` wiring right by construction; hand-rolled globals are how shutdown crashes happen. An instance that owns state outside itself (a cached widget tree, a registered responder) uses `lazy_global_with_teardown<T>(name, teardown)`, whose teardown runs before the instance is freed. A `StaticSubjectRegistry` deinit callback peeks with `lazy_global_if_exists<T>()` so it never rebuilds a destroyed panel.
 - **`Preparing` is not a sub-state of Moonraker's PRINTING.** `PrinterPrintState` owns the window between the user committing to a job and the printer reporting it (`begin_preparing()` / `retire_preparing()`), because a host-side pre-start block runs *before* the printer is handed the job and `print_stats` describes the PREVIOUS job for its whole duration. Two guards deliberately yield to a live preparing job: the phase-update stale guard and the `print_active -> 0` safety reset. Do not re-tighten either to "only while printing" - see [`../PRINT_STATE_MACHINE.md`](../PRINT_STATE_MACHINE.md) § "The preparing job".
-- **`begin_preparing()` is synchronous, unlike its neighbours.** `set_print_start_state()` defers because WebSocket callbacks call it; a button press is already on the main thread, and the previous job's outcome must be cleared before any observer can paint a `Preparing` state next to the finished job's numbers.
+- **`begin_preparing()` is synchronous, unlike its neighbors.** `set_print_start_state()` defers because WebSocket callbacks call it; a button press is already on the main thread, and the previous job's outcome must be cleared before any observer can paint a `Preparing` state next to the finished job's numbers.
 - **A new session-scoped member on `PrinterPrintState` must also be cleared in `PrinterPrintStateTestAccess::reset_extra()`** ([`tests/test_helpers/printer_state_test_access.h`](../../../tests/test_helpers/printer_state_test_access.h)). Members that survive `reset_for_new_print()` by design - `printer_reports_layers_`, `preparing_job_` - leak across tests sharing the singleton, and the failure surfaces in whatever unrelated test runs next in that shard, not in yours.
-- **Counting rule for the census:** `rg -l 'static\s+\w+(&|\*)\s+instance\s*\(' include/ --glob '*.h' | wc -l` gives 87. If you add singleton number 88, add its row and update the count.
+- **Counting rule for the census:** `rg -l 'static\s+\w+(&|\*)\s+instance\s*\(' include/ --glob '*.h' | wc -l` gives 99. If you add singleton number 100, add its row and update the count.
 
 ## Going deeper
 
@@ -258,7 +274,7 @@ Registration order is load-bearing: `SubjectInitializer` initializes `Navigation
 
 Read in this order; about 25 minutes total.
 
-1. [`include/printer_state.h#PrinterState`](../../../include/printer_state.h) - the `PrinterState` class doc, then jump to `include/printer_state.h#temperature_state_` and read the thirteen domain members: plain composition through owning pointers, no inheritance.
+1. [`include/printer_state.h#PrinterState`](../../../include/printer_state.h) - the `PrinterState` class doc, then jump to `include/printer_state.h#temperature_state_` and read the domain members: plain composition through owning pointers, no inheritance.
 2. [`src/printer/printer_state.cpp#init_subjects`](../../../src/printer/printer_state.cpp) - `init_subjects()`: the ordered domain fan-out, and the single `StaticSubjectRegistry::register_deinit("PrinterState", ...)` at the end. Then `src/printer/printer_state.cpp#deinit_subjects` for the mirror image - guard invalidation, cache unregistration, token expiry, domain fan-out. Then [`src/printer/status_dispatch.cpp#dispatch_status_frame`](../../../src/printer/status_dispatch.cpp): the whole status fan-out in a dozen lines.
 3. [`include/printer_temperature_state.h#PrinterTemperatureState`](../../../include/printer_temperature_state.h) - a representative domain: fixed nozzle/bed/chamber subjects, the dynamic `ExtruderInfo` map (`include/printer_temperature_state.h#ExtruderInfo`), and `update_from_status()` (`include/printer_temperature_state.h#update_from_status`).
 4. [`include/printer_motion_state.h#PrinterMotionState`](../../../include/printer_motion_state.h) - a second domain: kinematic envelope, speed/flow, live + persisted z-offset subjects.

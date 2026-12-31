@@ -108,12 +108,12 @@ Which tiles you see depends on your printer. HelixScreen shows a tile only when 
 | **Z tilt** | Runs Z-tilt adjustment |
 | **Cleaning nozzle** | Runs your nozzle cleaning macro |
 | **Purge** | Draws the purge line that primes the nozzle |
-| **Heat soak** | Runs your printer's heat soak macro (`HEAT_SOAK`, `CHAMBER_SOAK` or `SOAK`) before the print starts, so the enclosure can warm up. It is off by default, because a soak adds minutes to a print. The tile is hidden when your start macro already soaks by itself, when the sliced file soaks, and when Heat Soak is turned off in the macro settings (see [Settings > Printing](settings/printing.md)). It runs the macro with its own default values |
+| **Heat soak** | Runs your printer's heat soak macro (`HEAT_SOAK`, `CHAMBER_SOAK` or `SOAK`) before the print starts, so the enclosure can warm up. It is off by default, because a soak adds minutes to a print. The tile is hidden when your start macro already soaks by itself, when the sliced file soaks, and when `heat_soak` is turned off with a [capability override](../configuration/printer.md#capability-overrides). It runs the macro with its own default values |
 | **Timelapse** or **Record Timelapse** | Records a timelapse of this print. Shown when timelapse recording is available. In Layer mode, a file with no frame calls gets a warning when you press Print ([Timelapse](timelapse.md#the-no-timelapse-frames-warning)) |
 | **AI detection** | Switches the printer's camera-based failure detection on or off for this print. Shown on printers that have it |
 | **Pressure Advance Calibration** | Snapmaker U1 only: measures each toolhead's pressure advance before the print (see [Snapmaker U1: flow calibration](#snapmaker-u1-flow-calibration)) |
 
-The bed mesh, gantry, tilt, nozzle cleaning, purge and heat soak tiles use the same names as the steps in the checklist the print screen shows while the printer gets ready.
+The gantry, tilt, nozzle cleaning, purge and heat soak tiles use the same names as the steps in the checklist the print screen shows while the printer gets ready. The checklist calls the mesh step **Bed mesh**.
 
 **How a tile takes effect.** When your slicer's file or your printer's start macro runs a step you switched off, HelixScreen skips it for this print. It does this in whichever way your printer allows: by turning the step off in the file's own start command (for example `SKIP_BED_MESH=1`), by commenting out the step's line in the file, or by telling the printer's firmware.
 
@@ -123,7 +123,7 @@ HelixScreen prints a changed copy of the file and leaves your original untouched
 
 **Creality K2, K2 Plus and K2 Pro (stock firmware): Auto Bed Mesh.** Creality's start sequence has no setting HelixScreen can switch, so with **Auto Bed Mesh** on, HelixScreen sends the printer's own mesh-before-print command (`BED_MESH_CALIBRATE_START_PRINT`) just before the print starts. Auto Bed Mesh is on by default on these printers. With it off, HelixScreen sends nothing and the printer does whatever its own start sequence does. If the file's own start G-code already calls `BED_MESH_CALIBRATE_START_PRINT` itself, HelixScreen does not send it, so the bed is meshed once, not twice. Only that exact command counts: other bed mesh lines (such as `BED_MESH_PROFILE LOAD` or `BED_MESH_CLEAR`) and `START_PRINT` settings that ask for a mesh do not, and HelixScreen still sends its mesh command then. HelixScreen checks only the start of the file (the first 500 lines or 50 KB, thumbnails included, and nothing past the first extruding move); a call further in is not seen, and the mesh is sent.
 
-This applies to every print started from the screen, including a queued job started from the screen. A print started from your slicer, Mainsail, Fluidd, or by Moonraker's queue on its own never gets HelixScreen's pre-print options.
+This applies to every print started from the screen, including a queued job started from the screen. A print started from your slicer, Mainsail, Fluidd, or by Moonraker's queue on its own does not get the tiles you see here. It can still get your standing options, such as which toolheads unload at the end: see [Start options for prints from other apps](helixprint-plugin.md#start-options-for-prints-from-other-apps).
 
 ### Snapmaker U1: flow calibration
 
@@ -172,7 +172,7 @@ The line appears once the file's details have loaded. It is not shown for files 
 
 The UI switches to the Print Status panel automatically.
 
-Before the print starts, HelixScreen may ask about the file and your filament. A file that mixes high- and low-temperature materials, such as PLA with ABS, shows **Mixed-Temperature Materials**; see [Print Monitoring](print-monitoring.md#the-mixed-temperature-materials-dialog) for what each dialog means.
+Before the print starts, HelixScreen may ask about the file and your filament. With a **Bed plate** chosen in **Settings > Printing**, a file sliced for another plate with different bed temperatures shows **Sliced for Another Plate**. It can print with the right temperatures; see [Bed plate](settings/printing.md#bed-plate). A file that mixes high- and low-temperature materials, such as PLA with ABS, shows **Mixed-Temperature Materials**; see [Print Monitoring](print-monitoring.md#the-mixed-temperature-materials-dialog) for what each dialog means.
 
 ### Does the file fit this printer?
 
@@ -207,7 +207,7 @@ If your printer has a door or lid switch, HelixScreen checks it when you tap **P
 
 PLA, PETG and other materials that like fresh air never trigger it, and neither does a file whose materials HelixScreen can't tell. If a door of such a print is opened while it runs, a short warning message appears.
 
-This comes after the other pre-print checks, so you may see a filament warning first.
+This comes after the file and filament checks, so you may see one of those warnings first.
 
 Which inputs count as doors, and whether the check runs at all, is set in **Settings > Devices > Sensors > Inputs**. See [Inputs (Doors and Buttons)](sensors.md#inputs-doors-and-buttons). The check is on by default for any printer with a door switch. Printers with no door switch never show this warning.
 
@@ -277,7 +277,7 @@ Print Status shows a shortened job name: a slicer's trailing settings, such as `
 
 | Button | Action |
 |--------|--------|
-| **More** | Opens a small menu with **Camera**, **Timelapse** and **Light**. Each appears only when it applies (a webcam on a remote screen, timelapse support, a controllable light), and More is hidden when none do. While a print is paused it holds more: see **More while paused** below. The light can also be toggled from its chip on the printer picture. |
+| **More** | Opens a small menu with **Camera**, **Timelapse** and **Light**. Each appears only when it applies (see **Camera** below, timelapse support, a controllable light). When only one applies, it gets its own button in place of More; when none do, neither shows. While a print is paused it holds more: see **More while paused** below. The light can also be toggled from its chip on the printer picture. |
 | **Pause** | Parks nozzle safely, pauses print |
 | **Resume** | Continues from paused state |
 | **Cancel** | Stops print (confirmation required). By default, waits for the printer's cancel routine to finish. If **Cancel Escalation** is enabled in **Settings > Safety & Alerts**, an emergency stop triggers automatically after the configured timeout. |
@@ -285,7 +285,7 @@ Print Status shows a shortened job name: a slicer's trailing settings, such as `
 
 **Files button.** While a print runs, a folder icon in the print screen's header opens the file list, so you can line up the next job without leaving the print view. A second print can never start while one runs; when your printer has a job queue, the button becomes **Add to Queue** instead (see [Queueing a Print](#queueing-a-print)).
 
-**Camera button.** If HelixScreen runs on a separate screen or device from the printer (see [Camera](camera.md)) and the printer has a webcam, **More** holds a **Camera** item that opens the full-screen webcam view. On the printer's own screen it stays hidden - you can already see the print.
+**Camera.** With a webcam, the preview card has a camera button that swaps the preview for the live feed, and **Camera** in the print controls opens it full screen. Both are offered when HelixScreen runs on a separate device from the printer, or on a Raspberry Pi 3B, 4 or 5. A printer's own built-in screen does not offer them. See [Camera](camera.md).
 
 **More while paused.** While a print is paused, **More** also holds:
 
@@ -302,7 +302,7 @@ You stay on the print screen, with **Resume** in reach. The rows are gone once t
 
 1. Pause, which becomes Resume while the print is paused.
 2. Tune, which opens the Print Tune overlay.
-3. More, which holds Camera, Timelapse and Light.
+3. More, which holds Camera, Timelapse and Light. With only one of these, its own button is here.
 4. Cancel.
 
 ### Pausing at a Layer
@@ -343,7 +343,7 @@ If the print contains multiple objects, an **objects button** (a skip-objects ic
 
 ### Timelapse Toggle
 
-If the Moonraker-Timelapse plugin is installed, a **Timelapse** item appears in the **More** menu of the print controls. Tap it to enable or disable recording for the current print. Its video camera icon is crossed out while recording is off.
+If the Moonraker-Timelapse plugin is installed, a **Timelapse** item appears in the **More** menu of the print controls, or as its own button when it is the only item. Tap it to enable or disable recording for the current print. Its video camera icon is crossed out while recording is off.
 
 During printing, frame captures happen automatically based on your timelapse settings (per-layer or time-based). When the print finishes, the video renders automatically if auto-render is enabled.
 
@@ -392,7 +392,7 @@ Tap **Tune** during a print to open **Print Tuning**. On an ultrawide or tall po
 | Setting | Range | Step sizes |
 |---------|-------|------------|
 | **Z-Offset** | 2 mm either way each time you open it | 0.05, 0.025, 0.01, 0.005 mm |
-| **Speed** | 50 to 200% | 1, 5, 10%, or 5, 10, 25 mm/s |
+| **Speed** | 10 to 200% | 1, 5, 10%, or 5, 10, 25 mm/s |
 | **Flow** | 75 to 125% | 1, 5, 10%, or 0.1, 0.5, 1.0 mm³/s |
 | **Pressure advance** | 0 to 2 | .001 and .005 |
 
@@ -507,6 +507,7 @@ When a print completes, a **completion modal** appears showing:
 - **Total print time** and slicer estimate comparison
 - **Layers printed**: the job's total layer count
 - **Filament consumed** (formatted as mm, meters, or km)
+- **Cost** of the print, when HelixScreen can work out a price (see [Print Cost](settings/printing.md#print-cost))
 - Notification sound plays (if enabled in Sound Settings)
 - Print is logged to history
 
@@ -559,6 +560,7 @@ After the power comes back and HelixScreen connects, it offers the resume when t
    - **Print is still stuck to the bed**
    - **Nozzle is clear of the print** (only when you will lower the nozzle yourself, see below)
    - **Resume without the bed mesh**, when the printer cannot reload the mesh the print started with. See the mesh setting below.
+   - **Skew correction may be different**, when the plugin cannot tell which skew correction the print was using. Otherwise the print resumes with its own skew correction.
    - **Skip the rest of this layer**, when the exact stopping point could not be found. The print resumes at the start of the next layer, so nothing is printed twice.
    - **Resume on the cooled bed**, when the bed has cooled more than 10 °C below the print's temperature.
 

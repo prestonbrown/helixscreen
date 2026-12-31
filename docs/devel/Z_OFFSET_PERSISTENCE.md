@@ -39,17 +39,19 @@ PRINT_START apply it twice (prestonbrown/helixscreen#2234).
 ## The abstraction
 
 Generic code never names a firmware (root `CLAUDE.md` § "Vendor Knowledge Stays
-Behind an Abstraction"). It asks four capability questions:
+Behind an Abstraction"). The core capability questions are these four:
 
 | Question | Asked by | Answer for a plain printer |
 |----------|----------|----------------------------|
 | `required_status_objects(hw)` | `MoonrakerDiscoverySequence::build_subscription_objects()` | empty |
 | `read_persisted_offset_microns(status)` | `PrinterMotionState::update_from_status()` | `nullopt` |
-| `persistence_enable_gcode(hw)` | `Application` discovery-complete | empty string |
+| `persistence_enable_gcode(hw)` | `src/application/discovery_steps_core.cpp#zoffset_persistence_step` | empty string |
 | `status_refutes_persistence(hw, status)` | `PrinterState::update_from_status()` | `false` |
 
-Plus `should_enable_persistence(needs_enable, print_active, already_sent)` - the
-once-per-session, idle-only gate on sending the enable command.
+The enable command is gated by `claim_persistence_enable()`. It goes out once per
+printer, recorded in config as `zoffset_persistence_enable_sent`, and not while a print
+is active or when the firmware reports the setting already on. A failed send gives the
+claim back (`release_persistence_enable()`).
 
 ### Subjects
 
@@ -67,9 +69,10 @@ once-per-session, idle-only gate on sending the enable command.
 Both rules are pure functions in `helix::zoffset` (`include/z_offset_utils.h`),
 unit-tested in `tests/unit/test_z_offset_helpers.cpp`:
 
-- `displayed_z_offset_microns(live, persisted, print_active)` - live during a print
-  (baby steps land there first) or when nothing is stored; persisted otherwise.
-- `build_z_adjust_gcode(base, live, delta, all_homed)` - relative `Z_ADJUST=` when
+- `displayed_z_offset_microns(live, persisted, print_active, per_head)` - live during a
+  print (baby steps land there first), where the firmware applies each head's offset at
+  pickup, or when nothing is stored; persisted otherwise.
+- `build_z_adjust_gcode(base, live, delta, all_homed, per_head)` - relative `Z_ADJUST=` when
   the base **is** the live offset, absolute `Z=` when it is not.
 
 The UI calls `displayed_z_offset_microns(PrinterState&)` so the rule lives in one
@@ -156,18 +159,19 @@ call site changes:
 {"Forge-X",  &detect_forge_x,  {"mod_params"},     "SET_MOD PARAM=\"load_zoffset\" VALUE=1",
  nullptr, &read_forge_x, nullptr},
 {"QIDI", &detect_qidi, {"save_variables"}, nullptr, nullptr, &read_qidi, nullptr,
- &refuted_qidi, nullptr, "SAVE_ZOFFSET"},
+ &refuted_qidi, nullptr, "SAVE_ZOFFSET", 500},
 {"Helper-Script", &detect_helper_script, {"save_variables"}, nullptr, nullptr,
  &read_helper_script, nullptr, &refuted_helper_script, nullptr, nullptr},
 //  name  detection  status objects  enable gcode  stale-delta clear  reader
-//  enabled-flag reader  refutation  per-head  idle store
+//  enabled-flag reader  refutation  per-head  idle store  idle store limit
 ```
 
 (The ZMOD and Forge-X rows above are abbreviated; the table in the source carries
 every field.)
 
 - **detection** - a predicate over the discovered objects: `PrinterDiscovery::has_macro()`
-  (case-insensitive, exact) for ZMOD and Helper-Script, `has_mod_params()` for Forge-X. The
+  (case-insensitive, exact) for ZMOD, QIDI and Helper-Script, `has_mod_params()` for
+  Forge-X. ZMOD needs both `SAVE_ZMOD_DATA` and `_TEST_POINT`. The
   Helper-Script row keys on the WRAPPER object: Klipper lists a builtin command
   as a `gcode_macro` object only where a macro shadows it (which requires
   `rename_existing`), so `SET_GCODE_OFFSET` present in objects/list IS "a
@@ -291,7 +295,7 @@ keeps the offset as a flat `z_offset` in klipper's `save_variables`:
 ## Whether a save is offered at all
 
 Separate from where the offset lives, the user can withhold Z-offset saves per printer
-(#1766): **Settings > Motion > Save Z-Offset Buttons**, stored by `SettingsManager` as
+(#1766): **Settings > Printing > Motion > Save Z-Offset Buttons**, stored by `SettingsManager` as
 `z_offset/save_mode` (`include/z_offset_utils.h#SaveMode`: 0 Auto, 1 Show, 2 Hide). The
 toggle writes Show or Hide; nothing writes Auto back.
 
@@ -422,12 +426,15 @@ decision, a pure function unit-tested in `tests/unit/test_printer_profile_state.
 - **The database wins where the config misleads.** A stock FlashForge Adventurer 5M or 5M Pro
   homes Z on a Z-max switch (`position_endstop` 220), so the table alone would pick
   `ENDSTOP`. Its bed mesh has no zero reference, though, so the nozzle probe sets Z0: a
-  `position_endstop` written by `Z_OFFSET_APPLY_ENDSTOP` is cancelled by the next
+  `position_endstop` written by `Z_OFFSET_APPLY_ENDSTOP` is canceled by the next
   `BED_MESH_CALIBRATE`, while the probe's `z_offset` survives it. Both AD5M rows in
   `assets/config/printer_database.json` therefore name `probe_calibrate`. ZMOD and Forge-X
   still latch `FIRMWARE_MANAGED` on top, because their `SET_GCODE_OFFSET` stores own the
   offset; the database value only decides for an AD5M with neither (Klipper Mod, or a bare
-  Klipper install). The Elegoo Centauri Carbon's row pins `endstop` the other way: COSMOS homes
+  Klipper install). The Sovol M1D rows name `firmware_managed` with
+  `"z_offset_persists": false`, because its `START_PRINT` measures Z0 again at every print:
+  no save is offered, the Z offset calibration is hidden, and Print Tune calls an adjustment
+  temporary. The Elegoo Centauri Carbon's row pins `endstop` the other way: COSMOS homes
   Z on its switch with a zero-referenced mesh, and its own `CALIBRATE_Z_OFFSET` saves with
   `Z_OFFSET_APPLY_ENDSTOP`.
 

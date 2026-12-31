@@ -268,7 +268,7 @@ type                           = PLA
 | `[colordict]` | Numeric id → hex color; per-slot color is stored as a color id referencing this table |
 | `[vendor_list]` | Numeric id → vendor name |
 
-`src/printer/ams_backend_qidi.cpp#apply_filas_list` parses this into `fila_profiles_` and the colour and vendor tables. Those tables decode the per-slot saved state, which lives in `save_variables` as the row indices `filament_slot<N>` / `color_slot<N>` / `vendor_slot<N>` (see [`FILAMENT_BACKEND_QIDI_BOX.md`](../FILAMENT_BACKEND_QIDI_BOX.md)).
+`src/printer/ams_backend_qidi.cpp#apply_filas_list` parses this into `fila_profiles_` and the color and vendor tables. Those tables decode the per-slot saved state, which lives in `save_variables` as the row indices `filament_slot<N>` / `color_slot<N>` / `vendor_slot<N>` (see [`FILAMENT_BACKEND_QIDI_BOX.md`](../FILAMENT_BACKEND_QIDI_BOX.md)).
 
 ---
 

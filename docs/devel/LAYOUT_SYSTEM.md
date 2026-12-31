@@ -34,7 +34,7 @@ LVGL resolves a property by state specificity before it looks at where the style
 `ui_xml/controls_panel.xml` uses this for its dense 480x272 dashboard. A `<subject_expr
 name="controls_micro">` names the case once, each widget that differs carries
 `<bind_state_if cond="controls_micro eq 1" state="user_3"/>`, and a `<style name="…_micro"
-selector="user_3"/>` beside it holds the 480x272 values. Bind colours that a button also
+selector="user_3"/>` beside it holds the 480x272 values. Bind colors that a button also
 styles per state (pressed, disabled) by exclusive conditions instead, since a `user_3` style
 would outrank those too. Text that differs (`Z-Offset:` against `Z-Off:`) is two labels with
 opposite hide conditions; structure that differs (the Quick Actions rows) is an `<if>`.
@@ -248,7 +248,7 @@ ui_xml/
   app_layout.xml           ← App chrome (navbar + content area), both orientations
   home_panel.xml           ← Home panel
   controls_panel.xml       ← Controls panel, including its 480x272 arrangement
-  settings_panel.xml       ← ...and ~200 more XML files
+  settings_panel.xml       ← ...and ~350 more XML files
   components/              ← Reusable components
   translations/            ← Translation tables
 ```
@@ -617,7 +617,7 @@ exist so a cell can hold whichever widget this printer can use:
 - **Planned gaps:** a table's `gaps` map lists, per placement key, the `[col, row, colspan,
   rowspan]` blocks left empty on purpose. The resolver does not read it; the coverage test
   does (below). Gaps are whole cells, grouped into one calm block where the tier allows, and a
-  neighbour is never grown into one. The card behind merging tiles covers the bounding box of
+  neighbor is never grown into one. The card behind merging tiles covers the bounding box of
   each connected group, so a gap that sits inside such a box is painted as card: keep a
   tier's planned gap outside its readout band (large keeps one band of readouts on top for
   that reason).
@@ -633,16 +633,16 @@ exist so a cell can hold whichever widget this printer can use:
 ```json
 {
   "disabled": {
-    "micro": ["tips"],
-    "medium": ["tips"]
+    "tiny": ["temp_graph"],
+    "small": ["temp_graph"]
   },
   "gaps": {
-    "large": [[4, 2, 4, 2], [8, 2, 8, 4]]
+    "large": [[4, 2, 4, 2], [8, 4, 8, 2]]
   },
   "variants": {
     "portrait": {
       "anchors": [ ... ],
-      "disabled": { "tiny": ["tips"] }
+      "disabled": { "tiny": [] }
     }
   }
 }
@@ -984,12 +984,12 @@ The file is runtime-editable and read via `find_readable()`, so a malformed or m
 degrades to a small hardcoded fallback rather than an empty dashboard.
 
 **A bad hand-edit fails the build.** `tests/unit/test_default_layout.cpp` parses the
-*shipped* file and runs every table through one `check_anchor_table()` helper carrying a
+*shipped* file and runs every table through one `check_table_at_tier()` helper carrying a
 per-tier `{cols, rows}` track budget. It checks **both** axes plus pairwise overlap, and
 rejects a table that mixes authored and inherited placements for the same widget.
 
 Running off an axis is not cosmetic. `panel_widget_manager` clamps the span, pushes the
-origin back to fit, that lands on top of the neighbour the widget was authored beside,
+origin back to fit, that lands on top of the neighbor the widget was authored beside,
 `grid.place()` fails, and the widget silently auto-places somewhere else at its registry
 span - so the anchor becomes decoration and the tier you carefully authored is not what
 ships.
@@ -1029,7 +1029,7 @@ asserts this.
 (#1126): edit mode, `find_available()` / `find_available_bottom()`, `grow_once()` and
 `clamp_to_grid()` all take a per-axis step, defaulted to `TRACKS_PER_CELL` so a caller that
 has not thought about it cannot opt into one-track steps by omission. Without it, an
-odd-aligned gap left by a half-cell neighbour, a growth that stops halfway into a two-track
+odd-aligned gap left by a half-cell neighbor, a growth that stops halfway into a two-track
 gap, or a saved odd origin would each seat a whole-cell widget off a cell boundary. A whole-cell widget with only an
 odd-aligned gap left is reported as `GridFull` and disabled with a toast, which is the honest
 answer - there is no position in that grid it is allowed to occupy.
@@ -1040,14 +1040,14 @@ path.
 something there. Two shapes buy something. The content is *continuous* along the axis - a
 chart, an aspect-fit frame, wrapping text, a scrolling strip, stacked readout rows, or a
 layout picked by measurement (`active_spool`'s compact/wide switch,
-`decide_nozzle_layout()`): half a cell shows more content. Or the widget is a centred-icon
+`decide_nozzle_layout()`): half a cell shows more content. Or the widget is a centered-icon
 tile whose glyph scales with its box (`decide_tile_layout()`,
 `src/ui/panel_widgets/tile_layout.h`): half a cell is a larger icon rung. The
-centred-icon tiles - the three heater tiles, `network`, `led`, `filament`, `fan`,
+centered-icon tiles - the three heater tiles, `network`, `led`, `filament`, `fan`,
 `thermistor`, `bypass`, `notifications`, `macros`, `motion`, `gcode_console`,
 `power_device`, `favorite_macro` and the four action tiles - carry both flags
 (prestonbrown/helixscreen#1559). Leave it off for a widget authored around a fixed number
-of cells - `humidity`, `width_sensor`, `control_buttons` - where the intermediate size
+of cells - `control_buttons`, `filament_buffer` - where the intermediate size
 buys whitespace and nothing else, and costs a drag snap twice as fussy on a 34px track.
 
 **A tile's floor is half a cell on both axes.** A tile that measures itself can be smaller
@@ -1081,9 +1081,10 @@ cannot be added without deciding this.
 
 **Almost no widget paints its own background.** Most home widgets extend `lv_obj`, which
 inherits the fully transparent `StyleRole::ObjBase`, so a widget excluded from the card
-merge renders on the bare panel. `merges_into_card` defaults to true; the six that turn it
-off - `printer_image`, `print_status`, `nozzle_temps`, `temp_graph`, `tips`, `camera` -
-either bring their own surface or are large enough that being folded into a neighbour's
+merge renders on the bare panel. `merges_into_card` defaults to true; the seven that turn it
+off - `printer_image`, `print_status`, `nozzle_temps`, `temp_graph`, `tips`, `camera`,
+`printer_state` -
+either bring their own surface or are large enough that being folded into a neighbor's
 card looks wrong. `ams` stays a participant but drops its own inner card when the host is
 already painting one (`card="false"`), because a card inside a card reads as a box in a box.
 
@@ -1098,13 +1099,13 @@ Auto-placement (`PanelWidgetManager`, `src/ui/home/panel_widget_manager.cpp`) ru
    is the layout the dashboard was designed around, and a roomy grid ends up exactly where
    it always did.
 2. **Minimum-first** - used only when pass 1 cannot seat everyone. Every widget is placed at
-   `effective_min_colspan()` x `effective_min_rowspan()`, maximising how many widgets
+   `effective_min_colspan()` x `effective_min_rowspan()`, maximizing how many widgets
    survive, and the leftover cells are handed back out by `GridLayout::grow_to_targets()`,
    which grows each widget one step at a time, round-robin, toward its authored span.
 
 **This makes `min_colspan` the field that decides whether your widget survives on a narrow
-grid.** A portrait grid can be 2 columns wide. A widget that leaves `min_colspan` at 0 is
-declaring that its authored span is also its minimum, so a 4-wide widget on a 2-wide grid
+grid.** A portrait grid can be only 8 tracks wide. A widget that leaves `min_colspan` at 0 is
+declaring that its authored span is also its minimum, so a 10-track widget on an 8-track grid
 does not fit *at any size* - the manager classifies that as `TooLargeForGrid`, gives up,
 disables it, and persists that disable to `settings.json`, so the widget does not come back
 on its own and the user has to re-add it from the catalog (#1216). (A widget that would fit
@@ -1116,9 +1117,9 @@ So when adding a home widget:
 - Set `max_colspan` / `max_rowspan` if the widget can usefully grow; leaving them at 0 marks
   it fixed-size and `is_scalable()` returns false.
 - If the widget genuinely cannot render below N tracks, say so - being dropped on a narrow
-  grid is then correct behaviour, not a bug. `tips` is the honest example: authored 8 tracks
-  wide with a 4-track minimum, and switched off through the `disabled` map on the tiers
-  where even that minimum costs a third to a half of a row for rotating hints.
+  grid is then correct behavior, not a bug. `tips` is the honest example: authored 8 tracks
+  wide with a 4-track minimum, off by default, and placed by no shipped table (Print Status
+  carries the tips while idle).
 - If the widget can draw at some sizes and not others, override `PanelWidget::fits_at()`,
   monotonically: fits at a size means fits at every larger size. Edit mode's resize clamp
   and the load path both honour it through `helix::grow_span_to_fit()`

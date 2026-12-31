@@ -14,6 +14,7 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 | it   | Italian    |
 | ja   | Japanese   |
 | ko   | Korean     |
+| nl   | Dutch      |
 | pl   | Polish     |
 | pt   | Portuguese |
 | ru   | Russian    |
@@ -177,7 +178,7 @@ region writes dates or reads the clock differently from the base, give it a row 
 `kLanguageDefaults`. The first-run picker (`ui_xml/wizard_language_chooser.xml`) takes a button
 whose `user_data` is the Settings index, plus a flag image registered in
 `src/application/asset_manager.cpp`. Packaging needs nothing: the build writes a compact pack
-for every `<lang>.xml` but the merged catalogue and `en.xml`, and every package ships the packs.
+for every `<lang>.xml` but the merged catalog and `en.xml`, and every package ships the packs.
 
 ## Weblate
 
@@ -209,7 +210,7 @@ the `helixscreen` component, in the field names of Weblate's component REST API:
 - `component`: what the repository needs the component to hold. `scripts/check_weblate_component.py`
   checks it against the locale files and this section (also `tests/python/test_check_weblate_component.py`).
 - `live_snapshot`: what the hosted component held when it was read, anonymously, from
-  `https://hosted.weblate.org/api/projects/helixscreen/components/` on 2026-11-28.
+  `https://hosted.weblate.org/api/projects/helixscreen/components/` on 2026-12-01.
 
 `scripts/check_weblate_component.py --live` reads that public endpoint again and prints
 every setting that differs from `component`. Run it after changing anything in Weblate.
@@ -417,7 +418,7 @@ Translation generation is integrated into the build via `mk/translations.mk`:
 
 ```makefile
 # Regenerate the XML packs if the YAML, the script or HELIX_LANG changes
-$(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_LANG_STAMP)
+$(TRANS_XML): $(TRANS_YAML) $(TRANS_SCRIPT) $(TRANS_VARIANTS) $(TRANS_LANG_STAMP)
     $(VENV_PYTHON_TRANS) $(TRANS_SCRIPT) $(TRANS_LANG_FLAG)
 
 # Rewrite the compact packs if a per-locale XML or the writer changes
@@ -449,7 +450,7 @@ LVGL's native XML translation format. Each `<translation>` element maps a tag to
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<translations languages="de en es fr it ja pl pt ru zh">
+<translations languages="de en en-GB es fr it ja ko nl pl pt ru sv tr uk zh">
   <translation tag="Cancel" de="Abbrechen" en="Cancel" es="Cancelar" fr="Annuler" .../>
   <translation tag="Save" de="Speichern" en="Save" es="Guardar" fr="Enregistrer" .../>
   <translation tag="Temperature" de="Temperatur" en="Temperature" es="Temperatura" .../>
@@ -720,10 +721,10 @@ The generator joins each locale file with its plural file (`plural_forms.with_pl
 and flattens every resulting plural dictionary into those tags: `other` becomes the plain
 `other_key` tag, and every other category becomes `<other_key>_<category>` (`"{} prints_few"`).
 A dictionary without `other`, or with a category outside `zero one two few many other`, fails
-generation. Locales with flat strings get no variant tags and keep their one/other behaviour.
+generation. Locales with flat strings get no variant tags and keep their one/other behavior.
 
 The category comes from `helix::ui::plural_category(lang, n)`, CLDR's integer rules for
-every shipped language: `ja`/`ko`/`zh` are always `other`; `en`/`de`/`sv` are `one` for 1; `es`/`it`
+every shipped language: `ja`/`ko`/`zh` are always `other`; `en`/`de`/`nl`/`sv`/`tr` are `one` for 1; `es`/`it`
 are `one` for 1 and `many` for exact millions; `fr`/`pt` are `one` for 0 and 1 and `many` for
 exact millions; `ru` and `uk` are `one` for 1, 21, 101..., `few` for 2-4, 22-24..., `many` otherwise; `pl` is `one` for exactly 1, `few` for 2-4, 22-24... (not 12-14), `many` otherwise. A
 new language needs its rule there.
@@ -786,7 +787,7 @@ This shows what keys would be added without modifying files.
 |--------|-------------|
 | `make translations` | Regenerate the XML translation packs from YAML, then the compact packs |
 | `make translation-packs` | Write the compact packs (`*.hxtr`) from the XML; `make` runs it when an XML changes |
-| `make translation-sync` | Extract strings from XML, merge new keys to YAML |
+| `make translation-sync` | Extract strings from XML and C++, merge new keys to YAML |
 | `make translation-sync-dry-run` | Preview sync without modifying files |
 | `make translation-coverage` | Show translation coverage statistics |
 | `make translation-glossary` | Regenerate `translations/GLOSSARY.md` from the YAML |

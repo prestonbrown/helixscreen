@@ -156,7 +156,7 @@ inline RetractionSettingsOverlay& get_global_retraction_settings() {
 
 Patterns to internalize:
 
-- **Inherit `OverlayBase`.** It provides `lifetime_` (AsyncLifetimeGuard), `overlay_root_`, the lifecycle hooks and `show()`. Don't reinvent overlay chrome. A behaviour-free overlay is just a name and an XML component.
+- **Inherit `OverlayBase`.** It provides `lifetime_` (AsyncLifetimeGuard), `overlay_root_`, the lifecycle hooks and `show()`. Don't reinvent overlay chrome. A behavior-free overlay is just a name and an XML component.
 - **Cache widget pointers in `create()`.** Don't re-lookup in event handlers. With `destroy_on_close()` the tree is freed whenever the overlay is popped, so `on_ui_destroyed()` must drop every cached pointer.
 - **`SubjectManager subjects_`** is the RAII wrapper that deinitializes the subjects on destruction.
 - **Handlers reach the instance through the accessor.** LVGL callbacks are C function pointers, so the registered lambdas call `get_global_retraction_settings()`. The object lives for the process, but its widget tree exists only while the overlay is open, so an overlay the user never opens costs no widgets.
@@ -274,7 +274,7 @@ The `<bind_flag_if_eq>` wrapper hides the row on printers that don't support fir
 **4d. Run it**
 
 ```bash
-make -j
+make
 ./build/bin/helix-screen --test -vv
 ```
 
@@ -337,7 +337,7 @@ If you're composing a feature, **every distinct visual piece should be its own X
 
 ### 2. State lives in a backend class, not the panel
 
-AMS state (which units exist, what filament is in each slot, humidity readings) lives in `AmsState` (`src/printer/ams_state.cpp`) — a singleton updated by the Moonraker WebSocket thread. The panel observes subjects published by `AmsState` and renders reactively. The panel never stores "the truth" — it only displays what the state says.
+AMS state (which units exist, what filament is in each slot, humidity readings) lives in `AmsState` (`src/printer/ams_state.cpp`) — a singleton fed by the filament backends; its subjects are written only on the main thread. The panel observes subjects published by `AmsState` and renders reactively. The panel never stores "the truth" — it only displays what the state says.
 
 This separation is what lets the panel be destroyed and recreated without the app losing its AMS knowledge.
 
@@ -360,9 +360,9 @@ One nuance: these particular subjects come from a static array owned by a single
 
 ### 4. Multi-backend abstraction
 
-AMS isn't one system — it's AMS (Bambu), AFC (Box Turtle), Happy Hare, ACE (Anycubic), AD5X IFS, CFS (Creality), and Tool Changers, all surfaced through the same UI. The abstraction lives in `AmsState`, which normalizes all backends to a common shape. The panel knows only the normalized shape.
+"AMS" covers many systems: AFC (Box Turtle), Happy Hare, ACE (Anycubic), AD5X IFS, CFS (Creality), QIDI Box, OpenAMS, tool changers and more, all surfaced through the same UI. `AmsType` in `include/ams_type.h` is the full list. The abstraction lives in `AmsState`, which normalizes all backends to a common shape. The panel knows only the normalized shape.
 
-If you're adding a new filament backend, the pattern is: implement a backend class under `src/printer/` that publishes the same subjects `AmsState` expects. The existing panel picks it up for free. See `docs/devel/FILAMENT_MANAGEMENT.md` for the deep dive.
+If you're adding a new filament backend, the pattern is: implement the `AmsBackend` interface (`include/ams_backend.h`) in a class under `src/printer/`. `AmsState` turns what it reports into subjects, so the existing panel picks it up. See `docs/devel/FILAMENT_MANAGEMENT.md` for the deep dive.
 
 ### 5. Modals and overlays are peers, not children
 
@@ -390,7 +390,7 @@ scripts/setup-worktree.sh feature/my-contribution
 ### Build and test
 
 ```bash
-make -j                              # build binary only
+make                                 # build binary only
 ./build/bin/helix-screen --test -vv  # run with mock printer, verbose logs
 make t F='[tag]'                     # build, then run the tests for one area
 make full-test-run                   # C++ suite plus the bats shell suite

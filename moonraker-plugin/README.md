@@ -122,6 +122,11 @@ start_3mf_on_upload: True
 # hidden signal macro names (_HELIX_READY, _HELIX_PHASE_*). Default: True.
 # See "Signal Macro Migration" below.
 migrate_signal_macros: True
+
+# Set on a printer whose firmware owns the Klipper config: the plugin then never
+# edits printer.cfg for its Klipper modules. Default: False; a firmware the plugin
+# recognizes by its files counts as set.
+firmware_managed: False
 ```
 
 Restart Moonraker after configuration:
@@ -173,7 +178,8 @@ Each optional feature has one entry in `features`, keyed by name:
 | `enabled` | The user's choice, and always `false` when not available |
 | `reason` | Why it is not available (`null` when it is), e.g. `"plugin_disabled"`, `"module_missing"`, `"load_failed: ..."` or `"start_failed: ..."` |
 
-A feature that only observes defaults on; one that acts on a print or a spool defaults off.
+A feature that only observes defaults on; one that acts on a print or a spool defaults off
+(spool switching, `filament_accounting`, is the exception and defaults on).
 The user's choices live in Moonraker's database, namespace `helix-screen`, key
 `plugin_features`, written by the screen's settings: `{"<feature>": true|false, ...}`. The
 plugin reads it when a feature is about to act, so a change applies without a restart. A
@@ -233,7 +239,7 @@ POST /server/helix/print_hooks/screen_start
 ### Filament accounting (`filament_accounting`)
 
 Moonraker's `[spoolman]` component is the only thing that takes filament off a spool: it
-charges one active spool for every millimetre the extruder position rises. On a printer with
+charges one active spool for every millimeter the extruder position rises. On a printer with
 several tools or lanes that is right only when the active spool is switched at every tool or
 lane change. This feature switches it, for printers whose filament system does not, and
 records per job which spools were charged. It never deducts anything itself, and it stays out
@@ -283,7 +289,7 @@ sets the baseline: a value carried over a reconnect is no change.
 high-water mark, re-based without a charge at an extruder change or a spool switch, as
 current Moonraker does; a Moonraker that does not re-base at a spool switch charges each
 switch's retract depth differently, so the record matches it approximately), the
-plugin keeps millimetres per tool, lane and spool for every job that starts while the feature
+plugin keeps millimeters per tool, lane and spool for every job that starts while the feature
 is on, whoever switches the spool. Namespace `helix_filament`, key `job_<job id>`:
 
 ```json
@@ -294,7 +300,8 @@ is on, whoever switches the spool. Namespace `helix_filament`, key `job_<job id>
 ```
 
 `grams` is set where the screen gave the feed's `grams_per_mm`. The open job's ledger is saved
-under `active` every 30 s while filament moves, and a restart mid-print keeps counting. A job
+under `active` at job start and when Klipper disconnects, and at most every 30 s while it
+changes, so a restart mid-print keeps counting. A job
 closed by the next job's start, with no finish seen (a power cut), has `status: null`. A
 power-loss resume (helix-initiated `plr_resume`) continues the interrupted job's spools, with
 `continues` naming that job, only when it is that job's file the resume started. The newest
@@ -326,8 +333,8 @@ and the files.
   job first seen past layer 2 (a restart mid-print) and a job marked `plr_resume` get no
   layer photo. The end photo is taken on history's `finished` event.
 - **Which camera.** Of the enabled webcams with a snapshot URL that is not an HTML page
-  (HelixScreen's own screen-server entry excluded), the first MJPEG one, else the first. No
-  webcam: nothing happens. A relative snapshot URL is served by the web frontend, whose port
+  (HelixScreen's own screen-server entry excluded), the first MJPEG one that has a stream URL,
+  else the first. No webcam: nothing happens. A relative snapshot URL is served by the web frontend, whose port
   the plugin cannot know: it tries the origin of the camera's absolute stream URL, then
   `http://127.0.0.1` on ports 80, 4408 and 4409, and remembers the one that answered. When
   none does, the feature reports `available: false` with reason
@@ -388,7 +395,8 @@ conversion and check miss it answers "not started" and the conversion finishes w
 starting. With the opt-in off nothing is held: a .3mf starts after its conversion however long
 that takes, as it does without this feature. While the printer is printing or paused nothing waits: an analysis already there is
 checked (a blocked file is not queued), otherwise the start or queue goes ahead unchecked, as
-Moonraker's would. With the analysis queue held the start goes ahead unchecked. A file printing
+Moonraker's would. With the analysis queue held (a one-core or low-memory host that is printing) no record is
+read at all and the start goes ahead unchecked. A file printing
 or paused right now (`print_stats.state` and `filename`), already in the job queue, or with a
 start already under way in this process is never started or queued again. A check that raises
 starts unchecked. Only uploads carrying `print=true` reach the hook: a client that uploads and then
@@ -413,11 +421,12 @@ The checker compares a file analysis record (`bounds`, `header`, tools) with Kli
 
 | `kind` | `severity` | `detail` | When |
 |--------|------------|----------|------|
-| `out_of_bounds` | block | `axis` (`x`, `y`, `z`, `radius`), `side` (`min`, `max`), `value`, `limit` | A move outside `stepper_[xyz]` `position_min`/`position_max` (a `dual_carriage` widens its axis), or on a delta a box edge farther from the centre than `print_radius` (else `delta_radius`), or above the lowest tower `position_endstop` / below `minimum_z_position`. Travel moves are checked, else printing moves; exactly at a limit passes |
+| `out_of_bounds` | block | `axis` (`x`, `y`, `z`, `radius`), `side` (`min`, `max`), `value`, `limit` | A move outside `stepper_[xyz]` `position_min`/`position_max` (a `dual_carriage` widens its axis), or on a delta a box edge farther from the center than `print_radius` (else `delta_radius`), or above the lowest tower `position_endstop` / below `minimum_z_position`. Travel moves are checked, else printing moves; exactly at a limit passes |
 | `temp_over_max` | block | `heater` (`extruder`, `heater_bed`), `value`, `limit` | A target above the hottest `extruder*` `max_temp`, or above `heater_bed` `max_temp` |
 | `too_many_tools` | block, or warn | `tool`, `limit` | A tool number at or past the count of extruders and `T<n>` macros. Block only when the file uses more tools than the extruders give (`tool_count_confirmed` true); otherwise warn. A one-tool file on a one-tool printer gives none, whatever its tool number. The plugin's hold never uses this one: a filament system's T commands are not in the config |
 | `nozzle_mismatch` | warn | `tool`, `file`, `printer` | The slicer's nozzle for an extruder differs from that extruder's `nozzle_diameter` by more than 0.005 mm |
-| `printer_model_mismatch` | note | `file`, `printer` | Neither model name contains the other, ignoring case and punctuation. The file's model is the slicer's `printer_model` (Cura: its machine name), never a preset name; the printer's comes from the screen, so the plugin never reports this one |
+| `nozzle_flow_mismatch` | warn | `tool`, `file`, `printer` | The slicer's nozzle flow type (standard or high flow) differs from the extruder's; unknown on either side checks nothing |
+| `printer_model_mismatch` | note | `file`, `printer` | Neither model name contains the other, ignoring case, punctuation and point revisions (".2"). The file's model is the slicer's `printer_model` (Cura: its machine name), never a preset name; the printer's comes from the screen, so the plugin never reports this one |
 
 A block stops a start; a warn asks before one on the screen; a note is only shown. A slicer's
 start is held for a block and for a `nozzle_mismatch`: the screen answers that warn with Start
@@ -429,7 +438,8 @@ Anyway, and a slicer's start has no one to ask. A flow-type or printer-model fin
 `helix_plr.py` (with `helix_plr_homing.py`, `helix_plr_scan.py`, `helix_plr_render.py` and the
 optional `helix_plr_qidi.py`) saves a snapshot during every print while its saving switch is on, and resumes an interrupted print in two confirmed steps:
 `server.helix.plr.status`, `.plan`, `.prepare`, `.commit`, `.abort` and `.discard`
-(`/server/helix/plr/...`), with progress as `notify_plr_progress`. Reply shapes, errors,
+(`/server/helix/plr/...`), with progress as `notify_plr_progress`. `.mesh_include` reads, adds or
+removes the `[include helix-plr/*.cfg]` line in printer.cfg that restores an unsaved bed mesh. Reply shapes, errors,
 confirmations and the resume sequence:
 [POWER_LOSS_RECOVERY.md](../docs/devel/POWER_LOSS_RECOVERY.md#endpoints-events-and-confirmations).
 
@@ -472,6 +482,7 @@ Response:
 | `temp_file_path` | string | Yes | - | Path of the already-uploaded modified file (relative to gcodes root) |
 | `modifications` | array | No | `[]` | List of modification identifiers (for logging/history) |
 | `copy_metadata` | bool | No | `true` | Whether to copy thumbnails from original |
+| `tools` | string | No | `""` | Per-print tool map, comma-separated 1-based slots by G-code tool (`"2,,1"`). Passed on only where the `print_start_tools` feature is available |
 
 #### Errors
 
@@ -532,6 +543,7 @@ implementations must turn into the same bytes.
 | `temp_file_path` | string | No | `<temp_dir>/modified_<time>_<name>` | Where the edited copy goes (relative to gcodes root): directly in a staging directory, as for `print_modified`, and not an existing file |
 | `edits` | array | Yes | - | The edit list |
 | `modifications` | array | No | `[]` | List of modification identifiers (for logging/history) |
+| `tools` | string | No | `""` | As for `print_modified` |
 
 | Code | Description |
 |------|-------------|
@@ -839,7 +851,8 @@ JSON-RPC: `server.helix.config_edit`. Each edit names a `section` and `option`, 
 for `set`, and `expect`: the option's current value, or `null` when it should not exist
 yet. Edits apply in order. `set` rewrites the line that defines the option, keeping its
 inline comment; a new option goes at the end of the section's last block, and a new section
-at the end of `printer.cfg` above the `SAVE_CONFIG` block.
+at the end of `printer.cfg` above the `SAVE_CONFIG` block. When an edited option also has a
+copy in the `SAVE_CONFIG` block that Klipper would ignore, that copy is removed.
 
 Each changed file is first copied to `.helix_backups/<file>.helixbak-<YYYYmmdd-HHMMSS>`
 under the config root (the newest five per file are kept), then written through a temp
@@ -1034,6 +1047,19 @@ JSON-RPC: `server.helix.signal_migration`. The last result, kept in Moonraker's 
 
 Paths in `planned`, `edited`, `skipped` and `failed` are relative to the config directory.
 
+### Klipper Companions
+
+Feature `klipper_companions` (`helix_companions.py`): on a printer that can use them, the plugin
+installs HelixScreen's Klipper modules (`helix_pa_gauge`, `helix_lane_pa`) and loads them from
+`<config>/helix_companions/`, with an `[include helix_companions/*.cfg]` line in printer.cfg.
+
+```
+POST /server/helix/companions/sync
+```
+
+It brings the installed modules in line with the feature switches now and answers each module's
+state. Details: [HELIXPRINT_PLUGIN.md](../docs/devel/HELIXPRINT_PLUGIN.md), "Klipper Companions".
+
 ### Companion Status
 
 Feature `companion_status` (`helix_companion.py`): HelixScreen posts the print status it shows
@@ -1160,7 +1186,8 @@ After installation:
 ├── .helix_temp/
 │   └── mod_1702400000_benchy.gcode  # Modified content
 ├── .helix_print/
-│   └── benchy.gcode          # Symlink → .helix_temp/mod_...
+│   └── full/
+│       └── benchy.gcode      # Symlink → .helix_temp/mod_...
 ├── .helix_index/
 │   └── benchy.gcode.layers.jsonl  # Layer index (file analysis, power-loss recovery)
 ├── .helix_photos/
@@ -1179,7 +1206,8 @@ After installation:
 Then remove the `[helix_print]` section from `moonraker.conf` and restart Moonraker.
 
 This also removes the Klipper modules the plugin copied into Klipper's `klippy/extras`, the
-`helix_companions` config directory and its `[include]` in printer.cfg.
+`helix_companions` config directory and its `[include]` in printer.cfg, and the power-loss
+recovery `[include helix-plr/*.cfg]` line.
 
 If a HelixScreen before 1.1 had instrumented PRINT_START (the "detailed print
 preparation tracking" prompt), uninstalling also removes those marker blocks

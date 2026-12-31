@@ -204,15 +204,15 @@ Once Bluetooth is enabled (either built-in or via dongle), test it from whicheve
 
 1. Open HelixScreen
 2. Go to **Settings → Printing → Spoolman → Label Printer**
-3. Set **Connection** to **Bluetooth**
-4. Tap **Scan** — your label printer should appear in the list
+3. Set **Connection Type** to **Bluetooth**
+4. Tap **Scan** — your label printer should appear in the **Printer** dropdown
 
 **For a Bluetooth barcode scanner:**
 
 1. Put the scanner in pairing mode (check its manual — usually a long-press or a setup barcode)
 2. Go to **Settings → Printing → Spoolman → Barcode Scanner**
-3. Tap **Scan for devices** — your scanner should appear in the list
-4. Tap to pair. See the [Barcode Scanner guide](barcode-scanner.md) for the full walkthrough.
+3. Tap **Scan** — your scanner should appear in the **Scanner** dropdown
+4. Tap **Pair**. See the [Barcode Scanner guide](barcode-scanner.md) for the full walkthrough.
 
 If neither feature shows a Bluetooth option, HelixScreen didn't detect an adapter. Double-check with `bluetoothctl show`.
 

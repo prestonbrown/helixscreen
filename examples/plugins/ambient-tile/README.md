@@ -6,7 +6,7 @@ interval, resolves the readings out of the response, and shows them with
 their age - a failing source is a status line and a growing age, never stale
 data presented as fresh.
 
-The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../docs/devel/PLUGIN_DEVELOPMENT.md).
+The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../../docs/devel/PLUGIN_DEVELOPMENT.md).
 This is the `http` **reading** example (print-watcher is the `http` sending
 one): `http.get` against untrusted input, `helix.json.decode`, pointer
 resolution, polling cadence with `helix.timer.every`, and a canvas sparkline

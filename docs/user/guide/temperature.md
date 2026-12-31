@@ -63,7 +63,7 @@ Above the graph, a row of **sensor chips** lets you choose which traces are visi
 
 - Each chip shows a colored dot matching its graph line and the sensor name.
 - Tap a chip to show or hide that sensor's trace.
-- When you open the screen from a heater, that view starts with its own defaults, and your chip choices are remembered for that printer and that view the next time you open it.
+- When you open the screen from a heater, that view starts with its own defaults. Your chip choices come back when you reopen the same view, until you change chips in another view or restart HelixScreen.
 - The chips sit on one row that scrolls sideways when you have many sensors, so the graph keeps its height.
 - Every generic heater (`[heater_generic]`) other than your chamber heater gets its own chip with a target line, for example a filament dryer's heater.
 
@@ -125,7 +125,7 @@ A preset sets a heater's target in one tap. There are four preset slots, and eac
 | ABS (shown as **ABS/ASA**) | 255°C | 100°C |
 | TPU | 225°C | 50°C |
 
-  If you change a material's temperatures in **Settings > Printing > Material Temperatures** (see [Material Temperatures](settings/printing.md#material-temperatures)), its presets change with it. A preset above the heater's configured maximum is hidden on the graph screen, so a printer limited to 250°C shows no ABS/ASA preset. A target above the maximum that does reach the printer is refused with "Temperature N°C is out of range", never lowered to the limit.
+  If you change a material's temperatures in **Settings > Printing > Material Temperatures** (see [Material Temperatures](settings/printing.md#material-temperatures)), its presets change with it. Nozzle and bed presets always show. A target above the heater's configured maximum is refused with "Temperature N°C is out of range", never lowered to the limit.
 - **A material preset heats the bed too.** On the Filament panel, the Home screen's Preheat widget and the nozzle presets of the graph screen, a material preset sets the bed to the material's bed temperature along with the nozzle, on every printer. On a printer with a chamber heater, a preset also sets the chamber when the material has a chamber temperature. To have presets heat only the nozzle, turn off **Settings > Printing > Material presets heat the bed and chamber** (see [Printing settings](settings/printing.md)). With it off the bed and the chamber keep whatever targets they had. The graph screen's bed presets always set the bed.
 - **A nozzle preset can run a macro.** When the slot's material has a preheat macro, tapping its nozzle preset on the graph screen runs that macro, the same as on the Filament screen and the Home screen's Preheat widget, and the preset shows a small script icon. See [Per-Material Preheat Macros](settings/printing.md#per-material-preheat-macros).
 - **Chamber** presets do not depend on the material. They are fixed steps by position: **40°C**, **50°C** and **60°C**. A step above the chamber heater's configured maximum is hidden.
@@ -139,7 +139,7 @@ The preset buttons are not fixed. On the **Filament** screen you can point any o
 ![Choosing a filament type for a preset button](../../images/user/filament-preset-picker.png)
 
 1. **Long-press** a preset button on the Filament screen until the material picker appears.
-2. Choose a vendor and a filament type, tap a product in the list, then tap **Select**. The button's label and its temperatures update immediately, and the choice is remembered across restarts.
+2. Choose a vendor and a filament type, then tap a product in the list. The button's label and its temperatures update immediately, and the choice is remembered across restarts.
 3. To undo all changes, long-press any preset button and tap **Reset** at the top right of the picker. That restores PLA, PETG, ABS and TPU.
 4. The picker's top row names the macro this button's material runs, or **None**. Tap it to open that material in [Material Temperatures](settings/printing.md#material-temperatures).
 
@@ -176,6 +176,7 @@ Some add-on chamber heaters, currently the BIGTREETECH Panda Breath with either 
 - **Element:** how hot the heating element is, usually a little above the chamber air while heating. *DragonBreath only.* On narrow screens only the icon and the number are shown.
 - **Filter fan:** a fan icon with the current speed, and a switch that runs the filter fan without heating. A **Device** badge in place of the speed means the heater is running the fan on its own (during warm-up, or a purge after heating), and the switch is disabled because it cannot override that. *DragonBreath only.*
 - **Fault banner:** when the heater reports a problem, such as over-temperature, a sensor failure or lost communication, a red banner shows the reason with a **Reset** button that clears a latched fault. *DragonBreath only.* The stock firmware reports no faults to Klipper.
+- **Refused target:** when the heater turns down a temperature you set, the banner shows why. A **Retry** button appears when HelixScreen has another way to send it.
 - **Heater offline:** the heater is a separate box on your network and can drop off while Klipper keeps showing its last temperature. When that happens the card says **Heater offline** and the Reset button is hidden, so a reading that has stopped updating does not look healthy. Brief dropouts are ignored. Only a sustained outage raises it. *Both firmwares.*
 - **External:** something other than your setpoint is driving the heater: the unit's own web page, a button on it, or its built-in Auto mode holding a target of its own. This is information, not a problem. *Both firmwares.*
 

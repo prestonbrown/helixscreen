@@ -61,7 +61,7 @@ Thumbnails are encoded via `/home/mks/libColPic.so` — a 12 KB closed-source AR
 
 A community pure-Python reimplementation exists (byte-for-byte verified, 30/30 cases against the original, May 22 2026 by `Sib6019`; reference report `colpic_TJC8048X250_project_report.pdf`). Files capture the full disassembly mapping and dead-code analysis. **Useful for FreeDi/community-firmware contributors** writing tooling that pushes to the stock panel from the host side. **Not useful for HelixScreen integration** — see below.
 
-A practically-significant upstream-encoder bug surfaced during that review: `gene4.py`'s PNG→RGB565 conversion silently overflows the 1024-colour palette cap on photographic input — roughly 24% of pixels collapse to `palette[0]` (the dominant colour) through the encoder's linear-search miss path, because the dead overflow handler (stage 3) is never reached. A one-line PIL `.quantize(colors=256)` upstream of the `>>3/>>2/>>3` truncation drops MAE 15–25× and shrinks `.tjc` output ~17%. This is a fix for the MKS / FreeDi community, not us.
+A practically-significant upstream-encoder bug surfaced during that review: `gene4.py`'s PNG→RGB565 conversion silently overflows the 1024-color palette cap on photographic input — roughly 24% of pixels collapse to `palette[0]` (the dominant color) through the encoder's linear-search miss path, because the dead overflow handler (stage 3) is never reached. A one-line PIL `.quantize(colors=256)` upstream of the `>>3/>>2/>>3` truncation drops MAE 15–25× and shrinks `.tjc` output ~17%. This is a fix for the MKS / FreeDi community, not us.
 
 ### Encoder binary fingerprint (for cross-checking community reimplementations)
 
@@ -88,7 +88,7 @@ The on-device install path requires replacing the MKS panel with a Linux-driven 
 
 ### Operational gotcha (if anyone ever probes the stock panel)
 
-Direct Nextion-style `connect` handshakes against `/dev/ttyS1` while `xindi` is running trigger Linux's interrupt-storm protection (`Disabling IRQ #58` in kernel log). The serial port goes dead until reboot. **Do not `pkill xindi`** to free the port either — QIDI's customised TJC protocol does not respond to stock Nextion identification queries, so seizing the port gains nothing. For any future sniffing, use a passive read or a hardware TX-line tap. The panel's identity is already established by convergent evidence (sticker + QR + UART map + verified gene4.py→libColPic.so pipeline); no further on-line probing is warranted.
+Direct Nextion-style `connect` handshakes against `/dev/ttyS1` while `xindi` is running trigger Linux's interrupt-storm protection (`Disabling IRQ #58` in kernel log). The serial port goes dead until reboot. **Do not `pkill xindi`** to free the port either — QIDI's customized TJC protocol does not respond to stock Nextion identification queries, so seizing the port gains nothing. For any future sniffing, use a passive read or a hardware TX-line tap. The panel's identity is already established by convergent evidence (sticker + QR + UART map + verified gene4.py→libColPic.so pipeline); no further on-line probing is warranted.
 
 ---
 

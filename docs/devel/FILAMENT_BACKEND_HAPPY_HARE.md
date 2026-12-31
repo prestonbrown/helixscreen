@@ -38,7 +38,7 @@ Klipper object `mmu` in `printer.objects.list` sets `AmsType::HAPPY_HARE`.
 | `printer.mmu.gate_material` | string[] | Per-gate material names |
 | `printer.mmu.filament_pos` | int | Happy Hare's 0-10 path state (-1 unknown); the path canvas reads it through `path_segment_from_happy_hare_pos()`, below |
 | `printer.mmu.bowden_progress` | int | 0-100 share of the bowden holding filament during a bowden move, else -1; counts down on an unload. With the gate's calibrated bowden length it gives `AmsSystemInfo::bowden_travel`, appended to the status line's move label ("Load filament  412 / 550 mm"); the path canvas draws the filament's tip that far down the bowden |
-| `printer.mmu.enabled` | bool | `MMU ENABLE=0` turns the MMU off and Happy Hare refuses nearly every command. The backend's `IUnitLink::link_refusal()` then answers "Filament system disabled", which greys every lane action, and `unit_enable_offered()` puts the sidebar's **Enable** (`MMU ENABLE=1`) in Check Slots' cell. ENABLE=1 reinitializes the MMU and runs its bootup tasks (recover the filament position, home, select a gate), so Enable greys and both the sidebar and `enable_unit()` refuse it while a job holds the machine, paused included |
+| `printer.mmu.enabled` | bool | `MMU ENABLE=0` turns the MMU off and Happy Hare refuses nearly every command. The backend's `IUnitLink::link_refusal()` then answers "Filament system disabled", which grays every lane action, and `unit_enable_offered()` puts the sidebar's **Enable** (`MMU ENABLE=1`) in Check Slots' cell. ENABLE=1 reinitializes the MMU and runs its bootup tasks (recover the filament position, home, select a gate), so Enable grays and both the sidebar and `enable_unit()` refuse it while a job holds the machine, paused included |
 | `printer.mmu.is_homed` | bool | Selector homed. `AmsSystemInfo::selector_homed`; false puts "Selector not homed" on the idle status line (not while the MMU is disabled). Selecting a gate homes it on its own, so nothing is refused. A VirtualSelector always reads homed |
 | `printer.mmu.next_tool` | int | The tool the change under way is loading, -1 between changes (set as a `T<n>` or `MMU_CHANGE_TOOL` starts, cleared when it completes; after a change fails outside a print it stays set until the next print starts). Published while `print_state` names a job (`started`, `printing`, `pause_locked`, `paused`), where Happy Hare clears it itself, so the target stands through the park and the Idle between a change's phases; outside a print only while `action` is a filament move or a gate selection, so a marker a failed change leaves shows nothing while the MMU sits idle. Becomes `AmsSystemInfo::pending_target_tool`, and through `ttg_map` `pending_target_slot`: the print status toolchange count then shows an arrow, that gate's color and this tool ("2 / 5 -> (color) T3"), the tool Happy Hare named even where several tools share the gate. With no slicer total the target shows alone in the count's place. A target the sidebar sets (a load it starts) goes through the same `AmsState::publish_pending_target()`, and a lane no tool maps to hides the arrow and dot with the label |
 | `printer.mmu.drying` | (dict \| null)[] | Development builds (798f83a6): per unit, the running cycle `{temp, time, humidity_target, start_time, end_time}` or null. Times are Klipper's reactor clock; `get_dryer_info()` reads the time left through the backend's `ReactorClock` (`include/reactor_clock.h`), and falls back to the end HelixScreen computed at its own start when the field is absent, the unit's entry is null or `end_time` is null (a queued gate) |
@@ -82,6 +82,9 @@ encoder (`clog_detection` 1 or 2) and FlowGuard (`flowguard.enabled`) feed the
 | `MMU_HEATER DRY=1 ... ROTATE=1` [`GATES=`] | Dryer **Rotate**. Before 4.2: only with per-gate heaters, an explicit `GATES=` list and an eSpooler. From 4.2 (Happy Hare's MMU_HEATER command, 3e0b82ae era): a unit whose gear turns its spool (`[mmu_unit] gear_rotates_spool`, default on for vendors `VVD` and `QIDI`, `MachineUnit::gear_rotates_spool`) counts too, and a shared heater takes `ROTATE=1` with no `GATES=` (Happy Hare rotates every empty gate); per-gate heaters still need `GATES=` |
 | `MMU_STATS COUNTER=<name> RESET=1` | Statistics screen **Reset** on one counter (`counter_reset_gcode()`; an id that is not one bare word is refused). Happy Hare resets only a counter that exists |
 | `MMU_FAN ENABLE=0\|1` / `FAN_FORCED=0\|1\|2` [`UNIT=<name>`] | v4.1 Accessories **Fan Control** and **Fan Mode** (Off / On / Auto), one pair per unit in `printer.mmu.fans` |
+| `MMU_CALIBRATE_BOWDEN` / `_ENCODER` / `_GEAR` / `_GATES` | Device Operations calibration buttons. On v4 the gate calibration is `MMU_CALIBRATE_GATE ALL=1` |
+| `MMU_TEST_GRIP` / `MMU_TEST_LOAD` / `MMU_TEST_MOVE`, `MMU_SERVO [POS=up\|move\|down]` | Device Operations test and servo buttons |
+| `MMU_LED EXIT_EFFECT=<mode>`, `MMU_ESPOOLER OPERATION=<mode>`, `MMU_SYNC_GEAR_MOTOR SYNC=0\|1` | Device Operations LED Mode, eSpooler Mode and gear sync rows |
 
 ### Path sensors
 
@@ -93,7 +96,8 @@ gate's route carries Happy Hare's own expectation from `filament_pos`: the share
 filament from `HOMED_GATE` (1), the extruder entry from `HOMED_ENTRY` (5), the toolhead
 sensor from `HOMED_TS` (8). On v4 each sensor can be switched with
 `MMU_SENSORS SENSOR=<name> [UNIT=<u>] ENABLE=0|1` (persisted by Happy Hare): per-gate sensors
-by their suffixed name, the shared exit, extruder and toolhead with `UNIT=`. v3 has no such
+by their suffixed name, the shared exit as `<unit name>:mmu_shared_exit` (`UNIT=` when the unit
+has no name), extruder and toolhead with `UNIT=`. v3 has no such
 command, so its rows are read-only.
 
 ### Path Topology
@@ -296,8 +300,8 @@ the unit's `[mmu_unit <name>] encoder`: `MMU_SERVO` needs a servo selector,
 `selector_move_speed` a moving selector, the encoder mode and gate calibration an encoder,
 `sync_to_extruder` a unit that does not keep its filament gripped, and
 `gear_from_filament_buffer_speed` a filament buffer. The two toolhead distances tuned against a
-sensor need it fitted and enabled (its key in `printer.mmu.sensors`, not null). v3 checks
-only names, so there only `selector_move_speed` is filtered, by selector. A device action no
+sensor need it fitted and enabled (its key in `printer.mmu.sensors`, not null). On v3 only the
+servo, selector speed and encoder actions are filtered, off on a `VirtualSelector` unit. A device action no
 unit takes is disabled, and the override reapply sends one `MMU_TEST_CONFIG` per parameter on
 every version, leaving out any no unit takes, so one refusal cannot sink the rest.
 
@@ -438,7 +442,7 @@ adds is in `src/printer/ams_backend_happy_hare_dryer.cpp`.
   `home()` runs its unload sequence whenever `filament_pos` is not `UNLOADED` before homing.
   Happy Hare's own `check_if_printing()` guard is on `MMU_PRELOAD` alone, so the firmware
   accepts this mid-print. Happy Hare is therefore the one backend answering
-  `reset_moves_filament()` true, which is what lets the AMS sidebar grey its Reset button
+  `reset_moves_filament()` true, which is what lets the AMS sidebar gray its Reset button
   while a job owns the machine (`include/filament_op_slot_resolver.h#compute_machine_op_gating`).
 - **Recover** (`recover()`) sends `MMU_RECOVER` to attempt error recovery without full re-homing.
 - **Recover with state** (`recover_with_state(request)`) is what the Recover buttons in Device

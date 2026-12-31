@@ -55,6 +55,15 @@ The setup wizard skips the network step. At its [Connection step](getting-starte
 
 Your settings survive updates, and an update never overwrites a theme you made or edited. When Android's backup is on, your HelixScreen settings are backed up with the rest of the device and come back on a new device restored from it.
 
+## Removing HelixScreen
+
+Uninstall it like any Android app. If you turned on kiosk mode, turn it off first (see below). Nothing is installed on the printer.
+
+## If Something Goes Wrong
+
+- **It can't find or reach the printer:** check that both are on the same network, and the **Nearby devices** note under [Good to Know](#good-to-know).
+- **Anything else:** see [Troubleshooting](../TROUBLESHOOTING.md) or send a [debug bundle](settings/help-about.md#upload-debug-bundle).
+
 ## Kiosk mode: a tablet that boots into HelixScreen
 
 A spare tablet can be a dedicated printer screen that starts HelixScreen on its own after every power cut. Kiosk mode is off on every install until you turn it on from a computer, so a phone never changes how it starts.

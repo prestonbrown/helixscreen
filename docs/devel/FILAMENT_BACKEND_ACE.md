@@ -19,7 +19,7 @@ whichever of these the printer is running:
 | 1 | **Native Anycubic GoKlipper (via Rinkhals)** | `filament_hub` printer object (config `[ace]`) | WebSocket query/subscribe | **Primary real user base** — stock Kobra 3 / 3 V2 / 3 Max / S1 / S1 Max (Combo) flashed with [Rinkhals](https://github.com/jbatonnet/Rinkhals) | ✅ Handled (parses `filament_hub`) |
 | 2 | **Community ValgACE / BunnyACE / DuckACE** | `ace` printer object + `ace_status.py` | `/server/ace/*` REST bridge | ACE Pro bolted onto a **non-Anycubic DIY printer** (niche; DuckACE abandoned) | ✅ Handled (REST fallback) |
 | 3 | **ACEPRO driver** ([`Kobra-S1/ACEPRO`](https://github.com/Kobra-S1/ACEPRO), a Klipper extras module) | manager `ace` object (also registered as `ace_state`) + one `ace_instance_N` object per unit + `ace_status` Moonraker component | WebSocket query/subscribe + `/server/ace/*` REST | Kobra S1 / Kobra X / Kobra 3 family on vanilla Klipper or Kalico (often on an external Pi), one or more ACE Pro / ACE 2 units | ✅ Handled (object path: one unit per instance + manager `current_index`; REST: one unit, `/status` `ace_manager`) |
-| 4 | **multiACE / SnapAce** ([`decay71/multiACE`](https://github.com/decay71/multiACE)) | `ace` printer object, but a **multi-unit** `aces[]` status shape | WebSocket only (no REST bridge) | **Snapmaker U1** with 1-4 ACE Pro / ACE Pro 2 units bolted on | ➡️ **Another backend** - recognised at detection; the Snapmaker U1 backend keeps the printer and `AmsBackendMultiAce` reads the `aces[]` shape ([FILAMENT_BACKEND_MULTIACE.md](FILAMENT_BACKEND_MULTIACE.md)) |
+| 4 | **multiACE / SnapAce** ([`decay71/multiACE`](https://github.com/decay71/multiACE)) | `ace` printer object, but a **multi-unit** `aces[]` status shape | WebSocket only (no REST bridge) | **Snapmaker U1** with 1-4 ACE Pro / ACE Pro 2 units bolted on | ➡️ **Another backend** - recognized at detection; the Snapmaker U1 backend keeps the printer and `AmsBackendMultiAce` reads the `aces[]` shape ([FILAMENT_BACKEND_MULTIACE.md](FILAMENT_BACKEND_MULTIACE.md)) |
 
 **How to think about the four:**
 
@@ -200,7 +200,8 @@ inventory stands, and with no data ever the missing-bridge error surfaces.
 **Pushed by the HelixPrint plugin.** Where the plugin's `vendor_ace` feature is ready
 (`moonraker-plugin/helix_vendor_ace.py`), the plugin calls the same two endpoints in-process
 and broadcasts their answers as `notify_helix_vendor_state` (vendor `ace`, payload
-`{"status": ..., "slots": ...}`, `error` answers included) only when they changed. The
+`{"status": ..., "slots": ...}`, `error` answers included, plus `failures` while reads are
+failing) only when it changed. The
 plugin reports the feature ready only after a read returned data, and unavailable again
 after three failed reads in a row. While it pushes, the polling thread drops to a 30 s
 backstop (`#rest_data_poll_due`, `kVendorPushBackstop`), and `#on_vendor_state` hands each
@@ -262,8 +263,8 @@ Load, Select and a tool change all send one `ACE_CHANGE_TOOL TOOL=<n>`: Select l
 and with another tool seated the driver retracts that one first. Unload sends `TOOL=-1`. None is
 homed first. `ACE_CHANGE_TOOL` blocks Klipper's G-code queue until the change is over, so nothing
 sent meanwhile can stop it: a `TOOL=-1` would run after a load and unload it again. Hence
-no Abort is offered, and `cancel()` refuses: as busy while a change of ours runs, as not
-supported for one the driver started (`#plan_job_locked`). A refused change ends in an error with
+no Abort is offered, and `cancel()` during a change, ours or one the driver started, refuses as
+not supported (`#plan_job_locked`). With nothing under way it succeeds and sends nothing. A refused change ends in an error with
 Klipper's own words and leaves the nozzle hot for a retry; one that ran, or whose answer was
 lost, starts the delayed nozzle cooldown (`JobPlan::nozzle_done`). When its answer times out
 (300 s), the action stands until Klipper has finished the script (`wait_out_script()`), and the
@@ -303,7 +304,7 @@ These belong to ValgACE's Moonraker component (`ace_status.py`) and are used **o
 ### Threading
 
 - **Native path (`filament_hub`):** WebSocket query + subscription. State is held under `mutex_`; updates arriving on the WebSocket background thread are deferred to the main thread via `token.defer(...)` (L081-safe — never mutate UI state directly from the WS callback).
-- **Community fallback path (`ace`):** a background polling thread passes every ~500 ms while the backend is active. It polls `/status` and `/slots` on every pass during a filament operation, a drying run, a print or an insert waiting on its tag read, and for 10 s after a start, a command or a changed answer; otherwise every 2 s (`#rest_data_poll_due`, `#refresh_rest_busy`). The thread never takes `mutex_`, because `#on_stopping` joins it with `mutex_` held. While the HelixPrint plugin pushes the bridge's state, the thread keeps running but polls `/status` and `/slots` only every 30 s (`VendorStateTracker::pushing()` is atomic); pushes arrive on the WebSocket thread and are deferred to the main thread like every other callback.
+- **Community fallback path (`ace`):** a background polling thread passes every ~500 ms while the backend is active. It polls `/status` and `/slots` on every pass during a filament operation, a drying run or a print, and for 10 s after a start, a command or a changed answer; otherwise every 2 s (`#rest_data_poll_due`, `#refresh_rest_busy`). The thread never takes `mutex_`, because `#on_stopping` joins it with `mutex_` held. While the HelixPrint plugin pushes the bridge's state, the thread keeps running but polls `/status` and `/slots` only every 30 s (`VendorStateTracker::pushing()` is atomic); pushes arrive on the WebSocket thread and are deferred to the main thread like every other callback.
 
 ### Tag reading
 
@@ -430,7 +431,7 @@ the record is cleared. The bed temperature is always the record's.
 | Endless Spool | Once the driver publishes `endless_spool_enabled` (ACEPRO) | On/off (`ACE_ENABLE_ENDLESS_SPOOL` / `ACE_DISABLE_ENDLESS_SPOOL`) and the match mode (`ACE_SET_ENDLESS_SPOOL_MODE MODE=exact`, `material` or `next`, a device action); the driver picks the swap target from its match mode, so there is no per-slot backup (`src/printer/ams_backend_ace.cpp#get_endless_spool_capabilities`) |
 | Tool Mapping | No | `T<n>` loads the slot whose published `tool` is n, else slot n; no editable table |
 | Bypass Mode | Where the rig publishes `ace_pro_enabled` and has bypass macros | The macros (`ACE_BYPASS_ON` / `ACE_BYPASS_OFF` by default, user-overridable in settings) throw the ACE master switch, only while nothing is under way; turning it on also refuses with a tool seated; with no macros `enable_bypass()` refuses (prestonbrown/helixscreen#1677, `src/printer/ams_backend_ace.cpp#plan_job_locked`) |
-| Spoolman | No | -- |
+| Spoolman | No link in the firmware; the lane record carries the spool | Yes, in HelixScreen |
 | Auto-Heat on Load | No | -- |
 | Dryer | Yes | Built-in hardware dryer |
 

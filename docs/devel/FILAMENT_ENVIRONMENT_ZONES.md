@@ -224,7 +224,7 @@ mode-to-presentation table.
 
 Reduces a zone's gates to one state. Precedence is **Active > Queued > Cancelled > Complete >
 Idle**: live states outrank finished ones because they describe what is happening now, and
-`Cancelled` outranks `Complete` so a partly-cancelled zone does not report as cleanly finished.
+`Cancelled` outranks `Complete` so a partly-canceled zone does not report as cleanly finished.
 
 That precedence lives in its own table (`precedence()` in the anonymous namespace), deliberately
 not the enum's own ordering - the enum's integer values are a storage and XML contract and stay
@@ -447,7 +447,7 @@ the widget subjects, so the next refresh that finds it attaches its observers.
 | MultiACE | Default walk | One heated zone per ACE unit, with humidity where the unit reports it |
 | OpenAMS | Default walk | One zone per unit the manager reports climate for: heated when it offers a dryer, passive with only a sensor |
 | CFS | Default walk | Passive zones, one per box. The backend never touches `DryerInfo`, so `dryer.supported` stays false on every zone |
-| AFC | Default walk | A heated zone per ACE unit AFC runs (`AFC_ACE_DRY`, `AFC_ACE_DRY_STOP`); a passive zone per unit whose `[AFC_OAMS]` controller reports temperature or humidity; none otherwise |
+| AFC | Default walk | A heated zone per ACE unit AFC runs (`AFC_ACE_DRY`, `AFC_ACE_DRY_STOP`) and per Bambu AMS that says it has a heater (`AFC_BAMBU_HEATER_START`, `AFC_BAMBU_HEATER_STOP`); a passive zone for a Bambu AMS without one and for a unit whose `[AFC_OAMS]` controller reports temperature or humidity; none otherwise. The Bambu units are untested on hardware |
 | Tool Changer | Default walk | None |
 | AD5X IFS | Default walk | None |
 | Snapmaker U1, INDX, lane-status producers | Default walk | None |
@@ -608,6 +608,16 @@ which, and a surface asks `zone_host_of(zone)` instead of the backend.
   begin (`next_chamber_cycle()`), or from the duration a start sent through it recorded.
 - Native dryers' commands are allowed through the spool latch's G-code allowlist
   (`StandaloneDryerRegistry::native_command_tokens()`, pushed to the print state whenever the native dryers change, so it holds across a restart with the latch already set), since a dryer beside the printer is not on the bed.
+- A spec may claim keep-dry (`DryerSpec::supports_keep_dry`), and then supplies
+  `DryerControl::set_keep_dry`.
+
+### Spool places
+
+No standalone dryer reports which spool sits where, so the user says
+(`include/dryer_spool_positions.h`). Each spool place either feeds a filament-system lane,
+and shows what that lane holds, or holds a spool of its own, or is unassigned. A dryer's
+places are split evenly over its zones. They are saved per printer in Moonraker's database,
+namespace `helix_dryer_spools`, one key per dryer, and never in `lane_data`.
 
 ## Boundaries
 

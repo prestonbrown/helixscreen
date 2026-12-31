@@ -38,6 +38,7 @@ scripts/
     remote_screen.sh           # nginx route for the built-in screen server
     recovery.sh                # Recovery/rollback support
     uninstall.sh               # Uninstall, clean, re-enable previous UIs
+    u1_stock_ui.sh             # Snapmaker U1: give the display back to the stock screen
     kiauh.sh                   # KIAUH extension auto-detection and install
     image.sh                   # Install into a disk image (--target-root) and its --first-boot pass
     plan.sh, logo.sh, helix_print_conf.sh   # the read-only pass's plan, generated banner art, where [helix_print] lives
@@ -86,7 +87,7 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh
 | `--clean` | Remove old installation completely, then fresh install |
 | `--version VER` | Install specific version (e.g., `--version v1.1.0`) |
 | `--local FILE` | Install from a local archive (.zip or .tar.gz, skip download) |
-| `--target-root DIR` | Install into a disk image's root filesystem; see [Installing Into a Disk Image](#installing-into-a-disk-image) |
+| `--target-root DIR` | Install into a disk image's root filesystem; see [Installing Into a Disk Image](#3a-installing-into-a-disk-image) |
 | `--first-boot`, `--first-boot-moonraker` | Finish an image install on the booted printer: the steps before the screen starts, then the ones that need Moonraker (run by `helixscreen-firstboot.service` and `helixscreen-firstboot-moonraker.service`) |
 | `FILE` | An existing `.zip`, `.tar.gz` or `.tgz` named on its own is `--local FILE`; any other bare word stays `Unknown option`. Two different archives are refused |
 
@@ -231,7 +232,7 @@ From a repo checkout, the modular installer sources modules directly:
 ### Before the confirm point (read-only)
 
 1. **Host probe and arguments** -- `host_profile_probe`, `parse_installer_args`, `mod_payload_autodetect`, `detect_package_beside_installer` (before platform detection, since an x86 package's flavour feeds `resolve_x86_flavour`)
-2. **Guards** -- refuse an uninstall run from the install dir; refuse to install over a firmware-managed HelixScreen
+2. **Guards** -- refuse an uninstall run from the install dir; refuse to install over a firmware-managed HelixScreen, the Snapmaker U1 case where PAXX's package is what runs (`scripts/lib/installer/main.sh#_refuse_if_firmware_managed`; `HELIX_IGNORE_FIRMWARE_MANAGED=1` overrides it)
 3. **Platform detection** -- `detect_platform()` returns one of `cc1`, `k2`, `ad5m`, `ad5x`, `k1`, `snapmaker-u1`, `m1`, `pi`, `pi32`, `x86`, or `unsupported` (plus zmod/guilouz sub-detectors). An in-app update turns `unsupported` into a generic-host build (`platform_hint()`): the running app's key in `HELIX_APP_PLATFORM`, or under `HELIX_SELF_UPDATE=1` alone, the build the `--local` package's `<package>/release_info.json` names when it is `helixscreen-pi.zip` or `helixscreen-pi32.zip` and its binary's ELF header agrees; `unsupported` otherwise exits. On `x86`, `resolve_x86_flavour` then settles desktop vs kiosk, and a desktop install is platform `x86-desktop` from there on (see [x86: Desktop Window or Kiosk](#x86-desktop-window-or-kiosk-x86-x86-desktop))
 4. **Firmware detection** -- AD5M/AD5X: `detect_mod_flavor`; K1: `detect_k1_firmware`
 5. **Path configuration** -- `set_install_paths()` sets `INSTALL_DIR`, `INIT_SCRIPT_DEST`, `PREVIOUS_UI_SCRIPT`, `TMP_DIR`; `mod_payload_mode_block` settles payload mode; `settle_package_beside_installer` drops a package that is the install itself and refuses one for another platform
@@ -410,7 +411,7 @@ redundant with the packaging fix: archives published before it still carry the o
 > Creality box. GNU tar accepts `-o` as an alias for `--no-same-owner` when extracting.
 > Verified on BusyBox 1.29.3 (AD5M), 1.31.1 (K1), 1.33.2 (K2), 1.36.1 (CC1, U1).
 
-**Repair** - `fix_install_ownership()` normalises the whole tree on every platform, root-run
+**Repair** - `fix_install_ownership()` normalizes the whole tree on every platform, root-run
 ones (ad5m/ad5x/k1/k2/cc1/u1) included. Repair is what heals an install whose archive arrived
 carrying foreign ids: a measured K2 had 890 of 915 files owned by uid 1001.
 
@@ -827,7 +828,7 @@ prints it):
 | 11 | `--update`, `--dry-run`, `--yes`, or no terminal to answer | desktop, inferred |
 | 12 | Otherwise | asks `Run HelixScreen in a window on this desktop? [Y/n]`; end of input exits with nothing changed, since "no" takes over the screen |
 
-**Proof of ownership.** A desktop install is recognised by its payload, not its path:
+**Proof of ownership.** A desktop install is recognized by its payload, not its path:
 `desktop_payload_is_ours` needs `bin/helix-screen` and a release_info.json naming
 `helixscreen-x86-desktop.zip`; `desktop_root_is_ours` adds a real directory named
 `helixscreen`, reached through no symlink and not `$HOME`. Every removal (`--uninstall`,
@@ -1027,7 +1028,7 @@ The uninstaller reads this file and reverses each action (systemd enable, system
 
 Downloads go through `releases.helixscreen.org` (Cloudflare R2 bucket):
 
-1. Fetch stable/manifest.json for latest version and per-platform download URLs
+1. Fetch `<channel>/manifest.json` (`stable`, `beta` or `dev`) for the latest version and per-platform download URLs; `signature.sh` checks its signature
 2. Download the platform-specific archive from R2
 
 ### GitHub Releases (Fallback)
@@ -1058,7 +1059,7 @@ This prevents installing a Pi binary on AD5M or vice versa. `x86` and `x86-deskt
 
 ## Shell Test Infrastructure (bats)
 
-The installer has on the order of **2000 test cases** across **100+ bats files**, making it one of the most thoroughly tested shell installer systems for 3D printer firmware.
+The installer's tests are the bats files in `tests/shell/`, which also cover the launcher, packaging and deploy scripts.
 
 ### Running Tests
 
@@ -1106,7 +1107,7 @@ bats --verbose-run tests/shell/test_platform_detection.bats
 | `test_code_lint.bats` | Fixture tests of the tree-wide code lints (`scripts/code_lint.sh`) |
 | `test_resolve_backtrace.bats` | Backtrace symbol resolution |
 
-_The table above is a representative subset; the suite has well over 100 bats files in `tests/shell/`._
+_The table above is a subset._
 
 ### Test Helpers
 
@@ -1187,7 +1188,7 @@ elif [ "$platform" = "myplatform" ]; then
 
 ### Step 3: Platform Hooks (Optional)
 
-If the platform needs runtime hooks (pre-start/post-start behavior), create config/platform/hooks-myplatform.sh in the release package and add the mapping in `install_platform_hooks()` in the bundled installer.
+If the platform needs runtime hooks (pre-start/post-start behavior), create `assets/config/platform/hooks-<platform>.sh` (the release ships it as `config/platform/`) and add the mapping in `install_platform_hooks()`.
 
 ### Step 4: Firmware-Specific Module (Optional)
 

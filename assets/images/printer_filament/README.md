@@ -73,7 +73,7 @@ Besides the sidecar fields, each lane of a spec has:
   `{"ellipse": [cx, cy, rx, ry]}`, `{"polygon": [[x, y], ...]}`), and an optional
   `select` color rule on the photo: `hue` (degrees, may wrap), `min_saturation`,
   `max_saturation`, `luminance` (0-255 range). Hue picks out a colored winding from
-  its flanges; a grey or black winding needs a tight shape instead.
+  its flanges; a gray or black winding needs a tight shape instead.
 - `silhouette`: optional shapes for the blue channel.
 
 Optional top-level `tier_height` (default 300) and `shade` (`median`, `spread`,

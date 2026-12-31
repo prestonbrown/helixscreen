@@ -12,15 +12,14 @@ heard on Klipper's live accelerometer stream, and the belt's tone is read from i
 
 The method follows [Chordata](https://github.com/HydrateFrequently/Chordata)
 (its belt engine, chordata_belts.py, GPL-3.0-or-later), whose values were set on its own recordings and
-checked against a microphone. The port, stage by stage, and what is still to come:
-`plans/2026-11-29-pluck-tuner-chordata.md` and #2212.
+checked against a microphone. What the port leaves out is under § Validation status.
 
 ---
 
 ## Validation status
 
-**Read this before changing a threshold.** The Pluck mode ships in 1.2 once a session
-beside Chordata itself on the Voron agrees with it.
+**Read this before changing a threshold.** The Pluck mode is in 1.2. The sessions below are
+what backs it.
 
 Everything here has been measured on **two machines**: the reference Voron 2.4 (300 mm,
 CB1, ADXL345 on the toolhead), in two sessions, and a Voron V0.2 (120 mm, Pi 4, ADXL345
@@ -44,7 +43,16 @@ What the 2026-11-30 session shows, end to end through `BeltListenSession`:
 **Still open:**
 
 - A third kind of machine, a belt far from 71 to 86 Hz, and a fan with a line inside the belt band.
-- The K1's MIPS core has no timing yet (see CPU).
+- Chordata's own plugin running live beside HelixScreen on the same plucks. The comparisons
+  above run its engine over recorded captures.
+- The rest of the matrix: fan on and off, deliberate knocks, a loose belt.
+
+**Not ported from Chordata:**
+
+- Fitting a long-ringing toolhead line out of the window (its `_refine`, for a line within
+  4 Hz of F or 2F). Measure the CPU cost on a CB1 and a K1 before building it.
+- A live reading from 0.12 s past the onset, and a shorter window for a pluck cut short by
+  the next one. A cut-short window is refused.
 
 ## Architecture
 
@@ -55,7 +63,7 @@ then `BeltTensionCalibrator::settle` with `kPluckSettleLaps` (1) lap of `plan_be
 which homes if needed and parks at the `[resonance_tester]` probe point, and `bp_preparing`
 shows it. Compare's **Pluck A** / **Pluck B** settle the same way before
 `BeltPluckRun::repluck`; Compare reads no batches, so the stream stays open meanwhile. A settle or
-a Show me buzz that is cancelled still runs on the printer:
+a Show me buzz that is canceled still runs on the printer:
 `BeltTensionCalibrator::motion_in_flight()` counts each G28, settle and buzz until it
 answers, and the E-stop (`stage_needs`) and the Start gate follow it, not the panel.
 Two pieces have users outside it:
@@ -227,5 +235,4 @@ Measured on the reference machine, so these do not need re-testing first:
 
 ## Where it is tracked
 
-#2212 (milestone 1.2), and the plan above. `CHANGELOG_1_2_DRAFT.md` § Internal lists the
-libraries with no user entry.
+#2212 (closed; reopen it if a belt reads wrong on hardware).

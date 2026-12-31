@@ -38,6 +38,7 @@ You do not need to edit this by hand. **Settings > Connection > Printers** adds,
 | Key | Default | What it does |
 |-----|---------|--------------|
 | `printers.show_printer_switcher` | `false` | Shows a printer icon in the navigation bar for jumping between printers. Off by default because a single-printer setup does not need it. **Settings > Connection > Printers > Show Printer Switcher**. |
+| `dashboard.view` | `0` | `0` tiles, `1` rows. How the Printers dashboard lays out your printers, for all of them. Set with the toggle on that screen. |
 | `appearance.start_on_dashboard` | `false` | Opens the Printers dashboard when HelixScreen starts, so you see every printer before picking one. It acts only when more than one printer is set up. Values `true` or `false`. **Settings > Connection > Printers > Start on Printers**. |
 
 ---
@@ -92,7 +93,7 @@ The connection type, network name and IP address shown in **Settings > Connectio
 
 ## Screen sharing
 
-These settings let you watch and control the screen from a browser or from Mainsail and Fluidd. They are set at **Settings > Connection > Screen Sharing**, which is hidden on printers whose firmware shares the screen itself. Three switches are **per printer**, inside `remote_screen` in the printer's entry, so one printer's screen never appears among another printer's webcams.
+These settings let you watch and control the screen from a browser or from Mainsail and Fluidd. They are set at **Settings > Connection > Screen Sharing**, which is hidden on printers whose firmware shares the screen itself. These switches are **per printer**, inside `remote_screen` in the printer's entry, so one printer's screen never appears among another printer's webcams.
 
 ![The Screen Sharing page](../../images/user/config-screen-sharing.png)
 
@@ -104,7 +105,8 @@ These settings let you watch and control the screen from a browser or from Mains
 "remote_screen": {
   "enabled": false,
   "control": false,
-  "webcam": true
+  "webcam": true,
+  "pairing_required": false
 }
 ```
 
@@ -113,6 +115,7 @@ These settings let you watch and control the screen from a browser or from Mains
 | `remote_screen.enabled` | `false` | Shares the screen in a web browser. **Share Screen**. |
 | `remote_screen.webcam` | `true` | Adds the screen to Mainsail and Fluidd as the **HelixScreen Screen** webcam. **Add to Mainsail/Fluidd Webcams**. |
 | `remote_screen.control` | `false` | Lets a browser tap and drag on the screen. It takes effect only while sharing is on. **Allow Remote Control**. |
+| `remote_screen.pairing_required` | `false` | Makes each browser enter a pairing code before it can control the screen. **Require Pairing Code**, shown while remote control is on. See [Screen Sharing](../guide/screen-sharing.md#requiring-a-pairing-code). |
 
 Two more entries are shared by all printers and sit at the top level in `remote_screen`:
 

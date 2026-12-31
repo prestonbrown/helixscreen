@@ -1,6 +1,6 @@
 # Home Screen Layout
 
-How HelixScreen stores your Home screen: its pages, which widgets are on them and where. The layout is **per printer** and is saved in `panel_widgets` in your printer's entry (see [The Settings File](settings-file.md#how-the-file-is-organised)). Arrange it on the screen instead of by hand: long-press the widget grid to enter Edit Mode. See [Home Screen Edit Mode](../guide/home-edit-mode.md) and the [widget catalog](../guide/home-widgets.md).
+How HelixScreen stores your Home screen: its pages, which widgets are on them and where. The layout is **per printer** and is saved in `panel_widgets` in your printer's entry (see [The Settings File](settings-file.md#how-the-file-is-organized)). Arrange it on the screen instead of by hand: long-press the widget grid to enter Edit Mode. See [Home Screen Edit Mode](../guide/home-edit-mode.md) and the [widget catalog](../guide/home-widgets.md).
 
 [Back to the Configuration Reference](../CONFIGURATION.md)
 
@@ -77,6 +77,7 @@ A widget's `config` holds the choices you make with its gear button. Which keys 
 | `source`, `danger_threshold` | Clog Detection | The detection source, and the danger-zone percentage |
 | `source` | Filament Sensor | Which sensor role the tile follows: `"auto"` (default), `"runout"`, `"toolhead"` or `"entry"` |
 | `material_index` | Preheat | Which material profile the buttons preheat to |
+| `face` | Digital Clock | The clock face: `"text"` (default), `"chronograph"`, `"station"`, `"neon"`, `"bauhaus"`, `"orrery"`, `"flip"` or `"nixie"` |
 | `led` | LED Light | Which light this button controls: a light id such as `"neopixel chamber_light"`, `"all"` for every light, or omitted for the chamber light |
 
 `require_confirmation` works like this. Omitted, a tap on the button asks first: with a parameter form when the macro takes parameters, otherwise with the **Settings > Safety & Alerts > Confirm before running macros** dialog. `false` runs the macro on a single tap with no parameters and no dialog. Dangerous macros ask whatever you set. Set it from the widget's **Options** tab. See [Macro Button confirmation](../guide/home-panel.md#macro-button-confirmation).
@@ -92,6 +93,7 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `printer_image` | Printer Image | Yes | |
 | `print_status` | Print Status | Yes | |
 | `control_buttons` | Print Controls | No | |
+| `files` | Files | No | |
 | `print_stats` | Print Stats | No | |
 | `display_message` | Printer Message | No | |
 | `printer_state` | Printer State | No | |
@@ -141,4 +143,4 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `estop` | Emergency Stop | No | |
 | `lock` | Lock Screen | No | |
 
-A widget whose hardware is missing stays hidden even when it is enabled. Every built-in widget can appear more than once (plugin widgets go on once), and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognise is ignored.
+A widget whose hardware is missing stays hidden even when it is enabled. Every built-in widget can appear more than once (plugin widgets go on once), and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognize is ignored.

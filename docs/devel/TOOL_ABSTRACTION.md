@@ -31,7 +31,7 @@ The tool abstraction layer models physical print heads (tools) independently fro
         ▼                  ▼
    ┌─────────┐       ┌─────────┐
    │AmsState │       │AmsState │
-   │backend 0│       │backend 1│
+   │backend 0│       │backend 0│
    └─────────┘       └─────────┘
 ```
 
@@ -59,9 +59,10 @@ Represents one physical tool (print head):
 struct ToolInfo {
     int index = 0;                                    // Tool index (0, 1, 2, ...)
     std::string name = "T0";                          // Klipper tool name ("T0", "T1", or a configured "Left")
-    std::string display_label;                        // Physical label, 1-based ("Tool 1", "Toolhead 1" on a U1)
-    std::optional<std::string> extruder_name = "extruder"; // Linked extruder ("extruder", "extruder1")
+    std::string display_label;                        // 1-based label ("Tool 1"); empty where tools are lanes
+    std::optional<std::string> extruder_name = "extruder"; // Nozzle temperature name (see motor())
     std::optional<std::string> heater_name;           // Explicit heater override (nullopt = use extruder)
+    std::optional<std::string> shared_motor;          // Extruder shared with other tools (nozzle-only swaps)
     std::optional<std::string> fan_name;              // Part cooling fan ("fan", "fan_generic fan1")
     std::array<ToolAxisOffset, 3> gcode_offsets{};   // The tool's own X/Y/Z offsets, by axis_index()
                                                      //   each: mm, known, saved_mm, dirty()
@@ -111,6 +112,8 @@ position that is itself a tool (`LaneNoun::Tool` on a tool changer, `Toolhead`):
 (`tool_number_style_with_setting()`), so a forced setting reaches them too.
 
 **`effective_heater()` helper:** Returns the heater responsible for this tool. Prefers explicit `heater_name`, falls back to `extruder_name`, then `"extruder"`.
+
+**`motor()` helper:** The Klipper extruder that pushes filament, which a command taking `EXTRUDER=` names. Where tools share one motor and each has its own heater (Sovol M1D, `include/tool_heaters.h`), it is `shared_motor` and `extruder_name` is the tool's own heater; otherwise it is `extruder_name`.
 
 ### ToolState Singleton
 
@@ -338,12 +341,11 @@ themselves are read through the `tool_offset_*()` accessors rather than subjects
 | Field | Value | Meaning |
 |-------|-------|---------|
 | `backend_index` | `-1` | Direct drive (no filament system) |
-| `backend_index` | `0` | Primary AMS backend |
-| `backend_index` | `1+` | Secondary AMS backends |
+| `backend_index` | `0` | The printer's filament system |
 | `backend_slot` | `-1` | Dynamic / any slot |
 | `backend_slot` | `0+` | Fixed slot assignment |
 
-This allows a tool changer where T0 feeds from an AFC (backend 0) and T1 feeds from a Happy Hare (backend 1), each with independent slot tracking.
+A printer has one filament system ([FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.md#one-filament-system-per-printer)), so a tool is fed by it or is direct drive.
 
 `ToolState::has_multiple_toolheads()` is true for a tool changer or more than one hotend and false for AMS slots feeding one hotend (`physical_heads().size() > 1`). Ask it instead of combining `is_multi_tool()` with `has_multiple_extruders()` and `ams_topology_active()`. Callers include the Controls nozzle row and the Filament panel's target tool (`src/ui/controls/ui_panel_controls.cpp`, `src/ui/filament/ui_panel_filament.cpp`), print start and the belt settling laps' central-half inset (`src/ui/calibration/ui_panel_belt_tension.cpp`, `BeltSettleInputs::tool_count`).
 
@@ -491,6 +493,34 @@ heater's color. Heads past what fits scroll sideways inside the strip.
 
 ---
 
+## Nozzle size
+
+`helix::nozzle_size` (`include/nozzle_size.h`, `src/printer/nozzle_size.cpp`) is the one
+module that knows how a firmware reports and changes a head's nozzle. A head is a physical
+extruder, not a T number. Consumers ask `head_nozzle()`: a live `extruderN.nozzle_diameter`
+wins over `[extruderN] nozzle_diameter` in the config. The user changes it in the Toolhead
+settings overlay (`src/ui/settings/ui_settings_toolhead.cpp`).
+
+Mainline Klipper reads the value once at startup, reports no live field and has no command to
+change it. `head_mechanism` in `nozzle_capability()` picks the first row that matches, by
+capability and never by board name:
+
+| Signal | Mechanism | What a change does |
+|--------|-----------|--------------------|
+| Snapmaker U1 reports a per-head nozzle record | `VendorRpc` | The firmware's own call; its own list of sizes; idle only |
+| `SET_NOZZLE_DIAMETER` not probed yet, or U1 records pending | `None` | Read-only until known |
+| A persisting `SET_NOZZLE_DIAMETER` (Creality K2), first extruder | `KlipperCommand` | `SET_NOZZLE_DIAMETER VALUE=<mm>`, live, no config edit |
+| A runtime-only command (Kalico) and an editable config section | `ConfigAndCommand` | Write the config, then `SET_NOZZLE_DIAMETER EXTRUDER= DIAMETER=`; no restart |
+| A live value and no command | `None` | The firmware sets it |
+| Firmware-supervised config, or no `[extruderN]` section | `None` | Read-only |
+| Otherwise | `ConfigEdit` | Edit `[extruderN]`, then restart Klipper |
+
+Flow type (Standard / High Flow) is written by the firmware on a U1. Elsewhere, unless the
+extruder reports one, it is the user's statement, kept in the `nozzle/flow_set_heads` and
+`nozzle/high_flow_heads` settings.
+
+---
+
 ## Key Files
 
 | File | Purpose |
@@ -498,7 +528,7 @@ heater's color. Heads past what fits scroll sideways inside the strip.
 | `include/tool_state.h` | ToolInfo struct, DetectState enum, ToolState singleton |
 | `src/printer/tool_state.cpp` | Discovery, status parsing, subject management |
 | `include/printer_discovery.h` | Hardware detection: `tool_names()`, `has_tool_changer()` |
-| `include/ams_state.h` | Multi-backend filament system (linked via backend_index) |
+| `include/ams_state.h` | The printer's filament system (linked via backend_index) |
 | `include/tool_change_request.h`, `src/ui/filament/tool_change_request.cpp` | The one tool-change decision and dispatch every UI surface uses |
 
 ---

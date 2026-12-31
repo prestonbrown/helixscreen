@@ -136,7 +136,7 @@ firmware-managed box.
 ESP32 stubs both predicates constant-true (`helixapp_platform_stubs.cpp`): OTA is the only
 update route there, so the settings UI hides its update affordances entirely.
 
-`self_update_supported()` must recognise **every** route `install.sh` can take to apply an
+`self_update_supported()` must recognize **every** route `install.sh` can take to apply an
 update, because suppression is a one-way door: the fix for a false negative can only ship
 inside an update the user is being prevented from installing. It is true when any of:
 
@@ -289,8 +289,8 @@ consumes its output; nothing is inferred from the tag string.
 | `RELEASE_CHANNEL` | R2 channels | GitHub release | Docs deploy |
 |-------------------|-------------|----------------|-------------|
 | `stable` | `stable`, then `beta` | full release | yes |
-| `beta` | `beta`, then `dev` | prerelease | no |
-| `dev` | `dev` | prerelease | no |
+| `beta` | `beta`, then `dev` | prerelease | yes |
+| `dev` | `dev` | prerelease | yes |
 
 The first channel is the declared one; the rest follow it. A following channel takes the
 release only while that moves it forward: a stable `1.1.2` goes to a beta manifest at
@@ -385,12 +385,11 @@ https://releases.helixscreen.org/
   stable/
     manifest.json
     manifest.json.minisig
+    manifest.json.pqsig
   beta/
-    manifest.json
-    manifest.json.minisig
+    (the same three files)
   dev/
-    manifest.json
-    manifest.json.minisig
+    (the same three files)
   releases/
     v0.9.5/
       helixscreen-pi.zip
@@ -408,7 +407,7 @@ https://releases.helixscreen.org/
 
 The plain-HTTP mirror `dl.helixscreen.org` (`server/dl-worker`) serves an allowlist of the
 same paths for printers whose shell cannot speak HTTPS: `install.sh`, each channel's
-`manifest.json` and `manifest.json.minisig`, the release archives under `releases/`, the ESP32 boards'
+`manifest.json`, `manifest.json.minisig` and `manifest.json.pqsig`, the release archives under `releases/`, the ESP32 boards'
 over-the-air app and storage images beside them (`releases/<tag>/helixscreen-esp32-<board>-{app,storage}-<tag>.bin`),
 and `verify/<platform>/<sha256>/helix-verify`.
 
@@ -490,6 +489,8 @@ The platform key is determined at compile time via preprocessor defines, in
 | `HELIX_PLATFORM_SNAPMAKER_U1` | `snapmaker-u1` | Snapmaker U1 |
 | `HELIX_PLATFORM_PI32` | `pi32` | Raspberry Pi (32-bit) |
 | `HELIX_PLATFORM_ESP32` | `esp32` | BTT K-Touch firmware (no tarball updater) |
+| `HELIX_PLATFORM_ANDROID` | `android` | The Android app. Updates come from Google Play or the release page |
+| `HELIX_PLATFORM_IOS` | `ios` | The iPhone and iPad app. Updates come from the App Store or TestFlight |
 | (default) | `pi` | Raspberry Pi (64-bit), and native dev builds |
 
 Asset name format: `helixscreen-{platform}.zip` (e.g., `helixscreen-pi.zip`). Releases before 1.1.0 also published `helixscreen-{platform}-{tag}.tar.gz`; none do now.
@@ -1027,7 +1028,7 @@ When you change `update_checker*.cpp` (or any code that participates in the inst
 
 | Install | Which binary runs the update? | What you see |
 |---------|-------------------------------|-------------|
-| First | The **old** binary - still in memory | Old update-checker behaviour. Your fix is on disk but not in the running process. |
+| First | The **old** binary - still in memory | Old update-checker behavior. Your fix is on disk but not in the running process. |
 | Second | The **new** binary - restarted after first install | Your change is now live. |
 
 This is an inherent property of self-updating executables: the running process cannot
@@ -1086,12 +1087,10 @@ Run with:
 
 ### Release Workflow
 
-1. Tag a commit: `git tag v0.9.6` (stable) or `git tag v1.0.0-beta.1` (prerelease)
-2. Push the tag: `git push origin v0.9.6`
-3. CI builds all platforms (Pi, Pi32, AD5M, K1, K2) via Docker cross-compilation
-4. CI creates GitHub release with one zip per platform
-5. CI uploads to R2: zips, manifests, and symbol maps
-6. Devices pick up the update on next auto-check (within 24 hours)
+Pushing a `v*` tag builds every platform, signs the channel manifests and publishes to the
+channels the branch's `RELEASE_CHANNEL` names. The steps are in
+[RELEASE_PROCESS.md](RELEASE_PROCESS.md). Devices pick the update up on their next
+auto-check (within 24 hours).
 
 ---
 

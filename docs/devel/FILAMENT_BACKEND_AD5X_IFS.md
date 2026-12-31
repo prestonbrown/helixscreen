@@ -89,7 +89,7 @@ Stock zMod owns two Klipper objects — `zmod_ifs` and `zmod_color` — that hol
 | Source | Data | Notes |
 |--------|------|-------|
 | `filament_switch_sensor head_switch_sensor` | Toolhead filament presence | Authoritative NOZZLE/TOOLHEAD indicator |
-| `filament_motion_sensor ifs_motion_sensor` | Filament moving **post-hub**, inside the IFS | Single boolean on stock zMod. Maps to `OUTPUT` segment — **not** the toolhead. Replaced by per-port sensors when plugins are installed. |
+| `filament_motion_sensor ifs_motion_sensor` | Filament moving **post-hub**, inside the IFS | Single boolean on stock zMod. It is **not** at the toolhead, but the backend reads it as the head reading (`parse_head_sensor()`), so a reading draws the path to the nozzle. Replaced by per-port sensors when plugins are installed. |
 | `Adventurer5M.json` (Moonraker file API) | Per-channel color + material type | Polled + re-read on sensor edges / gcode responses. Moonraker sends no push for it; the HelixPrint Moonraker plugin can (below). Poll cadence 5 s idle / 30 s while printing — see "Polling caution" below. |
 
 **Plugin-only (lessWaste / bambufy) — the Moonraker-visible export of `zmod_ifs` / `zmod_color`:**
@@ -199,7 +199,7 @@ The IFS talks to the printer over a serial link. When it stops answering, Klippe
 
 - `get_system_info()` reports its unit(s) `connected = false`, so the filament screens show the existing Disconnected chip (`ams_all_units_disconnected`, `ams_viewed_unit_disconnected`).
 - `apply_zcolor_result()` drops the `Ports` and `Chan` of frames that arrive while `available` is false. Lanes read `UNKNOWN`, `slot_insert_presence()` answers nullopt, and `get_slot_filament_segment()` answers NONE, so the tube stubs go neutral. `get_filament_segment()` reads the toolhead the same way. The seated lane is the exception: it stays LOADED, its tube filled to the head, while the toolhead reads filament by `head_filament_` or the head switch pair (`head_reads_loaded_locked()`; the motion sensor alone reads idle on a loaded lane).
-- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::ready_for_locked()` for load, unload, tool change, eject, reset, clear fault and bypass, `plan_job_locked()` for recover, and `claim_filament_op()` also where a backend skips the busy check. A clear fault still drops a failure of our own command from the screen. `read_filament_head_view()` / `compute_machine_op_gating()` grey the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
+- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::ready_for_locked()` for load, unload, tool change, eject, reset, clear fault and bypass, `plan_job_locked()` for recover, and `claim_filament_op()` also where a backend skips the busy check. A clear fault still drops a failure of our own command from the screen. `read_filament_head_view()` / `compute_machine_op_gating()` gray the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
 - A runout raised while the IFS does not answer offers no Load (`INSERT_PRUTOK_IFS`) and no Recover, and its detail ends with the link refusal. The modal's buttons go straight to `execute_gcode`, past the op gate, so this is where they are kept out. A dialog already on screen when the link drops loses them too: `AmsErrorBridge::refresh_shown_lane_actions()` withdraws every button the standing fault stops offering, and `RecoveryModalPresenter::on_recovery_tapped()` refuses a tap on one with the link refusal as its toast. Going offline raises no ERROR of its own.
 - Cancel is not refused for the link. It is refused while a Z-Mod filament change is under way (`can_cancel_operation()`, the rule the Cancel button follows). During a load or unload of ours it stays offered: the command waits behind the running script, but the screen is free at once (`JobPlan::frees_screen`), and the script's answer still ends the operation unless a newer one began. A Cancel while the toolhead homes for the load keeps the load from being sent at all. Z-Mod's `IFS_UNLOCK` is `IFS_F18`, whose `send_command_and_wait` yields to Klipper's reactor and raises a G-code error after its timeout (10 s, then `_recover()`'s `IFS_F112` + `IFS_F18`, each bounded). Klipper never hangs, but its G-code queue is held for about 25 s, so a cancel during a print with the IFS dead stalls the print's motion that long.
 
@@ -374,12 +374,17 @@ Loading several lanes at once, unloading several and parking are not offered.
 - **Homing:** a load or a tool change on an unhomed toolhead is preceded by a `G28`, without
   asking. An unload leaves the homing to its macro.
 - **Steps shown:** heat, feed, purge for a load or a change, and heat, cut, retract for an unload,
-  read off the nozzle temperature and the head sensor. After 8 s with no progress
+  read off the nozzle temperature, the head sensor and the macros' console lines ("Heating the
+  nozzle to N", "Loading filament", "Unloading filament"). After 8 s with no progress
   (`kNoProgressLimit`) the bar turns indeterminate; the operation still ends only with its script.
 - **Nozzle:** a finished operation schedules the delayed cooldown. After a load or unload that
   failed or was never answered, native ZMOD gets `M104 S0`, the last line of its own macro, unless
   a print holds the printer. After a failed tool change, and on the module, the nozzle stays hot.
 - **After a load or an unload ends**, however it ended, the lanes are read again.
+- **A Z-Mod filament change** that HelixScreen did not send shows "Changing filament" while
+  `gcode_macro END_CHANGE_FILAMENT` names a channel other than 99. It is released when the macro
+  reads idle again, after 180 s (`kZmodChangeLimit`), when the job it belongs to ends, or when
+  Klipper goes idle without reaching the end of the change.
 
 **Tool remapping** is served by two adapters, one per firmware stack, each keeping its own contract end to end, and by Z-Mod's print start — they share only the slot model the UI reads. `owns_tool_mapping_table()` answers whether either adapter's signal was detected, `remap_ready()` also when the print start takes the map; with none of them, the UI shows remapping as unsupported and a caller that writes anyway gets a local-only write the firmware ignores.
 
@@ -455,7 +460,7 @@ sensor; `unload_lane_decision_locked()` feeds it the live state. Top-down:
 
 | # | State | Verdict | What happens |
 |---|---|---|---|
-| 1 | A record names the lane: the active slot, the seated channel (`ifs_loaded` on the module, Chan/`FFMInfo.channel` on ZMOD), ZMOD's `FFMInfo.channel` alone, or the remembered lane (`remembered_unload_lane_locked()`, the `helix-screen` `ifs_seated` key, only while that port reads present; on native ZMOD only once Adventurer5M.json has been read) | `UnloadLane` | Unload it, no question |
+| 1 | A record names the lane: the active slot, the seated channel (`ifs_loaded` on the module, Chan/`FFMInfo.channel` on ZMOD), ZMOD's `FFMInfo.channel` alone, or the remembered lane (`remembered_unload_lane_locked()`, the `helix-screen` `ifs_seated` key, only while that port reads present; on native ZMOD only once Adventurer5M.json has been read and states a `FFMInfo.channel`) | `UnloadLane` | Unload it, no question |
 | 2 | Module only: `ifs_at_hub = n` and port n reads present | `UnloadLane` | `IFS_UNLOAD SLOT=n`, no question. Only one lane fits in the shared path, and `IFS_LOAD` claims it before the feed, so a load that failed after the feed leaves exactly this record |
 | 3 | Exactly one lane reads present | `ConfirmLane` | The lane picker with that one lane. Never dispatched on the inference alone: a runout tail or filament fed from outside the IFS breaks it |
 | 4 | Several lanes read present | `PickLane` | The lane picker |

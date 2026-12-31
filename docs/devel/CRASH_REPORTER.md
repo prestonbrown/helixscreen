@@ -107,7 +107,7 @@ Priority order - first success wins:
 
 ```
 Device → POST crash.helixscreen.org/v1/report → CF Worker → GitHub Issues API
-         (X-API-Key header)                      (GITHUB_TOKEN secret)
+         (X-API-Key header)                      (GitHub App)
 ```
 
 Uses the shared telemetry ingest key (`INGEST_API_KEY`). Not a true secret - it's baked into the binary to prevent casual spam, not to authenticate individual devices.
@@ -314,9 +314,15 @@ Set via `wrangler secret put`:
 | Secret | Purpose |
 |--------|---------|
 | `INGEST_API_KEY` | Shared with telemetry worker - validates device requests |
-| `GITHUB_TOKEN` | GitHub PAT with Issues: Read and write scope |
+| `GITHUB_APP_PRIVATE_KEY` | Private key (PEM) of the GitHub App that files the issues (`GITHUB_APP_ID` is a plain var) |
+| `ADMIN_API_KEY` | Reads, lists and replaces debug bundles (`X-Admin-Key`) |
+| `RESEND_API_KEY` | Sends the notification email; skipped when unset |
 
 `GITHUB_REPO` is set as a plain var in `wrangler.toml` (not a secret).
+
+### Rate Limits
+
+Per IP: 5 crash reports and 3 debug bundles per 60 seconds (`server/crash-worker/wrangler.toml`).
 
 ### Release-Version Gate
 
@@ -357,10 +363,10 @@ Node 20 or newer.
 
 ### Deduplication
 
-Before filing, the worker looks for an open `crash`-labelled issue whose body
+Before filing, the worker looks for an open `crash`-labeled issue whose body
 carries the same fingerprint (`findExistingIssue`); a hit gets an "Additional
-occurrence" comment instead of a new issue. The search matches the labelled
-`Fingerprint: ...` line rather than the bare key - GitHub tokenises the query,
+occurrence" comment instead of a new issue. The search matches the labeled
+`Fingerprint: ...` line rather than the bare key - GitHub tokenizes the query,
 and a symbol-keyed fingerprint also appears in the backtrace table of every
 issue whose crash merely passed through that function.
 
@@ -371,7 +377,7 @@ The fingerprint (`crashFingerprint`, `server/crash-worker/src/github-app.ts`) is
 gcode_viewer_occluder_delete_cb/0.99.116
 ```
 
-The symbol is normalised first - `+0x18` offset, GCC clone/specialisation
+The symbol is normalized first - `+0x18` offset, GCC clone/specialization
 suffixes (`[clone .lto_priv.0]`, `.isra.0`) and the C++ parameter list all come
 off, since each of those moves between architectures and between builds of the
 same source.
@@ -422,7 +428,9 @@ The worker creates issues with:
 cd server/crash-worker
 npm install
 wrangler secret put INGEST_API_KEY   # same key as telemetry
-wrangler secret put GITHUB_TOKEN     # GitHub PAT
+wrangler secret put GITHUB_APP_PRIVATE_KEY
+wrangler secret put ADMIN_API_KEY
+wrangler secret put RESEND_API_KEY
 wrangler deploy
 ```
 
@@ -525,11 +533,3 @@ Not all backtrace frames come from the main binary - some are in shared librarie
 - The Python telemetry tool (`scripts/telemetry-crashes.py`) has equivalent logic via `is_shared_lib_addr()`.
 
 Shared library frames are expected in crash backtraces - they indicate the crash unwind passed through system code (e.g., `__libc_start_main`, signal handlers).
-
----
-
-## Future Enhancements
-
-- **Rate limiting**: handled by the Worker's CF Rate Limiting binding (5 requests/IP/60s).
-- **Printer/Klipper info**: Populate `printer_model` and `klipper_version` if Moonraker connection is available at crash report time.
-- **Input sanitization**: Validate/truncate crash data fields in the worker before creating GitHub issues.

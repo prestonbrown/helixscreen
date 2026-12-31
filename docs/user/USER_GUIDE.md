@@ -11,7 +11,7 @@ This guide covers everything you can do from HelixScreen's touchscreen. New to i
 | I want to... | Where on the screen | Read more |
 |--------------|---------------------|-----------|
 | Start a print | **Home**, then **Print Files** on the print card | [Printing](guide/printing.md) |
-| Reprint my last file | **Home**, then **Reprint Last** on the print card | [Printing](guide/printing.md) |
+| Reprint my last file | **Home**, then **Reprint** on the print card | [Printing](guide/printing.md) |
 | Pause or cancel a print | The buttons along the bottom of the print screen | [During a Print](guide/printing.md#during-a-print) |
 | Change speed or flow mid-print | **Tune** on the print screen | [Print Tune Overlay](guide/printing.md#print-tune-overlay) |
 | Fix my first layer | **Tune** on the print screen, or **Z-Offset** on **Controls** | [Z Offset](guide/z-offset.md) |
@@ -51,6 +51,9 @@ The guide follows how you use a printer day to day: your home screen, starting a
 - **[Getting Started](guide/getting-started.md)**: navigation, touch gestures, connection status, the first-run setup wizard, WiFi, and the on-screen keyboard.
 - **[Supported Printers](guide/supported-printers.md)**: which printers get model-specific integration and what works on each.
 - **[Installation](INSTALL.md)**: installing HelixScreen on your printer, a Klipper host, an Android or iPhone app, a K-Touch or a home server. To try it without touching the printer, [run it in a window on a Linux desktop](guide/install-linux-desktop.md).
+  - Printer guides: [AD5M](guide/install-ad5m.md), [Adventurer 5X](guide/install-ad5x.md), [Creality K1](guide/install-k1.md), [K2](guide/install-k2.md), [Sonic Pad](guide/install-sonicpad.md), [QIDI](guide/install-qidi.md), [Centauri Carbon](guide/install-cc1.md), [Centauri Carbon 2](guide/install-cc2.md), [Snapmaker U1](guide/install-u1.md), [ZR Ultra-S](guide/install-zr-ultra-s.md).
+  - Other hosts and devices: [Raspberry Pi and other Klipper hosts](guide/install-generic.md), [Docker](guide/install-docker.md), [BTT K-Touch](guide/install-esp32.md), [Android](guide/install-android.md), [iPhone and iPad](guide/install-ios.md).
+  - Extra help: [printers the easy installer doesn't handle yet](guide/easy-installer-unsupported.md) and the [installer reference](guide/installer-reference.md).
 
 ![Setup Wizard](../images/user/wizard-wifi.png)
 
@@ -103,7 +106,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 
 ### Tuning & Calibration
 
-- **[Calibration & Tuning](guide/calibration.md)**: bed mesh, screws tilt adjust, input shaper, Z-offset, tool offsets, belt balance, pressure advance, the First-Layer Coach, and PID tuning.
+- **[Calibration & Tuning](guide/calibration.md)**: bed mesh, screws tilt adjust, input shaper, Z-offset, tool offsets, belt balance, pressure advance, rotation distance, skew and shrinkage, the test cube, max flow, the First-Layer Coach, and PID tuning.
 - **[Z Offset](guide/z-offset.md)**: what it is, calibrating it for each probe type, baby steps, what Save does, firmware-managed printers, per-tool offsets, and the gotchas.
 
 ![Bed Mesh](../images/screenshot-bed-mesh-panel.png)
@@ -111,6 +114,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 ### Settings & Setup
 
 - **[Settings](guide/settings.md)**: display, appearance and themes, touch, sound, printing, devices, safety, connection, language, updates, and more.
+  - One page per section: [Display](guide/settings/display.md), [Appearance](guide/settings/appearance.md), [Touch & Input](guide/settings/touch-input.md), [Sound](guide/settings/sound.md), [LED](guide/settings/led-settings.md), [Printing](guide/settings/printing.md), [Devices](guide/settings/devices.md), [Safety & Alerts](guide/settings/safety.md), [Connection](guide/settings/connection.md), [Language & Time](guide/settings/language-time.md), [System](guide/settings/system.md), [Updates](guide/settings/updates.md), [Help & About](guide/settings/help-about.md).
 - **[Sensors](guide/sensors.md)**: filament runout and motion sensors, door and button inputs, and read-only sensors.
 - **[Security & Screen Lock](guide/security.md)**: PIN lock, auto-lock, and what a factory reset clears.
 - **[Touch Calibration](guide/touch-calibration.md)**: fixing taps that land in the wrong spot.

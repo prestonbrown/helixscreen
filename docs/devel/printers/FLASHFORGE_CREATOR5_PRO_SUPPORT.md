@@ -23,7 +23,7 @@ features against HelixScreen's are recorded in
 
 **Status: the toolchanger is implemented and verified against the `creator5_zmod` mock**:
 the four heads are driven by the tool changer backend through Z-Mod's own objects, with
-mount/unmount and per-head colour and material (see "Z-Mod tool changer support" below).
+mount/unmount and per-head color and material (see "Z-Mod tool changer support" below).
 A field bundle from a real Creator 5 Pro on Z-Mod 1.7.4 (`5WSPTZBL`, Oct 2026) confirms the
 wire contract end to end: `zmod_color.get_status()` publishes `slots` (with per-head
 `hasFilament`), `palette` and a live `active_tool_id` — the export
@@ -152,7 +152,7 @@ excludes on `gcode_button extruder_grab1` and `zmod_afclite`. The directional pa
 `tests/unit/test_printer_detector.cpp` (`[creator5]`).
 
 Preset macro buttons for macros a firmware does not ship (e.g. `TOOLCHANGE_PARK` on Z-Mod)
-render greyed out, not dead: `QuickActionButtons::update_button` keeps the button visible
+render grayed out, not dead: `QuickActionButtons::update_button` keeps the button visible
 and sets its `macro_N_available` subject to 0 when the macro is absent.
 
 ## Reforge tool changer support
@@ -169,9 +169,9 @@ Details in [FILAMENT_BACKEND_TOOLCHANGER.md](../FILAMENT_BACKEND_TOOLCHANGER.md#
 On Z-Mod the four heads are driven by the tool changer backend through the Z-Mod row of the
 `toolchanger_addon` provider table: mounting is `_T_IN T=<n>`, unmounting is `_T_OUT`, and
 the mounted head is read from `zmod_color.active_tool_id` (0..3 mounted, -1 empty carriage,
--2 dock and carriage sensors disagree). Each head's colour and material are read from
+-2 dock and carriage sensors disagree). Each head's color and material are read from
 `zmod_color.slots` and written back with `CHANGE_ZCOLOR SLOT=<n> HEX=<RRGGBB> TYPE=<type>
-SILENT=1`, the colour snapped to Z-Mod's palette first. The full contract, including the
+SILENT=1`, the color snapped to Z-Mod's palette first. The full contract, including the
 sensor-error and write-through rules, lives in
 [`FILAMENT_BACKEND_TOOLCHANGER.md`](../FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro).
 
@@ -190,7 +190,7 @@ keeps the tool changer, and the AD5X keeps its IFS backend.
 **A print's tool map rides on the print start.** With the built-in emulation, Z-Mod no
 longer prints from its lane map: its Moonraker takes the map for one print as a `tools`
 parameter of `printer.print.start` (`"2,,1"`: index the G-code tool, value the 1-based
-slot), and without one opens its own colour prompt. The Moonraker side, including the
+slot), and without one opens its own color prompt. The Moonraker side, including the
 `print_start_tools` flag in `server.info`, is described in
 [FLASHFORGE_AD5X_SUPPORT.md § "Z-Mod 1.7.5"](FLASHFORGE_AD5X_SUPPORT.md#z-mod-175-native-3mf-and-the-print-start-tool-map).
 `helix::print_start` (`include/print_start_params.h`) owns that knowledge. On the Creator 5
@@ -231,7 +231,7 @@ a mount is [Pick up tool], an unmount is [Dock tool], a change is [Dock tool, Pi
 tool]. The marker text is field-verified (bundle `5WSPTZBL`); a firmware build that stops
 echoing it degrades to no step bar, never a wrong one.
 
-Z-Mod's C5 "endless spool mode" (on runout, switch to the next head whose colour AND type
+Z-Mod's C5 "endless spool mode" (on runout, switch to the next head whose color AND type
 both match) is firmware-managed and always on; the backend reports it the same way the
 AD5X IFS backend reports stock zMod (Available / FirmwareManaged / ReadOnly, provider
 "zmod").
@@ -274,9 +274,9 @@ The sidebar's **Park** remains a `_T_OUT` tool park.
 One upstream dependency: [ghzserg/z_c5pro#1](https://github.com/ghzserg/z_c5pro/pull/1)
 adds `slots`, `palette` and a live `active_tool_id` to `zmod_color.get_status()`. Without
 it a Z-Mod C5 boots showing a dock sensor error until the first `_T_IN` / `_T_OUT` /
-`GET_ZCOLOR`, and colour or material edits stay local to HelixScreen instead of reaching
+`GET_ZCOLOR`, and color or material edits stay local to HelixScreen instead of reaching
 filament.json on the printer. **zmod ≥ 1.7.4 ships the export** (field-confirmed in bundle
-`5WSPTZBL`); older Z-Mod builds keep the degraded behaviour. Hardware verification of the
+`5WSPTZBL`); older Z-Mod builds keep the degraded behavior. Hardware verification of the
 step-bar markers on a live swap remains open (prestonbrown/helixscreen#1714).
 
 ### Calibration and chamber air macros

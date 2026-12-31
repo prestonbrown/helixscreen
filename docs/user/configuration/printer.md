@@ -1,6 +1,6 @@
 # Printer Hardware and Motion
 
-Everything that describes one machine: its name, heaters, fans, sensors, enclosure, motion settings and macros. Every key on this page is **per printer**. It lives in your printer's entry, `printers.<id>`, where `<id>` is `default` unless you added more printers (see [The Settings File](settings-file.md#how-the-file-is-organised)). The setup wizard fills most of these in, and you can change most of them from the screen, so editing by hand is rarely needed.
+Everything that describes one machine: its name, heaters, fans, sensors, enclosure, motion settings and macros. Every key on this page is **per printer**. It lives in your printer's entry, `printers.<id>`, where `<id>` is `default` unless you added more printers (see [The Settings File](settings-file.md#how-the-file-is-organized)). The setup wizard fills most of these in, and you can change most of them from the screen, so editing by hand is rarely needed.
 
 [Back to the Configuration Reference](../CONFIGURATION.md)
 
@@ -11,7 +11,7 @@ Everything that describes one machine: its name, heaters, fans, sensors, enclosu
 | Key | Default | What it does |
 |-----|---------|--------------|
 | `printer_name` | `""` | The name shown on the Home screen and in the Printer Manager. When it is empty, the printer type and then its address are shown instead. Change it in the Printer Manager, or tap the printer picture on the Home screen. |
-| `type` | `""` | The printer model, for example `"Voron 2.4"`, `"AD5M"` or `"K1"`. It selects model-specific behaviour, so the wizard sets it from detection. |
+| `type` | `""` | The printer model, for example `"Voron 2.4"`, `"AD5M"` or `"K1"`. It selects model-specific behavior, so the wizard sets it from detection. |
 | `hostname` | recorded by HelixScreen | The hostname Klipper reports. HelixScreen uses it to find the printer again if its address changes. |
 | `wizard_completed` | `false` | Whether the setup wizard has run for this printer. Set it to `false` to run the wizard again at the next start. |
 
@@ -61,6 +61,8 @@ How HelixScreen finds and maps chamber heaters and sensors, including the add-on
 |-----|---------|--------|--------------|
 | `build_plate` | `0` | `0` Not set, `1` Smooth PEI Plate (High Temp), `2` Textured PEI Plate, `3` Smooth Cool Plate, `4` Textured Cool Plate, `5` SuperTack Plate, `6` Engineering Plate | The plate on the printer. HelixScreen warns when a file was sliced for another one. **Settings > Printing > Bed plate**. |
 
+| `fit.warn_other_printer` | `true` | `true` or `false` | Notes in a file's details when it was sliced for a different printer model. **Settings > Printing > Warn about another printer's files**. |
+
 ---
 
 ## Cameras
@@ -82,12 +84,12 @@ Set these from **Settings > Printing > Motion**, or the cog icon in the Motion s
 |-----|---------|-------|--------------|
 | `motion.jog_speed_xy` | `6000` | `60` to `60000` | Jog feedrate for X and Y moves, in mm/min. |
 | `motion.jog_speed_z` | `600` | `60` to `60000` | Jog feedrate for Z moves, in mm/min. |
-| `motion.fine_inner`, `fine_outer` | `0.1`, `1.0` | `0.01` to `200` | Millimetres moved per tap in Fine mode, for the inner and outer ring of the jog pad. |
+| `motion.fine_inner`, `fine_outer` | `0.1`, `1.0` | `0.01` to `200` | Millimeters moved per tap in Fine mode, for the inner and outer ring of the jog pad. |
 | `motion.coarse_inner`, `coarse_outer` | `1.0`, `10.0` | `0.01` to `200` | The same for Coarse mode. |
 | `motion.turbo_inner`, `turbo_outer` | `10.0`, `50.0` | `0.01` to `200` | The same for Turbo mode. |
 | `motion.layout` | `0` | `0` jog pad, `1` Arrows, `2` Arrows + Home, `3` Axis Rows | How the Jog tab arranges its buttons. **Layout**. |
 | `motion.show_actual_position` | `false` | `true` or `false` | Whether the coordinates on the Motion screen show the commanded position (`false`) or the measured one (`true`) when it opens. Tapping the Target / Actual chip beside the coordinates flips it. |
-| `motion.bed_map_clearance` | `5` | `1` to `50` | Millimetres below which a move on the Bed tab first lifts Z before travelling. |
+| `motion.bed_map_clearance` | `5` | `1` to `50` | Millimeters below which a move on the Bed tab first lifts Z before traveling. |
 
 The ring labels on the jog pad show whatever distances you set.
 
@@ -99,7 +101,21 @@ The ring labels on the jog pad show whatever distances you set.
 |-----|---------|--------|--------------|
 | `z_offset.step_index` | `2` | `0` 0.05 mm, `1` 0.025 mm, `2` 0.01 mm, `3` 0.005 mm | The step size of the Z-offset nudge buttons on the Print Tune overlay, remembered between prints. Choosing a size on the overlay writes it. |
 | `z_offset.save_mode` | `0` | `0` Auto, `1` Show, `2` Hide | Whether HelixScreen offers to save Z-offset changes to the printer config. Hide removes every Save Z-Offset button (header, Controls, Home widget) and the save step of Z-offset calibration. Baby-stepping still works for the session. Auto hides them on printers where each tool keeps its own Z offset (tool changers) and shows them elsewhere. **Settings > Printing > Motion > Save Z-Offset Buttons**. |
+| `calibration.warm_bed_temp` (top level, not per printer) | `45` | °C | The bed temperature Z-offset calibration heats to when it warms the bed first. No menu. |
 | `material_z_offset.enabled` | `false` | `true`, `false` | Keep a separate Z offset for each material, applied by the print-start macro, and make Save write only the print's material. The values themselves live on the printer, not here. **Settings > Printing > Z Offset by Material**; see [Z Offset by Material](../guide/z-offset-by-material.md). |
+
+---
+
+## Belt tension and temperature graph
+
+These are set from the screens that use them, not from Settings.
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `belt_tension.layout` | `0` | `0` not set (Path A and Path B), `1` A is the left belt, `2` A is the right belt, `3` A is the upper belt, `4` A is the lower belt | Names the two belt paths on the Belt Tension screen. |
+| `belt_tension.settle_laps` | `true` | `true` or `false` | Whether Belt Tension runs settling laps before a sweep or a pluck. Turn it off if your toolhead cannot lap the bed safely. |
+| `belt_tension.front_clearance` | `0` (automatic) | `0` to `150` (mm) | How far the settling laps stay back from the front of the travel. |
+| `temp_graph.show_mcu`, `temp_graph.show_host`, `temp_graph.show_drivers` | `false` | `true` or `false` | Whether the temperature graph also plots the controller boards, the host computer and the stepper drivers. |
 
 ---
 

@@ -2,22 +2,16 @@
 
 Every chapter before this one teaches the rules. This one maps the gap between those rules and the code you will actually read: the imperative-UI sites the declarative rules would forbid, duplicated logic that AI-assisted development at this scale produced, a short list of open correctness residue, and, so you do not mistake it for debt, the places where imperative C++ is the *correct* answer, permanently. Read this before copying any pattern you found in a panel, and before assuming a suspicious site is a bug: some of it is tracked, bounded, and waiting for a port.
 
-The debt is deliberately bounded. The imperative-UI count is frozen by a ratchet gate, so it can only shrink; the larger structural items each have a GitHub issue; the rest is catalogued here so refactors aim at known targets instead of rediscovering them.
+The debt is deliberately bounded. A design ratchet names every new imperative-UI site in a change; the larger structural items each have a GitHub issue; the rest is cataloged here so refactors aim at known targets instead of rediscovering them.
 
 ```mermaid
 flowchart TD
     NEW["New code"] -->|"fully declarative or annotated"| GATE
 
-    subgraph LEDGER["The ledger - 26 sites (issue #1140)"]
-        V["visibility 11"]
-        T["text 8"]
-        S["style 2"]
-        E["event 5"]
-    end
-
-    GATE["scripts/check_imperative_ui.py<br/>baseline in scripts/qc/decl_ui.sh"]
-    LEDGER -->|"port a site, lower the baseline"| GATE
-    GATE -->|"count rises: commit fails"| NEW
+    LEDGER["The ledger - existing sites (issue #1140)"]
+    GATE["scripts/check_imperative_ui.py<br/>run by scripts/design_ratchets.py"]
+    LEDGER -->|"port a site"| GATE
+    GATE -->|"new site: warning, fix or give a reason"| NEW
 
     subgraph EXEMPT["Structurally exempt - correct forever, not debt"]
         W["files calling lv_xml_register_widget"]
@@ -36,8 +30,8 @@ flowchart TD
 
 | File | Role |
 |------|------|
-| [`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) | The ratchet gate: counts imperative mutations of XML-owned widgets; `--summary` prints the totals, `--list` every site |
-| [`scripts/qc/decl_ui.sh`](../../../scripts/qc/decl_ui.sh) | The quality gate that runs it with `--max-allowed <baseline>` (`scripts/qc/decl_ui.sh#qc_decl_ui`): the number to ratchet down |
+| [`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) | The checker: counts imperative mutations of XML-owned widgets; `--summary` prints the totals, `--list` every site |
+| [`scripts/design_ratchets.py`](../../../scripts/design_ratchets.py) | Runs it at commit and at the gate and names each new site; a warning, never a block |
 | [`docs/devel/SLOT_COMPONENT_DESIGNS.md`](../SLOT_COMPONENT_DESIGNS.md) | Unbuilt XML-deduplication proposals and the measured limits of the expression evaluator |
 | [`src/ui/panel_widgets/fan_stack_widget.cpp`](../../../src/ui/panel_widgets/fan_stack_widget.cpp) | Duplication example: `bind_fan_observer()` (`src/ui/panel_widgets/fan_stack_widget.cpp#bind_fan_observer`) reads the subject by hand after observing it |
 | [`src/ui/panel_widgets/thermistor_widget.cpp`](../../../src/ui/panel_widgets/thermistor_widget.cpp) | The same workaround solved again: `attach_carousel()` (`src/ui/panel_widgets/thermistor_widget.cpp#attach_carousel`) |
@@ -49,25 +43,15 @@ flowchart TD
 
 ## How it works
 
-Six catalogues: the ledger and its ratchet, the duplication debt, the open correctness residue, the vendor names left in generic code, the structural debt tracked as issues, and the deliberate tolerations. Then the first projects that pay the debt down.
+Six catalogs: the ledger and its ratchet, the duplication debt, the open correctness residue, the vendor names left in generic code, the structural debt tracked as issues, and the deliberate tolerations. Then the first projects that pay the debt down.
 
 ### The imperative-UI ledger and the ratchet
 
-[`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) flags one specific shape: a widget fetched from an XML tree by name (`lv_obj_find_by_name()`, `find_required()`, `find_optional()`, `find_widget()`) and then mutated in C++, anywhere in the file, since the lookup usually sits in `setup()` and the mutation in `update_*()`: `lv_label_set_text()` instead of `bind_text`, `lv_obj_set_hidden()` instead of `<bind_flag_if_eq>`, `lv_obj_set_style_*` instead of XML styles, `lv_obj_add_event_cb()` instead of `<event_cb>`. At this writing the count is **26**:
+[`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) flags one specific shape: a widget fetched from an XML tree by name (`lv_obj_find_by_name()`, `find_required()`, `find_optional()`, `find_widget()`) and then mutated in C++, anywhere in the file, since the lookup usually sits in `setup()` and the mutation in `update_*()`: `lv_label_set_text()` instead of `bind_text`, `lv_obj_set_hidden()` instead of `<bind_flag_if_eq>`, `lv_obj_set_style_*` instead of XML styles, `lv_obj_add_event_cb()` instead of `<event_cb>`. `python3 scripts/check_imperative_ui.py --summary` prints the count by category and `--list` names every site.
 
-```
-  event           5   → <event_cb trigger="clicked" callback="name"/> + lv_xml_register_event_cb()
-  style           2   → XML style attribute (style_bg_color="#card_bg") or bind_style
-  text            8   → bind_text="subject" on the XML element
-  visibility     11   → <bind_flag_if_eq subject=... flag="hidden"> or <if cond=...>
-  TOTAL          26
-```
+The [`imperative-ui` design ratchet](../../../scripts/design_ratchets.py) runs that checker at commit, at push and at the land gate, and names each site the change adds. It warns and does not block (prestonbrown/helixscreen#2004): the author finds the binding that removes the site, or gives the reason in a `Ratchet: imperative-ui: <reason>` line in the commit body. The porting epic is prestonbrown/helixscreen#1140.
 
-(verbatim from `python3 scripts/check_imperative_ui.py --summary`; `--list` names every site). The count is enforced as a ratchet: [`scripts/qc/decl_ui.sh#qc_decl_ui`](../../../scripts/qc/decl_ui.sh) runs the gate with `--max-allowed` set to the baseline, so a change that adds a site past it fails the commit, and a port lowers both the count and the baseline. The porting epic is prestonbrown/helixscreen#1140.
-
-The sites are spread thin: `src/ui/filament/` holds 7, `src/ui/print/` 4, and no file more than 3 ([`src/ui/settings/ui_settings_fans.cpp`](../../../src/ui/settings/ui_settings_fans.cpp) and [`src/ui/filament/ui_spoolman_list_view.cpp`](../../../src/ui/filament/ui_spoolman_list_view.cpp)). Four of the five event sites are framework code that wires a button it was handed (`src/ui/ui_modal.cpp`, `src/ui/ui_nav_navbar.cpp`, `src/ui/ui_panel_common.cpp`, `src/ui/notify/ui_toast_manager.cpp`).
-
-Why the sites exist: most were written when the XML engine could not yet express what was needed (`<if>`, `<repeat>`, `<subject_expr>` and the word-form `cond` operators came after chunks of this UI were built). Others are plain mistakes that got through review. Both are debt. **None of it is precedent**: do not imitate a nearby imperative site just because it is there, and do not port one opportunistically inside an unrelated change; the ratchet falls through dedicated, reviewable port commits.
+Existing sites come from XML the engine could not yet express (`<if>`, `<repeat>`, `<subject_expr>` and the word-form `cond` operators came after chunks of this UI were built) and from mistakes that got through review. Both are debt. **None of it is precedent**: do not imitate a nearby imperative site just because it is there, and do not port one opportunistically inside an unrelated change.
 
 A finished port looks like the connection wizard step. The button declares its callback where it is declared ([`ui_xml/wizard_connection.xml#btn_test_connection`](../../../ui_xml/wizard_connection.xml)):
 
@@ -120,7 +104,7 @@ A successful save re-reads the spool through `SpoolmanManager::refresh_spool()`
 so the lane carries the server's answer before the next poll. A save that fails part way does
 not: `SpoolmanSlotSaver` can repoint the spool at a new filament and then fail the weight update
 ([`src/spoolman/spoolman_slot_saver.cpp`](../../../src/spoolman/spoolman_slot_saver.cpp)), which changes the spool
-on the server while the edit overlay reports "Couldn't save to Spoolman. Nothing changed on this
+on the server while the editor reports "Couldn't save to Spoolman. Nothing changed on this
 printer." and the lane keeps the identity it held until the poll comes round. Reading the spool on the
 failed branch as well is the fix. What blocks it is the test side: the mock's
 `set_mock_spoolman_enabled(false)`
@@ -141,23 +125,18 @@ The vendor rule (chapter 06, [`.claude/rules/vendor-abstraction.md`](../../../.c
 
 ### Structural debt tracked as issues
 
-The larger items are GitHub issues labelled `tech-debt` (`gh issue list --label tech-debt --state open`), and the
-issue is the source of truth for scope and status. As of this writing:
+The larger items are GitHub issues labeled `tech-debt` (`gh issue list --label tech-debt --state open`), and the
+issue is the source of truth for scope and status. Among them:
 
 | Issue | Debt |
 |-------|------|
-| #1328 | Tracking: debt accepted past 1.0 (god classes, a recursive mutex in `AmsState`, shutdown flag races, the `UpdateQueue` frozen-flag TOCTOU) |
-| #1325, #1326, #1327 | Application bootstrap/runtime split, a `UIPanelContext` value object in place of the singleton cascade, an `INavigable` interface over `NavigationManager` |
-| #1329, #1246 | Overlays allocated on push and destroyed on pop; panels and dialogs releasing their allocations on close |
-| #1371, #1372 | The Moonraker consumer interfaces live in the global namespace; namespace spelling is inconsistent |
-| #1363 | Comment volume: about half of every header is prose |
-| #1375, #1757 | Test quality: four ratchets to burn down; tests that reach state through `TestAccess` shims instead of public APIs |
-| #1279, #1293 | ASan at-exit leak baseline; remaining sanitizer findings |
-| #1052 | AMS buffer and sync-feedback UI that each backend drives |
+| #1328 | Tracking: technical debt accepted past 1.0 |
+| #2217 | Architecture review: shared edit points, build speed and the 1.2 refactor waves |
+| #1372 | Namespace spelling is inconsistent |
+| #1293 | Remaining sanitizer findings and main CI breaks |
 | #1158 | AFC and Happy Hare slot overrides kept in our own namespace until upstream `lane_data` carries vendor and weight (blocked upstream) |
-| #1688, #1743 | LVGL 9.5 to 9.6; libhv to a pinned upstream with our patches dropped or rebased |
+| #1743 | libhv to a pinned upstream with our patches dropped or rebased |
 | #1731 | One static armv7 binary for the AD5M and the Centauri Carbon 1 |
-| #1759 | ESP32 manifests excluding by directory once `src/` is reorganised |
 
 ### Deliberate tolerations: C++ that is correct, not debt
 
@@ -165,7 +144,7 @@ The gate does not merely tolerate these cases; it excludes them structurally, so
 
 | Case | Why C++ is correct |
 |------|--------------------|
-| **Custom XML widget implementations: every file calling `lv_xml_register_widget`** (46 today) | The file *is* the widget; there is no XML beneath it to bind to |
+| **Custom XML widget implementations: every file calling `lv_xml_register_widget`** (`grep -rl lv_xml_register_widget src include` lists them) | The file *is* the widget; there is no XML beneath it to bind to |
 | `LV_EVENT_DELETE` cleanup, draw hooks (`DRAW_MAIN`/`DRAW_POST`), `SIZE_CHANGED`, gestures/scroll | No declarative equivalent exists |
 | **Measured layout and computed fonts**: `decide_nozzle_layout()` ([`src/ui/panel_widgets/nozzle_layout.h#decide_nozzle_layout`](../../../src/ui/panel_widgets/nozzle_layout.h)), `PrintStatusLayoutFitter`, breakpoint fonts | Depends on runtime pixel measurement |
 | Widgets created in C++ (`lv_*_create`): canvas, procedural rendering, gcode viewer | Never had an XML layer |
@@ -174,11 +153,11 @@ The gate does not merely tolerate these cases; it excludes them structurally, so
 | CLI stdout ([`src/application/cli_args.cpp`](../../../src/application/cli_args.cpp), [`src/application/detect_printer_cmd.cpp`](../../../src/application/detect_printer_cmd.cpp), [`src/helix_splash.cpp`](../../../src/helix_splash.cpp)) | stdout *is* the product there; spdlog is for logging |
 | Widget pool recycling, chart data, animations | Churn or per-frame data a subject would not model |
 
-When you genuinely hit a site that cannot be declarative and fits none of these rows, annotate it `// DECLARATIVE_OK: <reason>`; the gate skips annotated lines. Census at this writing (`grep -rn '// DECLARATIVE_OK:' src include`): **196** annotations, most of them measured layout and per-item styling on generated rows ([`ui_ams_detail.cpp`](../../../src/ui/filament/ui_ams_detail.cpp) and [`fan_stack_widget.cpp`](../../../src/ui/panel_widgets/fan_stack_widget.cpp) carry nine each). The sibling escape hatches are rarer: **12** `TIMER_DTOR_OK` (each a token-guarded or owner-cancelled timer), **14** `VENDOR_OK` (the mock's simulated vendor payloads and the chamber-heater backends that are the vendor border), and **0** `RTTI_OK`. Annotations are a last resort with a stated reason, not a way to silence the gate.
+When you genuinely hit a site that cannot be declarative and fits none of these rows, annotate it `// DECLARATIVE_OK: <reason>`; the checker skips annotated lines. `grep -rn '// DECLARATIVE_OK:' src include` is the census; most are measured layout and per-item styling on generated rows. The sibling escape hatches are rarer: `TIMER_DTOR_OK` (a token-guarded or owner-canceled timer), `VENDOR_OK` (the mock's simulated vendor payloads and the chamber-heater backends that are the vendor border) and `RTTI_OK`. Annotations are a last resort with a stated reason, not a way to silence the check.
 
 ### Debt as first projects
 
-The ledger's remaining sites are scattered one to three per file, so a port is one file at a time: pick a file from `python3 scripts/check_imperative_ui.py --list`, move its sites to bindings, and lower the baseline. The duplication debt is the larger project:
+A ledger port is one file at a time: pick a site from `python3 scripts/check_imperative_ui.py --list` and move it to a binding. The duplication debt is the larger project:
 
 1. **Build `state_icon`**: the prop-based variant from [`SLOT_COMPONENT_DESIGNS.md`](../SLOT_COMPONENT_DESIGNS.md) (comma-separated `icons`/`variants` lists, built as a C++ custom widget) collapses the six network icons and every future state-mapped icon row. The design work is already done and measured; it only needs building.
 2. **One answer to the deferred initial read**: fold the per-widget workarounds in `FanStackWidget` and `ThermistorWidget` onto one helper, so a change to populate's freeze has one place to land.
@@ -191,13 +170,12 @@ Every port verifies the same three ways:
 
 ## Patterns & gotchas
 
-- **Existing imperative code is not precedent.** The ledger is bounded debt, not an alternative style. A nearby `lv_label_set_text()` never justifies yours.
-- **No opportunistic refactors.** Do not port an imperative site as a side effect of an unrelated change; the port and the feature get reviewed separately, and the baseline drop lands in the port commit.
-- **The port workflow is two edits.** Port the site, then lower the number in [`scripts/qc/decl_ui.sh#qc_decl_ui`](../../../scripts/qc/decl_ui.sh) in the same commit. The gate output tells you the new total.
+- **Existing imperative code is not precedent.** The ledger is debt, not an alternative style. A nearby `lv_label_set_text()` never justifies yours.
+- **No opportunistic refactors.** Do not port an imperative site as a side effect of an unrelated change; the port and the feature get reviewed separately.
 - **A port touches both sides.** XML edits need no rebuild, but a port *removes* C++ and *adds* XML plus registrations, so the binary must be rebuilt or the new bindings silently stay dead (chapter 01's drift trap).
 - **Annotate with a reason or not at all.** `DECLARATIVE_OK` without a real justification is a lint suppressant, and reviewers should treat it that way. If you cannot name the structural reason, it does not qualify.
 - **Duplication review is cheap at commit time.** Each forked helper above cost one question at review ("does a near-fit already exist?") and costs a refactoring project once merged. [`REVIEW_RUBRIC.md`](../REVIEW_RUBRIC.md) carries this.
-- **The gate runs on every commit.** `.githooks/pre-commit` execs `scripts/quality-checks.sh --staged-only --auto-fix`, so a rise in the count blocks the commit locally, not just in CI.
+- **The ratchet runs on every commit.** `.githooks/pre-commit` runs `scripts/quality-checks.sh --staged-only --auto-fix`, which prints the new sites beside the verdict. Read them: the warning is easy to scroll past.
 - **Counts in this chapter are a census, not constants.** Every number here has a one-command regeneration; when they disagree with the tree, the tree wins and this chapter should be updated.
 - **Old plans prescribe duplicated pasts.** [`docs/devel/CLAUDE.md`](../CLAUDE.md)'s warning that `plans/` are point-in-time applies double when a plan's approach was forked rather than extended.
 
@@ -213,10 +191,10 @@ Every port verifies the same three ways:
 
 Read in this order; about 25 minutes total.
 
-1. [`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) - the header comment: what is flagged, what is structurally exempt, and the ratchet philosophy.
-2. [`scripts/qc/decl_ui.sh#qc_decl_ui`](../../../scripts/qc/decl_ui.sh) - where the baseline is enforced and how a port ratchets it down.
+1. [`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) - the header comment: what is flagged and what is structurally exempt.
+2. [`scripts/design_ratchets.py`](../../../scripts/design_ratchets.py) - the header comment: how a new site is found, and that it warns.
 3. [`ui_xml/wizard_connection.xml#btn_test_connection`](../../../ui_xml/wizard_connection.xml) - a ported button: the `<event_cb>` in XML; then `src/ui/wizard/ui_wizard_connection.cpp#register_callbacks`, the table that publishes its handler.
-4. [`src/ui/settings/ui_settings_fans.cpp`](../../../src/ui/settings/ui_settings_fans.cpp) - three visibility sites still in the ledger: what an unported file looks like.
+4. [`src/ui/settings/ui_sound_preview_overlay.cpp`](../../../src/ui/settings/ui_sound_preview_overlay.cpp) - a label set on a generated row: the shape the checker flags.
 5. [`src/ui/panel_widgets/fan_stack_widget.cpp#bind_fan_observer`](../../../src/ui/panel_widgets/fan_stack_widget.cpp) - the manual subject read that works around the deferred initial fire under populate's freeze.
 6. [`src/ui/panel_widgets/thermistor_widget.cpp#attach_carousel`](../../../src/ui/panel_widgets/thermistor_widget.cpp) - the same problem, the same workaround, separately written.
 7. [`ui_xml/components/panel_widget_network.xml#net_disconnected`](../../../ui_xml/components/panel_widget_network.xml) - the six state-mapped icons; count the attributes that differ (three).

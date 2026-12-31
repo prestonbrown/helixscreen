@@ -57,8 +57,9 @@ The Standard Macros system provides a unified registry that maps semantic operat
 
 ### Slot States
 
-Each slot can be in one of four states:
+Each slot can be in one of five states:
 - **Configured**: User explicitly selected a macro via Settings
+- **Shipped**: The printer database ships a sequence for this printer
 - **Auto-detected**: System found a matching macro on the printer
 - **Fallback**: Using HELIX_* macro (installed by HelixScreen)
 - **Empty**: No macro available; functionality is disabled
@@ -192,9 +193,10 @@ private:
 
 When executing a macro, the system checks in order:
 1. **User configured** - Explicit selection in Settings (verified to exist on the printer; a name that fails verification is demoted to `missing_macro` and skipped here)
-2. **Auto-detected** - Found on printer via pattern matching
-3. **HELIX fallback** - HelixScreen's helper macro (if available)
-4. **Empty** - No macro; `execute()` returns false, caller should disable UI
+2. **Shipped** - The sequence the printer database ships for this printer
+3. **Auto-detected** - Found on printer via pattern matching
+4. **HELIX fallback** - HelixScreen's helper macro (if available)
+5. **Empty** - No macro; `execute()` returns false, caller should disable UI
 
 ---
 
@@ -207,6 +209,8 @@ When executing a macro, the system checks in order:
   "standard_macros": {
     "quick_button_1": "clean_nozzle",
     "quick_button_2": "bed_level",
+    "quick_button_3": "",
+    "quick_button_4": "",
     "load_filament": "",
     "unload_filament": "",
     "purge": "",
@@ -227,7 +231,8 @@ When executing a macro, the system checks in order:
 
 ### Quick Buttons
 
-The Controls Panel has 2 quick-action macro buttons. These are configured as:
+The Controls Panel has up to 4 quick-action macro buttons. Each is configured as a slot name, for
+example:
 - `quick_button_1`: References a slot name (e.g., `"clean_nozzle"`)
 - `quick_button_2`: References a slot name (e.g., `"bed_level"`)
 
@@ -240,7 +245,7 @@ that action: then it is empty.
 
 ### Settings Overlay
 
-Path: Settings → "Macro Buttons" → Opens overlay panel
+Path: Settings > Printing > Macro Buttons
 
 Layout:
 ```
@@ -253,6 +258,8 @@ Layout:
 │                                     │
 │ Quick Button 2     [Dropdown ▼]     │
 │ Select macro for second button      │
+│ ... Quick Buttons 3 and 4 ...       │
+│ Paused Menu Macro 1 and 2           │
 │                                     │
 │ ─────────────────────────────────── │
 │                                     │
@@ -298,7 +305,7 @@ void FilamentPanel::execute_load() {
 
 ### PrintStatusPanel
 - Pause/Resume/Cancel use StandardMacros
-- Buttons disabled (greyed) if slot is empty
+- Buttons disabled (grayed) if slot is empty
 
 ---
 

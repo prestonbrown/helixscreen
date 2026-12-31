@@ -2,7 +2,7 @@
 
 ![Advanced Panel](../../images/user/advanced.png)
 
-Access via the **More** icon in the navigation bar.
+Open it with the **Advanced** button (three dots) in the navigation bar.
 
 The panel groups its rows into sections. A row that does not apply to your printer is hidden, and a section with no rows left disappears along with its heading.
 
@@ -14,7 +14,7 @@ The panel groups its rows into sections. A row that does not apply to your print
 | **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
 | **POWER** | **Shutdown**, **Reboot** |
 
-Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
+The **Calibration** screen, including its **Pressure advance** tile, is covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
 
 ---
 
@@ -27,7 +27,7 @@ A full-featured G-code terminal for sending commands directly to your printer an
 **Opening the console:**
 
 - Navigate to **Advanced > G-code Console**, or
-- Add the **G-code Console** widget to your home panel for one-tap access
+- Add the **GCode Console** widget to your home panel for one-tap access
 
 **Sending commands:**
 
@@ -64,7 +64,7 @@ If you have a USB keyboard attached, press the **Up/Down arrow keys** in the inp
 
 **Filters:**
 
-Open the console settings (the **tune/settings icon** in the console) to control which background chatter is hidden. Both filters are **on by default**, and your choices are saved:
+Open the console settings (the **gear icon** next to the input field) to control which background chatter is hidden. Both filters are **on by default**, and your choices are saved:
 
 | Filter | What it hides | Default |
 |--------|---------------|---------|
@@ -171,6 +171,11 @@ These macros show a confirmation dialog before executing:
 - `FIRMWARE_RESTART` / `RESTART` — restarts Klipper
 - `SHUTDOWN` — shuts down the printer host
 - `M112` / `EMERGENCY_STOP` — emergency stop
+- any macro of your own that calls one of these
+
+To be asked before every macro runs, turn on **Settings > Safety & Alerts > Confirm before running macros**.
+
+**While a print is preparing, running or paused,** running a macro asks **Run Macro During Print?** first, since it may move the toolhead into the part. Your print's pause, resume and cancel macros don't ask. This applies to the Macros panel and to macro buttons on the Home panel.
 
 **Hiding macros you don't use:**
 
@@ -227,7 +232,7 @@ View and control your Z probe. HelixScreen reads your probe type from the printe
 1. Navigate to **Advanced > Probe Management** (only visible when a probe is detected)
 2. View probe type, Z-offset, and sensor readings (coil temperature for Cartographer, sensor temperature for Beacon)
 3. Use type-specific buttons (Calibrate, Touch Cal, Scan Cal, Auto-Cal, Deploy/Dock, etc.)
-4. Access universal actions: Accuracy Test, Z-Offset Calibration, Bed Mesh
+4. Use the buttons every probe has: **Accuracy**, **Z-Offset** and **Bed Mesh**
 5. Edit probe configuration values (offsets, samples, speed, tolerance)
 
 For full details, see [Calibration & Tuning — Probe Management](calibration.md#probe-management).
@@ -236,15 +241,17 @@ For full details, see [Calibration & Tuning — Probe Management](calibration.md
 
 ## Power Device Control
 
-Control Moonraker power devices from the full power panel or the home panel quick-toggle button.
+Control Moonraker power devices from the full power panel or the **Power** widget on the Home panel.
 
-### Home Panel Quick Toggle
+### Power Widget
 
-A **power-cycle button** appears on the home panel when power devices are configured:
+Add the **Power** widget from the Widget Catalog (see [Edit Mode](home-edit-mode.md)):
 
-- **Tap** to toggle your selected power devices on or off
-- **Long-press** to open the full power panel overlay
-- The button shows a **danger (red) variant** when devices are on, and **muted** when off
+1. Tap it the first time to choose a device, or **All Devices** to switch your **Main Power Button** selection together.
+2. After that, a tap turns it on or off.
+3. To change the device, icon or color, choose **Configure** in Edit Mode.
+
+With no color picked, the tile is red while on and gray while off.
 
 ### Full Power Panel
 
@@ -253,15 +260,15 @@ A **power-cycle button** appears on the home panel when power devices are config
 
 **Main Power Button:**
 
-At the top of the power panel, **Main Power Button** lets you choose which devices the home panel quick-toggle controls:
+At the top of the power panel, **Main Power Button** lets you choose which devices a Power widget set to **All Devices** controls:
 
 - Selection chips appear for each discovered power device
-- Tap chips to include or exclude devices from the home button
+- Tap chips to include or exclude devices
 - Your selection is saved automatically
 
 ### Auto-Discovery
 
-HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for the home panel button by default. The **Power Devices** row in **Settings > Devices** is hidden when no power devices are available.
+HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for **Main Power Button**. The **Power Devices** row in **Settings > Devices** is hidden when no power devices are available.
 
 ### Locking During Prints
 
@@ -308,9 +315,16 @@ When the HelixPrint plugin is installed, **Advanced > HelixPrint Plugin** shows 
 
 ---
 
-## Restarting Moonraker
+## Restarting Klipper or Moonraker
 
-The bar at the bottom of the Advanced panel has a **Restart Moonraker** button next to **Restart Klipper** and **Firmware Restart**. Use it when Moonraker is misbehaving, for example when files, history or Spoolman stop updating. HelixScreen asks you to confirm, then reconnects by itself once Moonraker is back, usually within a few seconds. The button is refused while a print is running or paused, and while a Klipper restart is still under way.
+The bar at the bottom of the Advanced panel has three restart buttons. Each one asks you to confirm.
+
+- **Restart Klipper** reloads Klipper and its configuration.
+- **Firmware Restart** also restarts the printer's control boards.
+
+During a print, the question warns that the print will be lost. When Klipper has already stopped with an error, both act at once, because there is nothing left to interrupt.
+
+**Restart Moonraker** is for when Moonraker is misbehaving, for example when files, history or Spoolman stop updating. HelixScreen reconnects by itself once Moonraker is back, usually within a few seconds. The button is refused while a print is running or paused, and while a Klipper restart is still under way.
 
 ---
 
@@ -340,6 +354,8 @@ Review past system notifications:
 - Red: Error
 
 Some notifications can be tapped to act on them, such as an update notice that opens the update dialog.
+
+Warnings that Moonraker reports, such as a problem in its configuration, are listed here too.
 
 ### Printer Events
 
@@ -381,7 +397,7 @@ Navigate to **Settings > Printing > Timelapse** to configure:
 - **Framerate**: 15, 24, 30, or 60 fps
 - **Auto-render**: Automatically create videos when prints finish
 
-A quick **toggle button** also appears on the print status panel to enable/disable timelapse without leaving the print view.
+During a print, **Timelapse** in the print screen's **More** menu turns recording on or off. It gets its own button when it is the only item there.
 
 ### Video Browser
 

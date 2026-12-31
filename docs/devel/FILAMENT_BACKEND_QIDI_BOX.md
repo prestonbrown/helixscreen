@@ -1,6 +1,6 @@
 # QIDI Box Filament Backend
 
-The QIDI Box is QIDI's RFID-aware multi-material system for the PLUS4, Q2, and MAX4:
+The QIDI Box is QIDI's RFID-aware multi-material system for the PLUS4, Q2, MAX4, and Plus 5:
 4 slots per unit, chainable to 4 units (16 slots), with an active PTC dryer. Topology is
 `PathTopology::HUB` - slots converge at a hub inside the Box, like FlashForge IFS or a
 Bambu AMS, not a lane-selector MMU.
@@ -18,10 +18,11 @@ The QIDI Box is QIDI's RFID-aware multi-material system: 4 slots per unit, chain
 | QIDI PLUS4 | Yes (per QIDI) | PLUS4 kit is not interchangeable with Q2/MAX4 — different hub board + data cable |
 | QIDI Q2    | Yes (per QIDI) | Same kit as MAX4 |
 | QIDI MAX4  | Yes (per QIDI) | Same kit as Q2 |
+| QIDI Plus 5 | Yes | Community-tested preset; see [QIDI_SUPPORT.md](printers/QIDI_SUPPORT.md) |
 | Q1 Pro     | **No** | Unsupported by QIDI — different mainboard generation |
 | X-Max 3    | **No** | Unsupported by QIDI — older MKSPI board |
 
-The `assets/config/printer_database.json` entries for `qidi_plus_4`, `qidi_q2`, and `qidi_max_4` carry an `"ams_type": "qidi_box"` capability tag. The `qidi_max_4` entry's notes record the Max 4 control divergence (#1083).
+The `assets/config/printer_database.json` entries for `qidi_plus_4`, `qidi_q2`, `qidi_max_4` and `qidi_plus_5` carry an `"ams_type": "qidi_box"` capability tag. The `qidi_max_4` entry's notes record the Max 4 control divergence (#1083).
 
 ### Detection
 

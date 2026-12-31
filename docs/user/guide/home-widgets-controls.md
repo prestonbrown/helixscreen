@@ -117,7 +117,7 @@ A toolhead on your [filament system's screen](filament.md#switching-toolheads-fr
 
 ### Parking the Tool
 
-On printers that can leave the carriage empty (Snapmaker U1 and klipper-toolchanger setups) the widget also has a **Park** button, which puts the mounted tool back in its dock. It sits at the end of the row when there is room, beside the large button on smaller widgets, and otherwise in the tool picker. Park is grayed out when no tool is mounted, and unavailable while a print is running or paused.
+On printers that can leave the carriage empty (Snapmaker U1, klipper-toolchanger setups and AFC toolchanger units) the widget also has a **Park** button, which puts the mounted tool back in its dock. It sits at the end of the row when there is room, beside the large button on smaller widgets, and otherwise in the tool picker. Park is grayed out when no tool is mounted, and unavailable while a print is running or paused.
 
 > **Tool Switcher vs. Active Tool Badge:** The Tool Switcher is an optional, interactive widget you add to your dashboard. The [tool badge](home-panel.md#emergency-stop-and-the-tool-badge) is a small read-only number beside the nozzle icon on temperature tiles and the print status card, shown on multi-tool printers. The badge shows the current tool; the widget lets you change it.
 
@@ -137,17 +137,16 @@ Tap the GCode Console widget on the Home Panel. A full-screen console overlay op
 - Type a G-code command in the text field at the bottom (e.g., `G28`, `M114`, `FIRMWARE_RESTART`)
 - Press **Enter** to send
 
-**Navigating history:**
-- Press the **Up arrow** to recall previous commands
-- Press the **Down arrow** to move forward through history
-- The arrows recall your last 20 sent commands (the scrolling log above shows a larger history loaded from Moonraker's G-code store)
+**Reusing commands:**
+- Tap a command in the log to copy it into the input field. Nothing is sent until you press **Enter** or the send button
+- With a USB keyboard, the **Up** and **Down** arrows step through your last 20 sent commands
 
 **Reading output:**
 - Commands you sent appear in the scrolling log
 - Klipper responses appear below each command
 - **Error messages** are highlighted in red
 - Color-coded output from plugins like AFC and Happy Hare is preserved
-- Periodic temperature status messages (T:/B: reports) are filtered out to reduce noise
+- Periodic temperature reports (T:/B:) and raw firmware debug lines are hidden by default. The cog button has a switch for each
 
 **Scrolling:**
 - The console auto-scrolls to the newest entry as responses arrive

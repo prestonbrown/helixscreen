@@ -83,6 +83,8 @@ The command above works on every supported printer, but each family has its own 
 |---------|---------------|
 | Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal, or the [easy installer](guide/install-generic.md#with-the-easy-installer) on ARM boards |
 | FLSUN T1 | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH |
+| Artillery M1 Pro | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH. It stops the printer's own screen program |
+| Sovol M1D Essential / Advanced | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH, HelixScreen 1.2 or newer. Read [what has been tried](guide/supported-printers.md#other-dedicated-builds) first |
 | Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): root access, then Simple AF or the Guilouz helper script |
 | Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
 | Flashforge Adventurer 5M / 5M Pro | [Adventurer 5M Install](guide/install-ad5m.md): needs the Forge-X (recommended), ZMOD or Klipper Mod firmware mod first |

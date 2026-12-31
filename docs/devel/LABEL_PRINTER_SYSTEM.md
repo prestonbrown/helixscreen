@@ -40,6 +40,7 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 | File | Protocol |
 |------|----------|
 | `include/brother_ql_protocol.h` | Brother QL ESC/P raster building |
+| `include/brother_pt_protocol.h` | Brother PT (P-touch) status query and raster building |
 | `include/phomemo_protocol.h` | Phomemo ESC/POS raster building |
 | `include/tspl_protocol.h` | TSPL2 job building (Polono PM240) |
 | `include/niimbot_protocol.h` | Niimbot custom BLE packet building |
@@ -58,6 +59,7 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 | File | Transport |
 |------|-----------|
 | `src/label_printer/brother_ql_printer.cpp` | Brother QL over TCP (network) |
+| `src/label_printer/brother_pt_bt_printer.cpp` | Brother PT over BT Classic (RFCOMM) |
 | `src/label_printer/phomemo_printer.cpp` | Phomemo over USB (libusb detects, writes go to the `/dev/usb/lpN` node) |
 | `src/label_printer/brother_ql_bt_printer.cpp` | Brother QL over BT Classic (RFCOMM) |
 | `src/label_printer/phomemo_bt_printer.cpp` | Phomemo over BT Classic (RFCOMM) or BLE GATT |
@@ -91,7 +93,15 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 - **Sequence:** 200-byte invalidation → ESC @ init → raster mode → media info → auto-cut → per-row raster data → 0x1A print
 - **Row format:** Horizontal flip, 90-byte row width for 62mm labels
 - **DPI:** 300 (native)
-- **Models:** QL-820NWB, QL-810W, QL-800, PT-*, TD-*, RJ-*
+- **Models:** QL-820NWB, QL-810W, QL-800, TD-*, RJ-*
+
+### Brother PT (P-touch tape)
+
+- **Transport:** BT Classic RFCOMM
+- **Protocol:** raster commands with PackBits-compressed rows of 128 pins (16 bytes)
+- **Tape:** the printer is asked for its loaded TZe tape width before the label is rendered
+- **DPI:** 180
+- **Models:** device names starting `PT-`
 
 ### Phomemo (ESC/POS Raster)
 

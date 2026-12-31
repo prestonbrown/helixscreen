@@ -1,6 +1,6 @@
 # Filament Slot Metadata — `lane_data` Convention
 
-**Status**: Informational, v2.7 (2026-12). See [Changelog](#changelog).
+**Status**: Informational, v2.8 (2026-12). See [Changelog](#changelog).
 
 This document describes how HelixScreen reads and writes the `lane_data`
 Moonraker database namespace, the per-lane filament records OrcaSlicer and other
@@ -49,16 +49,19 @@ saved.
 
 | Printer | `lane_data` writer | What HelixScreen does |
 |---------|--------------------|-----------------------|
-| AFC | AFC's plugin | Reads only. Edits go to AFC as G-code (`SET_SPOOL_ID`, `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT`, `SET_MAP`), and AFC republishes its records. Fields AFC cannot hold (brand, name, colour name, catalog pick, total weight) live in HelixScreen's own namespace, `helix-screen-afc-overrides`, and so does the external spool's record, which is therefore not published in `lane_data` (§4) |
+| AFC | AFC's plugin | Reads only. Edits go to AFC as G-code (`SET_SPOOL_ID`, `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT`, `SET_MAP`), and AFC republishes its records. Fields AFC cannot hold (brand, name, color name, catalog pick, total weight, pressure advance, a registry spool's link) live in HelixScreen's own namespace, `helix-screen-afc-overrides`, and so does the external spool's record, which is therefore not published in `lane_data` (§4) |
 | Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
-| AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, colour, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
+| AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, color, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | ACE on the ACEPRO driver, lane sync on (`moonraker_lane_sync_enabled`, the default in current releases) | ACEPRO, unsigned | Reads and writes nothing there. ACEPRO writes every slot's record when its inventory changes, at Klipper start and at the end of a print, over whatever is there, and deletes any other `lane<N>` key. Edits go to the driver with `ACE_SET_SLOT` (color, material, nozzle temperature). Everything else, a Spoolman link included, lives in `helix-screen-ace-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4). When the sync is switched on or off, HelixScreen copies its own records to the other place and leaves the old ones |
-| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE (except as below), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
+| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE (except as below), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (color, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
 
 The HelixScreen namespaces for AFC, Happy Hare, Kiln and ACEPRO hold records of the same
 shape (§3), narrowed to the fields their firmware cannot hold; a spool id,
-material or colour found there is ignored, because the firmware's value wins.
+material or color found there is ignored, because the firmware's value wins.
+AFC's are keyed by lane name, `name:<lane>` (a dot written `%2E`), with the
+external spool under `bypass`, so a record follows its lane when AFC's units
+change.
 
 ### Firmware copies
 
@@ -227,7 +230,8 @@ reference, Part B §7:
 
 Every key in the table below is written on every record; a value HelixScreen
 does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
-`helix_`-prefixed keys (the RFC's V-S1) are written only when they hold a value.
+`spool` and the `helix_`-prefixed keys (the RFC's V-S1) are written only when
+they hold a value.
 
 ### Field reference
 
@@ -236,18 +240,19 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `lss_version` | string | `"0.1"`, the RFC's record version. |
 | `writer` | string | `"helixscreen"`. See §5 for what HelixScreen does with another writer's name. |
 | `lane` | string | The 0-based lane index, as a JSON string (OrcaSlicer drops a numeric `lane`). Negative values are never written and are rejected on read. |
-| `lane_name` | string | The record's key, `laneN` or `T<n>` (§4). |
+| `lane_name` | string | The record's key, `laneN` or `T<n>` (§4), or `"bypass"` on the external spool's record. A record with `"bypass"` here belongs to no physical lane, whatever its `lane` says. |
 | `loaded` | bool or null | Whether a spool is in the lane; `null` when the lane has never reported. |
-| `color` | string or null | `#RRGGBB`. Pure black `#000000` is a colour, not an unset one. |
+| `color` | string or null | `#RRGGBB`. Pure black `#000000` is a color, not an unset one. |
 | `colors` | list or null | Every color of a multi-color filament, in order, each `#RRGGBB`, with `color` equal to the first. `null` for one color. A list of fewer than two is read as one color. |
 | `color_mode` | string or null | How the colors run: `"solid"` (one color), `"gradient"` (the color changes along the filament's length; Spoolman's `multi_color_direction` `longitudinal`) or `"coaxial"` (the colors run side by side the whole length, as in dual-color silk; Spoolman's `coaxial`). `null` when there is no color, and `null` beside one color from a writer that does not know the count (a firmware mirror): a reader then keeps a list another source holds. The lane spec's names (the Lane Status Surface RFC's REFERENCE.md, which carries the same two fields and `SET_COLOR ... COLORS= COLOR_MODE=`). |
 | `material` | string or null | The **slicer-matchable** type. Without a `filament_id`, OrcaSlicer matches a lane to a preset by this string alone. Since 2.5.1 a type no preset carries falls back to its material family's Generic preset (`Generic <family> @System`), and a type outside every family to the first compatible Generic preset, whatever its material. Before 2.5.1 a type no preset carries became the first visible preset, usually PLA. A lane with no `material` reads as empty. So HelixScreen writes the exact library type or its base polymer, and with neither in the library the type as the user or firmware states it (`PEEK`), as AFC and Happy Hare do, with `filament_id` `null`. It is `null` for no type, a placeholder (`?`, `unknown`, `none`, `n/a`) and a type the user's `orca_type_map` maps to `""`. |
 | `filament_type` | string or null | The precise type the user chose (`ASA-GF`, `PLA Silk`), which `material` may have reduced for matching. |
 | `vendor_name` | string or null | Manufacturer. |
 | `name` | string or null | Product name. |
-| `spool_id` | int or null | Spoolman spool id. In a record with no `writer` whose `sku` is the same number, it is the tag's SKU (ACEPRO's lane sync), and HelixScreen reads no spool from it. |
+| `spool_id` | int or null | Spoolman spool id. In a record with no `writer` whose `sku` is the same number, it is the tag's SKU (ACEPRO's lane sync), and HelixScreen reads no spool from it. `null` on a lane linked to a registry spool (`spool`). |
+| `spool` | object | `{"tracker": "local", "id": "7"}` when the lane is linked to a spool of the printer's own spool registry (lanetag-klipper's `local_spools`), the id a string. Read only when the record states no `spool_id`. Absent otherwise. |
 | `spoolman_filament_id` | int or null | The Spoolman filament record behind `spool_id`. |
-| `filament_id` | string or null | OrcaSlicer's filament id. On a lane linked to a Spoolman spool whose filament carries the `orca_filament_id` extra (the RFC's §6), HelixScreen writes that id, since the tracker wins on identity, and marks it with `helix_filament_id_source: "spoolman"`. Otherwise it writes the id its catalog records for the user's catalog pick when no other product carries the same id. Failing both, it writes the id of the material family's Generic preset, the same `Generic <family> @System` preset OrcaSlicer's own fallback targets, and marks it `helix_filament_id_source: "generic"`; that names the material, not a product. With no Generic preset for the family the field is `null`. It never derives an id from a brand or product name, and never writes a Bambu `GF*` code or a numeric value. |
+| `filament_id` | string or null | OrcaSlicer's filament id. On a lane linked to a Spoolman spool whose filament carries the `orca_filament_id` extra (the RFC's §6), HelixScreen writes that id, since the tracker wins on identity, and marks it with `helix_filament_id_source: "spoolman"` (`"local"` for a registry spool). Otherwise it writes the id its catalog records for the user's catalog pick when no other product carries the same id. Failing both, it writes the id of the material family's Generic preset, the same `Generic <family> @System` preset OrcaSlicer's own fallback targets, and marks it `helix_filament_id_source: "generic"`; that names the material, not a product. With no Generic preset for the family the field is `null`. It never derives an id from a brand or product name, and never writes a Bambu `GF*` code or a numeric value. |
 | `bed_temp`, `nozzle_temp` | int or null | Celsius. From the user's entry, the linked spool's filament, or HelixScreen's material table, in that order; a range is written as its midpoint. |
 | `remaining_weight_g`, `total_weight_g` | number or null | Grams. |
 | `pressure_advance` | number or null | Klipper's linear pressure advance K in seconds for the spool in this lane, rounded to 4 decimals. Never a nonlinear model's value; writers MUST NOT put `linear_advance` here. A value outside 0 to 2 is read as unset. |
@@ -257,12 +262,12 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `helix_color_name` | string | The color's own name (`"Galaxy Black"`). A name made only of HelixScreen's derived color vocabulary (`"Dark Gray"`) is read as absent and recomputed from `color`. |
 | `helix_catalog_id`, `helix_product_name` | string | The HelixScreen catalog product the user picked. |
 | `helix_spoolman_vendor_id` | int | The Spoolman vendor id. |
-| `helix_filament_id_source` | string | `"spoolman"` when `filament_id` came from the linked spool, `"generic"` when it is the family's Generic preset (above). |
+| `helix_filament_id_source` | string | `"spoolman"` when `filament_id` came from the linked Spoolman spool, `"local"` when from the linked registry spool, `"generic"` when it is the family's Generic preset (above). |
 | `helix_fingerprint` | string | The spool identity HelixScreen's swap detection last observed (§6). Not filament metadata; carry it through unchanged on a rewrite. |
 | `helix_spool_link` | string | `"adopted"` when the record's `spool_id` came from a link set outside HelixScreen (a tag reader or the firmware) rather than a user edit, so a later outside link to another spool replaces it. Absent on a spool the user picked. |
-| `helix_cleared_over` | object | `{"filament_type": "PLA", "color": "#8C8C89"}`. The user cleared the lane on firmware that cannot store "nothing" (Z-Mod on the Creator 5 always holds some type in some colour), and this is what the firmware stated then. HelixScreen shows the lane as unset while the firmware still states exactly this pair; any other pair, or an edit, ends it and the key is dropped. Absent otherwise. |
+| `helix_cleared_over` | object | `{"filament_type": "PLA", "color": "#8C8C89"}`. The user cleared the lane on firmware that cannot store "nothing" (Z-Mod on the Creator 5 always holds some type in some color), and this is what the firmware stated then. HelixScreen shows the lane as unset while the firmware still states exactly this pair; any other pair, or an edit, ends it and the key is dropped. Absent otherwise. |
 | `helix_firmware_copy` | bool | `true` beside `writer: "helixscreen"` on a copy of the firmware's reading for a lane nobody edited (§1 "Firmware copies"). Not a user's choice. Without that signature it means nothing. Absent on every other record. |
-| `helix_external` | bool | `true` on the external spool's lane (§4). |
+| `helix_external` | bool | How 1.1 beta builds marked the external spool's record. No longer written; `true` is still read as `lane_name: "bypass"`. |
 | `helix_translucent` | bool | Whether the filament is translucent or clear, beside a `color`. `color` stays `#RRGGBB` for every reader. HelixScreen also reads an 8-digit `#RRGGBBAA` `color` from another writer as translucent when its alpha is below `FF`, and that alpha outranks a `helix_translucent: false` beside it, which another writer would not have updated. A record without either says nothing about it. |
 
 ### Reading records HelixScreen did not write
@@ -274,7 +279,7 @@ spellings writers have used: `filament_type`, then `helix_material`, then
 `helix_spoolman_filament_id`, and a **numeric** `filament_id`, which is Happy
 Hare's way of writing Spoolman's filament id. A string `filament_id` is
 another tool's Orca id and is read back only from HelixScreen's own record with
-`helix_filament_id_source: "spoolman"`.
+`helix_filament_id_source: "spoolman"` or `"local"`.
 
 ---
 
@@ -309,7 +314,7 @@ one shared key instead of colliding.
 
 Where HelixScreen is the `lane_data` writer (§1), it publishes the external
 (bypass) spool as a lane of its own, outer key in the writer's normal style for
-its index, so a slicer can offer it beside the physical bays. This is what
+its index and `lane_name: "bypass"`, so a slicer can offer it beside the physical bays. This is what
 makes "print this single-tool file from the external spool" a *selectable*
 choice rather than an error.
 
@@ -364,8 +369,8 @@ skips them too, in its own `fetch_moonraker_filament_data`.
 
 ### Reading
 
-HelixScreen reads each namespace it uses (`lane_data`, plus
-`helix-screen-afc-overrides` or `helix-screen-hh-overrides` on those printers)
+HelixScreen reads each namespace it uses (`lane_data`, or its own namespace for
+AFC, Happy Hare, Kiln OS and ACEPRO, §1)
 when it connects, after each of its own writes, and every 10 seconds, since
 Moonraker sends no notification when a database key changes. So a second
 screen, Mainsail, a scale or a slicer that rewrites a record is seen within
@@ -412,19 +417,19 @@ it read off the one before.
 | Evidence | What counts |
 |----------|-------------|
 | Tag UID | A per-spool tag identifier nobody can set through the UI (Snapmaker `CARD_UID`). A reader that has finished with a spool and found no tag counts too: it says the spool is untagged. |
-| Material and colour | Values decoded from the spool's tag in this insert. A value the firmware remembers across inserts (a colour set on the printer's own menu, a saved slot table) is **not** a reading of the new spool. |
+| Material and color | Values decoded from the spool's tag in this insert. A value the firmware remembers across inserts (a color set on the printer's own menu, a saved slot table) is **not** a reading of the new spool. |
 | Binding | A spool id the firmware names for the lane (AFC, Happy Hare, CFS flat schema). |
 
 | Verdict | When | What happens |
 |---------|------|--------------|
-| Different spool | The tag UIDs differ, or a finished read finds a tag where the previous spool had none or none where it had one; or, with no UID on either side, any of material or colour read on both sides differs; or the firmware names a different spool id | HelixScreen drops what described the previous spool: an unconfirmed edit, the Spoolman details, the metered weight and the record it wrote. The firmware's own reading stays and paints the lane. Nothing is written to firmware, which already holds the new spool's reading. |
-| Same spool | The tag UIDs match; or, with no UID on either side (or a read not yet finished), material **and** colour both match | Everything is kept, silently. Two spools of one material and colour are interchangeable; a change of manufacturer between them is the user's to correct. |
+| Different spool | The tag UIDs differ, or a finished read finds a tag where the previous spool had none or none where it had one; or, with no UID on either side, any of material or color read on both sides differs; or the firmware names a different spool id | HelixScreen drops what described the previous spool: an unconfirmed edit, the Spoolman details, the metered weight and the record it wrote. The firmware's own reading stays and paints the lane. Nothing is written to firmware, which already holds the new spool's reading. |
+| Same spool | The tag UIDs match; or, with no UID on either side (or a read not yet finished), material **and** color both match | Everything is kept, silently. Two spools of one material and color are interchangeable; a change of manufacturer between them is the user's to correct. |
 | No evidence | Anything less, including every untagged spool | Everything is kept, and HelixScreen shows a non-blocking "same spool?" notice whose Clear button runs Clear Spool. The notice is not shown for a slot with no details to clear. |
 
-Materials compare without case or surrounding whitespace; colours compare as
+Materials compare without case or surrounding whitespace; colors compare as
 exact RGB. A family match (`PLA` against `PLA-CF`) is a different spool. A
-backend that reads no colour reports none, never its no-colour sentinel as an
-RGB, and a multi-colour spool contributes its primary colour, the one the slot
+backend that reads no color reports none, never its no-color sentinel as an
+RGB, and a multi-color spool contributes its primary color, the one the slot
 paints. The verdict does not depend on
 the print state: when the hardware says the slot holds a different spool,
 keeping the old details would describe a spool that is gone, so a runout
@@ -441,13 +446,13 @@ ignores would call a same-spool insert a swap.
 
 ### Per backend, under the insert rule
 
-| Backend | Tag UID | Material and colour read off the spool | Binding | Verdict for an untagged insert |
+| Backend | Tag UID | Material and color read off the spool | Binding | Verdict for an untagged insert |
 |---------|---------|----------------------------------------|---------|-------------------------------|
 | Snapmaker U1 | `CARD_UID` | From the tag | - | No evidence |
 | CFS | - | `material_type` and `color_value` from the RFID lookup, when a tag was read | Flat schema only | No evidence |
-| QIDI Box | - | The filament and colour table ids from the tag; the vendor id is not evidence | - | No evidence |
+| QIDI Box | - | The filament and color table ids from the tag; the vendor id is not evidence | - | No evidence |
 | ACE | - | From the tag, for tagged spools only | - | No evidence |
-| AD5X IFS | - | None: the IFS colour and type are firmware memory, set on the printer's menu | - | No evidence |
+| AD5X IFS | - | None: the IFS color and type are firmware memory, set on the printer's menu | - | No evidence |
 | AFC | - | None | Per-lane `spool_id` | No evidence, unless the plugin names a different spool |
 | Happy Hare | - | None: the gate map is user-maintained | Per-gate `spool_id` | No evidence, unless the MMU names a different spool |
 | OpenAMS | - | None: the manager reports only `ready` and `loaded` | - | No evidence |
@@ -459,7 +464,7 @@ from `Adventurer5M.json` (no port sensor) raises none. Stock CFS waits up to 3
 frames for the RFID probe before judging an insert. The
 wait does not count down while the box is busy and the probe is deferred; it
 restarts when the probe runs. A finished read (`vender` past `"unknown"`) that
-restates the pulled spool's material and colour is the same spool, and stays
+restates the pulled spool's material and color is the same spool, and stays
 silent.
 
 Clearing is a `DELETE` on the slot's `lane_data` key. The first observation
@@ -498,7 +503,7 @@ Iterate the returned object. For each value:
 
 1. Confirm it's a JSON object.
 2. Read `lane` (string or integer). Reject negative values.
-3. Pull whichever fields you need (`color`, `material`, `vendor`,
+3. Pull whichever fields you need (`color`, `material`, `vendor_name`,
    `spool_id`, `bed_temp`, `nozzle_temp`, etc.).
 4. Silently ignore any keys you don't recognize — the namespace is shared
    and future schema extensions are expected.
@@ -663,6 +668,10 @@ its own record (§1).
 
 ## Changelog
 
+- **v2.8 (2026-12)**: §3: new key `spool`, a link to a spool of the printer's
+  own registry, with `helix_filament_id_source: "local"`; `lane_name` is
+  `"bypass"` on the external spool's record, and `helix_external` is read only.
+  §1: AFC's private records are keyed by lane name.
 - **v2.7 (2026-12)**: §1: HelixScreen no longer writes `lane_data` while ACEPRO's
   lane sync is on. §3: a `spool_id` that only repeats the `sku` beside it, in a
   record with no `writer`, is read as no spool.
@@ -675,7 +684,7 @@ its own record (§1).
   them read as unset. §1, §4: the external spool is not in `lane_data` on AFC,
   Happy Hare or Kiln OS, and stock CFS publishes it at lane 16.
 - **v2.4 (2026-12)**: §3: new key `helix_cleared_over`, a cleared lane on
-  firmware that cannot store "nothing", with the type and colour the firmware
+  firmware that cannot store "nothing", with the type and color the firmware
   stated at the clear. Records without it are unaffected.
 - **v2.3 (2026-11)**: Follows the Lane Status Surface RFC, which carries no
   number. §1: HelixScreen as an interactive client, the producer only where the
@@ -697,7 +706,7 @@ its own record (§1).
   Hare, OpenAMS with `[openams_spoolman]`). §3: HelixScreen's records carry
   `lss_version`, `writer`, `lane_name` and `loaded`, the precise type moves
   from `helix_material` to `filament_type`, the Spoolman filament id to
-  `spoolman_filament_id`, and the colour name and catalog keys take the
+  `spoolman_filament_id`, and the color name and catalog keys take the
   `helix_` prefix; unknown values are `null`. The legacy `vendor`,
   `spool_name`, `helix_material`, `color_name`, `helix_locked_*` and
   `helix_declared` keys are no longer written (the first four are still read).
@@ -730,7 +739,7 @@ its own record (§1).
   the insert rule (prestonbrown/helixscreen#1710).
 - **v1.13 (2026-09-24)**: §6 states one insert rule for every backend: a
   spool going into a slot is judged on what the hardware read off it (tag UID,
-  or material and colour decoded from the tag, or a firmware-named spool id).
+  or material and color decoded from the tag, or a firmware-named spool id).
   A different spool drops HelixScreen's record of the old one; the same spool
   keeps it; no evidence keeps it and asks the user
   (`prestonbrown/helixscreen#1710`). The wire format is unchanged.
@@ -767,7 +776,7 @@ its own record (§1).
   preserve them across a rewrite (§3, §7). §5 restated accordingly: the merge
   is ranked by what a record claims about authorship, not by whether a field
   holds a value. Also corrected the `color` row, which said the field was
-  emitted only for a non-zero RGB. `#000000` is a real filament colour and is
+  emitted only for a non-zero RGB. `#000000` is a real filament color and is
   emitted like any other.
 - **v1.7 (2026-08-17)**: §5 amendment — firmware-authoritative re-bind: when
   firmware reports a per-lane `spool_id` that differs from a stored override,

@@ -4,7 +4,7 @@ How HelixScreen talks to Bluetooth: the runtime-loaded plugin and its C ABI, the
 
 **Read first**: [Architecture chapter 13, "Bluetooth: a runtime-loaded plugin on one bus thread"](architecture/13-peripherals.md#bluetooth-a-runtime-loaded-plugin-on-one-bus-thread) for the one-page model. This doc is the deeper reference behind it.
 
-**Main consumer**: [LABEL_PRINTER_SYSTEM.md](LABEL_PRINTER_SYSTEM.md) covers the printer protocols (Brother QL/PT, Phomemo, Niimbot, MakeID) that ride on top of this layer. Nothing about wire formats or label rendering is repeated here.
+**Main consumer**: [LABEL_PRINTER_SYSTEM.md](LABEL_PRINTER_SYSTEM.md) covers the printer protocols (Brother QL/PT, Phomemo, TSPL2, Niimbot, MakeID) that ride on top of this layer. Nothing about wire formats or label rendering is repeated here.
 
 ---
 
@@ -17,7 +17,7 @@ How HelixScreen talks to Bluetooth: the runtime-loaded plugin and its C ABI, the
  BarcodeScannerSettingsOverlay┤                   helix_bt_discover / enumerate_known
  rfcomm_send() (bt_print_utils)├─> BluetoothLoader ─> helix_bt_pair / is_paired / is_bonded ...
  Phomemo / Niimbot / MakeID   │    (::instance(),     helix_bt_connect_rfcomm / sdp_find_rfcomm_channel
- Brother QL / PT backends    ─┘     C fn-pointer      helix_bt_connect_ble / ble_write / ble_read
+ Brother QL / PT, TSPL2      ─┘     C fn-pointer      helix_bt_connect_ble / ble_write / ble_read
                                     table)            helix_bt_disconnect / lzo_compress
                                                               │
                                                       helix_bt_context (one per init())
@@ -212,7 +212,7 @@ The barcode scanner overlay seeds its list from `enumerate_known()` the same way
 `helix_bt_discover()` (`src/bluetooth/bt_discovery.cpp#"helix_bt_discover(helix_bt_context* ctx"`) holds the context's `discover_mutex` for the whole scan, so two scans on one context run one after the other instead of sharing its slot and flag. It runs in four steps:
 
 1. On the bus thread, find the adapter (first object exposing `org.bluez.Adapter1` in `GetManagedObjects`), report every device BlueZ already knows, add an `InterfacesAdded` match, and call `Adapter1.StartDiscovery` (`InProgress` counts as success).
-2. On the caller's thread, sleep in 100 ms steps until `timeout_ms` elapses, the caller's `cancel` flag goes nonzero (that scan only), or `helix_bt_stop_discovery()` bumps `ctx->discover_stop_gen` (every scan on the context). Both are checked again once the mutex is taken, so a scan cancelled or stopped while it was queued ends at once.
+2. On the caller's thread, sleep in 100 ms steps until `timeout_ms` elapses, the caller's `cancel` flag goes nonzero (that scan only), or `helix_bt_stop_discovery()` bumps `ctx->discover_stop_gen` (every scan on the context). Both are checked again once the mutex is taken, so a scan canceled or stopped while it was queued ends at once.
 3. On the bus thread, `StopDiscovery` and unref the match.
 4. Return `0`.
 
@@ -326,7 +326,7 @@ if (channel_was_cached && attempt == 0) {
 |----------|------|-------|
 | `LabelPrinterSettingsOverlay` | `discover`, `pair`, `is_paired`, `is_connected`, `remove_device` | Skips devices flagged `is_scanner`. See LABEL_PRINTER_SYSTEM.md for the settings it writes |
 | `BarcodeScannerSettingsOverlay` | `enumerate_known`, `discover`, `pair`, `is_paired`, `is_bonded`, `remove_device` | Keeps only devices flagged `is_scanner`; the bonded HID device then feeds `UsbScannerMonitor` as an ordinary input device |
-| Brother QL, Phomemo SPP | `rfcomm_send()` | |
+| Brother QL, Brother PT, TSPL2, Phomemo SPP | `rfcomm_send()` | |
 | Brother PT, MakeID | Shared context + `connect_rfcomm` / `rfcomm_send_receive()`; MakeID also `lzo_compress` | |
 | Phomemo BLE, Niimbot | `connect_ble`, `ble_write`, `ble_read` | Private contexts, see [Contexts](#contexts) |
 
@@ -340,7 +340,7 @@ All label-printer paths enter through `print_spool_label()`; the dispatch from c
 |---------|---------------|
 | No Bluetooth rows in settings | Log line `[BluetoothLoader] No Bluetooth hardware detected` (no `hci*` under `/sys/class/bluetooth`), `Disabled (HELIX_BLUETOOTH=0, or --test without HELIX_BLUETOOTH=1)`, or `Plugin not available` (`.so` missing next to the binary, or a platform that does not build it). At debug level `dlopen failed: ...` names the reason |
 | `API version mismatch: expected N, got M` | The `.so` in `bin/` is from a different build than the binary. Redeploy both |
-| Toast "Bluetooth initialization failed" | `init()` returned null: `[bt] failed to open system bus` on stderr means no D-Bus system bus or no permission to it |
+| Toast "Pairing failed" or "Could not start Bluetooth discovery" at once | `init()` returned null: `[bt] failed to open system bus` on stderr means no D-Bus system bus or no permission to it |
 | Pairing succeeds but the device does not stay paired | Check stderr for `[bt] agent: RegisterAgent failed`. Without an agent the bond never stores. Another agent (a running `bluetoothctl`) can also hold default-agent status |
 | Scanner pairs but never types | No HID evdev node appeared within 5 s of pairing. If `is_bonded()` also returned 0, the overlay removes the device so a retry starts clean. The `[bt] pair:` lines show which of `Pair`/`ConnectProfile(HID)`/`Connect` succeeded |
 | `RFCOMM connect failed: Connection refused` / `Host is down` | Wrong channel or printer asleep. A cached channel is invalidated and retried once automatically; SDP failure falls back to the backend's default channel |

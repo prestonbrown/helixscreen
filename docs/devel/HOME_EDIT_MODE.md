@@ -50,7 +50,7 @@ Rules that hold throughout:
 |------|------|
 | `include/grid_edit_mode.h`, `src/ui/home/grid_edit_mode.cpp` | `GridEditMode`: session, selection, grab rules, drag and resize, shield, gesture end, drop commit, pruning, the catalog session |
 | `include/grid_edit_cross_page.h`, `src/ui/home/grid_edit_cross_page.cpp` | `cross_page_step()` and the cross-page constants |
-| `include/grid_edit_drop.h`, `src/ui/home/grid_edit_drop.cpp` | `resolve_drop()`: move, create a page, return to the origin page, or snap back |
+| `include/grid_edit_drop.h`, `src/ui/home/grid_edit_drop.cpp` | `resolve_drop()`: move, create a page, swap, return to the origin page, or snap back |
 | `include/grid_edit_page_set.h`, `src/ui/home/grid_edit_page_set.cpp` | `page_set_landing()` and `page_set_focus()`: where a page-set rebuild comes up, and the page it and the session end on |
 | `include/ui_panel_home.h`, `src/ui/home/ui_panel_home.cpp` | `HomePanel`: carousel build, grid event handlers, `show_edit_page()`, swipe policy, page subjects, adding and deleting pages |
 | `include/ui_carousel.h`, `src/ui/components/ui_carousel.cpp` | `helix::ui::carousel_set_swipe`, `carousel_set_bubble_events`, `carousel_goto_tile`, `carousel_set_trailing_tiles_reachable` |
@@ -74,12 +74,13 @@ switch, the lock screen, a scroll in progress, a drag surface under the finger),
 carousel is not resting on the page the handlers act on (`carousel_on_scoped_page()`), or when
 the finger drifted from where it landed (`finger_drifted_since_press()`). Otherwise it:
 
-1. resets the pointer, so the widget under the finger never gets its click;
+1. ends the press (`helix::ui::end_press`), so the widget under the finger never gets its click;
 2. calls `GridEditMode::enter()` on the active page's container;
 3. disarms widget clicks on every other page, since a swipe can settle on any of them;
-4. states the swipe policy for a session with no gesture, the policy outside edit mode: the pages
-   swipe by their count and the next-page slot stays out of reach;
-5. selects the widget under the finger with `handle_click()`.
+4. states the swipe policy (see [Gesture ownership and the swipe policy](#gesture-ownership-and-the-swipe-policy)).
+
+The entering hold only enters: it selects nothing and grabs nothing. Selecting or moving a
+widget takes a fresh press.
 
 A drag surface is a control the user drags for a value or a position, so a hold on it is the
 start of a drag, not a request to edit. `helix::ui::is_drag_surface_hit()`
@@ -134,8 +135,8 @@ and page deletion (`src/ui/home/ui_panel_home.cpp#exit_grid_edit_mode`). A live 
 uncommitted first. `GridEditMode::exit()` then closes the widget catalog the session opened,
 clears the gesture state, cancels a resize snap animation, forgets its pointers into the
 container, sets `home_edit_mode` to 0, saves the config, and schedules the rebuild that restores
-the widgets. The swipe policy is stated again with no gesture: `Auto`, with the next-page slot out
-of reach (see [The next-page slot](#the-next-page-slot)).
+the widgets. The swipe policy is stated again with no gesture: `Auto`, with the next-page slot in reach
+while home editing is allowed (see [The next-page slot](#the-next-page-slot)).
 
 `HomePanel::on_deactivating()` leaves edit mode on every deactivation but the push of an
 overlay the session opened, the widget catalog or a tile's settings panel: both come back to the
@@ -195,8 +196,7 @@ swipeable: a swipe that starts on a widget must still flip the page.
 - **An inert gesture takes no further grid action** (`gesture_inert_`): its pressing cycles
   neither arm nor select, and its holds neither grab nor open the catalog. Three gestures are
   inert. A press on a widget that classified as a swipe belongs to the page scroller. The hold that enters edit mode selects nothing, and stays inert however long
-  it lasts: the entry's `lv_indev_reset()` lets LVGL send LONG_PRESSED a second time, and that
-  hold must not grab. A press that lands while a resize snap animation runs finishes the snap
+  it lasts, whatever further LONG_PRESSED the same press delivers: that hold must not grab. A press that lands while a resize snap animation runs finishes the snap
   (`finish_resize_snap()`), whose rebuild replaces the objects under it on the next tick.
 - **While the widget catalog is open, grid input takes no action** (see
   [The widget catalog](#the-widget-catalog)).
@@ -247,40 +247,13 @@ swipeable: a swipe that starts on a widget must still flip the page.
   widget selected. `lv_indev_get_press_moved()` is not that test: LVGL sets it only when a single
   read moves past the scroll limit, which a slow drag never does.
 
-The latch, from `src/ui/home/grid_edit_mode.cpp#handle_pressing`:
-
-```cpp
-    if (!press_armed_) {
-        if (gesture_press_seen_ && !gesture_can_arm_) {
-            return;
-        }
-        bool owns_selected = false;
-        if (selected_) {
-            lv_area_t sel_area;
-            lv_obj_get_coords(selected_, &sel_area);
-            owns_selected = press_owns_widget(pt, sel_area);
-        }
-        if (!gesture_press_seen_) {
-            gesture_press_seen_ = true;
-            gesture_can_arm_ = owns_selected;
-            if (!gesture_can_arm_) {
-                handle_click(e); // select what is under the finger (or deselect)
-                return;
-            }
-        }
-        if (!owns_selected) {
-            return;
-        }
-        press_armed_ = true;
-        press_origin_ = pt;
-        notify_gesture_ownership();
-        return;
-    }
-```
+The arming itself is in `src/ui/home/grid_edit_mode.cpp#handle_pressing`. It runs once per
+gesture, never on a gesture the page scroller already holds, and calls
+`notify_gesture_ownership()` when it arms.
 
 `clear_gesture_state()` resets the grab latch, the inert mark, the armed, dragging and resizing
 flags with the resize edge, the cross-page state and flip timers, and the drag's origin cell, span
-and offsets. It touches no object beyond cancelling the flip timers, so it is safe inside input
+and offsets. It touches no object beyond canceling the flip timers, so it is safe inside input
 dispatch. Three values are left to their own writers: `press_origin_`, set when a press arms or a
 hold grabs; `drag_step_tick_`, set when a drag starts; and `snap_preview_col_` and
 `snap_preview_row_`, reset with the snap preview. It runs on every genuine PRESSED
@@ -310,22 +283,25 @@ void HomePanel::apply_edit_swipe_policy() {
     // Otherwise the pages swipe by their count.
     const bool edit_holds_page =
         grid_edit_mode_.owns_gesture() || grid_edit_mode_.is_overlay_open();
-    const bool arrows_page = arrow_left_ != nullptr && pages_.size() > 1 &&
-                             !grid_edit_mode_.is_active();
-    helix::ui::carousel_set_swipe(carousel_, edit_holds_page || arrows_page
-                                                 ? CarouselSwipe::Disabled
-                                                 : CarouselSwipe::Auto);
+    const bool arrows_page =
+        arrow_left_ != nullptr && pages_.size() > 1 && !grid_edit_mode_.is_active();
+    helix::ui::carousel_set_swipe(
+        carousel_, edit_holds_page || arrows_page ? CarouselSwipe::Disabled : CarouselSwipe::Auto);
     // The next-page slot carries the + that adds a page and stays a drag's drop
     // target, so its tile is within reach whenever the slot exists. A drop that
     // creates a page leaves the session scoped to it, and the carousel resting
-    // on it, until the page-set rebuild on the next tick.
-    helix::ui::carousel_set_trailing_tiles_reachable(carousel_, next_page_container_ != nullptr);
+    // on it, until the page-set rebuild on the next tick. With home editing not
+    // allowed no page can be added, so the slot is out of reach.
+    const bool can_add_page = grid_edit_mode_.is_active() ||
+                              helix::InputSettingsManager::instance().get_home_edit_mode_enabled();
+    helix::ui::carousel_set_trailing_tiles_reachable(carousel_, next_page_container_ != nullptr &&
+                                                                    can_add_page);
 }
 ```
 
 | State | Policy | Why |
 |-------|--------|-----|
-| Outside edit mode | `Auto` | Swipe when there is more than one page, or a next-page slot to swipe to |
+| Outside edit mode | `Auto` | Swipe when there is more than one page, or a next-page slot in reach |
 | Outside edit mode, the paging arrows shown (more than one page) | `Disabled` | The arrows turn the page, so a press on a tile cannot drift into a page change. `build_carousel()` creates them in test mode and on resistive panels (`DisplayManager::needs_touch_calibration()`) |
 | Edit mode, no gesture owns the pointer | `Auto` | As outside edit mode: the slot's tile is somewhere to swipe to even on a single-page home, since its + adds a page |
 | An edit gesture owns the pointer | `Disabled` | Otherwise the carousel adopts the drag as a scroll |
@@ -339,9 +315,13 @@ a single-page home with a slot still swipes over to it. It writes input flags on
 inside input dispatch. The lock has to engage on the arming cycle, before any movement, because
 LVGL adopts a scroll at the first movement past the scroll limit. The same function states whether
 the next-page slot can be reached, through `helix::ui::carousel_set_trailing_tiles_reachable()`:
-within reach whenever the slot exists, since the slot is both a drag's drop target and the + a tap
-adds a page with (see [The next-page slot](#the-next-page-slot)). Reach is derived there, from
-whether the build created a slot, and never set at a call site.
+within reach when the slot exists and either a session is live or Allow Home Screen Editing is on
+(Touch & Input), since the slot is both a drag's drop target and the + a tap adds a page with (see
+[The next-page slot](#the-next-page-slot)). Reach is derived there and never set at a call site.
+
+The carousel also stops a drag that starts on a home tile held past the long-press time, so a
+held tile whose finger drifts does not turn the page (`src/ui/components/ui_carousel.cpp#drags_from_held_tile`).
+A quick flick from a tile still pages, and a carousel inside a tile still turns.
 
 `build_carousel()` states the policy for the carousel it creates, so a carousel rebuilt under a
 live session holds the session's policy from the start, with the slot in reach when there is one.
@@ -543,9 +523,12 @@ Every drag move (`src/ui/home/grid_edit_mode.cpp#handle_drag_move`) gathers one
 
     // Both flips wait on timers, since both are deadlines: the dwell runs out
     // while the pointer may rest, and a crossing flips only if the finger is
-    // still down when kCrossPageCrossingDelayMs runs out.
+    // still down, with the widget still past the line, when the delay runs out.
+    if (step.cancel_crossing) {
+        cancel_crossing_flip();
+    }
     if (step.flip_dir != 0) {
-        start_crossing_flip(step.flip_dir);
+        start_crossing_flip(step.flip_dir, step.flip_delay_ms);
     }
     if (step.dwell_changed) {
         restart_dwell_flip(step.dwell_dir);
@@ -562,8 +545,9 @@ Every drag move (`src/ui/home/grid_edit_mode.cpp#handle_drag_move`) gathers one
   speed proportional to the column track, capped `kCrossPagePushCapSlopPx` past the majority
   line, so a pinned pointer always reaches a crossing.
 - **Majority crossing.** The widget's majority past a frame edge requests one flip, due
-  `kCrossPageCrossingDelayMs` later; the next crossing waits until the widget is majority
-  inside again.
+  `kCrossPageCrossingDelayMs` later, or sooner when it cuts off a running dwell
+  (`flip_delay_ms`). A widget back inside before then drops it (`cancel_crossing`); the next
+  crossing waits until the widget is majority inside again.
 - **Dwell.** The pointer held in an edge zone for `kCrossPageDwellMs` flips toward that edge.
   The timer restarts only when the dwell's direction changes (`dwell_changed`), so the reads a
   resting finger produces every read period do not hold it off.
@@ -585,69 +569,22 @@ Whether a release creates a page is not decided per move: the drop asks
 
 `handle_drag_end` gathers the release into a `helix::DropInput` (`drop_input()`), asks
 `helix::resolve_drop()` against the scoped page's occupancy, commits the result, prunes the page
-the move emptied, and saves once (`src/ui/home/grid_edit_mode.cpp#handle_drag_end`). A commit that adds
-or removes a page describes that as a `helix::PageSetChange` for `notify_pages_changed()` (see
-[Page lifecycle](#page-lifecycle)):
+the move emptied, and saves once (`src/ui/home/grid_edit_mode.cpp#handle_drag_end`):
 
-```cpp
-void GridEditMode::handle_drag_end(lv_event_t* /*e*/) {
-    if (!selected_ || !container_ || !config_) {
-        tear_down_gesture();
-        return;
-    }
+1. `commit_drop()` returns the landed page, or -1 when nothing commits. A swap places both
+   entries, and puts the dragged one back if the second placement is refused.
+2. On -1, a drag off its origin page is carried home, and the dragged widget is selected again.
+3. A commit that adds or removes a page describes it as a `helix::PageSetChange` for
+   `notify_pages_changed()` (see [Page lifecycle](#page-lifecycle)).
+4. A move or swap within its own page lays out only the changed widgets
+   (`relayout_then_select`). A move onto another page rebuilds the grid
+   (`rebuild_then_select`).
 
-    // Taken from the object before the commit, which can move the entry to
-    // another page; the rebuild selects the widget again by it.
-    const std::string moved_id = selected_widget_id();
-    const helix::DropResolution drop =
-        helix::resolve_drop(drop_input(), page_occupancy(moved_id, Occupants::OnScreen));
-    const int origin_page = drag_orig_page_;
-    const int pages_before = static_cast<int>(config_->page_count());
-    const int landed_page = commit_drop(moved_id, drop);
-    spdlog::debug("[GridEditMode] Drag end: outcome {} at ({},{}), landed on page {}",
-                  static_cast<int>(drop.outcome), drop.col, drop.row, landed_page);
-
-    if (landed_page < 0) {
-        // A drop that commits nothing resolves on its origin page as a
-        // cancelled move: a drag off its origin page is carried home while
-        // still live, so the widget, the session and the carousel end where its
-        // entry still is. A commit the config refused goes home the same way.
-        if (drop.outcome != helix::DropOutcome::Cancel) {
-            return_drag_to_origin();
-        }
-        lv_obj_t* dragged = selected_;
-        tear_down_gesture();
-        reselect_in_place(dragged);
-        return;
-    }
-
-    tear_down_gesture();
-    helix::PageSetChange change;
-    change.page_count = pages_before;
-    change.page_added = drop.outcome == helix::DropOutcome::CreatePage;
-    change.focus_page = landed_page;
-    if (landed_page != origin_page && prune_empty_page(origin_page)) {
-        change.removed_page = origin_page;
-    }
-    // One save for the whole commit: the move, a page it created and a page it
-    // emptied.
-    config_->save();
-    if (change.page_added || change.removed_page >= 0) {
-        // The panel rebuilds the carousel on the next tick, and the session goes
-        // with the entry; the grid's own deferred rebuild would run against
-        // containers that rebuild replaces.
-        notify_pages_changed(change);
-        return;
-    }
-    // A move that leaves the page set alone lands on the scoped page.
-    forget_container_children();
-    rebuild_then_select(moved_id);
-}
-```
 
 | Outcome | When `resolve_drop()` returns it | What commits |
 |---------|----------------------------------|--------------|
 | `Move` | On a config page, the previewed cell or the page differs from the origin and the span fits the occupancy there | `commit_drop()` -> `PanelWidgetConfig::place_entry` |
+| `Swap` | On the origin page, the previewed cell overlaps exactly one widget, and each fits where the other was | `commit_drop()` -> `place_entry` for both |
 | `CreatePage` | `cross_page_drop_creates_page()` holds for the scope the release lands in: on the next-page slot, the entry lands at the previewed cell; on the last page with the widget's majority past its right border, in the rightmost columns its span allows, on the previewed row; on the first page with the widget's majority past its left border, in the leftmost column, on the previewed row, and `prepend_page` is set so the page lands before it. A landing cell that does not fit an empty page creates nothing. While a crossing flip waits, `drop_input()` reports neither border, so the release resolves on the visible page | `commit_drop()` -> `add_page` (appends, or inserts at 0 when `prepend_page`), then `place_entry` |
 | `ReturnToOrigin` | Nothing commits, and the release landed off the origin page | Nothing; `return_drag_to_origin()` carries the drag home first |
 | `Cancel` | Nothing commits, on the origin page | Nothing; the widget snaps back |
@@ -714,6 +651,9 @@ creation path, `PanelWidgetConfig::add_page()` - the + appends a page with no wi
 past the last page or inserts at index 0 before the first, with the dragged widget placed - so
 the cap guard, the page ids and the landing rules are the same either way.
 
+- On a build with layout templates (`HELIX_HAS_LAYOUT_TEMPLATES`) whose package ships some, the
+  + first opens the layout picker, and the page is added from the chosen template
+  (`HomePanel::add_page_from_slot`, `add_page_and_land`).
 - The + is a plain click on the button itself, so it works with a session live or not; in edit
   mode the session follows the landing onto the added page. It sits beside
   `next_page_container`, not in it: the session disarms clicks only inside the container it
@@ -725,7 +665,7 @@ the cap guard, the page ids and the landing rules are the same either way.
   everything after it shifted one page later.
   Neither border counts while a crossing flip waits: that release stays on the visible page.
 - A release on the slot that creates nothing carries the drag back to its origin page first
-  (`return_drag_to_origin`), where it resolves as a cancelled move.
+  (`return_drag_to_origin`), where it resolves as a canceled move.
 - At the page cap there is no slot: no + tile, `has_next_page_slot()` is false, and a drop past
   either border stays on its page.
 
@@ -741,11 +681,20 @@ by the ordinary cross-page flip, and the session scopes to the slot's container 
 - A drop there that creates a page leaves the session scoped to the slot's container and the
   carousel resting on its tile, the dropped widget on screen, until the page-set rebuild on the
   next tick replaces the carousel.
-- A cancelled drop, or an abort, carries the drag back to its origin page first
+- A canceled drop, or an abort, carries the drag back to its origin page first
   (`return_drag_to_origin`, from `handle_drag_end` and `end_gesture_uncommitted`). The slide
   back runs on a tile that stays shown: LVGL readjusts no scroll offset along an axis that
   snaps, and the slot exists until the rebuild. Leaving edit mode mid-drag ends the gesture
   this way first.
+
+### The layout button
+
+While a session is live and the package ships layout templates, the navigation bar shows a
+layout button (`nav_btn_edit_layout`, `on_edit_layout_clicked`). It opens the layout picker on
+the session's page (`HomePanel::open_layout_picker` in `src/ui/home/ui_panel_home.cpp`). Choosing a layout for a
+page with an unedited default or no tiles applies it at once; an arranged page asks "Replace this
+page?" first. Applying leaves the session, and its exit rebuilds every page from the config. The
+templates themselves are in [LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md).
 
 ### Page lifecycle
 
@@ -872,14 +821,16 @@ populated page (`ui_xml/home_panel.xml`):
   `position` parameter is the one creation seam: `-1` appends, `0` inserts before the first page
   (shifting the main page index with it), and any other position clamps into the page list. The
   slot's + and a right-border drop append; a left-border drop inserts at 0.
-- Saves. Each commit saves once: a drop (`handle_drag_end`, with the page it created and the page
+- Saves. Each commit requests one save: a drop (`handle_drag_end`, with the page it created and the page
   it emptied), a resize (`commit_resize_with_snap`, before its snap animation starts), a removal
   (`remove_selected_widget`, with the page it emptied), its Undo (`undo_last_removal`, with the
   page it put back), and a catalog placement (`place_widget_from_catalog`). A removal is saved
-  before its Undo, so a restart during the toast reads a whole layout either way. `exit()` saves. HomePanel saves when a page deletion is
+  before its Undo, so a restart during the toast reads a whole layout either way. The grid's saves
+  go through `save_soon()`, written once edits settle (`kSaveSettleMs`, 2 s), and `exit()` writes a
+  held one at once (`flush_pending_save`). HomePanel saves at once when a page deletion is
   confirmed. `sync_config_from_screen()` saves only when a laid-out widget has drifted from its
   config cell, and runs only in `enter()`, never per page change. A page flip, a
-  cancelled gesture and `prune_empty_page()` itself save nothing.
+  canceled gesture and `prune_empty_page()` itself save nothing.
 
 ## Extending edit mode
 
@@ -985,5 +936,5 @@ session's state. The log lines worth watching at `-vv`:
 | `[GridEditMode] Drop on a page border: created page N at (C,R)` | A drop created a page, appended or prepended, landing the widget at (C,R) |
 | `[GridEditMode] Removed empty page N` | A page emptied and was pruned |
 | `[Home Panel] Edit pages changed; rebuilding carousel on page N, focusing page M` | A page-set rebuild comes up on page N and ends on page M, one slide on when they differ |
-| `PRESS_LOST on the event shield ends the gesture uncommitted` / `INDEV_RESET on ...` | LVGL took a gesture's press away and it was cancelled |
+| `PRESS_LOST on the event shield ends the gesture uncommitted` / `INDEV_RESET on ...` | LVGL took a gesture's press away and it was canceled |
 | `A press began with a gesture still owning the pointer` | A gesture outlived its press target and the next press ended it |

@@ -176,7 +176,7 @@ counts that binding as a guard (`DERIVED` in `scripts/check_toolhead_census.py`)
 so the buttons stay classified exactly as they were with `moves_machine="true"`.
 
 Why not `moves_machine`: that attribute binds the button to `machine_motion_blocked`
-unconditionally, so it would grey a per-material Save during the very print it exists for.
+unconditionally, so it would gray a per-material Save during the very print it exists for.
 Two buttons (one guarded, one not) would fork the UI and leave an unguarded path. The derived
 subject keeps one button whose guard is exactly the route's answer, and the census allowlist
 (`DERIVED`, which names the exact buttons) keeps that form from becoming a
@@ -188,7 +188,7 @@ footer's per-tool grams), else the first filament. HelixScreen's macro takes it 
 `_HELIX_MATERIAL.next`, set just before the start and cleared by the macro (or by the
 screen when the start does not go ahead). The hint names its file in
 `_HELIX_MATERIAL.next_file`, and the macro uses it only when that matches
-`print_stats.filename`, so a hint a cancelled start left behind never reaches another job.
+`print_stats.filename`, so a hint a canceled start left behind never reaches another job.
 Every screen start sends it, the clearing form when the feature is off, there is no material,
 or the file name cannot travel in a G-code parameter (`' " \ # ;` or a control character).
 The vendor macro has no such input, so on that row a multi-material file uses the slicer's
@@ -209,7 +209,7 @@ target (`mesh_offer()`); a cold-bed mesh is offered to none. Klipper keeps profi
 
 ## Setup
 
-The helper pack (`assets/config/helix_macros.cfg`, v2.4.0) defines `HELIX_MATERIAL_OFFSET`,
+The helper pack (`assets/config/helix_macros.cfg`) defines `HELIX_MATERIAL_OFFSET`,
 `_HELIX_MATERIAL` and `_HELIX_MATERIAL_PA`, which applies pressure advance per material
 ([PRESSURE_ADVANCE_TUNING.md](PRESSURE_ADVANCE_TUNING.md#per-material)). `MacroManager` adds a `[save_variables]` section
 (`helix_variables.cfg` beside `printer.cfg`, path from `printer.info`) to the staged file
@@ -242,7 +242,7 @@ up (`NoSafePlace`) when a unit both measures a mesh and levels or loads one, whe
 or loads a mesh after the measured one, when the macro sets the Z offset after the spot, when
 it prints before the spot, when no homing is found, when it only wraps another macro, and when
 its Jinja is unbalanced. After the spot only commands known not to touch homing, probing or the
-Z offset may run: a name containing HOME, G28, TOUCH, PROBE, TAP, TILT, LEVEL, CALIBRATE, BEACON,
+Z offset may run: a name containing HOME, HOMING, G28, TOUCH, PROBE, TAP, TILT, LEVEL, CALIBRATE, BEACON,
 CARTOGRAPHER or Z_OFFSET (bar the `BED_MESH` commands), a tool change whose `T<n>` macro sets a Z
 offset, a macro Klipper loaded but no read file defines, and a `RESTORE_GCODE_STATE` of a state
 saved before the spot all refuse. The macro edited is the last definition Klipper reads. The edit runs
@@ -250,6 +250,9 @@ through `settings_apply::SettingApplier` (backup, RESTART through the expected-r
 announcement, READY check, restore), preceded by `macro_edit_ui.h`'s `when_restart_is_safe()`;
 the panel is `ui_settings_zoffset_start_macro.cpp`. The K-Touch firmware compiles none of this
 and keeps step 2 as text.
+
+Web Setup serves the same switch, rows and setup steps to a browser through
+`src/application/web_setup_zoffset.cpp` ([WEB_SETUP.md](WEB_SETUP.md)).
 
 The Settings overlay (`ui_settings_material_z_offset.cpp`) shows the setup when no row
 matches (`material_zoffset_status` 0), an update prompt when the macro is there without
@@ -292,19 +295,22 @@ Each one is a decision or a gap a reader will otherwise rediscover:
   view's Print does (`PrintStartController::execute_print_start`).
 - **A rewritten copy loses the hint.** `modify_and_print` starts a copy under another name, so
   `next_file` does not match `print_stats.filename` and the slicer's material applies.
-- **A material name a G-code value cannot hold.** `HELIX_MATERIAL_OFFSET` drops `" ' \ # ;`
+- **A material name a G-code value cannot hold.** `HELIX_MATERIAL_OFFSET` drops `" ' \ # ; *`
   from the slicer's material before using it (free-text filament types in PrusaSlicer can
   carry them) and says so on the console, so a name never aborts PRINT_START; `PLA "Silk"`
   becomes `PLA SILK`.
 - **No row on firmware that owns the offset.** ZMOD, Forge-X, QIDI and Helper-Script re-apply their
-  own stored value at print start, and a per-head toolchanger sets each head's offset
-  absolutely at pickup, so a second per-material value would be overwritten or doubled.
+  own stored value at print start, so a second per-material value would be overwritten or
+  doubled. `match()` checks only for those providers: a toolchanger that sets each head's
+  offset at pickup can still match a row, and its pickup is then a later absolute
+  `SET_GCODE_OFFSET` as above.
 
 ## Adding a row
 
 One entry in `providers()` in `src/printer/material_z_offset.cpp`: detect macro, status
-objects, `ready`, the key rule, the merge, the write, and optionally the config section, a
-hint macro and a mesh prefix. Nothing else names a storage scheme.
+objects, `ready`, the key rule, the merge, the write, whether the macro reports each
+application, and optionally the config section, a hint macro, a mesh prefix, an enable
+save variable and a pressure advance macro. Nothing else names a storage scheme.
 
 ## Mock
 

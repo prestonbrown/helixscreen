@@ -1,6 +1,6 @@
 # Unit Art
 
-HelixScreen draws filament units (AMS, ACE, CFS, Box Turtle, ERCF, Tradrack and the rest), dryers and toolheads from real proportions instead of flat logos. One short Python definition per unit produces baked image layers and a generated C++ shape table. The app tints the layers with live filament colours and draws the same unit as a live tray for the AMS detail screen. The recipe for drawing a unit is in `.claude/skills/unit-art/SKILL.md`; this page explains how the pieces fit.
+HelixScreen draws filament units (AMS, ACE, CFS, Box Turtle, ERCF, Tradrack and the rest), dryers and toolheads from real proportions instead of flat logos. One short Python definition per unit produces baked image layers and a generated C++ shape table. The app tints the layers with live filament colors and draws the same unit as a live tray for the AMS detail screen. The recipe for drawing a unit is in `.claude/skills/unit-art/SKILL.md`; this page explains how the pieces fit.
 
 ## Key files
 
@@ -32,7 +32,7 @@ HelixScreen draws filament units (AMS, ACE, CFS, Box Turtle, ERCF, Tradrack and 
 | Made by | Baked at build time into PNG layers | Drawn at runtime for N lanes |
 | Spools | Baked with a tintable region per lane | The real `spool_canvas` widgets |
 
-A true isometric view was rejected: the near flange hides most of the filament, which carries the live colour.
+A true isometric view was rejected: the near flange hides most of the filament, which carries the live color.
 
 Every drawing comes from real photos and proportions. A drawing that looks plausible but is wrong is a failure, so detail is never invented to fill a gap: the unit keeps its logo until it can be drawn properly.
 
@@ -45,8 +45,8 @@ Each unit bakes at two tiers: `full` (320 px wide) and `thumb` (40 px wide, bold
 | Layer | Content |
 |-------|---------|
 | `back` | Everything behind the spools |
-| `lane<N>` | White alpha mask of lane N's filament region, tinted at runtime with the lane's colour |
-| `lane<N>_shade` | The shading drawn over that tint, so the colour reads as a rounded spool |
+| `lane<N>` | White alpha mask of lane N's filament region, tinted at runtime with the lane's color |
+| `lane<N>_shade` | The shading drawn over that tint, so the color reads as a rounded spool |
 | `front` | Everything in front of the spools (`scene.layer = "front"`) |
 | `lane<N>_face`, `lane<N>_far_face` | Full tier: lane N's near flange and hub, and its far flange, without their vents; the near one cut by the lane stacks in front of it, the far one also by its own core and near flange (its filament covers it at runtime, by the fill drawn) |
 | `vents`, `vents_lit`, `far_vents` | Full tier, once per drawing: a flange's vents alone, centered on the flange; `vents_lit` is the filament seen through the near ones, drawn white for tinting. The far flange's inner face carries the same vents, open to the dark behind the spool |
@@ -71,7 +71,7 @@ The bake also records each lane's geometry, in shares of the drawing's width (`m
 - Fill level masks each lane's tint and shade to the filament wound at its weight, by the one rule the drawn spool uses (`tray::wound_radius`).
 - `unit_art_set_lane_marks` draws, per lane, a thin rim just outside the spool's outline (the current lane in the accent color, a lane in error in its severity's) and a dim over a bay that is not there.
 
-Spools follow the app. The kit reads the flange colours, vent pattern and sizes from the C++ spool values (`spool_constants`), so art cannot drift from the live widget. Every unit draws its spools at one real spool proportion in a common frame (`kSpoolWidth` is 0.294 of the spool size).
+Spools follow the app. The kit reads the flange colors, vent pattern and sizes from the C++ spool values (`spool_constants`), so art cannot drift from the live widget. Every unit draws its spools at one real spool proportion in a common frame (`kSpoolWidth` is 0.294 of the spool size).
 
 ## On the AMS overview
 
@@ -97,7 +97,7 @@ A unit def declares where each lane's prep sensor stands with `kit.sensor_region
 
 ## The live tray
 
-The tray draws real spool widgets between `tray_back_draw_cb` and `tray_front_draw_cb` (`src/ui/filament/ui_ams_detail_tray.cpp`). Depth barely shows in its flat camera, so the unit's shape is carried by the end caps. The layout is a left cap, N lane segments and a right cap. A lane segment holds that lane's rail section, tick, tab and badge. The lid spans the row and is stretched, never tiled, and features centred on the row are placed after layout. The caps clear only the outer flange (half a spool width plus the wall and a gap), with no dead space at the ends.
+The tray draws real spool widgets between `tray_back_draw_cb` and `tray_front_draw_cb` (`src/ui/filament/ui_ams_detail_tray.cpp`). Depth barely shows in its flat camera, so the unit's shape is carried by the end caps. The layout is a left cap, N lane segments and a right cap. A lane segment holds that lane's rail section, tick, tab and badge. The lid spans the row and is stretched, never tiled, and features centered on the row are placed after layout. The caps clear only the outer flange (half a spool width plus the wall and a gap), with no dead space at the ends.
 
 A printed unit's tray takes the user's colors too. `TrayShellDef.regions` names the region each of its colors is printed in, as the art paints it (the Box Turtle: body and rail main, the lane tabs accent, the panel and corner blocks panels); the bake refuses a tag for a region the art does not paint or in another hue than the art's color for it, and writes the tags as `FrontPart::region`, `UnitShell::body_region` and `UnitShell::corner_region`. The tray reads the unit's colors from the same setting the art does (`unit_art_colors`) on every layout and slot refresh, and draws each tagged color through `unit_color_part`: the region's pick at the part's lightness against the region's art color, the rule the bake's shade masks follow, so a darker part stays darker in any color. An untagged color, and a region left unset, keeps the shell's own.
 
@@ -110,15 +110,15 @@ A printed unit's tray takes the user's colors too. `TrayShellDef.regions` names 
 | `back_extra_px`, `front_wall_px`, `cap_clearance_px` | Back wall height, front wall height, cap spacing |
 | `lid_spans_row`, `lid_color` | Whether one lid covers every lane, or a box per lane with a solid top around its glass |
 | `combiner`, `port_block` | Where the lanes merge into one output (§ "Combiner"), and whether the unit's on-head selector is a fixed block with a port per lane |
-| `corner`, `body`, `front` | Rear corner block colour, body colour and the front parts (`FrontPart` rectangles) |
+| `corner`, `body`, `front` | Rear corner block color, body color and the front parts (`FrontPart` rectangles) |
 | `spool_lift_px` | How far the base reaches below the spools |
 | `carriage`, `face_art` | Per gate count tracks for a moving selector |
 
-One side profile feeds both outputs: the art draws it directly and `kit.tray_profile` converts it for the tray, so match it to the real unit's lid whatever the spool shape suggests. The tray shell's colours come from theme tokens; the baked art carries its own shading.
+One side profile feeds both outputs: the art draws it directly and `kit.tray_profile` converts it for the tray, so match it to the real unit's lid whatever the spool shape suggests. The tray shell's colors come from theme tokens; the baked art carries its own shading.
 
-A unit whose shell sets `lid_color` is a row of separate boxes, such as the EMU. The tray draws them left to right with solid sides in the shell's body and lid colours around the glass, then draws the unit's front as one dock band across every box after them (`src/ui/filament/ams_tray_shell_draw.cpp#fill_box_side`, `src/ui/filament/ui_ams_detail_tray.cpp`), instead of drawing the front before the spools as other shells do.
+A unit whose shell sets `lid_color` is a row of separate boxes, such as the EMU. The tray draws them left to right with solid sides in the shell's body and lid colors around the glass, then draws the unit's front as one dock band across every box after them (`src/ui/filament/ams_tray_shell_draw.cpp#fill_box_side`, `src/ui/filament/ui_ams_detail_tray.cpp`), instead of drawing the front before the spools as other shells do.
 
-On the path screen a selector rail (ERCF, Tradrack) carries its buffer's tension control on the final drop below the jog from its outlet to the center; the rail rises toward the lanes to make the room. Only where there is no room does its sync sensor show as a band on the outlet tube. The band takes its colour from the sensor's state: the accent colour when active, the error colour on error, the lane's filament colour when loaded or in sync, and the idle wall colour when empty (`src/ui/filament/ui_filament_path_plan.cpp#band_color`).
+On the path screen a selector rail (ERCF, Tradrack) carries its buffer's tension control on the final drop below the jog from its outlet to the center; the rail rises toward the lanes to make the room. Only where there is no room does its sync sensor show as a band on the outlet tube. The band takes its color from the sensor's state: the accent color when active, the error color on error, the lane's filament color when loaded or in sync, and the idle wall color when empty (`src/ui/filament/ui_filament_path_plan.cpp#band_color`).
 
 Selecting a unit's shell is the only place that names hardware. `unit_shell_for` walks `kShellRows` in order (backend slug, a part of the unit's name when one backend covers several kinds of unit, the shell id, an enclosed variant used when the unit has climate control, an optional lane count and a selector-rail flag), so a more specific row goes above a general one. Everything else in the UI asks for a shell and never names a vendor.
 
@@ -130,9 +130,9 @@ Every unit with more than one lane merges its lanes into one output that feeds a
 
 - **internal**: the unit merges its lanes itself, and one path leaves it.
 - **external**: a separate hub or combiner below the unit, with each lane leaving by its own outlet into it.
+- **none**: one lane, so nothing to merge.
 
 The unit view draws both the same way, Preston's call: the lanes leave the unit and meet in a hub box below it, with the unit's head-on art above it when the unit has one. The field records the hardware for the docs, the unit art and the overview; it does not change the drawing.
-- **none**: one lane, so nothing to merge.
 
 | Combiner | Units |
 |----------|-------|
@@ -153,7 +153,7 @@ The shell is static between state changes, so it is drawn once and kept, and onl
 
 Toolheads use the same kit. `scripts/unit_art/heads/<id>.py` defines a head with its nozzle tip and filament entry, and `build.py` bakes a body, a tint mask and a shade mask at two heights (`full` 160 px and `path` 72 px) into `assets/images/toolheads/<id>/`. `src/rendering/toolhead_art_gen.cpp` records each head's aspect, tip, entry and height share, so heads keep their real relative sizes and the filament enters at the head's fitting. `toolhead_art_for(style)` returns the art, or nullptr when a style keeps its vector renderer. Styles are named in `include/toolhead_style.h`, and vendor names for them live in that module.
 
-A printed (DIY) head can be drawn in the colors its owner printed it in (#2127), on the units' model (§ "Unit colors"): a main, an accent and a panels color per head, saved per printer under `appearance/toolhead_colors` by the extruder that heats it (`SettingsManager::get_toolhead_colors`). A head opts in by drawing each printed part inside `scene.painted(region)`, under the units' one-color-per-region rule; a head is one layer, so the bake writes `<tier>_back_<region>.png` and its `_shade.png` at both tiers and records `ToolheadArt::color_regions` and `color_defaults` (`head_color_regions` in `build.py`, which refuses tiers that differ). The runtime recolors the regions inside the head's body as a unit's are (`baked_art_fill_regions`), under the tip (`draw_toolhead_art`); `toolhead_colors_for` reads the colors only for a head that bakes masks, by the extruder that heats the head drawn (on the overview's tool row each nozzle's `compute_tool_extruders`, on the unit view each lane's `active_slot_head_extruder`, elsewhere the active tool's), so stock heads (Bambu, Creality, Snapmaker, Flashforge, QIDI, Elegoo, Sovol, Artillery, Anycubic, Ender 3) keep their real colors. The user picks them in **Colors** on each head's card in the Toolhead settings (Settings, Printing, Toolhead; `src/ui/settings/ui_settings_toolhead.cpp#on_colors_picked`), shown only when the configured style's art bakes masks: Original, each preset and Custom, and a swatch per region the head paints (Body, Accents, Panels and Clips) that opens the color picker, with the units' save rules (`unit_colors_with_pick`). A long press on a drawn head opens that page with the head's Colors row in view (`src/ui/settings/ui_settings_toolhead.cpp#show_head_colors`): on the Filament panel's head (the active tool's), on a path canvas's head (a tool changer's or mixed layout's direct heads each by their lane's extruder, a shared or single head by the active tool's) and on the overview's tool row or single nozzle; for a stock head, or one whose extruder is unknown, the hold ends in the usual tap. Every printed head opts in, each region one printed color of its own:
+A printed (DIY) head can be drawn in the colors its owner printed it in (#2127), on the units' model (§ "Unit colors"): a main, an accent and a panels color per head, saved per printer under `appearance/toolhead_colors` by the extruder that heats it (`SettingsManager::get_toolhead_colors`). A head opts in by drawing each printed part inside `scene.painted(region)`, under the units' one-color-per-region rule; a head is one layer, so the bake writes `<tier>_back_<region>.png` and its `_shade.png` at both tiers and records `ToolheadArt::color_regions` and `color_defaults` (`head_color_regions` in `build.py`, which refuses tiers that differ). The runtime recolors the regions inside the head's body as a unit's are (`baked_art_fill_regions`), under the tip (`draw_toolhead_art`); `toolhead_colors_for` reads the colors only for a head that bakes masks, by the extruder that heats the head drawn (on the overview's tool row each nozzle's `compute_tool_extruders`, on the unit view each lane's `active_slot_head_extruder`, elsewhere the active tool's), so stock heads (Bambu, Creality, Snapmaker, Flashforge, QIDI, Elegoo, Sovol, Artillery, Anycubic, Prusa, Ender 3) keep their real colors. The user picks them in **Colors** on each head's card in the Toolhead settings (Settings, Printing, Toolhead; `src/ui/settings/ui_settings_toolhead.cpp#on_colors_picked`), shown only when the configured style's art bakes masks: Original, each preset and Custom, and a swatch per region the head paints (Body, Accents, Panels and Clips) that opens the color picker, with the units' save rules (`unit_colors_with_pick`). A long press on a drawn head opens that page with the head's Colors row in view (`src/ui/settings/ui_settings_toolhead.cpp#show_head_colors`): on the Filament panel's head (the active tool's), on a path canvas's head (a tool changer's or mixed layout's direct heads each by their lane's extruder, a shared or single head by the active tool's) and on the overview's tool row or single nozzle; for a stock head, or one whose extruder is unknown, the hold ends in the usual tap. Every printed head opts in, each region one printed color of its own:
 
 | Head | Main | Accent | Panels |
 |------|------|--------|--------|
@@ -162,12 +162,12 @@ A printed (DIY) head can be drawn in the colors its owner printed it in (#2127),
 | Dragon Burner | The dark extruder mount and Galileo 2 body | The red cowl, ducts, mounts and extruder plates | None |
 | A4T | The black body, upper block and extruder housing | The gold band, hexes and lever | None |
 | XOL | The black box, neck, frame and ducts | The yellow fan frame and lever | None |
-| Jabberwocky | The orange fan box and cable plate | The grey core | The blue tab, idler arm and fan ring |
-| AntHead | The purple legs, fan frame, cap and extruder body | The grey lever arm and hex knob | The grey fan panel |
+| Jabberwocky | The orange fan box and cable plate | The gray core | The blue tab, idler arm and fan ring |
+| AntHead | The purple legs, fan frame, cap and extruder body | The gray lever arm and hex knob | The gray fan panel |
 | EVA | The green shroud, frame, duct, cable guide fingers and belt spool | None | None |
 | RatRig EVA 3 | The green front shroud and carriage core | None | None |
 | RatRig V-Core 4 | The green edge line, guard bars and belt latch | None | None |
-| MedusaHC | The navy cowl and ducts | The light grey tool plate, fin, filament block, idler arm and foot bar | The darker grey feeder plates, lever and motor plate |
+| MedusaHC | The navy cowl and ducts | The light gray tool plate, fin, filament block, idler arm and foot bar | The darker gray feeder plates, lever and motor plate |
 
 Their masks add 125 KB over the eleven heads (from 10 KB for the XOL to 17 KB for the A4T).
 

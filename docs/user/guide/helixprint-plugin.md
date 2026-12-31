@@ -75,6 +75,8 @@ K-Touch owners: see also [Install the HelixPrint plugin on your printer](install
 | [Saving settings to your printer's config](#saving-settings-to-your-printers-config) | none | The screen edits the file itself |
 | [Faster filament updates on AD5X and ACE](#faster-filament-updates-on-ad5x-and-ace) | none | HelixScreen keeps checking as before |
 | [Power-loss recovery](#power-loss-recovery) | **Settings > Printing > Power-loss recovery** | Not available |
+| [Pressure advance from the nozzle sensor](#pressure-advance-from-the-nozzle-sensor) | **Settings > Printing > Pressure advance from the nozzle sensor** (off) | Not available |
+| [Pressure advance per lane](#pressure-advance-per-lane) | **Settings > Printing > Pressure advance per lane** (off) | A saved K is not changed at mid-print filament changes |
 
 ### File analysis
 
@@ -155,7 +157,7 @@ start it from the screen once you have re-sliced it, or ignore it.
   even if the slicer sends it twice.
 - The plugin cannot see the extra tools a filament system adds, so this switch never holds a
   print for its tool count. The screen still checks that when you start the file there.
-- Without the plugin the switch is greyed out with **Requires the HelixPrint plugin** and
+- Without the plugin the switch is grayed out with **Requires the HelixPrint plugin** and
   **Install**, on any screen: only the plugin sees a slicer's print.
 
 See also [Settings > Safety & Alerts](settings/safety.md#hold-slicer-prints-that-do-not-fit).
@@ -340,7 +342,7 @@ own files are never deleted from here.
   app asked.
 - **Without the plugin**, HelixScreen measures by listing the printer's folders, which takes
   longer on a printer with many files. 3MF conversions count under **Your files**, power-loss
-  recovery is not shown, and Automatic cleanup is greyed out with **Requires the HelixPrint
+  recovery is not shown, and Automatic cleanup is grayed out with **Requires the HelixPrint
   plugin** and **Install**. Only **Timelapse videos** can be cleaned up, and only when the
   timelapse folder is a folder of its own: HelixScreen cannot tell which print copy or index a
   power-loss recovery still needs, and the printer does not let it delete logs.
@@ -453,7 +455,7 @@ heating the bed and nozzle together, checking the nozzle height, then continuing
 
 Saving is on by default when the printer keeps its data on eMMC or similar storage, and off on
 a printer that runs from an SD card, since it adds wear to the card. The switch is
-**Settings > Printing > Power-loss recovery**; without the plugin it is greyed out, and on
+**Settings > Printing > Power-loss recovery**; without the plugin it is grayed out, and on
 other printers it does not appear. See
 [Settings > Printing](settings/printing.md#power-loss-recovery-and-start-options-for-other-apps)
 for the switch and [Recovering After a Power Loss](printing.md#resuming-with-the-helixprint-plugin)
@@ -464,6 +466,25 @@ A resume normally loads the printer's default bed mesh profile. With a recent pl
 printer.cfg so a resume reloads the mesh the print actually started with. HelixScreen asks
 before changing printer.cfg, keeps a backup beside it, and offers the firmware restart that
 applies it; tap the row again to take the line out. Uninstalling the plugin removes it too.
+
+### Pressure advance from the nozzle sensor
+
+On a printer whose nozzle has a force sensor (the Creality K2's strain gauge, or a load cell),
+pressure advance can be measured from the force the nozzle feels while the flow changes.
+
+**Setting:** **Settings > Printing > Pressure advance from the nozzle sensor**. The row only
+appears on a printer with such a sensor. Turning it on installs a small Klipper module. Restart
+Klipper, and [Pressure advance](calibration.md#pressure-advance) on the Calibration screen then
+measures instead of printing a tower.
+
+### Pressure advance per lane
+
+On a filament system or tool changer, each lane can have its own saved pressure advance.
+
+**Setting:** **Settings > Printing > Pressure advance per lane**. Turning it on installs a small
+Klipper module that applies a lane's saved value when a print changes lanes. It works after the
+next Klipper restart. A print whose file sets pressure advance itself keeps the file's value.
+See [Saving pressure advance for a material](calibration.md#saving-pressure-advance-for-a-material).
 
 ---
 
@@ -487,7 +508,7 @@ A setting that depends on the plugin can show one of these under its switch:
 
 | Note | What it means |
 |------|---------------|
-| **Requires the HelixPrint plugin** | The feature only works with the plugin, and your printer does not have it. The switch is greyed out; tap **Install** to add the plugin. Shown for power-loss recovery, holding slicer prints that do not fit, and automatic storage cleanup |
+| **Requires the HelixPrint plugin** | The feature only works with the plugin, and your printer does not have it. The switch is grayed out; tap **Install** to add the plugin. Shown for power-loss recovery, holding slicer prints that do not fit, and automatic storage cleanup |
 | **Requires a newer HelixPrint plugin** | The plugin is installed but too old for this feature. Update the plugin: on an attached screen HelixScreen keeps it matched to the app; on a remote screen, run the install command again |
 | **Only while this app is connected. Install the HelixPrint plugin to cover every print.** | On a remote screen without the plugin. The switch works, but HelixScreen can only act on prints while this app is running and connected. Tap **Install** to cover every print. Shown for start options for prints from other apps and print photos |
 | **Only while this app is connected. Update the HelixPrint plugin to cover every print.** | On a remote screen whose plugin is too old for this feature, or cannot run it on your printer. The switch works the same way; run the install command again to update the plugin |

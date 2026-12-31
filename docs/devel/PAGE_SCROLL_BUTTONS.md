@@ -54,7 +54,7 @@ The user toggle lives in Touch settings (`ui_xml/settings_touch_overlay.xml`,
 callback `on_page_scroll_buttons_changed` in `src/ui/settings/ui_settings_touch.cpp`) and drives
 `PageScrollAutoInject::on_setting_toggled()` directly from that callback. It is
 deliberately **not** a subject observer, and the rationale is in
-`PageScrollAutoInject::init()`: the settings subject is re-initialised lazily
+`PageScrollAutoInject::init()`: the settings subject is re-initialized lazily
 when the Settings panel is first built, which is after `init()` runs, and that
 re-init clears the observer list. An observer registered there would never fire.
 

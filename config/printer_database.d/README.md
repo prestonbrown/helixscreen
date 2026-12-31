@@ -110,6 +110,7 @@ resolves to.
 | Type | Description |
 |------|-------------|
 | `hostname_match` | Match against Moonraker hostname |
+| `hostname_exclude` | Exclude this printer when the hostname contains the pattern |
 | `sensor_match` | Match against temperature sensor names |
 | `fan_match` | Match against fan object names |
 | `fan_combo` | Multiple fan patterns must all match |
@@ -117,13 +118,18 @@ resolves to.
 | `led_required` | Exclude this printer when the reported LED list lacks the pattern (absence as evidence; a list not yet reported never excludes). `sensor_required`, `fan_required`, `object_required` do the same for the other lists |
 | `led_exclude` | Exclude this printer when an LED matching the pattern is present (`sensor_exclude`, `fan_exclude`, `object_exclude` likewise) |
 | `kinematics_match` | Match kinematics type (corexy, cartesian, delta) |
+| `kinematics_exclude` | Exclude this printer when the kinematics is known and contains the pattern |
 | `object_exists` | Check if a Klipper object exists (substring; `^` and `$` pin the pattern to a name's start and end, so `^box$` is exactly `box`). Macros are not matched, here or in `object_required` and `object_exclude`: use `macro_match`, or put `gcode_macro` in the pattern (`gcode_macro MY_MACRO`) |
 | `stepper_count` | Count Z steppers (z_count_1, z_count_2, etc.) |
 | `mcu_match` | Match MCU chip type |
+| `board_match` | Match a board name in a `temperature_sensor` or `temperature_host` name |
+| `cpu_arch_match` | Match the host CPU architecture |
+| `tool_count` | Match the number of extruders (`tool_count_N`) |
 | `build_volume_range` | Match the X/Y stepper travel from the configfile (`position_max` minus `position_min`), which exceeds the advertised print area; author `min_x`/`max_x`/`min_y`/`max_y` from a real config |
 | `build_volume_required` | Exclude this printer when its size is known and outside the window: `min_x`/`max_x`/`min_y`/`max_y` (printable span) and `min_z`/`max_z` (height, `stepper_z` `position_max`). Leave out the limits you don't need. An axis the config does not give never excludes, and neither does any size when a `hostname_match` of confidence 90 or more matches. For models that report the same hardware and differ in size; make their windows meet, or a size between them excludes them all |
 | `build_volume_exclude` | Exclude this printer when every axis the window names is known and inside it. Same fields and the same hostname exception |
 | `macro_match` | Match G-code macro names |
+| `macro_exclude` | Exclude this printer when a matching macro is present |
 | `os_codename_exclude` | Exclude this printer when machine.system_info's distribution codename matches (field `os_codename`; `^`/`$` anchor as for objects). Z-Mod writes the stock firmware's model there, e.g. `Creator5Pro 2.0.0` |
 
 ## Disabling a Bundled Printer

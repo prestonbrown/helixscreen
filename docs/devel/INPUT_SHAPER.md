@@ -3,7 +3,7 @@
 Developer guide for the input shaper calibration feature, frequency response chart widget, PID tuning panel, and the supporting CSV parser and result cache infrastructure.
 
 **Panels**: Input Shaper (`input_shaper_panel`), PID Calibration (`calibration_pid_panel`)
-**Access**: Advanced panel row click
+**Access**: Advanced > Calibration, then the step's tile
 
 ---
 
@@ -173,7 +173,7 @@ bool   ui_frequency_response_chart_is_chart_mode(chart);
 lv_obj_t* ui_frequency_response_chart_get_obj(chart);
 ```
 
-**Axis label gutters.** The chart sizes its own label space from `font_small` instead of fixed pixels (`src/ui/calibration/ui_frequency_response_chart.cpp#apply_axis_pads`). The left pad is `ui_frequency_response_chart_y_gutter_width()`, the widest amplitude label the formatter can emit ("100%", "999k", "0.005", "1e-04", "100e9"), never under 36 px, plus `space_xs`; the bottom pad is `space_sm` plus the font height plus `space_xs`. Both re-run on `LV_EVENT_SIZE_CHANGED`, because a breakpoint change swaps the font under a live chart. Frequency labels are centred on their tick but clamped inside the chart's box (`ui_frequency_response_chart_x_label_center`, half-width from `ui_frequency_response_chart_x_label_half_width`) so "100 Hz" never clips at either edge. Tick spacing follows the range: 5 Hz up to a 40 Hz span, 10 Hz up to 80, so a zoomed belt-tuning zone still shows a few ticks. `ui_frequency_response_chart_get_freq_range()` reads the range back.
+**Axis label gutters.** The chart sizes its own label space from `font_small` instead of fixed pixels (`src/ui/calibration/ui_frequency_response_chart.cpp#apply_axis_pads`). The left pad is `ui_frequency_response_chart_y_gutter_width()`, the widest amplitude label the formatter can emit ("100%", "999k", "0.005", "1e-04", "100e9"), never under 36 px, plus `space_xs`; the bottom pad is `space_sm` plus the font height plus `space_xs`. Both re-run on `LV_EVENT_SIZE_CHANGED`, because a breakpoint change swaps the font under a live chart. Frequency labels are centered on their tick but clamped inside the chart's box (`ui_frequency_response_chart_x_label_center`, half-width from `ui_frequency_response_chart_x_label_half_width`) so "100 Hz" never clips at either edge. Tick spacing follows the range: 5 Hz up to a 40 Hz span, 10 Hz up to 80, so a zoomed belt-tuning zone still shows a few ticks. `ui_frequency_response_chart_get_freq_range()` reads the range back.
 
 ### Internal Structure
 
@@ -202,7 +202,7 @@ struct ui_frequency_response_chart_t {
 
 ### Custom Draw Callbacks
 
-The chart uses five LVGL draw event callbacks registered on `LV_EVENT_DRAW_MAIN` and `LV_EVENT_DRAW_POST`:
+The chart uses seven LVGL draw event callbacks registered on `LV_EVENT_DRAW_MAIN` and `LV_EVENT_DRAW_POST`:
 
 1. **`draw_freq_grid_lines_cb`** (DRAW_MAIN) -- Subtle grid lines at 25/50/75/100 Hz vertical markers and 4 horizontal amplitude divisions. Color from `elevated_bg` theme token at 15% opacity.
 
@@ -210,9 +210,13 @@ The chart uses five LVGL draw event callbacks registered on `LV_EVENT_DRAW_MAIN`
 
 3. **`draw_y_axis_labels_cb`** (DRAW_POST) -- Amplitude labels along the left side at each horizontal division. Auto-formats using scientific notation for large values (e.g., "1e9", "500M").
 
-4. **`draw_peak_dots_cb`** (DRAW_POST) -- For each series with a marked peak, draws a glow circle (10px radius, 30% opacity lighter tint) behind a solid dot (5px radius, series color) at the peak frequency position.
+4. **`draw_styled_series_cb`** (DRAW_POST) -- Draws the sweep cursor, then each series that has a glow or fill style (its built-in series is hidden).
 
-5. **`draw_muted_series_cb`** (DRAW_POST) -- Draws series flagged via `ui_frequency_response_chart_set_series_muted()` as thin (1px, ~66% opacity) polylines from their stored data, instead of through their LVGL chart series (which stays hidden). Used for the live-before "Previous" curve so the fitted curves stay visually dominant. Point placement mirrors the built-in renderer: X from point index, Y from amplitude over the configured range.
+5. **`draw_peak_dots_cb`** (DRAW_POST) -- For each series with a marked peak, draws a pulsing glow circle (10px radius, up to 30/255 opacity, lighter tint) behind a solid dot (5px radius, series color) at the peak frequency position.
+
+6. **`draw_markers_cb`** (DRAW_POST) -- Draws each series' markers: a numbered marker is a filled dot with its number, an unnumbered one a hollow ring.
+
+7. **`draw_muted_series_cb`** (DRAW_POST) -- Draws series flagged via `ui_frequency_response_chart_set_series_muted()` as thin (1px, ~66% opacity) polylines from their stored data, instead of through their LVGL chart series (which stays hidden). Used for the live-before "Previous" curve so the fitted curves stay visually dominant. Point placement mirrors the built-in renderer: X from point index, Y from amplitude over the configured range.
 
 ### NaN gaps
 
@@ -240,7 +244,7 @@ The chart adapts to hardware capabilities detected at runtime via `PlatformCapab
 | Tier | RAM | Cores | Chart Mode | Max Points |
 |------|-----|-------|------------|------------|
 | **EMBEDDED** | <512 MB or 1 core | Any | Yes (simplified) | 50 |
-| **BASIC** | 512-767 MB or 2-3 cores | 2-3 | Yes (simplified) | 50 |
+| **BASIC** | 512-767 MB, or 2-3 cores | 2+ | Yes (simplified) | 50 |
 | **STANDARD** | >=768 MB and 4+ cores | 4+ | Yes (full) | 200 |
 
 ### Platform Examples
@@ -308,7 +312,7 @@ Colors come from the 11-entry `kShaperOverlayColors[]` array, shared by chart li
 | 7 | - | `0xEC407A` | Pink |
 | 8 | - | `0x7E57C2` | Deep purple |
 | 9 | - | `0x8D6E63` | Brown |
-| 10 | - | `0x78909C` | Blue-grey |
+| 10 | - | `0x78909C` | Blue-gray |
 
 The Shaper column above is the stock-Klipper mapping (five columns, indices 0-4). Kalico lists its smooth shapers (`smooth_zv` ... `smooth_si`) ahead of the discrete ones, so on a Kalico CSV the names shift down the palette while every column still gets a distinct color.
 
@@ -344,7 +348,7 @@ The transfer math lives in `src/calibration/shaper_response.cpp` and reproduces 
 ### State Machine
 
 ```
-IDLE (0)          Shows instructions, current config, Calibrate X/Y/All buttons
+IDLE (0)          Current shaper per axis, accelerometer status, Both axes / X only / Y only, "Measure resonances"
   |
   v
 MEASURING (1)     Progress bar, step labels, Stop button, and the live response chart (§ Live sweep chart)
@@ -367,7 +371,7 @@ State visibility is controlled entirely through XML subject bindings:
 
 ### Calibrate All Flow
 
-"Calibrate All" runs a sequential two-axis calibration:
+"Measure resonances" with "Both axes" picked runs a sequential two-axis calibration:
 
 1. Pre-flight accelerometer noise check
 2. Calibrate X axis (progress: "Step 1 of 2")
@@ -411,7 +415,7 @@ is not drawn, and the threading crossing).
 
 ### Stop Behavior
 
-The Stop button (`ui_xml/input_shaper_panel.xml#btn_abort`) sends `M112` (emergency stop) followed by `FIRMWARE_RESTART`. This is necessary because `SHAPER_CALIBRATE` blocks the G-code queue and cannot be cancelled through normal means. Recovery dialog suppression is applied for 15 seconds. Every control that performs this stop is labelled "Stop" with the `alert_octagon` icon and `variant="danger"`: Input Shaper, PID, Tool Offsets, Belt Balance and the guided calibration run.
+The Stop button (`ui_xml/input_shaper_panel.xml#btn_abort`) sends `M112` (emergency stop) followed by `FIRMWARE_RESTART`. This is necessary because `SHAPER_CALIBRATE` blocks the G-code queue and cannot be canceled through normal means. `begin_expected_klippy_restart()` suppresses the recovery dialog for 20 seconds and the disconnect modal for 15. Every control that performs this stop is labeled "Stop" with the `alert_octagon` icon and `variant="danger"`: Input Shaper, PID, Tool Offsets, Belt Balance and the guided calibration run.
 
 ### Klipper Commands
 
@@ -438,10 +442,10 @@ One layer means one answer for every caller: `Applied`, `SavedForNextRestart` ("
 
 ### Where the save writes
 
-`KlipperConfigEditor` (`src/klipper/klipper_config_editor.cpp`) serves this save, PID/MPC migration (`ui_panel_calibration_pid.cpp`) and the probe overlay's config rows. `config_edit_route()` picks one of two writers from `plugin_feature("config_edit", 1)`:
+`KlipperConfigEditor` (`src/klipper/klipper_config_editor.cpp`) serves this save, PID/MPC migration (`ui_panel_calibration_pid.cpp`) and the probe overlay's config rows. `config_edit_route()` picks one of two writers from `plugin_feature("config_edit", 2)`:
 
 - **Plugin ready:** `plugin_multi_edit()` reads the section with `server.helix.config`, `plan_plugin_config_edits()` turns the edit list into `server.helix.config_edit` edits that each carry the option's current value as `expect`, and the plugin writes them atomically into the file and line that define each option, after a backup under `.helix_backups/`. A revert copies the backups it returned back over their files.
-- **Otherwise, and when the plugin path hands back:** the file API. `load_config_files()` downloads the include chain, `resolve_includes()` maps each section to the file of its last definition in Klipper's read order (an include is read where its line stands, so a section an include redefines belongs to the include), `config_edit_target_file()` picks the file, `apply_edits()` edits it in memory, `backup_file()` copies it to `config_backup_path()` (`.helix_backups/<file>.helix_backup`), and the upload replaces it. `restore_backups()` / `cleanup_backups()` find backups by `config_backup_original()`.
+- **Otherwise, and when the plugin path hands back:** the file API. `load_config_files()` downloads the include chain, `resolve_includes()` maps each section to the file of its last definition in Klipper's read order (an include is read where its line stands, so a section an include redefines belongs to the include), `config_edit_target_file()` picks the file, `apply_edits()` edits it in memory, `backup_file()` copies it to `config_backup_path()` (`.helix_backups/<file>.helix_backup`), and the upload replaces it. A failed save copies the backups back over their files (`file_api_recovery()`), and `config_backup_original()` gives the file a backup came from.
 
 The plugin refuses options that live only in the `SAVE_CONFIG` block, so `plan_plugin_config_edits()` routes such a list to the file API. There an `ADD_KEY` of such an option is written into `printer.cfg`, never an include: Klipper reads a regular definition instead of the block's, and its next `SAVE_CONFIG` of that option comments out a duplicate in `printer.cfg` but refuses one in an included file ("conflicts with included value"). A failed `server.helix.config` read also falls back, since nothing is written yet. Both writers end in the same `restart_and_monitor()`: a plain `RESTART` (a `FIRMWARE_RESTART` also resets the MCUs, which can leave a K2's controller board dead), wait for Klipper, and on timeout restore the backups and restart again. `RestartKind::None` saves the file, removes its backup and sends no restart: the settings layer's live route, where a command then applies the value. The restart that undoes a failed edit is a `RESTART` too, and a `FIRMWARE_RESTART` only when Klippy reported `shutdown` during the wait. Only an emergency stop or an abort sends `FIRMWARE_RESTART` by choice.
 
@@ -492,33 +496,39 @@ The PID panel provides an interactive UI for Klipper's `PID_CALIBRATE` command w
 ### State Machine
 
 ```
-IDLE (0)          Heater selection (extruder/bed), temp adjustment, material presets
+IDLE (0)          Heater selection (nozzle/bed cards), target temperature, material presets
   |
   v
 CALIBRATING (1)   Live temp graph, progress bar, Stop button
   |
-  +---> COMPLETE (3)   Shows Kp/Ki/Kd results with before/after comparison
-  |
-  +---> SAVING (2)     SAVE_CONFIG in progress
+  +---> SAVING (2)     The result is being saved
+  |       |
+  |       v
+  +---> COMPLETE (3)   Kp/Ki/Kd (or MPC model) results with before/after comparison
   |
   +---> ERROR (4)      Error message with retry option
 ```
 
 ### Features
 
-- **Heater selection**: Extruder or heated bed
-- **Material presets**: PLA (200C), PETG (240C), ABS (250C), PA (260C), TPU (220C) for extruder; PLA (60C), PETG (70C), ABS (100C) for bed
-- **Fan control**: Part cooling fan speed slider (extruder only, simulates real print conditions)
+- **Heater selection**: Nozzle or bed; a printer with several hotends also picks the tool
+- **Material presets**: The four quick-preset slots (`include/preset_materials.h`), shared with the temperature panels, at each material's nozzle or bed temperature
+- **Fan control**: Part fan slider, 0-100% (PID on the nozzle), so tuning runs with a print's cooling
+- **MPC**: Where the firmware supports it, the heater can be calibrated with `MPC_CALIBRATE` instead, with a heater wattage and a Quick or Detailed fan measurement
 - **Live temperature graph**: Reuses the `ui_temp_graph_t` widget to show real-time temperature during calibration
 - **Progress tracking**: Works with both standard Klipper (fallback timer) and Kalico (sample callbacks)
 - **Before/after comparison**: Fetches old PID values before calibration starts
 
 ### Temperature Limits
 
-| Heater | Min | Max | Default |
+The `+` and `-` buttons step by 5C inside these limits:
+
+| Heater | Min | Max | Default before a preset applies |
 |--------|-----|-----|---------|
 | Extruder | 150C | 280C | 200C |
 | Bed | 40C | 110C | 60C |
+
+Opening the panel or switching heater applies preset slot 1.
 
 ---
 
@@ -626,17 +636,17 @@ Follow the existing pattern:
 1. Create header in `include/ui_panel_calibration_*.h` extending `OverlayBase`
 2. Create implementation in `src/ui/calibration/ui_panel_calibration_*.cpp`
 3. Create XML layout in `ui_xml/calibration_*_panel.xml`
-4. Register XML event callbacks at startup (called from `main.cpp` initialization)
-5. Register a row click handler for the Advanced panel
+4. Register XML event callbacks at startup (from `src/application/printer_session.cpp`, beside the other panels')
+5. Add the step to the calibration catalog so the Calibration screen shows it (`CALIBRATION.md`)
 6. Use `SubjectManager` for RAII subject cleanup
-7. Use `std::shared_ptr<std::atomic<bool>> alive_` pattern for async callback safety ([L012])
+7. Use `AsyncLifetimeGuard` (`lifetime_.bg_cb()`) for async callback safety
 
 ### Threading Rules
 
 - All Moonraker API calls happen on background threads (libhv/WebSocket callbacks)
 - Never call `lv_subject_set_*()` from background threads
 - Use `lifetime_.bg_cb()` (from `async_lifetime_guard.h`) to bounce results back to the LVGL thread
-- Always capture `alive_` flag in async callbacks and check before accessing panel state
+- A callback from a discarded run is dropped by invalidating its guard
 
 ### Testing
 
@@ -655,5 +665,4 @@ Test tags:
 - `[calibrator]` -- InputShaperCalibrator state machine
 - `[input_shaper]` -- Combined input shaper tests
 - `[platform]` -- Platform tier detection and adaptation
-- `[downsampling]` -- Data downsampling behavior
 - Live sweep chart: `tests/unit/test_shaper_data.cpp`, `test_live_sweep_preview.cpp`, `test_sweep_response_estimator.cpp`

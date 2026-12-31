@@ -118,11 +118,11 @@ appearance-2       navigate settings; click row_appearance; wait_idle; scroll gr
 theme              navigate settings; click row_appearance; click row_theme_settings
 touch-input        navigate settings; click row_touch_input
 touch-input-2      navigate settings; click row_touch_input; wait_idle; scroll overlay_content 0 -333
-sound              navigate settings; click row_sound
-sound-2            navigate settings; click row_sound; wait_idle; scroll overlay_content 0 -190
+sound              navigate settings; click row_sound; wait_idle; click row_sounds/toggle; wait_idle
+sound-2            navigate settings; click row_sound; wait_idle; click row_sounds/toggle; wait_idle; scroll row_test_tracker
 printing           navigate settings; click row_printing
-printing-2         navigate settings; click row_printing; wait_idle; scroll overlay_content 0 -406
-printing-3         navigate settings; click row_printing; wait_idle; scroll overlay_content 0 -1473
+printing-2         navigate settings; click row_printing; wait_idle; scroll row_material_z_offset
+printing-3         navigate settings; click row_printing; wait_idle; scroll row_macro_buttons
 devices            navigate settings; click row_devices
 devices-2          navigate settings; click row_devices; wait_idle; scroll overlay_content 0 -316
 sensors            navigate settings; click row_devices; click row_filament_sensors

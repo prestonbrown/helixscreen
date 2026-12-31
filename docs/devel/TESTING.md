@@ -61,7 +61,6 @@ The binary counts them: `./build/bin/helix-tests --list-tags` prints every tag w
 | Tag | Parent | Purpose |
 |-----|--------|---------|
 | `[afc]` | `[ams]` | AFC (Armored Filament Changer) backend |
-| `[valgace]` | `[ams]` | Valgace AMS backend |
 | `[ui_theme]` | `[ui]` | Theme colors, fonts |
 | `[ui_icon]` | `[ui]` | Icon rendering |
 | `[navigation]` | `[ui]` | Panel switching |
@@ -298,7 +297,7 @@ grep -c '\[slow\]' tests/unit/*.cpp | sort -t: -k2 -nr | head -20
 **When to add `[slow]`:**
 - Test creates `hv::EventLoop` (network operations) - also add `[eventloop]`
 - Test uses `std::this_thread::sleep_for()` for timing
-- Test uses fixtures with network clients (e.g., `MoonrakerClientSecurityFixture`)
+- Test uses fixtures with network clients
 - Test takes >500ms to complete
 
 **When to add `[eventloop]`:**
@@ -486,14 +485,13 @@ library's `#if` guards hold.
 
 Seventeen engine-level `tests/unit/test_xml_*.cpp` files migrated into the submodule and were
 deleted here. What stayed: `test_xml_hot_reloader.cpp`, `test_xml_attribute_validator.cpp` and
-`test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine), plus
-`test_xml_hot_reloader.cpp` (`snapshot_borrowed_subjects` /
-`restore_borrowed_subjects`).
+`test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine). `test_xml_hot_reloader.cpp`
+also covers `snapshot_borrowed_subjects` / `restore_borrowed_subjects`.
 
 ### Adding a test to the submodule suite
 
 Drop a `.c` file in `lib/helix-xml/tests/cases/`. A CMake glob picks it up and it becomes its
-own executable and its own ctest entry - no `CMakeLists.txt` edit (21 executables today).
+own executable and its own ctest entry - no `CMakeLists.txt` edit.
 Fixtures go in `tests/assets/`, reached through the `HELIX_TEST_ASSET_DIR` define rather than
 the shell's cwd. Shared setup lives in `tests/helpers/` (`helix_test_env.h`,
 `helix_test_pump.h`, `helix_log_capture.h`) and assertions in `helpers/xml_assert.h`. Test
@@ -524,7 +522,7 @@ See `HELIX_XML_FORK.md`.
 
 `XMLTestFixture` (`tests/test_fixtures.h`) inherits `LVGLTestFixture` and owns per-instance `PrinterState`, `MoonrakerClient`, and `MoonrakerAPI` — no shared static state between tests. Reach for it whenever you need to exercise XML bindings. XML subjects register into LVGL's global scope; each test's `init_subjects(true)` overwrites prior entries with fresh pointers, and the destructor tears the screen down before deinitializing subjects to avoid dangling observer references.
 
-**Driving print state in a test:** use `tests/test_helpers/print_state_test_drivers.h`, never a hand-written `print_state_enum` value. Consumers gate on the derived `print_lifecycle` subject, which is republished only inside `PrinterState::update_from_status()`; writing the raw enum subject by hand leaves the lifecycle stale, lifecycle consumers never re-gate, and the assertion fails as though the production guard were missing. `set_wire_state()` drives the real input path; `lifecycle_from_bools()` adapts suites that feed bool pairs. Hand-written enum writes are what broke ~90 assertions when the lifecycle migration landed.
+**Driving print state in a test:** use `tests/test_helpers/print_state_test_drivers.h`, never a hand-written `print_state_enum` value. Consumers gate on the derived `print_lifecycle` subject, which is republished only inside `PrinterState::update_from_status()`; writing the raw enum subject by hand leaves the lifecycle stale, lifecycle consumers never re-gate, and the assertion fails as though the production guard were missing. `set_wire_state()` drives the real input path.
 
 ### Catch2 v3 Basics
 
@@ -651,7 +649,6 @@ Always use `"~[.]"` when running by tag:
 | Catch2 header not found | Use `#include "../catch_amalgamated.hpp"` |
 | Approx not found | Add `using Catch::Approx;` |
 | Test won't link | Check .o files in Makefile test link command |
-| LVGL undefined in integration | Use mocks, not real LVGL |
 
 ---
 
@@ -780,8 +777,8 @@ The verdicts are not interchangeable:
 | `killed` | a test detects the change — the outcome you want |
 | `killed (timeout)` | the mutant hung the suite at a limit derived from the baseline (`max(60s, 5x baseline)` of the same Catch2 shard, or `--timeout`) AND hung again when re-run at twice that limit. One stall alone is a machine under load, not a detection. The whole process group dies with each timeout |
 | `SURVIVED` | the mutant ran and the suite stayed green: NO test detects it |
-| `uncompilable` / `unreversible` | a mutant was attempted but no test ever judged it. Never a kill: a compiler error proves the code is load-bearing for the build, not that anything tests its behaviour |
-| `skipped (declaration-only)` | every changed line of a C/C++ hunk is one of: a forward declaration (`class X;`, `enum class E : int;`), an access specifier or `friend class`, a `static_assert`, `#pragma once`, a class head with no `alignas` or base that is not changed between `class` and `struct`, or a member function or destructor declaration that is not `virtual` or `explicit` (changes to its signature, `const`, `noexcept` or `= delete` included, as long as `static`/`constexpr`/`inline` match the other side). Its revert can only fail to compile, so it is not built and never counts as a kill. Everything else is mutated: every `#include`, every data member, namespace-scope prototypes, aliases and externs, friend functions and operators, explicit specialisations and instantiations, initialisers, default arguments, inline bodies, enumerators, `#define`. `--no-skip-declarations` mutates them all |
+| `uncompilable` / `unreversible` | a mutant was attempted but no test ever judged it. Never a kill: a compiler error proves the code is load-bearing for the build, not that anything tests its behavior |
+| `skipped (declaration-only)` | every changed line of a C/C++ hunk is one of: a forward declaration (`class X;`, `enum class E : int;`), an access specifier or `friend class`, a `static_assert`, `#pragma once`, a class head with no `alignas` or base that is not changed between `class` and `struct`, or a member function or destructor declaration that is not `virtual` or `explicit` (changes to its signature, `const`, `noexcept` or `= delete` included, as long as `static`/`constexpr`/`inline` match the other side). Its revert can only fail to compile, so it is not built and never counts as a kill. Everything else is mutated: every `#include`, every data member, namespace-scope prototypes, aliases and externs, friend functions and operators, explicit specializations and instantiations, initializers, default arguments, inline bodies, enumerators, `#define`. `--no-skip-declarations` mutates them all |
 | `UNEXAMINED` | the run stopped (`--max-minutes`, or its parent exited) before reaching this hunk, or its baseline was known not to fit in what was left |
 | `NOT COVERED` | nothing here can mutate that file, so the gate did not look at it |
 

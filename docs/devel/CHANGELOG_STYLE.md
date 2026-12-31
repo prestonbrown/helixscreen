@@ -4,11 +4,6 @@ The reader of `CHANGELOG.md` is a printer owner deciding whether to update. That
 does not know what a subject, a backend or an L-number is, and never will. This doc pins
 the prose rules for new entries: voice, mechanics, and the two entry shapes.
 
-Why pin it now: 203 releases over 197 days (median gap one day, max seven) means the
-changelog is written constantly; the prose drifted across three eras (bold-lead bullets
-4% to 65% to 89% of entries, issue refs 61% to 64% to 86%), and every contested variant
-(separator, link form, intro presence) was decided differently in different months.
-
 ## The two shapes
 
 ### Daily shape (the default)
@@ -88,14 +83,24 @@ every tool that publishes a section strips HTML comments from it.
 
 Three parts of the file are load-bearing for things that are not human readers:
 
-- The `## [X.Y.Z] - YYYY-MM-DD` heading grammar. `src/update/update_checker.cpp` parses
-  these headings out of the raw file at runtime to show each version's notes in the
-  update dialog. Do not reformat, reflow or "improve" the heading line.
+- The `## [X.Y.Z] - YYYY-MM-DD` heading grammar. `scripts/changelog-section.sh` finds a
+  version's section by these headings, and the release publishes it (the update dialog's
+  notes among other places). Do not reformat, reflow or "improve" the heading line.
 - The `### Added` / `### Fixed` / `### Changed` categories (Keep a Changelog).
 - The compare-link footer at the bottom of the file
   (`[X.Y.Z]: https://github.com/prestonbrown/helixscreen/compare/vA...vB`).
 
 The 500-char What's New budget in `scripts/generate-whatsnew.sh` likewise stays.
+
+## Size limit
+
+A version's section may be at most 12288 bytes as a JSON string, because the K-Touch
+recovery app reads a small update manifest. The release workflow stops on a longer one.
+To check before tagging:
+
+```bash
+scripts/changelog-section.sh X.Y.Z | python3 scripts/unwrap-markdown.py | jq -Rs . | wc -c
+```
 
 ## Past entries stay as they are
 

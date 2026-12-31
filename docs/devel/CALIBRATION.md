@@ -18,7 +18,9 @@ the rest) predate this subsystem and keep their own docs. The guided run wraps t
 reimplementing them: [INPUT_SHAPER.md](INPUT_SHAPER.md), [BELT_TENSION.md](BELT_TENSION.md),
 [PRESSURE_ADVANCE_TUNING.md](PRESSURE_ADVANCE_TUNING.md),
 [MOTOR_RIPPLE_CHECK.md](MOTOR_RIPPLE_CHECK.md) and [MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md)
-cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide/calibration.md).
+cover those, and [MAX_VOLUMETRIC_FLOW.md](MAX_VOLUMETRIC_FLOW.md) and
+[WALL_SPEED_TEST.md](WALL_SPEED_TEST.md) cover the two test prints this doc only lists. Rotation
+distance, skew and shrinkage and the test cube have sections below. The end-user view is [docs/user/guide/calibration.md](../user/guide/calibration.md).
 
 ---
 
@@ -108,8 +110,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `belt_tension` | Belt tension | Recommended | the same |
 | `cutter` | Cutter position | Recommended | the same |
 | `probe_scan_calibration` | Probe scan calibration | Recommended | the same |
-| `z_offset` | Z offset | Recommended | a probe, the offset would hold (`z_offset_cal_refused()`: not re-applied per head, not dropped by the firmware at the next print), and the tool offset calibration does not already set the reference tool's Z |
-| `heaters` | Heaters | Recommended | always |
+| `z_offset` | Z offset | Recommended | a probe or an endstop calibrated with `Z_ENDSTOP_CALIBRATE`, the offset would hold (`z_offset_cal_refused()`: not re-applied per head, not dropped by the firmware at the next print), it is not a console-only calibration, the firmware does not set the nozzle height from the probe, and the tool offset calibration does not already set the reference tool's Z |
+| `heaters` | Heaters | Recommended | a tunable nozzle, or a heated bed that can be tuned |
 | `bed_mesh` | Bed mesh | Recommended | `HasBedMesh` |
 | `input_shaper` | Input shaper | Recommended | `HasAccelerometer`; where `firmware_measures_shapers()`, the firmware offers the routine, and the step is a `StepKind::Firmware` one |
 | `pressure_advance` | Pressure advance | Optional | `HasPaCal` (a printer that measures pressure advance itself) |
@@ -124,8 +126,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `rotation_distance` | Rotation distance | OnRequest | the config gives the active extruder a `rotation_distance` |
 | `skew_ring` | Skew and shrinkage | Optional | a shipped ring fits the bed (`skew_ring_fits`) |
 | `test_cube` | Test cube | OnRequest | the cube fits the bed (`test_cube_fits`) |
-| `max_flow` | Max flow | OnRequest | its patches fit the bed (`max_flow_test_fits`); `MAX_VOLUMETRIC_FLOW.md` |
-| `wall_speed` | Wall speed | OnRequest | its part fits the bed (`wall_speed_test_fits`); `WALL_SPEED_TEST.md` |
+| `max_flow` | Max flow | OnRequest | its patches fit the bed (`max_flow_test_fits`); [MAX_VOLUMETRIC_FLOW.md](MAX_VOLUMETRIC_FLOW.md) |
+| `wall_speed` | Wall speed | OnRequest | its part fits the bed (`wall_speed_test_fits`); [WALL_SPEED_TEST.md](WALL_SPEED_TEST.md) |
 
 The "Shown when" column is `applies()` (`src/printer/calibration_catalog.cpp#applies`), which
 mirrors the capability conditions the Advanced panel's old calibration rows used.
@@ -210,6 +212,12 @@ So a tuned printer is never told Heaters is due, and a run tunes the nozzle only
 picks the bed, whose cycles can take most of an hour on a large bed. `StepInfo::tunes_bed` says
 whether this pick tunes it (set for a Required bed), and `price_heaters_step()` keeps the bed's
 share in `bed_minutes`, counted in `minutes` only while `tunes_bed` is set.
+
+**Hotend wattage data.** `assets/config/printer_database.json` carries, for some printers,
+`heater_power: {"extruder": {"watts": 60, "source": "<url>", "confidence": "high"}}`
+(`confidence` is `high` or `medium`). The app does not read it: the MPC power prompt starts at
+a fixed default and offers fixed choices. The data is hotend only, because several AC beds use
+one fixed element whose power depends on mains voltage.
 
 ---
 
@@ -314,7 +322,7 @@ TileStatus tile_status(const calibration::StepInfo& step, const calibration::His
     if (in_config) {
         // Both axes' shapers fill a half-width tile at 800x480 on their own;
         // they only ever come from the config, so they need no label.
-        if (step.kind == calibration::StepKind::InputShaper) {
+        if (std::strcmp(step.id, "input_shaper") == 0) {
             return {*in_config, TileTone::Idle};
         }
         return {fmt::format(lv_tr("In config · {}"), *in_config), TileTone::Idle};
@@ -325,17 +333,21 @@ TileStatus tile_status(const calibration::StepInfo& step, const calibration::His
 
 The precedence is the history's last result, then the value the Klipper config holds, then the
 tier. A Done line carries the history's summary only where `tile_shows_reading()` says the step's
-result is one short reading (Z offset, heaters, bed mesh, pressure advance, the cutter position);
+result is one short reading (Z offset, heaters, bed mesh, pressure advance and its printed tuning,
+the first-layer coach, max flow, wall speed, a firmware routine);
 a result per axis, belt, screw, tool or band, input shaping among them, reads "Done Nov 21" alone
 and leaves the detail to the step's own screen. `TileTone` values (`Idle`, `Due`, `Done`) are the ones `calibration_hub_tile.xml` maps to
 colors.
 
+The pressure advance tile shows the more recent of the measured and the printed result, and a
+routine stopped for a power cycle reads "Waiting to continue".
+
 **The Guided calibration banner** sits above the tiles. It shows when the run would have at least
 one step ticked by default, and says how many of those never ran and how long the run takes
-(`guided_banner_text()`): "2 steps never run · about 20 min", or "Run everything again · about
-25 min" once all have a result. That line follows the banner's lead sentence and drops to its
-own line when both do not fit, so the step count and minutes are never cut. The ESP32 firmware leaves the guided run out of its build, so the
-banner never shows there.
+(`guided_banner_text()`): "1 step due · about 10 min", "2 steps due · about 20 min", or
+"Nothing due · about 25 min" once all have a result. That line follows the banner's lead sentence
+and drops to its own line when both do not fit, so the step count and minutes are never cut. The
+ESP32 firmware leaves the guided run out of its build, so the banner never shows there.
 
 ### In config: results the printer already holds
 
@@ -404,9 +416,9 @@ printer's Moonraker database, namespace `helix-screen`, key `calibration_history
 - **A save writes only what changed**, as a dotted key (`calibration_history.steps.<id>`,
   `calibration_history.resume`), so two screens do not drop each other's steps. It reads the
   document first: a failed read or a document this version cannot read is left as it is.
-- **The guided run is the only writer.** `MoonrakerRunFinisher::record()` records each finished
-  step once its Save all is known to have happened. A calibration run from its own screen does
-  not record; its tile keeps showing the In-config value instead.
+- **Both the step screens and the guided run write.** A calibration's own screen records its
+  result through `CalibrationHistory::record()`; in a guided run `MoonrakerRunFinisher::record()`
+  records each finished step once its Save all is known to have happened.
 - **It belongs to one printer.** Session wiring clears and reloads it after every discovery
   (`src/application/session_wiring.cpp`), so a printer switch or a reconnect reads the new
   printer's history.
@@ -534,7 +546,7 @@ A step's contract (`include/calibration_step.h`):
 - `StepOutcome::failed_after(why, partial)` reports a failure after part of the result was
   staged (one heater tuned before the next failed, X shaped before Y failed). The results line
   then reads "Failed: ... Saves ...", and Save all writes that part with the rest.
-- `abort()` stops the step at any point. `abort_restarted_firmware()` says whether that took an
+- `abort()` stops the step at any point. `abort_restarts_firmware()` says whether that takes an
   emergency stop and restart, which drops everything the run had staged.
 - `restores_on_discard()` and `restore()` are for a result the firmware persisted itself, outside
   Klipper's pending config (below).
@@ -691,7 +703,7 @@ staged. So each step sends `M112` only when its command is actually running:
 |------|--------------------|-----------------------------|
 | Z offset | nothing is sent | a manual probe ends with `ABORT`; no restart |
 | Heaters | the control-type query is dropped | `M112` and a firmware restart |
-| Bed mesh | the panel's preparation is cancelled and the heaters it turned on go off | `M112` and a firmware restart, once `BED_MESH_CALIBRATE` was sent |
+| Bed mesh | the panel's preparation is canceled and the heaters it turned on go off | `M112` and a firmware restart, once `BED_MESH_CALIBRATE` was sent |
 | Input shaper | homing or the noise check: dropping the calibrator ends its chain | `M112` and a firmware restart during either axis's test |
 
 When the abort restarted the firmware and something was staged, `results_lost()` turns true and
@@ -842,7 +854,7 @@ staged between the question and the save still gets the restart it needs.
    uses, report `StepProgress`, and call `done()` exactly once. Never send `SAVE_CONFIG`; give a
    panel a run mode, as the Z offset and bed mesh panels have, when it would.
 2. **Make abort least destructive.** Send `M112` (`stop_with_firmware_restart()`) only while a
-   Klipper command is running, and return true from `abort_restarted_firmware()` only then.
+   Klipper command is running, and return true from `abort_restarts_firmware()` only then.
 3. **Report partial results** with `StepOutcome::failed_after()` when a failure leaves part of the
    result pending.
 4. **Persisted results restore.** If the firmware stores the result itself, implement

@@ -29,15 +29,25 @@ Some keys carry a stricter rule, because root acts on the value:
 
 Only these keys are read; any other key is ignored with one logged warning per key:
 
-`HELIX_ALSA_DEVICE`, `HELIX_AUTO_QUIT_MS`, `HELIX_AUTO_SCREENSHOT`, `HELIX_BACKLIGHT_DEVICE`,
-`HELIX_COLOR_SWAP_RB`, `HELIX_DEBUG`, `HELIX_DEBUG_TOUCH`, `HELIX_DIAGNOSTIC_UPLOADS`,
+`HELIX_ALSA_DEVICE`, `HELIX_ALSA_KEEPALIVE`, `HELIX_AUTO_QUIT_MS`, `HELIX_AUTO_SCREENSHOT`,
+`HELIX_BACKLIGHT_DEVICE`, `HELIX_BED_MESH_2D`, `HELIX_BOOT_RESPAWN_DELAY`,
+`HELIX_BOOT_RESPAWN_MAX`, `HELIX_BOOT_RESPAWN_WINDOW`, `HELIX_COLOR_SWAP_RB`, `HELIX_DEBUG`,
+`HELIX_DEBUG_TOUCH`, `HELIX_DEBUG_TOUCHES`, `HELIX_DIAGNOSTIC_UPLOADS`,
 `HELIX_DISABLE_AUTO_UPDATES`, `HELIX_DISPLAY_BACKEND`, `HELIX_DISPLAY_ROTATION`, `HELIX_DPI`,
-`HELIX_DRM_DEVICE`, `HELIX_FB_DEVICE`, `HELIX_FIRMWARE_MANAGED`, `HELIX_GCODE_MODE`,
-`HELIX_GCODE_STREAMING`, `HELIX_KEYBOARD_DEVICE`, `HELIX_LOG_DEST`, `HELIX_LOG_FILE`,
-`HELIX_LOG_LEVEL`, `HELIX_MOUSE_DEVICE`, `HELIX_NICE`, `HELIX_NO_SPLASH`, `HELIX_PWM_SOUND`,
-`HELIX_REMOTE_CONTROL`, `HELIX_REMOTE_HTTP_TOKEN`, `HELIX_REMOTE_SOCKET`, `HELIX_REQUIRE_POINTER`, `HELIX_SCREEN_SIZE`, `HELIX_SCROLL_GUARD`,
+`HELIX_DRM_DEVICE`, `HELIX_EGL_PARTIAL_UPLOAD`, `HELIX_EGL_VSYNC`, `HELIX_EGL_XRGB`,
+`HELIX_FBDEV_VSYNC`, `HELIX_FB_DEVICE`, `HELIX_FIRMWARE_MANAGED`, `HELIX_GCODE_MODE`,
+`HELIX_GCODE_STREAMING`, `HELIX_GLASS`, `HELIX_HANG_THRESHOLD_SEC`, `HELIX_IMAGE_CACHE_KB`,
+`HELIX_KEYBOARD_DEVICE`, `HELIX_KEY_DEPTH`, `HELIX_LOG_DEST`, `HELIX_LOG_FILE`,
+`HELIX_LOG_LEVEL`, `HELIX_LOG_RING_LINES`, `HELIX_LOOP_MIN_SLEEP_MS`, `HELIX_MOUSE_DEVICE`,
+`HELIX_NICE`, `HELIX_NO_SPLASH`, `HELIX_OOM_SCORE_ADJ`, `HELIX_PWM_MIN_NOTE_MS`,
+`HELIX_PWM_SOUND`, `HELIX_REFR_PERIOD_MS`, `HELIX_REFR_PERIOD_SCOPE`, `HELIX_REMOTE_CONTROL`,
+`HELIX_REMOTE_HTTP_TOKEN`, `HELIX_REMOTE_SOCKET`, `HELIX_REQUIRE_POINTER`,
+`HELIX_SCREENSAVER_BUDGET_PCT`, `HELIX_SCREENSAVER_LEVEL`, `HELIX_SCREENSAVER_NOW`,
+`HELIX_SCREENSAVER_REFR_PERIOD_MS`, `HELIX_SCREEN_SIZE`, `HELIX_SCROLL_GUARD`,
 `HELIX_SCROLL_GUARD_COOLDOWN_MS`, `HELIX_SKIP_SPLASH`, `HELIX_SSAO`, `HELIX_THEME`,
-`HELIX_TOUCH_CALIBRATE`, `HELIX_TOUCH_DEVICE`, `HELIX_TOUCH_SWAP_AXES`, `HELIX_USB_AUTOMOUNT`,
+`HELIX_TOUCH_CALIBRATE`, `HELIX_TOUCH_CAL_DEBOUNCE`, `HELIX_TOUCH_DEVICE`, `HELIX_TOUCH_MAX_X`,
+`HELIX_TOUCH_MAX_Y`, `HELIX_TOUCH_MIN_X`, `HELIX_TOUCH_MIN_Y`, `HELIX_TOUCH_REFR_PERIOD_MS`,
+`HELIX_TOUCH_SWAP_AXES`, `HELIX_USB_AUTOMOUNT`, `K1_CREALITY_BACKEND_ENABLED`,
 `MALLOC_ARENA_MAX`, `MALLOC_CHECK_`, `MALLOC_PERTURB_`, `MOONRAKER_HOST`, `MOONRAKER_PORT`.
 
 That is every key `config/helixscreen.env` names (a bats lint holds the two together), the
@@ -121,7 +131,7 @@ HELIX_THEME=gruvbox ./build/bin/helix-screen --test
 HELIX_THEME=dracula ./scripts/screenshot.sh helix-screen dracula-home home
 ```
 
-**Available themes:** `ayu`, `bamboo`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `ember`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `petrol`, `rose-pine`, `solarized`, `tokyonight`, `yami` (the files in `assets/config/themes/defaults/`), and any in the user themes directory
+**Available themes:** `ayu`, `bamboo`, `blueprint`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `ember`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `petrol`, `rose-pine`, `solarized`, `tokyonight`, `yami` (the files in `assets/config/themes/defaults/`), and any in the user themes directory
 
 ### `HELIX_TOKEN_TABLE`
 
@@ -144,7 +154,7 @@ Override the automatic display backend detection.
 | Property | Value |
 |----------|-------|
 | **Values** | `sdl`, `drm`, `fbdev`, `egl` |
-| **Default** | `fbdev` (CPU rendering, maximum compatibility) |
+| **Default** | Unset: auto-detect. The app tries `drm`, then `fbdev`, then `sdl`; the launcher first probes for `egl` (below) |
 | **File** | `src/platform/display/display_backend.cpp`, `scripts/helix-launcher.sh#app_display_backend` |
 
 **Backend comparison:**
@@ -156,11 +166,11 @@ Override the automatic display backend detection.
 | `egl` | CPU rasterizes, GPU composites and presents | Boards with a working Mesa GL userspace |
 | `sdl` | SDL2 (desktop development) | Development on Linux/macOS desktops |
 
-The `drm` backend uses DRM (Direct Rendering Manager) dumb buffers with a vsynced page flip, which avoids tearing that a plain memory copy can show. Rendering itself is CPU-based on both `drm` and `fbdev`. The `fbdev` backend is the safe default that works everywhere, including SPI displays that lack DRM support.
+The `drm` backend uses DRM (Direct Rendering Manager) dumb buffers with a vsynced page flip, which avoids tearing that a plain memory copy can show. Rendering itself is CPU-based on both `drm` and `fbdev`. The `fbdev` backend is the fallback that works everywhere, including SPI displays that lack DRM support.
 
 `egl` is the DRM backend presenting through LVGL's EGL driver instead of dumb buffers. The Pi builds link both drivers into `helix-screen`, and the app picks one from this variable; a binary without the EGL path (x86, every single-binary platform) logs that and auto-detects. Setting `HELIX_DISPLAY_BACKEND=egl` tells `scripts/helix-launcher.sh` to take the EGL rung without probing first.
 
-Left unset on a board with a `/dev/dri/card*`, the launcher runs `helix-screen --probe-egl` and exports `egl` only when that exits 0, which requires a hardware renderer — a context that resolves to llvmpipe is refused, since it would spend CPU to save CPU. A board whose probe declines steps down to `drm`, never straight to `fbdev`; a crash steps down one rung the same way (`egl` to `drm`, `drm` to `fbdev`). A build with no rungs answers the probe with 2 and auto-detects. See `docs/devel/GPU_ACCELERATION.md` for what the rung is worth per board.
+Left unset on a board with a `/dev/dri/card*`, the launcher runs `helix-screen --probe-egl` and exports `egl` only when that exits 0, which requires a hardware renderer — a context that resolves to llvmpipe is refused, since it would spend CPU to save CPU. A board whose probe declines steps down to `drm`, or to `fbdev` when libdrm does not load; a crash steps down one rung the same way (`egl` to `drm`, `drm` to `fbdev`). A build with no rungs answers the probe with 2 and auto-detects. See `docs/devel/GPU_ACCELERATION.md` for what the rung is worth per board.
 
 The Pi and x86 builds are one binary with no load-time dependency on libdrm, libinput, libEGL, libGLESv2 or libgbm: they load at runtime (`mk/implib.mk`, `include/gpu_libs.h`). On a system missing any of them, `drm` and `egl` report unavailable and the app falls back to `fbdev` in-process. `HELIX_DRI_DIR` replaces `/dev/dri` for the launcher's card check, for tests. The launcher stops an EGL probe that has not answered in 10 s, with `timeout` where it exists and its own deadline where BusyBox lacks it; `HELIX_EGL_PROBE_SECS` shortens that deadline, for tests.
 
@@ -201,7 +211,7 @@ Specify which DRM device to use when the DRM backend is active. Needed when mult
 | Property | Value |
 |----------|-------|
 | **Values** | Device path (e.g., `/dev/dri/card0`, `/dev/dri/card1`) |
-| **Default** | `/dev/dri/card0` (auto-detect scans for first device with a connected display) |
+| **Default** | `/display/drm_device` from settings, else the first `/dev/dri/card*` with a connected display |
 | **File** | `src/platform/display/display_backend_drm.cpp` |
 
 ```bash
@@ -413,7 +423,7 @@ The name says size, but the value is a resolution: it selects the display mode, 
 | **Default** | Auto-detected from display hardware |
 | **File** | `src/application/cli_args.cpp#parse_screen_size_string` (reached from `src/application/application_bootstrap.cpp` via `EnvironmentConfig::get_screen_size()`) |
 | **Priority** | The `-s` command-line flag takes precedence over this variable |
-| **Case** | Case-insensitive: the value is lowercased before matching, which also normalises the separator, so `1920X1080` and `MEDIUM` parse (`src/application/cli_args.cpp#parse_screen_size_string/"helix::text_io::to_lower(size_str)"`) |
+| **Case** | Case-insensitive: the value is lowercased before matching, which also normalizes the separator, so `1920X1080` and `MEDIUM` parse (`src/application/cli_args.cpp#parse_screen_size_string/"helix::text_io::to_lower(size_str)"`) |
 
 Named presets and their resolutions:
 
@@ -667,7 +677,7 @@ Requires a build with screensavers (`HELIX_ENABLE_SCREENSAVER` non-zero).
 
 ### `HELIX_SCREENSAVER_BUDGET_PCT`
 
-Replaces the screensaver gate's CPU budget, as a whole percent of one core. Each 5 s window of a running saver's CPU share, with the idle baseline subtracted, is compared with this number instead of the core-count budget (4 or more cores 50%, 3 cores 37%, 2 cores 25%, 1 core 10%, halved while a print runs), so a small value proves on a device that a saver steps down and remembers its level. Read when a saver starts.
+Replaces the screensaver gate's CPU budget, as a whole percent of one core. Each 5 s window of a running saver's CPU share, with the idle baseline subtracted, is compared with this number instead of the core-count budget (4 or more cores 100%, or 50% when every core is an in-order efficiency core; 3 cores 75%; 2 cores 50%; 1 core 10%. While a print runs: 25%, 18.5%, 12.5% and 5%), so a small value proves on a device that a saver steps down and remembers its level. Read when a saver starts.
 
 | Property | Value |
 |----------|-------|
@@ -863,7 +873,7 @@ The depth is resolved once per process, so this cannot be changed while running.
 `skirt` costs one box shadow per key at blur width 1; `emboss` draws the key's own
 edge as a border and costs no shadow at all, which is why constrained hardware
 falls back to it rather than to `flat`. How deep the skirt sits comes from the
-active theme's `shadow_intensity` (0, which is what 16 of the 18 shipped themes
+active theme's `shadow_intensity` (0, which is what most shipped themes
 use, means default depth rather than off).
 
 Which way that edge faces depends on the mode, not on taste: a light theme shades
@@ -873,8 +883,6 @@ than the keys themselves — measured on a stock dark theme the rim landed withi
 four values of the background, i.e. invisible — so there the depth comes from a lit
 top edge drawn inside the key face instead. `skirt` on a dark theme draws both.
 Holding a key flips the edge to the opposite corner.
-
----
 
 ---
 
@@ -925,7 +933,7 @@ The three-point wizard therefore also solves for the evdev stage and stores it:
 
 | Key | Meaning |
 |-----|---------|
-| `input.touch_range.valid` | `false` (or absent) means "use whatever range the kernel declared" - the behaviour of every release before this existed |
+| `input.touch_range.valid` | `false` (or absent) means "use whatever range the kernel declared" - the behavior of every release before this existed |
 | `input.touch_range.swap_axes` | screen X is driven by the controller's raw Y axis, and vice versa |
 | `input.touch_range.min_x` / `max_x` | raw values that map to display x = 0 and x = width-1 |
 | `input.touch_range.min_y` / `max_y` | same for the Y axis |
@@ -1242,6 +1250,25 @@ leave a gap or a double row every few lines, so a solid fill reads as a dotted
 moire.
 
 ---
+
+### `HELIX_BENCH_*`
+
+Read only by `helix-screen bench-gcode <file.gcode> [width height]`, which times a streamed
+preview ([GCODE_VIEWER_CONFIG.md](GCODE_VIEWER_CONFIG.md)).
+
+| Variable | Effect |
+|----------|--------|
+| `HELIX_BENCH_REPEAT` | Passes over the ghost build (default 1), each starting cold |
+| `HELIX_BENCH_GHOST_PNG` | Write the ghost canvas to this PNG path |
+| `HELIX_BENCH_SOLID_PNG` | Write the solid canvas to this PNG path |
+| `HELIX_BENCH_VERBOSE` | Set: log at debug instead of warnings only |
+
+**File:** `src/application/bench_gcode_cmd.cpp`
+
+### `HELIX_DEMO_SNAPSHOT_URL`
+
+A snapshot URL the `spaghetti-detection` demo overlay shows in its camera view, since the mock
+printer publishes no reachable webcam. **File:** `src/application/demo_overlays.cpp`
 
 ## Bed Mesh
 
@@ -1857,7 +1884,7 @@ uses on the overview. Dev-only: read once at first use, not a setting.
 | **Values** | `spools`, `stubs` |
 | **Default** | `spools`: 200 mm spools behind the body |
 
-`stubs` draws the body alone, framed to itself, with a coloured tube leaving each inlet. Any other
+`stubs` draws the body alone, framed to itself, with a colored tube leaving each inlet. Any other
 value means `spools`.
 
 ## Debugging
@@ -2073,7 +2100,7 @@ Set the log verbosity level. Preferred over the legacy `HELIX_DEBUG` variable.
 | Property | Value |
 |----------|-------|
 | **Values** | `trace`, `debug`, `info`, `warn`, `error`, `critical`, `off` |
-| **Default** | `warn` |
+| **Default** | `info` |
 | **File** | `scripts/helix-launcher.sh`, `src/application/cli_args.cpp`, `src/application/application_bootstrap.cpp` |
 
 ```bash
@@ -2089,9 +2116,9 @@ Read two ways, so it works however the binary was started: the launcher translat
 **Where structured logs land** depends on the platform. Only Pi/x86 and Snapmaker U1 actually use `Auto` (→ systemd journal via `journalctl -u helixscreen`, or syslog → `/var/log/messages`). On AD5M, AD5X, K1, K2 and CC1 the platform hook sets `HELIX_LOG_DEST=file` at pre-start, so the log is a rotating file on persistent flash — `logread` there only shows whatever was emitted before the hook took effect. See [LOGGING.md](LOGGING.md#per-platform-routing-summary) for the per-platform paths. The launcher's shell-stdout-redirect file (`launcher.log`) is a separate, smaller stream that captures startup echoes and crash output.
 
 **Priority order:**
-1. CLI `--log-level` / `-v` flags (highest)
+1. CLI `--log-level` (highest)
 2. `HELIX_LOG_LEVEL` env var
-3. `HELIX_DEBUG=1` (legacy, maps to debug level)
+3. CLI `-v` flags, which is what the launcher turns the legacy `HELIX_DEBUG=1` into (debug level)
 4. Config `log_level` in `settings.json`
 5. Default: `info`
 
@@ -2476,7 +2503,7 @@ Exported by the firmware's launch hook; it may also sit in `helixscreen.env`. Wh
 - never syncs the `[update_manager helixscreen]` stanza, never runs `restore-user-config.sh` at boot, and does not update itself (an explicit `HELIX_DISABLE_AUTO_UPDATES=0`, a developer's override, still turns self-update back on);
 - hides what would only fail (the `firmware_supervised` subject): Setup Timelapse, the Advanced panel's plugin Install and Uninstall rows, Install and Update Helper Macros there and on the Material Z-offset screen, Spoolman setup, Change and Remove, the PLR mesh-include rows, the timelapse macro card and Input Shaper's Save, which says to set the values in the firmware instead. The probe's configuration rows still show their values but take no edit, with the same note, and heater calibration tunes the control the heater already uses rather than offering a switch between PID and MPC. Other plugin install offers open the install dialog, which explains that the plugin comes from the firmware.
 
-Without the variable, two older safety nets still recognise a firmware's own package where they can (`helix::board::firmware_manages_updates()`, today PAXX's `/oem/apps/helixscreen` on a Snapmaker U1): the in-app updater stays off and the HelixPrint plugin is not offered for install. Nothing else keys on the path.
+Without the variable, two older safety nets still recognize a firmware's own package where they can (`helix::board::firmware_manages_updates()`, today PAXX's `/oem/apps/helixscreen` on a Snapmaker U1): the in-app updater stays off and the HelixPrint plugin is not offered for install. Nothing else keys on the path.
 
 The plugin cannot see the variable, so the firmware also sets `firmware_managed: True` in the `[helix_print]` section of `moonraker.conf`. With it the plugin never edits printer.cfg: the PLR mesh-include `add` and `remove` refuse with `plr_firmware_managed` (403), and the companion sync (the Klipper modules `pa_gauge` and `lane_pa` use) adds no include and repairs no SAVE_CONFIG block (`moonraker-plugin/helix_companions.py#ensure_include`). The app, under `helix::firmware_supervised()`, treats those features as unavailable and hides their switches (`include/helix_plugin_features.h#plugin_feature_edits_printer_cfg`); the firmware's own config has to load the companion sections.
 
@@ -2534,16 +2561,18 @@ Override the base directory for all HelixScreen cache/temp files (thumbnails, sc
 |----------|-------|
 | **Values** | Absolute directory path |
 | **Default** | Auto-detected per platform |
-| **File** | `src/app_globals.cpp` |
+| **File** | `src/settings/helix_cache_dir.cpp` |
 
 When set, all cache subdirectories are created under `$HELIX_CACHE_DIR/<subdir>`. Platform hooks set this automatically:
 - **AD5M**: `/data/.helixscreen/cache` (5.8GB ext4 partition)
-- **K1**: `/usr/data/helixscreen/cache`
-- **K2**: `/mnt/UDISK/helixscreen/cache` (27.5GB user partition). `/usr/data` on the
+- **K1**: `/usr/data/helixscreen-state/cache`
+- **K2**: `/mnt/UDISK/helixscreen-state/cache` (27.5GB user partition). `/usr/data` on the
   K2 is the ~240MB root overlay, not user storage, so it is only a fallback.
-- **CC1**: `/user-resource/helixscreen/cache` (6.3GB ext4 partition). `/` is a
+- **CC1**: `/user-resource/helixscreen-state/cache` (6.3GB ext4 partition). `/` is a
   read-only squashfs with no `/opt`, and the box has 117MB of RAM, so a cache root
   that falls through the cascade lands in tmpfs and competes with the UI.
+- **AD5X**: `/srv/helixscreen-state/cache` (ZMOD)
+- **Snapmaker U1**: `/userdata/helixscreen-state/cache`
 - **Pi / M1 / x86**: not set. The install root is discovered rather than fixed, so
   the XDG rung resolves correctly on its own and an override can only get it wrong.
 
@@ -2558,11 +2587,11 @@ export HELIX_CACHE_DIR="/data/.helixscreen/cache"
 **Resolution chain** (first match wins):
 1. `HELIX_CACHE_DIR` env var
 2. Config `/cache/base_directory`
-3. Platform-specific compile-time default
-4. `XDG_CACHE_HOME/helix/`
+3. The board's own location (on Android, the app's private storage)
+4. `$XDG_CACHE_HOME/helix/`
 5. `$HOME/.cache/helix/`
-6. `/var/tmp/helix_`
-7. `/tmp/helix_` (last resort)
+6. `/var/tmp/helix_<subdir>`
+7. `/tmp/helix_<subdir>` (last resort)
 
 ### `XDG_DATA_HOME`
 
@@ -2655,7 +2684,7 @@ Standard XDG user cache base. Contributes the first entry to the cache-base cand
 | **Default** | Unset — falls back to `$HOME/.cache` |
 | **File** | `src/core/helix_paths.cpp` (`xdg_cache_bases()`) |
 
-Sits at step 4 of the [`HELIX_CACHE_DIR`](#helix_cache_dir) resolution chain, so an explicit `HELIX_CACHE_DIR`, the `/cache/base_directory` config key, and any platform compile-time default all take precedence.
+Sits at step 4 of the [`HELIX_CACHE_DIR`](#helix_cache_dir) resolution chain, so an explicit `HELIX_CACHE_DIR`, the `/cache/base_directory` config key, and the board's own location all take precedence.
 
 ### `TMPDIR` / `TMP` / `TEMP`
 
@@ -2707,6 +2736,25 @@ SSL_CERT_FILE=/usr/data/ca-certificates.crt ./build/bin/helix-screen
 The store is resolved on the first such request and logged as `[TLS] Verifying our servers against <path>`. Servers are checked for chain and hostname but not for validity dates, because printers often boot with a 1970 clock. A store that exists but cannot be loaded trusts nothing, so those requests fail with `[TLS] Certificate for '<host>' rejected: ...`. With no store at all the app logs a warning and connects unverified.
 
 Telemetry also refuses to send when no store is found: on devices with no CA bundle at all (AD5M stock firmware), glibc's NSS resolver can `SIGSEGV` during the SSL handshake. The check runs once and is cached, so setting the variable after startup does not re-enable sends. On Android, telemetry, crash reports and debug bundle uploads go through the platform's own HTTPS stack, which needs no CA bundle on disk, so these variables do not apply to them and telemetry always has a transport (`src/diagnostics/ingest_client.cpp#transport_available`).
+
+---
+
+## Test Seams and Internal Handoffs
+
+Not settings. The launcher and the app pass these to themselves, tests set them to point a check
+at a sandbox, and `TZ`, `TZDIR` and `RUNTIME_DIRECTORY` are standard variables the app reads.
+
+| Variable | Purpose | Read by |
+|----------|---------|---------|
+| `HELIX_MEMINFO_FILE` | Stands in for `/proc/meminfo` | `scripts/helix-launcher.sh` |
+| `HELIX_CONSTRAINED_MEM_KB` | MemTotal at which the default OOM score drops to 100 (524288) | `scripts/helix-launcher.sh` |
+| `HELIX_VTCONSOLE_DIR` | Stands in for `/sys/class/vtconsole` | `scripts/helix-launcher.sh` |
+| `HELIX_AD5X_PROBE_ROOT` | Root the AD5X mod-tree probe resolves under | `scripts/helix-launcher.sh` |
+| `HELIX_LAUNCHER_PREDECESSOR_WAIT` | Seconds to wait for an older launcher to exit (default 10, `0` never waits) | `scripts/helix-launcher.sh` |
+| `HELIX_PREDECESSOR_WAITED` | `1`: the caller already did that wait | `scripts/helix-launcher.sh` |
+| `HELIX_ROLLBACK_SUPERVISOR` | Set by the rollback guard on the launcher it starts, so that one does not guard itself | `scripts/helix-launcher.sh` |
+| `RUNTIME_DIRECTORY` | Set by systemd; where the `ctl` control socket goes | `src/remote/unix_socket_transport.cpp` |
+| `TZ`, `TZDIR` | The time zone and zone database at startup; the app may set `TZDIR` to its bundled copy | `src/core/timezone_env.cpp` |
 
 ---
 
@@ -2765,8 +2813,8 @@ These are set at compile time to enable/disable features:
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `HELIX_SCREENSHOT_DISPLAY` | Display number for multi-monitor | `1` |
-| `HELIX_SCREENSHOT_OPEN` | Auto-open in Preview (macOS) | Disabled |
+| `HELIX_SCREENSHOT_DISPLAY` | Display number for multi-monitor | `0` under Wayland, else `1` |
+| `HELIX_SCREENSHOT_OPEN` | Set: open the screenshot in a viewer (`open` or `xdg-open`) | Disabled |
 
 ```bash
 # Take screenshot on display 0 and open it
@@ -2817,7 +2865,7 @@ Launcher-only knobs for splash handling, scheduling priority, and boot-time resp
 - The renice only happens when `helix_klipper_co_hosted` is true — a standalone display (remote Sonic Pad, dev workstation, kiosk pointed at a network printer) is never deprioritized. Raising nice is unprivileged, so it works as the non-root service user.
 - `helix_klipper_co_hosted` reads `/proc/<pid>/cmdline` directly rather than calling `pgrep`. `pgrep` is absent entirely on some BusyBox rootfs — Forge-X on the AD5M ships none — and the old socket fallback checked only `/tmp/klippy_uds` and `/tmp/moonraker.sock`, which Forge-X does not use (its klippy socket is `/tmp/uds`). Both probes missed there, so the UI ran at nice 0 against Klipper on exactly the boards this protects. `HELIX_PROC_ROOT` overrides the scan root for tests.
 - The co-host patterns match the klippy.py and moonraker.py script names, plus `moonraker-env` and `-m moonraker`, and RustiCC's Rust replacements on the CC1, `rusticc` and `moonruster` (by path or bare name, never as a substring of an argument). They are deliberately narrow: a bare `moonraker` would also match a standalone kiosk started as `helix-screen --moonraker ws://host:7125`, which must stay at nice 0. The socket fallback checks `/tmp/klippy_uds`, `/tmp/moonraker.sock`, RustiCC's `/run/moonraker.sock` and Forge-X's `/tmp/uds`.
-- The renice covers the whole process. Independently of it, the G-code preview's background workers (index scan, ghost pass, prefetch, viewer build) lower their own threads to nice 19 through `helix::make_background_thread` (`include/helix_thread.h`), so they yield to the UI and to Klipper even on a stack the launcher does not recognise.
+- The renice covers the whole process. Independently of it, the G-code preview's background workers (index scan, ghost pass, prefetch, viewer build) lower their own threads to nice 19 through `helix::make_background_thread` (`include/helix_thread.h`), so they yield to the UI and to Klipper even on a stack the launcher does not recognize.
 - `HELIX_OOM_SCORE_ADJ` is **exported** by the launcher, not applied by it. `oom_score_adj` is inherited across `fork` and preserved across `exec`, so setting it in the launcher would mark the launcher shell and `helix-watchdog` too — and killing the watchdog is what stops `helix-screen` from coming back. `helix-screen` writes it to `/proc/self/oom_score_adj` instead. Raising the value is unprivileged; only lowering it below 0 needs `CAP_SYS_RESOURCE`.
 - Measured on an AD5M (110 MB total, Forge-X 1.4.0): every process sat at `oom_score_adj` 0, leaving the OOM kill order Moonraker (score 156), Klipper (92), `helix-screen` (69) — exactly backwards, since `helix-screen` is the only one with a supervisor behind it.
 - From 512 MB of RAM the default is `+100`: there `helix-screen` is a few percent of memory, and an OOM kill is usually a high-order kernel allocation that killing a 30 MB process cannot satisfy (#2259). The kernel counts adj/1000 of RAM on top of a process's resident size, so on a ~1 GB board +100 makes a 30 MB `helix-screen` count as about 130 MB: behind a 150 MB Moonraker, still ahead of a 90 MB Klipper. The launcher logs the value it chose with the board's MemTotal.

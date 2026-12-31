@@ -2,7 +2,7 @@
 
 This chapter is the catch-all for everything that talks to the world outside the Moonraker WebSocket: a
 runtime-loaded Bluetooth plugin, thermal label printers, the webcam pipeline, barcode scanners, USB drives, mDNS
-printer discovery, and the helixctl remote-control server that drives the UI from a shell. The shared shape is *plugin
+printer discovery, the built-in screen server behind Screen Sharing and Web Setup, and the helixctl remote-control server that drives the UI from a shell. The shared shape is *plugin
 or peripheral owns a background thread, app-side code only ever touches a small facade, and every result crosses
 back to LVGL through `helix::ui::queue_update()`*. Each subsystem is also gated by something different: a dlopen, a
 `HELIX_HAS_CAMERA` define, an `ENABLE_REMOTE_CONTROL` build flag. So "why isn't this working" often starts with
@@ -109,6 +109,7 @@ The roster, verified against the tree - one facade per subsystem, and note how d
 | USB drives | `UsbManager` (owned by `SubjectInitializer`) | mount-table monitor thread | always; `--test` swaps in a mock drive | [`../USB_MANAGEMENT.md`](../USB_MANAGEMENT.md) |
 | mDNS discovery | `MdnsDiscovery` (PIMPL, `IMdnsDiscovery`) | query thread | always | none |
 | LAN sweep | `LanSweepDiscovery` (`IMdnsDiscovery`, screen-owned) | per sweep: an `HttpExecutor` of 12 workers, or 3 PSRAM-stack pthreads on the ESP32 | outside `--test` | none |
+| Screen server | `RemoteScreenService` | HTTP server thread | only where the firmware ships no screen server of its own | [`../REMOTE_SCREEN.md`](../REMOTE_SCREEN.md) |
 | Remote control | `RemoteControlServer` (`Application` member) | accept thread | `ENABLE_REMOTE_CONTROL=yes` builds; server runs in `--test`/`--remote` | [`../HELIXCTL.md`](../HELIXCTL.md) |
 
 ### Bluetooth: a runtime-loaded plugin on one bus thread
@@ -301,6 +302,14 @@ swept before the decision ([`src/remote/remote_control_server.cpp#resolve_socket
 *liveness*, not existence, refuses to guess between live instances, and exits listing them
 ([`src/remote/remote_client.cpp#resolve_socket_path`](../../../src/remote/remote_client.cpp)) - but it still targets the well-known path by default, so **always pin both sides**
 (`--remote-socket` + `ctl -s`) when running parallel instances.
+
+### Screen Sharing and Web Setup
+
+`RemoteScreenService` ([`include/remote_screen_service.h`](../../../include/remote_screen_service.h)) owns the built-in
+screen server. It serves the screen to a browser (also as a Mainsail/Fluidd webcam) and takes taps back through
+`RemotePointer`. Turning on Screen Sharing also serves Web Setup, the browser page for the home layout, settings and
+files. [`../REMOTE_SCREEN.md`](../REMOTE_SCREEN.md) covers capture, routes and the security model;
+[`../WEB_SETUP.md`](../WEB_SETUP.md) covers every Web Setup area and the rules each keeps.
 
 ## Patterns & gotchas
 

@@ -9,8 +9,7 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
 ### The file list is empty or a file is missing
 
 **Symptoms:**
-- Print Select shows empty
-- "No files found"
+- The file list is empty and says **No files available for printing**
 - Known files missing
 
 **Causes:**
@@ -50,6 +49,8 @@ ls /media/usb/
 3. Homing required
 
 **Solutions:**
+
+**Read the screen first.** A grayed-out button says why when you tap it. Starting can also stop to ask, for example about a filament or a file that does not fit your printer.
 
 **Check Klipper state:**
 ```bash
@@ -147,17 +148,19 @@ If the printer refuses the resume for some other reason, HelixScreen shows the p
 - The body names the file when the printer reported it ("The printer lost power while printing <name>.") or describes it generically
 
 **What's going on:**
-On printers whose firmware saves recovery data when power drops mid-print, that data survives the reboot. That covers the Creality models with recovery support (K1 family, K2, Ender 3 V3 and siblings) and the Snapmaker U1. When HelixScreen connects and finds it, it asks what you want to do rather than deciding for you. Creality printers get an extra-honest wording ("The resumed layer may not line up exactly.") because their recovery re-homes without re-probing the bed, that is a real property of the resume, not a malfunction.
+On printers whose firmware saves recovery data when power drops mid-print, that data survives the reboot. That covers the Creality models with recovery support (K1 family, K2, Ender 3 V3 and siblings) and the Snapmaker U1. On many other printers the [HelixPrint plugin](../guide/helixprint-plugin.md) keeps a recovery point and walks you through the resume. When HelixScreen connects and finds one, it asks what you want to do rather than deciding for you. Creality printers get an extra-honest wording ("The resumed layer may not line up exactly.") because their recovery re-homes without re-probing the bed, that is a real property of the resume, not a malfunction.
 
 **Your choices:**
 
 | Choice | What happens |
 |--------|--------------|
 | **Resume** | The printer continues the interrupted print from where its firmware saved its progress. On Creality, check the first resumed layer before walking away, it can sit a millimeter or two off. |
-| **Discard** | The recovery data is cleared and nothing is printed. The printer is back to a clean slate; start whatever you like. |
+| **Discard** | It asks once more (**Keep** goes back). Then the recovery data is cleared and nothing is printed. |
 | Dismiss the dialog (tap outside it) | Nothing is decided: the recovery data is kept, and you are asked again the next time HelixScreen connects. |
 
-The offer never appears on top of a print you have already started, if you tap Start Print before answering, the question waits until that job is done. On printers without firmware-side recovery data there is nothing to find, so the dialog never appears there; a power cut simply means starting the print again. The [HelixPrint plugin](../guide/helixprint-plugin.md) can offer a guided resume on some of those; see [Printing](../guide/printing.md).
+The offer never appears on top of a print you have already started: if you tap Start Print before answering, the question waits until that job is done.
+
+**No dialog after a power cut?** Without firmware recovery or the plugin there is nothing to find, and you start the print again. The plugin does not resume every printer or every stop, and saving can be switched off. See [Recovering After a Power Loss](../guide/printing.md#recovering-after-a-power-loss).
 
 ---
 
@@ -268,7 +271,7 @@ curl -X POST http://localhost:7125/printer/gcode/script \
 ```
 Should return acceleration values, not an error.
 
-**Check Klipper config** for `[adxl345]` or `[lis2dw12]` section.
+**Check Klipper config** for `[adxl345]` or `[lis2dw]` section.
 
 **Re-run calibration** after fixing hardware issues.
 

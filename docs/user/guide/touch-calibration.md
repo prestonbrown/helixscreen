@@ -21,7 +21,7 @@ If your screen needs calibration, HelixScreen automatically includes a calibrati
 
 1. A "Tap anywhere to begin" prompt appears — tap the screen to confirm your touch works
 2. Three crosshair targets appear on screen, one at a time, at different positions
-3. Tap the **center** of each crosshair — each point requires **7 taps** and a progress indicator shows "touch 1 of 7", "touch 2 of 7", etc.
+3. Tap the **center** of each crosshair. Each point takes **3 taps**, and the instruction counts them: "touch 2 of 3" and so on.
 4. After all three points, a **verify screen** appears where you can tap around to test accuracy
 5. If taps land where you expect, tap **Accept** to save the calibration
 6. If something feels off, tap **Retry** to start over
@@ -67,9 +67,17 @@ You may need to recalibrate if:
 
 Sometimes you need to force calibration even when HelixScreen doesn't think it's needed, or when your screen is too broken to navigate the UI.
 
-**If taps land so far off that you cannot reach Settings, hold one finger still anywhere on the screen for 10 seconds** and calibration opens (it closes again, keeping the old calibration, if 60 seconds pass without a point); if nothing happens, try another spot (sliders, dials, keyboards and jog buttons keep the press for themselves, the lock screen ignores it, and a printer prompt, or a dialog during a print, has to be answered first).
+**If taps land so far off that you cannot reach Settings:**
 
-Otherwise, here are five other ways, from easiest to most drastic.
+1. Hold one finger still anywhere on the screen for 10 seconds.
+2. Calibration opens. Complete the three points.
+
+- If 60 seconds pass without a point, it closes and keeps the old calibration.
+- If nothing happens, try another spot. Sliders, dials, keyboards and jog buttons keep the press for themselves.
+- The lock screen ignores the hold.
+- A printer prompt, or a dialog during a print, has to be answered first.
+
+There are five other ways, from easiest to most drastic.
 
 > **Before editing `settings.json` by hand:** HelixScreen rewrites `settings.json` while it's running (it auto-fills missing defaults and persists state changes). If you edit the file while the service is up, your changes can be clobbered — and your editor will report "file modified since I opened" when you try to save. **Always stop the service first**, then edit, then start it again.
 

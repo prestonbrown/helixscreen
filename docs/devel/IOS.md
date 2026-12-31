@@ -2,8 +2,9 @@
 
 The iPhone and iPad app is a remote screen: it runs the full HelixScreen UI and talks to a
 printer's Moonraker over the LAN, as the Android app does. It builds with CMake outside the
-Makefile and shares the Android app's library list through `cmake/helix_app.cmake`. The app is
-not published yet; it will come through TestFlight and the App Store.
+Makefile and shares the Android app's library list through `cmake/helix_app.cmake`. Beta
+releases go to TestFlight; the app is not in the App Store yet
+([user guide](../user/guide/install-ios.md)).
 
 ## Build
 
@@ -19,8 +20,8 @@ cmake -S ios -B build/ios-sim -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
 ninja -C build/ios-sim                # produces build/ios-sim/HelixScreen.app
 ```
 
-The simulator build needs no signing. CI runs exactly this on every push (`build-ios` in
-`.github/workflows/apple.yml`) and runs no tests on the runner.
+The simulator build needs no signing. CI runs exactly this daily and on pull requests
+(`build-ios` in `.github/workflows/apple.yml`) and runs no tests on the runner.
 
 `ios/CMakeLists.txt` takes the bundle id from `HELIX_IOS_BUNDLE_ID` (`org.helixscreen.app`) and the
 oldest supported iOS from `CMAKE_OSX_DEPLOYMENT_TARGET` (16.0).
@@ -97,7 +98,7 @@ is denied the browser waits and the list stays empty (`Browse for ... waiting` i
   through the runtime rotation path (#1261), as on Android.
 - **Safe area:** the canvas fits inside all four insets (`helix_render_safe_placement`,
   `src/platform/render_scale.cpp`) and the SDL driver places it there by hand, because SDL would
-  centre it on the whole screen. Insets come from `ios/ios_safe_area.m`.
+  center it on the whole screen. Insets come from `ios/ios_safe_area.m`.
 
 ## Platform model
 

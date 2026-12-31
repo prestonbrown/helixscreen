@@ -41,11 +41,12 @@ To go back to the stock screen, run `DISPLAY_ON`.
 After the reboot, HelixScreen appears on the touchscreen and a short setup wizard runs:
 
 1. **Language**, if none is set yet.
-2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
-3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
-4. **Printer Identification:** confirm the Adventurer 5X. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
-5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
+2. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+3. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
+4. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
+5. **Identity:** confirm the Adventurer 5X. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
+6. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+7. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 

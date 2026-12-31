@@ -1,6 +1,6 @@
 # Snapmaker U1 (SnapSwap) Filament Backend
 
-> HW-VERIFY-PENDING: drafted from source; not yet verified against the U1 rig.
+> HW-VERIFY-PENDING: mostly written from source. Only the items listed under Status were checked on a U1.
 
 The Snapmaker U1 is a 4-toolhead parallel toolchanger: four independent extruders
 (`extruder`, `extruder1`-`extruder3`), each with its own filament path from its own
@@ -11,14 +11,19 @@ identify per channel via RFID (`filament_detect.info`). Platform context:
 
 ## Snapmaker U1 (SnapSwap)
 
-> **Status: drafted from source; hardware verification pending.** Code comments record
-> the `AUTO_FEEDING` load/unload commands and pause classification as verified live on a
-> physical U1 (firmware 20260608, #991), and the 39 `channel_state` values were captured
-> live from that firmware. The RFID read path below is code-verified line-by-line but not
-> against physical tags, and the resume-after-runout chain is **not field-tested**
-> end-to-end. The rest of this document has not been exercised against the rig
-> (192.168.30.103). Treat every claim here as source-derived until the banner above comes
-> off.
+> **Status: partly verified on hardware.** Checked on a physical U1:
+>
+> - the `AUTO_FEEDING` load and unload commands and the pause classification (firmware
+>   20260608, #991)
+> - the 39 `channel_state` values, captured live from that firmware
+> - the pre-print feed skip and the routing reset when a print ends
+>   ([Confirmed on hardware](#confirmed-on-hardware))
+> - what `SET_PRINT_FILAMENT_CONFIG` and `filament_detect/set` do to a head's record
+>   ([Commands the Backend Emits](#commands-the-backend-emits))
+>
+> Not checked: the RFID read path against physical tags, the resume-after-runout chain end to
+> end, and the items marked **hw-verify** or "not yet run". Treat everything else as read from
+> source.
 
 ### Hardware and Topology
 
@@ -71,9 +76,11 @@ MMU (AFC, Happy Hare, …) wins even on U1 hardware that also reports
 and a bare `toolchanger` object alone is not enough (`src/printer/printer_discovery_parse.cpp#parse_objects`).
 
 `AmsType::ACE` is the one exception to that precedence. An `ace` object beside
-`filament_detect` is [multiACE](FILAMENT_BACKEND_ACE.md), whose slots are nested per unit
+`filament_detect` is multiACE, whose slots are nested per unit
 under `aces[]` rather than in the top-level `slots` array `AmsBackendAce` reads, so
-detection declines it and leaves the printer here (prestonbrown/helixscreen#1426). The other
+detection declines it and leaves the printer here (prestonbrown/helixscreen#1426). The
+factory then builds `AmsBackendMultiAce`, the Snapmaker variant that adds the ACE units
+([FILAMENT_BACKEND_MULTIACE.md](FILAMENT_BACKEND_MULTIACE.md)). The other
 U1 + ACE Pro mod, DnG-Crafts/U1-Ace, registers `ace_device`, matches no ACE pattern at all,
 and reaches this backend without the exception being involved.
 
@@ -269,6 +276,11 @@ holds filament, never from the painted slot, so it never names an edit still on 
 the first record read lands. A head whose record the firmware reset to `NONE` is not
 copied: the record keeps the last type, which the write-back above restores (the
 write-back sends the record's type and color).
+
+An existing record's `loaded` follows whether the lane holds filament, and its identity stays
+(`src/printer/ams_backend_snapmaker_status.cpp#follow_record_loaded_locked`). Nothing is written
+during a batch or a feed, before the records are read, while a swap clear waits for its re-read,
+or into another writer's record. Each change gets one save attempt.
 
 A head an earlier endpoint write left official is repaired once per session: official,
 its `filament_detect` entry filled with `CARD_UID` known to be no card, no card seen on
@@ -518,6 +530,11 @@ for each code (the full map is in `docs/devel/printers/SNAPMAKER_U1_SUPPORT.md`)
 and Close; idle, a toast with the same words. The feeder's status line meanwhile reads "Feeder N: Load failed"
 rather than the firmware's `channel_error` token.
 
+AFC's spool-scan notice (`0001-0529-<channel>-0099`, "Spool Scanned: <name>") is not a fault:
+AFC raises it for the stock screen beside the action prompt, which this screen shows.
+`snapmaker::is_afc_spool_notice` (`src/printer/snapmaker_exceptions.cpp#is_afc_spool_notice`)
+drops it, matched on both code and text.
+
 The way on is the failed operation again, on the fault's head, chosen by
 `snapmaker::feed_retry()` (`src/printer/snapmaker_exceptions.cpp#feed_retry`): **Load** for a
 preload, load or purge failure and for an unknown 525 code; **Unload** for a failed unload (70)
@@ -696,12 +713,16 @@ routing: `SET_PRINT_EXTRUDER_MAP`, `SET_PRINT_USED_EXTRUDERS` and
 Per-slot user overrides persist through `FilamentSlotOverrideStore` under the
 `"snapmaker"` key style, read in `on_started()`; a frame that arrives before the records are
 read is not mirrored (`src/printer/ams_backend_snapmaker.cpp#on_started`). Every parse tail runs the shared convergence:
-`check_hardware_event_clear()` first (a `CARD_UID` change means the physical spool was
-swapped — clear the stale override; empty UID is "no signal" and never clears; first
-observation only sets the baseline), then `mirror_firmware_to_lane_data()` under
+`check_hardware_event_clear()` first, then `mirror_firmware_to_lane_data()` under
 `OverwriteAlways` so OrcaSlicer's MoonrakerPrinterAgent sees the spool, then
 `apply_resolved_lane()` laying the lane's resolved identity back over firmware truth
 (`src/printer/ams_backend_snapmaker_status.cpp#handle_status`, `include/ams_backend.h#AmsBackend/apply_resolved_lane`).
+
+The swap check judges the tag's `CARD_UID`, else the tag's material and color. The first
+reading only sets the baseline. A change that reads as another spool clears the override: at
+once when the new reading has a UID, and after a second read of the record 3 s later when it
+has none, since another HelixScreen may have written it. A record that client has restated is
+kept (`src/printer/ams_backend_snapmaker_status.cpp#check_hardware_event_clear`).
 
 Because the UID is a hardware identifier the UI cannot write, this backend registers no
 expected-echo value with the fingerprint tracker — user edits can never masquerade as a
@@ -794,7 +815,7 @@ aside when the printer switches it), since the change can arrive before the tool
 
 ### Toolhead Offset Calibration
 
-The stock firmware's multi-toolhead offset calibration is the `snapmaker_nozzle_offset` guided flow, started from Controls > Calibration > Tool Offsets: `helix::tool_offset_calibration::resolve_procedure()` returns it as a `GuidedFlow` for a U1, so the generic entry opens it instead of the macro panel, with no beta gate. It is offered only when `snapmaker::nozzle_offset::supported()` finds `_EXTRUDER_OFFSET_ACTION_PRESTART`, `_EXTRUDER_OFFSET_ACTION_EXIT` and the five per-head hook macros for T0..T3 in the objects list (`include/snapmaker_nozzle_offset.h`); the Calibration tile is `moves_machine`, so it grays out while a print, running or paused, holds the printer.
+The stock firmware's multi-toolhead offset calibration is the `snapmaker_nozzle_offset` guided flow, started from Controls > Calibration & Tools > Tool Offsets: `helix::tool_offset_calibration::resolve_procedure()` returns it as a `GuidedFlow` for a U1, so the generic entry opens it instead of the macro panel, with no beta gate. It is offered only when `snapmaker::nozzle_offset::supported()` finds `_EXTRUDER_OFFSET_ACTION_PRESTART`, `_EXTRUDER_OFFSET_ACTION_EXIT` and the five per-head hook macros for T0..T3 in the objects list (`include/snapmaker_nozzle_offset.h`); the Calibration tile is `moves_machine`, so it grays out while a print, running or paused, holds the printer.
 
 The commands are registered in Python by `ExtruderOffsetCalibration` in `<klipper>/klippy/extras/probe_inductance_coil.py` (status object `extruder_offset_calibration`), with no `desc=`, so they never appear in `printer.gcode.help`. Each `EXTRUDER_OFFSET_ACTION_<STEP>` is one blocking step that runs the matching `_EXTRUDER_OFFSET_ACTION_<STEP>[_Tn]` macro from `xyz_offset_calibration.cfg`. Every step but PRESTART refuses with coded fault `0003-0530-0000-0009` unless `machine_state_manager.main_state` is `XYZ_OFFSET_CALIBRATE`, which PRESTART enters and EXIT leaves. The stock screen (`/usr/bin/gui`, view source cali_extruders_offset.c) sequences them; its step table and its Next-button handler fix this order:
 
@@ -895,10 +916,8 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
 
 ### Follow-up Work
 
-1. **Hardware verification** on the U1 rig (192.168.30.103) — the banner on this doc.
-   Everything above is source-derived; the code comments' live-verified markers
-   (#991, firmware 20260608) cover the `AUTO_FEEDING` load/unload commands and pause
-   classification, not the RFID read path or the resume-after-runout chain.
+1. **Hardware verification** on the U1 rig (192.168.30.103): the items the Status note at the
+   top does not list.
    Open checks for the filament record: does the official-flag repair's log line
    ("flagged official with no card behind it") appear at an idle start? It depends on
    the backend seeing `print_stats` in the initial status frame; without it the repair
@@ -1053,7 +1072,7 @@ def cmd_SET_PRINT_USED_EXTRUDERS(self, gcmd):
 ```
 - `EXTRUDERS` is a **comma-separated list of PHYSICAL head indices** (0–3) — the heads that are
   actually used by this task. Anything not listed becomes `extruders_used[i] = False`.
-- **This is the flag the prestart feed/preheat macros consult** (§3). Setting it persists to disk.
+- **This is the flag the prestart feed/preheat macros consult** ([Tool routing and prestart feed](#tool-routing-and-prestart-feed)). Setting it persists to disk.
 - Rejected during `printing`/`paused`.
 
 #### `SET_PRINT_FILAMENT_CONFIG` — per-head filament metadata
@@ -1446,8 +1465,8 @@ and preheat for heads 1 and 3, so the empty head never trips a runout.
   heads actually used, after applying any remap.
 - `SET_PRINT_EXTRUDER_MAP` alone does **not** set `extruders_used` (it only writes the map table), so a
   remap by itself will not silence the feed of a now-unused head. You need `SET_PRINT_USED_EXTRUDERS` too
-  (or the bulk `SET_PRINT_TASK_PARAMETERS`, which derives `extruders_used` from per-tool filament usage
-  through the map — §1.5).
+  (or the bulk [`SET_PRINT_TASK_PARAMETERS`](#set_print_task_parameters--the-bulk-one-shot), which derives
+  `extruders_used` from per-tool filament usage through the map).
 - The stock flow uses both: set the map, then set used-extruders to the mapped physical set.
 
 **Confidence:** High from static reading — all three prestart macros explicitly index

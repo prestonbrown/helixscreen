@@ -123,7 +123,7 @@ Moving C++ string formatting (`"%d%%"`, `"%dh %02dm"`, temperature pairs) into X
 not possible with the expression evaluator, and it is not close.
 
 `lib/helix-xml/src/xml/lv_xml_expr.c` is an **integer-only** expression evaluator. The lexer
-recognises integer literals, identifiers, and operators. There is no string literal token, no
+recognizes integer literals, identifiers, and operators. There is no string literal token, no
 string type, and no function-call syntax in the grammar.
 
 | Capability | Wanted for | Actual status |
@@ -141,7 +141,7 @@ So none of `print_progress_text`, `print_speed_text`, `print_flow_text`, `tune_s
 `tune_flow_display`, `tune_z_offset_display`, `print_elapsed` or `print_remaining` can move to
 a formula. They format a string, and the evaluator has no strings. Adding a string type to the
 evaluator is a much larger piece of work than any of the savings involved, and it would collide
-with translation: `lv_tr()` owns the localised forms, and a concatenation built in XML cannot
+with translation: `lv_tr()` owns the localized forms, and a concatenation built in XML cannot
 be looked up as a translation unit.
 
 ### What to do instead: a widget that owns the formatting rule

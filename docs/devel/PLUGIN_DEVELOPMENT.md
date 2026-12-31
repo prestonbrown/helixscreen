@@ -5,7 +5,7 @@ add home-panel tiles, overlays and settings without compiling anything: an autho
 text editor and the plugin folder, nothing else. This guide is the contract; every rule in
 it is enforced by code, cited so it can be verified against the source.
 
-Six complete plugins ship in the repository:
+Seven complete plugins ship in the repository:
 
 - `examples/plugins/temp-spark` - a heater sparkline tile. No permissions.
 - `examples/plugins/led-effects` - an LED effect toggle. The `gcode` permission.
@@ -27,6 +27,8 @@ Six complete plugins ship in the repository:
   door, a settings action row the manual one; also the `moonraker_write`
   example (`printer.print.start`) and the worked use of an event-fed dropdown
   with `bind_value`.
+- `examples/plugins/demo-dryer` - a simulated filament dryer. No permissions; the
+  worked example for `helix.dryer`.
 
 ## 1. What a plugin is
 
@@ -370,7 +372,7 @@ as a spool color anywhere else. `color_hex_subject` names one of the plugin's **
 subjects holding a hex color, and the disc repaints whenever the subject changes:
 
 ```lua
-local tag_color = helix.ui.subject("tag_color", "string")
+local tag_color = helix.subject.string("tag_color")
 tag_color:set("#E8442F")
 ```
 
@@ -378,7 +380,7 @@ tag_color:set("#E8442F")
 |---|---|
 | `#RRGGBB`, `RRGGBB`, `0xRRGGBB`, or `#RGB` | that color |
 | `#RRGGBBAA` | the color; the alpha byte is dropped |
-| anything else, including empty | the app's unknown-color grey (`#808080`) |
+| anything else, including empty | the app's unknown-color gray (`#808080`) |
 
 `color` takes a fixed color (a `#token` or hex) and `colors_subject` a comma-separated
 list of hex colors (two or more draw the multi-color split). `color_dot` takes no tap:
@@ -445,7 +447,7 @@ Subjects are the plugin's whole output: XML binds to them, Lua sets them.
 | `helix.ui.toast(msg[, severity])` | | `severity` is `"info"` (default), `"success"`, `"warning"` or `"error"` |
 | `helix.ui.confirm(title, msg[, opts])` | | `opts.severity` (`"info"`, `"warning"`, `"error"`), `opts.confirm_text` (default `"OK"`), `opts.on_confirm`, `opts.on_cancel`; a dismissed dialog runs `on_cancel` too; at most one shown or waiting per plugin; waits its turn like every plugin surface (below); not during `on_unload` |
 | `helix.ui.overlay(component[, attrs])` | handle | opens one of the plugin's own components full-screen; requesting a component the plugin already has shown or waiting returns that handle and changes nothing (it keeps its attrs and callbacks); `attrs` is a table of string attributes passed to the component plus optional `on_open` and `on_close` functions; not during `on_unload` |
-| `helix.ui.dialog(component[, attrs])` | handle | opens one of the plugin's own components as a dialog: a centred card over a dimmed backdrop, dismissed like any app dialog. Build it from `ui_dialog`, `modal_header` and `modal_button_row` (§7) so it looks like one. `attrs` as for `overlay`; at most one dialog shown or waiting per plugin; not during `on_unload` |
+| `helix.ui.dialog(component[, attrs])` | handle | opens one of the plugin's own components as a dialog: a centered card over a dimmed backdrop, dismissed like any app dialog. Build it from `ui_dialog`, `modal_header` and `modal_button_row` (§7) so it looks like one. `attrs` as for `overlay`; at most one dialog shown or waiting per plugin; not during `on_unload` |
 | `helix.ui.edit_number(opts)` | | opens the app's numeric keypad for one value (Editors, below) |
 | `helix.ui.edit_text(opts)` | | opens a text dialog with the app's keyboard for one line of text (Editors, below) |
 | `helix.ui.open_settings(id)` | boolean | opens the settings of the loaded plugin `id` (this plugin's own or another's) as Settings > Plugins does: its `settings_overlay` component, else the generated screen. Queued like `overlay`; a screen already open for `id` is not opened twice. `false` when `id` is not loaded or has neither settings nor a `settings_overlay`; not during `on_unload` |
@@ -624,7 +626,7 @@ plugin, and plugin rows per menu) are in §10.
 | `menu` | Fields |
 |---|---|
 | `print_file` | `source` (`"printer"` or `"usb"`), `path` (relative to the gcodes root; `nil` for a USB file), `local_path` (USB files only), `name`, `estimated_time_s`, `filament` (a list, one per tool: `tool`, `material`, `color`, `grams`), `layer_height`, `object_height`, `tools_used` |
-| `filament_slot` | `unit`, `slot` (both 0-based), `label` (the slot's name as the menu shows it), `tool` (the mapped tool or `nil`), and what is loaded when known: `material`, `color` (`"#RRGGBB"`; `nil` when the slot reports the app's default grey `#808080`, which stands for an unknown colour, so a grey spool reads as unknown), `brand`, `spool_id` (Spoolman). An empty slot carries none of these four |
+| `filament_slot` | `unit`, `slot` (both 0-based), `label` (the slot's name as the menu shows it), `tool` (the mapped tool or `nil`), and what is loaded when known: `material`, `color` (`"#RRGGBB"`; `nil` when the slot reports the app's default gray `#808080`, which stands for an unknown color, so a gray spool reads as unknown), `brand`, `spool_id` (Spoolman). An empty slot carries none of these four |
 | `spool` | `spool_id` (Spoolman; `nil` for a spool the printer keeps itself, without Spoolman), `material`, `color` (`"#RRGGBB"`), `brand`, `remaining_g` (`nil` when Spoolman reports no remaining weight or 0 g: the two cannot be told apart) |
 | `tile` | `widget` (the widget's name: its declared id without the `<id>__` prefix) |
 
@@ -643,7 +645,7 @@ end)
 **The check.** An item without `check` always shows, enabled. With `check`, the named
 handler is called with the same table when the menu opens and returns `true` (shown),
 `false` (hidden), or `{visible = true, enabled = false, reason = "Only for .gcode files"}`
-(shown greyed, with the reason). In the table, an absent `visible` or `enabled` means
+(shown grayed, with the reason). In the table, an absent `visible` or `enabled` means
 `true` and `reason` is optional; the reason shows under the label whenever it is set. The
 result is read raw: its fields must be plain booleans and a string, and a table carrying
 a metatable is not a valid result (`src/ui/plugin/plugin_host.cpp#read_check_value`).
@@ -653,7 +655,7 @@ a side effect or a wait raises "`<call>` is not allowed in a menu check" before 
 That covers every async call (`helix.gcode`, `helix.moonraker`, `helix.http`,
 `helix.sleep`), `helix.storage.set`, `helix.settings.set`, `subject:set`, opening a
 dialog, overlay, confirm, editor or toast, playing a sound, changing a table, closing a surface, `helix.canvas` and every canvas
-method (a check never draws), creating a subject, `helix.widget`, starting or cancelling
+method (a check never draws), creating a subject, `helix.widget`, starting or canceling
 a timer, registering a handler, observer, watch or subscription, and `require` (a module's
 top level is ordinary entry work, and a refusal inside it would cache a half-loaded
 module). Reading subjects, printer fields, settings, storage and the plugin's own Lua
@@ -950,7 +952,8 @@ history reads `server.history.list`, `server.history.get_job` and `server.histor
 (deleting a job or resetting totals needs `moonraker_write`), and the
 HelixPrint plugin's reads: `server.helix.status`, `server.helix.3mf_conversions`,
 `server.helix.analysis`, `server.helix.journal`, `server.helix.config`,
-`server.helix.filament_usage`, `server.helix.storage`, `server.helix.plr.status`.
+`server.helix.filament_usage`, `server.helix.storage`, `server.helix.plr.status`,
+`server.helix.signal_migration`.
 
 The HelixPrint plugin's other methods are refused whatever the plugin's permissions,
 with `nil, err` naming the method (`<method> is not available to plugins`), because
@@ -1194,7 +1197,7 @@ local function draw(c, detail)
 
         local labels = {}
         if detail then
-            -- Gridlines at a whole-degree step (1, 2, 5, 10, 25, 50) labelled
+            -- Gridlines at a whole-degree step (1, 2, 5, 10, 25, 50) labeled
             -- at the left edge; the built-in graph picks its step the same way.
             local step = 50
             for _, s in ipairs({1, 2, 5, 10, 25, 50}) do

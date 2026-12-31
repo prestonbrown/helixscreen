@@ -37,11 +37,12 @@ HelixScreen starts when the installer finishes, and the full setup wizard runs, 
 
 1. **Touch Calibration**, only if the touchscreen needs it.
 2. **Language**, if none is set yet.
-3. **Network:** pick a Wi-Fi network, or continue if the Pad is already connected by Wi-Fi or Ethernet.
-4. **Connection:** Moonraker runs on the Pad itself, at `127.0.0.1` port `7125`. HelixScreen looks for it and fills it in; tap **Test Connection**, then continue.
-5. **Printer Identification:** pick the printer the Pad drives. If HelixScreen knows that model's hardware, it fills it in and skips the next steps; otherwise you pick the heaters, fans and other hardware yourself.
-6. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-7. **Summary**, or **Help Improve HelixScreen** when the printer's hardware was filled in for you.
+3. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+4. **Network:** pick a Wi-Fi network, or continue if the Pad is already connected by Wi-Fi or Ethernet.
+5. **Connection:** Moonraker runs on the Pad itself, at `127.0.0.1` port `7125`. HelixScreen looks for it and fills it in; tap **Test Connection**, then continue.
+6. **Identity:** pick the printer the Pad drives. If HelixScreen knows that model's hardware, it fills it in and skips the next steps; otherwise you pick the heaters, fans and other hardware yourself.
+7. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+8. **Review**, or **Updates & Data** when the printer's hardware was filled in for you.
 
 See [Getting Started](getting-started.md) for each wizard step. Worth doing first:
 

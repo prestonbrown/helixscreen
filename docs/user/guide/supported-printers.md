@@ -168,6 +168,8 @@ A true four-toolhead changer, running on the U1's built-in 3.5" screen. Each hea
 - **Screws-tilt calibration** run through the firmware, with a check first that asks you to take the PEI sheet off the bed, because probing through it gives wrong results
 - **Motor vibration compensation** (firmware 2.2.0 and newer): runs from the **Vertical Artifact Compensation** tile under **Advanced > Calibration**, and once calibrated the same tile turns it on or off. See [Calibration](calibration.md)
 - **Calibrations started elsewhere**: when Fluidd or the Snapmaker app starts a calibration, a banner at the top of the screen names it, and the move and home controls are grayed out while the printer moves itself
+- **SpoolLink** (PAXX firmware): a spool you link to a head in HelixScreen reaches SpoolLink, and one the firmware names appears in HelixScreen
+- **Failure detection** settings under [Safety & Alerts](settings/safety.md#spaghetti-detection): spaghetti detection and the bed clear check, each with the High or Low level the printer reports
 - **Print-start tracking** and near-certain recognition. Z-offset baby steps are temporary: the firmware re-applies each head's own stored offset at every tool change. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
 **Requirements:** SSH access, through either stock firmware 1.2 or newer (its **Root access** option) or PAXX Extended Firmware (SSH on by default). Reinstall after any firmware update. See [Installing on the Snapmaker U1](install-u1.md).
@@ -202,7 +204,7 @@ An enclosed four-head tool changer with a chamber heater. HelixScreen runs on th
 **What works:**
 - **Four toolheads**: pick up and park a head from the screen, and see which head is mounted, which are docked and which have filament
 - **Load and Unload per head**, also for a docked head, if the printer has the macros from [wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes). The stock macros don't pick up the head first, so without the fixes **Pick up...** and **Park** take the place of these buttons. With the fixes, HelixScreen refuses to change heads, load or unload while a print is paused, because each of these can swap the head in the middle of the job
-- **Tool offsets** from the printer's own calibration are shown. HelixScreen doesn't change them
+- **Tool offsets** are shown. With the fixes' calibration macro, the **Tool offsets** tile opens the printer's own calibration, which asks before it saves (see [Calibration](calibration.md#wondermaker-zr-ultra-and-zr-ultra-s))
 - **Bed mesh** runs the printer's own leveling, and the **Z offset calibration** asks for the first head, which carries the bed probe
 - **Print start steps** by name: heating, cleaning, homing, bed mesh
 
@@ -230,9 +232,9 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 | Printer | What is special | Status |
 |---|---|---|
 | **Creality Sonic Pad** | Its own 32-bit ARM build for the Sonic Pad's screen. Needs [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), the only firmware tested; stock Creality OpenWrt is untested | Supported |
-| **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a factory white-balance setting for the camera | Tested |
+| **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a white-balance correction for its screen | Tested |
 | **Elegoo Centauri Carbon 2 / 2 Combo** | Recognized on [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/), with the Combo's [CANVAS](filament.md#elegoo-canvas) four-color unit. A user confirmed it on the printer's own screen; see [Installing on the Centauri Carbon 2](install-cc2.md) | Community |
-| **Sovol M1D Essential and Advanced** | Recognized automatically with its fixed head and six swappable nozzles, each with its own temperature. The Advanced also has its chamber heater. Its screen, touch and tool changes work on a real one; the rest is tested in simulation only so far. Its panel is mounted sideways: if the picture is, set `HELIX_DISPLAY_ROTATION=90` in `helixscreen.env`. HelixScreen turns the backlight on when it starts; screen sleep blacks the picture but leaves the light on. Pressure advance can't be tuned for the six nozzles that share one extruder motor | Preliminary |
+| **Sovol M1D Essential and Advanced** | Recognized automatically with its fixed head and six swappable nozzles, each with its own temperature. The Advanced also has its chamber heater. Its screen, touch and tool changes work on a real one; the rest is tested in simulation only so far. Its panel is mounted sideways: if the picture is, set `HELIX_DISPLAY_ROTATION=90` in `helixscreen.env`. HelixScreen turns the backlight on when it starts and off during screen sleep (not yet tried on the printer). Pressure advance can't be tuned for the six nozzles that share one extruder motor | Preliminary |
 | **Creality Hi** | Recognized automatically as a bed-slinger with optional CFS | Preliminary |
 
 ---
@@ -248,6 +250,7 @@ These filament systems are not tied to one printer model. HelixScreen detects th
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger
 - **Bondtech INDX** (one Smart Head with passive tools in a dock; HelixScreen shows up to 64, the lanes scrolling sideways when they do not all fit), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
 - **Anycubic ACE Pro** through Anycubic's native firmware, or the ValgACE, BunnyACE, DuckACE or ACEPRO driver
+- **Bambu AMS, BMCU, ACE Pro and Creality CFS units run by AFC**, each drawn as the real unit. Bambu AMS on AFC has not been tried on real hardware yet
 
 Details on each are in [Filament Management](filament.md#ams--multi-material-systems).
 
@@ -285,6 +288,8 @@ If your printer is not listed above, it still works, using generic detection ins
 - [Screen sharing and remote control](screen-sharing.md) from a browser, and as a webcam in Mainsail and Fluidd
 
 The printer database (more than 100 models, including Voron, RatRig, Prusa MK4, VzBot, Elegoo Neptune, Sovol, Anycubic, Artillery, FLSUN, Kingroon, Zero G and more) adds the finishing touches: your printer's name, picture, bed size and preset options. Printers added in 1.1 include the VzBot 330 and 235, the FLSUN S1, S1 Pro and T1 Pro, and the base Creality K2. A printer missing from the database loses only those details; every control above still works.
+
+**Printers with a serial stock screen.** Some printers ship with a DWIN, TJC or Nextion display, such as the Creality Ender 5 Plus and the Ender 3 V2. That kind of screen has its own processor and runs its UI from firmware stored in the panel, and the mainboard sends it commands over a serial line. HelixScreen needs a Linux display it can draw on, so it cannot run on those screens. Run it as a [remote screen](../INSTALL.md#remote-screen-setup-run-on-a-separate-device) on a touchscreen attached to the Klipper host (a Raspberry Pi with a DSI or HDMI touchscreen works) or on a separate device, and point it at the printer's Moonraker. Replacing the stock panel with that touchscreen gives the same result in the original mounting spot.
 
 ---
 

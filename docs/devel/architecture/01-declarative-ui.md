@@ -50,7 +50,7 @@ flowchart TD
 | `lib/helix-xml/src/xml/lv_xml.c` | Engine core: create dispatch, subject lookup, binding elements |
 | `lib/helix-xml/src/xml/lv_xml_component.c` | Component registration, scopes, instantiation |
 | `lib/helix-xml/src/xml/lv_xml_expr.c` | Integer expression evaluator behind `cond="..."` and `<subject_expr>` |
-| [`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) | The ratchet gate counting imperative-UI violations |
+| [`scripts/check_imperative_ui.py`](../../../scripts/check_imperative_ui.py) | Counts imperative-UI violations; a design ratchet names new ones |
 
 ## How it works
 
@@ -92,7 +92,7 @@ Widget naming follows a three-level precedence, set in the engine at `lib/helix-
 
 Because components are plain files resolved by name, live editing works.
 
-**Nothing above is compiled in.** `ui_xml/` files are read from disk on first use, so an XML edit takes effect on the next launch with no `make` needed. With hot reload on you do not even relaunch: `XmlHotReloader` ([`src/application/xml_hot_reloader.cpp`](../../../src/application/xml_hot_reloader.cpp)) polls `ui_xml/` every 500 ms on a background thread, well-formedness-checks changed files with expat (no LVGL state touched off the main thread), re-registers changed components, and rebuilds the active panel/overlay/modal in place via `NavigationManager::rebuild_active_views()`. Invalid XML - mid-write truncation, syntax errors - is silently skipped; the existing UI stays live and the next poll retries. Hot reload defaults ON for native dev builds and OFF for cross-compiled release builds; `HELIX_HOT_RELOAD={0,1}` overrides either way ([`src/settings/runtime_config.cpp#hot_reload_enabled`](../../../src/settings/runtime_config.cpp)). Components whose scopes C++ extends after registration are exempt - `globals`, plus every component marked with `helix::keep_xml_component_registered()` ([`src/xml_registration.cpp`](../../../src/xml_registration.cpp)): the wizard scopes - because a fresh registration of those would lose theme tokens and breakpoint constants. Editing [`globals.xml`](../../../ui_xml/globals.xml) therefore still needs a relaunch.
+**Nothing above is compiled in.** `ui_xml/` files are read from disk on first use, so an XML edit takes effect on the next launch with no `make` needed. With hot reload on you do not even relaunch: `XmlHotReloader` ([`src/application/xml_hot_reloader.cpp`](../../../src/application/xml_hot_reloader.cpp)) polls `ui_xml/` every 500 ms on a background thread, well-formedness-checks changed files with expat (no LVGL state touched off the main thread), re-registers changed components, and rebuilds the active panel/overlay/modal in place via `NavigationManager::rebuild_active_views()`. Invalid XML - mid-write truncation, syntax errors - is silently skipped; the existing UI stays live and the next poll retries. Hot reload defaults ON for native dev builds and OFF for cross-compiled release builds; `HELIX_HOT_RELOAD={0,1}` overrides either way ([`src/settings/runtime_config.cpp#hot_reload_enabled`](../../../src/settings/runtime_config.cpp)). A component whose scope C++ extends after registration is exempt, because a fresh registration from the file would lose what C++ pushed into it: that is `globals` (theme tokens and breakpoint constants), plus any component marked with `helix::keep_xml_component_registered()` ([`src/xml_registration.cpp#keep_xml_component_registered`](../../../src/xml_registration.cpp)). Editing [`globals.xml`](../../../ui_xml/globals.xml) therefore still needs a relaunch.
 
 One trap follows directly from runtime loading: the XML and the binary can drift. XML referencing a widget that this binary never registered produces an unknown-element path, not a build error (`lib/helix-xml/src/xml/lv_xml.c#lv_xml_create`). If a layout change "does nothing", confirm the binary actually contains the C++ side of what the XML uses.
 
@@ -123,16 +123,24 @@ Events flow the other direction through the same registration idea: XML declares
 
 Structural conditionals avoid building both branches: `<if cond="expr">...</if>` / `<else>` builds only the matching side, and `<repeat count="4">` clones a fragment with the loop index available as bare `$i` or embedded `${i}` (`lib/helix-xml/src/xml/lv_xml.c#resolve_params` and `lib/helix-xml/src/xml/lv_xml.c#resolve_params/"Embedded"`). A `count` that names a subject rebuilds the fragment when that subject changes. Compound conditions stay in XML too - `<subject_expr name="x" expr="a or b gt c"/>` derives a new subject from existing ones via the integer-only evaluator in `lib/helix-xml/src/xml/lv_xml_expr.c`. Do not hand-write a C++ observer to combine subjects; the evaluator already does it.
 
-**A preset button, end to end.** One button in [`ui_xml/temp_graph_overlay.xml`](../../../ui_xml/temp_graph_overlay.xml) exercises every vocabulary above at once:
+**A preset button, end to end.** A material preset button on the temperature graph overlay exercises every vocabulary above. The overlay places a preset block with one line:
 
 ```xml
-<ui_button name="preset_1" width="48%" bind_text="preset_material_0_name">
-  <event_cb trigger="clicked" callback="on_temp_graph_preset_clicked"/>
-</ui_button>
+<heater_preset_strip name="nozzle_presets" heater="nozzle" heats_nozzle="1"/>
+```
+
+The strip ([`ui_xml/components/heater_preset_strip.xml`](../../../ui_xml/components/heater_preset_strip.xml)) lays out one [`heater_preset_button`](../../../ui_xml/components/heater_preset_button.xml) per preset, and for a material preset that places a [`filament_preset_button`](../../../ui_xml/components/filament_preset_button.xml), whose view extends `ui_button` and holds:
+
+```xml
+<event_cb trigger="clicked" callback="$callback"/>
+<!-- ... -->
+<text_body name="preset_material_name"
+           bind_text="preset_material_${slot}_name" long_mode="dots" style_max_width="100%">
 ```
 
 - `ui_button` is a custom widget, one of the files calling `lv_xml_register_widget`, registered by `ui_button_init()` from `register_xml_components()`.
-- `bind_text="preset_material_0_name"` resolves at creation against the globals scope. The subject is registered from C++ in [`src/settings/preset_materials.cpp`](../../../src/settings/preset_materials.cpp):
+- `$callback`, `$slot` and `${slot}` are component props, filled in by the component above. The heater pages pass `on_temp_graph_preset_clicked` and slots 0 to 2.
+- `bind_text="preset_material_${slot}_name"` resolves at creation against the globals scope. The subject is registered from C++ in [`src/settings/preset_materials.cpp`](../../../src/settings/preset_materials.cpp):
 
   ```cpp
   static constexpr const char* kNameSubjects[kPresetCount] = {
@@ -146,22 +154,24 @@ Structural conditionals avoid building both branches: `<if cond="expr">...</if>`
 
   (verbatim from [`src/settings/preset_materials.cpp#init_subjects`](../../../src/settings/preset_materials.cpp)). `SubjectManager::publish()` ([`include/subject_managed_panel.h#publish`](../../../include/subject_managed_panel.h)) registers the name in the current XML scope, globals at boot, and remembers it so teardown can withdraw the name before freeing the subject. When preset names load from settings, C++ writes the subject once and every bound button across every panel updates.
 
-- `<event_cb ... callback="on_temp_graph_preset_clicked"/>` resolves the name against C++ registrations, here the overlay's own table in [`src/ui/controls/ui_overlay_temp_graph.cpp#register_callbacks`](../../../src/ui/controls/ui_overlay_temp_graph.cpp):
+- The `callback` name resolves against C++ registrations, here the overlay's own table in [`src/ui/controls/ui_overlay_temp_graph.cpp#register_callbacks`](../../../src/ui/controls/ui_overlay_temp_graph.cpp):
 
   ```cpp
   register_xml_callbacks({
       {"on_temp_graph_preset_clicked", on_temp_graph_preset_clicked},
+      // ...
       {"on_temp_graph_custom_clicked", on_temp_graph_custom_clicked},
+      // ...
   });
   ```
 
-  The handler at [`src/ui/controls/ui_overlay_temp_graph.cpp#on_temp_graph_preset_clicked`](../../../src/ui/controls/ui_overlay_temp_graph.cpp) receives the click with the button's user data.
+  The handler ([`src/ui/controls/ui_overlay_temp_graph.cpp#on_temp_graph_preset_clicked`](../../../src/ui/controls/ui_overlay_temp_graph.cpp)) reads which preset was tapped from the button's name (`nozzle_preset_1`, or `nozzle_preset_off`).
 
-Three files, no direct references between them. The XML names a subject and a callback; C++ publishes both by name; the engine ties them at instantiation. This is the shape essentially every interactive element in the app takes.
+No direct references between the XML and the C++. The XML names a subject and a callback; C++ publishes both by name; the engine ties them at instantiation. This is the shape essentially every interactive element in the app takes.
 
-The overlay those three files produce, as the user meets it - the preset buttons bottom-right are the excerpt's `preset_1`/`preset_2`/`preset_3` widgets, their labels ("PLA", "PETG", "ABS") arriving through the `preset_material_*` subjects that [`preset_materials.cpp`](../../../src/settings/preset_materials.cpp) registers (the faulted chamber card in the right column carries the shared banner from [`components/chamber_fault_banner.xml`](../../../ui_xml/components/chamber_fault_banner.xml)):
+The overlay as the user meets it - the preset buttons bottom-right are the strip's buttons, their labels ("PLA", "PETG", "ABS") arriving through the `preset_material_*` subjects that [`preset_materials.cpp`](../../../src/settings/preset_materials.cpp) registers:
 
-<img src="../../images/screenshot-temp-graph-overlay.png" alt="The temperature graph overlay: chart, current/target card, preset buttons, and the faulted chamber card in the right column" width="800"/>
+<img src="../../images/screenshot-temp-graph-overlay.png" alt="The temperature graph overlay opened for the nozzle: series chips and chart on the left, current/target card and preset buttons on the right" width="800"/>
 
 ### The globals scope: where subjects live
 
@@ -173,13 +183,13 @@ The ownership split matters at teardown: XML-declared subjects are owned by the 
 
 ### Custom widgets and the engine that runs them
 
-The widget-processor table is not only built-ins. About forty-five files under `src/` call `lv_xml_register_widget()` to teach the engine new tags - the visual vocabulary of the app: `ui_card`, `ui_button`, `ui_dialog`, `ui_icon`, `ui_markdown`, `ui_spinner`, `ui_switch`, `ui_text_input`, `ui_temp_display`, `ui_carousel`, `helix_sparkline`, canvas widgets like `ui_bed_mesh` and `ui_gcode_viewer`, and more (full list: `rg -l 'lv_xml_register_widget' src/`). Each file pairs a *create* handler (runs once per instance, sets defaults) with an *apply* handler (runs on attribute application, may run again). [`src/ui/components/ui_card.cpp`](../../../src/ui/components/ui_card.cpp) is the cleanest example and a tour stop below.
+The widget-processor table is not only built-ins. About fifty files under `src/` call `lv_xml_register_widget()` to teach the engine new tags - the visual vocabulary of the app: `ui_card`, `ui_button`, `ui_dialog`, `ui_icon`, `ui_markdown`, `ui_spinner`, `ui_switch`, `ui_text_input`, `ui_temp_display`, `ui_carousel`, `helix_sparkline`, canvas widgets like `ui_bed_mesh` and `ui_gcode_viewer`, and more (full list: `rg -l 'lv_xml_register_widget' src/`). Each file pairs a *create* handler (runs once per instance, sets defaults) with an *apply* handler (runs on attribute application, may run again). [`src/ui/components/ui_card.cpp`](../../../src/ui/components/ui_card.cpp) is the cleanest example and a tour stop below.
 
 The engine those files register into is not LVGL's code. `lib/helix-xml/` is a permanent hard fork of the XML engine LVGL removed from core in v9.5. It is MIT-licensed, lives in its own repository (prestonbrown/helix-xml), and upstream is us: there is no LVGL-side upstream to track. Engine changes are committed directly in the submodule, then the bumped pointer is committed here; the `patches/*.patch` workflow applies only to third-party submodules, never to this one. Because LVGL now sells an XML-based product (LVGL Pro / SquareLine), there is a clean-room rule for anything their commercial offering also has - read [`HELIX_XML_FORK.md`](../HELIX_XML_FORK.md) (listed below) before touching the engine.
 
 ## Patterns & gotchas
 
-- **The rules are a ratchet.** New code must be fully declarative - no `lv_obj_add_event_cb()`, no `lv_label_set_text()` on XML-owned widgets, no imperative visibility flips, no C++ styling. The tree still carries a couple of dozen known violations, tracked in prestonbrown/helixscreen#1140. Run `scripts/check_imperative_ui.py --list` to see them by category (visibility, text, style, event). The count may fall, never rise. Existing imperative sites are debt, not precedent. Chapter 15 covers the payoff plan.
+- **The rules are a ratchet.** New code must be fully declarative - no `lv_obj_add_event_cb()`, no `lv_label_set_text()` on XML-owned widgets, no imperative visibility flips, no C++ styling. The tree still carries a few known violations, tracked in prestonbrown/helixscreen#1140. Run `scripts/check_imperative_ui.py --list` to see them by category (visibility, text, style, event). A change that adds one gets a design-ratchet warning, which means: find the binding. Existing imperative sites are debt, not precedent. Chapter 15 covers the payoff plan.
 - **Name every component instantiation, and look widgets up by name.** Instance names beat `<view>` names, but a `<view name>` is shared by *every* instance of the component - fine for a singleton panel, useless for a repeated row. C++ finds a widget with `helix::ui::find_required(root, name, owner)` when the XML must contain it (a miss logs once, and aborts under strict UI checks) or `find_optional(root, name)` when it may be absent (inside `<if>`, omitted by a layout variant, plugin XML) ([`include/ui/ui_widget_helpers.h#find_required`](../../../include/ui/ui_widget_helpers.h)). [`scripts/check_required_names.py`](../../../scripts/check_required_names.py) checks every literal `find_required` name against each layout variant of the component. Child-index access breaks the moment a layout changes.
 - **XML callbacks are table entries, not member pointers.** A `register_xml_callbacks` lambda cannot capture (a `static_assert` says so); per-instance state comes from `lv_event_get_user_data()` or the owner's `get_global_*()` accessor. `event_user_int()`, `event_checked()` and `event_selected()` in the same header read the common payloads.
 - **Chrome lives in components; C++ places it.** UI that C++ used to build widget by widget is a component C++ creates with `lv_xml_create()`, and C++ keeps only what XML cannot express: measured placement, per-frame animation and data. A component with a slot owns the container its callers fill, so callers never find a container by name (`lv_xml_component_get_slot(instance, "slot")`). The shapes in the tree:
@@ -208,7 +218,7 @@ The engine those files register into is not LVGL's code. `lib/helix-xml/` is a p
 
 Read in this order; about 25 minutes total.
 
-1. [`ui_xml/temp_graph_overlay.xml#temp_graph_overlay`](../../../ui_xml/temp_graph_overlay.xml) - a whole live overlay in one file. Notice the orthogonal `<styles>` pairs driven by `bind_style_if cond=`, the structural `<if cond="ui_is_portrait eq 0">` branches for landscape and portrait, `bind_text` on the `preset_1` buttons, and the shared component instantiation (`<chamber_fault_banner/>`).
+1. [`ui_xml/temp_graph_overlay.xml#temp_graph_overlay`](../../../ui_xml/temp_graph_overlay.xml) - a whole live overlay in one file. Notice the orthogonal `<styles>` pairs driven by `bind_style_if cond=`, the structural `<if cond="ui_is_portrait eq 0">` branches for landscape and portrait, and the shared component instantiations (`<heater_preset_strip/>`, `<chamber_fault_banner/>`).
 2. [`ui_xml/overlay_panel.xml`](../../../ui_xml/overlay_panel.xml) - the wrapper component those panels extend: positioning, header, and the content slot convention.
 3. [`src/xml_registration.cpp#register_xml`](../../../src/xml_registration.cpp) - the `register_xml()` helper: path resolution and the LVGL drive-letter prefix. Then `register_xml_on_first_use()` in the same file, the loader every other component goes through.
 4. [`src/application/application_startup.cpp#register_widgets`](../../../src/application/application_startup.cpp) - `register_widgets()` (the first wave of C++ widget registrations, through `register_custom_widgets()`), then `src/application/application_startup.cpp#register_xml_components` `register_xml_components()` and its hot-reloader wiring, and finally `src/application/session_wiring.cpp#create_app_layout`, the single `lv_xml_create` that instantiates the root layout. This is the whole boot ordering in four stops.
@@ -216,4 +226,4 @@ Read in this order; about 25 minutes total.
 6. `lib/helix-xml/src/xml/lv_xml.c#lv_xml_get_subject` - `lv_xml_get_subject`: the component-scope-then-globals walk, and the WARN on miss you will grep for.
 7. `lib/helix-xml/src/xml/lv_xml.c#lv_xml_init` - the `bind_*` pseudo-widget registrations; the entire binding-element vocabulary in ~25 lines.
 8. [`src/ui/components/ui_card.cpp#ui_card_xml_create`](../../../src/ui/components/ui_card.cpp) - one custom widget end to end: the create handler (runs once), theme style attach, and `ui_card_register()` at [`src/ui/components/ui_card.cpp#ui_card_register`](../../../src/ui/components/ui_card.cpp) calling `lv_xml_register_widget("ui_card", ...)`.
-9. [`src/application/xml_hot_reloader.cpp`](../../../src/application/xml_hot_reloader.cpp) - the non-reloadable component list and why; read down through the polling loop for the expat pre-check and the silent-skip behavior.
+9. [`src/application/xml_hot_reloader.cpp`](../../../src/application/xml_hot_reloader.cpp) - which components are skipped and why; read down through the polling loop for the expat pre-check and the silent-skip behavior.
