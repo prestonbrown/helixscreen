@@ -508,7 +508,7 @@ TEST_CASE("a file's head gives its printer, nozzles, flow types and hottest targ
         {"a head that declares nothing", "G28\nG1 X5 Y5\n", "", Sizes{}, Types{}, std::nullopt,
          std::nullopt},
         {"Orca's flow types, in order; a forced Standard is unstated",
-         "; extruder_variant_list = \"\";\"\";\"High Flow\"\n"
+         "; extruder_variant_list = \"\";\"\";\"High Flow\";\"\"\n"
          "; nozzle_volume_type = ,High Flow,Standard,Standard\n",
          "", Sizes{}, Types{"", "high_flow", "standard", ""}, std::nullopt, std::nullopt},
         {"a list of names nobody knows says nothing", "; nozzle_volume_type = Turbo,Turbo\n", "",
