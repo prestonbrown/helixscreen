@@ -3,6 +3,7 @@
 
 #include "ui_widget_ref.h"
 
+#include "ams_types.h"
 #include "filament_mapper.h"
 
 #include <cstddef>
@@ -44,7 +45,7 @@ class FilamentSlotPicker {
     /// slots past it are not listed.
     static constexpr std::size_t kMaxPickerRows = 32;
     /// Rows naming no slot: room for every lane as such a row, and two more answers.
-    static constexpr std::size_t kMaxExtraRows = kMaxPickerRows + 2;
+    static constexpr std::size_t kMaxExtraRows = helix::kAmsMaxSlots + 2;
 
     /// An answer that names no slot.
     struct Choice {

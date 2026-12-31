@@ -225,7 +225,8 @@ void SpoolmanPanel::before_show() {
 
 bool SpoolmanPanel::show_for_place(lv_obj_t* parent, helix::ui::SpoolPlace place,
                                    std::function<void()> used, std::function<void()> new_spool) {
-    if (overlay_root_ && helix::nav::is_in_stack(overlay_root_)) {
+    const bool open = overlay_root_ && helix::nav::is_in_stack(overlay_root_);
+    if (open && (choosing_ || !used)) {
         return false;
     }
     // A save for the place that has not landed would list it as it was.
@@ -235,6 +236,15 @@ bool SpoolmanPanel::show_for_place(lv_obj_t* parent, helix::ui::SpoolPlace place
     }
     pending_ = Choosing{std::move(place), std::move(used), std::move(new_spool),
                         helix::AmsState::instance().backend_generation()};
+    if (open) {
+        // The caller covers the list the user was browsing: it closes, and the list below
+        // is the one to choose from. Its New Spool opens a form of its own.
+        const std::function<void()> uncover = std::exchange(pending_->used, {});
+        pending_->new_spool = {};
+        before_show();
+        uncover();
+        return true;
+    }
     const bool shown = show(parent);
     if (!shown) {
         pending_.reset();
@@ -277,6 +287,11 @@ void SpoolmanPanel::on_activate() {
 #endif
 }
 
+static helix::LinkedSpool external_spool_link() {
+    return helix::spool_link_of(
+        helix::AmsState::instance().get_external_spool_info().value_or(helix::SlotInfo{}));
+}
+
 void SpoolmanPanel::watch_places() {
     if (choosing_) {
         return;
@@ -293,16 +308,27 @@ void SpoolmanPanel::watch_places() {
             }
         },
         ams.get_subjects_lifetime());
-    // The external spool is the active one where it feeds, so the list is read again.
+    // The external spool is the active one where it feeds, so the list is read again when
+    // another spool is there. Its subject also reports weights and unchanged re-reads.
+    external_link_ = external_spool_link();
     external_observer_ = observe<int>(
         ams.get_external_spool_color_subject(), this,
         [](SpoolmanPanel* self, int) {
-            if (!self->cached_spools_.empty()) {
-                self->preserve_scroll_ = true;
-                self->load_spools(/*quiet=*/true);
+            const helix::LinkedSpool now = external_spool_link();
+            if (now == std::exchange(self->external_link_, now) || self->cached_spools_.empty()) {
+                return;
             }
+            self->preserve_scroll_ = true;
+            self->load_spools(/*quiet=*/true);
         },
         ams.get_subjects_lifetime());
+}
+
+std::optional<int> SpoolmanPanel::choosing_for() const {
+    if (!choosing_ || !overlay_root_ || !helix::nav::is_in_stack(overlay_root_)) {
+        return std::nullopt;
+    }
+    return choosing_->place.slot_index;
 }
 
 void SpoolmanPanel::on_ui_destroyed() {
@@ -334,7 +360,7 @@ void SpoolmanPanel::on_deactivating(DeactivateReason reason) {
         source_.reset();
         history_.reset();
     }
-    choosing_.reset();
+    // choosing_ stays: a view that covers the list hands it back with its chip and Use buttons.
 
     search_debounce_.cancel();
 
@@ -429,6 +455,7 @@ void SpoolmanPanel::load_spools(bool quiet) {
             spdlog::debug("[{}] Received {} spools", name, listing.spools.size());
             tok.defer([this, listing = std::move(listing)]() {
                 cached_spools_ = listing.spools;
+                catalog_ids_ = listing.catalog_ids;
 #if !defined(HELIX_PLATFORM_ESP32)
                 // The lane history comes newest first and states no times to sort by.
                 if (!history_) {
@@ -439,9 +466,13 @@ void SpoolmanPanel::load_spools(bool quiet) {
                 populate_spool_list();
             });
         },
-        [this, name, tok](const std::string& message) {
+        [this, name, tok, quiet](const std::string& message) {
             spdlog::error("[{}] Failed to fetch spools: {}", name, message);
-            tok.defer([this]() {
+            tok.defer([this, quiet]() {
+                if (quiet && !cached_spools_.empty()) {
+                    populate_spool_list(); // nobody asked for this read: the rows it had
+                    return;
+                }
                 cached_spools_.clear();
                 update_search_hint(0);
                 lv_subject_set_int(&location_filter_shown_subject_, 0);
@@ -694,7 +725,10 @@ void SpoolmanPanel::use_spool(int row_id) {
     helix::ui::SpoolPick pick{*found, {}};
     std::optional<helix::printer::FilamentCatalog> catalog;
     if (history_) {
-        pick.catalog_id = history_->catalog_id(found->id);
+        const auto listed = static_cast<size_t>(-found->id - 1);
+        if (found->id < 0 && listed < catalog_ids_.size()) {
+            pick.catalog_id = catalog_ids_[listed];
+        }
         pick.spool.id = 0;
         if (!pick.catalog_id.empty()) {
             catalog = helix::printer::FilamentCatalog::load_full();

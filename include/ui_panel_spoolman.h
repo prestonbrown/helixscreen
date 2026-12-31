@@ -89,6 +89,9 @@ class SpoolmanPanel : public OverlayBase {
     bool show_for_place(lv_obj_t* parent, helix::ui::SpoolPlace place,
                         std::function<void()> used = {}, std::function<void()> new_spool = {});
 
+    /// The slot the list is open to fill, also while another view covers it.
+    [[nodiscard]] std::optional<int> choosing_for() const;
+
     /**
      * @brief Refresh spool list from Spoolman server
      *
@@ -124,6 +127,8 @@ class SpoolmanPanel : public OverlayBase {
     /// source_ when it is the lane history, else null.
     std::shared_ptr<helix::LaneHistorySpoolSource> history_;
     std::vector<SpoolInfo> cached_spools_;
+    std::vector<std::string>
+        catalog_ids_; ///< the lane history's products, as SpoolListing has them
     std::vector<SpoolInfo> filtered_spools_; ///< Filtered view of cached_spools_
     int active_spool_id_ = -1;
     std::string currency_; ///< Spoolman's currency code, for the spool menu's price line
@@ -138,6 +143,7 @@ class SpoolmanPanel : public OverlayBase {
     /// While browsing, the rows follow what the lanes and the external spool hold.
     ObserverGuard lanes_observer_;
     ObserverGuard external_observer_;
+    helix::LinkedSpool external_link_; ///< the external spool the list was last read for
     void watch_places();
     /// Set by before_show(): the next activation is a fresh open, not an uncover.
     bool fresh_open_ = false;

@@ -220,6 +220,9 @@ void FilamentSlotPicker::publish(const Options& options, const std::vector<std::
     lv_subject_set_int(&s_auto_selected, options.offer_auto && current_selection_.is_auto ? 1 : 0);
     lv_subject_set_string(&s_auto_text, lv_tr("Auto"));
     const std::size_t extras = std::min(options.extra_choices.size(), kMaxExtraRows);
+    for (IndexedSubjectPool* pool : {&s_extra_text, &s_extra_note, &s_extra_off}) {
+        pool->ensure_size(extras);
+    }
     for (std::size_t k = 0; k < extras; ++k) {
         const Choice& choice = options.extra_choices[k];
         s_extra_text.set_string(k, choice.text);

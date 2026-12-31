@@ -260,7 +260,8 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
 
     lv_obj_t* extra = find_on_screen("extra_choice_0");
     REQUIRE(extra != nullptr);
-    lv_obj_t* card = lv_obj_get_parent(extra);
+    lv_obj_t* card =
+        lv_obj_get_parent(lv_obj_get_parent(extra)); // the rows have a list of their own
     lv_obj_update_layout(card);
 
     const int32_t screen_w = lv_display_get_horizontal_resolution(lv_display_get_default());
@@ -271,5 +272,13 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
     CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_DOTS);
     // The row's label grows to the cap, not to whatever the title leaves it.
     CHECK(lv_obj_get_width(card) == screen_w - 2 * theme_manager_get_spacing("space_md"));
+
+    // Every lane and two more answers, as Use... asks on the largest system.
+    options.extra_choices.assign(helix::kAmsMaxSlots + 2, {"lane"});
+    picker.show(
+        lv_screen_active(), lv_obj_find_by_name(panel_, "btn_unload"), {},
+        helix::ui::FilamentSlotPicker::Selection{},
+        [](const helix::ui::FilamentSlotPicker::Selection&) {}, options);
+    CHECK(find_on_screen(fmt::format("extra_choice_{}", helix::kAmsMaxSlots + 1).c_str()));
     picker.hide();
 }

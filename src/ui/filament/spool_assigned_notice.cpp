@@ -209,7 +209,10 @@ void show_assigned_toast(const AssignedSpool& spool,
                 // what this save put in: anything that changed it since wins.
                 const SlotInfo now = spool_change::read_place(undo->slot_index, undo->read_target)
                                          .value_or(SlotInfo{});
-                if (!spool_assign::undo_still_applies(now, undo->after)) {
+                // Nor may the spool that comes back sit in another lane by now.
+                if (!spool_assign::undo_still_applies(now, undo->after) ||
+                    (!target && spool_change::lane_holding_spool(spool_link_of(undo->before),
+                                                                 undo->slot_index) >= 0)) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
                         lv_tr("Not undone: the lane changed since that save."), 4000);

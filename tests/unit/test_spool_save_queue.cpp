@@ -758,12 +758,19 @@ TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is le
         CHECK(lane(2).spoolman_id == 9);
         CHECK(lane(2).remaining_weight_g == Catch::Approx(640.0f));
     }
-    SECTION("Undo leaves an old lane that was filled since") {
+    SECTION("Undo does not bring back a spool another lane holds by now") {
+        put_in_lane(1, 7);
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lane(0).spoolman_id == 9);
+        CHECK(lane(2).spoolman_id == 0);
+    }
+    SECTION("Undo touches neither lane once the old one was filled again") {
         describe_lane(2, "PETG");
         toasts.shown.clear();
         REQUIRE(helix::ui::fire_last_toast_action());
         settle();
-        CHECK(lane(0).spoolman_id == 7);
+        CHECK(lane(0).spoolman_id == 9);
         CHECK(lane(2).material == "PETG");
         REQUIRE(messages().size() == 1);
         CHECK(messages()[0].find(from) != std::string::npos);

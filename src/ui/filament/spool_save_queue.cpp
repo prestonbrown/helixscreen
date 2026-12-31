@@ -306,14 +306,20 @@ void offer_existing_spool(const SpoolInfo& spool, int slot_index, const helix::L
 
 } // namespace
 
+/// Why a write did not take, for a sentence; the printer's own words when it gave any.
+static std::string why_not(PendingOutcome outcome, const std::string& reason) {
+    std::string why = without_period(reason);
+    if (!why.empty()) {
+        return why;
+    }
+    return outcome == PendingOutcome::TimedOut ? lv_tr("the printer did not confirm it")
+                                               : lv_tr("the printer refused it");
+}
+
 std::string not_saved_message(PendingOutcome outcome, const std::string& reason,
                               const std::string& suggestion, SavedPart saved) {
     const bool unanswered = outcome == PendingOutcome::TimedOut;
-    std::string why = without_period(reason);
-    if (why.empty()) {
-        why =
-            unanswered ? lv_tr("the printer did not confirm it") : lv_tr("the printer refused it");
-    }
+    const std::string why = why_not(outcome, reason);
     const char* head =
         saved == SavedPart::Spool ? lv_tr("The spool was added, but the lane didn't take it: {}.")
         : saved == SavedPart::Record ? lv_tr("The spool's record was saved, but not the lane: {}.")
@@ -968,6 +974,16 @@ void SpoolSaveQueue::undo_assignment(int slot_index, const std::function<AmsErro
         warn(lv_tr("Not undone: the lane changed since that save."));
         return;
     }
+    // Both places go back or neither does, so the old lane is judged before the first write.
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (backend) {
+        const SlotInfo now = backend->get_slot_info(from.slot);
+        if (spool_link_of(now) != spool_link_of(from.held) && !still_let_go(now, from.held)) {
+            warn(fmt::format(fmt::runtime(lv_tr("Not undone: {} changed since that save.")),
+                             from.name));
+            return;
+        }
+    }
     // Neither place takes another change until both writes are answered.
     lanes_[slot_index].gives_spool = true;
     lanes_[from.slot].gives_spool = true;
@@ -977,11 +993,14 @@ void SpoolSaveQueue::undo_assignment(int slot_index, const std::function<AmsErro
         slot_index, restore,
         reply("SpoolSaveQueue::undo_restored", [this, warn, slot_index,
                                                 from](const Written& restored) {
-            const auto not_undone = [warn](const std::string& reason) {
-                warn(fmt::format(fmt::runtime(lv_tr("Not undone: {}")), reason));
+            // The place has its old spool back by then; only the moved one is left over.
+            const auto not_put_back = [warn, name = from.name] {
+                warn(fmt::format(fmt::runtime(lv_tr("The spool could not be put back on {}.")),
+                                 name));
             };
             if (restored.outcome != PendingOutcome::Echoed) {
-                not_undone(restored.reason);
+                warn(fmt::format(fmt::runtime(lv_tr("Not undone: {}")),
+                                 why_not(restored.outcome, restored.reason)));
                 release(slot_index, from.slot);
                 return;
             }
@@ -992,16 +1011,16 @@ void SpoolSaveQueue::undo_assignment(int slot_index, const std::function<AmsErro
                 release(slot_index, from.slot);
                 return;
             }
-            if (!put_spool_back(from.slot, from.held,
-                                reply("SpoolSaveQueue::undo_put_back",
-                                      [this, not_undone, slot_index, from](const Written& written) {
-                                          if (written.outcome != PendingOutcome::Echoed) {
-                                              not_undone(written.reason);
-                                          }
-                                          release(slot_index, from.slot);
-                                      }))) {
-                warn(fmt::format(fmt::runtime(lv_tr("Not undone: {} changed since that save.")),
-                                 from.name));
+            if (!put_spool_back(
+                    from.slot, from.held,
+                    reply("SpoolSaveQueue::undo_put_back",
+                          [this, not_put_back, slot_index, from](const Written& written) {
+                              if (written.outcome != PendingOutcome::Echoed) {
+                                  not_put_back();
+                              }
+                              release(slot_index, from.slot);
+                          }))) {
+                not_put_back();
                 release(slot_index, from.slot);
             }
         }));
