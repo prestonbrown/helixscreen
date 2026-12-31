@@ -336,8 +336,8 @@ A list built from lately held filaments has no menu: tapping a row is the same a
 **A spool that isn't listed:**
 
 1. Tap **New Spool** on the list. The slot's editor opens on a new full 1 kg spool.
-2. Tap **Filament** and pick what the spool is (see [The Filament page](#the-filament-page)), then tap **Color**. Brands you have [starred](#favorite-filaments) are near the top of the brand list.
-3. Set its weight if it isn't full.
+2. The [Filament page](#the-filament-page) opens: pick what the spool is. Then tap a color on the form; the circle at the end of the row opens the color panel.
+3. Set its weight if it isn't a full 1 kg. A size under **Full spool of** on the keypad sets both the size and what is left.
 4. With Spoolman set up, tick **Add to Spoolman** to add the spool to Spoolman as well, or leave it unticked to keep the spool on this slot only. With a label printer set up, tick **Print label** to print the spool's label when you save: see [Labels for New Spools](label-printing.md#labels-for-new-spools).
 5. Tap **Save**. **Save** stays off until the spool has a filament, a color and a material, and the line above it says which is missing.
 
@@ -349,7 +349,13 @@ Tap **Filament** on the summary to say what the spool is.
 2. Pick the **brand** on the left.
 3. Tap the **product** on the right. Each shows its material. The page closes and the summary takes the product's material and temperatures. The **star** at the right of a product makes it a [favorite](#favorite-filaments) without picking it.
 
-The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. **Other**, under a brand, takes the brand without a product and then asks which material it is; Back returns to the products. Back closes the page without picking. Nothing is written until you tap **Save** on the summary.
+The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. A brand only your Spoolman spools have is listed too, with their filaments.
+
+- **+ New Filament**, last under a brand: type its name, material and temperatures, then tap **Use Filament**.
+- **+ New Brand**, last in the brand list: the same, with a new brand. While searching it carries your text over.
+- **SpoolmanDB** appears in the brand list when a search finds filaments there. A pick fills color, temperatures, size and empty weight.
+
+Back closes the page without picking. Nothing is written until you tap **Save** on the summary.
 
 A slot with no filament picked yet reads **Not set**.
 
@@ -387,7 +393,7 @@ If the printer refuses a setting, a message says why and the setting goes back t
 
 ### Spoolman Details
 
-On a slot linked to a Spoolman spool, **Spoolman Details** on the summary opens the spool's **Price**, **Location**, **Lot/Batch Nr** and **Notes**, plus **Print Label** when a label printer is set up. They are saved to the spool in Spoolman when you tap **Save** on the summary.
+**Spoolman Details** on the summary, on a slot linked to a Spoolman spool or a spool being added to Spoolman, opens the spool's **Spool size (g)**, **Empty spool (g)**, **Price**, **Location**, **Lot/Batch Nr** and **Notes**, plus **Print Label** when a label printer is set up. They are saved to the spool in Spoolman when you tap **Save** on the summary.
 
 ### Clearing a slot
 

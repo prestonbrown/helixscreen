@@ -98,7 +98,7 @@ instead.
 |------|-------|----------------|---------|
 | Slot editor (`AmsEditOverlay`) | `ColorPickerPage`, an overlay page: back arrow, readout and switch in the header, the picker filling the body | Filament, filament recents led by the printer's lane colors | The page edits the editor's draft live and shows a header **Confirm** (`ColorPickerConfig::confirm`): Confirm saves the pick at once, Back drops it |
 | LED control (`ui_led_control_overlay.cpp`) | `ColorPickerPanel`: the color page with Confirm; Back puts the previewed color back | Led, LED recents | Confirm (`set_remember_on_confirm(true)`) |
-| Spool editor, new filament panel, toolhead and unit colors | `ColorPickerPanel` | Filament, filament recents | The host's save, or the wizard's new filament |
+| Spool editor, toolhead and unit colors | `ColorPickerPanel` | Filament, filament recents | The host's save |
 | Theme editor (`ThemeEditorOverlay`) | Inline beside (or, at micro, below) the role bars, `compact_strip` | Theme, `Custom` strip of the theme's own colors | The header's Save |
 
 | Part | What it is |
@@ -125,7 +125,7 @@ and `Kind::Led`, in the order colors joined, newest first, de-duplicated and cap
 per printer). A list never written reads as its seed, so a fresh install's strip is not empty. A
 color already listed keeps its place, so swatches never move because of a pick. A new color joins its list when the host commits it, never while browsing: the slot editor's save once
 the lane holds it (every color of a multi-color spool, in one settings write through
-`remember_all()`), the Spoolman edit's save, the wizard's new filament, the LED picker's Done.
+`remember_all()`), the Spoolman edit's save, the LED picker's Done.
 
 **The theme editor.** Edit Theme Colors (`ThemeEditorOverlay`,
 `ui_xml/theme_editor_overlay.xml`) has no section header, footer or picker readout: the theme's 16

@@ -325,7 +325,7 @@ No Save goes out from a filament workflow (prestonbrown/helixscreen#2234):
 - **The header's Save is left out of filament screens.** `header_bar` shows its
   icon-only green check from `z_offset_save_subject` (default
   `z_offset_save_available`, forwarded by `overlay_panel`). Every filament screen
-  with a header (the lane editor, device operations, humidity, the spool wizard,
+  with a header (the lane editor, device operations, humidity,
   Spoolman, cold pull, CFS chute calibration), and the shared screens a
   filament flow opens (the color picker, the temperature graph), passes it empty, which keeps the
   button hidden: there it sits where the screen's own confirm would, and a tap
