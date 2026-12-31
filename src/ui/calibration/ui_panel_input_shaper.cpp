@@ -681,7 +681,10 @@ void InputShaperPanel::on_preflight_error(const std::string& message) {
         return;
 
     spdlog::error("[InputShaper] Pre-flight failed: {}", message);
-    on_calibration_error("Accelerometer not responding. Check wiring and connection.");
+    // A homing that failed never reached the accelerometer.
+    on_calibration_error(calibrator_ && calibrator_->homing_failed()
+                             ? message
+                             : "Accelerometer not responding. Check wiring and connection.");
 }
 
 void InputShaperPanel::calibrate_all() {
