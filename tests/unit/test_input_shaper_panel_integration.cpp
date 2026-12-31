@@ -410,9 +410,11 @@ class InputShaperPreviewFixture : public InputShaperDeltaFixture {
         return ispta::InputShaperPanelTestAccess::sweep_chart(*panel_);
     }
 
-    /// Every clean point's column value is on the drawn curve. STANDARD
+    /// Every clean point's three directions, summed and weighted as Klipper
+    /// does, are on
+    /// the drawn curve. STANDARD
     /// stores 200 of the 201-slot grid, so one point may be picked out.
-    [[nodiscard]] bool chart_shows(SweepColumn column) const {
+    [[nodiscard]] bool chart_shows_klippers_sum() const {
         if (chart().chart() == nullptr || chart().preview().points().empty()) {
             return false;
         }
@@ -422,7 +424,7 @@ class InputShaperPreviewFixture : public InputShaperDeltaFixture {
             if (!p.clean) {
                 continue;
             }
-            const float v = sweep_column_value(p, column);
+            const float v = p.psd_xyz() * helix::calibration::shaper_power_weight(p.freq_hz);
             if (std::find(amps.begin(), amps.end(), v) == amps.end()) {
                 ++missing;
             }
@@ -448,7 +450,7 @@ TEST_CASE_METHOD(InputShaperPreviewFixture, "the measuring view draws the live s
 
     REQUIRE(run_until([&] { return subject_int("is_measuring_has_chart") == 1; }));
     CHECK(panel_state() == 1);
-    CHECK(chart_shows(SweepColumn::X));
+    CHECK(chart_shows_klippers_sum());
 
     // Analyzing: the stream is finishing or done, the curve stays up.
     REQUIRE(run_until(

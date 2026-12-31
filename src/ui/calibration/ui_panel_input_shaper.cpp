@@ -41,6 +41,7 @@
 #include "shaper_response.h"
 #include "shaper_selection.h"
 #include "theme_manager.h"
+#include "toolhead_homing.h"
 #include "translation_loader.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -636,9 +637,10 @@ void InputShaperPanel::proceed_with_preflight(char axis) {
     recommended_type_.clear();
     recommended_freq_ = 0.0f;
 
-    // Show checking accelerometer status
+    // The accelerometer check homes first when it has to, and that is the long part.
     snprintf(is_measuring_axis_label_buf_, sizeof(is_measuring_axis_label_buf_), "%s",
-             lv_tr("Checking accelerometer..."));
+             helix::toolhead_is_homed(get_printer_state()) ? lv_tr("Checking accelerometer...")
+                                                           : lv_tr("Homing..."));
     lv_subject_set_string(&is_measuring_axis_label_, is_measuring_axis_label_buf_);
     lv_subject_set_string(&is_measuring_step_label_, "");
     lv_subject_set_int(&is_measuring_progress_, 0);
@@ -889,7 +891,7 @@ void InputShaperPanel::begin_axis_preview(char axis) {
                                    preview_facts_, axis == 'X' ? helix::calibration::SweepAxis::X
                                                                : helix::calibration::SweepAxis::Y)
                              : std::nullopt;
-    if (!sweep_chart_.begin(host, axis, target)) {
+    if (!sweep_chart_.begin(host, target)) {
         spdlog::debug("[InputShaper] No live chart for axis {} (socket {}, reachable {})", axis,
                       preview_facts_.socket_path, preview_facts_.socket_reachable);
     }

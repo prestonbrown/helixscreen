@@ -109,7 +109,7 @@ namespace helix::calibration {
 
 struct ShaperCsvData {
     std::vector<float> frequencies;                 // Frequency bins (Hz)
-    std::vector<float> raw_psd;                     // Raw PSD for requested axis
+    std::vector<float> raw_psd;                     // psd_xyz, else the axis' own column
     std::vector<ShaperResponseCurve> shaper_curves; // Per-shaper filtered responses
 };
 
@@ -122,7 +122,7 @@ ShaperCsvData parse_shaper_csv(const std::string& csv_path, char axis);
 
 1. Reads the header line and identifies column indices by name
 2. Detects shaper columns by matching `name(freq)` pattern in headers
-3. Selects `psd_x` or `psd_y` based on the `axis` parameter
+3. Selects `psd_xyz`, the column Klipper fits its shapers to; `psd_x` or `psd_y` (by the `axis` parameter) only when a file has no sum
 4. Parses each data row, extracting frequency, raw PSD, and all shaper values
 5. Returns empty `ShaperCsvData` on any parse failure (missing file, bad format)
 

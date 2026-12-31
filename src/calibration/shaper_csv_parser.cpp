@@ -75,8 +75,11 @@ ShaperCsvData parse_shaper_csv(const std::string& csv_path, char axis) {
     static const std::vector<std::string> known_columns = {"freq", "psd_x", "psd_y", "psd_z",
                                                            "psd_xyz"};
 
-    // Target PSD column name based on axis
-    std::string target_psd = (axis == 'Y' || axis == 'y') ? "psd_y" : "psd_x";
+    // Klipper fits its shapers to psd_xyz, and a sensor mounted sideways puts
+    // the shaken axis in another column. The axis' own column only stands in
+    // for a file without the sum.
+    const std::string axis_psd = (axis == 'Y' || axis == 'y') ? "psd_y" : "psd_x";
+    int axis_psd_col = -1;
 
     // Parse shaper column headers: any column matching name(freq) pattern
     struct ShaperColumn {
@@ -90,8 +93,10 @@ ShaperCsvData parse_shaper_csv(const std::string& csv_path, char axis) {
         const auto& h = headers[i];
         if (h == "freq") {
             freq_col = i;
-        } else if (h == target_psd) {
+        } else if (h == "psd_xyz") {
             psd_col = i;
+        } else if (h == axis_psd) {
+            axis_psd_col = i;
         } else if (h == "shapers:") {
             // Legacy marker column - skip it, not an error
             continue;
@@ -111,7 +116,10 @@ ShaperCsvData parse_shaper_csv(const std::string& csv_path, char axis) {
     }
 
     if (psd_col < 0) {
-        spdlog::warn("shaper_csv_parser: no '{}' column in: {}", target_psd, csv_path);
+        psd_col = axis_psd_col;
+    }
+    if (psd_col < 0) {
+        spdlog::warn("shaper_csv_parser: no 'psd_xyz' or '{}' column in: {}", axis_psd, csv_path);
         return result;
     }
 

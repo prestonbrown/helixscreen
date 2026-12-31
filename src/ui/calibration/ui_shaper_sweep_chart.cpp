@@ -56,8 +56,7 @@ void ShaperSweepChart::set_on_curve_changed(std::function<void(bool has_curve)> 
     on_curve_changed_ = std::move(on_changed);
 }
 
-bool ShaperSweepChart::begin(lv_obj_t* host, char axis,
-                             const std::optional<LiveSweepTarget>& target) {
+bool ShaperSweepChart::begin(lv_obj_t* host, const std::optional<LiveSweepTarget>& target) {
     preview_.stop();
     if (!target || host == nullptr) {
         return false;
@@ -88,7 +87,6 @@ bool ShaperSweepChart::begin(lv_obj_t* host, char axis,
         axis_hi_hz_ = target->plan.freq_end_hz;
     }
     ui_frequency_response_chart_set_freq_range(chart_, axis_lo_hz_, axis_hi_hz_);
-    column_ = (axis == 'Y' || axis == 'y') ? SweepColumn::Y : SweepColumn::X;
     preview_.arm(*target, [this](const std::vector<SweepPoint>& points) { on_points(points); });
     return true;
 }
@@ -165,7 +163,15 @@ const LiveSweepPreview& ShaperSweepChart::preview() const {
 }
 
 void ShaperSweepChart::on_points(const std::vector<SweepPoint>& points) {
-    const auto series = layout_preview(points, column_, axis_lo_hz_, axis_hi_hz_);
+    auto series = layout_preview(points, SweepColumn::XYZ, axis_lo_hz_, axis_hi_hz_);
+    // Without the weight the top of the sweep towers over the peak Klipper fits.
+    series.max_amp = 0.0f;
+    for (size_t i = 0; i < series.amps.size(); ++i) {
+        series.amps[i] *= helix::calibration::shaper_power_weight(series.freqs[i]);
+        if (std::isfinite(series.amps[i])) {
+            series.max_amp = std::max(series.max_amp, series.amps[i]);
+        }
+    }
     // Until a finite point exists, whatever is drawn (the previous axis's
     // curve) stays up.
     if (series.max_amp <= 0.0f) {

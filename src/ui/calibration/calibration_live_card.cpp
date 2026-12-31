@@ -444,7 +444,7 @@ void CalibrationLiveCard::show_shaper(lv_obj_t* root, const StepLive& live) {
             *shaper_facts_,
             live.axis == 'Y' ? calibration::SweepAxis::Y : calibration::SweepAxis::X);
         shaper_chart_.set_axis_follows_sweep(true);
-        shaper_armed_ = shaper_chart_.begin(find(root, "cal_live_shaper_chart"), live.axis, target);
+        shaper_armed_ = shaper_chart_.begin(find(root, "cal_live_shaper_chart"), target);
         if (shaper_armed_) {
             shaper_chart_.set_marks_peak(true);
             if (auto* chart = shaper_chart_.chart()) {

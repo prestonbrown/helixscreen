@@ -124,26 +124,24 @@ struct ShaperSweepChartFixture : LVGLTestFixture {
 
 TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart lays the points on its 0-200 Hz axis",
                  "[input_shaper][preview]") {
-    const char axis = GENERATE('X', 'Y');
     const SweepPlan plan{5.0f, 60.0f, 1.0f};
-    REQUIRE(chart.begin(host, axis, target(plan)));
+    REQUIRE(chart.begin(host, target(plan)));
     auto synth = synth_for(plan);
     play(synth, plan, 1.7 + 55.0 + 2.0);
 
     const auto& points = chart.preview().points();
     REQUIRE(points.size() == 56);
     // Slot i of the 0-200 Hz grid is i Hz: NaN outside the sweep, else that
-    // point's own column.
+    // point's three directions summed, weighted as Klipper does.
     std::vector<float> layout(201, NAN);
     float max_amp = 0.0f;
     for (size_t i = 5; i <= 60; ++i) {
         const SweepPoint& p = points[i - 5];
         REQUIRE(p.freq_hz == static_cast<float>(i));
         REQUIRE(p.clean);
-        layout[i] = axis == 'X' ? p.psd_x : p.psd_y;
+        layout[i] = p.psd_xyz() * helix::calibration::shaper_power_weight(p.freq_hz);
         max_amp = std::max(max_amp, layout[i]);
     }
-    INFO("axis " << axis);
     CHECK(same_curve(amps(), as_stored(layout)));
     const auto amp_range = ui_frequency_response_chart_get_amplitude_range(chart.chart());
     CHECK(amp_range.first == 0.0f);
@@ -156,7 +154,7 @@ TEST_CASE_METHOD(ShaperSweepChartFixture,
                  "ShaperSweepChart finishes on Analyzing, then takes the CSV curve",
                  "[input_shaper][preview]") {
     const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    REQUIRE(chart.begin(host, 'X', target(plan)));
+    REQUIRE(chart.begin(host, target(plan)));
     auto synth = synth_for(plan);
     play(synth, plan, 20.0);
     REQUIRE(log.created == 1);
@@ -181,14 +179,14 @@ TEST_CASE_METHOD(ShaperSweepChartFixture,
                  "ShaperSweepChart keeps the last curve until the next axis draws",
                  "[input_shaper][preview]") {
     const SweepPlan plan{5.0f, 135.0f, 1.0f};
-    REQUIRE(chart.begin(host, 'X', target(plan)));
+    REQUIRE(chart.begin(host, target(plan)));
     auto synth = synth_for(plan);
     play(synth, plan, 20.0);
     REQUIRE(curve_events == std::vector<bool>{true});
     chart.show_curve({{5.0f, 1.0f}, {6.0f, 4.0f}});
 
     // Y arms: X's curve stays up, never blank, until Y's first points.
-    REQUIRE(chart.begin(host, 'Y', target(plan)));
+    REQUIRE(chart.begin(host, target(plan)));
     CHECK(curve_events == std::vector<bool>{true});
     CHECK(chart.has_curve());
     CHECK(amps() == std::vector<float>{1.0f, 4.0f});
@@ -213,7 +211,7 @@ TEST_CASE_METHOD(ShaperSweepChartFixture,
     lv_obj_set_size(other, 400, 200);
     chart.destroy();
     CHECK(chart.chart() == nullptr);
-    REQUIRE(chart.begin(other, 'X', target(plan)));
+    REQUIRE(chart.begin(other, target(plan)));
     REQUIRE(chart.chart() != nullptr);
     CHECK(lv_obj_get_parent(ui_frequency_response_chart_get_obj(chart.chart())) == other);
 }
@@ -222,13 +220,13 @@ TEST_CASE_METHOD(ShaperSweepChartFixture, "ShaperSweepChart can span its axis ov
                  "[input_shaper][preview][calibration_live]") {
     const SweepPlan plan{5.0f, 60.0f, 1.0f};
     chart.set_axis_follows_sweep(true);
-    REQUIRE(chart.begin(host, 'X', target(plan)));
+    REQUIRE(chart.begin(host, target(plan)));
     const auto range = ui_frequency_response_chart_get_freq_range(chart.chart());
     CHECK(range.first == plan.freq_start_hz);
     CHECK(range.second == plan.freq_end_hz);
 
     chart.set_axis_follows_sweep(false);
-    REQUIRE(chart.begin(host, 'X', target(plan)));
+    REQUIRE(chart.begin(host, target(plan)));
     CHECK(ui_frequency_response_chart_get_freq_range(chart.chart()).second ==
           helix::ui::kShaperChartMaxHz);
 }
@@ -336,10 +334,10 @@ TEST_CASE("Valid CSV parse with all columns", "[shaper_csv]") {
     REQUIRE(data.frequencies.size() == 3);
     CHECK(data.frequencies[0] == Catch::Approx(5.0f));
     CHECK(data.frequencies[2] == Catch::Approx(60.0f));
-    // The X axis reads the psd_x column.
+    // Both axes read psd_xyz, the column Klipper fits its shapers to.
     REQUIRE(data.raw_psd.size() == 3);
-    CHECK(data.raw_psd[0] == Catch::Approx(1.234e-03f));
-    CHECK(data.raw_psd[1] == Catch::Approx(3.500e-01f));
+    CHECK(data.raw_psd[0] == Catch::Approx(4.702e-03f));
+    CHECK(data.raw_psd[1] == Catch::Approx(9.800e-01f));
 
     struct Curve {
         const char* name;
@@ -355,13 +353,19 @@ TEST_CASE("Valid CSV parse with all columns", "[shaper_csv]") {
         CHECK(data.shaper_curves[i].values.size() == 3);
     }
     // A curve value is the column's transfer times the raw PSD.
-    CHECK(data.shaper_curves[0].values[0] == Catch::Approx(0.001f * 1.234e-03f));
-    CHECK(data.shaper_curves[1].values[1] == Catch::Approx(0.285f * 0.350f));
+    CHECK(data.shaper_curves[0].values[0] == Catch::Approx(0.001f * 4.702e-03f));
+    CHECK(data.shaper_curves[1].values[1] == Catch::Approx(0.285f * 0.980f));
 
-    // The Y axis reads psd_y.
     const auto y_data = parse_shaper_csv(csv.path, 'Y');
     REQUIRE(y_data.raw_psd.size() == 3);
-    CHECK(y_data.raw_psd[0] == Catch::Approx(2.345e-03f));
+    CHECK(y_data.raw_psd[0] == Catch::Approx(4.702e-03f));
+}
+
+TEST_CASE("the live curve's weight is Klipper's", "[input_shaper][preview]") {
+    // normalize_to_frequencies() of klippy's shaper_calibrate.py on a power of 1.
+    CHECK(shaper_power_weight(5.0f) == Catch::Approx(0.011403).epsilon(0.001));
+    CHECK(shaper_power_weight(42.5f) == Catch::Approx(0.023474).epsilon(0.001));
+    CHECK(shaper_power_weight(125.0f) == Catch::Approx(0.007994).epsilon(0.001));
 }
 
 // Pure-math tests for the ported Klipper input shaper transfer functions

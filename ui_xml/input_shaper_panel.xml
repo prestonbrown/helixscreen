@@ -170,7 +170,7 @@
                 <bind_flag_if_eq subject="is_measuring_has_progress" flag="hidden" ref_value="0"/>
               </progress_bar>
               <spinner size="sm">
-                <bind_flag_if_eq subject="is_measuring_has_progress" flag="hidden" ref_value="1"/>
+                <bind_flag_if cond="is_measuring_has_progress eq 1 or is_measuring_has_chart eq 0" flag="hidden"/>
               </spinner>
               <text_small name="measuring_step_label"
                           text="" bind_text="is_measuring_step_label" style_text_color="#text_muted"/>
@@ -184,6 +184,14 @@
                      first_touch="true">
             <event_cb trigger="clicked" callback="input_shaper_cancel_cb"/>
           </ui_button>
+        </lv_obj>
+        <!-- Before the first sweep there is no curve yet: homing and the
+             accelerometer check get the space instead -->
+        <lv_obj name="measuring_waiting"
+                width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_flex_main_place="center"
+                style_flex_cross_place="center" style_flex_track_place="center" scrollable="false">
+          <bind_flag_if cond="is_measuring_has_progress eq 1 or is_measuring_has_chart eq 1" flag="hidden"/>
+          <spinner size="lg"/>
         </lv_obj>
         <!-- Live response curve while the sweep runs, where it fits -->
         <lv_obj name="chart_container_measuring"
