@@ -30,8 +30,9 @@ TEST_CASE("PrinterDiscovery: real printers' output_pins become lights, fans or n
         // One SET_PIN primitive drives the chamber light and the fans alike.
         {"Creality K1C",
          {"mcu", "heater_bed", "heater_fan hotend_fan", "output_pin fan0", "output_pin fan1",
-          "output_pin fan2", "output_pin LED", "output_pin x_enabled", "extruder"},
-         {"output_pin LED"},
+          "output_pin fan2", "output_pin LED", "output_pin caseled", "output_pin x_enabled",
+          "extruder"},
+         {"output_pin LED", "output_pin caseled"},
          {"output_pin fan0", "output_pin fan1", "output_pin fan2"}},
         // e0_heat_sw .. e3_heat_sw switch hotend heater power.
         {"Snapmaker U1",

@@ -12,7 +12,6 @@
 #include "width_sensor_types.h"
 
 #include <array>
-#include <cctype>
 
 #include "hv/json.hpp"
 
@@ -193,36 +192,37 @@ bool contains_word_ci(std::string_view name, const std::string_view (&words)[N])
     return false;
 }
 
-/// Whether @p name holds "led" or "leds" as a word of its own: bounded by the ends,
-/// a non-letter or a camel-case hump. A bare substring is also in "enabled".
-bool contains_led_word(std::string_view name) {
-    const auto alpha = [](char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; };
-    const auto upper = [](char c) { return std::isupper(static_cast<unsigned char>(c)) != 0; };
-    const auto lower = [](char c) { return std::islower(static_cast<unsigned char>(c)) != 0; };
-    const auto boundary = [&](size_t i) {
-        return i == 0 || i >= name.size() || !alpha(name[i - 1]) || !alpha(name[i]) ||
-               (lower(name[i - 1]) && upper(name[i]));
-    };
+/// Whether @p name holds "led" outside the ordinary words that end in it. Run-together
+/// names ("caseled", "ledstrip") are lights: a lost light is worse than a stray one.
+bool names_an_led(std::string_view name) {
+    static constexpr std::string_view kWords[] = {"enabled", "disabled", "sled",     "controlled",
+                                                  "coupled", "cooled",   "filled",   "pulled",
+                                                  "handled", "toggled",  "called",   "failed",
+                                                  "sealed",  "settled",  "canceled", "cancelled"};
     for (size_t i = 0; i + 3 <= name.size(); ++i) {
-        if (!text_io::equals_ignore_case(name.substr(i, 3), "led") || !boundary(i))
+        if (!text_io::equals_ignore_case(name.substr(i, 3), "led"))
             continue;
-        const size_t end = i + 3;
-        const bool plural = end < name.size() && (name[end] == 's' || name[end] == 'S');
-        if (boundary(end) || (plural && boundary(end + 1)))
+        const std::string_view head = name.substr(0, i + 3);
+        bool in_word = false;
+        for (const auto& w : kWords)
+            in_word =
+                in_word || (head.size() >= w.size() &&
+                            text_io::equals_ignore_case(head.substr(head.size() - w.size()), w));
+        if (!in_word)
             return true;
     }
     return false;
 }
 
-/// Precedence fan > LED > speaker; matching ignores case. "led" must be a word of its
-/// own, the other words match anywhere ("caselight", "Enclosure_LEDs" and "fan0").
+/// Precedence fan > LED > speaker; matching ignores case and finds a word
+/// anywhere ("caselight", "Enclosure_LEDs" and "fan0"), "led" as names_an_led() says.
 ObjectKind output_pin_kind(std::string_view pin_name) {
     static constexpr std::string_view kFanWords[] = {"fan"};
     static constexpr std::string_view kLedWords[] = {"light", "lamp"};
     static constexpr std::string_view kSpeakerWords[] = {"beeper", "buzzer", "speaker"};
     if (contains_word_ci(pin_name, kFanWords))
         return ObjectKind::OutputPinFan;
-    if (contains_word_ci(pin_name, kLedWords) || contains_led_word(pin_name))
+    if (contains_word_ci(pin_name, kLedWords) || names_an_led(pin_name))
         return ObjectKind::OutputPinLed;
     if (contains_word_ci(pin_name, kSpeakerWords))
         return ObjectKind::Speaker;
