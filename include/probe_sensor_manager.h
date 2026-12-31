@@ -58,8 +58,9 @@ class ProbeSensorManager : public SensorManager {
 
     /// Whether the nozzle itself may touch the bed while the printer homes or probes,
     /// so it wants to be warm: stuck plastic on the tip spoils the reading. True also
-    /// when that cannot be told: no known probe, a generic [probe] (a Voron Tap reads
-    /// as one), or Eddy NG, whose tap mode the status does not state.
+    /// when that cannot be told: no known probe, a generic [probe] with no XY offset
+    /// or an unread one (a Voron Tap reads as one), or Eddy NG, whose tap mode the
+    /// status does not state. A generic [probe] mounted beside the nozzle is not it.
     [[nodiscard]] bool nozzle_may_touch_bed(const PrinterDiscovery& hw) const;
 
     /// Z offset subject: mm x 1000, -1 when there is no enabled, available active probe.
