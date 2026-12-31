@@ -702,8 +702,9 @@ class ITimelapseAPI {
     virtual void get_timelapse_settings(TimelapseSettingsCallback on_success,
                                         ErrorCallback on_error) = 0;
 
-    virtual void set_timelapse_settings(const TimelapseSettings& settings,
-                                        SuccessCallback on_success, ErrorCallback on_error) = 0;
+    /// Writes one plugin setting and leaves the others as they are.
+    virtual void set_timelapse_value(const std::string& key, const std::string& value,
+                                     SuccessCallback on_success, ErrorCallback on_error) = 0;
 
     virtual void set_timelapse_enabled(bool enabled, SuccessCallback on_success,
                                        ErrorCallback on_error) = 0;

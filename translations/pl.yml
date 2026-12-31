@@ -432,6 +432,7 @@ translations:
   Auto-poll for weight updates: Automatycznie odpytuj o zmiany wagi
   Auto-probe or manually check screw heights: Automatyczny pomiar lub ręczne sprawdzenie wysokości śrub
   Auto-render video: Automatycznie renderuj wideo
+  'Auto-render video is now off: this printer is low on memory.': 'Automatyczne renderowanie wideo wyłączone: drukarka ma mało pamięci.'
   Auto-tuning Shapers...: Automatyczne strojenie shaperów...
   Auto-uninstall only works on local Moonraker: Automatyczna deinstalacja działa tylko z lokalnym Moonrakerem
   Automatic: Automatyczny
@@ -3420,6 +3421,7 @@ translations:
   Rename failed at load step: Zmiana nazwy nieudana na etapie wczytania
   Rename failed at remove step: Zmiana nazwy nieudana na etapie usuwania
   Render Now: Renderuj teraz
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Renderowanie może zawiesić tę drukarkę z małą pamięcią. Później: Renderuj teraz.'
   Rendering timelapse...: Renderowanie timelapse...
   Replace: Zastąp
   Replace Profile?: Zastąpić profil?

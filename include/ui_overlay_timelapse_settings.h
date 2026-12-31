@@ -9,6 +9,7 @@
 #include "lvgl.h"
 #include "moonraker_types.h"
 #include "overlay_base.h"
+#include "subject_managed_panel.h"
 
 #include <string>
 
@@ -68,18 +69,14 @@ class TimelapseSettingsOverlay : public OverlayBase {
         api_ = api;
     }
 
-    /**
-     * @brief Update settings to Moonraker
-     *
-     * A successful save also refreshes the printer's global timelapse setting.
-     */
-    void save_settings();
-
   private:
     /**
      * @brief Fetch current settings from Moonraker
      */
     void fetch_settings();
+
+    /// Writes the one setting the user touched.
+    void save_value(const char* key, const std::string& value);
 
     /// Show the timelapse macro card when Klipper lacks TIMELAPSE_TAKE_FRAME
     void refresh_macro_card();
@@ -103,9 +100,9 @@ class TimelapseSettingsOverlay : public OverlayBase {
 
     helix::IMoonrakerAPI* api_;
 
-    // Current settings (loaded from API)
-    TimelapseSettings current_settings_;
-    bool settings_loaded_ = false;
+    SubjectManager subjects_; // declared ahead: tears down after the subject it owns
+    /// 1 when the Moonraker host is too small to render safely: shows the warning.
+    lv_subject_t small_host_{};
 
     // Widget references
     lv_obj_t* enable_switch_ = nullptr;

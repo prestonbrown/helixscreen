@@ -534,6 +534,7 @@ subject:timelapse_macro_card_state
 subject:timelapse_macro_include_line
 subject:timelapse_render_progress
 subject:timelapse_render_status
+subject:timelapse_settings_small_host
 subject:tool_cal_active
 subject:tool_cal_hint
 subject:tool_cal_status

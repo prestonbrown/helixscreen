@@ -12,9 +12,6 @@
 #include "spdlog/spdlog.h"
 #include "webcam_selection.h"
 
-#include <iomanip>
-#include <sstream>
-
 using namespace helix;
 
 bool helix::parse_timelapse_settings(const std::string& body, TimelapseSettings& out) {
@@ -32,6 +29,14 @@ bool helix::parse_timelapse_settings(const std::string& body, TimelapseSettings&
     s.mode = json_util::safe_string(d, "mode", s.mode);
     s.output_framerate = json_util::safe_int(d, "output_framerate", s.output_framerate);
     s.autorender = json_util::safe_bool(d, "autorender", s.autorender);
+    // The plugin lists here the settings moonraker.conf sets.
+    if (const json* blocked = json_util::find_member(d, "blockedsettings");
+        blocked && blocked->is_array()) {
+        for (const json& name : *blocked) {
+            s.autorender_locked |=
+                name.is_string() && name.get_ref<const std::string&>() == "autorender";
+        }
+    }
     s.park_retract_distance =
         json_util::safe_int(d, "park_retract_distance", s.park_retract_distance);
     s.park_extrude_speed = json_util::safe_double(d, "park_extrude_speed", s.park_extrude_speed);
@@ -113,61 +118,32 @@ void MoonrakerTimelapseAPI::get_timelapse_settings(TimelapseSettingsCallback on_
     });
 }
 
-void MoonrakerTimelapseAPI::set_timelapse_settings(const TimelapseSettings& settings,
-                                                   SuccessCallback on_success,
-                                                   ErrorCallback on_error) {
-    on_success = helix::http_epoch::guard_reply(on_success, on_error, "set_timelapse_settings");
+void MoonrakerTimelapseAPI::set_timelapse_value(const std::string& key, const std::string& value,
+                                                SuccessCallback on_success,
+                                                ErrorCallback on_error) {
+    on_success = helix::http_epoch::guard_reply(on_success, on_error, "set_timelapse_value");
     if (http_base_url_.empty()) {
         spdlog::error("[Timelapse API] HTTP base URL not configured for timelapse");
         if (on_error) {
-            MoonrakerError err = MoonrakerError::connection_lost("set_timelapse_settings",
+            MoonrakerError err = MoonrakerError::connection_lost("set_timelapse_value",
                                                                  "Not connected to Moonraker");
             on_error(err);
         }
         return;
     }
 
-    // Validate mode parameter
-    if (settings.mode != "layermacro" && settings.mode != "hyperlapse") {
-        helix::report_validation_error(
-            on_error, "set_timelapse_settings",
-            "Invalid timelapse mode (must be 'layermacro' or 'hyperlapse')",
-            fmt::format("Invalid timelapse mode '{}'.", settings.mode));
-        return;
-    }
+    std::string url = http_base_url_ + "/machine/timelapse/settings?" + key + "=" + value;
 
-    // Validate framerate (reasonable bounds: 1-120 fps)
-    if (settings.output_framerate < 1 || settings.output_framerate > 120) {
-        helix::report_validation_error(
-            on_error, "set_timelapse_settings", "Invalid timelapse framerate (must be 1-120)",
-            fmt::format("Timelapse framerate {} is out of range (1-120).",
-                        settings.output_framerate));
-        return;
-    }
+    spdlog::info("[Timelapse API] Setting timelapse {}={}", key, value);
 
-    // Build URL with query parameters (Moonraker-Timelapse uses query string)
-    std::ostringstream url;
-    url << http_base_url_ << "/machine/timelapse/settings?"
-        << "enabled=" << (settings.enabled ? "True" : "False") << "&mode=" << settings.mode
-        << "&output_framerate=" << settings.output_framerate
-        << "&autorender=" << (settings.autorender ? "True" : "False")
-        << "&park_retract_distance=" << settings.park_retract_distance
-        << "&park_extrude_speed=" << std::fixed << std::setprecision(1)
-        << settings.park_extrude_speed << "&hyperlapse_cycle=" << settings.hyperlapse_cycle;
-
-    std::string url_str = url.str();
-    spdlog::info("[Timelapse API] Setting timelapse: enabled={}, mode={}, fps={}", settings.enabled,
-                 settings.mode, settings.output_framerate);
-    spdlog::debug("[Timelapse API] Timelapse URL: {}", url_str);
-
-    helix::http::HttpExecutor::fast().submit([url_str, on_success, on_error]() {
-        auto resp = requests::post(url_str.c_str(), "");
+    helix::http::HttpExecutor::fast().submit([url, on_success, on_error]() {
+        auto resp = requests::post(url.c_str(), "");
 
         if (!resp) {
             spdlog::error("[Timelapse API] HTTP request failed for timelapse settings update");
             if (on_error) {
-                MoonrakerError err = MoonrakerError::connection_lost("set_timelapse_settings",
-                                                                     "HTTP request failed");
+                MoonrakerError err =
+                    MoonrakerError::connection_lost("set_timelapse_value", "HTTP request failed");
                 on_error(err);
             }
             return;
@@ -178,13 +154,12 @@ void MoonrakerTimelapseAPI::set_timelapse_settings(const TimelapseSettings& sett
                           static_cast<int>(resp->status_code));
             if (on_error) {
                 MoonrakerError err = MoonrakerError::http_status_error(
-                    "set_timelapse_settings", static_cast<int>(resp->status_code));
+                    "set_timelapse_value", static_cast<int>(resp->status_code));
                 on_error(err);
             }
             return;
         }
 
-        spdlog::info("[Timelapse API] Timelapse settings updated successfully");
         if (on_success) {
             on_success();
         }

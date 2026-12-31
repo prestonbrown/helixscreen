@@ -26,6 +26,7 @@
 #include "spoolman_active_spool_sync.h"
 #include "system/telemetry_manager.h"
 #include "system/update_checker.h"
+#include "timelapse_small_host.h"
 #include "timelapse_state.h"
 #include "wizard_step_logic.h"
 
@@ -50,6 +51,11 @@ void about_print_hours_step(DiscoveryContext& ctx) {
 
 void timelapse_events_step(DiscoveryContext& ctx) {
     TimelapseState::instance().attach(ctx.client);
+}
+
+// A printer too small to render a video gets moonraker-timelapse's auto-render turned off once.
+void timelapse_small_host_step(DiscoveryContext& ctx) {
+    timelapse::small_host_autorender().apply_to_printer(ctx.print_active);
 }
 
 void power_sensor_subscribe_step(DiscoveryContext& ctx) {
@@ -185,6 +191,7 @@ constexpr DiscoveryStep kTailSteps[] = {
     {"update_checker_connected", false, update_checker_connected_step, nullptr},
     {"about_print_hours", false, about_print_hours_step, nullptr},
     {"timelapse_events", false, timelapse_events_step, nullptr},
+    {"timelapse_small_host", false, timelapse_small_host_step, nullptr},
     {"power_sensor_subscribe", false, power_sensor_subscribe_step, "post_subscribe"},
     {"acknowledge_deferred_hardware", false, acknowledge_deferred_hardware_step, nullptr},
     {"validate_hardware", false, validate_hardware_step, nullptr},

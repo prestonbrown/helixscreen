@@ -424,13 +424,14 @@ struct WebcamInfo {
  * @brief Moonraker-Timelapse plugin settings
  *
  * Represents the configurable options for the Moonraker-Timelapse plugin.
- * Used by get_timelapse_settings() and set_timelapse_settings().
+ * Used by get_timelapse_settings().
  */
 struct TimelapseSettings {
     bool enabled = false;             ///< Whether timelapse recording is enabled
     std::string mode = "layermacro";  ///< "layermacro" (per-layer) or "hyperlapse" (time-based)
     int output_framerate = 30;        ///< Output video framerate (15/24/30/60)
     bool autorender = true;           ///< Auto-render video when print completes
+    bool autorender_locked = false;   ///< moonraker.conf holds autorender
     int park_retract_distance = 1;    ///< Retract distance before parking (mm)
     double park_extrude_speed = 15.0; ///< Extrude speed after unpark (mm/s)
 

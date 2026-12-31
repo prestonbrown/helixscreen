@@ -378,6 +378,7 @@
   <translation tag="Auto-poll for weight updates" it="Aggiornamento peso automatico"/>
   <translation tag="Auto-probe or manually check screw heights" it="Sondaggio automatico o controllo manuale dell&apos;altezza delle viti"/>
   <translation tag="Auto-render video" it="Rendering video automatico"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." it="Rendering video automatico disattivato: la stampante ha poca memoria."/>
   <translation tag="Auto-tuning Shapers..." it="Regolazione automatica degli shaper in corso..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" it="La disinstallazione automatica funziona solo su Moonraker locale"/>
   <translation tag="Automatic" it="Automatico"/>
@@ -3206,6 +3207,7 @@
   <translation tag="Rename failed at load step" it="Rinomina fallita al caricamento"/>
   <translation tag="Rename failed at remove step" it="Rinomina fallita alla rimozione"/>
   <translation tag="Render Now" it="Renderizza ora"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." it="Il rendering può bloccare questa stampante con poca memoria. Dopo: Renderizza ora."/>
   <translation tag="Rendering timelapse..." it="Rendering del timelapse..."/>
   <translation tag="Replace" it="Sostituisci"/>
   <translation tag="Replace Profile?" it="Sostituire profilo?"/>

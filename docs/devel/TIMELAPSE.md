@@ -105,7 +105,9 @@ Key patterns:
 | Framerate | 15 / 24 / 30 / 60 fps | `output_framerate` param |
 | Auto-render | Toggle | `autorender` param |
 
-Settings are read via `GET /machine/timelapse/settings` and saved via `POST /machine/timelapse/settings?param=value` (query string format, not JSON body).
+Settings are read via `GET /machine/timelapse/settings` and saved via `POST /machine/timelapse/settings?param=value` (query string format, not JSON body), one setting per control.
+
+**Small hosts.** Where this app runs on the Moonraker host and that host has under 128 MB, auto-render is turned off once per printer, never during a job, and a switch-on stays (`include/timelapse_small_host.h`).
 
 ---
 
@@ -128,7 +130,7 @@ All timelapse API methods are in `MoonrakerAPI` (declared in `moonraker_api.h`, 
 | Method | HTTP | Endpoint |
 |--------|------|----------|
 | `get_timelapse_settings()` | GET | `/machine/timelapse/settings` |
-| `set_timelapse_settings()` | POST | `/machine/timelapse/settings?params...` |
+| `set_timelapse_value()` | POST | `/machine/timelapse/settings?key=value` |
 | `set_timelapse_enabled()` | POST | `/machine/timelapse/settings?enabled=True/False` |
 | `get_webcam_list()` | GET | `/server/webcams/list` |
 | `restart_moonraker()` | POST | `/server/restart` |

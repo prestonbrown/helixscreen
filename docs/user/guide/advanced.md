@@ -298,6 +298,10 @@ Navigate to **Settings > Printing > Timelapse** to configure:
 - **Framerate**: 15, 24, 30, or 60 fps
 - **Auto-render**: Automatically create videos when prints finish
 
+On a printer with less than 128 MB of memory, making a video can freeze it. HelixScreen
+turns **Auto-render** off there once; turn it back on and it stays on. **Render Now**
+(below) makes the video when you choose. Frames are cleared when the next print starts.
+
 A quick **toggle button** also appears on the print status panel to enable/disable timelapse without leaving the print view.
 
 ### Video Browser

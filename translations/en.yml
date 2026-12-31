@@ -412,6 +412,7 @@ translations:
   Auto-poll for weight updates: Auto-poll for weight updates
   Auto-probe or manually check screw heights: Auto-probe or manually check screw heights
   Auto-render video: Auto-render video
+  'Auto-render video is now off: this printer is low on memory.': 'Auto-render video is now off: this printer is low on memory.'
   'Auto-tuning Shapers...': 'Auto-tuning Shapers...'
   Auto-uninstall only works on local Moonraker: Auto-uninstall only works on local
     Moonraker
@@ -3410,6 +3411,7 @@ translations:
   Rename failed at load step: Rename failed at load step
   Rename failed at remove step: Rename failed at remove step
   Render Now: Render Now
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Rendering can freeze this low-memory printer. Render Now renders later.'
   Rendering timelapse...: Rendering timelapse...
   Replace: Replace
   Replace Profile?: Replace Profile?

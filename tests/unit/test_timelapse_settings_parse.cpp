@@ -8,8 +8,15 @@
  * Run with: ./build/bin/helix-tests "[timelapse][settings_parse]"
  */
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/update_queue_test_access.h"
+#include "app_globals.h"
+#include "config.h"
+#include "moonraker_client_mock.h"
 #include "moonraker_timelapse_api.h"
 #include "moonraker_types.h"
+#include "printer_state.h"
+#include "timelapse_small_host.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -55,4 +62,52 @@ TEST_CASE("a timelapse settings body that is not an object is refused",
     CHECK_FALSE(parse_timelapse_settings("not json", s));
     CHECK_FALSE(parse_timelapse_settings("[1,2]", s));
     CHECK(s.mode == "untouched");
+}
+
+namespace {
+
+class RecordingPlugin : public MoonrakerTimelapseAPI {
+  public:
+    using MoonrakerTimelapseAPI::MoonrakerTimelapseAPI;
+    void get_timelapse_settings(TimelapseSettingsCallback on_success, ErrorCallback) override {
+        on_success(settings);
+    }
+    void set_timelapse_value(const std::string& key, const std::string& value,
+                             SuccessCallback on_success, ErrorCallback) override {
+        writes.push_back(key + "=" + value);
+        settings.autorender = value == "True";
+        on_success();
+    }
+    TimelapseSettings settings;
+    std::vector<std::string> writes;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "a small host loses auto-render once and a switch-on stays",
+                 "[timelapse][small-host]") {
+    using helix::timelapse::autorender_step;
+    using Step = helix::timelapse::AutorenderStep;
+    // host kB, auto-render, locked, settled, job holds
+    CHECK(autorender_step(117000, true, false, false, false) == Step::TurnOff);
+    CHECK(autorender_step(117000, false, false, false, false) == Step::Mark);
+    CHECK(autorender_step(0, true, false, false, false) == Step::Nothing);
+    CHECK(autorender_step(128 * 1024, true, false, false, false) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, true, false) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, true, false, false) == Step::Nothing);
+
+    get_printer_state().init_subjects();
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    RecordingPlugin plugin(client, "");
+    helix::Config* config = helix::Config::get_instance();
+    config->set<bool>(config->df() + "timelapse/autorender_settled", false);
+    for (int connect = 0; connect < 2; ++connect) {
+        plugin.settings.autorender = true; // the second time, the user's own switch-on
+        helix::timelapse::SmallHostAutorender session;
+        session.apply(plugin, 117000, false);
+        helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    }
+    CHECK(plugin.settings.autorender);
+    CHECK(plugin.writes == std::vector<std::string>{"autorender=False"});
 }

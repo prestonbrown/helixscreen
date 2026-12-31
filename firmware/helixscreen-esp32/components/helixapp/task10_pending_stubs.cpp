@@ -115,9 +115,9 @@ void MoonrakerTimelapseAPI::get_timelapse_settings(TimelapseSettingsCallback, Er
     task10_unimplemented("MoonrakerTimelapseAPI::get_timelapse_settings");
 }
 
-void MoonrakerTimelapseAPI::set_timelapse_settings(const TimelapseSettings&, SuccessCallback,
-                                                   ErrorCallback) {
-    task10_unimplemented("MoonrakerTimelapseAPI::set_timelapse_settings");
+void MoonrakerTimelapseAPI::set_timelapse_value(const std::string&, const std::string&,
+                                                SuccessCallback, ErrorCallback) {
+    task10_unimplemented("MoonrakerTimelapseAPI::set_timelapse_value");
 }
 
 void MoonrakerTimelapseAPI::set_timelapse_enabled(bool, SuccessCallback, ErrorCallback) {
