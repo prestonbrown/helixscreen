@@ -218,6 +218,13 @@ def test_an_unreadable_old_bundle_holds_every_request(fake, tmp_path):
         assert run(fake, tmp_path, *APPLY) == 3 and fake.pending == {GONE}
 
 
+def test_a_damaged_mirror_blocks_the_totals_with_nothing_pending(fake, tmp_path):
+    fake.pending.clear()
+    assert run(fake, tmp_path, *APPLY) == 0
+    (tmp_path / name(5)).write_text("<html>")
+    assert run(fake, tmp_path, *APPLY) == 1
+
+
 def test_nothing_outside_the_mirror_is_touched(fake, tmp_path):
     outside = tmp_path / "elsewhere"
     outside.mkdir()

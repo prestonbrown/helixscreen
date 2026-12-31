@@ -227,7 +227,7 @@ def scan(telemetry, mirror, ids):
         events = read_events(telemetry, mirror, key)
         if events is None:
             bad.append(key)
-            log(f"{key} cannot be read; every request stays pending")
+            log(f"{key} cannot be read; every request stays pending and no totals are written")
             continue
         mine = {}
         for event in events:
@@ -258,7 +258,14 @@ def bundle_device(body):
             raise ValueError from None
         if not unzip.eof:
             raise ValueError
-    bundle = json.loads(body) if len(body) <= MAX_BUNDLE_BYTES else None
+    if len(body) > MAX_BUNDLE_BYTES:
+        raise ValueError
+    # The worker stored whatever JavaScript can parse, so stray bytes and endless
+    # numbers are no reason to call a bundle unreadable.
+    try:
+        bundle = json.loads(body.decode("utf-8", "replace"), parse_int=float)
+    except RecursionError:
+        raise ValueError from None
     if not isinstance(bundle, dict):
         raise ValueError
     device = bundle.get("device_id")
@@ -400,10 +407,11 @@ def run(telemetry, crash, mirror, apply, allow_large, min_age):
     download_all(telemetry, mirror, missing)
     if strange:
         raise JobError(f"{strange} files under events/ have names this job does not know")
-    if not ids:
-        return 0, on_server
-
+    # Read even when nobody asked for a deletion: exit 0 promises a readable mirror
+    # to the totals run after this one.
     found, unreadable, bad = scan(telemetry, mirror, ids)
+    if not ids:
+        return EXIT_INCOMPLETE if bad else 0, on_server
     tags, bad_bundles = bundle_tags(crash, mirror.root / BUNDLE_CACHE)
     bundles = {d: sorted(c for c, t in tags.items() if t == device_tag(d)) for d in ids}
 

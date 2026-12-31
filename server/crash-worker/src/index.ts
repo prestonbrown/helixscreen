@@ -930,7 +930,8 @@ async function handleDebugBundleUpload(
 
   const customMetadata = {
     // What a deletion request finds this bundle by.
-    ...(isDeviceId(deviceId) ? { device_tag: await deviceTag(deviceId) } : {}),
+    // Always set: the deletion job opens every bundle that has no tag.
+    device_tag: isDeviceId(deviceId) ? await deviceTag(deviceId) : "none",
     version: metadata.version,
     printer_model: metadata.printer_model,
     platform: metadata.platform,
