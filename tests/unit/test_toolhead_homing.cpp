@@ -166,6 +166,61 @@ TEST_CASE("the other policies keep their homing commands", "[homing][toolhead]")
     CHECK(std::string(helix::homing_gcode(helix::HomingPolicy::Always, true, false)) == "G28");
 }
 
+namespace {
+/// The G28's answer, then the answer to which axes it homed: one queue pass each.
+void drain_homing() {
+    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+/// A printer whose homing macro may refuse with a console message and no error.
+class RefusingHomeClient : public MoonrakerClientMock {
+  public:
+    using MoonrakerClientMock::MoonrakerClientMock;
+    using MoonrakerClientMock::send_jsonrpc;
+    std::string axes_after_g28;
+
+    helix::RequestId
+    send_jsonrpc(const std::string& method, const nlohmann::json& params,
+                 helix::SharedCallback<void(const nlohmann::json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
+                 bool silent,
+                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
+        if (method == "printer.objects.query") {
+            success_cb({{"result",
+                         {{"status",
+                           {{"toolhead", {{"homed_axes", axes_after_g28}}},
+                            {"load_cell_probe", {{"is_calibrated", false}}}}}}}});
+            return 1;
+        }
+        return MoonrakerClientMock::send_jsonrpc(method, params, success_cb, error_cb, timeout_ms,
+                                                 silent, intent);
+    }
+};
+} // namespace
+
+TEST_CASE("ensure_homed_then stops when a G28 without an error left an axis unhomed",
+          "[homing][toolhead]") {
+    LVGLTestFixture fixture;
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    for (const char* axes : {"xy", "xyz"}) {
+        CAPTURE(axes);
+        lv_subject_copy_string(state.motion_state().get_homed_axes_subject(), "");
+        RefusingHomeClient client{MoonrakerClientMock::PrinterType::VORON_24};
+        client.axes_after_g28 = axes;
+        MoonrakerAPI api{client, state};
+        helix::AsyncLifetimeGuard guard;
+        bool ran = false;
+        bool failed = false;
+        helix::ensure_homed_then(
+            &api, guard, [&] { ran = true; }, [&](const MoonrakerError&) { failed = true; });
+        drain_homing();
+        CHECK(ran == (std::string(axes) == "xyz"));
+        CHECK(failed == !ran);
+    }
+}
+
 TEST_CASE("ensure_homed_then's continuation is not refused as someone else's busy",
           "[homing][toolhead][busy_guard]") {
     LVGLTestFixture fixture;
@@ -198,7 +253,7 @@ TEST_CASE("ensure_homed_then's continuation is not refused as someone else's bus
     state.calibration_state().idle_timeout_busy().set_printing(true);
     std::this_thread::sleep_for(helix::IdleTimeoutBusy::kSettle + std::chrono::milliseconds(100));
     REQUIRE(state.is_blocking_operation_active());
-    helix::ui::UpdateQueue::instance().drain();
+    drain_homing();
 
     REQUIRE(ran);
     CHECK_FALSE(refused_as_external);
@@ -228,7 +283,7 @@ TEST_CASE("ensure_homed_then's G28 ack adopts no episode that begins after it",
     // A homing pass longer than the grace window, then the ack.
     std::this_thread::sleep_for(helix::BusyEpisodeOwner::kGraceWindow +
                                 std::chrono::milliseconds(100));
-    helix::ui::UpdateQueue::instance().drain();
+    drain_homing();
     REQUIRE(ran);
 
     // An operation someone else starts just after the ack is not the app's.

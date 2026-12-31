@@ -385,7 +385,8 @@ TEST_CASE_METHOD(InputShaperCalibratorTestFixture,
 
     // Homing lands, the noise measurement runs, and the calibrator releases.
     release_homing();
-    // The measurement answers on the WebSocket thread; its outcome lands through the queue.
+    // The homed axes, then the measurement: each answer lands through the queue.
+    helix::ui::UpdateQueue::instance().drain();
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(accel_check_complete_);
