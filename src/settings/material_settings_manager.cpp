@@ -379,7 +379,8 @@ void MaterialSettingsManager::clear_preset_filament(int index) {
 namespace {
 
 constexpr const char* kColdPullPath = "/cold_pull";
-constexpr const char* kColdPullMaterialKeys[kColdPullMaterialCount] = {"pla", "nylon", "cleaning"};
+constexpr const char* kColdPullMaterialKeys[kColdPullMaterialCount] = {"pla", "nylon", "cleaning",
+                                                                       "petg"};
 /// A stored temperature above this is corrupt, not a hot nozzle.
 constexpr int kMaxStoredNozzleC = 500;
 

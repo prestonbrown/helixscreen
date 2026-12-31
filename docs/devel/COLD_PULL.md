@@ -49,6 +49,7 @@ degrees, so every number is a default the user can edit at Setup, in 5 °C steps
 | Material | Soak (°C) | Pull (°C) | Evidence |
 |---|---|---|---|
 | PLA (default) | 230 | 90 | Bambu P1S soaks PLA at 230; Bambu X1 pulls PLA at 70-100; Prusa's manual procedure pulls at 100. 90 sits inside every range |
+| PETG | 250 | 105 | 250 is inside the filament database's PETG range (230-260). Community guides pull PETG at about 100-120; no vendor number is checked in |
 | Nylon | 250 | 140 | Community guides pull at 140-160 after a 240 soak. No vendor publishes a nylon number |
 | Cleaning filament | 260 | 100 | Ultimaker soaks cleaning filament at 260. No maker publishes a pull temperature; FBRC8 pulls at 145 on the UM2, so 140 is the other candidate |
 

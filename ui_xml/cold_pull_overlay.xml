@@ -25,6 +25,9 @@
             <choice_button name="btn_cold_pull_pla"
                            flex_grow="1" text="PLA" subject="cold_pull_material" value="0"
                            callback="on_cold_pull_material" user_data="0"/>
+            <choice_button name="btn_cold_pull_petg"
+                           flex_grow="1" text="PETG" subject="cold_pull_material" value="3"
+                           callback="on_cold_pull_material" user_data="3"/>
             <choice_button name="btn_cold_pull_nylon"
                            flex_grow="1" text="Nylon" subject="cold_pull_material" value="1"
                            callback="on_cold_pull_material" user_data="1"/>
