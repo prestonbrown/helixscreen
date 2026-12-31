@@ -6,7 +6,6 @@
        0 = the lane summary (the lane strip, the filament, color and remaining fields,
            Slot Settings, Clear and Choose Spool),
        1 = the empty lane (what it last held, Same Filament, New Spool, Choose),
-       3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
        5 = the Spoolman Details screen (price, location, lot, notes).
      The Filament panel is its own overlay (ams_edit_filament_panel.xml).
@@ -72,7 +71,6 @@
     <px name="ams_edit_search_w_small" value="220"/>
     <px name="ams_edit_search_w_medium" value="320"/>
     <px name="ams_edit_search_w_large" value="420"/>
-    <px name="assign_tile_h" value="44"/>
     <!-- The summary's spool drawing: as large as the page leaves room for
          once the weight, lane and action rows are in. -->
     <px name="edit_spool_size_micro" value="64"/>
@@ -125,11 +123,6 @@
     <px name="ams_edit_preview_h_small" value="22"/>
     <px name="ams_edit_preview_h_medium" value="24"/>
     <px name="ams_edit_preview_h_large" value="28"/>
-    <!-- The most color swatches the Filament page builds, AmsEditOverlay's cap
-         too: every color it can offer (12 recents and the 60-color filament
-         palette). The page shows as many as fit, far fewer at the
-         Filament page's swatch size. -->
-    <int name="ams_edit_swatch_cap" value="72"/>
     <!-- The lane strip's color disc and chip floor (the strip scrolls below it). -->
     <px name="lane_disc_micro" value="14"/>
     <px name="lane_disc_tiny" value="16"/>
@@ -137,54 +130,7 @@
     <px name="lane_disc_medium" value="20"/>
     <px name="lane_disc_large" value="22"/>
     <px name="lane_chip_min_w" value="64"/>
-    <!-- The spool tiles a new spool starts from: spool_assign::kSpoolTiles. -->
-    <int name="ams_edit_spool_tiles" value="12"/>
-    <!-- One row of favorite tiles at the small classes: the first slots,
-         which are the favorites, four to a row. -->
-    <int name="ams_edit_favorite_row_tiles" value="4"/>
-    <!-- The Filament page's label column, and the label's drop to sit level
-         with the first line of swatches beside it. -->
-    <px name="ams_edit_label_w_micro" value="64"/>
-    <px name="ams_edit_label_w_tiny" value="72"/>
-    <px name="ams_edit_label_w_small" value="88"/>
-    <px name="ams_edit_label_w_medium" value="104"/>
-    <px name="ams_edit_label_w_large" value="124"/>
-    <px name="ams_edit_label_pad_micro" value="9"/>
-    <px name="ams_edit_label_pad_tiny" value="10"/>
-    <px name="ams_edit_label_pad_small" value="16"/>
-    <px name="ams_edit_label_pad_medium" value="20"/>
-    <px name="ams_edit_label_pad_large" value="23"/>
-    <!-- The Filament page's color swatches: fewer and larger than the color
-         picker's dense grid, each a finger target. Size plus twice the hit
-         reach is touch_target_min or more, and the gap is twice the hit, so
-         neighbors' touch areas meet without overlapping. The color row pads
-         by the hit reach so the outer swatches are hit-testable to the edge. -->
-    <px name="ams_edit_swatch_size_micro" value="40"/>
-    <px name="ams_edit_swatch_size_tiny" value="40"/>
-    <px name="ams_edit_swatch_size_small" value="44"/>
-    <px name="ams_edit_swatch_size_medium" value="48"/>
-    <px name="ams_edit_swatch_size_large" value="52"/>
-    <px name="ams_edit_swatch_gap_micro" value="10"/>
-    <px name="ams_edit_swatch_gap_tiny" value="10"/>
-    <px name="ams_edit_swatch_gap_small" value="12"/>
-    <px name="ams_edit_swatch_gap_medium" value="12"/>
-    <px name="ams_edit_swatch_gap_large" value="14"/>
-    <px name="ams_edit_swatch_hit_micro" value="5"/>
-    <px name="ams_edit_swatch_hit_tiny" value="5"/>
-    <px name="ams_edit_swatch_hit_small" value="6"/>
-    <px name="ams_edit_swatch_hit_medium" value="6"/>
-    <px name="ams_edit_swatch_hit_large" value="7"/>
-    <!-- The color row's tallest: N lines of swatches (N sizes, N - 1 gaps
-         and the row's two hit pads), 2 at micro, 3 at tiny, 4 at small and
-         medium, 5 from large up. The row takes the lines the page has room for
-         up to this, so a tall portrait page gets no wall of swatches; xlarge
-         and up fall back to large. -->
-    <px name="ams_edit_swatch_rows_h_micro" value="100"/>
-    <px name="ams_edit_swatch_rows_h_tiny" value="150"/>
-    <px name="ams_edit_swatch_rows_h_small" value="224"/>
-    <px name="ams_edit_swatch_rows_h_medium" value="240"/>
-    <px name="ams_edit_swatch_rows_h_large" value="330"/>
-    <!-- The hit reach of a #button_height_sm control (↺, the color page's
+    <!-- The hit reach of a #button_height_sm control (the temps buttons, the color page's
          Single / Gradient / Coaxial dropdown): its height plus twice this is 44 or more. -->
     <px name="ams_edit_tag_hit_micro" value="10"/>
     <px name="ams_edit_tag_hit_tiny" value="8"/>
@@ -534,187 +480,6 @@
           <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
         </ui_button>
-      </lv_obj>
-
-      <!-- ============================================================ -->
-      <!-- FILAMENT (page 3): what the spool is. Back keeps the edits.   -->
-      <!-- ============================================================ -->
-      <lv_obj name="filament_page"
-              width="100%" height="100%" flex_flow="column" style_pad_all="0" style_pad_gap="#ams_edit_vgap"
-              scrollable="false" hidden="true">
-        <bind_flag_if_not_eq subject="ams_edit_page" flag="hidden" ref_value="3"/>
-
-        <!-- Rows that read as sentences: a label column on the left, the
-             controls on the right. -->
-        <!-- Filament: Brand, then what the spool is. A catalog product says
-             its material and type itself; under Generic, for "Other…" or for a
-             product the catalog does not know, one Material list of precise
-             types ("ASA", "ASA-CF") says it instead, so a material is picked in
-             exactly one place. ↺ puts back what the spool's tag says, while the
-             lane differs from it. -->
-        <lv_obj name="filament_row"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_xs" scrollable="false">
-          <lv_obj width="#ams_edit_label_w"
-                  height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false">
-            <text_body width="100%" text="Filament" long_mode="dots"/>
-            <!-- Shown while any of the row's fields is the tag's. -->
-            <tag_badge name="filament_tag_badge" subject="">
-              <bind_flag_if cond="ams_edit_tag_brand eq 0 and ams_edit_tag_product eq 0 and ams_edit_tag_material eq 0"
-                            flag="hidden"/>
-            </tag_badge>
-          </lv_obj>
-          <lv_dropdown name="dropdown_brand"
-                       width="1" height="#button_height_sm" flex_grow="1" style_radius="#border_radius" options="">
-            <event_cb trigger="value_changed" callback="ams_edit_brand_dd_cb"/>
-          </lv_dropdown>
-          <lv_dropdown name="dropdown_product"
-                       width="1" height="#button_height_sm" flex_grow="1" style_radius="#border_radius" options="">
-            <bind_flag_if_eq subject="ams_edit_product_hidden" flag="hidden" ref_value="1"/>
-            <event_cb trigger="value_changed" callback="ams_edit_product_dd_cb"/>
-          </lv_dropdown>
-          <!-- The product's favorite star: outlined until starred, filled after. -->
-          <lv_obj name="btn_favorite"
-                  width="#button_height_sm" height="#button_height_sm" ext_click_area="#ams_edit_tag_hit"
-                  style_pad_all="0" style_radius="#border_radius" style_bg_opa="0" style_border_width="0"
-                  flex_flow="row" style_flex_main_place="center" style_flex_cross_place="center"
-                  style_flex_track_place="center" scrollable="false" clickable="true" hidden="true">
-            <style name="styles.press_wash" selector="pressed"/>
-            <bind_flag_if_eq subject="ams_edit_star_state" flag="hidden" ref_value="0"/>
-            <event_cb trigger="clicked" callback="ams_edit_star_cb"/>
-            <icon name="favorite_star_outline"
-                  src="star_outline" size="sm" variant="muted" clickable="false" event_bubble="true">
-              <bind_flag_if_not_eq subject="ams_edit_star_state" flag="hidden" ref_value="1"/>
-            </icon>
-            <icon name="favorite_star"
-                  src="star" size="sm" variant="warning" clickable="false" event_bubble="true" hidden="true">
-              <bind_flag_if_not_eq subject="ams_edit_star_state" flag="hidden" ref_value="2"/>
-            </icon>
-          </lv_obj>
-          <lv_dropdown name="dropdown_material"
-                       width="1" height="#button_height_sm" flex_grow="1" style_radius="#border_radius" options="">
-            <bind_flag_if cond="ams_edit_product_hidden eq 0 and ams_edit_no_product eq 0" flag="hidden"/>
-            <event_cb trigger="value_changed" callback="ams_edit_material_dd_cb"/>
-          </lv_dropdown>
-          <ui_button name="btn_reset_tag"
-                     width="#button_height_sm" height="#button_height_sm" ext_click_area="#ams_edit_tag_hit"
-                     icon="nfc_variant" icon_size="sm" variant="outline" hidden="true">
-            <bind_flag_if_eq subject="ams_edit_reset_tag_visible" flag="hidden" ref_value="0"/>
-            <event_cb trigger="clicked" callback="ams_edit_reset_tag_cb"/>
-          </ui_button>
-        </lv_obj>
-
-        <!-- Color: the spool's own color first, then as many recents and
-             palette colors as the page has room for, the rainbow tile last. -->
-        <lv_obj name="color_line"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="start" style_pad_all="0"
-                style_pad_gap="#space_xs" scrollable="false">
-          <lv_obj width="#ams_edit_label_w"
-                  height="content" style_pad_top="#ams_edit_label_pad" style_pad_hor="0" style_pad_bottom="0"
-                  flex_flow="column" style_pad_gap="0" scrollable="false">
-            <text_body width="100%" text="Color" long_mode="dots"/>
-            <tag_badge subject="ams_edit_tag_color"/>
-          </lv_obj>
-          <lv_obj width="1"
-                  height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
-                  scrollable="false">
-            <!-- A multi-color spool: how its colors run (set on the color
-                 page). Gradient blends them along the bar; Coaxial shows bands. -->
-            <lv_obj name="colors_line"
-                    width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
-                    style_flex_cross_place="center" scrollable="false" hidden="true">
-              <bind_flag_if_eq subject="ams_edit_color_mode" flag="hidden" ref_value="0"/>
-              <swatch_paint name="color_preview_bar"
-                            height="#ams_edit_preview_h" flex_grow="1" style_radius="9999"
-                            bind_colors="ams_edit_color_current_multi" blend="on">
-                <bind_flag_if_eq subject="ams_edit_color_mode" flag="hidden" ref_value="2"/>
-              </swatch_paint>
-              <swatch_paint name="color_preview_bands"
-                            height="#ams_edit_preview_h" flex_grow="1" style_radius="9999"
-                            bind_colors="ams_edit_color_current_multi">
-                <bind_flag_if_not_eq subject="ams_edit_color_mode" flag="hidden" ref_value="2"/>
-              </swatch_paint>
-            </lv_obj>
-            <!-- As many swatches as the page has room for, up to the row's
-                 max height in lines (size_color_row measures it): a fixed set, each shown while its index is
-                 under the count, so they wrap with the dots and the rainbow
-                 tile ends the last line. -->
-            <lv_obj name="color_row"
-                    width="100%" height="content" style_max_height="#ams_edit_swatch_rows_h" flex_flow="row_wrap"
-                    style_pad_gap="#ams_edit_swatch_gap" style_pad_all="#ams_edit_swatch_hit"
-                    style_flex_cross_place="center" scrollable="false">
-              <ams_edit_color_dots name="color_dots"
-                                   hide_add="true" size="#ams_edit_swatch_size" hit="#ams_edit_swatch_hit"
-                                   gap="#ams_edit_swatch_gap"/>
-              <repeat count="#ams_edit_swatch_cap">
-                <color_swatch index="${i}"
-                              color_subject="ams_edit_recent_${i}" callback="ams_edit_recent_cb"
-                              size="#ams_edit_swatch_size" hit="#ams_edit_swatch_hit" reach="#swatch_grid_ring_reach"
-                              ring="styles.grid_swatch_ring">
-                  <bind_flag_if cond="ams_edit_recent_count le ${i}" flag="hidden"/>
-                </color_swatch>
-              </repeat>
-              <custom_color_swatch name="btn_all_colors"
-                                   icon="palette" callback="ams_edit_color_page_cb" size="#ams_edit_swatch_size"
-                                   hit="#ams_edit_swatch_hit"/>
-            </lv_obj>
-          </lv_obj>
-        </lv_obj>
-
-        <!-- The lane's TD-1 scan: its measured color and transmission distance,
-             with a tap to make that color the spool's. -->
-        <lv_obj name="measured_row"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_xs" scrollable="false" hidden="true">
-          <bind_flag_if_eq subject="ams_edit_measured_shown" flag="hidden" ref_value="0"/>
-          <text_body width="#ams_edit_label_w" text="Measured" long_mode="dots"/>
-          <color_swatch name="measured_swatch"
-                        color_subject="ams_edit_measured_color" callback="ams_edit_use_measured_cb"
-                        size="#ams_edit_swatch_size" hit="#ams_edit_swatch_hit"/>
-          <text_small name="measured_td"
-                      flex_grow="1" bind_text="ams_edit_measured_text" long_mode="dots" style_text_color="#text_muted"/>
-          <ui_button name="btn_use_measured"
-                     width="content" height="#button_height_sm" variant="ghost" text="Use Measured Color">
-            <event_cb trigger="clicked" callback="ams_edit_use_measured_cb"/>
-          </ui_button>
-        </lv_obj>
-
-        <!-- Temperatures, read-only: the product's, else the material's. -->
-        <lv_obj name="temps_row"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_xs" scrollable="false">
-          <text_body width="#ams_edit_label_w" text="Temps" long_mode="dots"/>
-          <text_small name="filament_temps"
-                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
-          <tag_badge subject="ams_edit_tag_temps"/>
-        </lv_obj>
-
-        <!-- Adding a spool: the user's favorites, then the common spools, fill
-             the form in one tap (spool_assign::spool_tiles()). -->
-        <lv_obj name="common_spools"
-                width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_column="#space_xxs"
-                style_pad_row="#space_xxs" scrollable="false" hidden="true">
-          <bind_flag_if cond="ams_edit_adding eq 0 or ui_breakpoint le 1" flag="hidden"/>
-          <repeat count="#ams_edit_spool_tiles">
-            <common_spool_tile tile_name="spool_tile_${i}"
-                               color_subject="ams_edit_tile_color_${i}" label_subject="ams_edit_tile_label_${i}"
-                               favorite_subject="ams_edit_tile_fav_${i}"/>
-          </repeat>
-        </lv_obj>
-
-        <!-- The small classes have room for one row: the favorites alone, and
-             only while there are some. Shown before the color row is measured,
-             so the swatches give up a row for it. -->
-        <lv_obj name="favorite_spools"
-                width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_column="#space_xxs"
-                scrollable="false" hidden="true">
-          <bind_flag_if cond="ams_edit_adding eq 0 or ui_breakpoint gt 1 or ams_edit_has_favorites eq 0" flag="hidden"/>
-          <repeat count="#ams_edit_favorite_row_tiles">
-            <common_spool_tile tile_name="favorite_tile_${i}"
-                               color_subject="ams_edit_tile_color_${i}" label_subject="ams_edit_tile_label_${i}"
-                               favorite_subject="ams_edit_tile_fav_${i}" show_subject="ams_edit_tile_fav_${i}"/>
-          </repeat>
-        </lv_obj>
       </lv_obj>
 
       <!-- ============================================================ -->

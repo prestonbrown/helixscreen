@@ -92,6 +92,9 @@ class AmsEditOverlayViewTestAccess {
     int brand_selected() const {
         return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.brand_selected_subject_));
     }
+    void call_pick_star(int i) {
+        overlay_.handle_pick_star(i);
+    }
     size_t panel_product_count() const {
         return overlay_.panel_products_.size();
     }
@@ -119,9 +122,6 @@ class AmsEditOverlayViewTestAccess {
     void open_page(int page) {
         using helix::ui::SubScreen;
         switch (page) {
-        case AmsEditOverlay::kPageFilament:
-            overlay_.open_sub(SubScreen::Filament);
-            break;
         case AmsEditOverlay::kPageLane:
             overlay_.open_sub(SubScreen::Lane);
             break;
@@ -172,12 +172,31 @@ class AmsEditOverlayViewTestAccess {
             ++index;
         }
     }
+    /// Pick @p brand's product of catalog type @p material on the Filament panel, the way its
+    /// two taps do.
+    void pick_filament(const std::string& material, const std::string& brand = "Generic") {
+        overlay_.open_brand_panel();
+        for (size_t b = 0; b < overlay_.panel_brands_.size(); ++b) {
+            if (overlay_.panel_brands_[b] == brand) {
+                overlay_.handle_brand_chip(static_cast<int>(b));
+                break;
+            }
+        }
+        size_t p = 0;
+        while (p < overlay_.panel_products_.size() &&
+               overlay_.panel_products_[p]->type != material) {
+            ++p;
+        }
+        REQUIRE(p < overlay_.panel_products_.size());
+        overlay_.handle_product_chip(static_cast<int>(p));
+        UpdateQueue::instance().drain();
+        lv_timer_handler(); // the panel closes on the next tick
+    }
     AmsEditOverlay::SpoolEditSelection sel() {
         return overlay_.form_.sel;
     }
     void set_sel(const AmsEditOverlay::SpoolEditSelection& sel) {
         overlay_.form_.sel = sel;
-        overlay_.rebuild_option_lists();
     }
     void stage_selection() {
         overlay_.form_.selection_moved = true;
@@ -227,23 +246,6 @@ class AmsEditOverlayViewTestAccess {
     int detail_id() const {
         return overlay_.form_.detail_working.id;
     }
-    std::string dropdown_options(const char* name) {
-        lv_obj_t* dd = overlay_.find_widget(name);
-        return dd ? lv_dropdown_get_options(dd) : std::string();
-    }
-    /// The "Browse catalog..." sheet is up.
-    bool catalog_sheet_visible() const {
-        return overlay_.catalog_sheet_ && overlay_.catalog_sheet_->is_visible();
-    }
-    /// The sheet's root, or nullptr while it is not up.
-    lv_obj_t* catalog_sheet_root() const {
-        return catalog_sheet_visible() ? overlay_.catalog_sheet_->get_root() : nullptr;
-    }
-    void hide_catalog_sheet() {
-        if (catalog_sheet_visible()) {
-            overlay_.catalog_sheet_->close();
-        }
-    }
     std::string dropdown_selected(const char* name) {
         lv_obj_t* dd = overlay_.find_widget(name);
         if (!dd) {
@@ -287,25 +289,6 @@ class AmsEditOverlayViewTestAccess {
     /// The filament record Save would file the spool under, 0 for none.
     int saved_filament_id() {
         return overlay_.change_from_form(SpoolOp::Edit).chosen_filament_id;
-    }
-    /// The color row's shown swatches after the spool's dots, in order.
-    std::vector<lv_obj_t*> row_swatches() {
-        std::vector<lv_obj_t*> out;
-        lv_obj_t* row = overlay_.find_widget("color_row");
-        REQUIRE(row != nullptr);
-        for (uint32_t i = 0; i < lv_obj_get_child_count(row); ++i) {
-            lv_obj_t* child = lv_obj_get_child(row, static_cast<int32_t>(i));
-            const char* name = lv_obj_get_name(child);
-            const bool fixed = name && (std::string(name) == "color_dots" ||
-                                        std::string(name) == "btn_all_colors");
-            if (!fixed && !lv_obj_is_hidden(child)) {
-                out.push_back(child);
-            }
-        }
-        return out;
-    }
-    const std::vector<uint32_t>& color_row() {
-        return overlay_.color_row_;
     }
     void call_add_color() {
         overlay_.add_color();

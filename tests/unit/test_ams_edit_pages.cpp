@@ -201,75 +201,6 @@ TEST_CASE_METHOD(PagesFixture, "Same Filament, New Spool saves a full spool of w
     CHECK(client.spoolman_mock().created_spools.size() == (created ? 1U : 0U));
 }
 
-TEST_CASE_METHOD(PagesFixture,
-                 "the Filament row's product says the material; Material shows only without one",
-                 "[ams_edit_overlay][pages][filament_rows]") {
-    // Any named brand's first product, from the catalog itself.
-    const auto catalog = helix::printer::FilamentCatalog::load_full();
-    const auto* product = catalog_products(catalog, 1).front();
-
-    open(1, describe_lane(*backend, 1, "PLA"));
-    access.open_page(AmsEditOverlay::kPageFilament);
-    settle();
-    REQUIRE(access.pick_dropdown("dropdown_brand", product->brand));
-    settle();
-    // A brand with no product picked yet: Material says what the spool is.
-    CHECK(access.shown("dropdown_product"));
-    CHECK(access.shown("dropdown_material"));
-
-    // A product carries its material and type, and Material steps aside.
-    REQUIRE(access.pick_dropdown("dropdown_product", product->name));
-    settle();
-    CHECK_FALSE(access.shown("dropdown_material"));
-    CHECK(access.sel().family == filament::display_family(product->type));
-    CHECK(access.sel().product_id == product->id);
-
-    // "Other…": described by Material again.
-    REQUIRE(access.pick_dropdown("dropdown_product", "Other…"));
-    settle();
-    CHECK(access.sel().product_id.empty());
-    CHECK(access.shown("dropdown_material"));
-
-    // Generic: no Product; one Material list of precise types beside Brand,
-    // each family's types in the catalog's order.
-    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
-    settle();
-    CHECK_FALSE(access.shown("dropdown_product"));
-    CHECK(access.shown("dropdown_material"));
-    CHECK(access.widget("dropdown_variant") == nullptr);
-    std::vector<std::string> expected;
-    for (const auto& v : catalog.variants_in_family("ASA")) {
-        expected.push_back(filament::compose_family_type("ASA", v.label));
-    }
-    REQUIRE(expected.size() > 1);
-    const std::string options = "\n" + access.dropdown_options("dropdown_material") + "\n";
-    size_t at = 0;
-    for (const auto& type : expected) {
-        INFO(type);
-        at = options.find("\n" + type + "\n", at);
-        REQUIRE(at != std::string::npos);
-    }
-
-    // One pick says the precise type; the lane keeps it, and the material a
-    // slicer matches reduces from it.
-    const std::string precise = expected.back();
-    REQUIRE(access.pick_dropdown("dropdown_material", precise));
-    settle();
-    CHECK(access.sel().family == "ASA");
-    back();
-    CHECK(access.subject_text("ams_edit_material_line").rfind(precise + " · ", 0) == 0);
-    // Save stages the pick into the lane record it writes.
-    access.call_handle_save();
-    settle();
-    CHECK(access.working_info().material == precise);
-    CHECK(filament::slicer_material(precise) == "ASA");
-    close_editor_overlay();
-}
-
-namespace {
-/// Spoolman knows spool @p id.
-} // namespace
-
 TEST_CASE_METHOD(PagesFixture, "a Filament Confirm writes nothing: the pick waits for Save",
                  "[ams_edit_overlay][pages][filament_panel]") {
     // The lane is linked to a Spoolman spool and Spoolman is offline: the brand cannot be saved.
@@ -331,7 +262,6 @@ TEST_CASE_METHOD(PagesFixture,
     spools.push_back(record);
     REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
     open(1, backend->get_slot_info(1));
-    access.open_page(AmsEditOverlay::kPageFilament);
     access.call_open_color_page();
     settle();
     auto& page = helix::ui::get_color_picker_page();
@@ -415,63 +345,9 @@ TEST_CASE_METHOD(PagesFixture,
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture,
-                 "a new spool starts from the user's favorites, then the common spools",
-                 "[ams_edit_overlay][pages][favorites][lane_material_save]") {
-    const auto catalog = helix::printer::FilamentCatalog::load_full();
-    const auto favs = catalog_products(catalog, 3);
-    REQUIRE(favs.size() == 3);
-    StarredFavorites starred({favs[0]->id, favs[1]->id, favs[2]->id});
-
-    open(1, SlotInfo{});
-    access.call_add_new_spool();
-    access.open_page(AmsEditOverlay::kPageFilament);
-    settle();
-    REQUIRE(access.shown("common_spools"));
-
-    // Star order, each named; the common spools after them.
-    for (int i = 0; i < 3; ++i) {
-        INFO(i);
-        CHECK(access.subject_text(("ams_edit_tile_label_" + std::to_string(i)).c_str()) ==
-              helix::spool_assign::spool_tile_label(favs[static_cast<size_t>(i)]->brand,
-                                                    favs[static_cast<size_t>(i)]->name));
-        CHECK(lv_subject_get_int(lv_xml_get_subject(
-                  nullptr, ("ams_edit_tile_fav_" + std::to_string(i)).c_str())) == 1);
-    }
-    CHECK(access.subject_text("ams_edit_tile_label_3") == "Generic PLA");
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_tile_fav_3")) == 0);
-
-    // A favorite fills the form as a catalog pick does.
-    lv_obj_t* tile = access.widget("spool_tile_1");
-    REQUIRE(tile != nullptr);
-    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-    settle();
-    CHECK(access.sel().product_id == favs[1]->id);
-    CHECK(access.sel().brand == favs[1]->brand);
-    CHECK(access.sel().family == filament::display_family(favs[1]->type));
-
-    // Save writes the product the tile named onto the lane.
-    back();
-    access.call_apply_color(0x12F0A0);
-    access.call_handle_save();
-    settle();
-    const SlotInfo saved = backend->get_slot_info(1);
-    CHECK(saved.material == favs[1]->type);
-    CHECK(saved.brand == favs[1]->brand);
-    CHECK(saved.firmware_filament_name() == favs[1]->name);
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(PagesFixture, "the Filament row's star adds the lane's product to the favorites",
+TEST_CASE_METHOD(PagesFixture, "a product's star on the Filament panel adds it to the favorites",
                  "[ams_edit_overlay][pages][favorites]") {
     StarredFavorites starred({});
-    const auto star_state = [] {
-        return lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_star_state"));
-    };
-    const auto first_brand = [this] {
-        const std::string all = access.dropdown_options("dropdown_brand");
-        return all.substr(0, all.find('\n'));
-    };
     const auto catalog = helix::printer::FilamentCatalog::load_full();
     const auto* product = catalog_products(catalog, 1).front();
     SlotInfo lane = describe_lane(*backend, 1, "PLA");
@@ -479,58 +355,24 @@ TEST_CASE_METHOD(PagesFixture, "the Filament row's star adds the lane's product 
     lane.catalog_id = product->id;
     lane.material = product->type;
     REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
-    const auto open_filament = [this] {
-        open(1, backend->get_slot_info(1));
-        access.open_page(AmsEditOverlay::kPageFilament);
-        settle();
-    };
-    const auto tap_star = [this] {
-        access.click("btn_favorite");
-        settle();
-    };
+    open(1, backend->get_slot_info(1));
+    access.click("filament_tile");
+    settle();
+    const int row = AmsEditOverlayViewTestAccess::subject_int("ams_edit_product_selected");
+    REQUIRE(row >= 0);
 
-    // None starred: Generic leads, and the product's star is outlined.
-    open_filament();
-    CHECK(first_brand() == "Generic");
-    REQUIRE(access.sel().product_id == product->id);
-    REQUIRE(access.shown("btn_favorite"));
-    CHECK(access.shown("favorite_star_outline"));
-    CHECK_FALSE(access.shown("favorite_star"));
-
-    tap_star();
-    const auto ids = helix::filament_favorites::load_favorite_ids();
-    CHECK(std::find(ids.begin(), ids.end(), product->id) != ids.end());
-    CHECK(star_state() == 2);
-    CHECK(access.shown("favorite_star"));
-    CHECK_FALSE(access.shown("favorite_star_outline"));
-    // It leads the spool tiles now.
-    CHECK(access.subject_text("ams_edit_tile_label_0") ==
-          helix::spool_assign::spool_tile_label(product->brand, product->name));
-    tap_star(); // and off again
+    access.call_pick_star(row);
+    settle();
+    CHECK(helix::filament_favorites::load_favorite_ids() == std::vector<std::string>{product->id});
+    // The Favorites row leads the brands.
+    CHECK(access.panel_brands().front().empty());
+    access.call_pick_star(AmsEditOverlayViewTestAccess::subject_int("ams_edit_product_selected"));
+    settle();
     CHECK(helix::filament_favorites::load_favorite_ids().empty());
-    CHECK(star_state() == 1);
-    tap_star();
-    close_editor_overlay();
-
-    // Starred: Favorites leads, and opens the picker on its Favorites view.
-    open_filament();
-    REQUIRE(first_brand() == "Favorites \xE2\x98\x85");
-    REQUIRE(access.pick_dropdown("dropdown_brand", "Favorites \xE2\x98\x85"));
-    settle();
-    lv_obj_t* picker = access.catalog_sheet_root();
-    REQUIRE(picker != nullptr);
-    lv_obj_t* vendor = lv_obj_find_by_name(picker, "vendor_dropdown");
-    REQUIRE(vendor != nullptr);
-    char buf[64] = {};
-    lv_dropdown_get_selected_str(vendor, buf, sizeof(buf));
-    CHECK(std::string(buf) == "Favorites");
-    access.hide_catalog_sheet();
-
-    // Generic has no product to star.
-    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
-    settle();
-    CHECK_FALSE(access.shown("btn_favorite"));
-    CHECK(star_state() == 0);
+    CHECK_FALSE(access.panel_brands().front().empty());
+    NavigationManager::instance().go_back();
+    UpdateQueue::instance().drain();
+    process_lvgl(400);
     close_editor_overlay();
 }
 
@@ -580,9 +422,7 @@ TEST_CASE_METHOD(PagesFixture,
     settle();
     REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
 
-    access.open_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-    back();
+    access.pick_filament("PETG");
     access.call_apply_color(0x12F0A0);
     access.call_handle_save();
     settle();

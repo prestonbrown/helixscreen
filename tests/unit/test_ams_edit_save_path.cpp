@@ -201,8 +201,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
         client.spoolman_mock().next_created_spool_id = 500;
         access.call_add_new_spool();
         settle();
-        REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
-        REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+        access.pick_filament("ABS");
         access.call_apply_color(0x12F0A0);
         lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
         client.defer_next(kProxy);
@@ -269,9 +268,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     settle();
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
     access.click("btn_new_spool");
-    access.open_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-    access.call_handle_back();
+    access.pick_filament("PETG");
     // Save waits for a color, and the line under the spool says why.
     CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_ready") == 0);
     const std::string why = access.subject_text("ams_edit_draft_note");
@@ -311,7 +308,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a new spool Spoolman took is not made again 
     auto& spoolman = client.spoolman_mock();
     spoolman.next_created_spool_id = 500;
     access.call_add_new_spool();
-    REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+    access.pick_filament("ABS");
     access.call_apply_color(0x12F0A0);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
     lanes->refuse = true;
@@ -330,7 +327,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a retry after a failed save keeps filament u
                  "[ams_edit_overlay][live_save]") {
     open(0);
     client.defer_next(kProxy);
-    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
+    access.pick_filament("ASA");
     access.call_handle_save();
     settle();
     if (ModalStack::instance().top_dialog() != nullptr) {
@@ -473,7 +470,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
                  "a different-filament question goes with the editor and saves nothing",
                  "[ams_edit_overlay][live_save]") {
     open(0);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     settle();
     access.call_handle_save();
     settle();

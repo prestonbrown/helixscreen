@@ -331,7 +331,7 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     tap(list().get_panel(), "btn_add_spool");
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     REQUIRE(access.is_new());
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     SlotInfo form = access.working_info();
     // Without a color nothing is written.
     form.color_rgb = kAmsDefaultSlotColor;
@@ -389,7 +389,7 @@ TEST_CASE_METHOD(RegistryEditorFixture, "the spool panel adds a registry spool t
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
     REQUIRE(access.is_new());
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     SlotInfo form = access.working_info();
     form.color_rgb = 0x2E7BE6;
     access.set_working_info(form);
@@ -440,7 +440,7 @@ TEST_CASE_METHOD(LocalLaneEditor,
     hold_spool(1);
     REQUIRE(open_editor());
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     settle();
     access.call_handle_save();
     settle();

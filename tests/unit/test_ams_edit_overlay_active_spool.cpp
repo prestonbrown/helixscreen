@@ -547,7 +547,7 @@ TEST_CASE_METHOD(MeasuredRowFixture,
     CHECK(static_cast<uint32_t>(subject_int("ams_edit_measured_color")) == 0x3FC9B8u);
     CHECK(subject_text("ams_edit_measured_text") == "TD 1.8");
 
-    access.click("btn_use_measured");
+    access.click("btn_summary_use_measured");
     REQUIRE(access.draft_colors().size() == 1);
     CHECK(access.draft_colors()[0] == 0x3FC9B8u);
 }
