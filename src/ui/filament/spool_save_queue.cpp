@@ -18,6 +18,7 @@
 #include "external_spool_slot.h"
 #include "filament_op_slot_resolver.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "lane_spool_history.h"
 #include "lane_translation.h"
 #include "lvgl.h"
@@ -552,14 +553,31 @@ void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
                   found.new_spool_id = made->id;
                   found.new_filament_id = made->filament_id;
                   found.new_vendor_id = made->vendor_id;
+                  // Made by the earlier try, it has that try's weight left, size and empty
+                  // weight: what this try says otherwise is written to it.
                   const float left = run->change.wanted.remaining_weight_g;
-                  if (left < 0.0f || std::abs(made->remaining_weight_g - left) <= 0.1) {
+                  const float size = run->change.wanted.total_weight_g;
+                  const nlohmann::json& typed = run->change.details_patch;
+                  nlohmann::json patch = nlohmann::json::object();
+                  if (left >= 0.0f && std::abs(made->remaining_weight_g - left) > 0.1) {
+                      patch["remaining_weight"] = left;
+                  }
+                  if (size > 0.0f && std::abs(made->initial_weight_g - size) > 0.1) {
+                      patch["initial_weight"] = size;
+                      if (left >= 0.0f) {
+                          patch["remaining_weight"] = left;
+                      }
+                  }
+                  if (const float empty = json_util::safe_float(typed, "spool_weight", 0.0f);
+                      empty > 0.0f && std::abs(made->spool_weight_g - empty) > 0.1) {
+                      patch["spool_weight"] = empty;
+                  }
+                  if (patch.empty()) {
                       spoolman_answered(run, found);
                       return;
                   }
-                  // Made by the earlier try, it has that try's weight.
-                  run->change.api->spoolman().update_spoolman_spool_weight(
-                      made->id, left,
+                  run->change.api->spoolman().update_spoolman_spool(
+                      made->id, patch,
                       reply("SpoolSaveQueue::found_spool_weighed",
                             [this, run, found]() { spoolman_answered(run, found); }),
                       reply("SpoolSaveQueue::found_spool_not_weighed",
@@ -833,7 +851,14 @@ void SpoolSaveQueue::put_in_lane(const std::shared_ptr<Run>& run) {
     SpoolChange& change = run->change;
     const int slot = change.slot_index;
     run->before = read_place(change).value_or(change.seen);
-    const SlotInfo write = spool_change::lane_write(change, run->before);
+    SlotInfo write = spool_change::lane_write(change, run->before);
+    // A lane that cannot store several colors is sent the first. A linked spool's record holds
+    // them all, and the external spool's record is whole wherever it lives.
+    if (const AmsBackend* backend = AmsState::instance().get_backend();
+        slot >= 0 && backend && !backend->stores_multi_color() && !spool_link_of(write).any()) {
+        write.multi_color_hexes.clear();
+        write.color_mode.clear();
+    }
 #if !defined(HELIX_PLATFORM_ESP32) // spoolman_manager.cpp is scoped out of the K-Touch image
     if (AmsBackend* backend = AmsState::instance().get_backend();
         run->repointed && backend && slot >= 0) {

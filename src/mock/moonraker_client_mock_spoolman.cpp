@@ -608,6 +608,7 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
                 out = json_util::read_field<std::string>(body, key).value_or(out);
             };
             num("remaining_weight", spool->remaining_weight_g);
+            num("initial_weight", spool->initial_weight_g);
             num("spool_weight", spool->spool_weight_g);
             num("price", spool->price);
             str("lot_nr", spool->lot_nr);

@@ -480,11 +480,11 @@ void SpoolmanSlotSaver::update_weight(int spool_id, float weight_g,
 
 void SpoolmanSlotSaver::find_or_create_vendor(const std::string& vendor_name,
                                               VendorCallback on_found, ErrorCallback on_error) {
-    const std::string needle = helix::text_io::to_lower(vendor_name);
+    const std::string needle = spoolman::normalized_name(vendor_name);
     api_->spoolman().get_spoolman_vendors(
         [this, vendor_name, needle, on_found, on_error](const std::vector<VendorInfo>& vendors) {
             for (const auto& v : vendors) {
-                if (helix::text_io::to_lower(v.name) == needle) {
+                if (spoolman::normalized_name(v.name) == needle) {
                     spdlog::debug("[SpoolmanSlotSaver] Reusing vendor '{}' -> id={}", v.name, v.id);
                     if (on_found)
                         on_found(v.id);
