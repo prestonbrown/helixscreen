@@ -167,6 +167,9 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
     void on_progress() override;
     void on_capture_feedback(helix::Point landed) override;
     void on_verify_feedback(helix::Point p) override;
+    lv_obj_t* exit_button() override {
+        return raised_cancel_.obj;
+    }
 
     /** @brief Handle accept button click - saves calibration */
     void handle_accept_clicked();
