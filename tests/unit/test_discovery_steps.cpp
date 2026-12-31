@@ -159,6 +159,7 @@ TEST_CASE("the tail discovery steps run in this order", "[discovery_steps]") {
         "update_checker_connected",
         "about_print_hours",
         "timelapse_events",
+        "timelapse_small_host",
         "power_sensor_subscribe",
         "acknowledge_deferred_hardware",
         "validate_hardware",
