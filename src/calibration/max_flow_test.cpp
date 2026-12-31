@@ -48,10 +48,11 @@ constexpr double kPointPitchMm = 6.6;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
-constexpr double kAboveStockLimit = 2.0;
+constexpr double kAboveStockLimit = 2.5;
 constexpr double kAboveMeasuredLimit = 1.4;
+constexpr double kAboveTopPatch = 1.5;
 /// About where a hotend that is not built for high flow gives up, whatever the material.
-constexpr double kStandardHotendTopMm3S = 35.0;
+constexpr double kStandardHotendTopMm3S = 30.0;
 
 /// The tag's own lines: thinner than the patch's, so its digits have clean edges.
 double tag_height_mm(const PrintParams& p) {
@@ -201,6 +202,10 @@ Range range_around(double limit_mm3_s, bool measured) {
         high = std::max(high, std::min(limit_mm3_s * kAboveStockLimit, kStandardHotendTopMm3S));
     }
     return {rounded_flow(limit_mm3_s / kBelowLimit), rounded_flow(high)};
+}
+
+Range range_above(double top_mm3_s) {
+    return {rounded_flow(top_mm3_s), rounded_flow(top_mm3_s * kAboveTopPatch)};
 }
 
 Range clamped(Range range, double ceiling_mm3_s) {

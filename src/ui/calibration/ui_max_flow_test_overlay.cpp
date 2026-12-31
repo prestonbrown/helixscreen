@@ -144,6 +144,14 @@ tuning::ValueRange MaxFlowTestOverlay::default_range() const {
     const auto limit = expected_limit();
     const bool own =
         limit.source == max_flow::Source::User || limit.source == max_flow::Source::Hotend;
+    // The last test ended before the hotend did: only higher flows have anything left to show.
+    if (limit.source == max_flow::Source::User && !run_.values.empty() &&
+        std::fabs(run_.values.back() - static_cast<double>(limit.mm3_s)) < 0.05) {
+        const auto tested = saved_materials();
+        if (std::find(tested.begin(), tested.end(), printer_.material()) != tested.end()) {
+            return clamped(flow_test::range_above(limit.mm3_s));
+        }
+    }
     return clamped(flow_test::range_around(
         limit.known() ? static_cast<double>(limit.mm3_s) : kUnknownLimitMm3S, own));
 }
@@ -224,8 +232,7 @@ void MaxFlowTestOverlay::print_fine() {
 void MaxFlowTestOverlay::print_again() {
     if (picked_ >= 0 && picked_ == static_cast<int>(run_.values.size()) - 1 &&
         printer_.material() == run_.material) {
-        const double clean = run_.values.back();
-        own_range_ = clamped({clean, clean * 2.0});
+        own_range_ = clamped(flow_test::range_above(run_.values.back()));
     }
     to_setup();
 }

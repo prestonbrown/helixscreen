@@ -33,9 +33,12 @@ inline constexpr double kMinReach = 1.2;
 using Range = tuning::ValueRange;
 
 /// The range to test a hotend with that is thought to melt @p limit_mm3_s: from a little under it
-/// to twice it, since stock limits are careful, or less far when it was @p measured or twice it
+/// to well over it, since stock limits are careful, or less far when it was @p measured or that
 /// is more than a standard hotend melts.
 [[nodiscard]] Range range_around(double limit_mm3_s, bool measured);
+
+/// The range to go on with when the last patch of a test, at @p top_mm3_s, was still good.
+[[nodiscard]] Range range_above(double top_mm3_s);
 
 /// @p range within what the test takes: @p ceiling_mm3_s at most, and kMinReach wide. A range too
 /// narrow keeps its low end when it can.
