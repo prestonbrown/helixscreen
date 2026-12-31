@@ -82,42 +82,6 @@ TEST_CASE("a product that names its material spares the line under it the repeat
     CHECK_FALSE(product_names_material("Polymaker", ""));
 }
 
-TEST_CASE("the spool tiles lead with favorites and top up with the common spools",
-          "[spool-assign][favorites]") {
-    const auto& common = common_spools();
-    SECTION("no favorites: the common spools, a color at a time") {
-        const auto tiles = spool_tiles({});
-        REQUIRE(tiles.size() == kSpoolTiles);
-        for (const auto& t : tiles) {
-            CHECK_FALSE(t.favorite());
-        }
-        CHECK(std::string(common[tiles[0].common].material) == "PLA");
-        CHECK(common[tiles[0].common].rgb == tiles[0].rgb);
-        CHECK(std::string(common[tiles[1].common].material) == "PETG");
-        CHECK(tiles[1].rgb == tiles[0].rgb);
-        CHECK(std::string(common[tiles[4].common].material) == "PLA");
-        CHECK(tiles[4].rgb != tiles[0].rgb);
-    }
-    SECTION("more favorites than tiles: the first in star order") {
-        std::vector<FavoriteTile> favs = {{"Polymaker", "PolyLite ASA", "poly-asa"}};
-        for (int i = 1; i < 15; ++i) {
-            favs.push_back({"Brand", "F" + std::to_string(i), "id" + std::to_string(i)});
-        }
-        const auto tiles = spool_tiles(favs);
-        REQUIRE(tiles.size() == kSpoolTiles);
-        CHECK(tiles[0].product_id == "poly-asa");
-        CHECK(tiles[0].label == "Polymaker PolyLite ASA");
-        CHECK(tiles.back().product_id == "id11");
-    }
-    SECTION("fewer favorites than tiles: the common spools fill the rest") {
-        const auto tiles = spool_tiles({{"Bambu Lab", "Bambu PLA", "bambu-pla"}});
-        REQUIRE(tiles.size() == kSpoolTiles);
-        CHECK(tiles[0].favorite());
-        CHECK_FALSE(tiles[1].favorite());
-        CHECK(tiles[1].label == "Generic PLA");
-    }
-}
-
 TEST_CASE("a firmware-kept backup becomes one runout line", "[spool-assign][lane_runout]") {
     using Availability = helix::printer::EndlessSpoolAvailability;
     using Enabled = helix::printer::EndlessSpoolEnabled;

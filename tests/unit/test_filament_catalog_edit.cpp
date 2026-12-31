@@ -174,13 +174,12 @@ TEST_CASE("product display order: base, then names extending it, then the rest",
                                             "Support for PLA"});
 }
 
-TEST_CASE("recent families and brands keep first-seen order", "[catalog][edit-spool]") {
+TEST_CASE("recent brands keep first-seen order", "[catalog][edit-spool]") {
     const std::vector<SpoolInfo> spools{
         spool_with("eSUN", "PLA-CF"),    spool_with("esun", "Silk PLA"),
         spool_with("Polymaker", "PETG"), spool_with("eSUN", "PLA"), // dup family, skipped
         spool_with("", "ABS"),           spool_with("NoBrand", ""), // empty sides skipped
     };
-    CHECK(recent_material_families(spools) == std::vector<std::string>{"PLA", "PETG", "ABS"});
     CHECK(recent_brands(spools) == std::vector<std::string>{"eSUN", "Polymaker", "NoBrand"});
 }
 

@@ -16,54 +16,11 @@
  * @brief The decisions behind the lane spool editor's pages
  *
  * Pure functions over a lane and the user's spools: whether a lane opens on
- * its summary or the empty page, the spool tiles a new spool starts from
- * (favorites, then the common spools), a spool's size and remaining weight,
+ * its summary or the empty page, a spool's size and remaining weight,
  * and the lane history. No LVGL.
  */
 
 namespace helix::spool_assign {
-
-/// A starting point for a fresh install: material and colour, nothing else.
-struct CommonSpool {
-    const char* material;
-    const char* color_name;
-    uint32_t rgb;
-};
-
-/// PLA, PETG, ABS, ASA, each in Black, White and Gray, material-major.
-const std::vector<CommonSpool>& common_spools();
-
-/// The spool tiles a new spool starts from.
-inline constexpr size_t kSpoolTiles = 12;
-
-/// A starred catalog product.
-struct FavoriteTile {
-    std::string brand;      ///< its maker ("Creality")
-    std::string name;       ///< the product's name ("CR-PETG")
-    std::string product_id; ///< its catalog id
-};
-
-/// A spool tile's label: the vendor, then the product or material, the
-/// vendor said once ("Creality CR-PETG", "Bambu ASA", "Generic PLA").
-[[nodiscard]] std::string spool_tile_label(const std::string& vendor, const std::string& name);
-
-/// One spool tile: a favorite (product_id set) or a common spool (common, an
-/// index into common_spools()).
-struct SpoolTile {
-    std::string label;
-    uint32_t rgb = 0;
-    std::string product_id;
-    size_t common = 0;
-    [[nodiscard]] bool favorite() const {
-        return !product_id.empty();
-    }
-};
-
-/// The tiles a new spool starts from: @p favorites in star order, then the
-/// common spools a color at a time (every material in Black, then White, then
-/// Gray), @p count in all, each labelled by spool_tile_label().
-[[nodiscard]] std::vector<SpoolTile> spool_tiles(const std::vector<FavoriteTile>& favorites,
-                                                 size_t count = kSpoolTiles);
 
 /// What a lane's summary row says a runout will do, where its backup is
 /// not the user's to set.

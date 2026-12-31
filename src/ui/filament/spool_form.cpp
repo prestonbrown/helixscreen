@@ -29,28 +29,6 @@ SpoolEditSelection SpoolForm::selection_from_slot(const SlotInfo& info) {
     return out;
 }
 
-SpoolEditSelection SpoolForm::apply_family_change(const SpoolEditSelection& sel,
-                                                  const std::string& new_family,
-                                                  const printer::FilamentCatalog& catalog) {
-    SpoolEditSelection out;
-    out.family = new_family;
-    out.variant = "Basic";
-    // Keep the brand when it makes the new material, else Generic. A first material answers for
-    // the brand already there.
-    const auto makers = catalog.brands_in_family(new_family);
-    bool maker = sel.family.empty() || helix::text_io::equals_ignore_case(sel.brand, "Generic");
-    for (const auto& brand : makers) {
-        if (helix::text_io::equals_ignore_case(brand, sel.brand)) {
-            maker = true;
-            break;
-        }
-    }
-    out.brand = maker ? sel.brand : "Generic";
-    // Any previously chosen product described the old material.
-    out.product_id = "";
-    return out;
-}
-
 std::string SpoolForm::selected_type(const SpoolEditSelection& sel,
                                      const printer::FilamentCatalog& catalog) {
     if (sel.family.empty()) {

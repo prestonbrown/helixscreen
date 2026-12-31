@@ -15,63 +15,6 @@
 
 namespace helix::spool_assign {
 
-const std::vector<CommonSpool>& common_spools() {
-    // The General palette's black, white and gray, so a pick rings its swatch.
-    static const std::vector<CommonSpool> kCommon = [] {
-        std::vector<CommonSpool> out;
-        const char* const materials[] = {"PLA", "PETG", "ABS", "ASA"};
-        const struct {
-            const char* name;
-            uint32_t rgb;
-        } colors[] = {{"Black", 0x1A1A1A}, {"White", 0xFFFFFF}, {"Gray", 0x7F7F7F}};
-        for (const char* material : materials) {
-            for (const auto& color : colors) {
-                out.push_back({material, color.name, color.rgb});
-            }
-        }
-        return out;
-    }();
-    return kCommon;
-}
-
-std::string spool_tile_label(const std::string& vendor, const std::string& name) {
-    // A product named after its maker ("Bambu ASA") says the vendor already.
-    // So does one led by the maker's first word: "Bambu Lab" makes "Bambu ASA".
-    const auto led_by = [&name](const std::string& word) {
-        return !word.empty() && name.size() > word.size() && name[word.size()] == ' ' &&
-               helix::text_io::equals_ignore_case(name.substr(0, word.size()), word);
-    };
-    if (vendor.empty() || led_by(vendor) || led_by(vendor.substr(0, vendor.find(' ')))) {
-        return name;
-    }
-    return name.empty() ? vendor : vendor + " " + name;
-}
-
-std::vector<SpoolTile> spool_tiles(const std::vector<FavoriteTile>& favorites, size_t count) {
-    std::vector<SpoolTile> tiles;
-    for (const auto& fav : favorites) {
-        if (tiles.size() >= count) {
-            return tiles;
-        }
-        tiles.push_back({spool_tile_label(fav.brand, fav.name), 0, fav.product_id, 0});
-    }
-    // common_spools() is material-major with three colors each; the grid reads
-    // a color at a time.
-    const auto& common = common_spools();
-    constexpr size_t kColors = 3;
-    const size_t materials = common.size() / kColors;
-    for (size_t c = 0; c < kColors; ++c) {
-        for (size_t m = 0; m < materials && tiles.size() < count; ++m) {
-            const size_t index = m * kColors + c;
-            tiles.push_back({spool_tile_label("Generic", common[index].material),
-                             common[index].rgb,
-                             {},
-                             index});
-        }
-    }
-    return tiles;
-}
-
 bool product_names_material(const std::string& product, const std::string& material) {
     if (material.empty() || product.size() < material.size()) {
         return false;

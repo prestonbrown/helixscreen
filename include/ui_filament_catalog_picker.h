@@ -44,11 +44,6 @@ class FilamentCatalogPickerOverlay : public OverlayBase {
     /// which picks the row's label.
     void set_macro_callback(MacroOpenCallback cb, std::string macro_name, bool macro_heats);
 
-    /// Set before calling open() to open on this vendor (case-insensitive), or
-    /// on the Favorites view with FilamentCatalogSelector::favorites_vendor();
-    /// nullopt opens on Generic.
-    void set_seed_vendor(std::optional<std::string> vendor);
-
     [[nodiscard]] const char* get_name() const override {
         return "Filament Catalog Picker";
     }
@@ -84,7 +79,6 @@ class FilamentCatalogPickerOverlay : public OverlayBase {
     MacroOpenCallback macro_callback_;     // set -> show the preset material's macro row
     std::string macro_name_;
     bool macro_heats_ = true;
-    std::optional<std::string> seed_vendor_;
 };
 
 } // namespace helix::ui
