@@ -56,8 +56,8 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 |---------|---------------|
 | Creality K1 / K1C / K1 Max | [Updating in the K1 Series guide](guide/install-k1.md#updating): `sh /usr/data/helixscreen/install.sh --update`, or copy a newer package to the printer first when it has no internet |
 | Flashforge Adventurer 5M / 5M Pro | [Updating in the Adventurer 5M guide](guide/install-ad5m.md#updating): on Forge-X, `sh /opt/config/mod_data/helixscreen/install.sh --update`; on Klipper Mod, the same command at the install folder for your version |
-| Flashforge Adventurer 5X | [Updating in the Adventurer 5X guide](guide/install-ad5x.md#updating): from inside ZMOD's environment (`chroot`) |
-| Flashforge Creator 5 / Creator 5 Pro | Z-Mod or Reforge updates HelixScreen with the firmware |
+| Flashforge Adventurer 5X | [Updating in the Adventurer 5X guide](guide/install-ad5x.md#updating): from inside ZMOD's environment (`chroot`). On Kiln OS, HelixScreen updates with Kiln OS |
+| Flashforge Creator 5 / Creator 5 Pro | Z-Mod or Reforge updates HelixScreen with the firmware. On OpenCreator, update **helixscreen** in Fluidd or Mainsail |
 | Linux desktop (HelixScreen in a window) | [Updating in the Linux desktop guide](guide/install-linux-desktop.md#updating) |
 | Android | Install the new APK over the old one: see [Android App](INSTALL.md#android-app-experimental) |
 | BigTreeTech K-Touch | [Updating in the K-Touch guide](guide/install-esp32.md#updating) |

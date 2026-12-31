@@ -87,10 +87,10 @@ The command above works on every supported printer, but each family has its own 
 |---------|---------------|
 | Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Generic Linux Install](#generic-linux-install-raspberry-pi-btt-x86) on this page, or the [easy installer](guide/install-generic.md#the-easy-installer) on ARM boards |
 | Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): by hand (root access, then Simple AF or the Guilouz helper script) or with the easy installer |
-| Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
+| Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware. [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) for the K2 Plus and K2 Pro installs HelixScreen itself |
 | Flashforge Adventurer 5M / 5M Pro | [Adventurer 5M Install](guide/install-ad5m.md): needs the Forge-X (recommended), ZMOD or Klipper Mod firmware mod first |
-| Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): needs the ZMOD firmware mod, then the easy installer or ZMOD's plugin list |
-| Flashforge Creator 5 / Creator 5 Pro | The [Z-Mod wiki](https://wiki.zmod.link/C5PRO/): Z-Mod installs and updates HelixScreen itself. On [Reforge](https://github.com/Klipper4FlashForge/firmware), HelixScreen ships with the firmware |
+| Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): needs the ZMOD firmware mod, then the easy installer or ZMOD's plugin list. [Kiln OS](https://github.com/kilnos-labs/kiln-os) comes with HelixScreen |
+| Flashforge Creator 5 / Creator 5 Pro | The [Z-Mod wiki](https://wiki.zmod.link/C5PRO/): Z-Mod installs and updates HelixScreen itself. On [Reforge](https://github.com/Klipper4FlashForge/firmware), HelixScreen ships with the firmware. On [OpenCreator](https://opencreatorcfw.github.io/), choose HelixScreen as the touchscreen in its installer |
 | Elegoo Centauri Carbon | [Centauri Carbon Install](guide/install-cc1.md): needs the OpenCentauri COSMOS firmware, 26.07.0 or newer |
 | Creality Sonic Pad | [Sonic Pad Install](guide/install-sonicpad.md): needs the SonicPad-Debian firmware |
 | QIDI Q2 / Max 4 / Plus 5 | [QIDI Install](guide/install-qidi.md): replaces QIDI's screen program. Read the QIDI Studio and cloud notice first |
