@@ -39,8 +39,7 @@
                    text="No events queued" shown_subject="telemetry_data_count">
         <!-- Nothing gets queued with sharing off, so it promises nothing then -->
         <text_small name="telemetry_empty_hint"
-                    width="100%" style_text_align="center" text="Events appear here after sessions and prints"
-                    translation_tag="Events appear here after sessions and prints">
+                    width="100%" style_text_align="center" text="Events appear here after sessions and prints">
           <bind_flag_if_eq subject="settings_telemetry_enabled" flag="hidden" ref_value="0"/>
         </text_small>
       </empty_state>
@@ -78,7 +77,7 @@
         </text_small>
         <ui_button name="delete_data_btn"
                    width="content" height="content" style_min_width="200" variant="danger" solid="false"
-                   text="Delete My Data" translation_tag="Delete My Data">
+                   text="Delete My Data">
           <event_cb trigger="clicked" callback="on_telemetry_delete_data"/>
         </ui_button>
       </lv_obj>
