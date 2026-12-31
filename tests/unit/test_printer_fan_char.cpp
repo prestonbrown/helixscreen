@@ -377,6 +377,17 @@ TEST_CASE("A steady fan keeps its speed and its slot through a role re-apply (#1
     roles.chamber_fan = "fan_generic part_cooling";
     fans.apply_roles(roles);
     check_kept();
+
+    // The QIDI Q2: an idle part fan while the exhaust, found first, and the aux fan run.
+    roles = FanRoleConfig{};
+    roles.part_fan = "fan_generic cooling_fan";
+    roles.aux_fan = "fan_generic auxiliary_cooling_fan";
+    roles.exhaust_fan = "fan_generic chamber_circulation_fan";
+    fans.init_fans({roles.exhaust_fan, roles.part_fan, roles.aux_fan}, roles);
+    state.update_from_status(
+        {{roles.exhaust_fan, {{"speed", 0.5}}}, {roles.aux_fan, {{"speed", 0.5}}}});
+    CHECK(fans.classify_primary_fans().part == roles.part_fan);
+    CHECK(fans.classify_primary_fans().aux == roles.aux_fan);
 }
 
 TEST_CASE("apply_roles re-shadows and un-shadows bare [fan] from the discovered list",

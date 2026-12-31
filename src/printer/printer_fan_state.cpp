@@ -379,7 +379,8 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
 
 std::string PrinterFanState::resolve_aux_fan(const std::string& part,
                                              const std::string& hotend) const {
-    // The compact row has one aux slot. Prefer a user-commandable fan (fan_generic /
+    // The compact row has one aux slot. The fan configured as the aux fan takes it. Without
+    // one, prefer a user-commandable fan (fan_generic /
     // output_pin) — the one a user actually toggles and wants to see — over an
     // auto-controlled controller_fan / temperature_fan whose reading rarely changes
     // and looks "stuck". Falls back to the first auto-controlled fan when there is no
@@ -408,6 +409,8 @@ std::string PrinterFanState::resolve_aux_fan(const std::string& part,
         if (fan.object_name == part || fan.object_name == hotend || !is_aux_fan(fan.type) ||
             tool_owns(fan.object_name))
             continue;
+        if (fan.object_name == roles_.aux_fan)
+            return fan.object_name;
         bool user_commandable =
             fan.type == FanType::GENERIC_FAN || fan.type == FanType::OUTPUT_PIN_FAN;
         if (user_commandable) {
