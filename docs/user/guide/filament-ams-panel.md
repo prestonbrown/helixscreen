@@ -286,6 +286,8 @@ The editor shows one page at a time. **Back** returns to the page before, and fr
 
 The editor opens on the slot's summary. That includes a spool the slot has filament from but HelixScreen knows nothing about yet, such as an untagged spool: tap a field to say what it is.
 
+![A slot's summary: filament, color and remaining, the temperatures with Reset to Tag and Use Measured, and the two settings pages](../../images/user/spool-editor.png)
+
 The summary shows:
 
 - **Filament, Color and Remaining** are three fields in one row. Tap **Filament** to pick the brand and product (for example **Polymaker PolyTerra**), **Color** to open the color view, and **Remaining** to type how much is left. A field you changed reads **changed** until you save. Under them are the product's nozzle and bed temperatures.
@@ -370,6 +372,8 @@ Tap the **star** on a product's row, on the [Filament page](#the-filament-page) 
 - **Favorites** is the first row of the Filament page's brand list, listing your starred products. A spool with nothing picked yet opens on it.
 - The catalog's vendor list leads with a **Favorites** section, and favorites float to the top of their own vendor's list.
 - Favorites belong to the screen, not the printer, so every printer you switch to shows the same ones.
+
+![The Filament page with Favorites picked, its starred products on the right](../../images/user/spool-editor-favorites.png)
 
 ### Lane Settings
 

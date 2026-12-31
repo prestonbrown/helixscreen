@@ -109,6 +109,8 @@ When you leave the shell with `exit`, the screen says **The shell exited. Tap th
 
 A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, let it cool until it is firm, then pull it out by hand so the burnt residue comes out with it. **Cold Pull** in the **MAINTENANCE** section walks you through it, and so does the **Cold Pull** button on the "Nozzle clog detected" alert.
 
+![Cold Pull setup on a printer with four heads: the nozzle, the material, and the soak and pull temperatures](../../images/user/cold-pull.png)
+
 1. **Choose the material.** PLA, PETG, Nylon or cleaning filament. Each has a soak temperature (how hot the nozzle gets) and a pull temperature (when you pull). Adjust either in 5 °C steps; your change is remembered for that material. Do not cold pull a coated nozzle.
 2. **Get the toolhead ready.** The screen can park the head if the printer is homed and has a park macro. Unload the current filament first, unless your filament system has a lane loaded in the head, in which case that filament is used.
 3. **Heat and feed.** Push filament into the extruder until it stops, then tap **Extrude** until clean filament comes out. On a badly clogged nozzle nothing may come out; tap **Done** anyway.
