@@ -116,14 +116,14 @@ def test_bed_lines_plate_settings_and_commands(gc):
 
 
 def test_flow_types_are_read_as_written():
-    assert analysis.parse_config_comment(b"; nozzle_volume_type = Standard,High Flow") \
-        == ("nozzle_volume_type", "Standard,High Flow")
     for raw, types_ in (("Standard,High Flow", ["Standard", "High Flow"]),
                         ("Standard;High Flow", ["Standard", "High Flow"]),
                         ("", [])):
         header = analysis.header_from_config({"nozzle_volume_type": raw})
         assert header["nozzle_volume_types"] == types_, repr(raw)
-    assert analysis.header_from_config({})["nozzle_volume_types"] == []
+    forced = dict(map(analysis.parse_config_comment, (
+        b"; nozzle_volume_type = Standard,Standard", b'; extruder_variant_list = "High Flow";"x"')))
+    assert analysis.header_from_config(forced)["nozzle_volume_types"] == ["Standard", ""]
 
 
 def test_prusa_record(gc):

@@ -507,7 +507,8 @@ read again in the background; raise the schema only for a change an older screen
 since it drops a record of another schema whole. Revision 2 added `bed`: the plate settings as
 written, every line that names the bed with its number and layer, and the command words the file
 runs, for the build plate check ([PRINT_START_INTEGRATION.md](PRINT_START_INTEGRATION.md), Build
-plate).
+plate). Revision 3 leaves `""` for a `Standard` flow type whose `extruder_variant_list` entry
+offers no High Flow.
 
 **Layer index sidecar.** `.helix_index/<path>.layers.jsonl`, shared with power-loss recovery:
 a header with the file's identity (size, mtime, sha1 of the first and last 64 KB), one line per
@@ -574,7 +575,7 @@ or only `T` macros raised the count; nothing for a one-tool file on a one-tool p
 (both warn: the screen asks before a start; the plugin holds an upload-and-print for
 `nozzle_mismatch`, which has no one to ask, and never for the flow type; the flow
 finding warns in both directions, High Flow on a standard nozzle and standard on a High Flow
-one) and `printer_model_mismatch` (note: shown in the file details only). The screen runs it
+one, but a file's `Standard` with no High Flow in its `extruder_variant_list` entry is unstated) and `printer_model_mismatch` (note: shown in the file details only). The screen runs it
 as a print-start gate and shows it in the file details; the plugin, when opted in, holds a
 slicer's upload-and-print that would be blocked or that names another nozzle size. Acts on a print: opt-in through
 `plugin_features.fit_check_blocks_autostart`, default off, plugin-only. Switch: Settings >
