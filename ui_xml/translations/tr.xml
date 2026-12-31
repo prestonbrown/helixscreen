@@ -601,6 +601,7 @@
   <translation tag="Auto-lock" tr="Otomatik kilit"/>
   <translation tag="Auto-probe or manually check screw heights" tr="Vida yüksekliklerini otomatik ölç veya elle kontrol et"/>
   <translation tag="Auto-render video" tr="Videoyu otomatik oluştur"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." tr="Videoyu otomatik oluştur kapatıldı: bu yazıcının belleği az."/>
   <translation tag="Auto-tuning Shapers..." tr="Titreşim filtreleri otomatik ayarlanıyor..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" tr="Otomatik kaldırma yalnızca yerel Moonraker ile çalışır"/>
   <translation tag="Automatic" tr="Otomatik"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Rename failed at load step" tr="Yükleme adımında yeniden adlandırma başarısız"/>
   <translation tag="Rename failed at remove step" tr="Kaldırma adımında yeniden adlandırma başarısız"/>
   <translation tag="Render Now" tr="Şimdi oluştur"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." tr="Video oluşturma, az belleğe sahip bu yazıcıyı dondurabilir. Sonra: Şimdi oluştur."/>
   <translation tag="Rendering timelapse..." tr="Zaman atlamalı video oluşturuluyor..."/>
   <translation tag="Repeat" tr="Tekrarla"/>
   <translation tag="Repeated probe readings differed more than allowed." tr="Tekrarlanan prob ölçümleri izin verilenden fazla farklılık gösterdi."/>

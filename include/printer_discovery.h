@@ -1238,6 +1238,15 @@ class PrinterDiscovery {
         return cpu_arch_;
     }
 
+    /// Total memory of the Moonraker host, in kB, from machine.system_info; 0 when unknown.
+    void set_host_memory_kb(size_t kb) {
+        host_memory_kb_ = kb;
+    }
+
+    [[nodiscard]] size_t host_memory_kb() const {
+        return host_memory_kb_;
+    }
+
     /**
      * @brief Set MCU version strings (name→version pairs)
      * e.g., {"mcu", "v0.12.0-108-..."}, {"mcu EBBCan", "v0.12.0-..."}
@@ -1437,6 +1446,7 @@ class PrinterDiscovery {
     std::string os_version_;
     std::string os_codename_;
     std::string cpu_arch_;
+    size_t host_memory_kb_ = 0;
     std::string kinematics_;
     BuildVolume build_volume_;
     std::string mcu_;

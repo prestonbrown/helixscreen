@@ -705,6 +705,7 @@ translations:
   Auto-lock: 자동 잠금
   Auto-probe or manually check screw heights: 자동 프로빙 또는 수동으로 나사 높이 확인
   Auto-render video: 동영상 자동 렌더링
+  'Auto-render video is now off: this printer is low on memory.': '프린터의 메모리가 적어 동영상 자동 렌더링을 껐습니다.'
   'Auto-tuning Shapers...': '셰이퍼 자동 튜닝 중...'
   Auto-uninstall only works on local Moonraker: 자동 제거는 로컬 Moonraker에서만 작동합니다
   Automatic: 자동
@@ -4895,6 +4896,7 @@ translations:
   Rename failed at load step: '로드 단계에서 이름 변경 실패'
   Rename failed at remove step: '제거 단계에서 이름 변경 실패'
   Render Now: '지금 렌더링'
+  Rendering can freeze this low-memory printer. Render Now renders later.: '메모리가 적은 프린터는 렌더링 중 멈출 수 있습니다. 나중에 ''지금 렌더링''을 사용하세요.'
   Rendering timelapse...: '타임랩스 렌더링 중...'
   Repeat: '반복'
   Repeated probe readings differed more than allowed.: '반복 프로브 측정값의 편차가 허용 범위를 초과했습니다.'

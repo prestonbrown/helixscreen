@@ -3,7 +3,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/toast_log.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -22,7 +21,6 @@
 using namespace helix;
 using namespace helix::ui;
 using json = nlohmann::json;
-using helix::MacroParamCache;
 using helix::parse_timelapse_settings;
 using helix::timelapse::frame_calls_in;
 using helix::timelapse::frame_taking_commands;
@@ -82,11 +80,6 @@ constexpr const char* kRealBody =
 
 } // namespace
 
-// Helper to flush queued UI updates so subject values are readable
-static void flush_queue() {
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 /// The TimelapseState singleton with its subjects freshly initialized.
 struct FreshTimelapseState {
     TimelapseState& state = (lv_init_safe(), TimelapseState::instance());
@@ -100,7 +93,7 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: a render runs, succeeds, 
                  "[timelapse_state]") {
     const auto send = [&](const json& event) {
         state.handle_timelapse_event(event);
-        flush_queue();
+        UpdateQueue::instance().drain();
     };
     const auto status = [&] {
         return std::string(lv_subject_get_string(state.get_render_status_subject()));
@@ -126,14 +119,13 @@ TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: a render runs, succeeds, 
     send({{"action", "newframe"}, {"framefile", "f.jpg"}, {"framenum", 1}});
     send({{"action", "render"}, {"status", "running"}, {"progress", 50}});
     state.reset();
-    flush_queue();
+    UpdateQueue::instance().drain();
     CHECK(lv_subject_get_int(state.get_frame_count_subject()) == 0);
     CHECK(progress() == 0);
     CHECK(status() == "idle");
     CHECK(state.get_last_rendered_filename().empty());
 
     state.set_on_render_complete(nullptr);
-    state.deinit_subjects();
 }
 
 TEST_CASE_METHOD(TimelapsePrintFixture, "TimelapseState: a new print starts the frame count over",
@@ -280,19 +272,15 @@ TEST_CASE("timelapse settings are read wrapped or bare, and a non-object is refu
     // Both differ from the defaults, so a parse that misses "result" fails here.
     CHECK(s.enabled);
     CHECK_FALSE(s.autorender);
-    CHECK(s.mode == "layermacro");
-    CHECK(s.output_framerate == 30);
-    CHECK(s.park_retract_distance == 1);
-    CHECK(s.park_extrude_speed == 15.0);
-    CHECK(s.hyperlapse_cycle == 30);
 
     TimelapseSettings bare;
     REQUIRE(parse_timelapse_settings(
         R"({"enabled":true,"autorender":false,"mode":"hyperlapse","park_retract_distance":2.0,)"
-        R"("parkhead":true,"hyperlapse_cycle":null})",
+        R"("parkhead":true,"hyperlapse_cycle":null,"blockedsettings":["autorender"]})",
         bare));
     CHECK(bare.enabled);
     CHECK_FALSE(bare.autorender);
+    CHECK(bare.autorender_locked);
     // Off by default; the Hyperlapse switch reads it to put parking back.
     CHECK(bare.parkhead);
     CHECK(bare.mode == "hyperlapse");

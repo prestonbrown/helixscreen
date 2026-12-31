@@ -705,6 +705,7 @@ translations:
   Auto-lock: 自动锁定
   Auto-probe or manually check screw heights: 自动探测或手动检查螺丝高度
   Auto-render video: 自动渲染视频
+  'Auto-render video is now off: this printer is low on memory.': '已关闭“自动渲染视频”：此打印机内存不足。'
   Auto-tuning Shapers...: 正在自动校准整形器...
   Auto-uninstall only works on local Moonraker: 自动卸载仅适用于本地 Moonraker
   Automatic: 自动
@@ -4924,6 +4925,7 @@ translations:
   Rename failed at load step: 重命名在加载步骤失败
   Rename failed at remove step: 重命名在删除步骤失败
   Render Now: 立即渲染
+  Rendering can freeze this low-memory printer. Render Now renders later.: '渲染可能使这台低内存打印机卡死。可稍后使用“立即渲染”。'
   Rendering timelapse...: 正在渲染延时摄影...
   Repeat: "重复"
   Repeated probe readings differed more than allowed.: '多次探针读数差异超出允许范围。'

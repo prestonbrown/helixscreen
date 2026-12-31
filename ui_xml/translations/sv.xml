@@ -615,6 +615,7 @@
   <translation tag="Auto-lock" sv="Automatisk låsning"/>
   <translation tag="Auto-probe or manually check screw heights" sv="Mät automatiskt med proben eller kontrollera skruvhöjderna manuellt"/>
   <translation tag="Auto-render video" sv="Rendera video automatiskt"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." sv="Rendera video automatiskt är nu av: skrivaren har lite minne."/>
   <translation tag="Auto-tuning Shapers..." sv="Kalibrerar vibrationskompensationen automatiskt..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" sv="Automatisk avinstallation fungerar bara med lokal Moonraker"/>
   <translation tag="Automatic" sv="Automatisk"/>
@@ -4759,6 +4760,7 @@
   <translation tag="Rename failed at load step" sv="Namnbytet misslyckades vid inläsningen"/>
   <translation tag="Rename failed at remove step" sv="Namnbytet misslyckades vid borttagningen"/>
   <translation tag="Render Now" sv="Rendera nu"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." sv="Rendering kan låsa den här skrivaren med lite minne. Senare: Rendera nu."/>
   <translation tag="Rendering timelapse..." sv="Renderar tidsförlopp..."/>
   <translation tag="Repeat" sv="Upprepa"/>
   <translation tag="Repeated probe readings differed more than allowed." sv="Upprepade givarmätningar skilde sig mer än tillåtet."/>

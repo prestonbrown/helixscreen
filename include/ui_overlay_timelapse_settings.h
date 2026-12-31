@@ -108,6 +108,8 @@ class TimelapseSettingsOverlay : public OverlayBase {
     SubjectManager subjects_; // declared ahead: tears down after the subject it owns
     /// 0 = Layer, 1 = Hyperlapse: picks which mode description shows.
     helix::Subject mode_index_{};
+    /// 1 when the Moonraker host is too small to render safely: shows the warning.
+    helix::Subject small_host_{};
 
     // Current settings (loaded from API)
     TimelapseSettings current_settings_;

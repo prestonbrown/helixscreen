@@ -601,6 +601,7 @@
   <translation tag="Auto-lock" zh="自动锁定"/>
   <translation tag="Auto-probe or manually check screw heights" zh="自动探测或手动检查螺丝高度"/>
   <translation tag="Auto-render video" zh="自动渲染视频"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." zh="已关闭“自动渲染视频”：此打印机内存不足。"/>
   <translation tag="Auto-tuning Shapers..." zh="正在自动校准整形器..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" zh="自动卸载仅适用于本地 Moonraker"/>
   <translation tag="Automatic" zh="自动"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Rename failed at load step" zh="重命名在加载步骤失败"/>
   <translation tag="Rename failed at remove step" zh="重命名在删除步骤失败"/>
   <translation tag="Render Now" zh="立即渲染"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." zh="渲染可能使这台低内存打印机卡死。可稍后使用“立即渲染”。"/>
   <translation tag="Rendering timelapse..." zh="正在渲染延时摄影..."/>
   <translation tag="Repeat" zh="重复"/>
   <translation tag="Repeated probe readings differed more than allowed." zh="多次探针读数差异超出允许范围。"/>

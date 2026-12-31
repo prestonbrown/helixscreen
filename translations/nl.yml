@@ -705,6 +705,7 @@ translations:
   Auto-lock: Auto-vergrendeling
   Auto-probe or manually check screw heights: Automatisch proben of schroefhoogtes handmatig controleren
   Auto-render video: Video automatisch renderen
+  'Auto-render video is now off: this printer is low on memory.': 'Video automatisch renderen staat nu uit: deze printer heeft weinig geheugen.'
   Auto-tuning Shapers...: Shapers automatisch afstellen...
   Auto-uninstall only works on local Moonraker: Automatisch de-installeren werkt alleen met lokale Moonraker
   Automatic: Automatisch
@@ -5017,6 +5018,7 @@ translations:
   Rename failed at load step: Hernoemen mislukt bij laadstap
   Rename failed at remove step: Hernoemen mislukt bij verwijderstap
   Render Now: Nu renderen
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Renderen kan deze printer met weinig geheugen laten vastlopen. Later: Nu renderen.'
   Rendering timelapse...: Timelapse renderen...
   Repeat: Herhalen
   Repeated probe readings differed more than allowed.: Herhaalde probemetingen verschilden meer dan toegestaan.

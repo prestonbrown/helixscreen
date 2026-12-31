@@ -39,10 +39,6 @@ void click(lv_obj_t* dialog, const char* name) {
     drain();
 }
 
-} // namespace
-
-namespace {
-
 class GateChoiceFixture : private helix::PrintSelectGlobalStateReset, public LVGLUITestFixture {
   public:
     GateChoiceFixture() : client(MoonrakerClientMock::PrinterType::VORON_24, 100.0) {
@@ -149,7 +145,6 @@ TEST_CASE_METHOD(GateChoiceFixture, "Off for This Print owes timelapse back befo
                  "[timelapse][gate-choice]") {
     answer_print_start(true);
     click(open_dialog(), "btn_secondary");
-    drain();
     CHECK(started == 1);
     REQUIRE_FALSE(owed().empty());
     CHECK(helix::timelapse::decode_owed(owed()) == helix::timelapse::timelapse_off_switch());
