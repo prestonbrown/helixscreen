@@ -35,6 +35,8 @@ constexpr int kSettleMs = 2000;
 constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kTagSpeedMmS = 40.0;
+/// Short: a tag takes only a few millimeters of filament, and more would grind them.
+constexpr double kTagRetractMm = 0.5;
 /// Wider lines leave none between two digits.
 constexpr double kMaxTagLineMm = 0.9;
 constexpr double kFlowTextMm = 10.0;
@@ -374,10 +376,11 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
         bool on_tag = false;
         for (const Stroke& s : tag_strokes(p, patch)) {
             if (on_tag) {
-                // Across an open digit, or the turn beside one. A retract at each would grind the
-                // short piece of filament a tag takes.
+                // Across an open digit: melt drawn over it would close it again.
+                line(fmt::format("G1 E-{} F2100", kTagRetractMm));
                 line(fmt::format("G1 X{:.3f} Y{:.3f} F{:.0f}", s.front().first, s.front().second,
                                  travel_f));
+                line(fmt::format("G1 E{} F2100", kTagRetractMm));
             } else {
                 travel(s.front().first, s.front().second);
                 down(tag_height_mm(p));
