@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 
@@ -31,8 +32,9 @@
 using namespace helix;
 
 // The number on a band ends up as the outer wall speed of a slicer profile, so the band has to have
-// been printed at it: on the bed, within the filament's flow limit, reached on every side, with the
-// printer's own limits left as they were. The picked filament has to be the one that prints.
+// been printed at it: on the bed, within the filament's flow limit, reached in every direction,
+// with the printer's own limits left as they were. The picked filament has to be the one that
+// prints.
 TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the bed",
           "[wall_speed][calibration]") {
     const float side = GENERATE(120.0f, 235.0f);
@@ -55,6 +57,7 @@ TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the b
     std::vector<double> bands;
     std::map<double, double> slowest;
     std::map<double, double> fastest;
+    std::map<double, std::set<long>> directions; // of the sides to judge, degrees
     std::string last_accel;
     double band = 0.0;
     double x = 0.0, y = 0.0, f = 0.0;
@@ -128,12 +131,14 @@ TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the b
         }
         most_flow = std::max(most_flow, e * M_PI * 1.75 * 1.75 / 4.0 * (f / 60.0) / length);
         // The side with the numbers is slower and not one to judge.
-        const bool numbered = std::max(y, from_y) < side / 2.0 - 28.0;
+        const bool numbered = std::max(y, from_y) < side / 2.0 - 25.0;
         if (outer && band > 0.0 && !numbered) {
             const double v = f / 60.0;
             slowest[band] = slowest.count(band) ? std::min(slowest[band], v) : v;
             fastest[band] = std::max(fastest[band], v);
             if (length > 20.0) {
+                directions[band].insert(std::lround(std::atan2(uy, ux) * 180.0 / M_PI + 360.0) %
+                                        180);
                 // From a stop to a stop, half of the side at speed (minimum_cruise_ratio).
                 lowest_reach = std::min(lowest_reach, std::sqrt(accel * length / 2.0) - v);
             }
@@ -144,6 +149,7 @@ TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the b
         INFO("band " << v);
         CHECK(slowest[v] == Catch::Approx(v).epsilon(0.001));
         CHECK(fastest[v] == Catch::Approx(v).epsilon(0.001));
+        CHECK(directions[v] == std::set<long>{0, 30, 45, 90, 135, 150});
     }
     CHECK(most_flow <= max_flow * 1.005);
     CHECK(lowest_reach >= 0.0);

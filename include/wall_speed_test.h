@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// The wall speed test print: a hollow octagon of six bands, each with its outer wall at one speed
-// and that speed engraved on the front, which prints slowly so the numbers come out sharp. Belt
-// teeth and motor steps leave fine vertical lines at some speeds; the user marks the bands that
-// show none on the other sides. Those run along X and Y and at 45 degrees, where a CoreXY's belts
-// move differently, so both show their lines.
+// The wall speed test print: a hollow spaceship of six bands, each with its outer wall at one
+// speed and that speed engraved on the front, which prints slowly so the numbers come out sharp.
+// Belt teeth and motor steps leave fine vertical lines at some speeds; the user marks the bands
+// that show none on the other sides. Those run at 0, 30, 45, 90, 135 and 150 degrees: each turns
+// the motors at its own pair of speeds, so a line that only some directions show has a side to show
+// on. Notches in the base count the sides, to tell which one shows it.
 //
-// Every layer takes the same time, so cooling looks the same on every band: the inner walls make up
-// for the outer wall's speed. Pressure advance stays as the printer has it: a print cut short would
-// leave a changed one behind.
+// Every band layer takes the same time, so cooling looks the same on every band: the inner walls
+// make up for the outer wall's speed. Pressure advance stays as the printer has it: a print cut
+// short would leave a changed one behind.
 //
 // Pure: no LVGL, no network. docs/devel/WALL_SPEED_TEST.md.
 
@@ -27,7 +28,7 @@ namespace helix::wall_test {
 inline constexpr double kAccelMmS2 = 7990.0;
 
 inline constexpr int kBands = 6;
-/// The length of one side.
+/// The length of a side; the front is longer.
 inline constexpr double kFaceMm = 25.0;
 inline constexpr double kBaseMm = 3.0;
 inline constexpr double kBandMm = 6.0;
