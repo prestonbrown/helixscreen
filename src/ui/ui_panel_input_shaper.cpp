@@ -2248,32 +2248,22 @@ void InputShaperPanel::handle_print_test_pattern_clicked() {
 void InputShaperPanel::handle_help_clicked() {
     spdlog::debug("[InputShaper] Help clicked - showing help modal");
 
-    // Detailed help text explaining Input Shaper calibration
-    static const char* help_message =
-        "Input Shaper reduces ringing and ghosting artifacts caused by "
-        "printer vibrations during fast movements.\n\n"
+    std::string help_message =
+        lv_tr("Measures your printer's vibration and picks a shaper to reduce ringing.");
+    help_message += "\n";
+    for (const char* bullet : {
+             lv_tr("Tap Calibrate All, or Calibrate X or Calibrate Y for one axis."),
+             lv_tr("The toolhead homes, then shakes loudly for a few minutes."),
+             lv_tr("Needs an accelerometer set up in your printer's configuration."),
+             lv_tr("Less vibration is better. Less smoothing keeps more detail."),
+             lv_tr("To use another shaper, tap its name below the chart."),
+             lv_tr("Save writes the shaper to your printer."),
+         }) {
+        help_message += "\n\xE2\x80\xA2 ";
+        help_message += bullet;
+    }
 
-        "REQUIREMENTS:\n"
-        "• ADXL345 accelerometer connected to your toolhead\n"
-        "• [resonance_tester] section configured in printer.cfg\n"
-        "• [input_shaper] section in printer.cfg (can be empty initially)\n\n"
-
-        "HOW TO USE:\n"
-        "1. Tap 'Measure Noise' first to verify accelerometer is working\n"
-        "2. Tap 'Calibrate X' to measure X-axis resonance (~1-2 min)\n"
-        "3. Tap 'Calibrate Y' to measure Y-axis resonance (~1-2 min)\n"
-        "4. Review results and tap 'Apply' to use recommended settings\n"
-        "5. Optionally 'Save Config' to make permanent (restarts Klipper)\n\n"
-
-        "SHAPER TYPES:\n"
-        "• ZV - Lowest smoothing, good for low vibration printers\n"
-        "• MZV - Balanced choice, recommended for most printers\n"
-        "• EI - More aggressive, better vibration reduction\n"
-        "• 2HUMP_EI / 3HUMP_EI - Maximum reduction, more smoothing\n\n"
-
-        "Lower vibration % is better. Lower smoothing preserves detail.";
-
-    helix::ui::modal_alert(lv_tr("Input Shaper Help"), help_message, ModalSeverity::Info,
+    helix::ui::modal_alert(lv_tr("Input Shaper Help"), help_message.c_str(), ModalSeverity::Info,
                            lv_tr("Got it"));
 }
 

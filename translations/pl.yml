@@ -2222,6 +2222,7 @@ translations:
   Length of filament to purge: Długość filamentu do przepłukania
   Length of the cooling tube section: Długość odcinka rurki chłodzącej
   'Length:': 'Długość:'
+  Less vibration is better. Less smoothing keeps more detail.: 'Mniej wibracji to lepiej. Mniej wygładzania zachowuje więcej detali.'
   Let a browser tap and drag on this screen: Pozwól przeglądarce dotykać i przeciągać na tym ekranie
   Let's take a quick tour so you can find things fast.: Krótka wycieczka, abyś szybko wszystko znalazł.
   Level: Poziom
@@ -2455,6 +2456,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Mierzy offset X, Y i Z każdej głowicy, aby wszystkie drukowały w tym samym miejscu. Trwa ok. 20 minut.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: Mierzy stół przy każdej śrubie regulacyjnej i podaje, o ile ją obrócić. Uruchom na ekranie Śruby stołu.
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: Mierzy drgania do input shapingu. Testy rezonansu uruchamiasz na ekranie Input Shaper.
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Mierzy wibracje drukarki i dobiera shaper ograniczający ringing.'
   Measuring: Pomiar
   Measuring accelerometer noise...: Pomiar szumu akcelerometru...
   Measuring vibrations... {}%: Pomiar drgań... {}%
@@ -3617,6 +3619,7 @@ translations:
   Save the new heater values to printer.cfg? Klipper restarts.: Zapisać nowe wartości grzałki do printer.cfg? Klipper się zrestartuje.
   Save to Spool: Zapisz do szpuli
   Save to Spoolman: Zapisz do Spoolman
+  Save writes the shaper to your printer.: '„Zapisz” zapisuje shaper w drukarce.'
   Saved Z-Offset: Zapisany offset Z
   Saved for the mounted head; other heads keep their own: Zapisano dla zamontowanej głowicy; inne głowice mają własne
   Saved {} mm: Zapisano {} mm
@@ -4069,6 +4072,7 @@ translations:
   Tangle prevention boosted: Zapobieganie splątaniu wzmocnione
   Tangle sensitivity: Czułość splątania
   Tap + to add: Dotknij +, aby dodać
+  Tap Calibrate All, or Calibrate X or Calibrate Y for one axis.: 'Dotknij „Kalibruj wszystko”, albo „Kalibruj X” lub „Kalibruj Y” dla jednej osi.'
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Dotknij Restart firmware, aby odzyskać — na K2 restartuje to też mostek MCU rpi
   Tap Resume to try the load again from {}.: Dotknij Wznów, aby ponowić ładowanie z {}.
   Tap again to confirm this orientation: Dotknij ponownie, aby potwierdzić tę orientację
@@ -4311,6 +4315,7 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Wyciągnij go ręcznie przed drukiem. Rozpocząć mimo to?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : Głowica ma filament, ale żaden slot AMS nie zgłasza go jako załadowanego. Drukarka może odmówić załadowania slotu, dopóki go nie usuniesz. Rozpocząć mimo to?
+  The toolhead homes, then shakes loudly for a few minutes.: 'Głowica bazuje, a potem przez kilka minut głośno drga.'
   The toolhead is not homed, so this would home into the print: Głowica nie jest zbazowana, więc bazowanie uderzyłoby w wydruk
   The toolhead may still be at the chute. Move it away before printing.: Głowica może być nadal przy zsypie. Odsuń ją przed drukiem.
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: Czujnik głowicy wskazuje, że filament jest już załadowany. Mimo to kontynuować ładowanie?
@@ -4348,6 +4353,7 @@ translations:
   This CFS firmware exposes no external spool slot: To firmware CFS nie udostępnia slotu szpuli zewnętrznej
   This Happy Hare system does not support bypass mode: Ten system Happy Hare nie obsługuje trybu obejścia
   Needs a newer Moonraker to hold uploads.: Wymaga nowszego Moonrakera do przechowywania przesłanych plików.
+  Needs an accelerometer set up in your printer's configuration.: 'Wymaga akcelerometru skonfigurowanego w drukarce.'
   This button controls: Ten przycisk steruje
   This calibration uses the paper friction method to set your Z-offset.: Ta kalibracja ustawia offset Z metodą tarcia kartki.
   "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Ta kamera wysyła wideo %s, którego HelixScreen nie może odtworzyć, więc pokazuje zdjęcia."
@@ -4507,6 +4513,7 @@ translations:
 
 
     Instalacja wtyczki trwa chwilę i nie wymaga restartu.'
+  To use another shaper, tap its name below the chart.: 'Aby użyć innego shapera, dotknij jego nazwy pod wykresem.'
   Toggle: Przełącz
   Toggle (fire-and-forget): Przełącz (bez śledzenia)
   Toggle AFC LED strip: Przełącz pasek LED AFC

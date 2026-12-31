@@ -2291,6 +2291,7 @@ translations:
   Length of filament to purge: 'Longitud de filamento a purgar'
   Length of the cooling tube section: 'Longitud de la sección del tubo de enfriamiento'
   'Length:': 'Longitud:'
+  Less vibration is better. Less smoothing keeps more detail.: 'Menos vibración es mejor. Menos suavizado conserva más detalle.'
   Let a browser tap and drag on this screen: 'Permitir que un navegador toque y arrastre en esta pantalla'
   Let's take a quick tour so you can find things fast.: Hagamos un recorrido rápido para que encuentres las cosas fácilmente.
   Level: Nivel
@@ -2507,6 +2508,7 @@ translations:
   Measures each toolhead's X, Y and Z offset so every head prints in the same place. Takes about 20 minutes.: Mide el offset X, Y y Z de cada cabezal para que todos impriman en el mismo lugar. Tarda unos 20 minutos.
   Measures the bed at each adjustment screw and says how far to turn it. Run it on the Screws Tilt screen.: 'Mide la cama en cada tornillo de ajuste e indica cuánto girarlo. Ejecútalo en la pantalla Inclinación de Tornillos.'
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: 'Mide la vibración para el input shaping. Ejecuta las pruebas de resonancia en la pantalla Moldeador de Entrada.'
+  Measures your printer's vibration and picks a shaper to reduce ringing.: 'Mide la vibración de la impresora y elige un shaper contra el ringing.'
   Measuring: 'Midiendo'
   Measuring accelerometer noise...: 'Midiendo el ruido del acelerómetro...'
   Measuring vibrations... {}%: 'Midiendo vibraciones... {}%'
@@ -3687,6 +3689,7 @@ translations:
   Save the new heater values to printer.cfg? Klipper restarts.: ¿Guardar los nuevos valores del calentador en printer.cfg? Klipper se reiniciará.
   Save to Spool: Guardar en bobina
   Save to Spoolman: Guardar en Spoolman
+  Save writes the shaper to your printer.: '«Guardar» escribe el shaper en la impresora.'
   Saved Z-Offset: Z-Offset guardado
   Saved for the mounted head; other heads keep their own: 'Guardado para el cabezal montado; los demás cabezales conservan el suyo'
   "Saved {} mm": "Guardado {} mm"
@@ -4167,6 +4170,7 @@ translations:
   Tangle prevention boosted: Prevención de enredos reforzada
   'Tangle sensitivity': 'Sensibilidad a enredos'
   Tap + to add: Toca + para añadir
+  Tap Calibrate All, or Calibrate X or Calibrate Y for one axis.: 'Toca «Calibrar Todo», o «Calibrar X» o «Calibrar Y» para un solo eje.'
   Tap Firmware Restart to recover — on K2 this also bounces the rpi MCU bridge: Toque Reiniciar firmware para recuperar. En la K2 esto también reinicia el puente MCU rpi
   Tap Resume to try the load again from {}.: 'Toque Reanudar para intentar la carga de nuevo desde {}.'
   Tap again to confirm this orientation: Toque de nuevo para confirmar esta orientación
@@ -4432,6 +4436,7 @@ translations:
   The toolhead has filament but no AMS slot reports it loaded. Pull it out manually before printing. Start anyway?: El cabezal tiene filamento, pero ninguna ranura del AMS informa que esté cargado. Retírelo manualmente antes de imprimir. ¿Iniciar de todos modos?
   ? The toolhead has filament but no AMS slot reports it loaded. The printer may refuse to load a slot until it is cleared. Start anyway?
   : El cabezal tiene filamento, pero ninguna ranura del AMS informa que esté cargado. La impresora puede negarse a cargar una ranura hasta que se vacíe. ¿Iniciar de todos modos?
+  The toolhead homes, then shakes loudly for a few minutes.: 'El cabezal va al origen y vibra con ruido unos minutos.'
   The toolhead is not homed, so this would home into the print: 'El cabezal no está referenciado, referenciarlo chocaría contra la impresión'
   'The toolhead may still be at the chute. Move it away before printing.': 'Es posible que el cabezal siga en el canal. Aléjalo antes de imprimir.'
   The toolhead sensor indicates filament is already loaded. Proceed with load anyway?: El
@@ -4476,6 +4481,7 @@ translations:
   This CFS firmware exposes no external spool slot: 'Este firmware del CFS no ofrece una ranura para bobina externa'
   This Happy Hare system does not support bypass mode: 'Este sistema Happy Hare no es compatible con el modo bypass'
   Needs a newer Moonraker to hold uploads.: "Necesita un Moonraker más reciente para retener las subidas."
+  Needs an accelerometer set up in your printer's configuration.: 'Necesita un acelerómetro configurado en la impresora.'
   This button controls: Este botón controla
   This calibration uses the paper friction method to set your Z-offset.: Esta calibración
     usa el método de fricción de papel para establecer su Z-offset.
@@ -4643,6 +4649,7 @@ translations:
   : Para mapear el filamento, HelixScreen reescribe el archivo de impresión antes de imprimirlo. El Moonraker de esta impresora es demasiado antiguo para que el plugin HelixPrint restaure después el nombre de archivo original, por lo que el trabajo terminado aparece con el nombre reescrito. El mapeo de filamento en sí funciona con normalidad.
   ? "To map filament, HelixScreen rewrites the job file before printing it. Without the HelixPrint plugin the rewritten copy is what lands in your print history, so finished jobs are listed under names like modified_1730824_benchy.gcode instead of the file you picked.\n\nInstalling the plugin takes a moment and needs no restart."
   : "Para mapear el filamento, HelixScreen reescribe el archivo de impresión antes de imprimirlo. Sin el plugin HelixPrint, la copia reescrita es la que queda en el historial de impresión, por lo que los trabajos terminados aparecen con nombres como modified_1730824_benchy.gcode en lugar del archivo elegido.\n\nInstalar el plugin toma un momento y no requiere reiniciar."
+  To use another shaper, tap its name below the chart.: 'Para usar otro shaper, toca su nombre bajo el gráfico.'
   Toggle: Alternar
   Toggle (fire-and-forget): Alternar (fire-and-forget)
   Toggle AFC LED strip: 'Alternar la tira LED del AFC'
