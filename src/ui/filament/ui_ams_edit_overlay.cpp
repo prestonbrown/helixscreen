@@ -70,6 +70,7 @@
 #include "ui_breakpoint.h"
 #include "ui_overlay_qr_scanner.h"
 #include "ui_spool_canvas.h"
+#include "ui_spool_row.h"
 #include "ui_temperature_utils.h"
 #include "ui_toast_manager.h"
 
@@ -1986,7 +1987,7 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         const bool pinned = held_by >= 0 && takes_spools_from_lanes() && lane_feeds_print(held_by);
         const char* attrs[] = {"hide_close",   close ? "false" : "true",
                                "use_disabled", pinned ? "true" : "false",
-                               "is_current",   is_current ? "true" : "false",
+                               "hide_use",     is_current ? "true" : "false",
                                "hide_current", is_current ? "false" : "true",
                                nullptr};
         lv_obj_t* item =
@@ -1997,56 +1998,24 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         // DECLARATIVE_OK: per-row payload on a generated collection.
         lv_obj_set_user_data(item, reinterpret_cast<void*>(static_cast<intptr_t>(row)));
 
-        helix::ui::set_row_label_text(item, "row_name", spool.list_name().c_str());
-        std::string detail;
-        if (spool.id > 0) {
-            detail = "#" + std::to_string(spool.id);
-        }
-        // An unused spool reads "Full"; a used one, what is left; one whose weight
-        // nobody knows, nothing.
-        if (spool.initial_weight_g > 0 &&
-            spool.remaining_weight_g >= spool.initial_weight_g - 0.5) {
-            detail += (detail.empty() ? "" : " · ") + std::string(lv_tr("Full"));
-        } else if (spool.remaining_weight_g > 0) {
-            detail += (detail.empty() ? "" : " · ") +
-                      helix::format_spool_remaining(static_cast<float>(spool.remaining_weight_g),
-                                                    static_cast<float>(spool.initial_weight_g));
-        }
+        std::optional<int64_t> last_used;
 #if !defined(HELIX_PLATFORM_ESP32)
-        // spoolman_types.cpp is scoped out of the ESP32 image; rows there
-        // carry no age.
-        if (const auto used = parse_spool_timestamp(spool.last_used)) {
-            const int64_t now = static_cast<int64_t>(std::time(nullptr));
-            if (now > *used) {
-                detail +=
-                    (detail.empty() ? "" : " · ") +
-                    display_format::format_relative_time(static_cast<uint64_t>(now - *used) * 1000);
-            }
-        }
+        // spoolman_types.cpp is scoped out of the ESP32 image; rows there carry no age.
+        last_used = parse_spool_timestamp(spool.last_used);
 #endif
+        std::string detail = helix::ui::spool_row_detail(spool, last_used);
         if (held_by >= 0) {
             // A spool in another lane says so; Use moves it here.
-            detail += (detail.empty() ? "" : " · ") +
+            detail += (detail.empty() ? "" : " \xC2\xB7 ") +
                       fmt::format(
                           fmt::runtime(pinned ? lv_tr("in {}, feeding the print") : lv_tr("in {}")),
                           editor_lane_label(held_by));
         }
-        helix::ui::set_row_label_text(item, "row_detail", detail.c_str());
+        helix::ui::fill_spool_row(item, spool, detail);
         if (close) {
             const std::string text = spool_assign::close_note(listed_[row].match.differs, spool,
                                                               close_format, close_color);
             helix::ui::set_row_label_text(item, "row_close", text.c_str());
-        }
-        if (lv_obj_t* canvas = lv_obj_find_by_name(item, "row_spool")) {
-            const uint32_t rgb = helix::parse_hex_color(spool.color_hex).value_or(0x808080);
-            spool_canvas_set_filament(canvas, rgb, spool.multi_color_hexes,
-                                      helix::ui::swatch_finish(spool.finish()),
-                                      spool.is_translucent());
-            const double total = spool.initial_weight_g;
-            ui_spool_canvas_set_fill_level(
-                canvas, total > 0 && spool.remaining_known()
-                            ? static_cast<float>(spool.remaining_weight_g / total)
-                            : 1.0f);
         }
     }
 
