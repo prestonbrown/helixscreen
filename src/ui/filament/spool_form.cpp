@@ -90,6 +90,20 @@ std::string SpoolForm::draft_mode() const {
 }
 
 namespace {
+/// @p name with the color word @p was replaced by the name of @p rgb, where it holds it.
+std::string recolored_name(const std::string& name, const std::string& was, uint32_t rgb,
+                           bool translucent) {
+    const size_t at = was.empty()
+                          ? std::string::npos
+                          : helix::text_io::to_lower(name).find(helix::text_io::to_lower(was));
+    if (at == std::string::npos) {
+        return name;
+    }
+    const std::string now =
+        translucent ? helix::get_color_name_from_hex(rgb, true) : helix::describe_color(rgb);
+    return std::string(name).replace(at, was.size(), now);
+}
+
 std::string product_key(const SpoolEditSelection& sel) {
     return sel.family + '\x1f' + sel.variant + '\x1f' + sel.brand + '\x1f' + sel.product_id;
 }
@@ -125,6 +139,10 @@ void SpoolForm::reseed_details() {
     detail_original.initial_weight_g = working.total_weight_g;
     detail_working = detail_original;
     details_spool_id = 0;
+    size_typed = false;
+    empty_typed = false;
+    size_from_product = false;
+    typed_remaining = -1;
 }
 
 void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
@@ -151,18 +169,13 @@ void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
     }
 }
 
-void SpoolForm::pick_color_choice(const spoolman::ColorChoice& choice, bool multi_color,
-                                  bool take_translucent) {
+void SpoolForm::pick_color_choice(const spoolman::ColorChoice& choice, bool take_translucent) {
     if (choice.colors.empty()) {
         return;
     }
-    std::vector<uint32_t> colors = choice.colors;
-    if (!multi_color) {
-        colors.resize(1);
-    }
-    multi_mode = colors.size() >= 2 ? choice.mode : std::string();
+    multi_mode = choice.colors.size() >= 2 ? choice.mode : std::string();
     multi_set = true;
-    set_draft_colors(colors);
+    set_draft_colors(choice.colors);
     if (take_translucent) {
         translucent_set = true;
         translucent_value = choice.translucent;
@@ -294,8 +307,10 @@ SpoolForm::product(const printer::FilamentCatalog* catalog) const {
     return catalog ? catalog->resolve_id(sel.product_id) : nullptr;
 }
 
-void SpoolForm::remember_record(const std::string& name, float density, bool any_color) {
-    picked_record = PickedRecord{name, density, draft_colors(), product_key(sel), any_color};
+void SpoolForm::remember_record(const std::string& name, float density, bool any_color,
+                                bool own_color, const std::string& color_name) {
+    picked_record = PickedRecord{name,      density,   draft_colors(), product_key(sel),
+                                 any_color, own_color, color_name};
 }
 
 void SpoolForm::stage_pending_color() {
@@ -331,10 +346,21 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
     change.base = original;
     change.wanted = working;
     change.op = op;
-    if (picked_record && picked_record->product_key == product_key(sel) &&
-        (picked_record->any_color || picked_record->colors == draft_colors())) {
-        change.record_name = picked_record->name;
-        change.record_density = picked_record->density;
+    if (picked_record && picked_record->product_key == product_key(sel)) {
+        const PickedRecord& record = *picked_record;
+        const std::vector<uint32_t> colors = draft_colors();
+        if (record.any_color || record.colors == colors) {
+            change.record_name = record.name;
+            change.record_density = record.density;
+        } else if (record.own_color) {
+            // The product's name is about its color: the new one goes where the old one is
+            // stated apart, else the name stays as it is.
+            change.record_name = colors.size() == 1
+                                     ? recolored_name(record.name, record.color_name,
+                                                      colors.front(), draft_translucent())
+                                     : record.name;
+            change.record_density = record.density;
+        }
     }
     if (contradicts) {
         change.contradicting_record = detail_original;

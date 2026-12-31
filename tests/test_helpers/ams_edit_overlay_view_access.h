@@ -73,6 +73,15 @@ class AmsEditOverlayViewTestAccess {
     void call_open_brand_panel() {
         overlay_.open_brand_panel();
     }
+    void call_pick_product(const helix::PickableProduct& p) {
+        overlay_.pick_product(p);
+    }
+    bool call_use_new_filament(const NewFilamentDraft& draft) {
+        return overlay_.use_new_filament(draft);
+    }
+    void call_open_new_filament() {
+        overlay_.open_new_filament("Acme");
+    }
     void call_brand_chip(int i) {
         overlay_.handle_brand_chip(i);
     }

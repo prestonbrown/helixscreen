@@ -647,6 +647,10 @@ class AmsEditOverlay : public OverlayBase {
     float size_base_total_ = 0;      ///< the size the Details fields were filled with
     float size_base_remaining_ = -1; ///< and what was left then
     std::string size_field_text_;    ///< the size field as last filled or read
+    std::string empty_field_text_;   ///< and the empty weight field
+    /// Make the draft a spool of @p size: a full one stays full, a partly used one keeps what
+    /// is left of it, and a weight left that the user gave stays theirs.
+    void resize_spool(float size);
     bool populating_details_ = false;
     unsigned new_filament_count_ = 0;       ///< keeps each typed filament's product id its own
     std::vector<std::string> panel_brands_; ///< "" is the Favorites row
@@ -688,8 +692,11 @@ class AmsEditOverlay : public OverlayBase {
     void update_temp_display();
     lv_obj_t* find_widget(const char* name) const;
 
-    /// A catalog product picked: family, variant, brand and product at once.
-    void apply_catalog_pick(const helix::printer::EffectiveFilament& ef);
+    /// A catalog product picked: family, variant, brand and product at once. A spool going in
+    /// takes the size and empty weight the product states (0 for unstated), except where the
+    /// user typed one; what an earlier product gave goes back to the default.
+    void apply_catalog_pick(const helix::printer::EffectiveFilament& ef, float weight_g = 0,
+                            float spool_weight_g = 0);
     /// Assign without Spoolman, or without adding the spool to it.
     void handle_assign_local();
     /// Stage everything Assign Spool's form says onto the lane.
@@ -699,6 +706,8 @@ class AmsEditOverlay : public OverlayBase {
     /// summary, logistics fields) from state this object already holds.
     void populate_editor_view();
     void fetch_recents();
+    /// Take the recents answer, once no finger is on the list it would rebuild.
+    void apply_recents(uint32_t session, std::vector<SpoolInfo> spools);
     void refresh_tag_state();
     /// The slot as the form shows it now (staged selection, pending colour,
     /// the temperature line's values).

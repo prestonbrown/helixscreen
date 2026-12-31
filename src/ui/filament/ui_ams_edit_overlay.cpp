@@ -312,6 +312,9 @@ bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrak
     recents_pending_ = false;
     recents_loaded_ = false;
     recent_brands_.clear();
+    // The last session's filaments may be another server's.
+    panel_products_.clear();
+    spool_products_.clear();
     // Always prefer the active screen so the overlay renders above everything
     lv_obj_t* screen = lv_screen_active();
     if (!show(screen ? screen : parent)) {
@@ -1445,7 +1448,8 @@ std::shared_ptr<helix::ISpoolSource> AmsEditOverlay::registry_picker_source() {
 
 #endif
 
-void AmsEditOverlay::apply_catalog_pick(const helix::printer::EffectiveFilament& ef) {
+void AmsEditOverlay::apply_catalog_pick(const helix::printer::EffectiveFilament& ef, float weight_g,
+                                        float spool_weight_g) {
     const std::string family = filament::display_family(ef.type);
     const std::string variant = filament::variant_label(ef.type, family);
     // Re-picking what is already selected is a no-op, like the dropdowns.
@@ -1457,6 +1461,16 @@ void AmsEditOverlay::apply_catalog_pick(const helix::printer::EffectiveFilament&
     form_.sel.variant = variant;
     form_.sel.brand = ef.brand;
     form_.sel.product_id = ef.id;
+    if (editor_.state.is_new) {
+        if (!form_.size_typed && (weight_g > 0 || form_.size_from_product)) {
+            resize_spool(weight_g > 0 ? weight_g : spool_assign::kDefaultSpoolGrams);
+            form_.size_from_product = weight_g > 0;
+        }
+        if (!form_.empty_typed) {
+            form_.detail_working.spool_weight_g = spool_weight_g;
+        }
+        populate_detail_fields();
+    }
     selection_changed();
 }
 
@@ -1495,34 +1509,50 @@ void AmsEditOverlay::fetch_recents() {
     auto token = object_lifetime_.token();
     api_->spoolman().get_spoolman_spools(
         [this, token, session = session_](const std::vector<SpoolInfo>& spools) {
-            token.defer([this, session, spools]() {
-                if (session != session_) {
-                    return;
-                }
-                recents_pending_ = false;
-                recents_loaded_ = true;
-#if !defined(HELIX_PLATFORM_ESP32)
-                // spoolman_types.cpp is scoped out of the ESP32 image; the
-                // panel there stays in catalog order.
-                recent_brands_ = recent_brands(spools);
-                panel_products_.clear(); // they may point into the list being replaced
-                spool_products_ = helix::products_from_spools(spools);
-#endif
-                if (brand_panel_open_) {
-                    order_panel_brands();
-                    if (!panel_touched_ && !lane_described()) {
-                        rebuild_panel_brands();
-                        handle_brand_chip(0);
-                    } else {
-                        apply_panel_filter();
-                    }
-                }
-            });
+            token.defer([this, session, spools]() { apply_recents(session, spools); });
         },
         [this, token](const MoonrakerError& err) {
             spdlog::debug("[AmsEditOverlay] recents fetch skipped: {}", err.message);
             token.defer([this]() { recents_pending_ = false; });
         });
+}
+
+void AmsEditOverlay::apply_recents(uint32_t session, std::vector<SpoolInfo> spools) {
+    if (session != session_) {
+        return;
+    }
+    // A row rebuilt under a finger takes the tap meant for another product.
+    for (lv_indev_t* indev = lv_indev_get_next(nullptr); brand_panel_open_ && indev;
+         indev = lv_indev_get_next(indev)) {
+        if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER &&
+            lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED) {
+            helix::run_after_ms(100, [this, token = object_lifetime_.token(), session,
+                                      spools = std::move(spools)]() {
+                if (token) {
+                    apply_recents(session, spools);
+                }
+            });
+            return;
+        }
+    }
+    recents_pending_ = false;
+    recents_loaded_ = true;
+#if !defined(HELIX_PLATFORM_ESP32)
+    // spoolman_types.cpp is scoped out of the ESP32 image; the
+    // panel there stays in catalog order.
+    recent_brands_ = recent_brands(spools);
+    panel_products_.clear(); // they may point into the list being replaced
+    spool_products_ = helix::products_from_spools(spools);
+#endif
+    if (brand_panel_open_) {
+        order_panel_brands();
+        if (!panel_touched_ && !lane_described()) {
+            rebuild_panel_brands();
+            handle_brand_chip(0);
+        } else {
+            apply_panel_filter();
+        }
+    }
 }
 
 void AmsEditOverlay::refresh_tag_state() {
@@ -1740,7 +1770,11 @@ void AmsEditOverlay::update_summary() {
     if (lv_obj_t* spool = find_widget("edit_spool")) {
         // The spool shows the draft: every color of a multi-color one.
         SlotInfo drawn = form_.working;
-        const std::vector<uint32_t> colors = form_.draft_colors();
+        std::vector<uint32_t> colors = form_.draft_colors();
+        // A new spool shows only what Save keeps, as the color tile does.
+        if (editor_.state.is_new && !multi_color_capable()) {
+            colors.resize(1);
+        }
         drawn.color_rgb = colors.front();
         drawn.multi_color_hexes =
             colors.size() >= 2 ? SpoolForm::join_color_list(colors) : std::string();
@@ -2212,7 +2246,15 @@ void AmsEditOverlay::open_new_filament(const std::string& brand) {
     if (!new_filament_) {
         new_filament_ = std::make_unique<NewFilamentOverlay>();
     }
+    auto materials = firmware_materials();
+    if (materials) {
+        materials = quick_materials_first(std::move(*materials));
+    } else {
+        const auto names = filament::get_all_material_names();
+        materials.emplace(names.begin(), names.end());
+    }
     new_filament_->open(lv_obj_get_screen(overlay_root_), brand, panel_material_,
+                        std::move(*materials),
                         [this](const NewFilamentDraft& draft) { return use_new_filament(draft); });
 }
 
@@ -2411,25 +2453,15 @@ void AmsEditOverlay::handle_db_chip(int index) {
 
 void AmsEditOverlay::pick_product(const PickableProduct& picked) {
     form_.custom_product = picked.ef;
-    apply_catalog_pick(picked.ef);
+    apply_catalog_pick(picked.ef, picked.weight_g, picked.spool_weight_g);
     if (!picked.color.colors.empty()) {
         form_.pick_color_choice(
-            picked.color, multi_color_capable(),
+            picked.color,
             /*take_translucent=*/lv_subject_get_int(&translucent_locked_subject_) == 0);
         selected_seg_ = 0;
     }
-    if (picked.color.filament_id == 0) {
-        form_.remember_record(picked.ef.name, picked.ef.density_g_cm3);
-    }
-    // A spool going in takes the size and empty weight its record states.
-    if (editor_.state.is_new) {
-        if (picked.weight_g > 0) {
-            form_.working.total_weight_g = picked.weight_g;
-            form_.working.remaining_weight_g = picked.weight_g;
-        }
-        form_.detail_working.spool_weight_g = picked.spool_weight_g;
-        populate_detail_fields();
-    }
+    form_.remember_record(picked.ef.name, picked.ef.density_g_cm3, /*any_color=*/false,
+                          /*own_color=*/!picked.color.colors.empty(), picked.color_name);
     update_summary();
 }
 
@@ -3033,7 +3065,7 @@ void AmsEditOverlay::handle_swatch(int index) {
     selected_seg_ = 0;
     const bool locked = lv_subject_get_int(&translucent_locked_subject_) != 0;
     if (choice.filament_id > 0) {
-        form_.pick_color_choice(choice, multi_color_capable(), /*take_translucent=*/!locked);
+        form_.pick_color_choice(choice, /*take_translucent=*/!locked);
     } else {
         form_.translucent_set = false;
         form_.set_draft_colors(choice.colors);
@@ -3052,7 +3084,7 @@ void AmsEditOverlay::handle_color_chip(int index) {
     if (index < 0 || index >= static_cast<int>(color_choices_.size())) {
         return;
     }
-    form_.pick_color_choice(color_choices_[static_cast<size_t>(index)], multi_color_capable(),
+    form_.pick_color_choice(color_choices_[static_cast<size_t>(index)],
                             /*take_translucent=*/lv_subject_get_int(&translucent_locked_subject_) ==
                                 0);
     selected_seg_ = 0;
@@ -3388,6 +3420,9 @@ void AmsEditOverlay::handle_weight_tap() {
             form_.working.total_weight_g = grams;
             form_.working.remaining_weight_g = grams;
             form_.detail_working.initial_weight_g = grams;
+            form_.size_typed = true;
+            form_.size_from_product = false;
+            form_.typed_remaining = -1;
             populate_detail_fields();
             update_summary();
         };
@@ -3395,7 +3430,18 @@ void AmsEditOverlay::handle_weight_tap() {
     ui_keypad_show(&config);
 }
 
+void AmsEditOverlay::resize_spool(float size) {
+    const bool full = size_base_remaining_ < 0 || size_base_remaining_ >= size_base_total_;
+    float left = full ? size : std::min(size_base_remaining_, size);
+    if (form_.typed_remaining >= 0) {
+        left = std::min(form_.typed_remaining, size);
+    }
+    form_.working.total_weight_g = size;
+    form_.working.remaining_weight_g = left;
+}
+
 void AmsEditOverlay::stage_weight(float grams) {
+    form_.typed_remaining = grams;
     // What is left of a spool of the size the summary shows, never less than
     // what is left.
     const float total = std::max(grams, shown_spool_weight().total_g);
@@ -3436,6 +3482,7 @@ void AmsEditOverlay::populate_detail_fields() {
     }
     populating_details_ = false;
     size_field_text_ = grams(form_.working.total_weight_g);
+    empty_field_text_ = grams(form_.detail_working.spool_weight_g);
 }
 
 void AmsEditOverlay::read_detail_fields() {
@@ -3455,19 +3502,23 @@ void AmsEditOverlay::read_detail_fields() {
     } else {
         form_.detail_working.price = s.empty() ? 0 : std::atof(s.c_str());
     }
-    // A blank size is one not typed yet; a full spool stays full at its new size.
-    // Only typing changes it: the field may show a size from before the record arrived.
+    // A blank size is one not typed yet. Only typing changes it: the field may show a size from
+    // before the record arrived.
     const std::string size_text = text_of("detail_field_size");
     const float size = static_cast<float>(std::atof(size_text.c_str()));
     if (size_text != size_field_text_ && size > 0) {
         size_field_text_ = size_text;
-        const bool full = size_base_remaining_ < 0 || size_base_remaining_ >= size_base_total_;
-        form_.working.total_weight_g = size;
-        form_.working.remaining_weight_g = full ? size : std::min(size_base_remaining_, size);
+        form_.size_typed = true;
+        form_.size_from_product = false;
+        resize_spool(size);
         form_.detail_working.initial_weight_g = size;
         update_summary();
     }
     const std::string empty = text_of("detail_field_empty");
+    if (empty != empty_field_text_) {
+        empty_field_text_ = empty;
+        form_.empty_typed = true;
+    }
     if (empty != (form_.detail_original.spool_weight_g > 0
                       ? fmt::format("{:.0f}", form_.detail_original.spool_weight_g)
                       : std::string())) {
@@ -4026,7 +4077,10 @@ void AmsEditOverlay::show_draft() {
     if (!editor_entered_) {
         return;
     }
-    rest_selection();
+    // A draft that survived keeps its pick: the slot record cannot say which product it was.
+    if (!form_.selection_moved) {
+        rest_selection();
+    }
     resolve_named_product();
     update_ui();
     populate_detail_fields();
