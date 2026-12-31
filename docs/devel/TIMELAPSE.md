@@ -155,7 +155,6 @@ The timelapse methods are on the `ITimelapseAPI` sub-API (`api->timelapse()`, de
 | Method | HTTP | Endpoint |
 |--------|------|----------|
 | `get_timelapse_settings()` | GET | `/machine/timelapse/settings` |
-| `set_timelapse_settings()` | POST | `/machine/timelapse/settings?params...` |
 | `set_timelapse_enabled()` | POST | `/machine/timelapse/settings?enabled=True/False` |
 | `set_timelapse_values()` | POST | `/machine/timelapse/settings?mode=...&parkhead=...` |
 | `get_webcam_list()` | GET | `/server/webcams/list` |
