@@ -2821,7 +2821,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
   'Holding {}: the rest print at this height': 'Utrzymuję {}: reszta drukuje się na tej wysokości'
   Holds temperature better when the fan changes · +3 min: Lepiej trzyma temperaturę przy zmianach wentylatora · +3 min
-  Home: Start
+  Home: Bazuj
   Home & Continue: Bazuj i kontynuuj
   Home All: Bazuj wszystko
   Home X and Y before Z: Bazuj X i Y przed Z

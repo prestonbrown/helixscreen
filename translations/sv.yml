@@ -2825,7 +2825,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Håller munstycket vid {} för att rensa ut föregående filament.
   'Holding {}: the rest print at this height': 'Håller {}: resten skrivs ut på den här höjden'
   Holds temperature better when the fan changes · +3 min: Håller temperaturen bättre när fläkten ändras · +3 min
-  Home: Hem
+  Home: Referenskör
   Home & Continue: Referenskör och fortsätt
   Home All: Referenskör alla
   Home X and Y before Z: Referenskör X och Y före Z

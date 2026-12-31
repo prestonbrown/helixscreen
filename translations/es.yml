@@ -2802,7 +2802,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Manteniendo la boquilla a {} para purgar el filamento anterior.
   'Holding {}: the rest print at this height': 'Manteniendo {}: el resto se imprime a esta altura'
   Holds temperature better when the fan changes · +3 min: Mantiene mejor la temperatura cuando cambia el ventilador · +3 min
-  Home: Inicio
+  Home: Posicionar
   Home & Continue: Referenciar y continuar
   Home All: "Posicionar todo"
   Home X and Y before Z: Referencia X e Y antes que Z

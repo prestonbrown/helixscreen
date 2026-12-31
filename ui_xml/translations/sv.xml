@@ -2668,7 +2668,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." sv="Håller munstycket vid {} för att rensa ut föregående filament."/>
   <translation tag="Holding {}: the rest print at this height" sv="Håller {}: resten skrivs ut på den här höjden"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" sv="Håller temperaturen bättre när fläkten ändras · +3 min"/>
-  <translation tag="Home" sv="Hem"/>
+  <translation tag="Home" sv="Referenskör"/>
   <translation tag="Home &amp; Continue" sv="Referenskör och fortsätt"/>
   <translation tag="Home All" sv="Referenskör alla"/>
   <translation tag="Home Selector" sv="Referenskör väljaren"/>

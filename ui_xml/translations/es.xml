@@ -2648,7 +2648,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." es="Manteniendo la boquilla a {} para purgar el filamento anterior."/>
   <translation tag="Holding {}: the rest print at this height" es="Manteniendo {}: el resto se imprime a esta altura"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" es="Mantiene mejor la temperatura cuando cambia el ventilador · +3 min"/>
-  <translation tag="Home" es="Inicio"/>
+  <translation tag="Home" es="Posicionar"/>
   <translation tag="Home &amp; Continue" es="Referenciar y continuar"/>
   <translation tag="Home All" es="Posicionar todo"/>
   <translation tag="Home Selector" es="Referenciar selector"/>
