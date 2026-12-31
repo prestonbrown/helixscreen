@@ -1054,6 +1054,7 @@
   <translation tag="Changes not saved" tr="Değişiklikler kaydedilmedi"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" tr="printer.cfg dosyasını değiştirir ve önce Klipper&apos;ı yeniden başlatır"/>
   <translation tag="Changing filament" tr="Filament değiştiriliyor"/>
+  <translation tag="Changing to the chosen nozzle..." tr="Seçilen nozula geçiliyor..."/>
   <translation tag="Check AFC configuration" tr="AFC yapılandırmasını kontrol et"/>
   <translation tag="Check Again" tr="Yeniden Kontrol Et"/>
   <translation tag="Check Klipper console for details" tr="Ayrıntılar için Klipper konsolunu kontrol edin"/>
@@ -1697,6 +1698,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." tr="Hareket düğmesine her dokunuşta gidilen mesafe. Ok düzenlerinde her mesafe ayrı adım olarak bulunur."/>
   <translation tag="Distance to the mark" tr="İşarete olan mesafe"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." tr="Kaplamalı nozula soğuk çekme uygulamayın. İşlem etkin baskı kafasında yapılır."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." tr="Kaplamalı nozula soğuk çekme uygulamayın. Yazıcı önce seçilen nozula geçer."/>
   <translation tag="Do not power off your printer." tr="Yazıcınızı kapatmayın."/>
   <translation tag="Do not touch the filament until this is done." tr="Bitene kadar filamente dokunmayın."/>
   <translation tag="Do not touch the filament yet." tr="Henüz filamente dokunmayın."/>

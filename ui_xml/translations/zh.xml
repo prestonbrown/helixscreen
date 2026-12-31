@@ -1054,6 +1054,7 @@
   <translation tag="Changes not saved" zh="更改未保存"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" zh="先修改 printer.cfg 并重启 Klipper"/>
   <translation tag="Changing filament" zh="正在更换耗材"/>
+  <translation tag="Changing to the chosen nozzle..." zh="正在切换到所选喷嘴..."/>
   <translation tag="Check AFC configuration" zh="请检查 AFC 配置"/>
   <translation tag="Check Again" zh="重新检查"/>
   <translation tag="Check Klipper console for details" zh="详情请查看 Klipper 控制台"/>
@@ -1697,6 +1698,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." zh="每按一次移动按钮移动的距离。方向键布局将每个距离作为步进提供。"/>
   <translation tag="Distance to the mark" zh="到标记的距离"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." zh="请勿对涂层喷嘴进行冷拉清理。冷拉清理在当前工具上运行。"/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." zh="请勿对涂层喷嘴进行冷拉清理。打印机会先切换到所选喷嘴。"/>
   <translation tag="Do not power off your printer." zh="请勿关闭打印机电源。"/>
   <translation tag="Do not touch the filament until this is done." zh="完成前请勿触碰耗材。"/>
   <translation tag="Do not touch the filament yet." zh="请暂时不要触碰耗材。"/>

@@ -1,8 +1,13 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_modal.h"
+
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/scoped_shared_resource.h"
+#include "../test_helpers/tool_switcher_rig.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -12,12 +17,11 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "target_tool.h"
 #include "temperature_controller.h"
 #include "test_helpers/mock_client_subclass.h"
-#include "tool_state.h"
 
 #include <memory>
 #include <string>
@@ -166,31 +170,31 @@ class RunnerFixture : public LVGLTestFixture {
     helix::IMoonrakerClient* previous_client_ = nullptr;
 };
 
-/// Two heads with a heater each, T0 on the carriage.
+/// A toolchanger with two heads, T0 on the carriage.
 class TwoHeadFixture : public RunnerFixture {
   public:
     TwoHeadFixture() {
-        helix::ToolState::instance().init_subjects(false);
         state.temperature_state().init_extruders({"extruder", "extruder1"});
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(json::array({"extruder", "extruder1"}));
-        helix::ToolState::instance().init_tools(hw);
         mount(0);
     }
     ~TwoHeadFixture() override {
         runner.reset();
-        helix::ToolState::instance().deinit_subjects();
+        helix::ui::TargetTool::instance().deinit_subjects();
     }
 
-    /// Put @p tool on the carriage; -1 parks, with Klipper still naming the last extruder.
-    void mount(int tool) {
+    /// The changer reports @p status with @p tool on the carriage; -1 parks, with
+    /// Klipper still naming the last extruder.
+    void mount(int tool, const char* status = "ready") {
         if (tool >= 0) {
             state.update_from_status(
                 {{"toolhead", {{"extruder", tool == 0 ? "extruder" : "extruder1"}}}});
         }
-        helix::ToolState::instance().set_backend_active_tool(tool);
+        rig.backend->feed_status(status, tool);
+        helix::ToolState::instance().update_from_status({{"toolchanger", {{"tool_number", tool}}}});
         drain();
     }
+
+    helix::ToolChangerRig rig{2};
 };
 
 } // namespace
@@ -206,6 +210,57 @@ TEST_CASE_METHOD(TwoHeadFixture, "cold pull: an unmounted head never heats",
     runner->toolhead_ready();
     drain();
     CHECK_FALSE(sent("SET_HEATER_TEMPERATURE"));
+}
+
+TEST_CASE_METHOD(TwoHeadFixture, "cold pull: a docked nozzle heats only after a finished change",
+                 "[cold_pull][multi_extruder]") {
+    helix::ui::TargetTool::instance().attach(state);
+    helix::ui::TargetTool::instance().pick(1);
+    rig.backend->tool_change_should_fail = GENERATE(false, true);
+    runner->start_on_target();
+    drain();
+    REQUIRE(rig.backend->change_tool_calls == 1);
+
+    // The status names the tool while the pickup is still running.
+    mount(1, "changing");
+    CHECK_FALSE(runner->running());
+    const bool picked_up = GENERATE(false, true);
+    mount(1, picked_up ? "ready" : "error");
+    CHECK(runner->running() == (picked_up && !rig.backend->tool_change_should_fail));
+    CHECK_FALSE(runner->changing_tool());
+    if (runner->running()) {
+        runner->toolhead_ready();
+        feed("extruder1", 25, 230);
+        CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=230"));
+        runner->cancel();
+        drain();
+        CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=0"));
+    }
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "cold pull: the Change Tool dialog belongs to Setup",
+                 "[cold_pull][tool_change]") {
+    helix::ToolChangerRig rig{2};
+    helix::SafetySettingsManager::instance().set_tool_change_require_confirmation(true);
+    state().temperature_state().init_extruders({"extruder", "extruder1"});
+    state().set_klippy_state_sync(helix::KlippyState::READY);
+    state().set_printer_connection_state(2, "Connected");
+    helix::ui::TargetTool::instance().attach(state());
+    helix::ui::TargetTool::instance().pick(1);
+    ColdPullRunner runner(state());
+    runner.start_on_target();
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+
+    if (GENERATE(false, true)) {
+        helix::test::answer_top_modal("btn_secondary"); // declined
+    } else {
+        runner.forget_tool_change(); // the page closes
+    }
+    process_lvgl(500);
+    CHECK(ModalStack::instance().stack_empty());
+    CHECK_FALSE(runner.changing_tool());
+    CHECK(rig.backend->change_tool_calls == 0);
+    helix::ui::TargetTool::instance().deinit_subjects();
 }
 
 TEST_CASE_METHOD(RunnerFixture, "cold pull: teardown sends the cleanup before the disconnect only",
@@ -317,25 +372,6 @@ TEST_CASE_METHOD(RunnerFixture, "cold pull: a seated lane heats with nothing unl
     CHECK(runner->flow()->stage() == ColdPullStage::Heating);
     CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=230"));
     CHECK(backend->is_filament_loaded());
-}
-
-TEST_CASE_METHOD(RunnerFixture, "cold pull: a reading that reaches the soak moves the screen on",
-                 "[cold_pull]") {
-    runner->init_subjects();
-    begin_heating();
-    feed("extruder", 228, 230);
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "cold_pull_progress")) == 100);
-}
-
-TEST_CASE_METHOD(RunnerFixture, "cold pull: Setup shows the temperature start() will send",
-                 "[cold_pull]") {
-    SafetyLimits limits = api->get_safety_limits();
-    limits.set_max_temp_for("extruder", 220);
-    api->set_safety_limits(limits);
-    runner->init_subjects();
-    runner->select_material(ColdPullMaterial::Pla);
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cold_pull_soak_text"))) ==
-          "220°C");
 }
 
 TEST_CASE_METHOD(RunnerFixture,

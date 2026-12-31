@@ -1054,6 +1054,7 @@
   <translation tag="Changes not saved" nl="Wijzigingen niet opgeslagen"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" nl="Wijzigt printer.cfg en herstart eerst Klipper"/>
   <translation tag="Changing filament" nl="Filament wisselen"/>
+  <translation tag="Changing to the chosen nozzle..." nl="Wisselen naar de gekozen nozzle..."/>
   <translation tag="Check AFC configuration" nl="AFC-configuratie controleren"/>
   <translation tag="Check Again" nl="Opnieuw controleren"/>
   <translation tag="Check Klipper console for details" nl="Zie de Klipper-console voor details"/>
@@ -1697,6 +1698,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." nl="Afstand per tik op een verplaatsknop. De pijlindelingen bieden elke afstand als stap."/>
   <translation tag="Distance to the mark" nl="Afstand tot de markering"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." nl="Doe geen cold pull bij een gecoate nozzle. De cold pull draait op de actieve tool."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." nl="Doe geen cold pull bij een gecoate nozzle. De printer wisselt eerst naar de gekozen nozzle."/>
   <translation tag="Do not power off your printer." nl="Schakel je printer niet uit."/>
   <translation tag="Do not touch the filament until this is done." nl="Raak het filament niet aan tot dit klaar is."/>
   <translation tag="Do not touch the filament yet." nl="Raak het filament nog niet aan."/>

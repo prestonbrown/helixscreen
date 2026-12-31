@@ -1105,6 +1105,7 @@
   <translation tag="Changes not saved" pl="Zmiany niezapisane"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" pl="Najpierw zmienia printer.cfg i restartuje Klippera"/>
   <translation tag="Changing filament" pl="Zmiana filamentu"/>
+  <translation tag="Changing to the chosen nozzle..." pl="Zmiana na wybraną dyszę..."/>
   <translation tag="Check AFC configuration" pl="Sprawdź konfigurację AFC"/>
   <translation tag="Check Again" pl="Sprawdź ponownie"/>
   <translation tag="Check Klipper console for details" pl="Szczegóły w konsoli Klippera"/>
@@ -1754,6 +1755,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." pl="Dystans ruchu na jedno dotknięcie przycisku. Układy strzałek oferują każdy dystans jako krok."/>
   <translation tag="Distance to the mark" pl="Odległość do znaku"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." pl="Nie rób zimnego wyciągania w dyszy z powłoką. Zimne wyciąganie działa na aktywnym narzędziu."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." pl="Nie rób zimnego wyciągania w dyszy z powłoką. Drukarka najpierw zmienia na wybraną dyszę."/>
   <translation tag="Do not power off your printer." pl="Nie wyłączaj drukarki."/>
   <translation tag="Do not touch the filament until this is done." pl="Nie dotykaj filamentu do zakończenia."/>
   <translation tag="Do not touch the filament yet." pl="Nie dotykaj jeszcze filamentu."/>

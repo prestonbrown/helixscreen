@@ -1054,6 +1054,7 @@
   <translation tag="Changes not saved" en="Changes not saved"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" en="Changes printer.cfg and restarts Klipper first"/>
   <translation tag="Changing filament" en="Changing filament"/>
+  <translation tag="Changing to the chosen nozzle..." en="Changing to the chosen nozzle..."/>
   <translation tag="Check AFC configuration" en="Check AFC configuration"/>
   <translation tag="Check Again" en="Check Again"/>
   <translation tag="Check Klipper console for details" en="Check Klipper console for details"/>
@@ -1697,6 +1698,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." en="Distance moved per jog button tap. The arrow layouts offer every distance as a step."/>
   <translation tag="Distance to the mark" en="Distance to the mark"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." en="Do not cold pull a coated nozzle. The cold pull runs on the active tool."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." en="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first."/>
   <translation tag="Do not power off your printer." en="Do not power off your printer."/>
   <translation tag="Do not touch the filament until this is done." en="Do not touch the filament until this is done."/>
   <translation tag="Do not touch the filament yet." en="Do not touch the filament yet."/>

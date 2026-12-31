@@ -1054,6 +1054,7 @@
   <translation tag="Changes not saved" ja="変更は保存されていません"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" ja="先に printer.cfg を変更し Klipper を再起動します"/>
   <translation tag="Changing filament" ja="フィラメント交換中"/>
+  <translation tag="Changing to the chosen nozzle..." ja="選択したノズルに切り替えています..."/>
   <translation tag="Check AFC configuration" ja="AFC 設定を確認してください"/>
   <translation tag="Check Again" ja="再確認"/>
   <translation tag="Check Klipper console for details" ja="詳細は Klipper コンソールを確認してください"/>
@@ -1697,6 +1698,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." ja="ジョグボタン1回あたりの移動距離。方向キーレイアウトでは各距離をステップとして選べます。"/>
   <translation tag="Distance to the mark" ja="印までの距離"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." ja="コーティングされたノズルにはコールドプルを行わないでください。コールドプルはアクティブなツールで実行されます。"/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." ja="コーティングされたノズルにはコールドプルを行わないでください。プリンターは先に選択したノズルに切り替えます。"/>
   <translation tag="Do not power off your printer." ja="プリンターの電源を切らないでください。"/>
   <translation tag="Do not touch the filament until this is done." ja="完了するまでフィラメントに触れないでください。"/>
   <translation tag="Do not touch the filament yet." ja="まだフィラメントに触れないでください。"/>

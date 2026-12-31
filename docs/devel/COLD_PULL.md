@@ -43,7 +43,16 @@ Setup with "A print holds the printer." until the job ends.
 
 ## The procedure
 
-The pull runs on the **active tool**: its heater, its part fan. Sources disagree by tens of
+The pull runs on one head: its heater, its part fan. That is the **active tool**, except that
+with several heads Setup shows a row of nozzles aimed at the shared `TargetTool`
+(`offers_nozzle_choice()`). A docked choice is mounted first through `offer_tool_change()`, and the
+pull starts only when that request has succeeded, ToolState and the active extruder both name the
+tool, and the filament system is idle. A refused, declined or failed change, a filament system
+error or pause, a print, a lost printer, four minutes, or closing the overlay ends the wait, closes
+the Change Tool dialog and heats nothing. With more tools than heads there is no row: the tool
+standing for a head could load filament.
+
+Sources disagree by tens of
 degrees, so every number is a default the user can edit at Setup, in 5 °C steps.
 
 | Material | Soak (°C) | Pull (°C) | Evidence |
@@ -104,7 +113,7 @@ idle, 8 min; cooling, 10 min (20 without a part fan); waiting at Pull, 5 min.
 
 ## Not built
 
-- A choice of head on multi-head printers: the pull runs on the active tool.
+- A choice of head where there are more lanes than heads.
 - Offering the printer's own cold pull macro: `StandardMacros` has no slot for one.
 - A filament panel entry.
 - The maintenance meter reset at Done: the flow asks for it (`ColdPullActions::reset_meter`), and

@@ -1845,6 +1845,8 @@ translations:
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Distanza percorsa a ogni tocco di un pulsante di movimento. I layout a frecce offrono ogni distanza come passo.'
   Distance to the mark: 'Distanza dal segno'
   "The tool left the carriage.": "L'utensile ha lasciato il carrello."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Non eseguire un cold pull su un ugello rivestito. La stampante passa prima all'ugello scelto."
+  "Changing to the chosen nozzle...": "Passaggio all'ugello scelto..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Non eseguire un cold pull su un ugello rivestito. Il cold pull viene eseguito sull'utensile attivo."
   Do not power off your printer.: Non spegnere la stampante.
   Do not touch the filament until this is done.: 'Non toccare il filamento finché non ha finito.'

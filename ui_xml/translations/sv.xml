@@ -1071,6 +1071,7 @@
   <translation tag="Changes not saved" sv="Ändringarna sparades inte"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" sv="Ändrar printer.cfg och startar först om Klipper"/>
   <translation tag="Changing filament" sv="Byter filament"/>
+  <translation tag="Changing to the chosen nozzle..." sv="Byter till det valda munstycket..."/>
   <translation tag="Check AFC configuration" sv="Kontrollera AFC-konfigurationen"/>
   <translation tag="Check Again" sv="Kontrollera igen"/>
   <translation tag="Check Klipper console for details" sv="Se Klippers konsol för mer information"/>
@@ -1716,6 +1717,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." sv="Förflyttning per tryck på joggknappen. Pilarna erbjuder alla avstånd som steg."/>
   <translation tag="Distance to the mark" sv="Avstånd till markeringen"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." sv="Gör inte ett kallt utdrag med ett belagt munstycke. Utdraget utförs på det aktiva verktyget."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." sv="Gör inte ett kallt utdrag med ett belagt munstycke. Skrivaren byter först till det valda munstycket."/>
   <translation tag="Do not power off your printer." sv="Stäng inte av skrivaren."/>
   <translation tag="Do not touch the filament until this is done." sv="Rör inte filamentet förrän detta är klart."/>
   <translation tag="Do not touch the filament yet." sv="Rör inte filamentet ännu."/>

@@ -1832,6 +1832,8 @@ translations:
   "Distance moved per jog button tap. The arrow layouts offer every distance as a step.": "Hareket düğmesine her dokunuşta gidilen mesafe. Ok düzenlerinde her mesafe ayrı adım olarak bulunur."
   Distance to the mark: 'İşarete olan mesafe'
   "The tool left the carriage.": "Baskı kafası taşıyıcıdan ayrıldı."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Kaplamalı nozula soğuk çekme uygulamayın. Yazıcı önce seçilen nozula geçer."
+  "Changing to the chosen nozzle...": "Seçilen nozula geçiliyor..."
   "Do not cold pull a coated nozzle. The cold pull runs on the active tool.": "Kaplamalı nozula soğuk çekme uygulamayın. İşlem etkin baskı kafasında yapılır."
   "Do not power off your printer.": "Yazıcınızı kapatmayın."
   Do not touch the filament until this is done.: 'Bitene kadar filamente dokunmayın.'
