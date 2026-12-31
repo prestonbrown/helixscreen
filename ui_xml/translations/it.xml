@@ -270,7 +270,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." it="Una stampa è in corso su questo gate. HelixScreen ha svuotato la propria copia; svuotalo di nuovo a stampa terminata."/>
   <translation tag="A print is running. Apply the result after it ends." it="È in corso una stampa. Applica il risultato quando finisce."/>
   <translation tag="A print is running. Restart Klipper after it ends." it="Una stampa è in corso. Riavvia Klipper al termine."/>
-  <translation tag="A print is running. Save the result after it ends."/>
+  <translation tag="A print is running. Save the result after it ends." it="È in corso una stampa. Salva il risultato quando finisce."/>
   <translation tag="A print is running. Try again when it ends." it="Una stampa è in corso. Riprova quando è finita."/>
   <translation tag="A print started" it="È iniziata una stampa"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." it="È partita una stampa mentre le bobine risultano sul piano. Se sono ancora lì, ferma subito la stampante con l&apos;arresto emergenza."/>
@@ -2159,7 +2159,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." it="Le sezioni veloci stampano a {}, {} del limite {} di {}."/>
   <translation tag="Fast: {}, {}." it="Veloce: {}, {}."/>
   <translation tag="Fat and ribbed" it="Grossa e rigata"/>
-  <translation tag="Fat tip"/>
+  <translation tag="Fat tip" it="Punta grossa"/>
   <translation tag="Favorites" it="Preferiti"/>
   <translation tag="Feature not available" it="Funzione non disponibile"/>
   <translation tag="Features: " it="Caratteristiche: "/>
@@ -2292,6 +2292,7 @@
   <translation tag="Filename" it="Nome file"/>
   <translation tag="Files" it="File"/>
   <translation tag="Fill it yourself" it="Da riempire a piacere"/>
+  <translation tag="Filled to the tip" it="Piena fino alla punta"/>
   <translation tag="Filter" it="Filtro"/>
   <translation tag="Filter Fan" it="Ventola filtro"/>
   <translation tag="Find the filament cutter&apos;s position" it="Trova la posizione della taglierina del filamento"/>
@@ -2302,7 +2303,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." it="Trova le velocità delle pareti esterne senza sottili linee verticali."/>
   <translation tag="Finds the filament cutter&apos;s position" it="Trova la posizione della taglierina del filamento"/>
   <translation tag="Finds the speeds that leave fine vertical lines" it="Trova le velocità che lasciano sottili linee verticali"/>
-  <translation tag="Finds the value that keeps corners sharp with this filament."/>
+  <translation tag="Finds the value that keeps corners sharp with this filament." it="Trova il valore che mantiene nitidi gli angoli con questo filamento."/>
   <translation tag="Fine" it="Preciso"/>
   <translation tag="Fine Inner" it="Preciso interno"/>
   <translation tag="Fine Outer" it="Preciso esterno"/>
@@ -2439,7 +2440,6 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" it="Partita finita!&#10;Punteggio: {}&#10;Tocca per ricominciare"/>
   <translation tag="Gantry leveling failed" it="Livellamento del portale non riuscito"/>
   <translation tag="Gap between home screen widgets" it="Spazio tra i widget della schermata home"/>
-  <translation tag="Gaps at the tip"/>
   <translation tag="Gate" it="Gate"/>
   <translation tag="Gates" it="Gate"/>
   <translation tag="Gateway" it="Gateway"/>
@@ -2932,7 +2932,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." it="Connettersi al Wi-Fi disconnette la rete cablata."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." it="Valuta il lato anteriore, quello veloce. Annota l&apos;altezza in cui appare più pulito; illuminalo di lato, le differenze sono piccole."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." it="Valuta il lato sinistro, dove la torre passa da lento a veloce. Annota l&apos;altezza in cui questi cambi appaiono più puliti."/>
-  <translation tag="Judge the printed Vs"/>
+  <translation tag="Judge the printed Vs" it="Valuta le V stampate"/>
   <translation tag="Judge the printed part" it="Valuta il pezzo stampato"/>
   <translation tag="Just now" it="Adesso"/>
   <translation tag="Just queued" it="Appena messo in coda"/>
@@ -3799,7 +3799,7 @@
   <translation tag="None of these" it="Nessuno di questi"/>
   <translation tag="Nonlinear" it="Non lineare"/>
   <translation tag="Nonlinear Pressure Advance" it="Pressure Advance non lineare"/>
-  <translation tag="Nonlinear model"/>
+  <translation tag="Nonlinear model" it="Modello non lineare"/>
   <translation tag="Nonlinear offset" it="Offset non lineare"/>
   <translation tag="Nonlinear pressure advance saved" it="Pressure Advance non lineare salvato"/>
   <translation tag="Normal" it="Normale"/>
@@ -4383,7 +4383,7 @@
   <translation tag="Print the cube?" it="Stampare il cubo?"/>
   <translation tag="Print the first-layer test?" it="Stampare il test del primo strato?"/>
   <translation tag="Print the max flow test?" it="Stampare il test del flusso max?"/>
-  <translation tag="Print the pressure advance test?"/>
+  <translation tag="Print the pressure advance test?" it="Stampare il test di Pressure Advance?"/>
   <translation tag="Print the ring" it="Stampa l&apos;anello"/>
   <translation tag="Print the ring again?" it="Stampare di nuovo l&apos;anello?"/>
   <translation tag="Print the ring?" it="Stampare l&apos;anello?"/>
@@ -5078,7 +5078,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." it="Salva nella configurazione di Klipper e riavvia Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." it="Salva nella configurazione Klipper e riavvia il firmware."/>
   <translation tag="Saves to Spoolman spool #{}" it="Salva nella bobina Spoolman #{}"/>
-  <translation tag="Saves to the printer config, for every filament."/>
+  <translation tag="Saves to the printer config, for every filament." it="Salva nella configurazione della stampante, per tutti i filamenti."/>
   <translation tag="Saves to {}." it="Salva su {}."/>
   <translation tag="Saves when the filament operation finishes." it="Salva al termine dell&apos;operazione sul filamento."/>
   <translation tag="Saves when the filament operation on {} finishes." it="Salva al termine dell&apos;operazione sul filamento su {}."/>
@@ -5296,7 +5296,6 @@
   <translation tag="Share Screen" it="Condividi schermo"/>
   <translation tag="Share Usage Data" it="Condividi dati d&apos;uso"/>
   <translation tag="Share this code in Discord or support:" it="Condividi questo codice su Discord o al supporto:"/>
-  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" it="Stampa etichette su foglio"/>
   <translation tag="Shelf A" it="Scaffale A"/>
   <translation tag="Show" it="Mostra"/>
@@ -5729,7 +5728,6 @@
   <translation tag="Tap anywhere if this text is right-side up" it="Tocca ovunque se questo testo è dritto"/>
   <translation tag="Tap anywhere to begin" it="Tocca ovunque per iniziare"/>
   <translation tag="Tap anywhere to begin calibration" it="Tocca ovunque per avviare la calibrazione"/>
-  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" it="Tocca la fascia che sembra migliore"/>
   <translation tag="Tap the bed&apos;s back-left corner" it="Tocca l&apos;angolo posteriore sinistro del piano"/>
   <translation tag="Tap the bed&apos;s back-right corner" it="Tocca l&apos;angolo posteriore destro del piano"/>
@@ -5737,6 +5735,7 @@
   <translation tag="Tap the bed&apos;s front-right corner" it="Tocca l&apos;angolo anteriore destro del piano"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" it="Tocca il mirino (punto %1$d di 3) — tocco %2$d di %3$d"/>
   <translation tag="Tap the highest number whose lines are still joined" it="Tocca il numero più alto le cui linee sono ancora unite"/>
+  <translation tag="Tap the last V that is filled to its tip" it="Tocca l&apos;ultima V piena fino alla punta"/>
   <translation tag="Tap the light" it="Tocca la luce"/>
   <translation tag="Tap the nozzle tip" it="Tocca la punta dell&apos;ugello"/>
   <translation tag="Tap the part cooling fan" it="Tocca la ventola raffreddamento pezzo"/>
@@ -6038,6 +6037,7 @@
   <translation tag="The heater will cycle on and off several times." it="Il riscaldatore si accenderà e spegnerà diverse volte."/>
   <translation tag="The height where the left side is cleanest, then where the front is." it="L&apos;altezza in cui il lato sinistro è più pulito, poi quella del davanti."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." it="Le macro di ausilio sono installate e si attivano dopo il riavvio di Klipper."/>
+  <translation tag="The highest patch is clean, and the test cannot go higher on this printer." it="La zona più alta è pulita e su questa stampante il test non può salire oltre."/>
   <translation tag="The highest patch is clean, so the real limit may be higher. Print again to test above it." it="La zona più alta è pulita, quindi il limite reale può essere maggiore. Stampa di nuovo per provare più in alto."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." it="Il computer host non ha inviato in tempo i movimenti alla scheda di controllo, di solito perché è sovraccarico: uso elevato di CPU o di swap, una scheda SD lenta, un alimentatore instabile o uno stream della webcam."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." it="L&apos;host non ha ricevuto nulla da questa scheda per diversi secondi: un cavo USB o CAN allentato o guasto, la scheda che ha perso l&apos;alimentazione oppure un bus CAN senza terminazione."/>
@@ -6045,7 +6045,7 @@
   <translation tag="The label didn&apos;t print: {}" it="L&apos;etichetta non è stata stampata: {}"/>
   <translation tag="The lane did not reach the toolhead" it="La corsia non ha raggiunto la testina"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" it="La corsia non ha cambiato testina, quindi non è stato caricato nulla"/>
-  <translation tag="The lane did not take the value."/>
+  <translation tag="The lane did not take the value." it="La corsia non ha accettato il valore."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." it="La corsia dimentica questa bobina. Non viene scaricato nulla."/>
   <translation tag="The lane is empty and ready for a new spool." it="La corsia è vuota e pronta per una nuova bobina."/>
   <translation tag="The lane is loaded. Resume the print?" it="La corsia è caricata. Riprendere la stampa?"/>
@@ -6169,7 +6169,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." it="La stampante non ha indicato se sta stampando. Riprova."/>
   <translation tag="The printer did not start the print." it="La stampante non ha avviato la stampa."/>
   <translation tag="The printer did not start the tower." it="La stampante non ha avviato la torre."/>
-  <translation tag="The printer does not report its pressure advance."/>
+  <translation tag="The printer does not report its pressure advance." it="La stampante non comunica il suo Pressure Advance."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." it="La stampante non conosce questo materiale, quindi Bobina infinita non può abbinarla."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." it="La stampante estrude in un angolo e ripete finché le letture concordano. Non giudichi nulla a occhio."/>
   <translation tag="The printer extrudes slowly, then you measure again" it="La stampante estrude lentamente, poi misuri di nuovo"/>
@@ -6374,8 +6374,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." it="Il programma di aggiornamento non è riuscito a scaricare o verificare la versione. Riprova più tardi."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." it="Il programma di aggiornamento non è riuscito a connettersi al WiFi. Riprova quando torna disponibile."/>
   <translation tag="The updater stopped. Try the update again." it="Il programma di aggiornamento si è interrotto. Riprova l&apos;aggiornamento."/>
-  <translation tag="The usual range for direct drive"/>
-  <translation tag="The usual range with a Bowden tube"/>
+  <translation tag="The usual range for direct drive" it="L&apos;intervallo abituale per direct drive"/>
+  <translation tag="The usual range with a Bowden tube" it="L&apos;intervallo abituale con tubo Bowden"/>
   <translation tag="The usual speeds for outer walls" it="Le velocità abituali per le pareti esterne"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." it="Il peso è stato salvato sulla corsia, ma non nel registro delle bobine."/>
   <translation tag="The {0} motor was not measured: {1}." it="Il motore {0} non è stato misurato: {1}."/>
@@ -6403,6 +6403,7 @@
   <translation tag="These tools have no matching filament loaded:" it="Questi strumenti non hanno filamento corrispondente caricato:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." it="Questi spiegherebbero il risultato. Il salvataggio riavvia Klipper."/>
   <translation tag="Thin lines, dark slits" it="Linee sottili, fessure scure"/>
+  <translation tag="Thin slits at the tip" it="Fessure sottili alla punta"/>
   <translation tag="Third" it="Terza"/>
   <translation tag="This .3mf has no sliced plate to print." it="Questo .3mf non contiene alcun piatto sezionato da stampare."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." it="Questo .3mf deve essere convertito in G-code prima di poter essere messo in coda. Stampalo da qui."/>
@@ -6500,7 +6501,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." it="Questa stampante sembra una {} (affidabilità {}%), ma è configurata come {}. Un tipo errato applica opzioni pre-stampa e preset errati."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." it="Questa stampante sembra una {} (affidabilità {}%). Scegliendo il modello si attivano le sue opzioni pre-stampa e i suoi preset."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." it="Questa stampante usa un modello di pressure advance non lineare, e una torre K classica ne sovrascriverebbe una parte. Usa la taratura non lineare."/>
-  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite." it="Questa stampante usa un modello di Pressure Advance non lineare, che questo test sovrascriverebbe."/>
   <translation tag="This printer sets the active spool itself" it="Questa stampante imposta da sé la bobina attiva"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" it="Alle macro INDX di questa stampante manca: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." it="La versione di Klipper di questa stampante non può riprendere una stampa in sicurezza."/>
@@ -7813,9 +7814,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." it="±{:.2f} mm. Troppo piccolo per distinguerlo dall&apos;errore di misura."/>
   <translation tag="· changed" it="· modificato"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." it="• Ambra: la lettura non corrisponde a dove dovrebbe trovarsi il filamento."/>
-  <translation tag="• At {}, from your last sliced print&apos;s walls."/>
-  <translation tag="• At {}, the most this filament&apos;s max flow allows."/>
-  <translation tag="• At {}: no sliced print to take a speed from."/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls." it="• A {}, dalle pareti della tua ultima stampa elaborata."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows." it="• A {}, il massimo consentito dal flusso max di questo filamento."/>
+  <translation tag="• At {}: no sliced print to take a speed from." it="• A {}: nessuna stampa elaborata da cui ricavare una velocità."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." it="• Sotto il 100%: l&apos;estrusore tira meno di quanto spinge l&apos;ingranaggio."/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." it="• Gli scatti verso la fine sono normali. Puoi annullare e scegliere comunque."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." it="• Disattivato: ignorato finché non viene riattivato, e il firmware lo ricorda."/>
@@ -7825,9 +7826,10 @@
   <translation tag="• Look for fine, even vertical lines." it="• Cerca linee verticali sottili e regolari."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." it="• Tacche sul lato Z: a 5, 10, 15 e 20 mm, per individuare l&apos;altezza di un difetto."/>
   <translation tag="• Numbers are mm/s, as on the part." it="• I numeri sono in mm/s, come sul pezzo."/>
-  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip." it="• Stampa una fila di V, ognuna con il suo valore. Tocca quella con la punta migliore."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." it="• Stampa zone etichettate, ognuna con un flusso maggiore. Tocca la migliore."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." it="• Stampa un pezzo con sei fasce etichettate, ognuna alla sua velocità. Tocca quelle pulite."/>
   <translation tag="• Ripples right after a corner do not count." it="• Le ondulazioni subito dopo un angolo non contano."/>
+  <translation tag="• Turn the sides without numbers in the light. Lines show only at some angles." it="• Gira alla luce i lati senza numeri. Le linee si vedono solo da certe angolazioni."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." it="• X, Y e Z: 25,00 mm ciascuno. Misura con un calibro a freddo."/>
 </translations>

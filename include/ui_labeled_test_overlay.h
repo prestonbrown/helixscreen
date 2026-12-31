@@ -94,6 +94,7 @@ class LabeledTestOverlay : public OverlayBase {
         /// That extruder's pressure advance from before the test, for a test that sets one: owed
         /// back until its job ends well.
         std::optional<double> own_pressure_advance;
+        double nozzle_mm = 0.0; ///< 0: not known
     };
     /// What the keypad takes for one end of the range.
     struct Typing {
@@ -143,6 +144,8 @@ class LabeledTestOverlay : public OverlayBase {
     [[nodiscard]] tuning::ValueRange range() const;
     /// The filament's flow limit on the head that prints the test.
     [[nodiscard]] max_flow::Limit flow_limit() const;
+    /// run_ printed with the head and nozzle size that would print now.
+    [[nodiscard]] bool run_is_this_hotend() const;
     /// The printer and the filament as they are now; no area while the printer reports none.
     [[nodiscard]] tuning::GeneratedPrint params() const;
     /// Asks, then prints @p values. @p is_range: they are the range on the screen, and nothing

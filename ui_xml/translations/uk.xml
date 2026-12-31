@@ -2292,6 +2292,7 @@
   <translation tag="Filename"/>
   <translation tag="Files"/>
   <translation tag="Fill it yourself"/>
+  <translation tag="Filled to the tip"/>
   <translation tag="Filter"/>
   <translation tag="Filter Fan"/>
   <translation tag="Find the filament cutter&apos;s position"/>
@@ -2439,7 +2440,6 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart"/>
   <translation tag="Gantry leveling failed"/>
   <translation tag="Gap between home screen widgets"/>
-  <translation tag="Gaps at the tip"/>
   <translation tag="Gate"/>
   <translation tag="Gates"/>
   <translation tag="Gateway"/>
@@ -5296,7 +5296,6 @@
   <translation tag="Share Screen"/>
   <translation tag="Share Usage Data"/>
   <translation tag="Share this code in Discord or support:"/>
-  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print"/>
   <translation tag="Shelf A"/>
   <translation tag="Show"/>
@@ -5729,7 +5728,6 @@
   <translation tag="Tap anywhere if this text is right-side up"/>
   <translation tag="Tap anywhere to begin"/>
   <translation tag="Tap anywhere to begin calibration"/>
-  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best"/>
   <translation tag="Tap the bed&apos;s back-left corner"/>
   <translation tag="Tap the bed&apos;s back-right corner"/>
@@ -5737,6 +5735,7 @@
   <translation tag="Tap the bed&apos;s front-right corner"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d"/>
   <translation tag="Tap the highest number whose lines are still joined"/>
+  <translation tag="Tap the last V that is filled to its tip"/>
   <translation tag="Tap the light"/>
   <translation tag="Tap the nozzle tip"/>
   <translation tag="Tap the part cooling fan"/>
@@ -6038,6 +6037,7 @@
   <translation tag="The heater will cycle on and off several times."/>
   <translation tag="The height where the left side is cleanest, then where the front is."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts."/>
+  <translation tag="The highest patch is clean, and the test cannot go higher on this printer."/>
   <translation tag="The highest patch is clean, so the real limit may be higher. Print again to test above it."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination."/>
@@ -6403,6 +6403,7 @@
   <translation tag="These tools have no matching filament loaded:"/>
   <translation tag="These would explain the result. Saving restarts Klipper."/>
   <translation tag="Thin lines, dark slits"/>
+  <translation tag="Thin slits at the tip"/>
   <translation tag="Third"/>
   <translation tag="This .3mf has no sliced plate to print."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead."/>
@@ -7829,5 +7830,6 @@
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones."/>
   <translation tag="• Ripples right after a corner do not count."/>
+  <translation tag="• Turn the sides without numbers in the light. Lines show only at some angles."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool."/>
 </translations>

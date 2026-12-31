@@ -270,7 +270,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." nl="Er loopt een print op deze gate. HelixScreen heeft zijn eigen kopie gewist; wis hem opnieuw zodra de print klaar is."/>
   <translation tag="A print is running. Apply the result after it ends." nl="Er loopt een print. Pas het resultaat toe als die klaar is."/>
   <translation tag="A print is running. Restart Klipper after it ends." nl="Er loopt een print. Start Klipper opnieuw als die klaar is."/>
-  <translation tag="A print is running. Save the result after it ends."/>
+  <translation tag="A print is running. Save the result after it ends." nl="Er loopt een print. Sla het resultaat op als die klaar is."/>
   <translation tag="A print is running. Try again when it ends." nl="Er loopt een print. Probeer het opnieuw als die klaar is."/>
   <translation tag="A print started" nl="Er is een print gestart"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." nl="Er is een print gestart terwijl spoelen als &apos;op het bed&apos; gemarkeerd staan. Liggen ze er nog, stop de printer dan nu met de noodstop."/>
@@ -2159,7 +2159,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." nl="Snelle delen printen op {}, {} van de {}-limiet van {}."/>
   <translation tag="Fast: {}, {}." nl="Snel: {}, {}."/>
   <translation tag="Fat and ribbed" nl="Dik en geribbeld"/>
-  <translation tag="Fat tip"/>
+  <translation tag="Fat tip" nl="Dikke punt"/>
   <translation tag="Favorites" nl="Favorieten"/>
   <translation tag="Feature not available" nl="Functie niet beschikbaar"/>
   <translation tag="Features: " nl="Functies: "/>
@@ -2292,6 +2292,7 @@
   <translation tag="Filename" nl="Bestandsnaam"/>
   <translation tag="Files" nl="Bestanden"/>
   <translation tag="Fill it yourself" nl="Zelf invullen"/>
+  <translation tag="Filled to the tip" nl="Gevuld tot in de punt"/>
   <translation tag="Filter" nl="Filter"/>
   <translation tag="Filter Fan" nl="Filterventilator"/>
   <translation tag="Find the filament cutter&apos;s position" nl="Positie van de filamentsnijder bepalen"/>
@@ -2302,7 +2303,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." nl="Zoekt snelheden voor buitenwanden zonder fijne verticale lijnen."/>
   <translation tag="Finds the filament cutter&apos;s position" nl="Vindt de positie van de filamentsnijder"/>
   <translation tag="Finds the speeds that leave fine vertical lines" nl="Vindt de snelheden die fijne verticale lijnen geven"/>
-  <translation tag="Finds the value that keeps corners sharp with this filament."/>
+  <translation tag="Finds the value that keeps corners sharp with this filament." nl="Zoekt de waarde die hoeken scherp houdt met dit filament."/>
   <translation tag="Fine" nl="Fijn"/>
   <translation tag="Fine Inner" nl="Fijn binnen"/>
   <translation tag="Fine Outer" nl="Fijn buiten"/>
@@ -2439,7 +2440,6 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" nl="Game over!&#10;Score: {}&#10;Tik om opnieuw te starten"/>
   <translation tag="Gantry leveling failed" nl="Gantry levelen mislukt"/>
   <translation tag="Gap between home screen widgets" nl="Ruimte tussen widgets op het startscherm"/>
-  <translation tag="Gaps at the tip"/>
   <translation tag="Gate" nl="Gate"/>
   <translation tag="Gates" nl="Gates"/>
   <translation tag="Gateway" nl="Gateway"/>
@@ -2932,7 +2932,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." nl="Verbinden met WiFi verbreekt het bekabelde netwerk."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." nl="Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." nl="Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen."/>
-  <translation tag="Judge the printed Vs"/>
+  <translation tag="Judge the printed Vs" nl="Geprinte V&apos;s beoordelen"/>
   <translation tag="Judge the printed part" nl="Geprint onderdeel beoordelen"/>
   <translation tag="Just now" nl="Zojuist"/>
   <translation tag="Just queued" nl="Net in de wachtrij"/>
@@ -3799,7 +3799,7 @@
   <translation tag="None of these" nl="Geen van deze"/>
   <translation tag="Nonlinear" nl="Niet-lineair"/>
   <translation tag="Nonlinear Pressure Advance" nl="Niet-lineaire pressure advance"/>
-  <translation tag="Nonlinear model"/>
+  <translation tag="Nonlinear model" nl="Niet-lineair model"/>
   <translation tag="Nonlinear offset" nl="Niet-lineaire offset"/>
   <translation tag="Nonlinear pressure advance saved" nl="Niet-lineaire pressure advance opgeslagen"/>
   <translation tag="Normal" nl="Normaal"/>
@@ -4383,7 +4383,7 @@
   <translation tag="Print the cube?" nl="Kubus printen?"/>
   <translation tag="Print the first-layer test?" nl="De eerstelaagtest printen?"/>
   <translation tag="Print the max flow test?" nl="De max-flowtest printen?"/>
-  <translation tag="Print the pressure advance test?"/>
+  <translation tag="Print the pressure advance test?" nl="De pressure advance-test printen?"/>
   <translation tag="Print the ring" nl="Ring printen"/>
   <translation tag="Print the ring again?" nl="Ring opnieuw printen?"/>
   <translation tag="Print the ring?" nl="Ring printen?"/>
@@ -5078,7 +5078,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." nl="Slaat op in de Klipper-configuratie en herstart Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." nl="Slaat op in Klipper-config en herstart de firmware."/>
   <translation tag="Saves to Spoolman spool #{}" nl="Slaat op in Spoolman-spoel #{}"/>
-  <translation tag="Saves to the printer config, for every filament."/>
+  <translation tag="Saves to the printer config, for every filament." nl="Wordt opgeslagen in de printerconfiguratie, voor elk filament."/>
   <translation tag="Saves to {}." nl="Wordt opgeslagen op {}."/>
   <translation tag="Saves when the filament operation finishes." nl="Wordt opgeslagen als de filamentactie klaar is."/>
   <translation tag="Saves when the filament operation on {} finishes." nl="Wordt opgeslagen als de filamentactie op {} klaar is."/>
@@ -5296,7 +5296,6 @@
   <translation tag="Share Screen" nl="Scherm delen"/>
   <translation tag="Share Usage Data" nl="Gebruiksgegevens delen"/>
   <translation tag="Share this code in Discord or support:" nl="Deel deze code in Discord of bij support:"/>
-  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" nl="Vellabel printen"/>
   <translation tag="Shelf A" nl="Plank A"/>
   <translation tag="Show" nl="Tonen"/>
@@ -5729,7 +5728,6 @@
   <translation tag="Tap anywhere if this text is right-side up" nl="Tik ergens als deze tekst rechtop staat"/>
   <translation tag="Tap anywhere to begin" nl="Tik ergens om te beginnen"/>
   <translation tag="Tap anywhere to begin calibration" nl="Tik ergens om de kalibratie te starten"/>
-  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" nl="Tik op de band die er het best uitziet"/>
   <translation tag="Tap the bed&apos;s back-left corner" nl="Tik op de linkerachterhoek van het bed"/>
   <translation tag="Tap the bed&apos;s back-right corner" nl="Tik op de rechterachterhoek van het bed"/>
@@ -5737,6 +5735,7 @@
   <translation tag="Tap the bed&apos;s front-right corner" nl="Tik op de rechtervoorhoek van het bed"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" nl="Tik op het kruisje (punt %1$d van 3) — aanraking %2$d van %3$d"/>
   <translation tag="Tap the highest number whose lines are still joined" nl="Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten"/>
+  <translation tag="Tap the last V that is filled to its tip" nl="Tik op de laatste V die tot in de punt gevuld is"/>
   <translation tag="Tap the light" nl="Tik op de verlichting"/>
   <translation tag="Tap the nozzle tip" nl="Tik op de punt van de nozzle"/>
   <translation tag="Tap the part cooling fan" nl="Tik op de printkoelventilator"/>
@@ -6038,6 +6037,7 @@
   <translation tag="The heater will cycle on and off several times." nl="De verwarming schakelt meerdere keren aan en uit."/>
   <translation tag="The height where the left side is cleanest, then where the front is." nl="De hoogte waarop de linkerkant het schoonst is, daarna die van de voorkant."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." nl="De hulpmacro&apos;s zijn geïnstalleerd en worden actief na een herstart van Klipper."/>
+  <translation tag="The highest patch is clean, and the test cannot go higher on this printer." nl="Het hoogste vlak is schoon en hoger kan de test op deze printer niet."/>
   <translation tag="The highest patch is clean, so the real limit may be higher. Print again to test above it." nl="Het hoogste vlak is schoon, dus de echte limiet kan hoger liggen. Print opnieuw om daarboven te testen."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." nl="De hostcomputer stuurde bewegingen niet op tijd naar het controllerbord, meestal door overbelasting: hoog CPU- of swapgebruik, een trage SD-kaart, een instabiele voeding of een webcamstream."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." nl="De host hoorde enkele seconden niets van dit bord: een losse of defecte USB- of CAN-kabel, een bord zonder stroom of een CAN-bus zonder afsluiting."/>
@@ -6045,7 +6045,7 @@
   <translation tag="The label didn&apos;t print: {}" nl="Het label is niet geprint: {}"/>
   <translation tag="The lane did not reach the toolhead" nl="De baan bereikte de printkop niet"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" nl="De baan is niet van printkop gewisseld, dus er is niets geladen"/>
-  <translation tag="The lane did not take the value."/>
+  <translation tag="The lane did not take the value." nl="De baan heeft de waarde niet overgenomen."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." nl="De baan vergeet deze spoel. Er wordt niets ontladen."/>
   <translation tag="The lane is empty and ready for a new spool." nl="De baan is leeg en klaar voor een nieuwe spoel."/>
   <translation tag="The lane is loaded. Resume the print?" nl="De baan is geladen. Print hervatten?"/>
@@ -6169,7 +6169,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." nl="De printer meldde niet of hij aan het printen is. Probeer het opnieuw."/>
   <translation tag="The printer did not start the print." nl="De printer heeft de print niet gestart."/>
   <translation tag="The printer did not start the tower." nl="De printer heeft de toren niet gestart."/>
-  <translation tag="The printer does not report its pressure advance."/>
+  <translation tag="The printer does not report its pressure advance." nl="De printer meldt zijn pressure advance niet."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." nl="De printer kent dit materiaal niet, dus Eindeloze spoel kan het niet koppelen."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." nl="De printer extrudeert in een hoek en herhaalt tot de metingen overeenkomen. Je hoeft niets op het oog te beoordelen."/>
   <translation tag="The printer extrudes slowly, then you measure again" nl="De printer extrudeert langzaam, daarna meet je opnieuw"/>
@@ -6374,8 +6374,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." nl="De updater kon de release niet downloaden of verifiëren. Probeer het later opnieuw."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." nl="De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is."/>
   <translation tag="The updater stopped. Try the update again." nl="De updater is gestopt. Probeer de update opnieuw."/>
-  <translation tag="The usual range for direct drive"/>
-  <translation tag="The usual range with a Bowden tube"/>
+  <translation tag="The usual range for direct drive" nl="Het gebruikelijke bereik voor direct drive"/>
+  <translation tag="The usual range with a Bowden tube" nl="Het gebruikelijke bereik met een bowdenbuis"/>
   <translation tag="The usual speeds for outer walls" nl="De gebruikelijke snelheden voor buitenwanden"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." nl="Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister."/>
   <translation tag="The {0} motor was not measured: {1}." nl="De {0}-motor is niet gemeten: {1}."/>
@@ -6403,6 +6403,7 @@
   <translation tag="These tools have no matching filament loaded:" nl="Deze tools hebben geen passend filament geladen:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." nl="Deze zouden het resultaat verklaren. Opslaan herstart Klipper."/>
   <translation tag="Thin lines, dark slits" nl="Dunne lijnen, donkere spleten"/>
+  <translation tag="Thin slits at the tip" nl="Dunne spleten bij de punt"/>
   <translation tag="Third" nl="Derde"/>
   <translation tag="This .3mf has no sliced plate to print." nl="Deze .3mf heeft geen geslicete plaat om te printen."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." nl="Deze .3mf moet eerst naar G-code worden omgezet voordat hij in de wachtrij kan. Print hem in plaats daarvan vanaf hier."/>
@@ -6500,7 +6501,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid), maar is ingesteld als {}. Een verkeerd type past onjuiste voorbereidingsopties en presets toe."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid). Als je het model kiest, worden de voorbereidingsopties en presets ervan ingeschakeld."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." nl="Deze printer gebruikt een niet-lineair pressure advance-model, en een klassieke K-toren zou een deel ervan overschrijven. Gebruik de niet-lineaire tuner."/>
-  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite." nl="Deze printer gebruikt een niet-lineair pressure advance-model, dat deze test zou overschrijven."/>
   <translation tag="This printer sets the active spool itself" nl="Deze printer stelt de actieve spoel zelf in"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" nl="De INDX-macro&apos;s van deze printer ontbreken: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." nl="De Klipper-versie van deze printer kan een print niet veilig hervatten."/>
@@ -7813,9 +7814,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." nl="±{:.2f} mm. Te klein om van de meetfout te onderscheiden."/>
   <translation tag="· changed" nl="· gewijzigd"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." nl="• Amber: de meting klopt niet met waar het filament zou moeten zijn."/>
-  <translation tag="• At {}, from your last sliced print&apos;s walls."/>
-  <translation tag="• At {}, the most this filament&apos;s max flow allows."/>
-  <translation tag="• At {}: no sliced print to take a speed from."/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls." nl="• Op {}, van de wanden van je laatste geslicete print."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows." nl="• Op {}, het hoogste dat de max. flow van dit filament toelaat."/>
+  <translation tag="• At {}: no sliced print to take a speed from." nl="• Op {}: geen geslicete print om een snelheid van over te nemen."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." nl="• Onder 100%: de extruder trekt minder dan het tandwiel toevoert."/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." nl="• Klikken tegen het einde is normaal. Je kunt dan annuleren en toch kiezen."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." nl="• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat."/>
@@ -7825,9 +7826,10 @@
   <translation tag="• Look for fine, even vertical lines." nl="• Let op fijne, gelijkmatige verticale lijnen."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." nl="• Streepjes op de Z-kant: op 5, 10, 15 en 20 mm, om de hoogte van een fout te vinden."/>
   <translation tag="• Numbers are mm/s, as on the part." nl="• De getallen zijn mm/s, zoals op het onderdeel."/>
-  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip." nl="• Print een rij V&apos;s, elk met een eigen waarde. Tik op die met de beste punt."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." nl="• Print gelabelde vlakken, elk met een hogere flow. Jij tikt op het beste."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." nl="• Print één onderdeel met zes gelabelde banden, elk op een eigen snelheid. Jij tikt op de schone."/>
   <translation tag="• Ripples right after a corner do not count." nl="• Rimpels vlak na een hoek tellen niet mee."/>
+  <translation tag="• Turn the sides without numbers in the light. Lines show only at some angles." nl="• Draai de kanten zonder cijfers in het licht. Lijnen zie je alleen onder bepaalde hoeken."/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." nl="• X, Y en Z: elk 25,00 mm. Meet met een schuifmaat als hij is afgekoeld."/>
 </translations>

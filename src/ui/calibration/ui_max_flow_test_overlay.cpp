@@ -145,7 +145,7 @@ tuning::ValueRange MaxFlowTestOverlay::default_range() const {
     const bool own =
         limit.source == max_flow::Source::User || limit.source == max_flow::Source::Hotend;
     // The last test ended before the hotend did: only higher flows have anything left to show.
-    if (limit.source == max_flow::Source::User && !run_.values.empty() &&
+    if (limit.source == max_flow::Source::User && can_test_above() && run_is_this_hotend() &&
         std::fabs(run_.values.back() - static_cast<double>(limit.mm3_s)) < 0.05) {
         const auto tested = saved_materials();
         if (std::find(tested.begin(), tested.end(), printer_.material()) != tested.end()) {
@@ -229,8 +229,13 @@ void MaxFlowTestOverlay::print_fine() {
 
 // The pick
 
+bool MaxFlowTestOverlay::can_test_above() const {
+    return !run_.values.empty() && run_.values.back() + 0.05 < ceiling();
+}
+
 void MaxFlowTestOverlay::print_again() {
-    if (picked_ >= 0 && picked_ == static_cast<int>(run_.values.size()) - 1 &&
+    if (can_test_above() && run_is_this_hotend() && picked_ >= 0 &&
+        picked_ == static_cast<int>(run_.values.size()) - 1 &&
         printer_.material() == run_.material) {
         own_range_ = clamped(flow_test::range_above(run_.values.back()));
     }
@@ -340,7 +345,10 @@ void MaxFlowTestOverlay::publish_test() {
         const auto flow = static_cast<float>(run_.values[static_cast<size_t>(picked_)]);
         save = fmt::format(fmt::runtime(lv_tr("Save {}")), max_flow::flow_label(flow));
         covers = covers_text(flow);
-        if (picked_ == count - 1) {
+        if (picked_ == count - 1 && !can_test_above()) {
+            note =
+                lv_tr("The highest patch is clean, and the test cannot go higher on this printer.");
+        } else if (picked_ == count - 1) {
             note = lv_tr("The highest patch is clean, so the real limit may be higher. "
                          "Print again to test above it.");
         } else if (!next_flows().empty()) {

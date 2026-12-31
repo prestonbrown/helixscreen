@@ -2607,7 +2607,6 @@ translations:
   : "Game Over!\nScore: {}\nTap to restart"
   Gantry leveling failed: Gantry leveling failed
   Gap between home screen widgets: Gap between home screen widgets
-  Gaps at the tip: Gaps at the tip
   Gate: Gate
   Gates: Gates
   Gateway: Gateway
@@ -5467,7 +5466,6 @@ translations:
   Share Screen: Share Screen
   Share Usage Data: Share Usage Data
   'Share this code in Discord or support:': 'Share this code in Discord or support:'
-  Sharp, no gaps: Sharp, no gaps
   Sheet Label Print: Sheet Label Print
   Shelf A: Shelf A
   Show: Show
@@ -5884,7 +5882,6 @@ translations:
   Tap anywhere if this text is right-side up: Tap anywhere if this text is right-side up
   Tap anywhere to begin: Tap anywhere to begin
   Tap anywhere to begin calibration: Tap anywhere to begin calibration
-  Tap the V with the sharpest tip and no gaps: Tap the V with the sharpest tip and no gaps
   Tap the band that looks best: Tap the band that looks best
   Tap the bed's back-left corner: Tap the bed's back-left corner
   Tap the bed's back-right corner: Tap the bed's back-right corner
@@ -6200,6 +6197,7 @@ translations:
   The heater will cycle on and off several times.: The heater will cycle on and off several times.
   The height where the left side is cleanest, then where the front is.: The height where the left side is cleanest, then where the front is.
   The helper macros are installed and activate after Klipper restarts.: The helper macros are installed and activate after Klipper restarts.
+  The highest patch is clean, and the test cannot go higher on this printer.: 'The highest patch is clean, and the test cannot go higher on this printer.'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: The highest patch is clean, so the real limit may be higher. Print again to test above it.
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
