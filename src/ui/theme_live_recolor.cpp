@@ -321,7 +321,6 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
     lv_color_t secondary = theme_manager_parse_hex_color(palette.secondary.c_str());
     lv_color_t tertiary = theme_manager_parse_hex_color(palette.tertiary.c_str());
 
-    // Compute knob color: brighter of primary vs tertiary
     lv_color_t knob_color = helix::handle_color(primary, secondary, tertiary, text_primary);
 
     // ==========================================================================

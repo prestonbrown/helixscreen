@@ -147,7 +147,7 @@ Below the two palettes, a theme can also set:
 | Property | Range | Default | What it does |
 |---|---|---|---|
 | `border_radius_size` | 0–7 (index) | 3 | Corner roundness preset. 0 = sharp, 7 = fully rounded. Try 2 for classic, 4 for modern-soft, 6 for bubbly. |
-| `border_width` | 0–4 (px) | 1 | Width of borders in pixels. 0 disables borders entirely. |
+| `border_width` | 0–4 (px) | 1 | Width of borders in pixels. 0 disables borders, except the outline of text fields and dropdowns, which have no fill. |
 | `border_opacity` | 0–255 | 40 | How opaque borders are (0 = transparent, 255 = fully opaque). The default 40 is ≈16%, i.e. subtle; low values (20–60) keep borders faint. |
 | `shadow_intensity` | px | 0 | Blur radius of drop shadows, in pixels (not a 0–100 scale). 0 disables them. It also tunes how deep the on-screen keyboard's keycaps sit — and there 0 means *default* depth, not off (see the note below). |
 | `shadow_opa` | 0–100 | 0 | Opacity of drop shadows. 0 disables. Shadows need both intensity AND opa to show. |
@@ -265,7 +265,7 @@ That's it. No C++. No build. No rebuild after merge — the packaging picks up e
 
 - **Theme picker doesn't show my theme** — the JSON is probably malformed. Check the logs (`./build/bin/helix-screen --test -vv` and grep for `[ThemeLoader]`). A missing `"dark"` or `"light"` key or a JSON syntax error will log a warning and fall back to Nord.
 - **Colors look wrong in one mode** — confirm you're editing the right palette (`dark` vs `light`). Easy to edit one and forget the other.
-- **Borders don't show** — check `border_width` (default 1) and `border_opacity` (default 40). Setting either to 0 disables borders entirely.
+- **Borders don't show** — check `border_width` (default 1) and `border_opacity` (default 40). Setting either to 0 hides them; only text fields, dropdowns and progress bars keep a 1 px outline at width 0.
 - **A specific widget looks off** — it may be hardcoded against a token you haven't considered. File an issue with a screenshot and the widget name.
 
 ---
