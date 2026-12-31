@@ -449,14 +449,11 @@ void ActivePrintMediaManager::note_start_material(const std::string& gcode_path,
     // The filament list names every filament of the project, printed or not, so
     // its first entry can be one this print never uses.
     offsets.note_print_file_pending();
-    if (metadata && metadata->gcode_start_byte > 0) {
-        // Moonraker's start byte is the first G or M line, past any thumbnails;
-        // the start call can come a little before it.
-        constexpr uint64_t kLead = 16 * 1024;
-        constexpr size_t kStartBlockBytes = 32 * 1024;
-        const uint64_t start = metadata->gcode_start_byte;
-        read.offset = start > kLead ? start - kLead : 0;
-        read.length = static_cast<size_t>(start - read.offset) + kStartBlockBytes;
+    constexpr size_t kStartBlockBytes = 32 * 1024;
+    const auto window = metadata ? metadata->start_window(kStartBlockBytes) : std::nullopt;
+    if (window) {
+        read.offset = window->offset;
+        read.length = window->length;
         read.covers_start = true;
     } else {
         read.length = helix::kPrinterStopScanBytes;

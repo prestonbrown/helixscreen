@@ -159,7 +159,9 @@ file sets, the Spoolman filament Ks and the configured Ks. The plugin's analysis
 `file_analysis`) says what the file sets; where that feature is not Ready, the screen reads the
 last 64 KB of the file (`src/rendering/gcode_footer_summary.cpp#parse_gcode_footer_summary`), and
 only an OrcaSlicer-style config block with pressure advance off and no `SET_PRESSURE_ADVANCE
-ADVANCE=` or `M900` gets a table. G-code added by post-processing is not seen there. The table
+ADVANCE=` or `M900` gets a table, and only once the first 64 KB of moves (from metadata's
+`gcode_start_byte`; a calibration print writes its values there) hold neither command either,
+all within the start's 4 seconds. G-code added by post-processing is not seen there. The table
 holds a row for every present lane with a K source, not only the lanes feeding the file's
 tools, so a runout or endless-spool backup has one. It is sent when a print starts from the
 screen or begins elsewhere, as one script (CLEAR and rows together, so no lane change lands

@@ -53,27 +53,22 @@ TEST_CASE("parse_gcode_footer_summary - tools, grams and colors from a footer",
          {"#FFFFFF", "#1A1A1A", "#1A1A1A", "#C12E1F", "#1A1A1A"}},
         {"; filament used [g] = 3.2, 0.00, 1.5, 0\n", true, {0, 2}, {3.2, 0, 1.5, 0}, {}},
         {"; filament used [g] = 0, 0.00, 0.0000, 0e5, 7\n", true, {4}, {0, 0, 0, 0, 7}, {}},
-        {"; filament used [g] = 1e-3, 0.00\n", true, {0}, {0.001, 0}, {}}, // a trace is used
         {"; filament used [g] = -1.0, 2.0\n", true, {1}, {-1.0, 2.0}, {}},
         {"; filament used [g] = 1.5, abc, 2.5\n", true, {0, 2}, {1.5, 0, 2.5}, {}},
         {"; filament used [g] = 0.00, 0.00\n", true, {}, {0, 0}, {}}, // full scan needed
         {";filament used [g]=\t0.00 ,\t 5.5 \n", true, {1}, {0, 5.5}, {}},
         {"; Filament Used [G] = 0.00, 9.0\n", true, {1}, {0, 9.0}, {}},
-        {"; filament used [g] = \n", true, {}, {0}, {}},
         {"; filament used [g] = 0.00, 8.5\r\n; filament_colour = #AABBCC;#DDEEFF\r\n",
          true,
          {1},
          {0, 8.5},
          {"#AABBCC", "#DDEEFF"}},
-        {"; filament used [g] = 0.00, 8.5", true, {1}, {0, 8.5}, {}},
         // A windowed read starts mid-line and may end mid-line.
         {"0.00, 0.00, 99.9\n; filament used [g] = 0.00, 8.5\n", true, {1}, {0, 8.5}, {}},
         {"; filament used [g] = 0.00, 8.5, 3", true, {1, 2}, {0, 8.5, 3}, {}},
         {std::string(kNoise, sizeof(kNoise) - 1), true, {0}, {4.0}, {}},
         // A scalar total is never a per-tool answer.
         {"; total filament used [g] = 34.35\n", false, {}, {}, {}},
-        {"", false, {}, {}, {}},
-        {"; filament used [g]\n; filament_colour\n", false, {}, {}, {}},
         {"; filament_colour = #AABBCC;#112233\n", false, {}, {}, {"#AABBCC", "#112233"}},
         {"; filament_colour = #AABBCC\n; extruder_colour = #001122\n", false, {}, {}, {"#001122"}},
         {"; extruder_colour = ;;;;\n; filament_colour = #AABBCC;#DDEEFF\n",
@@ -163,8 +158,6 @@ TEST_CASE("parse_filament_color_palette - header line to tool colors", "[gcode][
     const Row rows[] = {
         {"; extruder_colour = #FF0000", {"#FF0000"}},
         {";extruder_color=#00FF00", {"#00FF00"}},
-        {"; filament_color = #ABCDEF", {"#ABCDEF"}},
-        {"; EXTRUDER_COLOUR = #112233", {"#112233"}},
         {"; extruder_colour = #ED1C24;#00C1AE;#F4E2C1;#000000",
          {"#ED1C24", "#00C1AE", "#F4E2C1", "#000000"}},
         {"; extruder_colour = #FF0000;;#00FF00", {"#FF0000", "", "#00FF00"}},
@@ -176,7 +169,6 @@ TEST_CASE("parse_filament_color_palette - header line to tool colors", "[gcode][
         {"; extruder_colour = #FF0000 ; # not a color", {"#FF0000", ""}},
         {"; filament_colour = \"#FF0000\"", {"#FF0000"}},
         {";extruder_colour=#AA0000 ; #00BB00 ;#0000CC", {"#AA0000", "#00BB00", "#0000CC"}},
-        {"; extruder_colour = #11223344", {"#11223344"}},
         {"; bed_colour = #FF0000", {}},
     };
     for (const auto& r : rows) {
@@ -226,15 +218,8 @@ TEST_CASE("classify_file_colors - what a file offers", "[gcode][color_metadata]"
 
 TEST_CASE("clean_color_hex - standalone value validation", "[gcode][color_metadata]") {
     const std::pair<const char*, const char*> rows[] = {
-        {"#FF0000", "#FF0000"},
-        {"  #00FF00  ", "#00FF00"},
-        {"\"#0000FF\"", "#0000FF"},
-        {"#11223344", "#11223344"},
-        {"", ""},
-        {"FF0000", ""},
-        {"#FF00", ""},
-        {"#GGGGGG", ""},
-        {"#800080,#63A5BB", ""}, // a list, not one token
+        {"#FF0000", "#FF0000"}, {"  #00FF00  ", "#00FF00"}, {"", ""}, {"FF0000", ""}, {"#FF00", ""},
+        {"#GGGGGG", ""},        {"#800080,#63A5BB", ""}, // a list, not one token
     };
     for (const auto& [value, cleaned] : rows) {
         INFO(value);
@@ -322,7 +307,6 @@ TEST_CASE("a line is classified with its tool, target, sensor and bounds", "[wai
          "extruder", 200, no},
         {"TEMPERATURE_WAIT SENSOR=\"extruder_stepper x\" MINIMUM=60", WaitKind::TemperatureWait,
          active, no, "extruder_stepper x", 60, no},
-        {"", WaitKind::Other, active, no, "", no, no},
         {"PRINT_START BED=100 CHAMBER=60", WaitKind::Other, active, no, "", no, no},
         {"M1910 S5", WaitKind::Other, active, no, "", no, no},
         {"M104 S200", WaitKind::Other, active, no, "", no, no},

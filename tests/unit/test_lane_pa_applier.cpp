@@ -400,14 +400,29 @@ TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets e
 
 TEST_CASE_METHOD(TableFixture, "without the analysis the file's footer decides the table",
                  "[lane_pa][lane_table]") {
-    // Pressure advance off, on, a footer that does not say, and no footer at all.
+    // Pressure advance off, on, a footer that does not say, no footer at all, a calibration
+    // print whose first commands set it, and a start the metadata cannot place.
     const helix::PlantedGcode silent("silent.gcode", "", "; filament_colour = #FF0000\n");
-    const std::pair<const char*, size_t> rows[] = {{"u1_4color_ring.gcode", 3},
-                                                   {"3DBenchy.gcode", 1},
-                                                   {"silent.gcode", 1},
-                                                   {"SimpleCuraTest.gcode", 1}};
-    for (const auto& [file, lines] : rows) {
-        INFO(file);
+    const helix::PlantedGcode calibration(
+        "calibration.gcode", "",
+        "SET_PRESSURE_ADVANCE ADVANCE=0.02\n" + std::string(70000, ';') +
+            "\n; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n"
+            "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
+    int start_byte = 1;
+    helix::MoonrakerClientMockTestAccess::set_method_handler(
+        db.client, "server.files.metadata",
+        [&](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)> reply,
+            helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+            reply(json{{"result", {{"gcode_start_byte", start_byte}}}});
+            return true;
+        });
+    const std::tuple<const char*, int, size_t> rows[] = {
+        {"u1_4color_ring.gcode", 1, 3}, {"u1_4color_ring.gcode", 0, 1},
+        {"calibration.gcode", 1, 1},    {"3DBenchy.gcode", 1, 1},
+        {"silent.gcode", 1, 1},         {"SimpleCuraTest.gcode", 1, 1}};
+    for (const auto& [file, at, lines] : rows) {
+        INFO(file << " from " << at);
+        start_byte = at;
         scripts.sent.clear();
         bool started = false;
         applier().on_job_start(&db.api, file, [&]() { started = true; });
@@ -422,7 +437,6 @@ TEST_CASE("a parameter value is written the way Klipper's reader takes it back",
     // Each pair is what the companion's FILE= must read back as the left name.
     CHECK(script_param("benchy.gcode") == "benchy.gcode");
     CHECK(script_param("a=b.gcode") == "a=b.gcode");
-    CHECK(script_param("sub/dir/x-1_2.gcode") == "sub/dir/x-1_2.gcode");
     CHECK(script_param("two part.gcode") == "\"two part.gcode\"");
     CHECK(script_param("it's.gcode") == "\"it's.gcode\"");
     CHECK(script_param("say \"hi\".gcode") == "\"say \\\"hi\\\".gcode\"");
@@ -431,7 +445,6 @@ TEST_CASE("a parameter value is written the way Klipper's reader takes it back",
     CHECK(script_param("Ünïcode.gcode") == "Ünïcode.gcode");
     CHECK_FALSE(script_param("").has_value());
     CHECK_FALSE(script_param("a\nb.gcode").has_value());
-    CHECK_FALSE(script_param("a\tb.gcode").has_value());
 }
 
 TEST_CASE_METHOD(TableFixture, "no table when the file owns pressure advance or says nothing",

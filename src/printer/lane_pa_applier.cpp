@@ -388,13 +388,15 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
         });
 }
 
+void LanePaApplier::skip_table(const std::string& filename, const char* why) {
+    spdlog::info("[LanePaApplier] No lane table for {}: {}", filename, why);
+    withdraw_table();
+    release_start();
+}
+
 void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename) {
     const uint64_t generation = job_generation_;
-    const auto no_table = [this, filename](const char* why) {
-        spdlog::info("[LanePaApplier] No lane table for {}: {}", filename, why);
-        withdraw_table();
-        release_start();
-    };
+    const uint32_t asked = lv_tick_get();
     FileStartFactsLoader::ScanRequest req;
     req.file_key = filename;
     // Not the tools question: its answer is cached against a file version unknown here.
@@ -402,14 +404,14 @@ void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename)
     req.allow_full_scan = false;
     FileStartFactsLoader::ScanHooks hooks;
     hooks.on_footer = [this, api, filename, generation,
-                       no_table](const gcode::GcodeFooterSummary& summary, bool) {
+                       asked](const gcode::GcodeFooterSummary& summary, bool) {
         if (generation != job_generation_) {
             return;
         }
         if (summary.sets_pressure_advance != std::optional<bool>(false)) {
-            no_table(summary.sets_pressure_advance
-                         ? "the file sets pressure advance itself"
-                         : "its footer does not say whether it sets pressure advance");
+            skip_table(filename, summary.sets_pressure_advance
+                                     ? "the file sets pressure advance itself"
+                                     : "its footer does not say whether it sets pressure advance");
             return;
         }
         FileAnalysisRecord record;
@@ -417,18 +419,65 @@ void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename)
         for (const int tool : summary.tools_used) {
             record.tools.emplace_back().tool = tool;
         }
-        on_analysis(api, filename, record);
+        read_start(api, filename, record, asked);
     };
-    hooks.on_footer_unanswered = [this, generation, no_table](bool) {
+    hooks.on_footer_unanswered = [this, filename, generation](bool) {
         if (generation == job_generation_) {
-            no_table("its footer cannot be read");
+            skip_table(filename, "its footer cannot be read");
         }
     };
     footer_reader_->set_api(api);
     if (footer_reader_->scan(std::move(req), std::move(hooks)) !=
         FileStartFactsLoader::ScanStart::Started) {
-        no_table("it has no footer to read");
+        skip_table(filename, "it has no footer to read");
     }
+}
+
+void LanePaApplier::read_start(IMoonrakerAPI* api, const std::string& filename,
+                               const FileAnalysisRecord& record, uint32_t asked) {
+    constexpr size_t kStartBytes = 64 * 1024;
+    const uint64_t generation = job_generation_;
+    const LifetimeToken token = lifetime_.token();
+    // The replies arrive off the main thread. @p clear: the first commands were read and
+    // none of them sets pressure advance.
+    const auto answer = [this, token, api, filename, generation, record, asked](bool clear) {
+        token.defer("lane_pa::start", [this, api, filename, generation, record, asked, clear]() {
+            if (generation != job_generation_) {
+                return;
+            }
+            if (!clear || lv_tick_elaps(asked) >= kTableWaitMs) {
+                skip_table(
+                    filename,
+                    "its first commands set pressure advance, could not be read or came too late");
+                return;
+            }
+            on_analysis(api, filename, record);
+        });
+    };
+    const auto failed = [answer](const MoonrakerError&) { answer(false); };
+    api->files().get_file_metadata(
+        filename,
+        [this, token, api, filename, generation, answer, failed](const FileMetadata& metadata) {
+            const auto window = metadata.start_window(kStartBytes);
+            if (!window || !api->transfers().supports_range_reads()) {
+                answer(false);
+                return;
+            }
+            token.defer("lane_pa::start_window", [this, api, filename, generation, window, answer,
+                                                  failed]() {
+                if (generation != job_generation_) {
+                    return;
+                }
+                api->transfers().download_file_range(
+                    "gcodes", filename, window->offset, window->length,
+                    [answer](const std::string& head) {
+                        answer(!head.empty() &&
+                               !gcode::parse_gcode_footer_summary(head).sets_pressure_advance);
+                    },
+                    failed);
+            });
+        },
+        failed, /*silent=*/true);
 }
 
 std::optional<float> LanePaApplier::config_k(const std::string& extruder) const {
