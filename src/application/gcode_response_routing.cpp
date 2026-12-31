@@ -70,6 +70,7 @@ void GcodeResponseRouting::answer_prompt(IMoonrakerAPI* api, const std::string& 
         send_prompt_gcode(api, gcode);
         return;
     }
+    m_asking_number = true;
     // After the tapped prompt has closed: its panel form would take the keypad down with it.
     m_prompt_lifetime.defer("ActionPrompt::ask_number",
                             [this, api, gcode] { ask_prompt_number(api, gcode); });
@@ -88,20 +89,32 @@ void GcodeResponseRouting::ask_prompt_number(IMoonrakerAPI* api, const std::stri
     config.allow_decimal = true;
     config.title_label = title.c_str();
     config.unit_label = "";
-    config.on_confirm = [api, gcode, token = m_prompt_lifetime.token()](float value) {
+    config.on_confirm = [this, api, gcode, token = m_prompt_lifetime.token()](float value) {
         if (!token.expired()) {
+            m_asking_number = false;
+            m_action_prompt_manager->closed_on_screen(PromptCloseKind::ButtonWithGcode);
             send_prompt_gcode(api, fill_prompt_number(gcode, value));
         }
     };
     config.on_cancel = [this, token = m_prompt_lifetime.token()] {
         if (!token.expired()) {
             m_prompt_lifetime.defer("ActionPrompt::back_from_number", [this] {
+                m_asking_number = false;
                 const PromptData again = m_shown_prompt;
                 m_action_prompt_modal->show_prompt(lv_screen_active(), again);
             });
         }
     };
     ui_keypad_show(&config);
+}
+
+void GcodeResponseRouting::drop_prompt_number() {
+    if (!m_asking_number) {
+        return;
+    }
+    m_asking_number = false;
+    m_prompt_lifetime.invalidate();
+    ui_keypad_hide();
 }
 
 void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) {
@@ -119,6 +132,9 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
     // The prompt closed on this screen. The manager decides what that means for
     // the prompt and whether Klipper is told, the way Mainsail tells it.
     m_action_prompt_modal->set_dismiss_callback([this, api](PromptCloseKind kind) {
+        if (m_asking_number) {
+            return; // the prompt gave way to its keypad
+        }
         if (!m_action_prompt_manager || !m_action_prompt_manager->closed_on_screen(kind) || !api) {
             return;
         }
@@ -133,6 +149,7 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
 
     // The manager runs on the main thread, so the prompt follows it in lock-step.
     m_action_prompt_manager->set_on_show([this](const PromptData& data) {
+        drop_prompt_number();
         // The fault dialog on screen already reports what this prompt repeats.
         // Closed here and not on the printer, like a sweep: the firmware still
         // holds it for its other clients. Nothing reads data after the close.
@@ -154,6 +171,7 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
 
     m_action_prompt_manager->set_on_close([this]() {
         spdlog::info("[ActionPrompt] Closing prompt");
+        drop_prompt_number();
         if (m_action_prompt_modal) {
             m_action_prompt_modal->close_prompt();
         }

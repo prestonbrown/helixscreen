@@ -66,12 +66,16 @@ class GcodeResponseRouting {
     /// A prompt button was tapped: asks for its number first when it takes one.
     void answer_prompt(IMoonrakerAPI* api, const std::string& gcode);
     /// Opens the keypad for a `NAME=NUMPAD` command and sends it with the typed number.
-    /// Leaving the keypad brings the prompt back.
+    /// Leaving the keypad brings the prompt back. The manager holds the prompt as showing
+    /// meanwhile, so the printer ending or replacing it closes the keypad.
     void ask_prompt_number(IMoonrakerAPI* api, const std::string& gcode);
+    /// Closes the keypad opened for a prompt, whose answer then does nothing.
+    void drop_prompt_number();
 
     std::unique_ptr<ActionPromptManager> m_action_prompt_manager;
     std::unique_ptr<ui::ActionPromptModal> m_action_prompt_modal;
-    PromptData m_shown_prompt; ///< the last prompt put on screen
+    PromptData m_shown_prompt;    ///< the last prompt put on screen
+    bool m_asking_number = false; ///< the keypad stands in for the prompt on screen
     AsyncLifetimeGuard m_prompt_lifetime;
 
     // Declared before the error router and the bridge so it destructs after them.
