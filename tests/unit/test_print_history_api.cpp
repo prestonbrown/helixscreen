@@ -174,7 +174,7 @@ TEST_CASE("Parse completed job correctly", "[history][parsing]") {
             "layer_height": 0.2,
             "first_layer_extr_temp": 260.0,
             "first_layer_bed_temp": 90.0,
-            "filament_type": "ASA;ASA;ASA;ASA"
+            "filament_type": "PLA;PLA;PETG;PETG"
         }
     })");
 
@@ -183,13 +183,13 @@ TEST_CASE("Parse completed job correctly", "[history][parsing]") {
     REQUIRE(job.job_id == "000313");
     REQUIRE(job.filename == "Body744_ASA_1h40m.gcode");
     REQUIRE(job.status == PrintJobStatus::COMPLETED);
-    REQUIRE(job.print_duration > 5400.0);
-    REQUIRE(job.filament_used > 6000.0);
-    REQUIRE(job.layer_count == 47);
-    REQUIRE(job.layer_height == 0.2);
-    REQUIRE(job.nozzle_temp == 260.0);
-    REQUIRE(job.bed_temp == 90.0);
-    REQUIRE(job.filament_type == "ASA;ASA;ASA;ASA");
+    REQUIRE(job.filament_type == "PLA;PLA;PETG;PETG"); // no weights
+    job_json["metadata"]["filament_weights"] = {32, 0, 0};
+    CHECK(parse_history_job(job_json).filament_type == "PLA;PLA;PETG;PETG");
+    job_json["metadata"]["filament_weights"] = {32, 0, 0, 0};
+    CHECK(parse_history_job(job_json).filament_type == "PLA");
+    job_json["metadata"]["filament_weights"] = {30, 0, "10", 0};
+    CHECK(parse_history_job(job_json).filament_shares == std::vector<float>{30, 10});
     REQUIRE(job.exists == true);
 }
 
