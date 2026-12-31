@@ -224,8 +224,7 @@ TEST_CASE("ensure_homed_then stops when a G28 without an error left an axis unho
         client.axes_after_g28 = axes;
         MoonrakerAPI api{client, state};
         helix::AsyncLifetimeGuard guard;
-        bool ran = false;
-        bool failed = false;
+        bool ran = false, failed = false;
         helix::ensure_homed_then(
             &api, guard, [&] { ran = true; }, [&](const MoonrakerError&) { failed = true; });
         helix::ui::UpdateQueue::instance().drain_until_empty();
