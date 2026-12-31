@@ -38,6 +38,9 @@ class SdlWindow {
   public:
     SdlWindow() : previous_(lv_display_get_default()) {
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+        // The driver times its event timer before it installs SDL's clock. On the test clock
+        // that start can fall just ahead of SDL's, and pump() would find the timer not due.
+        lv_tick_set_cb(SDL_GetTicks);
         display = lv_sdl_window_create(kW, kH);
     }
     ~SdlWindow() {
