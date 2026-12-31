@@ -16,6 +16,8 @@
 //       &until=YYYY-MM-DD         Uploaded on or before this date
 //       &match=STRING             Substring match on version/model/platform/code
 //       &cursor=TOKEN             R2 pagination cursor from previous response
+//   POST /v1/debug-bundle/delete - Delete one device's bundles (requires X-Admin-Key
+//                                 and DELETIONS_ENABLED; scripts/telemetry-deletions.py)
 //
 // Secrets (configure via `wrangler secret put`):
 //   INGEST_API_KEY          - API key baked into HelixScreen binaries
@@ -27,6 +29,7 @@ import { getInstallationToken } from "../../shared/github";
 import { escapeHtml, sendEmail } from "../../shared/email";
 import { scrubBundle, scrubNote } from "./bundle-scrub";
 import { scrubStrings } from "./public-scrub";
+import { deviceTag, isDeviceId } from "../../shared/device";
 import {
   crashFingerprint,
   findExistingIssue,
@@ -52,6 +55,8 @@ interface Env {
   GITHUB_APP_ID: string;
   NOTIFICATION_EMAIL: string;
   EMAIL_FROM: string;
+  /** Bundle deletion is refused unless this is exactly "true". */
+  DELETIONS_ENABLED?: string;
 
   // Secrets (wrangler secret put)
   INGEST_API_KEY: string;
@@ -86,6 +91,8 @@ interface BundleListEntry {
   uploaded: string;
   /** "pending" while the bundle may still hold credentials the server has not removed. */
   scrub?: string;
+  /** Tag of the device the bundle came from; absent on bundles stored without one. */
+  device_tag?: string;
   metadata: {
     version: string;
     printer_model: string;
@@ -124,6 +131,10 @@ export default {
     // Debug bundle upload
     if (url.pathname === "/v1/debug-bundle" && request.method === "POST") {
       return handleDebugBundleUpload(request, env, ctx);
+    }
+
+    if (url.pathname === "/v1/debug-bundle/delete" && request.method === "POST") {
+      return handleDebugBundleDelete(request, env);
     }
 
     // Debug bundle listing (must check before retrieval since /v1/debug-bundle matches both)
@@ -909,9 +920,11 @@ async function handleDebugBundleUpload(
   // and show empty fields in listings.
   const shareCode = generateShareCode();
   const text = await gunzipText(body);
-  const { parsed, metadata } = extractBundleMetadata(text);
+  const { parsed, metadata, deviceId } = extractBundleMetadata(text);
 
   const customMetadata = {
+    // What a deletion request finds this bundle by.
+    ...(isDeviceId(deviceId) ? { device_tag: await deviceTag(deviceId) } : {}),
     version: metadata.version,
     printer_model: metadata.printer_model,
     platform: metadata.platform,
@@ -1036,6 +1049,52 @@ async function handleDebugBundleReplace(request: Request, env: Env, url: URL): P
   return jsonResponse(200, { share_code: code });
 }
 
+/** Bundles one delete call may name. */
+const MAX_DELETE_CODES = 100;
+
+/**
+ * Delete bundles of one device. A bundle tagged as another device's refuses the whole
+ * call. One stored without a tag is deleted on the caller's word: the deletion job reads
+ * its device_id first.
+ */
+async function handleDebugBundleDelete(request: Request, env: Env): Promise<Response> {
+  if (!(await isAdmin(request, env))) {
+    return jsonResponse(401, { error: "Unauthorized: invalid or missing admin key" });
+  }
+  if (env.DELETIONS_ENABLED !== "true") {
+    return jsonResponse(503, { error: "Deletion is switched off" });
+  }
+
+  let body: { device_tag?: unknown; codes?: unknown } | null;
+  try {
+    body = await request.json();
+  } catch {
+    body = null;
+  }
+  const tag = body?.device_tag;
+  const codes = body?.codes;
+  if (
+    typeof tag !== "string" ||
+    !/^[0-9a-f]{16}$/.test(tag) ||
+    !Array.isArray(codes) ||
+    codes.length === 0 ||
+    codes.length > MAX_DELETE_CODES ||
+    !codes.every((c) => typeof c === "string" && /^[A-Z0-9]{4,32}$/.test(c))
+  ) {
+    return jsonResponse(400, { error: `Body must be device_tag and 1-${MAX_DELETE_CODES} share codes` });
+  }
+
+  for (const code of codes as string[]) {
+    const stored = (await env.DEBUG_BUNDLES.head(code))?.customMetadata?.device_tag;
+    if (stored && stored !== tag) {
+      return jsonResponse(400, { error: "A bundle belongs to another device", code });
+    }
+  }
+  await env.DEBUG_BUNDLES.delete(codes as string[]);
+  console.log(`${new Date().toISOString()} [deletions] deleted ${codes.length} debug bundles for ${tag.slice(0, 8)}`);
+  return jsonResponse(200, { deleted: codes.length });
+}
+
 /**
  * Retrieve a debug bundle by share code.
  * Requires admin API key for access.
@@ -1152,6 +1211,7 @@ async function handleDebugBundleList(request: Request, env: Env, url: URL): Prom
       size: obj.size,
       uploaded,
       ...(custom.scrub ? { scrub: custom.scrub } : {}),
+      ...(custom.device_tag ? { device_tag: custom.device_tag } : {}),
       metadata: {
         version: custom.version || "",
         printer_model: custom.printer_model || "",
@@ -1200,7 +1260,7 @@ async function gunzipText(gzippedBody: ArrayBuffer): Promise<string> {
  * Extract version, printer_model, timestamp, etc. from a bundle's JSON.
  * `parsed` is false when the text is not JSON; the metadata is then all "unknown".
  */
-function extractBundleMetadata(text: string): { parsed: boolean; metadata: BundleMetadata } {
+function extractBundleMetadata(text: string): { parsed: boolean; metadata: BundleMetadata; deviceId: string } {
   try {
     const json = JSON.parse(text) as Record<string, unknown>;
     const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
@@ -1214,7 +1274,7 @@ function extractBundleMetadata(text: string): { parsed: boolean; metadata: Bundl
       timestamp: (json.timestamp as string) || new Date().toISOString(),
       user_note: rawNote.slice(0, 500),
     };
-    return { parsed: true, metadata };
+    return { parsed: true, metadata, deviceId: typeof json.device_id === "string" ? json.device_id : "" };
   } catch {
     const metadata = {
       version: "unknown",
@@ -1224,7 +1284,7 @@ function extractBundleMetadata(text: string): { parsed: boolean; metadata: Bundl
       timestamp: new Date().toISOString(),
       user_note: "",
     };
-    return { parsed: false, metadata };
+    return { parsed: false, metadata, deviceId: "" };
   }
 }
 
