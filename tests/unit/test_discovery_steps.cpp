@@ -314,7 +314,7 @@ TEST_CASE_METHOD(StepFixture, "each connection's probe offers a pending companio
     CHECK(plugin.take_restart_offer() == "mock: merged the SAVE_CONFIG block");
 }
 
-TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only when it is someone else's",
+TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only for a Z offset calibration",
                  "[discovery_steps][per_head]") {
     auto& ps = get_printer_state();
     ps.init_subjects(false);
@@ -328,64 +328,79 @@ TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only when it i
         ps.update_from_status({{"print_stats", {{"state", state}}}});
         helix::ui::UpdateQueue::instance().drain();
     };
+    struct HeldStore : MoonrakerClientMock {
+        std::function<void(const std::vector<GcodeStoreEntry>&)> reply;
+        helix::SharedCallback<void(const MoonrakerError&)> fail;
+        void get_gcode_store(int, std::function<void(const std::vector<GcodeStoreEntry>&)> done,
+                             helix::SharedCallback<void(const MoonrakerError&)> error) override {
+            reply = std::move(done);
+            fail = std::move(error);
+        }
+    } store;
+    enum class Meanwhile { Nothing, ProbeOver, Printing, OursRunning, Refused, Error };
     struct Row {
-        const char* name;
-        bool at_connect, ours, printing, refused, opens;
+        std::vector<std::string> commands;
+        Meanwhile meanwhile;
+        bool opens;
     };
     const Row rows[] = {
-        {"already probing at connect", true, false, false, false, true},
-        {"started elsewhere later", false, false, false, false, true},
-        {"the app's own calibration", false, true, false, false, false},
-        {"during a print", false, false, true, false, false},
+        {{"PROBE_CALIBRATE"}, Meanwhile::Nothing, true},
+        {{"G28\nG1 X5\nz_endstop_calibrate", "TESTZ Z=-0.1", "M104 S200"},
+         Meanwhile::Nothing,
+         true},
+        {{"PROBE_CALIBRATE", "BED_MESH_CALIBRATE METHOD=manual"}, Meanwhile::Nothing, false},
+        {{"PROBE_CALIBRATE", "MY_MESH_MACRO"}, Meanwhile::Nothing, false},
+        {{}, Meanwhile::Nothing, false},
+        {{}, Meanwhile::Error, false},
+        {{"PROBE_CALIBRATE"}, Meanwhile::ProbeOver, false},
+        {{"PROBE_CALIBRATE"}, Meanwhile::Printing, false},
+        {{"PROBE_CALIBRATE"}, Meanwhile::OursRunning, false},
         // Per-head offsets on a firmware-managed strategy: Accept sends an absolute
         // SET_GCODE_OFFSET.
-        {"refused", true, false, false, true, false},
+        {{"PROBE_CALIBRATE"}, Meanwhile::Refused, false},
     };
     for (const Row& row : rows) {
-        INFO(row.name);
+        INFO((row.commands.empty() ? std::string("no commands") : row.commands.back())
+             << " / " << static_cast<int>(row.meanwhile));
         set(active, 0);
         panel.set_api(nullptr);
-        ps.set_printer_type_sync(row.refused ? "FlashForge Adventurer 5X" : "");
-        ps.profile_state().set_z_offset_per_head(row.refused);
-        print_state(row.printing ? "printing" : "standby");
-        helix::MachineBusyToken busy;
-        if (row.ours) {
-            busy.acquire();
-        }
-        if (row.at_connect) {
-            set(active, 1);
-        }
-        auto ctx = context(/*hw_changed=*/true);
+        auto ctx =
+            DiscoveryContext{api,     store, api.hardware(), snapshot, status, &prompter, nullptr,
+                             nullptr, 7,     true,           false};
         run_step("manual_probe_autoopen", ctx);
-        helix::ui::UpdateQueue::instance().drain();
+        store.reply = nullptr;
         set(active, 1);
+        REQUIRE(store.reply);
+
+        helix::MachineBusyToken busy;
+        if (row.meanwhile == Meanwhile::ProbeOver) {
+            set(active, 0);
+        } else if (row.meanwhile == Meanwhile::Printing) {
+            print_state("printing");
+        } else if (row.meanwhile == Meanwhile::OursRunning) {
+            busy.acquire();
+        } else if (row.meanwhile == Meanwhile::Refused) {
+            ps.set_printer_type_sync("FlashForge Adventurer 5X");
+            ps.profile_state().set_z_offset_per_head(true);
+        }
+        std::vector<GcodeStoreEntry> entries;
+        for (const std::string& command : row.commands) {
+            entries.push_back({command, 0.0, "command"});
+            entries.push_back({"// probe: z_offset", 0.0, "response"});
+        }
+        if (row.meanwhile == Meanwhile::Error) {
+            store.fail(MoonrakerError{});
+        } else {
+            store.reply(entries);
+        }
+        helix::ui::UpdateQueue::instance().drain();
 
         // Opening it hands the panel the discovery's API first.
         CHECK((ZOffsetCalibrationTestAccess::api(panel) == &api) == row.opens);
+        print_state("standby");
+        ps.set_printer_type_sync("");
+        ps.profile_state().set_z_offset_per_head(false);
     }
-    set(active, 0);
-    print_state("standby");
-    ps.set_printer_type_sync("");
-    ps.profile_state().set_z_offset_per_head(false);
-
-    // Left by the user, a routine's next point (moves in between) does not reopen it.
-    auto ctx = context(/*hw_changed=*/true);
-    run_step("manual_probe_autoopen", ctx);
-    set(active, 1);
-    panel.init_subjects();
-    panel.on_activate();
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.set_api(nullptr);
-    lv_subject_t* busy = ps.calibration_state().get_idle_timeout_printing_subject();
-    set(busy, 1);
-    set(active, 0);
-    set(active, 1);
-    CHECK(ZOffsetCalibrationTestAccess::api(panel) == nullptr);
-    set(active, 0);
-    set(busy, 0);
-    set(active, 1);
-    CHECK(ZOffsetCalibrationTestAccess::api(panel) == &api);
-
     set(active, 0);
     panel.set_api(nullptr);
 }

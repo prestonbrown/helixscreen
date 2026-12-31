@@ -42,6 +42,7 @@
 #include "timelapse_small_host.h"
 #include "timelapse_state.h"
 #include "wizard_step_logic.h"
+#include "z_offset_calibration_approach.h"
 
 #include <spdlog/spdlog.h>
 
@@ -154,28 +155,17 @@ void moonraker_update_channel_step(DiscoveryContext&) {
 /// Watches manual_probe.is_active for a calibration to open Z Offset for.
 struct ManualProbeWatch {
     IMoonrakerAPI* api = nullptr;
+    IMoonrakerClient* client = nullptr;
     lv_obj_t* screen = nullptr;
     /// Kept across connects: one calibration opens the page once, however often
     /// discovery runs while it goes on.
     int was_active = 0;
     ObserverGuard observer;
-    ObserverGuard idle_observer;
 };
 
 ManualProbeWatch& manual_probe_watch() {
     static ManualProbeWatch watch;
     return watch;
-}
-
-/// A routine that probes several points drops is_active between them while its moves
-/// keep idle_timeout "Printing". It is over once neither is busy: idle_timeout alone
-/// also reads "Ready" while a point waits for the user.
-void end_probe_routine_if_over() {
-    auto& calibration = get_printer_state().calibration_state();
-    if (lv_subject_get_int(calibration.get_manual_probe_active_subject()) == 0 &&
-        lv_subject_get_int(calibration.get_idle_timeout_printing_subject()) == 0) {
-        get_global_zoffset_cal_panel().forget_dismissed_probe();
-    }
 }
 
 /// Whether something of the app's own is calibrating, so a manual probe is its own.
@@ -186,9 +176,8 @@ bool app_calibration_running() {
            (mesh && mesh->calibration_running());
 }
 
-/// Opens Z Offset Calibration for a manual probe that has just become active: at
-/// connect, or started from Mainsail, a console or a macro while the app runs.
-/// Klipper's status does not say which command is probing.
+/// Opens Z Offset Calibration for someone else's Z offset calibration, if what
+/// holds now still allows it.
 void open_for_manual_probe(ManualProbeWatch& watch) {
     auto& ps = get_printer_state();
     auto& panel = get_global_zoffset_cal_panel();
@@ -200,39 +189,55 @@ void open_for_manual_probe(ManualProbeWatch& watch) {
         return;
     }
     const bool open = panel.get_root() && helix::nav::is_in_stack(panel.get_root());
-    if (open || panel.external_probe_dismissed() || app_calibration_running() ||
-        is_wizard_active() || ui::LockScreenOverlay::instance().is_visible() ||
+    if (lv_subject_get_int(ps.calibration_state().get_manual_probe_active_subject()) != 1 || open ||
+        app_calibration_running() || is_wizard_active() ||
+        ui::LockScreenOverlay::instance().is_visible() ||
         job_holds_machine(ps.print_state().get_print_lifecycle())) {
-        spdlog::debug("[Application] Manual probe active, leaving the screen as it is");
+        spdlog::debug("[Application] Manual probe, leaving the screen as it is");
         return;
     }
-    spdlog::info("[Application] Manual probe active, opening Z-Offset Calibration");
+    spdlog::info("[Application] Z offset calibration running, opening Z-Offset Calibration");
     panel.set_api(watch.api);
     panel.show(watch.screen);
 }
 
-// The first value seen is a manual probe already running at connect. Deferred, as
-// status updates from the subscription response are queued and may not have landed.
+/// Klipper's status does not say which command is probing; Moonraker's console
+/// history does.
+void ask_what_started_the_probe(ManualProbeWatch& watch) {
+    // Enough to reach back past the answers of a long paper test.
+    constexpr int kStoreLines = 200;
+    watch.client->get_gcode_store(
+        kStoreLines,
+        [](const std::vector<GcodeStoreEntry>& store) {
+            if (!zoffset_cal::z_offset_calibration_started(store)) {
+                spdlog::debug("[Application] Manual probe is not a Z offset calibration");
+                return;
+            }
+            ui::queue_update("discovery_steps::open_for_manual_probe",
+                             []() { open_for_manual_probe(manual_probe_watch()); });
+        },
+        [](const MoonrakerError& err) {
+            spdlog::debug("[Application] Manual probe, console history unread: {}", err.message);
+        });
+}
+
+// The first value seen is a manual probe already running at connect.
 void manual_probe_autoopen_step(DiscoveryContext& ctx) {
     auto& ps = get_printer_state();
     auto& watch = manual_probe_watch();
     watch.api = &ctx.api;
+    watch.client = &ctx.client;
     watch.screen = ctx.screen;
     watch.observer = ui::observe<int>(
         ps.calibration_state().get_manual_probe_active_subject(), &watch,
         [](ManualProbeWatch* self, int active) {
             const bool started = active == 1 && self->was_active == 0;
             self->was_active = active;
-            end_probe_routine_if_over();
             if (started) {
-                open_for_manual_probe(*self);
+                ask_what_started_the_probe(*self);
             }
         },
         ps.get_subjects_lifetime());
-    std::shared_ptr<bool> idle_lifetime;
-    lv_subject_t* idle = ps.calibration_state().get_idle_timeout_printing_subject(idle_lifetime);
-    watch.idle_observer = ui::observe<int>(
-        idle, &watch, [](ManualProbeWatch*, int) { end_probe_routine_if_over(); }, idle_lifetime);
 }
 
 // Per-filament operation temperatures are static firmware data kept in files, not
