@@ -29,13 +29,17 @@
               style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">
         <text_body name="flow_test_ask"
                    width="100%" long_mode="wrap" text="Tap the highest number whose lines are still joined"/>
+        <!-- A pick brings its own notes below: a short or narrow screen gives them this space, so the
+             patches keep their numbers in view. -->
         <flow_test_samples name="flow_test_samples">
-          <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          <bind_flag_if cond="ui_breakpoint eq 0 or (flow_test_picked ge 0 and (ui_breakpoint le 2 or ui_is_portrait eq 1))"
+                        flag="hidden"/>
         </flow_test_samples>
         <text_small name="flow_test_look"
                     width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
                     text="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.">
-          <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          <bind_flag_if cond="ui_breakpoint eq 0 or (flow_test_picked ge 0 and (ui_breakpoint le 2 or ui_is_portrait eq 1))"
+                        flag="hidden"/>
         </text_small>
         <lv_obj name="flow_test_plate"
                 width="100%" height="0" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"

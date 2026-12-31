@@ -166,6 +166,7 @@ table above.
   a limit already near or above that goes to 1.4 times itself. Where the material's type is all that is known, OrcaSlicer's own profiles for this
   printer model come first (`filament::printer_max_flow()`): 25 mm³/s for PLA on an Adventurer 5M,
   against 12 for PLA in general. They only place the range; no print is held to them.
+  They are for a 0.4 mm nozzle, so a finer one keeps the type's range.
   Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
   material gets a range around 8 mm³/s. `flows_over()` spaces the eight patches by one factor.
 - **The V0 that set the reach**: OrcaSlicer says 12 mm³/s for ASA; its patches were clean at 21

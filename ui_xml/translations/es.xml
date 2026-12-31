@@ -2355,7 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." es="La calibración de flujo está activada para una combinación de filamento y boquilla que no la permite."/>
   <translation tag="Flow calibration not allowed for {}" es="Calibración de flujo no permitida para {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." es="Los flujos ajustados en tu laminador se basan en el valor anterior. Revísalos."/>
-  <translation tag="Flow too high" es="Demasiado flujo"/>
+  <translation tag="Flow too high" es="Flujo demasiado alto"/>
   <translation tag="Flow type" es="Tipo de flujo"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." es="Flujo: cuánto de lo que alimenta el engranaje toma el extrusor."/>
   <translation tag="FlowGuard" es="FlowGuard"/>

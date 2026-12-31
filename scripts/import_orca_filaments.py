@@ -404,7 +404,9 @@ def _model_flow_limits(orca_root):
                 model = machine.get("printer_model")
                 if model and first_scalar(machine.get("nozzle_diameter")) == "0.4":
                     limits.setdefault(_plain(model), {}).setdefault(filament, flow)
-    return limits
+    # One number for every material, TPU included, is a placeholder and not a melt limit.
+    return {model: flows for model, flows in limits.items()
+            if len(flows) < 4 or len(set(flows.values())) > 1}
 
 
 def printer_flow_limits(orca_root, printers, type_names, numbers):

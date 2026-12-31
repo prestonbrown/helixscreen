@@ -125,6 +125,10 @@ max_flow::Limit MaxFlowTestOverlay::expected_limit() const {
     case max_flow::Source::None:
         break;
     }
+    // The printer's limits are for a 0.4 mm nozzle; a finer one melts well under them.
+    if (params().nozzle_diameter_mm < 0.39) {
+        return limit;
+    }
     const float printers = filament::printer_max_flow(
         get_printer_state().profile_state().printer_type(), printer_.material());
     if (printers <= 0.0f) {

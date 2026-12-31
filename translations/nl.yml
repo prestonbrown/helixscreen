@@ -1,8 +1,8 @@
 locale: nl
 translations:
-  'Tap the highest number whose lines are still joined': 'Tik op het hoogste getal waarvan de lijnen nog vastzitten'
+  'Tap the highest number whose lines are still joined': 'Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten'
   'Lines joined': 'Lijnen aaneen'
-  'Flow too high': 'Te veel flow'
+  'Flow too high': 'Flow te hoog'
   'Thin lines, dark slits': 'Dunne lijnen, donkere spleten'
   'Pieces missing': 'Stukken ontbreken'
   'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Negeer de eerste lijnen links. Twijfel je? Trek een vlak los: goede lijnen blijven aaneen.'

@@ -2,7 +2,7 @@ locale: es
 translations:
   'Tap the highest number whose lines are still joined': 'Toca el número más alto cuyas líneas sigan unidas'
   'Lines joined': 'Líneas unidas'
-  'Flow too high': 'Demasiado flujo'
+  'Flow too high': 'Flujo demasiado alto'
   'Thin lines, dark slits': 'Líneas finas, rendijas oscuras'
   'Pieces missing': 'Faltan trozos'
   'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Ignora las primeras líneas de la izquierda. ¿Dudas? Despega un parche: las líneas buenas siguen unidas.'

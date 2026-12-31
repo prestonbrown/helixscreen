@@ -2355,7 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." nl="Flowkalibratie staat aan voor een filament-nozzlecombinatie die dat niet toestaat."/>
   <translation tag="Flow calibration not allowed for {}" nl="Flowkalibratie niet toegestaan voor {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." nl="Flowwaarden in je slicer zijn afgesteld op de oude waarde. Controleer ze opnieuw."/>
-  <translation tag="Flow too high" nl="Te veel flow"/>
+  <translation tag="Flow too high" nl="Flow te hoog"/>
   <translation tag="Flow type" nl="Flowtype"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." nl="Flow: hoeveel van de toevoer van het tandwiel de extruder afneemt."/>
   <translation tag="FlowGuard" nl="FlowGuard"/>
@@ -5718,7 +5718,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" nl="Tik op de linkervoorhoek van het bed"/>
   <translation tag="Tap the bed&apos;s front-right corner" nl="Tik op de rechtervoorhoek van het bed"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" nl="Tik op het kruisje (punt %1$d van 3) — aanraking %2$d van %3$d"/>
-  <translation tag="Tap the highest number whose lines are still joined" nl="Tik op het hoogste getal waarvan de lijnen nog vastzitten"/>
+  <translation tag="Tap the highest number whose lines are still joined" nl="Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten"/>
   <translation tag="Tap the light" nl="Tik op de verlichting"/>
   <translation tag="Tap the nozzle tip" nl="Tik op de punt van de nozzle"/>
   <translation tag="Tap the part cooling fan" nl="Tik op de printkoelventilator"/>

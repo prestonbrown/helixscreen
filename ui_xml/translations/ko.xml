@@ -6377,7 +6377,7 @@
   <translation tag="These tools have no filament loaded:" ko="다음 툴에 로드된 필라멘트가 없습니다:"/>
   <translation tag="These tools have no matching filament loaded:" ko="다음 툴에 일치하는 필라멘트가 로드되어 있지 않습니다:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." ko="결과와 맞는 익스트루더입니다. 저장하면 Klipper가 재시작됩니다."/>
-  <translation tag="Thin lines, dark slits" ko="얇은 선, 어두운 틈"/>
+  <translation tag="Thin lines, dark slits" ko="가는 선, 어두운 틈"/>
   <translation tag="Third" ko="세 번째"/>
   <translation tag="This .3mf has no sliced plate to print." ko="이 .3mf 파일에는 출력할 슬라이싱된 플레이트가 없습니다."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." ko="이 .3mf 파일은 대기열에 추가하기 전에 G-code로 변환해야 합니다. 대신 여기에서 바로 출력하세요."/>

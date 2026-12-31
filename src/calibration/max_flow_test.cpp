@@ -35,6 +35,8 @@ constexpr int kSettleMs = 2000;
 constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kTagSpeedMmS = 40.0;
+/// Wider lines leave none between two digits.
+constexpr double kMaxTagLineMm = 0.9;
 constexpr double kFlowTextMm = 8.0;
 /// How wide the open digits of a tag are, and the plastic beside them.
 constexpr double kDigitGapMm = 1.2;
@@ -54,7 +56,7 @@ double tag_height_mm(const PrintParams& p) {
 }
 
 double tag_line_mm(const PrintParams& p) {
-    return p.nozzle_diameter_mm * 1.1;
+    return std::min(p.nozzle_diameter_mm * 1.1, kMaxTagLineMm);
 }
 
 double tag_e_per_mm(const PrintParams& p) {
