@@ -36,8 +36,14 @@
       <!-- ================================================================== -->
       <empty_state name="empty_state"
                    height="content" style_pad_all="#space_xl" style_pad_gap="#space_sm" icon="check_circle"
-                   text="No events queued" hint="Events appear here after sessions and prints"
-                   shown_subject="telemetry_data_count"/>
+                   text="No events queued" shown_subject="telemetry_data_count">
+        <!-- Nothing gets queued with sharing off, so it promises nothing then -->
+        <text_small name="telemetry_empty_hint"
+                    width="100%" style_text_align="center" text="Events appear here after sessions and prints"
+                    translation_tag="Events appear here after sessions and prints">
+          <bind_flag_if_eq subject="settings_telemetry_enabled" flag="hidden" ref_value="0"/>
+        </text_small>
+      </empty_state>
       <!-- ================================================================== -->
       <!-- EVENT LIST (populated dynamically by C++) -->
       <!-- ================================================================== -->

@@ -5156,7 +5156,7 @@
   <translation tag="Section Detail" ko="섹션 세부 정보"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." ko="[{2}] 섹션에 &apos;{1}&apos; 설정이 필요하지만 구성에 해당 항목이 없습니다."/>
   <translation tag="Security" ko="보안"/>
-  <translation tag="See exactly what data will be sent" ko="전송될 데이터 상세 내용 확인"/>
+  <translation tag="See or delete your telemetry data" ko="원격 분석 데이터 보기 또는 삭제"/>
   <translation tag="See results" ko="결과 보기"/>
   <translation tag="See the log" ko="로그 보기"/>
   <translation tag="See the quick tour of HelixScreen again" ko="HelixScreen 빠른 둘러보기 다시 보기"/>
@@ -6400,7 +6400,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." ko="이 점검은 각 벨트 경로를 따라 Klipper 공진 테스트를 실행하고 두 응답을 비교합니다. 장력이 균일한 벨트는 동일한 형태의 곡선과 같은 주파수대의 피크를 나타냅니다.&#10;&#10;각 스윕은 몇 분 정도 소요되며 툴헤드가 움직이므로 실행 중에는 프린터에서 떨어져 있으세요."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." ko="모든 무한 스풀 백업 설정이 초기화됩니다. 무한 스풀을 다시 설정하기 전까지는 필라멘트 소진 시 출력이 정지됩니다."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." ko="이 콜드 풀은 현재 툴헤드에 로드된 필라멘트를 사용합니다. 익스트루더와 필라멘트 경로 상단에 손이 닿을 수 있어야 합니다."/>
-  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can&apos;t be undone." ko="이 기기가 보낸 원격 분석 데이터와 디버그 번들을 삭제하고 공유를 끕니다. 기기 ID가 없는 합계는 남습니다. 되돌릴 수 없습니다."/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard&apos;s copy expires within 90 days. Public crash reports and totals with no device ID stay. This can&apos;t be undone." ko="이 기기가 보낸 원격 분석 데이터와 디버그 번들을 삭제하고 공유를 끕니다. 대시보드의 사본은 90일 안에 만료됩니다. 공개된 충돌 보고서와 기기 ID가 없는 합계는 남습니다. 되돌릴 수 없습니다."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." ko="이 기기에는 유선 네트워크 연결이 없습니다. WiFi를 끄면 이 화면에서만 다시 켤 수 있습니다."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" ko="이 기기의 RAM 용량이 {} MB뿐입니다. 공진 보정은 메모리를 많이 사용하므로 테스트 도중 프린터 펌웨어에서 &quot;Timer Too Close&quot; 오류가 발생하거나 재시작될 수 있습니다. 그래도 계속할까요?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ko="이 기기의 RAM 용량이 매우 적습니다. 공진 보정은 메모리를 많이 사용하므로 &quot;Timer Too Close&quot; 오류가 발생할 수 있습니다. 그래도 계속할까요?"/>

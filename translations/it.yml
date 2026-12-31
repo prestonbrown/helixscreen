@@ -5329,7 +5329,7 @@ translations:
   Section Detail: Dettaglio sezione
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: La sezione [{2}] richiede l'impostazione '{1}', e la configurazione non la contiene.
   Security: Sicurezza
-  See exactly what data will be sent: Vedi esattamente quali dati verranno inviati
+  See or delete your telemetry data: 'Vedi o elimina i dati di telemetria'
   See results: 'Vedi risultati'
   See the log: 'Controlla il log'
   See the quick tour of HelixScreen again: Rivedi il tour rapido di HelixScreen
@@ -6615,8 +6615,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Questo cancella tutte le riserve della bobina infinita. La stampa si fermerà all'esaurimento finché non riconfiguri la bobina infinita.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Questo cold pull usa il filamento caricato in questa testina. L'estrusore e la parte superiore del percorso del filamento devono essere raggiungibili a mano."
-  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
-  : 'Elimina la telemetria e i pacchetti di debug inviati da questo dispositivo e disattiva la condivisione. I totali senza ID dispositivo restano. Non si può annullare.'
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Elimina la telemetria e i pacchetti di debug inviati da questo dispositivo e disattiva la condivisione. La copia della dashboard scade entro 90 giorni. I rapporti di crash pubblici e i totali senza ID dispositivo restano. Non si può annullare.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Questo dispositivo non dispone di una connessione di rete cablata. Se disattivi il WiFi, potrà essere riattivato solo da questa schermata.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Questo dispositivo ha solo {} MB di RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close" nel firmware della stampante o un riavvio a metà test. Continuare comunque?

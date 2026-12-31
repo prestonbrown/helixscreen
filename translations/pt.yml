@@ -5329,7 +5329,7 @@ translations:
   Section Detail: Detalhe da Seção
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: A seção [{2}] precisa da configuração '{1}', e a configuração não a tem.
   Security: Segurança
-  See exactly what data will be sent: Veja exatamente quais dados serão enviados
+  See or delete your telemetry data: 'Veja ou exclua seus dados de telemetria'
   See results: 'Ver resultados'
   See the log: 'Verifique o registro'
   See the quick tour of HelixScreen again: Veja novamente o tour rápido do HelixScreen
@@ -6615,8 +6615,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Isso limpa todas as reservas do carretel infinito. A impressão parará ao acabar o filamento até você configurar o carretel infinito novamente.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Este cold pull usa o filamento carregado neste cabeçote. O extrusor e o topo do caminho do filamento devem estar ao alcance da mão."
-  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
-  : 'Exclui a telemetria e os pacotes de depuração que este dispositivo enviou e desativa o compartilhamento. Totais sem ID de dispositivo ficam. Não pode ser desfeito.'
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Exclui a telemetria e os pacotes de depuração que este dispositivo enviou e desativa o compartilhamento. A cópia do painel expira em até 90 dias. Relatórios de falha públicos e totais sem ID de dispositivo ficam. Não pode ser desfeito.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Este dispositivo não tem conexão de rede com fio. Se você desligar o WiFi, só será possível ligá-lo novamente nesta tela.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Este dispositivo tem apenas {} MB de RAM. A calibração de ressonância consome muita memória e pode fazer o firmware da impressora reportar um erro "Timer Too Close" ou reiniciar durante o teste. Continuar mesmo assim?

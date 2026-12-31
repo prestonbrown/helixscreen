@@ -674,7 +674,8 @@ void TelemetryDataOverlay::handle_delete_data() {
     helix::ui::modal_confirm(
         lv_tr("Delete My Data?"),
         lv_tr("This deletes the telemetry and debug bundles this device has sent, and turns "
-              "sharing off. Totals with no device ID stay. This can't be undone."),
+              "sharing off. Our dashboard's copy expires within 90 days. Public crash reports "
+              "and totals with no device ID stay. This can't be undone."),
         ModalSeverity::Warning, lv_tr("Delete"), [this]() { confirm_delete_data(); }, options);
 }
 

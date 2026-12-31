@@ -5426,7 +5426,7 @@ translations:
   Section Detail: Sectiedetails
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Sectie [{2}] vereist de instelling '{1}', maar die ontbreekt in de configuratie.
   Security: Beveiliging
-  See exactly what data will be sent: Bekijk precies welke gegevens worden verzonden
+  See or delete your telemetry data: 'Je telemetriegegevens bekijken of wissen'
   See results: Resultaten bekijken
   See the log: Bekijk het logboek
   See the quick tour of HelixScreen again: Bekijk de korte rondleiding door HelixScreen opnieuw
@@ -6715,8 +6715,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Dit wist alle reserves voor Eindeloze spoel. De print stopt bij runout tot je Eindeloze spoel opnieuw instelt.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : Deze cold pull gebruikt het filament dat in deze printkop geladen is. De extruder en de bovenkant van het filamentpad moeten met de hand bereikbaar zijn.
-  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
-  : 'Dit wist de telemetrie en debugbundels die dit apparaat heeft verzonden en zet delen uit. Totalen zonder apparaat-ID blijven. Kan niet ongedaan worden gemaakt.'
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Dit wist de telemetrie en debugbundels die dit apparaat heeft verzonden en zet delen uit. De kopie in het dashboard verloopt binnen 90 dagen. Openbare crashrapporten en totalen zonder apparaat-ID blijven. Kan niet ongedaan worden gemaakt.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Dit apparaat heeft geen bekabelde netwerkverbinding. Als je WiFi uitzet, kan het alleen vanaf dit scherm weer worden aangezet.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Dit apparaat heeft maar {} MB RAM. Resonantiekalibratie vraagt veel geheugen en kan de printerfirmware een "Timer Too Close"-fout laten melden of midden in de test laten herstarten. Toch doorgaan?

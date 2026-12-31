@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <future>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -38,7 +39,9 @@ struct DeletionFixture : LVGLTestFixture, TelemetryTestFixture {
     DeletionFixture() {
         helix::Config::get_instance()->set<int64_t>("/telemetry_deletion_requested_at", 0);
         tm.shutdown();
-        write_file("telemetry_device.json", json({{"uuid", kUuid}, {"salt", kSalt}}).dump());
+        fs::create_directories(temp_dir() / "config");
+        fs::create_directories(temp_dir() / "state");
+        write_file("state/telemetry_device.json", json({{"uuid", kUuid}, {"salt", kSalt}}).dump());
         start();
     }
 
@@ -49,7 +52,8 @@ struct DeletionFixture : LVGLTestFixture, TelemetryTestFixture {
     }
 
     void start() {
-        tm.init(temp_dir_.string());
+        // The identity's directory is apart from config/, as on a device.
+        tm.init((temp_dir() / "config").string(), (temp_dir() / "state").string());
         TelemetryManagerTestAccess::set_transport(
             tm, [this](const std::string& url, const std::string& body, int) {
                 if (url == TelemetryManager::kDeletionUrl) {
@@ -67,12 +71,12 @@ struct DeletionFixture : LVGLTestFixture, TelemetryTestFixture {
     }
 
     size_t pending_requests() const {
-        const std::string text = read_file("telemetry_deletion.json");
+        const std::string text = read_file("state/telemetry_deletion.json");
         return text.empty() ? 0 : json::parse(text)["requests"].size();
     }
 
     std::string uuid_on_disk() const {
-        return json::parse(read_file("telemetry_device.json"))["uuid"];
+        return json::parse(read_file("state/telemetry_device.json"))["uuid"];
     }
 };
 
@@ -90,7 +94,7 @@ TEST_CASE_METHOD(DeletionFixture, "Delete My Data waits offline, retries and kee
 
     CHECK_FALSE(tm.is_enabled());
     CHECK(tm.queue_size() == 0);
-    CHECK(json::parse(read_file("telemetry_queue.json")).empty());
+    CHECK(json::parse(read_file("config/telemetry_queue.json")).empty());
     CHECK(uuid_on_disk() != kUuid);
     REQUIRE(bodies.size() == 1);
     CHECK(bodies[0] == json({{"uuid_hash", kUuidHash}, {"salt", kSalt}}));
@@ -109,13 +113,20 @@ TEST_CASE_METHOD(DeletionFixture, "Delete My Data waits offline, retries and kee
     TelemetryManagerTestAccess::fire_deletion_timer(tm);
     settle();
     CHECK(bodies.size() == sent);
+
+    // An update replaces the install directory, config/ with it.
+    tm.shutdown();
+    fs::remove_all(temp_dir() / "config");
+    start();
+    CHECK(pending_requests() == 2);
+
     TelemetryManagerTestAccess::advance_clock(tm, std::chrono::hours{25});
     TelemetryManagerTestAccess::fire_deletion_timer(tm);
     settle();
     settle();
 
     CHECK(bodies.size() == sent + 2);
-    CHECK_FALSE(fs::exists(temp_dir() / "telemetry_deletion.json"));
+    CHECK_FALSE(fs::exists(temp_dir() / "state" / "telemetry_deletion.json"));
     CHECK_FALSE(tm.deletion_status().waiting);
     CHECK(tm.deletion_status().accepted_at > 0);
 }
@@ -129,7 +140,7 @@ TEST_CASE_METHOD(DeletionFixture,
     tm.save_queue();
     TelemetryManagerTestAccess::simulate_unclean_exit(tm);
     write_file(
-        "telemetry_deletion.json",
+        "state/telemetry_deletion.json",
         json({{"requests", {{{"uuid_hash", kUuidHash}, {"salt", kSalt}, {"requested_at", 1000}}}}})
             .dump());
 
@@ -146,7 +157,16 @@ TEST_CASE_METHOD(DeletionFixture, "Nothing changes when the deletion request can
                  "[telemetry][deletion]") {
     tm.set_enabled(true);
     tm.record_session();
-    fs::create_directories(temp_dir() / "telemetry_deletion.json");
+    const fs::path file = temp_dir() / "state" / "telemetry_deletion.json";
+    write_file("state/telemetry_deletion.json", "{half a requ");
+    fs::permissions(file, fs::perms::none);
+    // Root reads a file whatever its mode says.
+    if (geteuid() != 0) {
+        CHECK_FALSE(tm.request_data_deletion());
+    }
+    fs::permissions(file, fs::perms::owner_all);
+    fs::remove(file);
+    fs::create_directories(file);
 
     CHECK_FALSE(tm.request_data_deletion());
 
@@ -154,6 +174,18 @@ TEST_CASE_METHOD(DeletionFixture, "Nothing changes when the deletion request can
     CHECK(tm.queue_size() == 1);
     CHECK(uuid_on_disk() == kUuid);
     CHECK(bodies.empty());
+
+    // A damaged file is kept under another name, never written over.
+    fs::remove_all(file);
+    write_file("state/telemetry_deletion.json", "{half a requ");
+    REQUIRE(tm.request_data_deletion());
+    bool kept = false;
+    for (const auto& entry : fs::directory_iterator(temp_dir() / "state")) {
+        const std::string name = entry.path().filename().string();
+        kept = kept || (name.rfind("telemetry_deletion.json.unreadable-", 0) == 0 &&
+                        read_file("state/" + name) == "{half a requ");
+    }
+    CHECK(kept);
 }
 
 TEST_CASE_METHOD(DeletionFixture, "A batch already being sent puts nothing back after a deletion",

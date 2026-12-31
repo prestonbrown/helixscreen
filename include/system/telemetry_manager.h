@@ -1570,16 +1570,15 @@ class TelemetryManager {
         std::function<std::pair<int, std::string>(const std::string&, const std::string&, int)>;
 
     std::string deletion_path() const;
-    /// The pending requests, oldest first; an array, empty when there are none.
-    nlohmann::json read_deletions() const;
-    /// Replaces the request file, removing it when @p requests is empty.
-    bool write_deletions(const nlohmann::json& requests) const;
+    /// Writes the in-memory identity; false, and identity_unsaved_, on failure.
+    bool save_identity();
     /// Sharing off, local data cleared, new identity. Safe to repeat.
     void finish_deletion_locally();
     /// finish_deletion_locally() when a saved request still names this device.
     void resume_unfinished_deletion();
     void send_next_deletion();
-    void on_deletion_result(const std::string& uuid_hash, const std::string& salt, int status);
+    /// Handles the answer the send thread left, if it has left one.
+    void collect_deletion_result();
     void on_deletion_timer();
 
     // STATE
@@ -1655,6 +1654,14 @@ class TelemetryManager {
     std::function<void()> deletion_listener_;
     std::thread deletion_thread_;
     bool deletion_sending_ = false;
+    /// The request being sent, and its answer: the thread writes the status and
+    /// then sets deletion_done_.
+    std::string deletion_sent_hash_;
+    std::string deletion_sent_salt_;
+    int deletion_sent_status_ = 0;
+    std::atomic<bool> deletion_done_{false};
+    /// The new identity of a deletion could not be written yet.
+    bool identity_unsaved_ = false;
     lv_timer_t* deletion_timer_{nullptr};
     /// Hours to wait before the next retry; 0 after a success.
     int deletion_backoff_hours_ = 0;

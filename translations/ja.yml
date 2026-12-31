@@ -5329,7 +5329,7 @@ translations:
   Section Detail: セクション詳細
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: セクション [{2}] には設定 '{1}' が必要ですが、設定にありません。
   Security: セキュリティ
-  See exactly what data will be sent: 送信されるデータを正確に確認
+  See or delete your telemetry data: 'テレメトリーデータの確認と削除'
   See results: '結果を見る'
   See the log: 'ログを確認してください'
   See the quick tour of HelixScreen again: HelixScreen のクイックツアーをもう一度見る
@@ -6615,8 +6615,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: エンドレススプールの予備をすべて消去します。エンドレススプールを再設定するまで、フィラメント切れで印刷が停止します。
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "このコールドプルでは、このツールヘッドにロードされているフィラメントを使います。エクストルーダーとフィラメント経路の上部を手で操作できる必要があります。"
-  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
-  : 'このデバイスが送信したテレメトリーとデバッグバンドルを削除し、共有をオフにします。デバイスIDのない集計は残ります。元に戻せません。'
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'このデバイスが送信したテレメトリーとデバッグバンドルを削除し、共有をオフにします。ダッシュボードのコピーは90日以内に消えます。公開済みのクラッシュ報告とデバイスIDのない集計は残ります。元に戻せません。'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: このデバイスには有線ネットワーク接続がありません。WiFiをオフにすると、この画面からのみオンに戻せます。
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが "Timer Too Close" エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？

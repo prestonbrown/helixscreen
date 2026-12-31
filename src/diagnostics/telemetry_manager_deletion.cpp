@@ -12,6 +12,7 @@
 #include "json_utils.h"
 #include "runtime_config.h"
 #include "system/device_identity.h"
+#include "system/helix_paths.h"
 #include "system/ingest_client.h"
 #include "system/sha256_util.h"
 #include "system/telemetry_manager.h"
@@ -22,7 +23,9 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
+#include <optional>
 
 #include "hv/json.hpp"
 
@@ -41,27 +44,28 @@ constexpr uint32_t kRetryTickMs = 60 * 60 * 1000;
 constexpr int kMaxRetryHours = 24;
 constexpr int kPostTimeoutSec = 15;
 
-} // namespace
+/// The request file's name. A --test run shares its directory with real runs,
+/// which must never send what it wrote.
+constexpr const char* kRequestFile = "telemetry_deletion.json";
+constexpr const char* kTestRequestFile = "telemetry_deletion_test.json";
 
-std::string TelemetryManager::deletion_path() const {
-    // A --test run shares the config directory with real runs, which must never
-    // send what it wrote.
-    const RuntimeConfig* rc = get_runtime_config();
-    const bool test_mode = rc != nullptr && rc->is_test_mode();
-    return config_dir_ + (test_mode ? "/telemetry_deletion_test.json" : "/telemetry_deletion.json");
-}
-
-nlohmann::json TelemetryManager::read_deletions() const {
-    json requests = json::array();
-    const auto text = helix::text_io::read_file(deletion_path());
+/// The requests in @p path: an empty array when there are none, nullopt when the
+/// file is there and cannot be read. A damaged file is set aside.
+std::optional<json> read_request_file(const std::string& path) {
+    std::error_code ec;
+    if (!fs::exists(path, ec)) {
+        return ec ? std::nullopt : std::optional<json>(json::array());
+    }
+    const auto text = helix::text_io::read_file(path);
     if (!text) {
-        return requests;
+        return std::nullopt;
     }
     const json stored = json::parse(*text, nullptr, false);
     const json* list = helix::json_util::find_array(stored, "requests");
     if (list == nullptr) {
-        return requests;
+        return set_aside_unreadable(path) ? std::optional<json>(json::array()) : std::nullopt;
     }
+    json requests = json::array();
     for (const auto& request : *list) {
         if (!helix::json_util::safe_string(request, "uuid_hash").empty() &&
             !helix::json_util::safe_string(request, "salt").empty()) {
@@ -71,8 +75,8 @@ nlohmann::json TelemetryManager::read_deletions() const {
     return requests;
 }
 
-bool TelemetryManager::write_deletions(const nlohmann::json& requests) const {
-    const std::string path = deletion_path();
+/// Replaces @p path with @p requests, removing it when there are none.
+bool write_request_file(const std::string& path, const json& requests) {
     if (requests.empty()) {
         std::error_code ec;
         fs::remove(path, ec);
@@ -82,6 +86,77 @@ bool TelemetryManager::write_deletions(const nlohmann::json& requests) const {
     document["requests"] = requests;
     return helix::text_io::write_file_atomic(path, helix::json_util::safe_dump(document, 2),
                                              helix::text_io::Durability::Fsync);
+}
+
+bool same_request(const json& r, const std::string& uuid_hash, const std::string& salt) {
+    return helix::json_util::safe_string(r, "uuid_hash") == uuid_hash &&
+           helix::json_util::safe_string(r, "salt") == salt;
+}
+
+/// Midnight before the day this binary was built: a time earlier than this was
+/// read from a clock that had not been set.
+int64_t earliest_plausible_time() {
+    std::tm built{};
+    if (strptime(__DATE__, "%b %d %Y", &built) == nullptr) {
+        return 0;
+    }
+    return static_cast<int64_t>(std::mktime(&built)) - 24 * 60 * 60;
+}
+
+} // namespace
+
+void helix::telemetry::move_deletion_requests(const std::string& from_dir,
+                                              const std::string& to_dir) {
+    const std::string from = from_dir + "/" + kRequestFile;
+    const std::string to = to_dir + "/" + kRequestFile;
+    std::error_code ec;
+    if (from == to || !fs::exists(from, ec)) {
+        return;
+    }
+    if (!helix::paths::ensure_dir(to_dir)) {
+        spdlog::warn("[TelemetryManager] Cannot create {}; {} stays", to_dir, from);
+        return;
+    }
+    const auto moved = read_request_file(from);
+    auto kept = read_request_file(to);
+    if (!moved || !kept) {
+        spdlog::error("[TelemetryManager] Keeping {}: the requests could not be read", from);
+        return;
+    }
+    for (const auto& request : *moved) {
+        if (std::find(kept->begin(), kept->end(), request) == kept->end()) {
+            kept->push_back(request);
+        }
+    }
+    if (write_request_file(to, *kept)) {
+        fs::remove(from, ec);
+    } else {
+        spdlog::error("[TelemetryManager] Could not move {} -> {}", from, to);
+    }
+}
+
+std::string TelemetryManager::deletion_path() const {
+    const RuntimeConfig* rc = get_runtime_config();
+    const bool test_mode = rc != nullptr && rc->is_test_mode();
+    // Beside the identity, which an update of the install directory leaves alone.
+    return identity_dir_ + "/" + (test_mode ? kTestRequestFile : kRequestFile);
+}
+
+bool TelemetryManager::save_identity() {
+    json data;
+    {
+        std::lock_guard<std::mutex> lock(identity_mutex_);
+        data["uuid"] = device_uuid_;
+        data["salt"] = device_salt_;
+    }
+    identity_unsaved_ = !helix::text_io::write_file_atomic(get_device_id_path(),
+                                                           helix::json_util::safe_dump(data, 2),
+                                                           helix::text_io::Durability::Fsync);
+    if (identity_unsaved_) {
+        // The old identity is still on disk, so the request is held.
+        spdlog::error("[TelemetryManager] Could not save the new device identity");
+    }
+    return !identity_unsaved_;
 }
 
 bool TelemetryManager::request_data_deletion() {
@@ -97,11 +172,14 @@ bool TelemetryManager::request_data_deletion() {
         salt = device_salt_;
     }
 
-    json requests = read_deletions();
-    const bool known = std::any_of(requests.begin(), requests.end(), [&](const json& r) {
-        return helix::json_util::safe_string(r, "uuid_hash") == uuid_hash &&
-               helix::json_util::safe_string(r, "salt") == salt;
-    });
+    auto pending = read_request_file(deletion_path());
+    if (!pending) {
+        spdlog::error("[TelemetryManager] Could not read the deletion requests; nothing changed");
+        return false;
+    }
+    json& requests = *pending;
+    const bool known = std::any_of(requests.begin(), requests.end(),
+                                   [&](const json& r) { return same_request(r, uuid_hash, salt); });
     if (!known) {
         json request;
         request["uuid_hash"] = uuid_hash;
@@ -109,7 +187,7 @@ bool TelemetryManager::request_data_deletion() {
         request["requested_at"] = wall_now_sec();
         requests.push_back(std::move(request));
     }
-    if (!write_deletions(requests)) {
+    if (!write_request_file(deletion_path(), requests)) {
         spdlog::error("[TelemetryManager] Could not save the deletion request; nothing changed");
         return false;
     }
@@ -148,26 +226,17 @@ void TelemetryManager::finish_deletion_locally() {
         fs::remove(legacy, ec);
     }
 
-    json data;
     {
         std::lock_guard<std::mutex> lock(identity_mutex_);
         device_uuid_ = generate_uuid_v4();
         device_salt_ = generate_uuid_v4();
-        data["uuid"] = device_uuid_;
-        data["salt"] = device_salt_;
     }
-    if (!helix::text_io::write_file_atomic(get_device_id_path(),
-                                           helix::json_util::safe_dump(data, 2),
-                                           helix::text_io::Durability::Fsync)) {
-        // The old identity is still on disk, so the next start repeats this and
-        // the request is held until it has.
-        spdlog::error("[TelemetryManager] Could not save the new device identity");
-    }
+    save_identity();
 }
 
 void TelemetryManager::resume_unfinished_deletion() {
-    const json requests = read_deletions();
-    if (requests.empty()) {
+    const auto requests = read_request_file(deletion_path());
+    if (!requests || requests->empty()) {
         return;
     }
     std::string uuid_hash;
@@ -177,9 +246,8 @@ void TelemetryManager::resume_unfinished_deletion() {
         uuid_hash = helix::sha256_hex(device_uuid_);
         salt = device_salt_;
     }
-    for (const auto& request : requests) {
-        if (helix::json_util::safe_string(request, "uuid_hash") == uuid_hash &&
-            helix::json_util::safe_string(request, "salt") == salt) {
+    for (const auto& request : *requests) {
+        if (same_request(request, uuid_hash, salt)) {
             spdlog::info("[TelemetryManager] Finishing an interrupted data deletion");
             finish_deletion_locally();
             return;
@@ -201,8 +269,12 @@ void TelemetryManager::send_next_deletion() {
     // Only a request whose identity the device no longer holds: until then the
     // local clearing is not complete on disk.
     const auto stored = read_device_identity(get_device_id_path());
+    const auto pending = read_request_file(deletion_path());
+    if (!pending) {
+        return;
+    }
     json request;
-    for (const auto& candidate : read_deletions()) {
+    for (const auto& candidate : *pending) {
         const bool still_ours = stored &&
                                 helix::sha256_hex(stored->first) ==
                                     helix::json_util::safe_string(candidate, "uuid_hash") &&
@@ -226,22 +298,34 @@ void TelemetryManager::send_next_deletion() {
         deletion_thread_.join();
     }
     deletion_sending_ = true;
+    deletion_done_.store(false);
+    deletion_sent_hash_ = uuid_hash;
+    deletion_sent_salt_ = salt;
     deletion_attempted_at_ = tracker_now();
     try {
         deletion_thread_ = helix::make_thread(
-            [this, post = post_, url, body = helix::json_util::safe_dump(body), uuid_hash, salt]() {
-                int status = 0;
-                // As for events: no HTTPS without a CA store to verify against.
-                if (url.rfind("https://", 0) != 0 || helix::ingest::transport_available()) {
-                    status = post(url, body, kPostTimeoutSec).first;
+            [this, post = post_, url, body = helix::json_util::safe_dump(body)]() {
+                // An exception leaving a thread ends the app.
+                try {
+                    int status = 0;
+                    // As for events: no HTTPS without a CA store to verify against.
+                    if (url.rfind("https://", 0) != 0 || helix::ingest::transport_available()) {
+                        status = post(url, body, kPostTimeoutSec).first;
+                    }
+                    deletion_sent_status_ = status;
+                } catch (const std::exception& e) {
+                    spdlog::error("[TelemetryManager] Deletion send exception: {}", e.what());
+                    deletion_sent_status_ = 0;
                 }
+                deletion_done_.store(true);
                 if (shutting_down_.load()) {
                     return;
                 }
-                helix::ui::queue_update(
-                    "TelemetryManager::deletion_result", [uuid_hash, salt, status]() {
-                        TelemetryManager::instance().on_deletion_result(uuid_hash, salt, status);
-                    });
+                // A printer switch discards the queue: the timer collects the
+                // result then.
+                helix::ui::queue_update("TelemetryManager::deletion_result", []() {
+                    TelemetryManager::instance().collect_deletion_result();
+                });
             });
     } catch (const std::system_error& e) {
         deletion_sending_ = false;
@@ -249,17 +333,23 @@ void TelemetryManager::send_next_deletion() {
     }
 }
 
-void TelemetryManager::on_deletion_result(const std::string& uuid_hash, const std::string& salt,
-                                          int status) {
+void TelemetryManager::collect_deletion_result() {
+    if (!deletion_done_.exchange(false)) {
+        return;
+    }
     deletion_sending_ = false;
     if (!initialized_.load() || shutting_down_.load()) {
         return;
     }
 
-    json requests = read_deletions();
+    auto pending = read_request_file(deletion_path());
+    if (!pending) {
+        return;
+    }
+    json& requests = *pending;
+    const int status = deletion_sent_status_;
     const auto it = std::find_if(requests.begin(), requests.end(), [&](const json& r) {
-        return helix::json_util::safe_string(r, "uuid_hash") == uuid_hash &&
-               helix::json_util::safe_string(r, "salt") == salt;
+        return same_request(r, deletion_sent_hash_, deletion_sent_salt_);
     });
     if (it != requests.end()) {
         json request = *it;
@@ -267,18 +357,21 @@ void TelemetryManager::on_deletion_result(const std::string& uuid_hash, const st
         if (status == 202) {
             // The date is saved before the request goes, so the screen never
             // loses track of it.
+            int64_t asked_at = helix::json_util::safe_int64(request, "requested_at", 0);
+            if (asked_at < earliest_plausible_time()) {
+                asked_at = wall_now_sec();
+            }
             auto* cfg = helix::Config::get_instance();
-            cfg->set<int64_t>(kAcceptedAtKey,
-                              helix::json_util::safe_int64(request, "requested_at", 0));
+            cfg->set<int64_t>(kAcceptedAtKey, asked_at);
             cfg->save();
-            write_deletions(requests);
+            write_request_file(deletion_path(), requests);
             deletion_backoff_hours_ = 0;
             spdlog::info("[TelemetryManager] Deletion request accepted");
             send_next_deletion();
         } else {
             // To the back, so one the server keeps refusing holds up no other.
             requests.push_back(std::move(request));
-            write_deletions(requests);
+            write_request_file(deletion_path(), requests);
             deletion_backoff_hours_ = std::clamp(deletion_backoff_hours_ * 2, 1, kMaxRetryHours);
             spdlog::warn("[TelemetryManager] Deletion request not accepted (HTTP {}), retrying "
                          "in {} h",
@@ -295,7 +388,8 @@ TelemetryManager::DeletionStatus TelemetryManager::deletion_status() const {
     if (!initialized_.load()) {
         return result;
     }
-    result.waiting = !read_deletions().empty();
+    const auto requests = read_request_file(deletion_path());
+    result.waiting = !requests || !requests->empty();
     result.accepted_at = helix::Config::get_instance()->get<int64_t>(kAcceptedAtKey, 0);
     return result;
 }
@@ -317,6 +411,10 @@ void TelemetryManager::start_deletion_retries() {
 }
 
 void TelemetryManager::on_deletion_timer() {
+    collect_deletion_result();
+    if (identity_unsaved_ && !save_identity()) {
+        return;
+    }
     // The minute of slack keeps a tick that arrives a moment early from waiting
     // a whole period more.
     const auto wait = std::chrono::hours{deletion_backoff_hours_} - std::chrono::minutes{1};

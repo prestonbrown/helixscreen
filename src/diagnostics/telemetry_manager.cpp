@@ -99,6 +99,22 @@ void merge_older_delta(json& newer, const json& older) {
 
 namespace helix::telemetry_manager_detail {
 
+bool set_aside_unreadable(const std::string& path) {
+    const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
+                           std::chrono::system_clock::now().time_since_epoch())
+                           .count();
+    const std::string aside = fmt::format("{}.unreadable-{}", path, stamp);
+    std::error_code ec;
+    fs::rename(path, aside, ec);
+    if (ec) {
+        spdlog::error("[TelemetryManager] Could not set unreadable {} aside: {}", path,
+                      ec.message());
+        return false;
+    }
+    spdlog::warn("[TelemetryManager] Set unreadable {} aside as {}", path, aside);
+    return true;
+}
+
 bool mock_printer_in_use() {
     const RuntimeConfig* rc = get_runtime_config();
     return rc != nullptr && rc->should_mock_moonraker();
@@ -203,6 +219,8 @@ void TelemetryManager::init(const std::string& config_dir, const std::string& id
         retired_ids_.clear();
     }
     deletion_sending_ = false;
+    deletion_done_.store(false);
+    identity_unsaved_ = false;
     deletion_backoff_hours_ = 0;
     deletion_attempted_at_ = {};
     if (!post_) {
@@ -966,17 +984,10 @@ void helix::telemetry::move_device_identity(const std::string& from, const std::
     }
     const auto old_identity = read_device_identity(from);
     if (old_identity && fs::exists(to, ec) && !read_device_identity(to)) {
-        const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(
-                               std::chrono::system_clock::now().time_since_epoch())
-                               .count();
-        const std::string aside = fmt::format("{}.unreadable-{}", to, stamp);
-        fs::rename(to, aside, ec);
-        if (ec) {
-            spdlog::error("[TelemetryManager] Keeping {}: could not set unreadable {} aside: {}",
-                          from, to, ec.message());
+        if (!set_aside_unreadable(to)) {
+            spdlog::error("[TelemetryManager] Keeping {}: {} is in the way", from, to);
             return;
         }
-        spdlog::warn("[TelemetryManager] Set unreadable device identity {} aside as {}", to, aside);
     }
     if (fs::exists(to, ec)) {
         if (old_identity && read_device_identity(to) == old_identity) {

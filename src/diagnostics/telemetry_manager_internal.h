@@ -37,6 +37,10 @@ bool mock_printer_in_use();
 /// unreadable or lacks either.
 std::optional<std::pair<std::string, std::string>> read_device_identity(const std::string& path);
 
+/// Renames @p path to "<path>.unreadable-<time>" so it is kept and not
+/// overwritten. False when it could not be renamed.
+bool set_aside_unreadable(const std::string& path);
+
 /// Strip instance suffix for aggregation (e.g., "favorite_macro:2" -> "favorite_macro")
 std::string strip_instance_suffix(const std::string& id);
 

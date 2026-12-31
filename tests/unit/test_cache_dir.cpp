@@ -226,7 +226,11 @@ TEST_CASE("migrate_state_identity moves the identity, never over one already the
     CHECK_FALSE(std::filesystem::exists(current));
 
     write_identity(legacy, "old-uuid");
+    std::ofstream(legacy + "/telemetry_deletion.json")
+        << R"({"requests":[{"uuid_hash":"h","salt":"s"}]})";
     REQUIRE(migrate_state_identity(legacy, current));
+    CHECK(read_text(current + "/telemetry_deletion.json").find("uuid_hash") != std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(legacy + "/telemetry_deletion.json"));
     CHECK(read_text(current + "/telemetry_device.json").find("old-uuid") != std::string::npos);
     CHECK_FALSE(std::filesystem::exists(legacy + "/telemetry_device.json"));
     // The cache rebuilds wherever the root is: it stays behind.
