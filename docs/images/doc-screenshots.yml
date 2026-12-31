@@ -2547,6 +2547,19 @@ images:
       - set ams_edit_measured_text "TD 4.2"
       - set ams_edit_reset_tag_visible 1
       - wait_idle
+  - path: docs/images/user/filament-page.png
+    kind: app
+    steps:
+      - navigate filament
+      - click btn_manage_slots
+      - click ams_slot_view
+      - click btn_edit
+      - click lane_strip/2
+      - wait_idle
+      - click filament_tile
+      - wait_idle
+      - click material_column/ams_edit_pick_row_1
+      - wait_idle
   - path: docs/images/user/spool-editor-favorites.png
     kind: app
     steps:
