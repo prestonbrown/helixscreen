@@ -11,6 +11,9 @@
  * itself, where neither view can shadow them.
  */
 
+#include "ui_update_queue.h"
+
+#include "../lvgl_test_fixture.h"
 #include "touch_calibration_controller.h"
 
 #include "../catch_amalgamated.hpp"
@@ -47,16 +50,15 @@ struct RecordingSink : ICalibrationSink {
 /// Counts what the controller asks a view to draw.
 struct CountingView : ITouchCalibrationView {
     int progress = 0;
-    int capture_feedback = 0;
-    Point last_landed{};
+    lv_obj_t* exit = nullptr;
 
+    lv_obj_t* exit_button() override {
+        return exit;
+    }
     void on_progress() override {
         ++progress;
     }
-    void on_capture_feedback(Point landed) override {
-        ++capture_feedback;
-        last_landed = landed;
-    }
+    void on_capture_feedback(Point) override {}
 };
 
 } // namespace
@@ -68,60 +70,62 @@ TEST_CASE("controller: the live target advances with the capture sequence",
     REQUIRE(panel != nullptr);
     panel->set_screen_size(800, 480);
 
-    SECTION("idle has no live target") {
-        REQUIRE(controller.active_target_index() == -1);
+    // No live target: no stale position either.
+    CHECK(controller.active_target_index() == -1);
+    CHECK(controller.active_target_position().x == 0);
+    CHECK(controller.active_target_position().y == 0);
+
+    panel->start();
+    const Point taps[3] = {{10, 10}, {20, 20}, {30, 400}};
+    for (int step = 0; step < 3; ++step) {
+        INFO("step " << step);
+        REQUIRE(controller.active_target_index() == step);
+        const Point expected = panel->get_target_position(step);
+        CHECK(controller.active_target_position().x == expected.x);
+        CHECK(controller.active_target_position().y == expected.y);
+        panel->capture_point(taps[step]);
     }
-
-    SECTION("the sequence walks 0, 1, 2 and then stops") {
-        panel->start();
-        REQUIRE(controller.active_target_index() == 0);
-
-        panel->capture_point(Point{10, 10});
-        REQUIRE(controller.active_target_index() == 1);
-
-        panel->capture_point(Point{20, 20});
-        REQUIRE(controller.active_target_index() == 2);
-
-        // The third capture solves and leaves the point sequence.
-        panel->capture_point(Point{30, 400});
-        REQUIRE(controller.active_target_index() == -1);
-    }
-
-    SECTION("the live target's position is the panel's target for that step") {
-        panel->start();
-        for (int step = 0; step < 3; ++step) {
-            INFO("step " << step);
-            REQUIRE(controller.active_target_index() == step);
-            const Point expected = panel->get_target_position(step);
-            const Point actual = controller.active_target_position();
-            REQUIRE(actual.x == expected.x);
-            REQUIRE(actual.y == expected.y);
-            panel->capture_point(Point{10 * (step + 1), 30 * (step + 1) + 5});
-        }
-    }
-
-    SECTION("with no live target the position is not a stale one") {
-        const Point idle = controller.active_target_position();
-        REQUIRE(idle.x == 0);
-        REQUIRE(idle.y == 0);
-    }
+    // The third capture solves and leaves the point sequence.
+    CHECK(controller.active_target_index() == -1);
 }
 
-TEST_CASE("controller: every phase drives the injected sink", "[touch-calibration][controller]") {
+TEST_CASE_METHOD(LVGLTestFixture, "controller: every phase drives the injected sink",
+                 "[touch-calibration][controller]") {
     TouchCalibrationController controller;
     RecordingSink sink;
+    sink.stored = TouchCalibration{true, 1.66f, 0, 0, 0, 1.76f, 0};
     controller.set_sink_override(&sink);
-
     REQUIRE(controller.sink() == &sink);
 
     CountingView view;
     controller.attach(view);
-    controller.panel()->set_screen_size(800, 480);
+    int exits = 0;
+    view.exit = lv_obj_create(lv_screen_active());
+    lv_obj_set_pos(view.exit, 12, 420);
+    lv_obj_set_size(view.exit, 110, 48);
+    lv_obj_add_event_cb(
+        view.exit, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
+        LV_EVENT_CLICKED, &exits);
 
     // begin() suppresses the global debug ripple through the sink rather than
     // reaching for DisplayManager, which is what lets a test run this at all.
     controller.begin();
     REQUIRE(sink.capture_active == true);
+    controller.panel()->start();
+    const auto tap = [&](Point raw) {
+        lv_obj_update_layout(view.exit);
+        controller.press_at(raw);
+        controller.on_release();
+        UpdateQueue::instance().drain();
+        return controller.panel()->get_progress().current_sample;
+    };
+    // Raw (36, 256) is on the button only through the stored calibration.
+    CHECK(tap({36, 256}) == 0);
+    CHECK(exits == 1);
+    // A press on the target is a sample although that calibration maps it onto the button.
+    lv_obj_set_pos(view.exit, 150, 140);
+    CHECK(tap(controller.active_target_position()) == 1);
+    CHECK(exits == 1);
 
     controller.end();
     REQUIRE(sink.capture_active == false);
@@ -138,18 +142,9 @@ TEST_CASE("controller: an unsolved session commits nothing", "[touch-calibration
     // device must be left alone rather than handed an invalid matrix.
     REQUIRE(controller.commit() == CommitOutcome::NoCalibration);
     REQUIRE(sink.stored.valid == false);
-}
 
-TEST_CASE("controller: a view is optional", "[touch-calibration][controller]") {
-    // The Q2 marker tests arm a session through the test-access helper without
-    // ever calling begin(), so a controller with no attached view has to keep
-    // working rather than dropping the capture on the floor.
-    TouchCalibrationController controller;
-    RecordingSink sink;
-    controller.set_sink_override(&sink);
-    controller.panel()->set_screen_size(800, 480);
+    // A controller with no attached view keeps working.
     controller.panel()->start();
-
     REQUIRE_NOTHROW(controller.on_release());
     REQUIRE(controller.active_target_index() == 0);
 }
