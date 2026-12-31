@@ -38,9 +38,10 @@ constexpr double kFlowTextMm = 10.0;
 /// Bare plate between two digits, and on each side of a decimal point.
 constexpr double kDigitGapMm = 1.6;
 constexpr double kPointGapMm = 1.0;
-/// The legs that hold a digit to its patch: short and wide, so the digit peels off with it.
+/// The legs that hold a digit to its patch: short, and two lines wide on a 0.4 mm nozzle, so the
+/// digit peels off with it.
 constexpr double kLegLengthMm = 2.5;
-constexpr double kLegWidthMm = 2.7;
+constexpr double kLegWidthMm = 1.8;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
@@ -76,7 +77,7 @@ std::vector<Stroke> label_strokes(const PrintParams& p, const Patch& patch) {
 
     std::vector<Stroke> out;
     const auto leg = [&](double middle) {
-        const int lines = std::max(1, static_cast<int>(std::lround(kLegWidthMm / w)));
+        const int lines = std::max(1, static_cast<int>(std::ceil(kLegWidthMm / w - 1e-6)));
         const double low = top + w / 2.0;
         const double high = patch.y_min - w / 2.0;
         Stroke s;

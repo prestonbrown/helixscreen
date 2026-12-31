@@ -180,7 +180,7 @@ table above.
   flow.
 - **Each patch's number prints right before it**, at a safe flow, on the bare plate at the patch's
   front edge (`label_strokes()`): strokes of one color on the patch cannot be seen. Each digit hangs
-  on the patch by a short leg about three times as wide as its strokes, so both peel off as one
+  on the patch by a short leg, twice as wide as its strokes on a 0.4 mm nozzle, so both peel off as one
   piece. Digits left open in a solid tag do not work: ASA strings the openings shut.
   A two-second rest follows, so every
   patch starts from the same melt and a canceled print keeps its numbers. The pick screen shows the
