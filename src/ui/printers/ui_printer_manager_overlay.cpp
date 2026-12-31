@@ -131,6 +131,13 @@ void PrinterManagerOverlay::register_callbacks() {
          }},
         {"pm_printer_name_clicked",
          [](lv_event_t*) { get_printer_manager_overlay().start_name_edit(); }},
+        // Applied inside the layout pass that sized the image, so opening the page
+        // forces no layout of its own.
+        {"pm_printer_image_sized",
+         [](lv_event_t*) {
+             auto& pm = get_printer_manager_overlay();
+             pm.exact_image_.apply(pm.current_image_path_);
+         }},
         {"on_change_printer_image_clicked",
          [](lv_event_t*) {
              spdlog::debug("[Printer Manager] Printer image clicked, opening image picker");
@@ -244,6 +251,8 @@ void PrinterManagerOverlay::on_deactivating(DeactivateReason) {
 }
 
 void PrinterManagerOverlay::on_ui_destroyed() {
+    exact_image_.cancel();
+    exact_image_.forget_displayed();
     chip_input_observers_.clear();
     printer_image_obj_ = nullptr;
     name_input_ = nullptr;
@@ -291,7 +300,10 @@ void PrinterManagerOverlay::refresh_printer_info() {
         }
 
         current_image_path_ = new_path;
-        lv_image_set_src(printer_image_obj_, current_image_path_.c_str());
+        // A rewrite under the same path has to be looked up again. An image no
+        // layout has sized yet shows the source until pm_printer_image_sized.
+        exact_image_.forget_displayed();
+        exact_image_.apply(current_image_path_);
         spdlog::debug("[{}] Printer image: '{}'", get_name(), current_image_path_);
     }
 }
