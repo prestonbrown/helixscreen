@@ -6225,6 +6225,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。
   The load cell would not zero: 称重传感器无法归零
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': '打印机的称重传感器尚未校准，因此 Z 轴无法归零。请先校准，然后重试。'
+  'The printer did not home every axis. Its console says why.': '打印机未能使所有轴归零。原因请查看控制台。'
   The load failed without a more specific reason.: '装载失败，无更具体的原因。'
   The load sensor reads the filament. Load it, or retract to back it out.: "加载传感器检测到耗材。请加载，或回抽将其取出。"
   The loaded slot is not known yet: "已加载的槽位尚未报告"

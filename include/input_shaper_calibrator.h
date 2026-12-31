@@ -267,6 +267,11 @@ class InputShaperCalibrator {
         return last_error_cause_;
     }
 
+    /// Whether the last on_error came from homing, before the accelerometer was used.
+    [[nodiscard]] bool homing_failed() const {
+        return homing_failed_;
+    }
+
     /**
      * @brief Apply input shaper settings to printer
      *
@@ -295,6 +300,7 @@ class InputShaperCalibrator {
     State state_ = State::IDLE;
     CalibrationResults results_;
     std::string last_error_cause_;
+    bool homing_failed_ = false;
 
     /**
      * @brief Async callback safety guard for ensure_homed_then().

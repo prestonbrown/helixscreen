@@ -6215,6 +6215,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pl="Drukarka nie potwierdziła zmiany, więc może być zapisana albo nie. Sprawdź ustawienie przed ponownym zapisem."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pl="Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie."/>
   <translation tag="The printer did not finish the calibration." pl="Drukarka nie zakończyła kalibracji."/>
+  <translation tag="The printer did not home every axis. Its console says why." pl="Drukarka nie zbazowała wszystkich osi. Powód podaje jej konsola."/>
   <translation tag="The printer did not reach its temperature in time." pl="Drukarka nie osiągnęła temperatury na czas."/>
   <translation tag="The printer did not reply. Check that Klipper is running." pl="Drukarka nie odpowiedziała. Sprawdź, czy Klipper działa."/>
   <translation tag="The printer did not report its toolhead limits." pl="Drukarka nie podała limitów głowicy."/>
@@ -6308,6 +6309,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" pl="Firmware drukarki wybiera, na co przełączyć po skończeniu filamentu"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" pl="Oprogramowanie drukarki nie pozwala na strojenie"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" pl="Rozmiar tej dyszy ustawia oprogramowanie drukarki"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." pl="Czujnik nacisku drukarki nie jest skalibrowany, więc oś Z nie może się bazować. Skalibruj go i spróbuj ponownie."/>
   <translation tag="The printer&apos;s map changed" pl="Mapa w drukarce się zmieniła"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." pl="Silniki drukarki są skalibrowane. Przełącznik jest zapisany w drukarce."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." pl="Limity prędkości drukarki są zbyt niskie dla testu."/>

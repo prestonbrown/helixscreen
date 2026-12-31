@@ -6195,6 +6195,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : '베드 로드셀에서 {1} g이 측정되었습니다: 노즐이 출력물과 충돌했거나 파트가 떨어졌습니다. 출력 중에는 펌웨어가 프린터를 정지시킵니다.'
   The load cell would not zero: '로드셀 영점 조정이 완료되지 않았습니다'
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': '프린터의 로드셀이 보정되지 않아 Z축 원점 복귀를 할 수 없습니다. 보정한 후 다시 시도하세요.'
+  'The printer did not home every axis. Its console says why.': '일부 축이 원점 복귀하지 않았습니다. 이유는 콘솔에 표시됩니다.'
   The load failed without a more specific reason.: '상세 사유 없이 로드에 실패했습니다.'
   The load sensor reads the filament. Load it, or retract to back it out.: "로드 센서가 필라멘트를 감지했습니다. 로드하거나 리트랙트하여 빼내세요."
   The loaded slot is not known yet: '현재 로드된 슬롯이 아직 확인되지 않았습니다'

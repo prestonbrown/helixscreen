@@ -6143,6 +6143,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ko="프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ko="프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요."/>
   <translation tag="The printer did not finish the calibration." ko="프린터가 보정을 완료하지 못했습니다."/>
+  <translation tag="The printer did not home every axis. Its console says why." ko="일부 축이 원점 복귀하지 않았습니다. 이유는 콘솔에 표시됩니다."/>
   <translation tag="The printer did not reach its temperature in time." ko="프린터가 제시간에 온도에 도달하지 못했습니다."/>
   <translation tag="The printer did not reply. Check that Klipper is running." ko="프린터가 응답하지 않았습니다. Klipper가 실행 중인지 확인하세요."/>
   <translation tag="The printer did not report its toolhead limits." ko="프린터에서 툴헤드 한계 범위가 보고되지 않았습니다."/>
@@ -6236,6 +6237,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ko="소진 시 전환할 슬롯은 프린터 펌웨어에서 자동으로 결정합니다"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" ko="프린터 펌웨어에서 튜닝을 허용하지 않습니다"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ko="프린터 펌웨어에서 이 노즐 크기를 설정합니다"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." ko="프린터의 로드셀이 보정되지 않아 Z축 원점 복귀를 할 수 없습니다. 보정한 후 다시 시도하세요."/>
   <translation tag="The printer&apos;s map changed" ko="프린터의 맵이 변경되었습니다"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ko="프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." ko="프린터의 속도 한계가 테스트하기에 너무 낮습니다."/>

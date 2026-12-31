@@ -6143,6 +6143,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." de="Der Drucker hat die Änderung nicht bestätigt, sie ist daher möglicherweise gespeichert. Prüfe die Einstellung, bevor du erneut speicherst."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." de="Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest."/>
   <translation tag="The printer did not finish the calibration." de="Der Drucker hat die Kalibrierung nicht abgeschlossen."/>
+  <translation tag="The printer did not home every axis. Its console says why." de="Der Drucker hat nicht alle Achsen referenziert. Den Grund nennt seine Konsole."/>
   <translation tag="The printer did not reach its temperature in time." de="Der Drucker hat seine Temperatur nicht rechtzeitig erreicht."/>
   <translation tag="The printer did not reply. Check that Klipper is running." de="Der Drucker hat nicht geantwortet. Prüfen, ob Klipper läuft."/>
   <translation tag="The printer did not report its toolhead limits." de="Der Drucker hat die Grenzwerte seines Werkzeugkopfs nicht gemeldet."/>
@@ -6236,6 +6237,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" de="Die Drucker-Firmware wählt selbst, wohin bei Filamentende gewechselt wird"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" de="Die Drucker-Firmware erlaubt keine Abstimmung"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" de="Die Firmware des Druckers legt diese Düsengröße fest"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." de="Die Wägezelle des Druckers ist nicht kalibriert, daher kann Z nicht referenziert werden. Kalibriere sie und versuche es erneut."/>
   <translation tag="The printer&apos;s map changed" de="Die Zuordnung am Drucker hat sich geändert"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." de="Die Motoren des Druckers sind kalibriert. Der Schalter wird auf dem Drucker gespeichert."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." de="Die Geschwindigkeitsgrenzen des Druckers sind zu niedrig für den Test."/>

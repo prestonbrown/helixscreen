@@ -6228,6 +6228,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : "La cellule de charge a mesuré {1} g sur le plateau : la buse a heurté l'impression ou une pièce s'est détachée. Pendant une impression, le firmware arrête l'imprimante."
   The load cell would not zero: La cellule de charge ne se met pas à zéro
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'La cellule de charge de l''imprimante n''est pas calibrée, donc l''axe Z ne peut pas faire son origine. Calibrez-la, puis réessayez.'
+  'The printer did not home every axis. Its console says why.': 'L''imprimante n''a pas fait l''origine de tous les axes. Sa console en donne la raison.'
   The load failed without a more specific reason.: 'Le chargement a échoué sans raison plus précise.'
   The load sensor reads the filament. Load it, or retract to back it out.: "Le capteur de chargement détecte le filament. Chargez-le ou rétractez-le pour le retirer."
   The loaded slot is not known yet: "Le slot chargé n'est pas encore connu"

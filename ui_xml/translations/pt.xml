@@ -6143,6 +6143,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pt="A impressora não confirmou a alteração, por isso pode estar guardada ou não. Verifique a definição antes de guardar novamente."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pt="A impressora não confirmou o início da impressão ({}). Ela ainda pode começar: verifique a impressora antes de iniciar de novo."/>
   <translation tag="The printer did not finish the calibration." pt="A impressora não concluiu a calibração."/>
+  <translation tag="The printer did not home every axis. Its console says why." pt="A impressora não levou todos os eixos à origem. O console informa o motivo."/>
   <translation tag="The printer did not reach its temperature in time." pt="A impressora não atingiu a temperatura a tempo."/>
   <translation tag="The printer did not reply. Check that Klipper is running." pt="A impressora não respondeu. Verifique se o Klipper está em execução."/>
   <translation tag="The printer did not report its toolhead limits." pt="A impressora não informou os limites do cabeçote."/>
@@ -6236,6 +6237,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" pt="O firmware da impressora escolhe para onde trocar ao acabar"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" pt="O firmware da impressora não permite ajustá-lo"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" pt="O firmware da impressora define este tamanho de bico"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." pt="A célula de carga da impressora não está calibrada, por isso o Z não pode ir à origem. Calibre-a e tente novamente."/>
   <translation tag="The printer&apos;s map changed" pt="O mapa da impressora mudou"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." pt="Os motores da impressora estão calibrados. O interruptor é salvo na impressora."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." pt="Os limites de velocidade da impressora são baixos demais para o teste."/>

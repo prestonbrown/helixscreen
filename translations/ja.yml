@@ -6225,6 +6225,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'ロードセルがベッドで {1} g を検出しました: ノズルが造形物に当たったか、部品が外れました。印刷中はファームウェアがプリンターを停止します。'
   The load cell would not zero: ロードセルのゼロ点を設定できません
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'プリンターのロードセルが校正されていないため、Z軸を原点復帰できません。校正してから、もう一度お試しください。'
+  'The printer did not home every axis. Its console says why.': '一部の軸が原点復帰していません。理由はコンソールに表示されています。'
   The load failed without a more specific reason.: '詳しい理由なしに装填が失敗しました。'
   The load sensor reads the filament. Load it, or retract to back it out.: "ロードセンサーがフィラメントを検出しました。装填するか、引き戻して取り出してください。"
   The loaded slot is not known yet: "装填済みのスロットはまだ不明です"

@@ -6360,6 +6360,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : Lastcellen visade {1} g på bädden. Munstycket träffade utskriften eller en del lossnade. Under utskrift stoppar den fasta programvaran skrivaren.
   The load cell would not zero: Lastcellen kunde inte nollställas
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'Skrivarens lastcell är inte kalibrerad, så Z kan inte hemköras. Kalibrera den och försök igen.'
+  'The printer did not home every axis. Its console says why.': 'Skrivaren hemkörde inte alla axlar. Konsolen anger varför.'
   The load failed without a more specific reason.: Inmatningen misslyckades utan närmare orsak.
   The load sensor reads the filament. Load it, or retract to back it out.: Inmatningssensorn registrerar filamentet. Mata in det eller dra tillbaka det.
   The loaded slot is not known yet: Den inmatade platsen är ännu okänd

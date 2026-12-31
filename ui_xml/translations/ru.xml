@@ -6215,6 +6215,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ru="Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ru="Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова."/>
   <translation tag="The printer did not finish the calibration." ru="Принтер не завершил калибровку."/>
+  <translation tag="The printer did not home every axis. Its console says why." ru="Принтер вывел в ноль не все оси. Причина указана в консоли."/>
   <translation tag="The printer did not reach its temperature in time." ru="Принтер не достиг нужной температуры вовремя."/>
   <translation tag="The printer did not reply. Check that Klipper is running." ru="Принтер не ответил. Проверьте, что Klipper запущен."/>
   <translation tag="The printer did not report its toolhead limits." ru="Принтер не сообщил пределы печатающей головки."/>
@@ -6308,6 +6309,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ru="Прошивка принтера сама выбирает, на что переключиться при обрыве"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" ru="Прошивка принтера не разрешает настройку"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ru="Размер этого сопла задаёт прошивка принтера"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." ru="Тензодатчик принтера не откалиброван, поэтому Z не может выйти в ноль. Откалибруйте его и повторите попытку."/>
   <translation tag="The printer&apos;s map changed" ru="Карта на принтере изменилась"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ru="Моторы принтера откалиброваны. Переключатель сохраняется на принтере."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." ru="Ограничения скорости принтера слишком низкие для теста."/>

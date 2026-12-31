@@ -6143,6 +6143,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." ja="プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." ja="プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。"/>
   <translation tag="The printer did not finish the calibration." ja="プリンターがキャリブレーションを完了しませんでした。"/>
+  <translation tag="The printer did not home every axis. Its console says why." ja="一部の軸が原点復帰していません。理由はコンソールに表示されています。"/>
   <translation tag="The printer did not reach its temperature in time." ja="プリンターは時間内に目標温度に達しませんでした。"/>
   <translation tag="The printer did not reply. Check that Klipper is running." ja="プリンターが応答しませんでした。Klipperが動作しているか確認してください。"/>
   <translation tag="The printer did not report its toolhead limits." ja="プリンターがツールヘッドの限界値を報告しませんでした。"/>
@@ -6236,6 +6237,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ja="フィラメント切れ時の切り替え先はプリンターのファームウェアが選びます"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" ja="プリンターのファームウェアが調整を許可していません"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ja="このノズルサイズはプリンターのファームウェアが設定します"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." ja="プリンターのロードセルが校正されていないため、Z軸を原点復帰できません。校正してから、もう一度お試しください。"/>
   <translation tag="The printer&apos;s map changed" ja="プリンターのマップが変わりました"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ja="プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。"/>
   <translation tag="The printer&apos;s speed limits are too low for the test." ja="プリンターの速度制限はテストには低すぎます。"/>

@@ -6143,6 +6143,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." nl="De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." nl="De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start."/>
   <translation tag="The printer did not finish the calibration." nl="De printer heeft de kalibratie niet afgerond."/>
+  <translation tag="The printer did not home every axis. Its console says why." nl="De printer heeft niet alle assen gehomed. De console vermeldt waarom."/>
   <translation tag="The printer did not reach its temperature in time." nl="De printer heeft zijn temperatuur niet op tijd bereikt."/>
   <translation tag="The printer did not reply. Check that Klipper is running." nl="De printer antwoordde niet. Controleer of Klipper draait."/>
   <translation tag="The printer did not report its toolhead limits." nl="De printer heeft de limieten van zijn printkop niet gemeld."/>
@@ -6236,6 +6237,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" nl="De firmware van de printer kiest waarheen bij runout gewisseld wordt"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" nl="De printerfirmware staat afstellen niet toe"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" nl="De firmware van de printer bepaalt deze nozzlediameter"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." nl="De weegcel van de printer is niet gekalibreerd, dus Z kan niet homen. Kalibreer hem en probeer het opnieuw."/>
   <translation tag="The printer&apos;s map changed" nl="De tabel op de printer is gewijzigd"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." nl="De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." nl="De snelheidslimieten van de printer zijn te laag voor de test."/>
