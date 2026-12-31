@@ -48,7 +48,7 @@ The daily alert run emails when a request has waited more than 7 days.
 ### C. The app
 
 **Delete My Data** on the Telemetry Data screen, always shown there, sharing on or off. It opens a confirmation that says what goes and what stays. On confirm, in this order, each step surviving a power cut:
-1. Write `telemetry_deletion.json` (uuid hash, salt, request time) to the config folder.
+1. Write `telemetry_deletion.json` (uuid hash, salt, request time) beside `telemetry_device.json`, where an app update leaves it alone.
 2. Turn sharing off, clear the queue and the usage history.
 3. Create and save a new uuid and salt.
 4. Send the request. On success delete the file. Otherwise retry at start and hourly, with backoff, for as long as the file exists.
@@ -61,9 +61,11 @@ The request is sent with sharing off: it is the person's own request. A send alr
 
 After A is checked: a lifecycle rule on `events/` only, 365 days; one on debug bundles, 180 days proposed; the mirror trimmed to 365 days by the daily job.
 
+One mirror exists, on thelio, left out of its backups. `mk/remote.mk` must not sync it to the test host.
+
 ### E. Words
 
-`PRIVACY_POLICY.md` and `TELEMETRY.md`: the button, what it cannot remove (dashboard rows until they expire at 90 days, public crash issues, monthly totals, data of a wiped device), pseudonymous instead of "fully anonymous", retention.
+`PRIVACY_POLICY.md` and `TELEMETRY.md`: the button, what it cannot remove (dashboard rows until they expire at 90 days, public crash issues, monthly totals, data of a wiped device), retention. Telemetry is described as anonymous (decided by Preston).
 
 ## Abuse check
 

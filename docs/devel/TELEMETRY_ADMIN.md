@@ -5,7 +5,7 @@ Administration guide for HelixScreen's telemetry pipeline and analytics dashboar
 ## Architecture
 
 ```
-[Devices] → POST /v1/events → [Worker] → R2 (raw archive, permanent)
+[Devices] → POST /v1/events → [Worker] → R2 (raw events, 365 days)
                                         → Analytics Engine (queryable, 90-day)
 
 [Cron 02:10 UTC] → [Worker.scheduled] → Cloudflare zone analytics (GraphQL)
@@ -17,7 +17,7 @@ Administration guide for HelixScreen's telemetry pipeline and analytics dashboar
   Cloudflare Pages (analytics.helixscreen.org)
 ```
 
-- **R2**: Permanent raw event archive in EU jurisdiction
+- **R2**: Raw events in EU jurisdiction, kept 365 days (§ "Keeping and deleting data"); the same bucket holds the lasting objects (`cdn/`, `releases/`, `reports/`, `fleet/`)
 - **Analytics Engine**: 90-day queryable store for dashboard queries
 - **Worker**: `telemetry.helixscreen.org` - handles ingest + admin API + dashboard API
 - **Dashboard**: `analytics.helixscreen.org` - Vue SPA on Cloudflare Pages
@@ -486,7 +486,7 @@ Content-Type: application/json
   after a client that starts sending new fields; deployed after, it holds that gap's events
   in R2 only, and the field's column reads absent for them
 - Rate limited: 10 requests/min per IP
-- Dual-writes to R2 (permanent) + Analytics Engine (90-day)
+- Dual-writes to R2 (365 days) + Analytics Engine (90 days)
 - Per-device flood cap: a device may add at most `ERROR_EVENTS_PER_DEVICE_PER_DAY` (100,
   `src/flood_cap.ts`) `error_encountered` events a UTC day to Analytics Engine, so one device cannot
   swamp an error code's totals. R2 keeps the raw batch whole. The tally is one small object per device
@@ -515,6 +515,10 @@ Content-Type: application/json
 | `/v1/dashboard/usage/time` | GET | Shares of all reported time by screen (panels with nothing on top, overlays on top), idle, and awake time no screen claimed; they sum to 1 |
 | `/v1/dashboard/health` | GET | Health tab: this week against last week (`cur` and `prev`), release scorecards, error codes, crash clusters, data health |
 | `/v1/dashboard/friction` | GET | The Friction page's views from nine queries (`frictionQueries`); `delta_era_devices` counts the devices whose client reports taps, and `not_applicable` names the filter the print and wizard blocks cannot carry |
+| `/v1/admin/deletions` | GET | Pending deletion requests |
+| `/v1/admin/deletions/delete` | POST | Delete up to 1,000 event files of one device with a pending request |
+| `/v1/admin/deletions/rewrite` | POST | Remove one device's events from one mixed file |
+| `/v1/admin/deletions/finish` | POST | Close a request |
 | `/v1/dashboard/ops` | GET | The loop's sent alerts and release emails from the R2 object loop/state.json; no query |
 | `/v1/dashboard/releases/index` | GET | The stored release index (the R2 object releases/index.json): every published release with its date and prerelease flag; `null` before the first refresh |
 | `/v1/dashboard/releases/compare?a=&b=&age=` | GET | Release `a` against `b` at `age` days since each release (`compareView` in `server/telemetry-worker/src/release_sample.ts`); both must be in the index and `age` one of 1, 3, 7, 14, else 400. Ignores the fleet filters |
@@ -650,6 +654,62 @@ The response carries `findings`, `issues` (each `created`, `commented`, `reopene
 **Silencing a finding.** Closing a telemetry issue only silences a finding that has gone away: while the finding is still over its threshold, the next weekly run reopens the issue with a comment. To silence a persistent finding, fix it or raise its threshold in `thresholds.ts`. Alerts have no switch; each repeats at most every `ALERT_REPEAT_DAYS`. Printer-database issues are the exception: a closed one stays closed.
 
 **Where things live.** State, reports and release snapshots are in the `helixscreen-telemetry` R2 bucket under `loop/`, `reports/` and `releases/`. Cron and run failures log with a `[loop]` prefix in the Worker logs (`wrangler tail`).
+
+## Keeping and deleting data
+
+`docs/user/PRIVACY_POLICY.md` sections 8 and 9.3 promise all of this. Change them together.
+
+| Data | Kept | Removed by |
+|------|------|------------|
+| `events/` in the telemetry bucket | 365 days | R2 lifecycle rule on the prefix `events/` only |
+| The mirror, `.telemetry-data/events/` | 365 days | the daily job, once the month's totals are final |
+| Analytics Engine rows | 90 days | Cloudflare; single rows cannot be deleted |
+| Debug bundles | 180 days | R2 lifecycle rule on the bundle bucket |
+| Monthly totals | for good | nothing |
+
+Never put a lifecycle rule on the whole telemetry bucket: the lasting objects live beside `events/`.
+
+**One mirror.** Raw events live on thelio only. A copy anywhere else outlives the deletion requests, so `make remote-sync` leaves the folder out and so do thelio's backups. Delete any other copy when you are done with it.
+
+### Deletion requests
+
+**Delete My Data** in the app sends `POST /v1/deletions` with `uuid_hash` and `salt`. The Worker computes the device ID from them and writes `deletions/pending/<id>.json`. From then on, uploads from that device are accepted and not stored. Nobody needs to act on a request.
+
+`scripts/telemetry-deletions.py` carries the requests out on the machine that holds the mirror:
+
+```bash
+scripts/telemetry-deletions.py            # dry run: what each request would remove
+scripts/telemetry-deletions.py --apply    # delete
+```
+
+For each device it deletes the event files that are wholly theirs, rewrites mixed ones, and deletes their debug bundles and the mirror's copies. It checks that nothing is left, then finishes: the first-seen entry and error tallies go, `deletions/done/<hash>.json` is written (kept 365 days, it refuses late uploads) and the pending marker is removed.
+
+- **A failed step** leaves the request pending for the next run. The daily alert email reports requests older than 7 days.
+- **New requests** wait until they are 10 minutes old, so an upload already on its way is caught.
+- **The 5% limit:** one run touches at most 5% of all event files, smallest requests first. `--allow-large` lifts it.
+- **An unreadable file or old bundle** holds every request until someone deals with it. The log names it.
+- **Cancel a request** before the job runs by deleting its `deletions/pending/` object.
+- **Switch it off** with `DELETIONS_ENABLED` in both `wrangler.toml` files. Anything but `"true"` answers requests with 503 and refuses deletes. The app keeps its request and tries again. Existing markers still block uploads.
+
+### The daily run
+
+`scripts/telemetry-daily.sh --apply` does all of it, in order: update the mirror, carry out the requests, trim the mirror, write the totals of closed months. Without `--apply` it only reports. `scripts/systemd/helix-telemetry-daily.*` runs it at 09:30 UTC on thelio, or at the next start when the machine was off. The service file says how to install it.
+
+- **Exit 0:** done. **Exit 3:** some request is still pending, and the totals were written. **Exit 1:** the mirror may be incomplete, so no totals were written.
+- Old files the server still lists are not trimmed. The log counts them: it means the lifecycle rule is missing.
+
+### Monthly totals
+
+`scripts/telemetry-totals.py` writes the counts that outlive the raw events, one JSON file per month:
+
+```bash
+scripts/telemetry-totals.py --out <folder> --check
+```
+
+- `devices_by_*` count devices by their latest value in the month. `*_events` count events, a resent event once. The month is the day an upload was received.
+- Nothing seen on fewer than 5 devices appears. It is inside `other`, or dropped and named in `suppressed`.
+- **A finished month is written once.** A later run skips it, because the raw events age out and get deleted. `--force` replaces it.
+- **Update the mirror first.** An incomplete mirror gives a short month, and that month is then final.
 
 ## Scripts
 
