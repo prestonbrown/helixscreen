@@ -67,7 +67,8 @@ WallSpeedTestOverlay::WallSpeedTestOverlay()
 
 void WallSpeedTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(any_clean_, 0, "wall_test_any_clean", subjects_);
-    UI_MANAGED_SUBJECT_INT(none_clean_, 1, "wall_test_none_clean", subjects_);
+    UI_MANAGED_SUBJECT_INT(unmarked_, 1, "wall_test_unmarked", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_best_, 0, "wall_test_has_best", subjects_);
     UI_MANAGED_SUBJECT_INT(has_last_, 0, "wall_test_has_last", subjects_);
     UI_MANAGED_SUBJECT_STRING(save_text_, save_buf_, "", "wall_test_save_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(last_, last_buf_, "", "wall_test_last", subjects_);
@@ -93,6 +94,7 @@ void WallSpeedTestOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_wall_speed_test_overlay().toggle(event_user_int(e).value_or(-1));
          }},
+        {"on_wall_test_clear", [](lv_event_t*) { get_wall_speed_test_overlay().clear_marks(); }},
         {"on_wall_test_save", [](lv_event_t*) { get_wall_speed_test_overlay().save(); }},
     });
 }
@@ -180,12 +182,17 @@ void WallSpeedTestOverlay::toggle(int band) {
             best_band_ = at;
             clean_[at] = true;
         } else if (*best_band_ == at) {
-            on_new_run();
+            best_band_.reset();
         } else {
             clean_[at] = !clean_[at];
         }
         publish();
     }
+}
+
+void WallSpeedTestOverlay::clear_marks() {
+    on_new_run();
+    publish();
 }
 
 wall_test::Result WallSpeedTestOverlay::result() const {
@@ -280,8 +287,10 @@ void WallSpeedTestOverlay::publish_test() {
         lv_subject_set_int(&band_clean_[i], mark);
     }
     const auto best = wall_test::judge(run_.values, clean_, best_band_).best;
-    lv_subject_set_int(&any_clean_, best ? 1 : 0);
-    lv_subject_set_int(&none_clean_, best ? 0 : 1);
+    const bool any = std::find(clean_.begin(), clean_.end(), true) != clean_.end();
+    lv_subject_set_int(&any_clean_, any ? 1 : 0);
+    lv_subject_set_int(&unmarked_, any ? 0 : 1);
+    lv_subject_set_int(&has_best_, best ? 1 : 0);
     lv_subject_set_string(&save_text_,
                           best ? fmt::format(fmt::runtime(lv_tr("Save {}")),
                                              max_flow::speed_label(static_cast<float>(*best)))
