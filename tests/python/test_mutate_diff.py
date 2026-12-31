@@ -826,6 +826,31 @@ def test_a_mutant_only_a_baseline_red_case_notices_survives(tmp_path):
     assert "SURVIVED" in r.stdout
 
 
+ALL_SKIPPED = ("a case that skips on its data\n"
+               "tests/unit/test_a.cpp:9: SKIPPED:\nexplicitly with messages:\n  no art for this size\n"
+               "=" * 79 + "\n"
+               "test cases:  1 |  0 passed | 1 skipped\n"
+               "assertions:   0 |   0 passed\n")
+
+
+def test_a_catch2_run_whose_every_case_skipped_is_green():
+    # Catch2 exits 4 when every case a shard ran was skipped: it finished and
+    # reported, named no failure, and says what the same case says inside an
+    # unsharded run that passed.
+    assert md.suite_outcome('catch2', 4, ALL_SKIPPED, 'catch2 shard 29') == (md.GREEN, '')
+
+
+def test_exit_4_without_catch2s_summary_judged_nothing():
+    state, why = md.suite_outcome('catch2', 4, 'Killed\n', 'catch2 shard 29')
+    assert state == md.INCONCLUSIVE
+    assert 'exited 4' in why
+
+
+def test_a_catch2_run_that_ran_no_case_judged_nothing():
+    output = "No test cases matched '[#test_x]~[.]~[slow]'\n"
+    assert md.suite_outcome('catch2', 2, output, 'catch2 shard 3')[0] == md.INCONCLUSIVE
+
+
 def _symlinked_submodule_repo(tmp_path):
     """A repo whose lib/sub is a gitlink moved between base and HEAD, with a
     symlink in the working tree where the submodule's checkout would be: the
