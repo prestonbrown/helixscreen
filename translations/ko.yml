@@ -1,5 +1,9 @@
 locale: ko
 translations:
+  Next Load: '다음 로드'
+  here now: '현재 여기'
+  'Use {} in': '{} 사용 위치'
+  'Use...': '사용...'
   'Not undone: {} changed since that save.': '실행 취소 불가: 해당 저장 이후 {}이(가) 변경되었습니다.'
   'Now tap every other band you would accept': '이제 받아들일 수 있는 다른 구간을 모두 누르세요'
   'Only one band is marked': '구간이 하나만 선택되었습니다'
@@ -7152,7 +7156,6 @@ translations:
   Use as bypass: '바이패스로 사용'
   Use first HID scanner found: '처음 감지된 HID 스캐너 사용'
   'Use for {}': '{}에 사용'
-  Use for Next Load: '다음 로드에 사용'
   Use printer type to select image: '프린터 유형에 따라 이미지 자동 선택'
   Use Scan: '스캔 사용'
   Use the default: '기본값 사용'

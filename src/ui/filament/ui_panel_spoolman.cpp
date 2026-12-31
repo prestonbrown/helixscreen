@@ -12,6 +12,7 @@
 
 #include "ams_state.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
@@ -244,6 +245,7 @@ bool SpoolmanPanel::show_for_place(lv_obj_t* parent, helix::ui::SpoolPlace place
 void SpoolmanPanel::on_activate() {
     // Call base class first
     OverlayBase::on_activate();
+    watch_places();
 
     spdlog::debug("[{}] on_activate()", get_name());
     covered_by_edit_ = false;
@@ -275,6 +277,34 @@ void SpoolmanPanel::on_activate() {
 #endif
 }
 
+void SpoolmanPanel::watch_places() {
+    if (choosing_) {
+        return;
+    }
+    helix::AmsState& ams = helix::AmsState::instance();
+    using helix::ui::observe;
+    // The first notification arrives before anything is listed and does nothing.
+    lanes_observer_ = observe<int>(
+        ams.get_slots_version_subject(), this,
+        [](SpoolmanPanel* self, int) {
+            if (!self->cached_spools_.empty()) {
+                self->preserve_scroll_ = true;
+                self->populate_spool_list();
+            }
+        },
+        ams.get_subjects_lifetime());
+    // The external spool is the active one where it feeds, so the list is read again.
+    external_observer_ = observe<int>(
+        ams.get_external_spool_color_subject(), this,
+        [](SpoolmanPanel* self, int) {
+            if (!self->cached_spools_.empty()) {
+                self->preserve_scroll_ = true;
+                self->load_spools(/*quiet=*/true);
+            }
+        },
+        ams.get_subjects_lifetime());
+}
+
 void SpoolmanPanel::on_ui_destroyed() {
 #if !defined(HELIX_PLATFORM_ESP32)
     helix::set_registry_session_listener({});
@@ -288,7 +318,10 @@ void SpoolmanPanel::on_deactivating(DeactivateReason reason) {
 #if !defined(HELIX_PLATFORM_ESP32)
     SpoolmanManager::instance().stop_spoolman_polling();
     helix::set_registry_session_listener({});
+    use_picker_.hide();
 #endif
+    lanes_observer_.reset();
+    external_observer_.reset();
     // Under the editor, or a view that opened by itself, the list will be handed back: the
     // rows stay put under it.
     if (reason == DeactivateReason::Suspended ||

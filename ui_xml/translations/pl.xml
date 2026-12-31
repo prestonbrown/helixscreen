@@ -3672,6 +3672,7 @@
   <translation tag="New spool" pl="Nowa szpula"/>
   <translation tag="Next" pl="Dalej"/>
   <translation tag="Next Layer" pl="Następna warstwa"/>
+  <translation tag="Next Load" pl="Następne ładowanie"/>
   <translation tag="Next Zone" pl="Następna strefa"/>
   <translation tag="Next Zone (~{} min)" pl="Następna strefa (~{} min)"/>
   <translation tag="Next load: #{}" pl="Następne ładowanie: #{}"/>
@@ -7014,7 +7015,6 @@
   <translation tag="Use an existing spool?" pl="Użyć istniejącej szpuli?"/>
   <translation tag="Use as bypass" pl="Użyj jako obejście"/>
   <translation tag="Use first HID scanner found" pl="Użyj pierwszego znalezionego skanera HID"/>
-  <translation tag="Use for Next Load" pl="Do następnego ładowania"/>
   <translation tag="Use for {}" pl="Użyj dla: {}"/>
   <translation tag="Use printer type to select image" pl="Dobierz obraz według typu drukarki"/>
   <translation tag="Use the default" pl="Użyj wartości domyślnej"/>
@@ -7023,6 +7023,8 @@
   <translation tag="Use {0} / {1}" pl="Użyj {0} / {1}"/>
   <translation tag="Use {:.1f} mm" pl="Użyj {:.1f} mm"/>
   <translation tag="Use {}" pl="Użyj {}"/>
+  <translation tag="Use {} in" pl="Użyj {} w"/>
+  <translation tag="Use..." pl="Użyj..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." pl="Dla szpul bez ceny w Spoolman. Ustaw tę samą walutę co w Spoolman."/>
   <translation tag="Used when a material has no entry" pl="Używane, gdy materiał nie ma wpisu"/>
   <translation tag="User Guide" pl="Podręcznik użytkownika"/>
@@ -7452,6 +7454,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" pl="helixscreen.env zignorowany: niezaufany łańcuch dowiązań"/>
   <translation tag="helixscreen.env ignored: writable by other users" pl="helixscreen.env zignorowany: zapisywalny przez innych użytkowników"/>
   <translation tag="helixscreen.env ignored: {}" pl="helixscreen.env zignorowany: {}"/>
+  <translation tag="here now" pl="teraz tutaj"/>
   <translation tag="homes, then moves fast" pl="bazuje, potem jedzie szybko"/>
   <translation tag="homes, then probes" pl="bazuje, potem mierzy"/>
   <translation tag="hotend" pl="hotend"/>

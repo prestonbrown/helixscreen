@@ -1,5 +1,9 @@
 locale: sv
 translations:
+  Next Load: 'Nästa laddning'
+  here now: 'här nu'
+  'Use {} in': 'Använd {} i'
+  'Use...': 'Använd...'
   'Not undone: {} changed since that save.': 'Ändringen kunde inte ångras: {} har ändrats sedan sparandet.'
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
@@ -7347,7 +7351,6 @@ translations:
   Use as bypass: Använd som förbikoppling
   Use first HID scanner found: Använd den första HID-skannern som hittas
   'Use for {}': 'Använd för {}'
-  Use for Next Load: Använd vid nästa inmatning
   Use printer type to select image: Använd skrivartypen för att välja bild
   Use Scan: Använd skanning
   Use the default: Använd standardvärdet

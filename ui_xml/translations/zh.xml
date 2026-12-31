@@ -3618,6 +3618,7 @@
   <translation tag="New spool" zh="新线轴"/>
   <translation tag="Next" zh="下一步"/>
   <translation tag="Next Layer" zh="下一层"/>
+  <translation tag="Next Load" zh="下次进料"/>
   <translation tag="Next Zone" zh="下一区间"/>
   <translation tag="Next Zone (~{} min)" zh="下一区间(约 {} 分钟)"/>
   <translation tag="Next load: #{}" zh="下次加载：#{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" zh="使用现有线轴？"/>
   <translation tag="Use as bypass" zh="用作旁路"/>
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
-  <translation tag="Use for Next Load" zh="用于下次加载"/>
   <translation tag="Use for {}" zh="用于 {}"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
   <translation tag="Use the default" zh="使用默认值"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" zh="使用 {0} / {1}"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>
   <translation tag="Use {}" zh="使用 {}"/>
+  <translation tag="Use {} in" zh="将{}用于"/>
+  <translation tag="Use..." zh="使用..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." zh="用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。"/>
   <translation tag="Used when a material has no entry" zh="材料没有条目时使用"/>
   <translation tag="User Guide" zh="用户指南"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" zh="已忽略 helixscreen.env：符号链接链不受信任"/>
   <translation tag="helixscreen.env ignored: writable by other users" zh="已忽略 helixscreen.env：其他用户可写入"/>
   <translation tag="helixscreen.env ignored: {}" zh="已忽略 helixscreen.env：{}"/>
+  <translation tag="here now" zh="当前在此"/>
   <translation tag="homes, then moves fast" zh="先回零，再快速移动"/>
   <translation tag="homes, then probes" zh="先回零，再探测"/>
   <translation tag="hotend" zh="热端"/>

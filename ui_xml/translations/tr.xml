@@ -3618,6 +3618,7 @@
   <translation tag="New spool" tr="Yeni makara"/>
   <translation tag="Next" tr="İleri"/>
   <translation tag="Next Layer" tr="Sonraki Katman"/>
+  <translation tag="Next Load" tr="Sonraki yükleme"/>
   <translation tag="Next Zone" tr="Sonraki bölge"/>
   <translation tag="Next Zone (~{} min)" tr="Sonraki Bölge (yaklaşık {} dk)"/>
   <translation tag="Next load: #{}" tr="Sonraki yükleme: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" tr="Mevcut makara kullanılsın mı?"/>
   <translation tag="Use as bypass" tr="Baypas olarak kullan"/>
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
-  <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
   <translation tag="Use for {}" tr="{} için kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
   <translation tag="Use the default" tr="Varsayılanı kullan"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" tr="{0} / {1} kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>
   <translation tag="Use {}" tr="{} kullan"/>
+  <translation tag="Use {} in" tr="{} şurada kullan"/>
+  <translation tag="Use..." tr="Kullan..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." tr="Spoolman&apos;da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin."/>
   <translation tag="Used when a material has no entry" tr="Malzeme için kayıt yoksa kullanılır"/>
   <translation tag="User Guide" tr="Kullanım Kılavuzu"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" tr="helixscreen.env yok sayıldı: güvenilmeyen sembolik bağlantı zinciri"/>
   <translation tag="helixscreen.env ignored: writable by other users" tr="helixscreen.env yok sayıldı: diğer kullanıcılar tarafından yazılabilir"/>
   <translation tag="helixscreen.env ignored: {}" tr="helixscreen.env yok sayıldı: {}"/>
+  <translation tag="here now" tr="şu an burada"/>
   <translation tag="homes, then moves fast" tr="referanslanır, ardından hızlı hareket eder"/>
   <translation tag="homes, then probes" tr="referans konumuna gider, sonra ölçüm yapar"/>
   <translation tag="hotend" tr="hotend"/>

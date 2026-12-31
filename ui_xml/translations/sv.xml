@@ -3636,6 +3636,7 @@
   <translation tag="New spool" sv="Ny spole"/>
   <translation tag="Next" sv="Nästa"/>
   <translation tag="Next Layer" sv="Nästa lager"/>
+  <translation tag="Next Load" sv="Nästa laddning"/>
   <translation tag="Next Zone" sv="Nästa zon"/>
   <translation tag="Next Zone (~{} min)" sv="Nästa zon (~{} min)"/>
   <translation tag="Next load: #{}" sv="Nästa inmatning: #{}"/>
@@ -6968,7 +6969,6 @@
   <translation tag="Use an existing spool?" sv="Använd en befintlig spole?"/>
   <translation tag="Use as bypass" sv="Använd som förbikoppling"/>
   <translation tag="Use first HID scanner found" sv="Använd den första HID-skannern som hittas"/>
-  <translation tag="Use for Next Load" sv="Använd vid nästa inmatning"/>
   <translation tag="Use for {}" sv="Använd för {}"/>
   <translation tag="Use printer type to select image" sv="Använd skrivartypen för att välja bild"/>
   <translation tag="Use the default" sv="Använd standardvärdet"/>
@@ -6977,6 +6977,8 @@
   <translation tag="Use {0} / {1}" sv="Använd {0} / {1}"/>
   <translation tag="Use {:.1f} mm" sv="Använd {:.1f} mm"/>
   <translation tag="Use {}" sv="Använd {}"/>
+  <translation tag="Use {} in" sv="Använd {} i"/>
+  <translation tag="Use..." sv="Använd..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." sv="Används för spolar utan pris i Spoolman. Ställ in samma valuta som i Spoolman."/>
   <translation tag="Used when a material has no entry" sv="Används när ett material saknar värde"/>
   <translation tag="User Guide" sv="Användarhandbok"/>
@@ -7404,6 +7406,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" sv="helixscreen.env ignoreras: opålitlig kedja av symboliska länkar"/>
   <translation tag="helixscreen.env ignored: writable by other users" sv="helixscreen.env ignoreras: skrivbar för andra användare"/>
   <translation tag="helixscreen.env ignored: {}" sv="helixscreen.env ignoreras: {}"/>
+  <translation tag="here now" sv="här nu"/>
   <translation tag="homes, then moves fast" sv="referenskörs och flyttas sedan snabbt"/>
   <translation tag="homes, then probes" sv="referenskörs och mäter sedan"/>
   <translation tag="hotend" sv="hotend"/>

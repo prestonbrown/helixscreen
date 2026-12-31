@@ -1,5 +1,9 @@
 locale: nl
 translations:
+  Next Load: 'Volgende lading'
+  here now: 'nu hier'
+  'Use {} in': '{} gebruiken in'
+  'Use...': 'Gebruiken...'
   'Not undone: {} changed since that save.': 'Niet ongedaan gemaakt: {} is gewijzigd sinds die opslag.'
   'Now tap every other band you would accept': 'Tik nu op elke andere band die goed genoeg is'
   'Only one band is marked': 'Er is maar één band gemarkeerd'
@@ -7303,7 +7307,6 @@ translations:
   Use as bypass: Als bypass gebruiken
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
   'Use for {}': 'Gebruiken voor {}'
-  Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
   Use the default: 'Standaard gebruiken'

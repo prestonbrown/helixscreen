@@ -10,10 +10,13 @@
 #include "ui_panel_spoolman.h"
 #include "ui_toast_manager.h"
 
+#include "ams_backend.h"
+#include "ams_next_spool.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_accounting_controller.h"
+#include "filament_display_name.h"
 #include "filament_op_execute.h"
 #include "format_utils.h"
 #include "i_moonraker_api.h"
@@ -70,7 +73,9 @@ void SpoolmanPanel::open_spool_menu(const SpoolInfo& spool, lv_obj_t* anchor) {
     // active spool — it is feeding the printer.
     helix::SpoolSourceCaps caps = shown_source()->caps();
     std::optional<helix::ui::SpoolmanContextMenu::UseOffer> use;
-    if (choosing_) {
+    if (!choosing_) {
+        use = {lv_tr("Use..."), ""};
+    } else {
         // Filling a place, Use stands for the active-spool actions.
         caps.active_spool = false;
         if (!row_choice(spool).current) {
@@ -100,15 +105,98 @@ void SpoolmanPanel::handle_scanned(const SpoolInfo& spool) {
     if (!find_cached_spool(spool.id)) {
         cached_spools_.push_back(spool);
     }
-    lv_obj_t* anchor = spool_list_;
+    open_spool_menu(*find_cached_spool(spool.id), row_for(spool.id));
+}
+
+lv_obj_t* SpoolmanPanel::row_for(int spool_id) const {
+    lv_obj_t* anchor = spool_list_.get();
     for (uint32_t i = 0; i < lv_obj_get_child_count(spool_list_.get()); ++i) {
-        lv_obj_t* row = lv_obj_get_child(spool_list_, static_cast<int32_t>(i));
+        lv_obj_t* row = lv_obj_get_child(spool_list_.get(), static_cast<int32_t>(i));
         if (!lv_obj_is_hidden(row) &&
-            static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))) == spool.id) {
+            static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))) == spool_id) {
             anchor = row;
         }
     }
-    open_spool_menu(*find_cached_spool(spool.id), anchor);
+    return anchor;
+}
+
+void SpoolmanPanel::ask_where(int spool_id) {
+    const SpoolInfo* found = find_cached_spool(spool_id);
+    if (!found || !spool_list_) {
+        return;
+    }
+    const SpoolInfo spool = *found;
+    std::vector<helix::ui::FilamentSlotPicker::Choice> rows;
+    std::vector<std::optional<helix::ui::SpoolPlace>> places; // unset: Next Load
+    const auto add = [&](helix::ui::SpoolPlace place) {
+        const helix::SlotInfo now = helix::ui::read_spool_place(place);
+        std::string note = helix::ui::spool_place_refusal(place, spool);
+        const bool refused = !note.empty();
+        if (!refused) {
+            if (spool.link().any() && helix::spool_link_of(now) == spool.link()) {
+                note = lv_tr("here now");
+            } else {
+                note = helix::compose_filament_label(now.brand, "", now.material);
+                if (note.empty()) {
+                    note = now.spoolman_id > 0 ? fmt::format("#{}", now.spoolman_id)
+                                               : std::string(lv_tr("empty"));
+                }
+            }
+        }
+        rows.push_back({place.label, note, refused});
+        places.emplace_back(std::move(place));
+    };
+    if (const helix::AmsBackend* backend = helix::AmsState::instance().get_backend()) {
+        const int lanes = backend->get_system_info().total_slots;
+        for (int i = 0; i < lanes; ++i) {
+            add(helix::ui::lane_place(i));
+        }
+    }
+    add(helix::ui::external_place());
+    const helix::INextSpoolAssign* next = helix::ui::next_spool_assign();
+    if (next && shown_source()->caps().active_spool) {
+        const char* refusal = next->next_spool_refusal();
+        rows.push_back({lv_tr("Next Load"), refusal ? lv_tr(refusal) : "", refusal != nullptr});
+        places.emplace_back(std::nullopt);
+    }
+
+    const uint64_t generation = helix::AmsState::instance().backend_generation();
+    if (places.size() == 1) {
+        use_in(spool, places.front(), generation);
+        return;
+    }
+    helix::ui::FilamentSlotPicker::Options options;
+    options.title = fmt::format(fmt::runtime(lv_tr("Use {} in")), spool.list_name());
+    options.highlight_trigger = false;
+    options.centered = true;
+    options.extra_choices = std::move(rows);
+    use_picker_.show(
+        lv_screen_active(), row_for(spool_id), {}, helix::ui::FilamentSlotPicker::Selection{},
+        [this, tok = lifetime_.token(), spool, places = std::move(places),
+         generation](const helix::ui::FilamentSlotPicker::Selection& sel) {
+            if (tok.expired() || sel.extra_index < 0 ||
+                sel.extra_index >= static_cast<int>(places.size())) {
+                return; // L081_OK: a tap runs on the main thread
+            }
+            use_in(spool, places[static_cast<size_t>(sel.extra_index)], generation);
+        },
+        options);
+}
+
+void SpoolmanPanel::use_in(const SpoolInfo& spool,
+                           const std::optional<helix::ui::SpoolPlace>& place, uint64_t generation) {
+    if (generation != helix::AmsState::instance().backend_generation()) {
+        ToastManager::instance().show(ToastSeverity::WARNING,
+                                      lv_tr("Not saved: the printer changed."), 3000);
+        return;
+    }
+    if (place) {
+        helix::ui::assign_spool(*place, {spool, {}}, get_moonraker_api(), nullptr);
+        return;
+    }
+    // The record in hand names the spool in the next-load line.
+    SpoolmanManager::cache_identity(spool);
+    helix::ui::assign_next_load(spool.id);
 }
 
 void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action,
@@ -117,7 +205,11 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
 
     switch (action) {
     case MenuAction::USE:
-        use_spool(spool_id);
+        if (choosing_) {
+            use_spool(spool_id);
+        } else {
+            ask_where(spool_id);
+        }
         break;
 
     case MenuAction::SET_ACTIVE:
@@ -126,14 +218,6 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
 
     case MenuAction::EDIT:
         show_edit_modal(spool_id);
-        break;
-
-    case MenuAction::NEXT_LOAD:
-        // The record in hand names the spool in the next-load line.
-        if (const SpoolInfo* spool = find_cached_spool(spool_id)) {
-            SpoolmanManager::cache_identity(*spool);
-        }
-        helix::ui::assign_next_load(spool_id);
         break;
 
 #if HELIX_HAS_LABEL_PRINTER

@@ -7,6 +7,7 @@
 #include "ui_spoolman_list_view.h"
 #include "ui_widget_ref.h"
 
+#include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "overlay_base.h"
@@ -16,6 +17,7 @@
 #include "spoolman_types.h" // For SpoolInfo
 #include "subject_managed_panel.h"
 #if !defined(HELIX_PLATFORM_ESP32) // the K-Touch image has no row menu or spool editor
+#include "ui_filament_slot_picker.h"
 #include "ui_spool_wizard.h"
 #include "ui_spoolman_context_menu.h"
 #include "ui_spoolman_edit_overlay.h"
@@ -133,6 +135,10 @@ class SpoolmanPanel : public OverlayBase {
 
     // Virtualized List View
     helix::ui::SpoolmanListView list_view_;
+    /// While browsing, the rows follow what the lanes and the external spool hold.
+    ObserverGuard lanes_observer_;
+    ObserverGuard external_observer_;
+    void watch_places();
     /// Set by before_show(): the next activation is a fresh open, not an uncover.
     bool fresh_open_ = false;
     /// The spool editor or the scanner is over the list: the list, source and filters stay
@@ -204,10 +210,19 @@ class SpoolmanPanel : public OverlayBase {
 #if HELIX_HAS_LABEL_PRINTER
     void print_label_for_spool(int spool_id);
 #endif
+    /// "Use..." while browsing: asks which place the spool goes to, or takes the only one.
+    void ask_where(int spool_id);
+    /// @p place unset: the next lane loaded. @p generation is the filament backend asked about.
+    void use_in(const SpoolInfo& spool, const std::optional<helix::ui::SpoolPlace>& place,
+                uint64_t generation);
+    /// The row showing @p spool_id, else the list itself.
+    [[nodiscard]] lv_obj_t* row_for(int spool_id) const;
+
     /// Opens the add wizard, or the add form where the source has no catalog.
     void add_spool();
 
     helix::ui::SpoolmanContextMenu context_menu_;
+    helix::ui::FilamentSlotPicker use_picker_;
     helix::ui::SpoolEditOverlay edit_panel_;
 #endif
 

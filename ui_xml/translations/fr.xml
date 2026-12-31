@@ -3626,6 +3626,7 @@
   <translation tag="New spool" fr="Nouvelle bobine"/>
   <translation tag="Next" fr="Suivant"/>
   <translation tag="Next Layer" fr="Couche suivante"/>
+  <translation tag="Next Load" fr="Prochain chargement"/>
   <translation tag="Next Zone" fr="Zone suivante"/>
   <translation tag="Next Zone (~{} min)" fr="Zone suiv. (~{} min)"/>
   <translation tag="Next load: #{}" fr="Prochain chargement : #{}"/>
@@ -6953,7 +6954,6 @@
   <translation tag="Use an existing spool?" fr="Utiliser une bobine existante ?"/>
   <translation tag="Use as bypass" fr="Utiliser comme bypass"/>
   <translation tag="Use first HID scanner found" fr="Utiliser le premier scanner HID trouvé"/>
-  <translation tag="Use for Next Load" fr="Pour le prochain chargement"/>
   <translation tag="Use for {}" fr="Utiliser pour {}"/>
   <translation tag="Use printer type to select image" fr="Utiliser le type d&apos;imprimante pour sélectionner l&apos;image"/>
   <translation tag="Use the default" fr="Utiliser la valeur par défaut"/>
@@ -6962,6 +6962,8 @@
   <translation tag="Use {0} / {1}" fr="À {0} / {1}"/>
   <translation tag="Use {:.1f} mm" fr="Utiliser {:.1f} mm"/>
   <translation tag="Use {}" fr="Utiliser {}"/>
+  <translation tag="Use {} in" fr="Utiliser {} dans"/>
+  <translation tag="Use..." fr="Utiliser..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." fr="Pour les bobines sans prix dans Spoolman. Choisissez la même devise que Spoolman."/>
   <translation tag="Used when a material has no entry" fr="Utilisé quand un matériau n&apos;a pas d&apos;entrée"/>
   <translation tag="User Guide" fr="Guide d&apos;utilisation"/>
@@ -7388,6 +7390,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" fr="helixscreen.env ignoré : chaîne de liens symboliques non fiable"/>
   <translation tag="helixscreen.env ignored: writable by other users" fr="helixscreen.env ignoré : accessible en écriture aux autres utilisateurs"/>
   <translation tag="helixscreen.env ignored: {}" fr="helixscreen.env ignoré : {}"/>
+  <translation tag="here now" fr="ici"/>
   <translation tag="homes, then moves fast" fr="prise d&apos;origine, puis mouvements rapides"/>
   <translation tag="homes, then probes" fr="prise d&apos;origine, puis palpage"/>
   <translation tag="hotend" fr="hotend"/>

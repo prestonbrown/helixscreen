@@ -101,6 +101,18 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
     void use(int id) {
         tap(row_of(id), "row_use");
     }
+    /// Spool @p id's menu, opened as a tap on its row does.
+    void open_menu(int id) {
+        lv_obj_send_event(row_of(id), LV_EVENT_CLICKED, nullptr);
+        settle();
+    }
+    /// Open My Spools to browse, and ask where spool @p id goes.
+    void ask_where(int id) {
+        REQUIRE(list().show(test_screen()));
+        settle();
+        open_menu(id);
+        tap(lv_screen_active(), "btn_use");
+    }
     void settle() {
         for (int i = 0; i < 4; ++i) {
             UpdateQueue::instance().drain();
@@ -158,12 +170,19 @@ TEST_CASE_METHOD(RegistryEditorFixture,
 
 TEST_CASE_METHOD(RegistryEditorFixture, "Use for in a row's menu fills the place with that spool",
                  "[local_spools][ams_edit_overlay]") {
-    REQUIRE(open_list(1));
-    lv_obj_send_event(row_of(4), LV_EVENT_CLICKED, nullptr);
-    settle();
-    CHECK(local_spool_in(1) == 0); // the tap only opens the menu
-    tap(lv_screen_active(), "btn_use");
+    const bool browsing = GENERATE(false, true);
+    CAPTURE(browsing);
+    if (browsing) {
+        ask_where(4);
+        tap(lv_screen_active(), "extra_choice_1");
+    } else {
+        REQUIRE(open_list(1));
+        open_menu(4);
+        CHECK(local_spool_in(1) == 0); // the tap only opens the menu
+        tap(lv_screen_active(), "btn_use");
+    }
     CHECK(local_spool_in(1) == 4);
+    CHECK(list_open() == browsing);
     for (int slot : {0, 2, 3}) {
         CHECK(local_spool_in(slot) == 0);
     }
@@ -178,9 +197,15 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     REQUIRE(backend->slot_is_actively_loaded(0));
     const bool printing = GENERATE(true, false);
     CAPTURE(printing);
-    REQUIRE(open_list(2));
+    const bool asked = GENERATE(false, true);
+    CAPTURE(asked);
+    if (asked) {
+        ask_where(3);
+    } else {
+        REQUIRE(open_list(2));
+    }
     const json lanes = producer.registry()["lanes"];
-    // Both happen while the list is open, with Use offered.
+    // Both happen with Use offered: in the row, or in the question already up.
     if (printing) {
         get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
     } else {
@@ -189,12 +214,12 @@ TEST_CASE_METHOD(RegistryEditorFixture,
         helix::AmsState::instance().set_backend(std::move(next));
     }
     settle();
-    use(3);
+    asked ? tap(lv_screen_active(), "extra_choice_2") : use(3);
     CHECK(producer.registry()["lanes"] == lanes);
     CHECK(local_spool_in(2) == 0);
-    // A refused spool leaves its list up to pick another; a list for a printer that is gone
-    // closes.
-    CHECK(list_open() == printing);
+    // A refused spool leaves its list up to pick another, and so does a browsed list; a list
+    // filling a place of a printer that is gone closes.
+    CHECK(list_open() == (printing || asked));
     get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
     if (list_open()) {
         helix::nav::go_back();

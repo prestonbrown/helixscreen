@@ -1,5 +1,9 @@
 locale: ja
 translations:
+  Next Load: '次のロード'
+  here now: '現在ここ'
+  'Use {} in': '{}の使用先'
+  'Use...': '使用...'
   'Not undone: {} changed since that save.': '元に戻せません: 保存後に{}が変更されました。'
   'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
   'Only one band is marked': '1つの帯だけが選択されています'
@@ -7183,7 +7187,6 @@ translations:
   Use as bypass: "バイパスとして使用"
   Use first HID scanner found: '最初に見つかった HID スキャナーを使用'
   'Use for {}': '{} に使う'
-  Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
   Use the default: '既定値を使う'

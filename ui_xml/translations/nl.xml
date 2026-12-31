@@ -3618,6 +3618,7 @@
   <translation tag="New spool" nl="Nieuwe spoel"/>
   <translation tag="Next" nl="Volgende"/>
   <translation tag="Next Layer" nl="Volgende laag"/>
+  <translation tag="Next Load" nl="Volgende lading"/>
   <translation tag="Next Zone" nl="Volgende zone"/>
   <translation tag="Next Zone (~{} min)" nl="Volgende zone (~{} min)"/>
   <translation tag="Next load: #{}" nl="Volgende lading: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" nl="Bestaande spoel gebruiken?"/>
   <translation tag="Use as bypass" nl="Als bypass gebruiken"/>
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
-  <translation tag="Use for Next Load" nl="Voor volgende lading"/>
   <translation tag="Use for {}" nl="Gebruiken voor {}"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
   <translation tag="Use the default" nl="Standaard gebruiken"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" nl="{0} / {1} gebruiken"/>
   <translation tag="Use {:.1f} mm" nl="{:.1f} mm gebruiken"/>
   <translation tag="Use {}" nl="{} gebruiken"/>
+  <translation tag="Use {} in" nl="{} gebruiken in"/>
+  <translation tag="Use..." nl="Gebruiken..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." nl="Voor spoelen zonder prijs in Spoolman. Stel dezelfde valuta in als in Spoolman."/>
   <translation tag="Used when a material has no entry" nl="Gebruikt als een materiaal geen invoer heeft"/>
   <translation tag="User Guide" nl="Gebruikershandleiding"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" nl="helixscreen.env genegeerd: onbetrouwbare symlinkketen"/>
   <translation tag="helixscreen.env ignored: writable by other users" nl="helixscreen.env genegeerd: schrijfbaar voor andere gebruikers"/>
   <translation tag="helixscreen.env ignored: {}" nl="helixscreen.env genegeerd: {}"/>
+  <translation tag="here now" nl="nu hier"/>
   <translation tag="homes, then moves fast" nl="homet, beweegt dan snel"/>
   <translation tag="homes, then probes" nl="homet, probet dan"/>
   <translation tag="hotend" nl="hotend"/>

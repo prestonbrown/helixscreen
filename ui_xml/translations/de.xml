@@ -3618,6 +3618,7 @@
   <translation tag="New spool" de="Neue Spule"/>
   <translation tag="Next" de="Weiter"/>
   <translation tag="Next Layer" de="Nächste Schicht"/>
+  <translation tag="Next Load" de="Nächstes Laden"/>
   <translation tag="Next Zone" de="Nächste Zone"/>
   <translation tag="Next Zone (~{} min)" de="Nächste (~{} Min)"/>
   <translation tag="Next load: #{}" de="Nächste Ladung: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" de="Vorhandene Spule verwenden?"/>
   <translation tag="Use as bypass" de="Als Bypass nutzen"/>
   <translation tag="Use first HID scanner found" de="Ersten gefundenen HID-Scanner verwenden"/>
-  <translation tag="Use for Next Load" de="Für nächste Ladung"/>
   <translation tag="Use for {}" de="Für {} nutzen"/>
   <translation tag="Use printer type to select image" de="Druckertyp zur Bildauswahl verwenden"/>
   <translation tag="Use the default" de="Standard verwenden"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" de="{0} / {1} nutzen"/>
   <translation tag="Use {:.1f} mm" de="{:.1f} mm verwenden"/>
   <translation tag="Use {}" de="{} verwenden"/>
+  <translation tag="Use {} in" de="{} verwenden in"/>
+  <translation tag="Use..." de="Verwenden..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." de="Für Spulen ohne Preis in Spoolman. Stelle dieselbe Währung wie in Spoolman ein."/>
   <translation tag="Used when a material has no entry" de="Gilt für Materialien ohne eigenen Eintrag"/>
   <translation tag="User Guide" de="Benutzerhandbuch"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" de="helixscreen.env ignoriert: nicht vertrauenswürdige Symlink-Kette"/>
   <translation tag="helixscreen.env ignored: writable by other users" de="helixscreen.env ignoriert: von anderen Benutzern beschreibbar"/>
   <translation tag="helixscreen.env ignored: {}" de="helixscreen.env ignoriert: {}"/>
+  <translation tag="here now" de="jetzt hier"/>
   <translation tag="homes, then moves fast" de="referenziert, dann schnelle Bewegungen"/>
   <translation tag="homes, then probes" de="referenziert, dann Abtasten"/>
   <translation tag="hotend" de="Hotend"/>

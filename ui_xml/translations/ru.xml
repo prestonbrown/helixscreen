@@ -3672,6 +3672,7 @@
   <translation tag="New spool" ru="Новая катушка"/>
   <translation tag="Next" ru="Далее"/>
   <translation tag="Next Layer" ru="Следующий слой"/>
+  <translation tag="Next Load" ru="Следующая загрузка"/>
   <translation tag="Next Zone" ru="Следующая зона"/>
   <translation tag="Next Zone (~{} min)" ru="След. зона (~{} мин)"/>
   <translation tag="Next load: #{}" ru="Следующая загрузка: #{}"/>
@@ -7014,7 +7015,6 @@
   <translation tag="Use an existing spool?" ru="Использовать существующую катушку?"/>
   <translation tag="Use as bypass" ru="Использовать как обход"/>
   <translation tag="Use first HID scanner found" ru="Использовать первый найденный HID-сканер"/>
-  <translation tag="Use for Next Load" ru="Для следующей загрузки"/>
   <translation tag="Use for {}" ru="Использовать для: {}"/>
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
   <translation tag="Use the default" ru="Использовать по умолчанию"/>
@@ -7023,6 +7023,8 @@
   <translation tag="Use {0} / {1}" ru="Взять {0} / {1}"/>
   <translation tag="Use {:.1f} mm" ru="Использовать {:.1f} mm"/>
   <translation tag="Use {}" ru="Использовать {}"/>
+  <translation tag="Use {} in" ru="Использовать {} в"/>
+  <translation tag="Use..." ru="Использовать..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ru="Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman."/>
   <translation tag="Used when a material has no entry" ru="Используется, если у материала нет записи"/>
   <translation tag="User Guide" ru="Руководство пользователя"/>
@@ -7452,6 +7454,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" ru="helixscreen.env проигнорирован: недоверенная цепочка символических ссылок"/>
   <translation tag="helixscreen.env ignored: writable by other users" ru="helixscreen.env проигнорирован: доступен на запись другим пользователям"/>
   <translation tag="helixscreen.env ignored: {}" ru="helixscreen.env проигнорирован: {}"/>
+  <translation tag="here now" ru="сейчас здесь"/>
   <translation tag="homes, then moves fast" ru="парковка, затем быстрые движения"/>
   <translation tag="homes, then probes" ru="парковка, затем измерение"/>
   <translation tag="hotend" ru="хотенда"/>

@@ -1,5 +1,9 @@
 locale: ru
 translations:
+  Next Load: 'Следующая загрузка'
+  here now: 'сейчас здесь'
+  'Use {} in': 'Использовать {} в'
+  'Use...': 'Использовать...'
   'Not undone: {} changed since that save.': 'Не отменено: {} изменился после сохранения.'
   'Now tap every other band you would accept': 'Теперь нажмите на все остальные приемлемые полосы'
   'Only one band is marked': 'Отмечена только одна полоса'
@@ -7183,7 +7187,6 @@ translations:
   Use as bypass: "Использовать как обход"
   Use first HID scanner found: 'Использовать первый найденный HID-сканер'
   'Use for {}': 'Использовать для: {}'
-  Use for Next Load: 'Для следующей загрузки'
   Use printer type to select image: Использовать тип принтера для выбора изображения
   Use Scan: Взять скан
   Use the default: 'Использовать по умолчанию'

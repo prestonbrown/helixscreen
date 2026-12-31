@@ -1,5 +1,9 @@
 locale: en
 translations:
+  Next Load: 'Next Load'
+  here now: 'here now'
+  'Use {} in': 'Use {} in'
+  'Use...': 'Use...'
   'Not undone: {} changed since that save.': 'Not undone: {} changed since that save.'
   'Now tap every other band you would accept': 'Now tap every other band you would accept'
   'Only one band is marked': 'Only one band is marked'
@@ -7151,7 +7155,6 @@ translations:
   Use as bypass: Use as bypass
   Use first HID scanner found: Use first HID scanner found
   'Use for {}': 'Use for {}'
-  Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan
   Use the default: Use the default

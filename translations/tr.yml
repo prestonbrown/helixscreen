@@ -1,5 +1,9 @@
 locale: tr
 translations:
+  Next Load: 'Sonraki yükleme'
+  here now: 'şu an burada'
+  'Use {} in': '{} şurada kullan'
+  'Use...': 'Kullan...'
   'Not undone: {} changed since that save.': 'Geri alınamadı: {} son kayıttan sonra değişti.'
   'Now tap every other band you would accept': 'Şimdi kabul edeceğiniz diğer tüm bantlara dokunun'
   'Only one band is marked': 'Yalnızca bir bant işaretli'
@@ -7061,7 +7065,6 @@ translations:
   "Use as bypass": "Baypas olarak kullan"
   "Use first HID scanner found": "Bulunan ilk HID tarayıcıyı kullan"
   'Use for {}': '{} için kullan'
-  Use for Next Load: 'Sonraki yüklemede kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"
   Use the default: 'Varsayılanı kullan'

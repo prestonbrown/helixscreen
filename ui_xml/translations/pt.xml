@@ -3618,6 +3618,7 @@
   <translation tag="New spool" pt="Novo carretel"/>
   <translation tag="Next" pt="Próximo"/>
   <translation tag="Next Layer" pt="Próxima camada"/>
+  <translation tag="Next Load" pt="Próxima carga"/>
   <translation tag="Next Zone" pt="Próxima zona"/>
   <translation tag="Next Zone (~{} min)" pt="Próx. zona (~{} min)"/>
   <translation tag="Next load: #{}" pt="Próximo carregamento: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" pt="Usar um carretel existente?"/>
   <translation tag="Use as bypass" pt="Usar como bypass"/>
   <translation tag="Use first HID scanner found" pt="Usar o primeiro leitor HID encontrado"/>
-  <translation tag="Use for Next Load" pt="Para o próximo carregamento"/>
   <translation tag="Use for {}" pt="Usar em {}"/>
   <translation tag="Use printer type to select image" pt="Usar tipo de impressora para selecionar imagem"/>
   <translation tag="Use the default" pt="Usar o padrão"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" pt="Usar {0} / {1}"/>
   <translation tag="Use {:.1f} mm" pt="Usar {:.1f} mm"/>
   <translation tag="Use {}" pt="Usar {}"/>
+  <translation tag="Use {} in" pt="Usar {} em"/>
+  <translation tag="Use..." pt="Usar..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." pt="Para carretéis sem preço no Spoolman. Defina a mesma moeda do Spoolman."/>
   <translation tag="Used when a material has no entry" pt="Usado quando um material não tem entrada"/>
   <translation tag="User Guide" pt="Guia do usuário"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" pt="helixscreen.env ignorado: cadeia de links simbólicos não confiável"/>
   <translation tag="helixscreen.env ignored: writable by other users" pt="helixscreen.env ignorado: gravável por outros usuários"/>
   <translation tag="helixscreen.env ignored: {}" pt="helixscreen.env ignorado: {}"/>
+  <translation tag="here now" pt="está aqui"/>
   <translation tag="homes, then moves fast" pt="faz home e depois se move rápido"/>
   <translation tag="homes, then probes" pt="faz home e depois mede"/>
   <translation tag="hotend" pt="hotend"/>

@@ -3618,6 +3618,7 @@
   <translation tag="New spool" en="New spool"/>
   <translation tag="Next" en="Next"/>
   <translation tag="Next Layer" en="Next Layer"/>
+  <translation tag="Next Load" en="Next Load"/>
   <translation tag="Next Zone" en="Next Zone"/>
   <translation tag="Next Zone (~{} min)" en="Next Zone (~{} min)"/>
   <translation tag="Next load: #{}" en="Next load: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" en="Use an existing spool?"/>
   <translation tag="Use as bypass" en="Use as bypass"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
-  <translation tag="Use for Next Load" en="Use for Next Load"/>
   <translation tag="Use for {}" en="Use for {}"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the default" en="Use the default"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" en="Use {0} / {1}"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>
   <translation tag="Use {}" en="Use {}"/>
+  <translation tag="Use {} in" en="Use {} in"/>
+  <translation tag="Use..." en="Use..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." en="Used for spools without a price in Spoolman. Set the same currency Spoolman uses."/>
   <translation tag="Used when a material has no entry" en="Used when a material has no entry"/>
   <translation tag="User Guide" en="User Guide"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" en="helixscreen.env ignored: untrusted symlink chain"/>
   <translation tag="helixscreen.env ignored: writable by other users" en="helixscreen.env ignored: writable by other users"/>
   <translation tag="helixscreen.env ignored: {}" en="helixscreen.env ignored: {}"/>
+  <translation tag="here now" en="here now"/>
   <translation tag="homes, then moves fast" en="homes, then moves fast"/>
   <translation tag="homes, then probes" en="homes, then probes"/>
   <translation tag="hotend" en="hotend"/>

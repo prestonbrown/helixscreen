@@ -1,5 +1,9 @@
 locale: it
 translations:
+  Next Load: 'Prossimo caricamento'
+  here now: 'ora qui'
+  'Use {} in': 'Usa {} in'
+  'Use...': 'Usa...'
   'Not undone: {} changed since that save.': 'Non annullato: {} è cambiato da quel salvataggio.'
   'Now tap every other band you would accept': 'Ora tocca tutte le altre fasce che accetteresti'
   'Only one band is marked': 'È segnata una sola fascia'
@@ -7183,7 +7187,6 @@ translations:
   Use as bypass: "Usa come bypass"
   Use first HID scanner found: 'Usa il primo scanner HID trovato'
   'Use for {}': 'Usa per {}'
-  Use for Next Load: 'Per il prossimo caricamento'
   Use printer type to select image: Usa il tipo di stampante per selezionare l'immagine
   Use Scan: Usa scansione
   Use the default: 'Usa il valore predefinito'

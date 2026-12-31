@@ -3618,6 +3618,7 @@
   <translation tag="New spool" ko="새 스풀"/>
   <translation tag="Next" ko="다음"/>
   <translation tag="Next Layer" ko="다음 레이어"/>
+  <translation tag="Next Load" ko="다음 로드"/>
   <translation tag="Next Zone" ko="다음 영역"/>
   <translation tag="Next Zone (~{} min)" ko="다음 영역 (약 {}분)"/>
   <translation tag="Next load: #{}" ko="다음 로드: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?" ko="기존 스풀을 사용할까요?"/>
   <translation tag="Use as bypass" ko="바이패스로 사용"/>
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
-  <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
   <translation tag="Use for {}" ko="{}에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
   <translation tag="Use the default" ko="기본값 사용"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}" ko="{0} / {1} 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>
+  <translation tag="Use {} in" ko="{} 사용 위치"/>
+  <translation tag="Use..." ko="사용..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ko="Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요."/>
   <translation tag="Used when a material has no entry" ko="재질 항목이 없을 때 사용됨"/>
   <translation tag="User Guide" ko="사용 설명서"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" ko="helixscreen.env 무시됨: 신뢰할 수 없는 심볼릭 링크 경로"/>
   <translation tag="helixscreen.env ignored: writable by other users" ko="helixscreen.env 무시됨: 다른 사용자에게 쓰기 권한이 있음"/>
   <translation tag="helixscreen.env ignored: {}" ko="helixscreen.env 무시됨: {}"/>
+  <translation tag="here now" ko="현재 여기"/>
   <translation tag="homes, then moves fast" ko="원점 복귀 후 고속 이동"/>
   <translation tag="homes, then probes" ko="원점 복귀 후 프로빙"/>
   <translation tag="hotend" ko="핫엔드"/>

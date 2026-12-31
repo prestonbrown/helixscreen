@@ -3618,6 +3618,7 @@
   <translation tag="New spool"/>
   <translation tag="Next"/>
   <translation tag="Next Layer"/>
+  <translation tag="Next Load"/>
   <translation tag="Next Zone"/>
   <translation tag="Next Zone (~{} min)"/>
   <translation tag="Next load: #{}"/>
@@ -6945,7 +6946,6 @@
   <translation tag="Use an existing spool?"/>
   <translation tag="Use as bypass"/>
   <translation tag="Use first HID scanner found"/>
-  <translation tag="Use for Next Load"/>
   <translation tag="Use for {}" uk="Використати для: {}"/>
   <translation tag="Use printer type to select image"/>
   <translation tag="Use the default"/>
@@ -6954,6 +6954,8 @@
   <translation tag="Use {0} / {1}"/>
   <translation tag="Use {:.1f} mm"/>
   <translation tag="Use {}"/>
+  <translation tag="Use {} in"/>
+  <translation tag="Use..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses."/>
   <translation tag="Used when a material has no entry"/>
   <translation tag="User Guide"/>
@@ -7380,6 +7382,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain"/>
   <translation tag="helixscreen.env ignored: writable by other users"/>
   <translation tag="helixscreen.env ignored: {}"/>
+  <translation tag="here now"/>
   <translation tag="homes, then moves fast"/>
   <translation tag="homes, then probes"/>
   <translation tag="hotend"/>

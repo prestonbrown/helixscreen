@@ -2,6 +2,10 @@
 # Write the apostrophe as ’ (U+2019): the fonts have no U+02BC.
 locale: uk
 translations:
+  Next Load: ''
+  here now: ''
+  'Use {} in': ''
+  'Use...': ''
   'Not undone: {} changed since that save.': ''
   'Now tap every other band you would accept': ''
   'Only one band is marked': ''
@@ -7146,7 +7150,6 @@ translations:
   Use as bypass: ''
   Use first HID scanner found: ''
   'Use for {}': 'Використати для: {}'
-  Use for Next Load: ''
   Use printer type to select image: ''
   Use Scan: ''
   Use the default: ''

@@ -54,11 +54,10 @@ class SpoolmanContextMenu : public ContextMenu {
         DUPLICATE,   ///< Create a fresh copy of this spool
         ARCHIVE,     ///< Archive this spool (hide it from the list)
         DELETE,      ///< Delete this spool
-        NEXT_LOAD,   ///< Assign this spool to whichever lane is loaded next
-        USE          ///< Put this spool in the place the list fills
+        USE          ///< Put this spool in the place the list fills, or ask where
     };
 
-    /// The first entry of a list filling a place.
+    /// The first entry: "Use for Lane 3" filling a place, "Use..." browsing.
     struct UseOffer {
         std::string text;    ///< "Use for Lane 3"
         std::string refusal; ///< why it cannot go there now, "" when it can
@@ -86,7 +85,7 @@ class SpoolmanContextMenu : public ContextMenu {
      * @param currency Spoolman's currency code for the price line; the line is
      *        hidden when the spool and its filament carry no price.
      * @param caps What the spool's source can do; an item it cannot do is left out.
-     * @param use Offered first, by a list filling a place.
+     * @param use Offered first.
      * @return true if menu was shown successfully
      */
     bool show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, lv_obj_t* near_widget,
@@ -129,7 +128,6 @@ class SpoolmanContextMenu : public ContextMenu {
     // Event Handlers
     void handle_use();
     void handle_set_active();
-    void handle_next_load();
     void handle_edit();
     void handle_print_label();
     void handle_duplicate();
@@ -146,7 +144,6 @@ class SpoolmanContextMenu : public ContextMenu {
     static SpoolmanContextMenu* get_active_instance();
     static void on_use_cb(lv_event_t* e);
     static void on_set_active_cb(lv_event_t* e);
-    static void on_next_load_cb(lv_event_t* e);
     static void on_edit_cb(lv_event_t* e);
     static void on_print_label_cb(lv_event_t* e);
     static void on_duplicate_cb(lv_event_t* e);

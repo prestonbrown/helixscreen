@@ -1,5 +1,9 @@
 locale: de
 translations:
+  Next Load: 'Nächstes Laden'
+  here now: 'jetzt hier'
+  'Use {} in': '{} verwenden in'
+  'Use...': 'Verwenden...'
   'Not undone: {} changed since that save.': 'Nicht rückgängig gemacht: {} hat sich seitdem geändert.'
   'Now tap every other band you would accept': 'Tippe jetzt auf jedes andere Band, das gut genug ist'
   'Only one band is marked': 'Nur ein Band ist markiert'
@@ -7183,7 +7187,6 @@ translations:
   Use as bypass: "Als Bypass nutzen"
   Use first HID scanner found: 'Ersten gefundenen HID-Scanner verwenden'
   'Use for {}': 'Für {} nutzen'
-  Use for Next Load: 'Für nächste Ladung'
   Use printer type to select image: Druckertyp zur Bildauswahl verwenden
   Use Scan: Scan verwenden
   Use the default: 'Standard verwenden'
