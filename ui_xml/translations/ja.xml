@@ -2292,7 +2292,7 @@
   <translation tag="Filename" ja="ファイル名"/>
   <translation tag="Files" ja="ファイル"/>
   <translation tag="Fill it yourself" ja="自分で配置"/>
-  <translation tag="Filled to the tip" ja="先端まで埋まっている"/>
+  <translation tag="Filled to the tip" ja="先端まで充填"/>
   <translation tag="Filter" ja="フィルター"/>
   <translation tag="Filter Fan" ja="フィルターファン"/>
   <translation tag="Find the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
@@ -5735,7 +5735,7 @@
   <translation tag="Tap the bed&apos;s front-right corner" ja="ベッドの手前右の角をタップ"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" ja="十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d"/>
   <translation tag="Tap the highest number whose lines are still joined" ja="線がまだつながっているパッチのうち最も大きい数値をタップ"/>
-  <translation tag="Tap the last V that is filled to its tip" ja="先端まで埋まっている最後の V をタップ"/>
+  <translation tag="Tap the last V that is filled to its tip" ja="先端まで充填されている最後の V をタップ"/>
   <translation tag="Tap the light" ja="ライトをタップ"/>
   <translation tag="Tap the nozzle tip" ja="ノズルの先端をタップ"/>
   <translation tag="Tap the part cooling fan" ja="パーツ冷却ファンをタップ"/>
@@ -6374,8 +6374,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ja="更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ja="更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。"/>
   <translation tag="The updater stopped. Try the update again." ja="更新ツールが停止しました。もう一度更新してください。"/>
-  <translation tag="The usual range for direct drive" ja="ダイレクトドライブの一般的な範囲"/>
-  <translation tag="The usual range with a Bowden tube" ja="ボーデンチューブの一般的な範囲"/>
+  <translation tag="The usual range for direct drive" ja="ダイレクトドライブの標準的な範囲"/>
+  <translation tag="The usual range with a Bowden tube" ja="ボーデンチューブの標準的な範囲"/>
   <translation tag="The usual speeds for outer walls" ja="外壁の通常の速度"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ja="重量はレーンに保存されましたが、スプールレジストリには保存されていません。"/>
   <translation tag="The {0} motor was not measured: {1}." ja="{0} モーターは測定されませんでした: {1}。"/>

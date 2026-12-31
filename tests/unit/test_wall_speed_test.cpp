@@ -515,8 +515,9 @@ TEST_CASE_METHOD(RunFixture, "Pressure advance test: a print cut short gets the 
     };
     screen.reset();
     const std::string file = "helix_pressure_advance_test.gcode";
-    const auto report = [&](const char* now, double k) {
+    const auto report = [&](const char* now, double k, double speed = 1.0) {
         status({{"print_stats", {{"state", now}, {"filename", file}, {"print_duration", 20}}},
+                {"gcode_move", {{"speed_factor", speed}, {"extrude_factor", 1.0}}},
                 {"extruder", {{"pressure_advance", k}}}});
     };
     const auto past = [&](PrintJobStatus how) {
@@ -547,6 +548,8 @@ TEST_CASE_METHOD(RunFixture, "Pressure advance test: a print cut short gets the 
     pa.on_printer_ready();
     drain();
     if (watched) {
+        // Nothing to judge once the speed was changed, and the value is owed all the same.
+        report("printing", 0.02, GENERATE(1.0, 1.5));
         past(how);
         report(end, live);
     }

@@ -73,6 +73,9 @@ class PaPatternOverlay : public LabeledTestOverlay {
 
     int picked_ = -1;
     bool saving_ = false;
+    /// The spool is being asked for: where a save goes is not known yet.
+    bool finding_ = false;
+    int find_gen_ = 0;
     std::optional<pa::LaneTarget> lane_;
     std::optional<SpoolInfo> spool_;
     double wall_mm_s_ = 0.0;

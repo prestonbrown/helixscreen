@@ -154,7 +154,8 @@ class ToolpathPrinter {
 
     [[nodiscard]] float nozzle_mm() const;
     /// @p fits: the part has room on the bed. @p has_toolpath: one ships for this nozzle.
-    [[nodiscard]] ToolpathRefusal refusal(bool fits, bool has_toolpath) const;
+    [[nodiscard]] ToolpathRefusal refusal(bool fits, bool has_toolpath,
+                                          bool any_diameter = false) const;
 
     // The print
 

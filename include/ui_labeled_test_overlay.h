@@ -95,6 +95,10 @@ class LabeledTestOverlay : public OverlayBase {
         /// back until its job ends well.
         std::optional<double> own_pressure_advance;
         double nozzle_mm = 0.0; ///< 0: not known
+        /// The filament system's lane it printed from; -1: none.
+        int slot = -1;
+        /// The Spoolman spool it printed from; 0: not known.
+        int spool_id = 0;
     };
     /// What the keypad takes for one end of the range.
     struct Typing {
@@ -172,6 +176,8 @@ class LabeledTestOverlay : public OverlayBase {
         Run run;
         /// Its job completed, or laid the first piece of a test that allows `partial`.
         bool judgeable = false;
+        /// Never to be judged. Kept while its job lasts, for the pressure advance it owes.
+        bool spoiled = false;
         /// The first piece is laid after both: the time extruding, and the file read.
         struct Partial {
             int seconds = 0;

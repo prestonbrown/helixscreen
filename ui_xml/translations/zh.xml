@@ -2292,7 +2292,7 @@
   <translation tag="Filename" zh="文件名"/>
   <translation tag="Files" zh="文件"/>
   <translation tag="Fill it yourself" zh="自行添加"/>
-  <translation tag="Filled to the tip" zh="填满到尖端"/>
+  <translation tag="Filled to the tip" zh="填充到尖端"/>
   <translation tag="Filter" zh="滤网"/>
   <translation tag="Filter Fan" zh="过滤风扇"/>
   <translation tag="Find the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
@@ -2303,7 +2303,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." zh="找出不留细竖线的外墙速度。"/>
   <translation tag="Finds the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
   <translation tag="Finds the speeds that leave fine vertical lines" zh="找出会留下细竖纹的速度"/>
-  <translation tag="Finds the value that keeps corners sharp with this filament." zh="找出使用此耗材时能保持拐角锐利的值。"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament." zh="找出使用此耗材时能保持拐角清晰的值。"/>
   <translation tag="Fine" zh="细调"/>
   <translation tag="Fine Inner" zh="细调内圈"/>
   <translation tag="Fine Outer" zh="细调外圈"/>
@@ -5735,7 +5735,7 @@
   <translation tag="Tap the bed&apos;s front-right corner" zh="点击热床的右前角"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" zh="点击十字准星（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d"/>
   <translation tag="Tap the highest number whose lines are still joined" zh="点选线条仍然连在一起的方块中最大的数字"/>
-  <translation tag="Tap the last V that is filled to its tip" zh="点击最后一个填满到尖端的 V 形"/>
+  <translation tag="Tap the last V that is filled to its tip" zh="点击最后一个填充到尖端的 V 形"/>
   <translation tag="Tap the light" zh="点击灯"/>
   <translation tag="Tap the nozzle tip" zh="点击喷嘴尖端"/>
   <translation tag="Tap the part cooling fan" zh="点击零件冷却风扇"/>

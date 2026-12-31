@@ -45,7 +45,7 @@ inline constexpr double kHighestK = 2.0;
 /// A value as the screen shows it: "0.0225".
 [[nodiscard]] std::string value_text(double k);
 /// The same on the plastic, as short as it stays clear: ".02", "0.4".
-[[nodiscard]] std::string label_text(double k);
+[[nodiscard]] std::string sign_text(double k);
 
 /// How the Vs' walls print: the user's outer walls, as far as the printer and the flow limit let
 /// them.

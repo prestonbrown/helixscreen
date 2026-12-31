@@ -347,7 +347,6 @@
 -   ui_xml/components/wall_speed_band.xml
 -   ui_xml/max_flow_test_overlay.xml
 -   ui_xml/pa_pattern_overlay.xml
--   ui_xml/components/pa_tip_samples.xml
 -   ui_xml/wall_speed_test_overlay.xml
 -   ui_xml/console_panel.xml
 -   ui_xml/console_settings_overlay.xml

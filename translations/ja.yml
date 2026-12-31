@@ -2471,7 +2471,7 @@ translations:
   Filename: ファイル名
   Files: ファイル
   Fill it yourself: '自分で配置'
-  Filled to the tip: '先端まで埋まっている'
+  Filled to the tip: '先端まで充填'
   Filter: "フィルター"
   Filter Fan: 'フィルターファン'
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
@@ -5917,7 +5917,7 @@ translations:
   Tap the bed's front-left corner: ベッドの手前左の角をタップ
   Tap the bed's front-right corner: ベッドの手前右の角をタップ
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d
-  Tap the last V that is filled to its tip: '先端まで埋まっている最後の V をタップ'
+  Tap the last V that is filled to its tip: '先端まで充填されている最後の V をタップ'
   Tap the light: ライトをタップ
   Tap the nozzle tip: ノズルの先端をタップ
   Tap the part cooling fan: パーツ冷却ファンをタップ
@@ -6572,8 +6572,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。'
   The updater couldn't join WiFi. Try again when it's back.: '更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。'
   The updater stopped. Try the update again.: '更新ツールが停止しました。もう一度更新してください。'
-  The usual range for direct drive: 'ダイレクトドライブの一般的な範囲'
-  The usual range with a Bowden tube: 'ボーデンチューブの一般的な範囲'
+  The usual range for direct drive: 'ダイレクトドライブの標準的な範囲'
+  The usual range with a Bowden tube: 'ボーデンチューブの標準的な範囲'
   The usual speeds for outer walls: '外壁の通常の速度'
   The weight was saved on the lane, but not in the spool registry.: '重量はレーンに保存されましたが、スプールレジストリには保存されていません。'
   'The {0} motor was not measured: {1}.': '{0} モーターは測定されませんでした: {1}。'

@@ -21,7 +21,8 @@ TEST_CASE("Pressure advance test: each V prints at its value, and the printer's 
     const float nozzle = GENERATE(0.4f, 0.6f);
     tuning::GeneratedPrint p;
     p.nozzle_diameter_mm = nozzle;
-    p.area = {0.0f, 220.0f, 0.0f, 220.0f};
+    const float side = GENERATE(120.0f, 220.0f);
+    p.area = {0.0f, side, 0.0f, side};
     p.heater = "extruder1";
     p.outer_wall_mm_s = 300.0;
     p.outer_wall_accel_mm_s2 = 7500.0;
@@ -29,7 +30,7 @@ TEST_CASE("Pressure advance test: each V prints at its value, and the printer's 
     p.max_velocity_mm_s = 500.0;
     p.max_flow_mm3_s = 20.0;
     p.pressure_advance = 0.036;
-    const auto values = pa_pattern::values_over(pa_pattern::kDirectDriveRange);
+    const auto values = pa_pattern::values_over({0.025, 0.075});
     REQUIRE(values.size() == 21);
     REQUIRE(pa_pattern::plan(p, values));
 
@@ -60,7 +61,7 @@ TEST_CASE("Pressure advance test: each V prints at its value, and the printer's 
         }
         const double length = std::hypot(nx - x, ny - y);
         if (e > 0.0 && length > 0.0) {
-            inside &= std::min(nx, ny) > 0.0 && std::max(nx, ny) < 220.0;
+            inside &= std::min(nx, ny) > 0.0 && std::max(nx, ny) < side;
             fastest_flow = std::max(fastest_flow, e / length * f * M_PI * 1.75 * 1.75 / 4.0);
         }
         // An arm: at 45 degrees and far longer than any stroke of a number.

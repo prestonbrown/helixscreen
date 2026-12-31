@@ -2471,7 +2471,7 @@ translations:
   Filename: 文件名
   Files: 文件
   Fill it yourself: '自行添加'
-  Filled to the tip: '填满到尖端'
+  Filled to the tip: '填充到尖端'
   Filter: "滤网"
   Filter Fan: '过滤风扇'
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
@@ -2481,7 +2481,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: '找出不留细竖线的外墙速度。'
   Finds the filament cutter's position: "确定耗材切刀的位置"
   Finds the speeds that leave fine vertical lines: '找出会留下细竖纹的速度'
-  Finds the value that keeps corners sharp with this filament.: '找出使用此耗材时能保持拐角锐利的值。'
+  Finds the value that keeps corners sharp with this filament.: '找出使用此耗材时能保持拐角清晰的值。'
   Fine: 细调
   Fine Inner: 细调内圈
   Fine Outer: 细调外圈
@@ -5917,7 +5917,7 @@ translations:
   Tap the bed's front-left corner: 点击热床的左前角
   Tap the bed's front-right corner: 点击热床的右前角
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 点击十字准星（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d
-  Tap the last V that is filled to its tip: '点击最后一个填满到尖端的 V 形'
+  Tap the last V that is filled to its tip: '点击最后一个填充到尖端的 V 形'
   Tap the light: 点击灯
   Tap the nozzle tip: 点击喷嘴尖端
   Tap the part cooling fan: 点击零件冷却风扇

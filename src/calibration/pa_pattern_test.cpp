@@ -130,10 +130,12 @@ void lay_labels(const PrintParams& p, const Layout& at, const std::vector<double
     const double most = kNumberEvery * at.step_x - 1.5;
     for (size_t i = 0; i < values.size(); i += kNumberEvery) {
         const double x = v_middle_x(p, at, i);
-        const std::string text = label_text(values[i]);
+        const std::string text = sign_text(values[i]);
         const double half = std::min(most, tuning::hanging_text_width(text, kTextMm, w)) / 2.0;
+        // The first one reaches past the frame, which on a small bed is next to the edge.
+        const double left = std::max(x - half, p.area.x_min + kEdgeMm);
         for (const Stroke& s :
-             tuning::hanging_text(text, x - half, x + half, bar_y - w / 2.0, kTextMm, w)) {
+             tuning::hanging_text(text, left, x + half, bar_y - w / 2.0, kTextMm, w)) {
             lay_stroke(lay, s, w, speed);
         }
         lay_stroke(lay, {{x - half + w / 2.0, bar_y}, {x + half - w / 2.0, bar_y}}, w, speed);
@@ -226,7 +228,7 @@ std::string value_text(double k) {
     return text;
 }
 
-std::string label_text(double k) {
+std::string sign_text(double k) {
     std::string text = fmt::format("{:.4f}", rounded(k));
     while (text.back() == '0') {
         text.pop_back();

@@ -50,7 +50,7 @@ Tests: `tests/unit/test_pa_pattern_test.cpp` (`[pa_pattern]`).
 - **Refused** on an extruder running a nonlinear model, whose offset a plain `ADVANCE=` would keep.
 
 The tower below is reached through the **Nonlinear model** button, shown when the extruder can run
-one (`ExtruderPaModel::selectable()`); the nonlinear tuner starts from its setup.
+one (`PaModel::selectable()`); the nonlinear tuner starts from its setup.
 
 ## Key files
 

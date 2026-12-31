@@ -412,7 +412,7 @@ float ToolpathPrinter::nozzle_mm() const {
         nozzle_size::nozzle_on_extruder(state_, extruder).value_or(nozzle_size::kDefaultNozzleMm));
 }
 
-ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
+ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath, bool any_diameter) const {
     if (job_holds()) {
         return ToolpathRefusal::JobHoldsMachine;
     }
@@ -429,7 +429,8 @@ ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
     if (!has_toolpath) {
         return ToolpathRefusal::NoToolpath;
     }
-    if (std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
+    if (!any_diameter &&
+        std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
         return ToolpathRefusal::Filament;
     }
     if (!test_print_start_refusal(machine_setup().macros).empty()) {

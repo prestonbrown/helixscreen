@@ -136,6 +136,8 @@ void PaPatternOverlay::complete(tuning::GeneratedPrint& p) const {
 }
 
 void PaPatternOverlay::find_walls() {
+    wall_mm_s_ = 0.0;
+    wall_accel_mm_s2_ = 0.0;
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api || !api->transfers().supports_tail_reads()) {
         return;
@@ -299,29 +301,41 @@ bool PaPatternOverlay::same_filament(const std::string& material) const {
 void PaPatternOverlay::find_target() {
     lane_.reset();
     spool_.reset();
+    finding_ = false;
+    const int gen = ++find_gen_;
     IMoonrakerAPI* api = get_moonraker_api();
     // A tag reader applies its own stored value and reads neither.
     lv_subject_t* tags_own = lv_xml_get_subject(nullptr, "spool_tags_owns_pa");
     if (run_.values.empty() || !api || (tags_own && lv_subject_get_int(tags_own) == 1)) {
         return;
     }
-    const int tool = pa::result_tool(run_.head);
-    if (const auto lane = pa::lane_for_result(tool)) {
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        if (backend && same_filament(backend->get_slot_info(lane->slot).material)) {
-            lane_ = lane;
+    if (const AmsBackend* backend = AmsState::instance().get_backend(); backend && run_.slot >= 0) {
+        SlotInfo slot = backend->get_slot_info(run_.slot);
+        slot.global_index = run_.slot;
+        // Another spool may sit there by now.
+        if (same_filament(slot.material) && std::max(0, slot.spoolman_id) == run_.spool_id &&
+            (run_.catalog_id.empty() || slot.catalog_id == run_.catalog_id)) {
+            lane_ = pa::lane_target(slot);
         }
     }
-    pa::find_result_spool(*api, pa::spool_feeding_tool(tool),
-                          object_lifetime_.bg_cb(
-                              "PaPatternOverlay::spool",
-                              [this](pa::SpoolLookup found, const std::optional<SpoolInfo>& spool) {
-                                  if (found == pa::SpoolLookup::Found && spool &&
-                                      same_filament(spool->material)) {
-                                      spool_ = spool;
-                                  }
-                                  publish();
-                              }));
+    if (run_.slot >= 0 && run_.spool_id == 0) {
+        return; // Spoolman's active spool need not be the lane's
+    }
+    finding_ = true;
+    pa::find_result_spool(
+        *api, run_.spool_id,
+        object_lifetime_.bg_cb(
+            "PaPatternOverlay::spool",
+            [this, gen](pa::SpoolLookup found, const std::optional<SpoolInfo>& spool) {
+                if (gen != find_gen_) {
+                    return;
+                }
+                finding_ = false;
+                if (found == pa::SpoolLookup::Found && spool && same_filament(spool->material)) {
+                    spool_ = spool;
+                }
+                publish();
+            }));
 }
 
 PaPatternOverlay::Target PaPatternOverlay::target() const {
@@ -381,7 +395,8 @@ void PaPatternOverlay::saved(double k, const std::string& note) {
 
 void PaPatternOverlay::save() {
     IMoonrakerAPI* api = get_moonraker_api();
-    if (saving_ || picked_ < 0 || picked_ >= static_cast<int>(run_.values.size()) || !api) {
+    if (saving_ || finding_ || picked_ < 0 || picked_ >= static_cast<int>(run_.values.size()) ||
+        !api) {
         return;
     }
     if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
@@ -449,7 +464,10 @@ void PaPatternOverlay::save() {
                 fmt::format(fmt::runtime(lv_tr("Failed to save to Spoolman: {}")), err.message));
         });
     done.lane_refused = [this]() { save_failed(lv_tr("The lane did not take the value.")); };
-    pa::save_result(api, lane_, k, pa::nozzle_on(run_.extruder), spool_, std::move(done));
+    pa::save_result(api, lane_, k,
+                    run_.nozzle_mm > 0.0 ? std::optional(run_.nozzle_mm)
+                                         : pa::nozzle_on(run_.extruder),
+                    spool_, std::move(done));
 }
 
 // Publishing
@@ -465,7 +483,7 @@ void PaPatternOverlay::publish_test() {
                               : lv_tr("Save"));
     lv_subject_set_string(&target_, run_.values.empty() ? "" : target_text().c_str());
     lv_subject_set_string(&pace_, pace_text().c_str());
-    lv_subject_set_int(&saving_subject_, saving_ ? 1 : 0);
+    lv_subject_set_int(&saving_subject_, saving_ || finding_ ? 1 : 0);
     lv_subject_set_int(&has_models_, get_printer_state()
                                              .temperature_state()
                                              .extruder_pa_model(printer_.machine_setup().heater)
@@ -476,7 +494,7 @@ void PaPatternOverlay::publish_test() {
         std::vector<std::string> numbers;
         for (size_t i = 0; i < run_.values.size(); ++i) {
             numbers.push_back(i % pa_pattern::kNumberEvery == 0
-                                  ? pa_pattern::label_text(run_.values[i])
+                                  ? pa_pattern::sign_text(run_.values[i])
                                   : std::string());
         }
         pa_pattern_set(lv_obj_find_by_name(root, "pa_test_pattern"), numbers, picked_);
