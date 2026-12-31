@@ -276,6 +276,7 @@ const SpoolInfo* SpoolmanSlotSaver::find_unheld_spool(const std::vector<SpoolInf
                                                       const NewFilament&, int) {
     return nullptr;
 }
+void SpoolmanSlotSaver::set_new_spool_fields(const nlohmann::json&) {}
 void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo&, const SpoolInfo&, nlohmann::json&,
                                             nlohmann::json&) {}
 
