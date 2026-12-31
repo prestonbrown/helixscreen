@@ -12,6 +12,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "printer_motion_state.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
@@ -107,8 +108,8 @@ TEST_CASE_METHOD(CoachFixture, "the coach refuses to start until the printer rep
 
     // This firmware would keep the last strip's step for the mounted head.
     helix::PrinterDiscovery c5;
-    c5.parse_objects(json{"gcode_move", "zmod_color", "gcode_button extruder_grab1",
-                          "gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"});
+    c5.parse_objects(json::array({"gcode_move", "zmod_color", "gcode_button extruder_grab1",
+                                  "gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"}));
     get_printer_state().set_hardware(c5);
     overlay.refresh_setup_for_test();
     get_printer_state().set_hardware(helix::PrinterDiscovery{});
