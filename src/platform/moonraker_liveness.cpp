@@ -88,6 +88,11 @@ int64_t ms_since_restart_request() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count();
 }
 
+bool restart_expected() {
+    const int64_t since = ms_since_restart_request();
+    return since >= 0 && since < kRequestedRestartGraceMs;
+}
+
 void note_prompt_closed() {
     g_prompt_closed.store(true, std::memory_order_relaxed);
     spdlog::info("[MoonrakerLiveness] Moonraker-down prompt closed; not shown again this outage");

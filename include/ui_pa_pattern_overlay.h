@@ -62,6 +62,8 @@ class PaPatternOverlay : public LabeledTestOverlay {
     [[nodiscard]] bool nonlinear() const;
     /// The materials a save per material covers.
     [[nodiscard]] std::vector<std::string> saved_materials() const;
+    /// The printed filament feeds the extruder it printed with, through the same nozzle size.
+    [[nodiscard]] bool still_feeds() const;
     /// Looks for the lane and the spool that hold the printed filament.
     void find_target();
     /// How fast the user's own outer walls print, from the newest file they sliced.

@@ -61,7 +61,7 @@ TEST_CASE("Pressure advance test: each V prints at its value, and the printer's 
         }
         const double length = std::hypot(nx - x, ny - y);
         if (e > 0.0 && length > 0.0) {
-            inside &= std::min(nx, ny) > 0.0 && std::max(nx, ny) < side;
+            inside &= std::min({x, y, nx, ny}) > 0.0 && std::max({x, y, nx, ny}) < side;
             fastest_flow = std::max(fastest_flow, e / length * f * M_PI * 1.75 * 1.75 / 4.0);
         }
         // An arm: at 45 degrees and far longer than any stroke of a number.
