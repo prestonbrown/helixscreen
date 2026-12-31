@@ -119,6 +119,7 @@ function createEnv(overrides?: Partial<{
     ADMIN_API_KEY: "test-admin-key",
     TELEMETRY_BUCKET: createMockBucket(),
     INGEST_LIMITER: createMockRateLimiter(),
+    DELETIONS_LIMITER: createMockRateLimiter(),
     TELEMETRY_ANALYTICS: createMockAnalyticsEngine(),
     CLOUDFLARE_ACCOUNT_ID: "test-account-id",
     HELIX_ANALYTICS_READ_TOKEN: "test-api-token",
@@ -277,7 +278,7 @@ describe("POST /v1/events (ingestion)", () => {
     expect(await res.json()).toMatchObject({ status: "ok", stored: 20 });
     const stored = Array.from(env.TELEMETRY_BUCKET._storage.values());
     expect(stored).toHaveLength(1);
-    expect(stored[0].key).toMatch(/^events\/\d{4}\/\d{2}\/\d{2}\/\d+-[0-9a-f]+\.json$/);
+    expect(stored[0].key).toMatch(/^events\/\d{4}\/\d{2}\/\d{2}\/\d+-[0-9a-f]+-[0-9a-f]{16}\.json$/);
     expect(JSON.parse(stored[0].body)).toEqual(events);
   });
 
@@ -1124,9 +1125,9 @@ describe("feedback loop wiring", () => {
       const settled = await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
       // The one Analytics Engine read is the first-seen register's; no loop query runs.
       expect(mockExecuteQuery.mock.calls.map((c) => String(c[1]))).toEqual([expect.stringContaining("as first_day")]);
-      // The tally purge fulfils; the snapshot's rejection is left visible to Cloudflare, not swallowed.
-      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "rejected"]);
-      expect(String((settled[3] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+      // The housekeeping purges fulfil; the snapshot's rejection is left visible to Cloudflare, not swallowed.
+      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "fulfilled", "rejected"]);
+      expect(String((settled[4] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
       // Without GitHub the release index is left alone, with one log line.
       expect(env.TELEMETRY_BUCKET._storage.has("releases/index.json")).toBe(false);
       expect(printed(log).filter((l) => l.includes("index not refreshed"))).toHaveLength(1);

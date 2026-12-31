@@ -13,6 +13,7 @@ import { githubConfigured, githubIssueTracker, githubReleaseList, githubReleased
 import { indexedReleasedVersions, loadReleaseIndex, refreshReleaseIndex } from "../release_index";
 import { compareRelease } from "../release_sample";
 import { updateFirstSeen } from "../first_seen";
+import { stuckDeletions } from "../deletions";
 import { runLoop, type LoopDeps, type LoopMode } from "./run";
 
 export interface LoopWorkerEnv extends LoopEnv {
@@ -66,6 +67,7 @@ export function loopDeps(env: LoopWorkerEnv, config: QueryConfig | null, now: Da
     },
     usage: async () => fetchUsageDigest(ae(), USAGE_DIGEST_DAYS),
     friction: async () => fetchFrictionDigest(ae(), USAGE_DIGEST_DAYS),
+    stuckDeletions: () => stuckDeletions(env.TELEMETRY_BUCKET, now),
     tracker: github ? githubIssueTracker(env, github) : null,
     mailer: env.RESEND_API_KEY ? resendMailer(env) : null,
     store: r2Store(env.TELEMETRY_BUCKET),
