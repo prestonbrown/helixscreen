@@ -387,7 +387,8 @@ class AmsEditOverlay : public OverlayBase {
     int shown_nozzle_max_ = 0;
     int shown_bed_temp_ = 0;
     helix::Subject temp_text_subject_{};
-    helix::Subject remaining_text_subject_{}; ///< "600 g" ("ams_edit_remaining_text")
+    helix::Subject remaining_sized_subject_{}; ///< 1 while Remaining names the size too
+    helix::Subject remaining_text_subject_{};  ///< "600 g" ("ams_edit_remaining_text")
     helix::Subject reset_tag_visible_subject_{};
     helix::Subject clear_visible_subject_{}; ///< 1 = the slot holds a spool to clear
     helix::Subject spoolman_id_subject_{};   ///< "#19" for the header badge

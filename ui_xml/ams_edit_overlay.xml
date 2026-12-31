@@ -164,6 +164,9 @@
            bg_color="#elevated_bg" bg_opa="255" radius="#border_radius" border_width="0" pad_hor="#space_sm"
            pad_ver="#space_xs"/>
     <style name="links_gap" margin_top="#ams_edit_lane_gap"/>
+    <!-- Remaining's share of the field row; more when it names the size too on a tall screen. -->
+    <style name="remaining_share" flex_grow="2"/>
+    <style name="remaining_share_sized" flex_grow="3"/>
     <!-- A summary field holding a change Save has not written. -->
     <style name="tile_changed" border_width="2" border_color="#primary"/>
   </styles>
@@ -319,8 +322,9 @@
             </lv_obj>
           </lv_obj>
           <lv_obj name="remaining_field"
-                  width="1" height="content" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_gap="0"
-                  scrollable="false">
+                  width="1" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0" scrollable="false">
+            <style name="remaining_share"/>
+            <bind_style_if name="remaining_share_sized" cond="ams_edit_remaining_sized eq 1 and ui_is_portrait eq 1"/>
             <lv_obj width="100%"
                     height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xxs" scrollable="false">
               <text_small text="Remaining" style_text_color="#text_muted" long_mode="dots"/>
@@ -336,8 +340,8 @@
               <bind_style_if name="tile_changed" cond="ams_edit_changed_remaining eq 1"/>
               <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_weight_cb"/>
-              <text_body width="1"
-                         flex_grow="1" bind_text="ams_edit_remaining_text" long_mode="dots" clickable="false"
+              <text_body name="remaining_text"
+                         width="1" flex_grow="1" bind_text="ams_edit_remaining_text" long_mode="dots" clickable="false"
                          event_bubble="true"/>
               <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
             </lv_obj>
@@ -348,8 +352,8 @@
         <lv_obj name="temps_line"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
                 style_flex_main_place="end" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
-          <!-- The smallest screens give this line to the color row. -->
-          <bind_flag_if cond="ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0 and ((ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1) or (ams_edit_swatch_shown eq 1 and ui_breakpoint eq 0))"
+          <!-- The color row takes this line on the smallest screens and under a lane strip. -->
+          <bind_flag_if cond="ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0 and ((ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1) or (ams_edit_swatch_shown eq 1 and (ui_breakpoint eq 0 or ams_edit_lane_count ge 2)))"
                         flag="hidden"/>
           <!-- The text gives way to the buttons; on the small screens a draft with a label
                printer drops it alone. -->
@@ -428,6 +432,9 @@
                these rows give way to it; they return after Save. -->
           <!-- The smallest screens have no room for them under a new spool's color row either. -->
           <bind_flag_if cond="ams_edit_adding eq 1 and ui_breakpoint le 1 and ams_edit_lane_count ge 1" flag="hidden"/>
+          <!-- Elsewhere too, while the line above the color row holds a button. -->
+          <bind_flag_if cond="ams_edit_swatch_shown eq 1 and ams_edit_lane_count ge 2 and (ams_edit_reset_tag_visible eq 1 or ams_edit_measured_shown eq 1)"
+                        flag="hidden"/>
           <bind_flag_if cond="((ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and ((ams_edit_adding eq 0 and ams_edit_is_managed eq 0) or (ams_edit_adding eq 1 and (ams_edit_add_to_spoolman eq 0 or printer_has_spoolman eq 0)))) or (ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1)"
                         flag="hidden"/>
           <!-- "Lane Settings" over what they do now, "Assigned T0 · Pauses on runout". -->

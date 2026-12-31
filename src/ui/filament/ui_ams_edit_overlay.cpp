@@ -828,6 +828,7 @@ void AmsEditOverlay::init_subjects() {
                                   "ams_edit_measured_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(temp_text_subject_, temp_buf_, "", "ams_edit_temp_text",
                                   subjects_);
+        UI_MANAGED_SUBJECT_INT(remaining_sized_subject_, 0, "ams_edit_remaining_sized", subjects_);
         UI_MANAGED_SUBJECT_STRING(remaining_text_subject_, remaining_buf_, "",
                                   "ams_edit_remaining_text", subjects_);
         UI_MANAGED_SUBJECT_INT(reset_tag_visible_subject_, 0, "ams_edit_reset_tag_visible",
@@ -1651,7 +1652,21 @@ void AmsEditOverlay::fit_color_name() {
                      lv_obj_get_style_text_font(label, LV_PART_MAIN),
                      lv_obj_get_style_text_letter_space(label, LV_PART_MAIN), 0, LV_COORD_MAX,
                      LV_TEXT_FLAG_NONE);
-    const int fits = nameless + tile_gap + size.x <= remaining_width ? 1 : 0;
+    int fits = nameless + tile_gap + size.x <= remaining_width ? 1 : 0;
+    // Nor may the name take room the Remaining field's own text needs.
+    lv_obj_t* left = find_widget("remaining_text");
+    lv_obj_t* left_tile = find_widget("remaining_tile");
+    if (fits && left && left_tile) {
+        lv_point_t text{};
+        lv_text_get_size(&text, lv_subject_get_string(&remaining_text_subject_),
+                         lv_obj_get_style_text_font(left, LV_PART_MAIN),
+                         lv_obj_get_style_text_letter_space(left, LV_PART_MAIN), 0, LV_COORD_MAX,
+                         LV_TEXT_FLAG_NONE);
+        const int32_t chrome = lv_obj_get_width(left_tile) - lv_obj_get_width(left);
+        const int32_t named =
+            (shared - tile_gap - size.x) * grow_remaining / (grow_filament + grow_remaining);
+        fits = text.x + chrome <= named ? 1 : 0;
+    }
     if (lv_subject_get_int(&color_name_fits_subject_) != fits) {
         lv_subject_set_int(&color_name_fits_subject_, fits);
     }
@@ -1683,8 +1698,6 @@ void AmsEditOverlay::update_summary() {
     update_spool_disagreement();
     update_firmware_material_note();
 
-    update_color_row();
-
     // What is left: a spool going in reads the size it is being given, and an
     // unknown weight reads as a full spool of the lane's size.
     const ShownWeight shown_weight = shown_spool_weight();
@@ -1697,6 +1710,8 @@ void AmsEditOverlay::update_summary() {
                                       : fmt::format("{:.0f} g", shown_weight.remaining_g);
     snprintf(remaining_buf_, sizeof(remaining_buf_), "%s", remaining.c_str());
     lv_subject_set_string(&remaining_text_subject_, remaining_buf_);
+    lv_subject_set_int(&remaining_sized_subject_, sized ? 1 : 0);
+    update_color_row();
     const int pct =
         std::max(0, helix::spool_remaining_percent(shown_weight.remaining_g, shown_weight.total_g));
     {
