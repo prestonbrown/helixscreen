@@ -741,7 +741,6 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     lv_obj_t* canvas = lv_obj_find_by_name(panel_obj_, "path_canvas");
     REQUIRE(canvas != nullptr);
     lv_obj_update_layout(test_screen());
-
     // Labels alternate between two rows, each keeping to its two-lane span.
     lv_obj_t* layer = lv_obj_find_by_name(panel_obj_, "labels_layer");
     REQUIRE(layer != nullptr);
@@ -764,9 +763,10 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         if (y == INT32_MIN)
             y = la.y1;
         CHECK(la.y1 == y);
+        lv_point_t p{(la.x1 + la.x2) / 2, (la.y1 + la.y2) / 2};
+        CHECK((i || lv_indev_search_obj(test_screen(), &p) == slot(0))); // a tap on the name
     }
     CHECK(row_y[0] != row_y[1]);
-
     // The nozzle is drawn inside the canvas, not cut off by its bottom.
     lv_area_t toolhead, cc;
     REQUIRE(ui_filament_path_canvas_get_toolhead_box(canvas, &toolhead));
