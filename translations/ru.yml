@@ -5,8 +5,8 @@ translations:
   ' (timed out)': ' (время ожидания истекло)'
   ' frames': ' кадров'
   ' left': ' осталось'
-  ' · Tuned in {} round': " · Настроено за {} раунд(ов)"
-  ' · Tuned in {} rounds': " · Настроено за {} раунд(ов)"
+  ' · Tuned in {} round': " · Настроено за {} раунд"
+  ' · Tuned in {} rounds': " · Раундов настройки: {}"
   ' · {} loosened about {}': " · {} ослаблен примерно на {}"
   ' · {} tightened about {}': " · {} натянут примерно на {}"
   '"%s" failed to load': Не удалось загрузить «%s»
@@ -139,7 +139,7 @@ translations:
   /wk: '/нед.'
   0 = computed: 0 = вычислено
   0 events queued: 0 событий в очереди
-  0 slots: '{0} Слотов'
+  0 slots: '0 слотов'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2мм для директа, 4-6мм для боудена'
   '0°': '0°'
   1 Hardware Issue: '1 проблема с оборудованием'
@@ -163,7 +163,7 @@ translations:
   1. Printer will home and probe each screw: 1. Принтер запаркуется и проверит каждый
     винт
   10 minutes: 10 минут
-  12 Hour: 12 часов
+  12 Hour: 12-часовой
   12-hour: 12-часовой
   120 seconds: 120 секунд
   15 seconds: 15 секунд
@@ -180,7 +180,7 @@ translations:
   2. Take the PEI sheet off the bed when asked: 2. Снимите лист PEI со стола, когда появится запрос
   2.4 GHz only: Только 2,4 ГГц
   20 minutes: 20 минут
-  24 Hour: 24 часа
+  24 Hour: 24-часовой
   24-hour: 24-часовой
   270°: 270°
   270° Clockwise: 270° по часовой стрелке
@@ -248,7 +248,7 @@ translations:
   A restart is already in progress: Перезапуск уже выполняется
   A right, B left: "A справа, B слева"
   ? A sensor that measures the distance to the bed. HelixScreen uses it for Z offset calibration and probe tests on the Probe screen.
-  : 'Датчик, измеряющий расстояние до стола. HelixScreen использует его для калибровки Z Offset и тестов зонда на экране «Зонд».'
+  : 'Датчик, измеряющий расстояние до стола. HelixScreen использует его для калибровки смещения по Z и тестов зонда на экране «Зонд».'
   A sensor that reads the air temperature inside the enclosure. Watch it on the chamber temperature screen.: 'Датчик, измеряющий температуру воздуха внутри камеры. Следите за ней на экране температуры камеры.'
   A spool may be tangled or the drive gear is jammed: Катушка может быть запутана или заклинило приводную шестерню
   ? A system that feeds several filaments to the toolhead, shown with its slot count. Manage the slots on the filament system screen.
@@ -478,7 +478,7 @@ translations:
   Average: Среднее
   Axis Rows: 'Ряды по осям'
   Axis limits unknown: Границы оси неизвестны
-  BACK: ЗАД
+  BACK: СЗАДИ
   BEACON: BEACON
   BETA: БЕТА
   'BLE connect failed: {}': 'Не удалось подключиться по BLE: {}'
@@ -761,8 +761,7 @@ translations:
   'Capabilities: ': 'Возможности: '
   Carriage empty: Каретка пуста
   Carriage empty · tap a head: 'Каретка пуста · выберите головку'
-  Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer сканирующая
-    калибровка отправлена — используйте панель Z-Offset для настройки
+  Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer сканирующая калибровка отправлена — используйте панель смещения по Z для настройки
   Cartographer touch calibrate sent: Cartographer тактильная калибровка отправлена
   Category: Категория
   Center: 'Центр'
@@ -999,22 +998,22 @@ translations:
     калибровки
   Connect to servers on your network and the internet.: 'Подключается к серверам в вашей сети и в интернете.'
   'Connect to your printer via SSH and run:': 'Подключитесь к принтеру по SSH и выполните:'
-  Connected: Подключен
-  Connected (%s): Подключен (%s)
-  Connected (no discovery): Подключен (без обнаружения)
+  Connected: Подключено
+  Connected (%s): Подключено (%s)
+  Connected (no discovery): Подключено (без обнаружения)
   Connected (system-managed network): Подключено (сеть под управлением системы)
   Connected Time: Время подключения
-  Connected to: Подключен к
-  'Connected to ': 'Подключен к '
+  Connected to: Подключено к
+  'Connected to ': 'Подключено к '
   ? Connected to Moonraker, but Klipper is not running. You can continue — HelixScreen will show the Klipper error, and hardware detection stays limited until Klipper starts.
   : Подключено к Moonraker, но Klipper не запущен. Можно продолжить — HelixScreen покажет ошибку Klipper, а определение оборудования будет ограничено до запуска Klipper.
   ? Connected to Moonraker, but Klipper reported an error. You can continue, and HelixScreen will show it again after setup. Hardware detection stays limited until Klipper starts.
   : "Подключено к Moonraker, но Klipper сообщил об ошибке. Можно продолжить, HelixScreen покажет её снова после настройки. Обнаружение оборудования ограничено, пока Klipper не запустится."
   ? Connected to Moonraker, but printer discovery did not finish. You can continue — hardware detection stays limited until the printer responds.
   : Подключено к Moonraker, но поиск принтера не завершён. Можно продолжить — определение оборудования будет ограничено, пока принтер не ответит.
-  Connected to {}: Подключен к {}
-  Connected! Discovering printer...: Подключен! Обнаружение принтера...
-  Connected, discovering...: Подключен, обнаружение...
+  Connected to {}: Подключено к {}
+  Connected! Discovering printer...: Подключено! Обнаружение принтера...
+  Connected, discovering...: Подключено, обнаружение...
   Connecting Camera...: Подключение камеры...
   'Connecting to ': 'Подключение к '
   Connecting to %s...: Подключение к %s...
@@ -1346,7 +1345,7 @@ translations:
   Duration: Длительность
   E-Stop (M112): Авар. стоп (M112)
   E-Stop Confirmation: Подтверждение аварийной остановки
-  EDDY CURRENT: EDDY CURRENT
+  EDDY CURRENT: ВИХРЕТОКОВЫЙ ДАТЧИК
   EDDY NG: EDDY NG
   EEPROM error on CFS unit: Ошибка EEPROM в блоке CFS
   ELECTRONICS & ACCESSORIES: 'ЭЛЕКТРОНИКА И АКСЕССУАРЫ'
@@ -2445,7 +2444,7 @@ translations:
   MCU, host, and auxiliary temperature monitoring: Мониторинг температуры MCU, хоста
     и вспомогательных датчиков
   'MCU: ': 'MCU: '
-  MCUs: 'MCUs'
+  MCUs: 'MCU'
   MDI Icons: Иконки MDI
   MISSING CONFIGURED: ОТСУТСТВУЕТ НАСТРОЕННОЕ
   MMU command failed: Ошибка команды MMU
@@ -2923,7 +2922,7 @@ translations:
   'Off': Выкл
   'Off:': 'Выкл:'
   'Off: runs with these values without asking': 'Выкл.: запуск с этими значениями без запроса'
-  Offer to save Z-offset changes to the printer config: 'Предлагать сохранить изменения Z-Offset в конфигурации принтера'
+  Offer to save Z-offset changes to the printer config: 'Предлагать сохранить изменения смещения по Z в конфигурации принтера'
   Offset: Смещение
   Offsets Saved: Смещения сохранены
   Offsets saved: Смещения сохранены
@@ -3657,8 +3656,7 @@ translations:
   Rotate: Вращать
   Rotating tips for using your printer: Сменяющиеся советы по печати
   Rotation: Поворот
-  'Rotation: %d° - %ds remaining (or wait to retry)': 'Поворот: %d°
-    - осталось %ds (или подождите для повтора)'
+  'Rotation: %d° - %ds remaining (or wait to retry)': 'Поворот: %d° — осталось %d с (или подождите для повтора)'
   Round {}: "Раунд {}"
   Rounded: Скруглённый
   Run: Запуск
@@ -3725,8 +3723,8 @@ translations:
   Save Printer Configuration: Сохранить конфигурацию принтера
   Save Theme As: Сохранить тему как
   Save Z-Offset: Сохранить Z-Offset
-  Save Z-Offset Buttons: 'Кнопки сохранения Z-Offset'
-  Save Z-Offset?: Сохранить Z-Offset?
+  Save Z-Offset Buttons: 'Кнопки сохранения смещения по Z'
+  Save Z-Offset?: Сохранить смещение по Z?
   Save calibration: Сохранить калибровку
   Save changes to persist them across restarts?: Сохранить изменения, чтобы они сохранились
     после перезапуска?
@@ -3736,7 +3734,7 @@ translations:
   Save the new heater values to printer.cfg? Klipper restarts.: Сохранить новые значения нагревателя в printer.cfg? Klipper перезапустится.
   Save to Spool: Сохранить на катушку
   Save to Spoolman: Сохранить в Spoolman
-  Saved Z-Offset: Сохранённый Z-Offset
+  Saved Z-Offset: Сохранённое смещение по Z
   Saved for the mounted head; other heads keep their own: 'Сохранено для установленной печатающей головки; остальные головки сохраняют своё'
   "Saved {} mm": "Сохранено {} мм"
   "Saved {} mm, {} mm after Save": "Сохранено {} мм, {} мм после сохранения"
@@ -3752,7 +3750,7 @@ translations:
     и перезапускает прошивку.
   'Saves to Spoolman spool #{}': 'Сохраняется в катушку Spoolman #{}'
   Saving Configuration...: Сохранение конфигурации...
-  Saving Z-offset...: Сохранение Z-offset...
+  Saving Z-offset...: Сохранение смещения по Z...
   Saving and finishing...: Сохранение и завершение...
   Saving calibration: Сохранение калибровки
   Saving calibration...: Сохранение калибровки...
@@ -4281,8 +4279,7 @@ translations:
   Test Both: Тест обоих
   Test label printed: Тестовая этикетка напечатана
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}°C.': 'Тестовая башня шириной {:.0f} мм и высотой {:.0f} мм, около {} мин плюс нагрев: {} полос по {:.0f} мм при {}°C.'
-  'Testing rotation: %d° (%d/%d) - %ds remaining': 'Тест поворота: %d°
-    (%d/%d) - осталось %ds'
+  'Testing rotation: %d° (%d/%d) - %ds remaining': 'Тест поворота: %d° (%d/%d) — осталось %d с'
   Testing, servo, and motor operations: 'Тестирование, сервопривод и работа моторов'
   Thanks! Anonymous usage data helps improve HelixScreen.: Спасибо! Анонимные данные
     использования помогают улучшить HelixScreen.
@@ -4614,14 +4611,10 @@ translations:
     проверяет каждый винт стола и показывает, насколько его нужно отрегулировать.
   'This update asks for new permissions:': 'Это обновление запрашивает новые разрешения:'
   'This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart.': 'Это ожидание заканчивается только по достижении температуры: для отмены нужны аварийная остановка и перезапуск прошивки.'
-  ? This will apply the Z-offset to your endstop and restart Klipper to save the configuration.
-    The printer will briefly disconnect.
-  : Z-offset будет применён к вашему концевику, и Klipper перезапустится для сохранения
-    конфигурации. Принтер ненадолго отключится.
-  ? This will apply the Z-offset to your probe and restart Klipper to save the configuration.
-    The printer will briefly disconnect.
-  : Z-offset будет применён к вашему зонду, и Klipper перезапустится для сохранения
-    конфигурации. Принтер ненадолго отключится.
+  ? This will apply the Z-offset to your endstop and restart Klipper to save the configuration. The printer will briefly disconnect.
+  : Смещение по Z будет применено к вашему концевику, и Klipper перезапустится для сохранения конфигурации. Принтер ненадолго отключится.
+  ? This will apply the Z-offset to your probe and restart Klipper to save the configuration. The printer will briefly disconnect.
+  : Смещение по Z будет применено к вашему зонду, и Klipper перезапустится для сохранения конфигурации. Принтер ненадолго отключится.
   ? This will collect system info, logs, settings, and printer data to help diagnose
     issues. No passwords or sensitive data will be included.
   : Будут собраны системная информация, логи, настройки и данные принтера для диагностики.
@@ -4639,7 +4632,7 @@ translations:
     Klipper будет перезапущена. Активные операции будут прерваны.
   This will restart Klipper.: Это перезапустит Klipper.
   This will restore the default jog step distances for all three modes.: Это восстановит шаги перемещения по умолчанию для всех трёх режимов.
-  This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Z-offset будет сохранён, и Klipper перезапустится для записи конфигурации. Принтер ненадолго отключится.
+  This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Смещение по Z будет сохранено, и Klipper перезапустится для записи конфигурации. Принтер ненадолго отключится.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.
   : Смещения инструментов будут записаны в конфигурацию принтера, и Klipper перезапустится, это займёт несколько секунд. До этого они действуют только в текущем сеансе.
   ? This {0} is set up for {1}, but it looks stock ({2}% confidence). A wrong profile applies incorrect pre-print options and presets.
@@ -5093,7 +5086,7 @@ translations:
   Z: Z
   Z Calibration: Калибровка Z
   Z Movement: Движение Z
-  Z Offset: Z Offset
+  Z Offset: Смещение по Z
   Z Range: Диапазон Z
   Z Tilt Adjust...: Регулировка наклона Z...
   Z adjustments saved during a print are applied when Eddy NG taps.: 'Поправки Z, сохранённые во время печати, применяются, когда Eddy NG касается стола.'
@@ -5108,7 +5101,7 @@ translations:
   Z {}, will lift to {}mm: 'Z {}, подъём до {}мм'
   'Z {}, will lift to {}mm: last print is {}mm tall': 'Z {}, подъём до {}мм: высота последней печати {}мм'
   'Z-Off:': 'Z-Off:'
-  Z-Offset: Z-Offset
+  Z-Offset: Смещение по Z
   Z-Offset Calibration: Калибровка Z-смещения
   'Z-Offset:': 'Z-Offset:'
   Z-Tilt: Z-наклон
@@ -5120,14 +5113,13 @@ translations:
   Z-Tilt may still be running — response timed out: Z-Tilt может ещё выполняться —
     время ожидания истекло
   Z-Tilt timed out: Z-Tilt — время ожидания истекло
-  Z-offset calibration timed out: Калибровка Z-offset — время ожидания истекло
-  'Z-offset failed: {}': 'Ошибка Z-offset: {}'
+  Z-offset calibration timed out: Время ожидания калибровки смещения по Z истекло
+  'Z-offset failed: {}': 'Ошибка смещения по Z: {}'
   Z-offset is auto-saved by firmware: Z-смещение автосохраняется прошивкой
-  Z-offset saved: Z-offset сохранён
-  Z-offset saved ({:+.3f}mm). Klipper restarting...: Z-offset сохранён ({:+.3f}мм).
-    Перезапуск Klipper...
+  Z-offset saved: Смещение по Z сохранено
+  Z-offset saved ({:+.3f}mm). Klipper restarting...: Смещение по Z сохранено ({:+.3f}мм). Перезапуск Klipper...
   Z-offset saved - Klipper restarting...: Z-смещение сохранено — Klipper перезапускается...
-  'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.': 'Сохранение Z-Offset выключено, поэтому HelixScreen не сохранил это. Klipper хранит значение до следующего сохранения конфигурации.'
+  'Z-offset saving is off, so HelixScreen did not save this. Klipper holds it until the next config save.': 'Сохранение смещения по Z выключено, поэтому HelixScreen не сохранил его. Klipper хранит значение до следующего сохранения конфигурации.'
   'Z:': 'Z:'
   'Z: 0.000': 'Z: 0.000'
   Zone {:.0f}-{:.0f} Hz: "Зона {:.0f}-{:.0f} Гц"
