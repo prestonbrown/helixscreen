@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "ui_widget_ref.h"
+
 #include "async_lifetime_guard.h"
 #include "cleanup_hold.h"
 #include "cold_pull_flow.h"
@@ -23,6 +25,7 @@
 #include "print_lifecycle_state.h"
 #include "subject_managed_panel.h"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -42,14 +45,15 @@ enum class ColdPullRefusal : int {
     JobHoldsMachine,
     PreheatPending,
     NotReady,
+    NoTool, ///< No tool mounted, or the active nozzle is not the mounted one's
     NoHeater,
     Running
 };
 
 /// Pure: the refusal for these inputs, checked in the order of the enum.
 [[nodiscard]] ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending,
-                                                bool klippy_ready, bool head_has_heater,
-                                                bool running);
+                                                bool klippy_ready, bool head_mounted,
+                                                bool head_has_heater, bool running);
 
 class ColdPullRunner {
   public:
@@ -100,6 +104,21 @@ class ColdPullRunner {
     /// start() with what Setup shows; the edit is saved for the material.
     ColdPullRefusal start_from_setup();
 
+    /// Whether Setup offers a row of nozzles: several heads, each standing for one tool.
+    /// With more tools than heads a stand-in tool could load filament on the way.
+    [[nodiscard]] static bool offers_nozzle_choice();
+    /// start_from_setup() on the nozzle Setup aims at (TargetTool). A docked one is
+    /// mounted first, and the pull starts once the change has finished. Nothing heats
+    /// before.
+    void start_on_target();
+    /// Setup is waiting for the chosen tool.
+    [[nodiscard]] bool changing_tool() const {
+        return wait_.has_value();
+    }
+    /// Stop waiting and close the confirmation: no pull follows. A change already sent
+    /// still finishes.
+    void forget_tool_change();
+
   private:
     using TimePoint = std::chrono::steady_clock::time_point;
 
@@ -111,6 +130,21 @@ class ColdPullRunner {
         ColdPullActions actions;
     };
 
+    /// A start waiting for a tool change.
+    struct ToolWait {
+        int tool = 0;
+        TimePoint since;
+        bool accepted = false; ///< The request reported success
+    };
+
+    [[nodiscard]] ColdPullRefusal refusal_for(const std::string& heater, bool mounted) const;
+    /// What Start on Setup would meet. A chosen nozzle's mounting is Start's to supply.
+    [[nodiscard]] ColdPullRefusal setup_refusal() const;
+    /// The extruder Setup's temperatures are for.
+    [[nodiscard]] std::string setup_heater() const;
+    /// Starts once the chosen tool is mounted and the filament system is idle; gives up
+    /// on a fault, a print, a lost printer or a timeout.
+    void check_tool_wait();
     void apply(const ColdPullActions& a);
     /// The heater and fan fields of @p a, sent to @p heater and @p part_fan. Needs no
     /// flow, so a cleanup owed after the flow is gone still reaches the printer.
@@ -124,6 +158,8 @@ class ColdPullRunner {
     void on_lifecycle();
     void on_connection();
     void on_sensor(int value);
+    /// Ends a live pull, heater off, when its head is not the one on the carriage.
+    void drop_if_unmounted();
     /// @param command_id The flow's name for this send; 0 expects no reply.
     void send_gcode(const std::string& gcode, uint32_t command_id);
     /// Tell the SIGTERM handler whether a heater is on that this runner can still turn off.
@@ -147,6 +183,7 @@ class ColdPullRunner {
     PrinterState& state_;
     Clock clock_;
     std::optional<ColdPullFlow> flow_;
+    int flow_head_ = -1; ///< the physical head the running pull started on
     std::optional<Owed> owed_;
     bool owed_query_in_flight_ = false;
     CleanupHold heater_hold_;
@@ -158,6 +195,14 @@ class ColdPullRunner {
     ColdPullTemps setup_temps_{};
     int last_sensor_ = -1;
 
+    std::optional<ToolWait> wait_;
+    /// Expires with the wait, taking the confirmation's buttons and late replies with it.
+    AsyncLifetimeGuard wait_lifetime_;
+    WidgetRef confirm_dialog_;
+    std::array<ObserverGuard, 5> wait_observers_;
+    lv_timer_t* wait_timer_ = nullptr;
+    ObserverGuard target_tool_observer_;
+
     DisplayAwakeToken awake_;
     ObserverGuard temp_observer_;
     ObserverGuard target_observer_;
@@ -165,6 +210,7 @@ class ColdPullRunner {
     ObserverGuard connection_observer_;
     ObserverGuard klippy_observer_;
     ObserverGuard sensor_observer_;
+    ObserverGuard tool_observer_;
     lv_timer_t* tick_timer_ = nullptr;
     AsyncLifetimeGuard lifetime_;
 
@@ -183,6 +229,8 @@ class ColdPullRunner {
     helix::Subject material_subject_{};
     helix::Subject hold_pressure_{};
     helix::Subject refusal_{};
+    helix::Subject nozzle_choice_{};
+    helix::Subject changing_tool_{};
     helix::Subject progress_{};
     helix::Subject soak_text_{};
     char soak_text_buf_[16] = {};

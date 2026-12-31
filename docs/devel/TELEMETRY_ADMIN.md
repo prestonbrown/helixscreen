@@ -689,7 +689,7 @@ For each device it deletes the event files that are wholly theirs, rewrites mixe
 - **The 5% limit:** one run touches at most 5% of all event files, smallest requests first. `--allow-large` lifts it.
 - **An unreadable file or old bundle** holds every request until someone deals with it. The log names it.
 - **Cancel a request** before the job runs by deleting its `deletions/pending/` object.
-- **Switch it off** with `DELETIONS_ENABLED` in both `wrangler.toml` files. Anything but `"true"` answers requests with 503 and refuses deletes. The app keeps its request and tries again. Existing markers still block uploads.
+- **Switch it off** with `DELETIONS_ENABLED` in both `wrangler.toml` files. Anything but `"true"` answers requests with 503 and refuses deletes. The app keeps its request and tries again. Existing markers still block uploads. `TelemetryManager::kDeletionLive` decides whether the app offers the button: never ship it `true` against a server that has deletion off, since the app would then say it is waiting for a connection.
 
 ### The daily run
 

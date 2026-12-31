@@ -600,6 +600,8 @@ For printers that don't emit any G-code layer markers (like Forge-X), the system
 
 Timeouts are deliberately reluctant: active mesh probing suppresses every one but the backstop, and a pre-print that is still narrating itself is never timed out on the clock alone (only the backstop ignores that). Activity for the two deadline timeouts is a matched line (a signal format, a pattern or a phase-object state), a probe line, a `status_signals` rule firing, or a heater reading a degree above its highest yet under its current target; a heater swinging back up to an earlier reading is not a climb. A silent cool-down (M109 to a probing temperature) outlasts the 90s quiet gate, which is why a heater above its target does not count as at target, and a context-qualified step holds the deadline timeouts outright. The ceiling counts only matched lines and probe lines: a rule or a heater reads the same frames a stuck heater produces, so neither holds it open.
 
+A resume ends nothing: a PAUSE inside the start macro, or a filament fault during it, leaves the start running, so the signals above end it. Timeouts hold while the job is paused and leave the pause out of their clocks, and a run that was paused saves heating rates only.
+
 ---
 
 ## Key Files

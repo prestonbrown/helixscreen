@@ -309,6 +309,24 @@ TEST_CASE_METHOD(LedConfigFixture, "LedController: a legacy selection migrates o
     CHECK(cfg->try_get_json(cfg->df() + "leds/light_button_pending")->is_null());
 }
 
+TEST_CASE_METHOD(LedConfigFixture, "LedController: a strip nobody picked goes, a real one stays",
+                 "[led][config][migration]") {
+    const bool real = GENERATE(false, true);
+    const char* name = "neopixel chamber_light";
+    auto* cfg = Config::get_instance();
+    cfg->set(cfg->df() + "leds/strip", name);
+    cfg->set(cfg->df() + "leds/selected", nlohmann::json::array({name}));
+    cfg->set(cfg->df() + "leds/auto_state/strips", nlohmann::json::array({name, "neopixel a"}));
+    ctrl.init(nullptr, nullptr);
+    helix::PrinterDiscovery discovery;
+    discovery.parse_objects(nlohmann::json::array({"extruder", real ? name : "neopixel a"}));
+    ctrl.discover_from_hardware(discovery);
+
+    CHECK(*cfg->try_get_json(cfg->df() + "leds/strip") == (real ? name : ""));
+    CHECK(cfg->get_string_array(cfg->df() + "leds/selected").size() == (real ? 1 : 0));
+    CHECK(cfg->get_string_array(cfg->df() + "leds/auto_state/strips").size() == (real ? 2 : 1));
+}
+
 TEST_CASE_METHOD(LedConfigFixture,
                  "LedController: a fresh config selects nothing and stays controllable",
                  "[led][config][migration]") {

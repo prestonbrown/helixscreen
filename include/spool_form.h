@@ -19,6 +19,9 @@ class FilamentCatalog;
 
 namespace helix::ui {
 
+/// @p info with no catalog product: temperatures follow @p material's database range.
+void apply_material_defaults(SlotInfo& info, const std::string& material);
+
 /**
  * @brief The identity selection the spool editor is staging
  *

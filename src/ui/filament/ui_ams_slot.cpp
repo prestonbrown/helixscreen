@@ -1553,6 +1553,8 @@ void ui_ams_slot_move_label_to_layer(lv_obj_t* obj, lv_obj_t* labels_layer, int3
 
     // Reparent label to labels_layer
     lv_obj_set_parent(data->material_label, labels_layer);
+    // The layer handles no taps: the label passes them to the lane or drawing under it
+    lv_obj_set_clickable(data->material_label, false);
 
     // A label sharing its row with near neighbours keeps to its span and ellipsizes.
     if (max_width > 0)
@@ -1569,6 +1571,7 @@ void ui_ams_slot_move_label_to_layer(lv_obj_t* obj, lv_obj_t* labels_layer, int3
     // Reparent and reposition leader line if it exists
     if (data->leader_line && !lv_obj_is_hidden(data->leader_line)) {
         lv_obj_set_parent(data->leader_line, labels_layer);
+        lv_obj_set_clickable(data->leader_line, false);
 
         // CRITICAL: Clear any stored alignment from set_layout_info() which used LV_ALIGN_TOP_MID
         // After reparenting, the old alignment would reference labels_layer dimensions incorrectly

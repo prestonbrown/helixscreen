@@ -39,10 +39,9 @@ ColdPullOverlay& get_cold_pull_overlay() {
 }
 
 void ColdPullOverlay::start_clicked() {
-    // Start parks a homed printer straight away.
-    ensure_bed_clear_then(lifetime_.token(), []() {
-        with_runner([](ColdPullRunner& r) { (void)r.start_from_setup(); });
-    });
+    // Start parks a homed printer straight away, or changes tool.
+    ensure_bed_clear_then(lifetime_.token(),
+                          []() { with_runner([](ColdPullRunner& r) { r.start_on_target(); }); });
 }
 
 void ColdPullOverlay::home_and_park_clicked() {
@@ -110,6 +109,7 @@ void ColdPullOverlay::on_deactivating(DeactivateReason reason) {
 
 void ColdPullOverlay::on_dismissed() {
     with_runner([](ColdPullRunner& r) {
+        r.forget_tool_change();
         if (r.running()) {
             spdlog::info("[ColdPull] Overlay closed mid-run: cancelling");
             r.cancel();

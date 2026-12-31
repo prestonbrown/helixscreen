@@ -395,15 +395,17 @@ TEST_CASE("cold pull: Start is refused while anything else owns the printer", "[
     using ui::cold_pull_refusal;
     using ui::ColdPullRefusal;
     for (const PrintState job : {PrintState::Printing, PrintState::Paused, PrintState::Preparing}) {
-        CHECK(cold_pull_refusal(job, false, true, true, false) == ColdPullRefusal::JobHoldsMachine);
+        CHECK(cold_pull_refusal(job, false, true, true, true, false) ==
+              ColdPullRefusal::JobHoldsMachine);
     }
-    CHECK(cold_pull_refusal(PrintState::Idle, true, true, true, false) ==
+    CHECK(cold_pull_refusal(PrintState::Idle, true, true, true, true, false) ==
           ColdPullRefusal::PreheatPending);
-    CHECK(cold_pull_refusal(PrintState::Idle, false, false, true, false) ==
+    CHECK(cold_pull_refusal(PrintState::Idle, false, false, true, true, false) ==
           ColdPullRefusal::NotReady);
-    CHECK(cold_pull_refusal(PrintState::Idle, false, true, false, false) ==
+    CHECK(cold_pull_refusal(PrintState::Idle, false, true, true, false, false) ==
           ColdPullRefusal::NoHeater);
-    CHECK(cold_pull_refusal(PrintState::Complete, false, true, true, true) ==
+    CHECK(cold_pull_refusal(PrintState::Complete, false, true, true, true, true) ==
           ColdPullRefusal::Running);
-    CHECK(cold_pull_refusal(PrintState::Complete, false, true, true, false) == ColdPullRefusal::Ok);
+    CHECK(cold_pull_refusal(PrintState::Complete, false, true, true, true, false) ==
+          ColdPullRefusal::Ok);
 }

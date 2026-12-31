@@ -528,6 +528,8 @@
   <translation tag="App Background"/>
   <translation tag="App startup encountered an error. Some features may be unavailable."/>
   <translation tag="Appearance"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height."/>
+  <translation tag="Applied for now. The next print goes back to the old height."/>
   <translation tag="Applied for this session only: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool."/>
@@ -1050,6 +1052,7 @@
   <translation tag="Changes not saved"/>
   <translation tag="Changes printer.cfg and restarts Klipper first"/>
   <translation tag="Changing filament"/>
+  <translation tag="Changing to the chosen nozzle..."/>
   <translation tag="Check AFC configuration"/>
   <translation tag="Check Again"/>
   <translation tag="Check Klipper console for details"/>
@@ -1698,6 +1701,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step."/>
   <translation tag="Distance to the mark"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first."/>
   <translation tag="Do not power off your printer."/>
   <translation tag="Do not touch the filament until this is done."/>
   <translation tag="Do not touch the filament yet."/>
@@ -2358,6 +2362,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it."/>
   <translation tag="Flow calibration not allowed for {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again."/>
+  <translation tag="Flow too high"/>
   <translation tag="Flow type"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes."/>
   <translation tag="FlowGuard"/>
@@ -2469,7 +2474,6 @@
   <translation tag="Good evening"/>
   <translation tag="Good match"/>
   <translation tag="Good morning"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s."/>
   <translation tag="Got it"/>
   <translation tag="Gradient"/>
   <translation tag="Gray"/>
@@ -2789,6 +2793,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder."/>
   <translation tag="Ignore"/>
   <translation tag="Ignore the click that fires when you lift after scrolling"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined."/>
   <translation tag="Ignored: never warns"/>
   <translation tag="Immediately"/>
   <translation tag="Import failed: {}"/>
@@ -3162,6 +3167,7 @@
   <translation tag="Linear rails interval"/>
   <translation tag="Lines from other apps mix with tips"/>
   <translation tag="Lines from other apps replace tips"/>
+  <translation tag="Lines joined"/>
   <translation tag="Link Spools from Tags"/>
   <translation tag="Link a slot to the Spoolman spool its tag names"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag."/>
@@ -3890,6 +3896,7 @@
   <translation tag="Notify when print finishes"/>
   <translation tag="Now"/>
   <translation tag="Now printing"/>
+  <translation tag="Now tap every other band you would accept"/>
   <translation tag="Noz max"/>
   <translation tag="Noz min"/>
   <translation tag="Noz rec"/>
@@ -3980,6 +3987,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more."/>
   <translation tag="One-time setup"/>
   <translation tag="Only on {0}: {1} Hz"/>
+  <translation tag="Only one band is marked"/>
   <translation tag="Only skipped objects are left to print."/>
   <translation tag="Only what the steps you picked need, asked once"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print."/>
@@ -4024,6 +4032,7 @@
   <translation tag="Orrery"/>
   <translation tag="Oscillating... cycle %d/%d"/>
   <translation tag="Other"/>
+  <translation tag="Other {}: which material?" uk="Інший {}: який матеріал?"/>
   <translation tag="Other…"/>
   <translation tag="Outcome"/>
   <translation tag="Outline"/>
@@ -4172,6 +4181,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent"/>
   <translation tag="Picking up or parking the head failed while checking its dock position."/>
   <translation tag="Picking up tool"/>
+  <translation tag="Pieces missing"/>
   <translation tag="Pill"/>
   <translation tag="Pin conflict in the configuration"/>
   <translation tag="Pin name not valid for this board"/>
@@ -4787,6 +4797,7 @@
   <translation tag="Reset tags"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part."/>
   <translation tag="Reset to Default"/>
+  <translation tag="Reset to Tag" uk="Повернути мітку"/>
   <translation tag="Reset to defaults"/>
   <translation tag="Reset to original values"/>
   <translation tag="Reset to tag"/>
@@ -5156,7 +5167,7 @@
   <translation tag="Section Detail"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it."/>
   <translation tag="Security"/>
-  <translation tag="See or delete your telemetry data"/>
+  <translation tag="See exactly what data will be sent"/>
   <translation tag="See results"/>
   <translation tag="See the log"/>
   <translation tag="See the quick tour of HelixScreen again"/>
@@ -5711,14 +5722,13 @@
   <translation tag="Tap anywhere if this text is right-side up"/>
   <translation tag="Tap anywhere to begin"/>
   <translation tag="Tap anywhere to begin calibration"/>
-  <translation tag="Tap every band that looks clean"/>
   <translation tag="Tap the band that looks best"/>
   <translation tag="Tap the bed&apos;s back-left corner"/>
   <translation tag="Tap the bed&apos;s back-right corner"/>
   <translation tag="Tap the bed&apos;s front-left corner"/>
   <translation tag="Tap the bed&apos;s front-right corner"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps"/>
+  <translation tag="Tap the highest number whose lines are still joined"/>
   <translation tag="Tap the light"/>
   <translation tag="Tap the nozzle tip"/>
   <translation tag="Tap the part cooling fan"/>
@@ -6074,6 +6084,7 @@
   <translation tag="The nozzle waited too long; start again."/>
   <translation tag="The number on each color is its backup on runout."/>
   <translation tag="The old filament would not purge"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared."/>
   <translation tag="The pass stopped"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts."/>
@@ -6310,6 +6321,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer."/>
   <translation tag="The tool change under way finished, and the tool was not parked"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage"/>
+  <translation tag="The tool left the carriage."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map."/>
   <translation tag="The toolhead drives into the cutter to find its position"/>
@@ -6377,6 +6389,7 @@
   <translation tag="These tools have no filament loaded:"/>
   <translation tag="These tools have no matching filament loaded:"/>
   <translation tag="These would explain the result. Saving restarts Klipper."/>
+  <translation tag="Thin lines, dark slits"/>
   <translation tag="Third"/>
   <translation tag="This .3mf has no sliced plate to print."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead."/>
@@ -6925,6 +6938,7 @@
   <translation tag="Use DHCP"/>
   <translation tag="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse"/>
+  <translation tag="Use Measured" uk="Взяти замір"/>
   <translation tag="Use Measured Color"/>
   <translation tag="Use New Address"/>
   <translation tag="Use Scan"/>

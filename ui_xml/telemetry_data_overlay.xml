@@ -39,8 +39,7 @@
                    text="No events queued" shown_subject="telemetry_data_count">
         <!-- Nothing gets queued with sharing off, so it promises nothing then -->
         <text_small name="telemetry_empty_hint"
-                    width="100%" style_text_align="center" text="Events appear here after sessions and prints"
-                    translation_tag="Events appear here after sessions and prints">
+                    width="100%" style_text_align="center" text="Events appear here after sessions and prints">
           <bind_flag_if_eq subject="settings_telemetry_enabled" flag="hidden" ref_value="0"/>
         </text_small>
       </empty_state>
@@ -66,18 +65,19 @@
         </ui_button>
       </lv_obj>
       <!-- ================================================================== -->
-      <!-- DELETE MY DATA (always shown), under where the last request stands -->
+      <!-- DELETE MY DATA, under where the last request stands -->
       <!-- ================================================================== -->
       <lv_obj name="delete_section"
               width="100%" height="content" style_pad_all="#space_md" style_pad_gap="#space_sm" scrollable="false"
               flex_flow="column" style_flex_cross_place="center" style_flex_track_place="center">
+        <bind_flag_if_eq subject="telemetry_deletion_offered" flag="hidden" ref_value="0"/>
         <text_small name="deletion_status"
                     width="100%" style_text_align="center" bind_text="telemetry_data_deletion_status">
           <bind_flag_if_eq subject="telemetry_data_deletion_shown" flag="hidden" ref_value="0"/>
         </text_small>
         <ui_button name="delete_data_btn"
                    width="content" height="content" style_min_width="200" variant="danger" solid="false"
-                   text="Delete My Data" translation_tag="Delete My Data">
+                   text="Delete My Data">
           <event_cb trigger="clicked" callback="on_telemetry_delete_data"/>
         </ui_button>
       </lv_obj>

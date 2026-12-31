@@ -1,8 +1,20 @@
 locale: pl
 translations:
+  'Now tap every other band you would accept': 'Teraz dotknij pozostałych pasów, które są do przyjęcia'
+  'Only one band is marked': 'Zaznaczono tylko jeden pas'
+  'Other {}: which material?': 'Inny {}: jaki materiał?'
+  Reset to Tag: 'Przywróć z tagu'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Pozostałe prędkości zostaną zapisane jako te, których należy unikać. Zaznacz wszystkie pasy, które są do przyjęcia.'
+  'Tap the highest number whose lines are still joined': 'Dotknij najwyższej liczby, której linie są nadal złączone'
+  'Lines joined': 'Linie złączone'
+  'Flow too high': 'Za duży przepływ'
+  'Thin lines, dark slits': 'Cienkie linie, ciemne szczeliny'
+  'Pieces missing': 'Brakuje fragmentów'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Pomiń pierwsze linie z lewej. Nie masz pewności? Oderwij jedno pole: dobre linie trzymają się razem.'
   Always show E-Stop: Zawsze pokazuj E-Stop
   Keep the button up when nothing is printing: Przycisk widoczny także, gdy nic się nie drukuje
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Pokaż poniżej powłokę tej maszyny. Każdy przy ekranie może wtedy wykonywać na niej polecenia.'
+  Use Measured: 'Użyj pomiaru'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Dla szpul bez ceny w Spoolman. Ustaw tę samą walutę co w Spoolman.'
   'Applies to every price on this page': 'Dotyczy wszystkich cen na tej stronie'
   Connection Type: 'Typ połączenia'
@@ -622,6 +634,8 @@ translations:
   : 'Zastosowano do {}. Klipper zapomni to po restarcie: zapisz {} w konfiguracji, wpisz jako Pressure advance w profilu filamentu w slicerze albo zapisz w danych szpuli.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Zastosowano do {}. Klipper zapomni to po restarcie: zapisz {} w konfiguracji albo wpisz jako Pressure advance w profilu filamentu w slicerze.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Zastosowano tymczasowo. Zapisz go, inaczej następny wydruk wróci do starej wysokości.'
+  'Applied for now. The next print goes back to the old height.': 'Zastosowano tymczasowo. Następny wydruk wróci do starej wysokości.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Zastosowano: następny wydruk go użyje. Zapisz go, aby został po restarcie.'
   Applies after the next Klipper restart: "Zacznie obowiązywać po następnym restarcie Klippera"
   Applies to: Dotyczy
@@ -1844,6 +1858,9 @@ translations:
   Distance moved per jog button tap: Dystans ruchu na jedno dotknięcie przycisku
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: Dystans ruchu na jedno dotknięcie przycisku. Układy strzałek oferują każdy dystans jako krok.
   Distance to the mark: 'Odległość do znaku'
+  "The tool left the carriage.": "Narzędzie opuściło karetkę."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Nie rób zimnego wyciągania w dyszy z powłoką. Drukarka najpierw zmienia na wybraną dyszę."
+  "Changing to the chosen nozzle...": "Zmiana na wybraną dyszę..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: Nie rób zimnego wyciągania w dyszy z powłoką. Zimne wyciąganie działa na aktywnym narzędziu.
   Do not power off your printer.: Nie wyłączaj drukarki.
   Do not touch the filament until this is done.: 'Nie dotykaj filamentu do zakończenia.'
@@ -2640,8 +2657,6 @@ translations:
   Good evening: "Dobry wieczór"
   Good match: Dobre dopasowanie
   Good morning: "Dzień dobry"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Dobre pola są równe, a linie się stykają. Zbyt duży przepływ zostawia przerwy lub cienkie, szorstkie linie. Pomiń pierwsze linie z lewej. Liczby w mm³/s.'
   Got it: Rozumiem
   Gradient: Gradient
   Gray: Szary
@@ -2818,7 +2833,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
   'Holding {}: the rest print at this height': 'Utrzymuję {}: reszta drukuje się na tej wysokości'
   Holds temperature better when the fan changes · +3 min: Lepiej trzyma temperaturę przy zmianach wentylatora · +3 min
-  Home: Start
+  Home: Bazuj
   Home & Continue: Bazuj i kontynuuj
   Home All: Bazuj wszystko
   Home X and Y before Z: Bazuj X i Y przed Z
@@ -5421,7 +5436,7 @@ translations:
   Section Detail: Szczegóły sekcji
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Sekcja [{2}] wymaga ustawienia „{1}”, a konfiguracja go nie ma.
   Security: Bezpieczeństwo
-  See or delete your telemetry data: 'Zobacz lub usuń dane telemetryczne'
+  See exactly what data will be sent: Zobacz dokładnie, jakie dane zostaną wysłane
   See results: Zobacz wyniki
   See the log: Zobacz log
   See the quick tour of HelixScreen again: Zobacz ponownie krótką wycieczkę po HelixScreen
@@ -5655,7 +5670,7 @@ translations:
   Snapshot only: Tylko zdjęcie
   "Snapshots, 2 per second": "Zdjęcia, 2 na sekundę"
   "Snapshots, every %d s": "Zdjęcia, co %d s"
-  Soak: Wygrzewanie
+  Soak: 'Wygrzew'
   Soaking hot enough to melt what is left in the nozzle.: Wygrzewanie do temperatury topiącej resztki w dyszy.
   Soft: Miękki
   Soft filament is never unloaded: Miękki filament nigdy nie jest rozładowywany
@@ -5973,14 +5988,12 @@ translations:
   Tap anywhere if this text is right-side up: Dotknij gdziekolwiek, jeśli ten tekst nie jest do góry nogami
   Tap anywhere to begin: Dotknij gdziekolwiek, aby zacząć
   Tap anywhere to begin calibration: Dotknij gdziekolwiek, aby zacząć kalibrację
-  Tap every band that looks clean: 'Dotknij każdego pasa, który wygląda czysto'
   Tap the band that looks best: Dotknij pasma, które wygląda najlepiej
   Tap the bed's back-left corner: Dotknij tylnego lewego narożnika stołu
   Tap the bed's back-right corner: Dotknij tylnego prawego narożnika stołu
   Tap the bed's front-left corner: Dotknij przedniego lewego narożnika stołu
   Tap the bed's front-right corner: Dotknij przedniego prawego narożnika stołu
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Dotknij celownika (punkt %1$d z 3) — dotyk %2$d z %3$d
-  Tap the highest number whose patch has no gaps: 'Dotknij najwyższej liczby, której pole nie ma przerw'
   Tap the light: Dotknij oświetlenia
   Tap the nozzle tip: Dotknij końcówki dyszy
   Tap the part cooling fan: Dotknij wentylatora chłodzenia wydruku

@@ -1,8 +1,20 @@
 locale: it
 translations:
+  'Now tap every other band you would accept': 'Ora tocca tutte le altre fasce che accetteresti'
+  'Only one band is marked': 'È segnata una sola fascia'
+  'Other {}: which material?': 'Altro {}: quale materiale?'
+  Reset to Tag: 'Ripristina tag'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Le altre velocità verranno salvate come da evitare. Segna tutte le fasce che accetteresti.'
+  'Tap the highest number whose lines are still joined': 'Tocca il numero più alto le cui linee sono ancora unite'
+  'Lines joined': 'Linee unite'
+  'Flow too high': 'Flusso troppo alto'
+  'Thin lines, dark slits': 'Linee sottili, fessure scure'
+  'Pieces missing': 'Pezzi mancanti'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Ignora le prime linee a sinistra. Dubbi? Stacca una zona: le linee buone restano unite.'
   Always show E-Stop: Mostra sempre l'arresto emergenza
   Keep the button up when nothing is printing: Mantieni il pulsante visibile quando non si stampa
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Mostra qui sotto una shell di questa macchina. Chiunque davanti allo schermo potrà eseguirvi comandi.'
+  Use Measured: 'Usa misurato'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Per le bobine senza prezzo in Spoolman. Imposta la stessa valuta di Spoolman.'
   'Applies to every price on this page': 'Vale per tutti i prezzi di questa pagina'
   Connection Type: 'Tipo di connessione'
@@ -618,6 +630,8 @@ translations:
   : "Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione, inseriscilo come Pressure advance nel profilo filamento del tuo slicer o salvalo sulla bobina."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione o inseriscilo come Pressure advance nel profilo filamento del tuo slicer.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Applicato per ora. Salvalo, altrimenti la prossima stampa tornerà all''altezza precedente.'
+  'Applied for now. The next print goes back to the old height.': 'Applicato per ora. La prossima stampa tornerà all''altezza precedente.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Applicato: la prossima stampa lo usa. Salvalo per mantenerlo dopo un riavvio.'
   Applies after the next Klipper restart: "Si applica dopo il prossimo riavvio di Klipper"
   Applies to: Si applica a
@@ -1839,6 +1853,9 @@ translations:
   Distance moved per jog button tap: Distanza percorsa a ogni tocco di un pulsante di movimento
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Distanza percorsa a ogni tocco di un pulsante di movimento. I layout a frecce offrono ogni distanza come passo.'
   Distance to the mark: 'Distanza dal segno'
+  "The tool left the carriage.": "L'utensile ha lasciato il carrello."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Non eseguire un cold pull su un ugello rivestito. La stampante passa prima all'ugello scelto."
+  "Changing to the chosen nozzle...": "Passaggio all'ugello scelto..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Non eseguire un cold pull su un ugello rivestito. Il cold pull viene eseguito sull'utensile attivo."
   Do not power off your printer.: Non spegnere la stampante.
   Do not touch the filament until this is done.: 'Non toccare il filamento finché non ha finito.'
@@ -2620,8 +2637,6 @@ translations:
   Good evening: "Buonasera"
   Good match: "Buona corrispondenza"
   Good morning: "Buongiorno"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Le zone buone sono uniformi, con linee che si toccano. Troppo flusso lascia vuoti o linee sottili e ruvide. Ignora le prime linee a sinistra. I numeri sono in mm³/s.'
   Got it: Capito
   Gradient: Sfumato
   Gray: Grigio
@@ -5329,7 +5344,7 @@ translations:
   Section Detail: Dettaglio sezione
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: La sezione [{2}] richiede l'impostazione '{1}', e la configurazione non la contiene.
   Security: Sicurezza
-  See or delete your telemetry data: 'Vedi o elimina i dati di telemetria'
+  See exactly what data will be sent: Vedi esattamente quali dati verranno inviati
   See results: 'Vedi risultati'
   See the log: 'Controlla il log'
   See the quick tour of HelixScreen again: Rivedi il tour rapido di HelixScreen
@@ -5563,7 +5578,7 @@ translations:
   Snapshot only: Solo istantanea
   "Snapshots, 2 per second": "Istantanee, 2 al secondo"
   "Snapshots, every %d s": "Istantanee, ogni %d s"
-  Soak: "Mantenimento"
+  Soak: 'Tenuta'
   Soaking hot enough to melt what is left in the nozzle.: "Mantenimento abbastanza caldo da fondere ciò che resta nell'ugello."
   Soft: Morbido
   Soft filament is never unloaded: "Il filamento morbido non viene mai scaricato"
@@ -5881,14 +5896,12 @@ translations:
   Tap anywhere if this text is right-side up: Tocca ovunque se questo testo è dritto
   Tap anywhere to begin: Tocca ovunque per iniziare
   Tap anywhere to begin calibration: Tocca ovunque per avviare la calibrazione
-  Tap every band that looks clean: 'Tocca ogni fascia che sembra pulita'
   Tap the band that looks best: "Tocca la fascia che sembra migliore"
   Tap the bed's back-left corner: 'Tocca l''angolo posteriore sinistro del piano'
   Tap the bed's back-right corner: 'Tocca l''angolo posteriore destro del piano'
   Tap the bed's front-left corner: 'Tocca l''angolo anteriore sinistro del piano'
   Tap the bed's front-right corner: 'Tocca l''angolo anteriore destro del piano'
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tocca il mirino (punto %1$d di 3) — tocco %2$d di %3$d
-  Tap the highest number whose patch has no gaps: 'Tocca il numero più alto la cui zona non ha vuoti'
   Tap the light: Tocca la luce
   Tap the nozzle tip: 'Tocca la punta dell''ugello'
   Tap the part cooling fan: Tocca la ventola raffreddamento pezzo

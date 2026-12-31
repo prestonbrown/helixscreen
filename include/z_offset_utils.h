@@ -83,8 +83,9 @@ int displayed_z_offset_microns(helix::PrinterState& state);
 ///
 /// @param all_homed     x, y and z are all homed (MOVE=1 errors otherwise)
 /// @param per_head      PrinterProfileState::z_offset_reapplied_per_head()
+/// @param absolute      always the absolute form (see adjust())
 std::string build_z_adjust_gcode(int base_microns, int live_microns, int delta_microns,
-                                 bool all_homed, bool per_head = false);
+                                 bool all_homed, bool per_head = false, bool absolute = false);
 
 /// How far one tuning session may travel from the offset it opened on, in
 /// either direction, in millimetres. The guard bounds the *travel*, not the
@@ -169,9 +170,21 @@ struct AdjustResult {
 /// intentional carried-over behaviour from the original overlay code, not a
 /// bug to fix incidentally.
 ///
+/// @p absolute sends the resulting offset itself, also for a zero step: the
+/// printer then ends there whatever it held, which a step from a wrong base does
+/// not. For a caller whose target belongs to the mounted head, and never on
+/// firmware that stores each head's steps (firmware_applies_z_offset_per_head()),
+/// which stores relative ones only.
+///
 /// @warning Main thread only — reads and writes LVGL subjects.
 AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm,
-                    double current_offset_mm, double delta_mm);
+                    double current_offset_mm, double delta_mm, bool absolute = false);
+
+/// Set the user's unsaved adjustment to @p microns once a test print that stepped
+/// the offset is over, whatever its steps added up to: the file or the firmware can
+/// put the offset back without a step of ours. Print Tune's Reset forgets the test's
+/// steps with it.
+void settle_adjustment(PrinterState& ps, int microns);
 
 /// Baby-step the Z offset of the head @p tool prints through by @p delta_mm
 /// (ToolState::offset_tool_for()): the absolute per-tool command the firmware
@@ -385,6 +398,10 @@ struct SavedOffsetLine {
                                                   int pending_microns) {
     return adjustment_only ? pending_microns : live_microns;
 }
+
+/// The firmware sets its own offset again at the next print, and an unsaved
+/// adjustment that a save here would keep is lost with that.
+[[nodiscard]] bool next_print_drops_adjustment();
 
 /// folded_offset_microns() asked of live state.
 [[nodiscard]] int folded_offset_microns();

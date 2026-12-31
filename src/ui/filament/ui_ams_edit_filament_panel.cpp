@@ -19,4 +19,8 @@ void AmsEditFilamentPanel::on_dismissed() {
     get_ams_edit_overlay().handle_brand_panel_closed();
 }
 
+bool AmsEditFilamentPanel::hold_user_back() {
+    return get_ams_edit_overlay().leave_material_question();
+}
+
 } // namespace helix::ui

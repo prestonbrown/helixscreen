@@ -87,12 +87,12 @@ int displayed_z_offset_microns(helix::PrinterState& state) {
 }
 
 std::string build_z_adjust_gcode(int base_microns, int live_microns, int delta_microns,
-                                 bool all_homed, bool per_head) {
+                                 bool all_homed, bool per_head, bool absolute) {
     // MOVE=1 makes the toolhead take up the new offset immediately, which is what
     // makes baby stepping usable. Klipper errors on it when an axis is unhomed.
     const char* move = all_homed ? " MOVE=1" : "";
 
-    if (per_head || base_microns == live_microns) {
+    if (!absolute && (per_head || base_microns == live_microns)) {
         return fmt::format("SET_GCODE_OFFSET Z_ADJUST={:.3f}{}",
                            static_cast<double>(delta_microns) / 1000.0, move);
     }
@@ -509,7 +509,7 @@ void set_persisted_step_index(int idx) {
 }
 
 AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm,
-                    double current_offset_mm, double delta_mm) {
+                    double current_offset_mm, double delta_mm, bool absolute) {
     // Bound how far one session may travel from the offset it opened on, so a
     // stuck button cannot walk the nozzle into the bed. Clamping the absolute
     // offset instead snapped a legitimately large one down to the limit on the
@@ -574,8 +574,8 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
 
     // Relative Z_ADJUST resolves against homing_origin, so it is only right when
     // the base we adjusted from IS the live offset. See build_z_adjust_gcode().
-    std::string gcode =
-        build_z_adjust_gcode(base_microns, live_microns, delta_microns, all_homed, per_head);
+    std::string gcode = build_z_adjust_gcode(base_microns, live_microns, delta_microns, all_homed,
+                                             per_head, absolute);
 
     // ZMOD persists the adjustment as `z - _TEST_POINT.temp_z_offset`, and
     // through 1.7.2 that variable survived END_PRINT/CANCEL_PRINT - so while
@@ -629,6 +629,12 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
     return AdjustResult{delta_mm, new_offset, true, false};
 }
 
+void settle_adjustment(PrinterState& ps, int microns) {
+    auto& motion = ps.motion_state();
+    motion.add_pending_z_offset_delta(microns - motion.get_pending_z_offset_delta());
+    tune::ChangeTracker::instance().edit([](tune::ChangeLog& log) { log.z.reset(); });
+}
+
 // Save availability
 
 namespace {
@@ -677,6 +683,14 @@ SaveAvailability current_save_availability() {
                    : unreadable && ps.motion_state().get_pending_z_offset_delta() != 0;
     }
     return facts;
+}
+
+bool next_print_drops_adjustment() {
+    const SaveAvailability facts = current_save_availability();
+    // With Z offset by material on, the start macro applies the stored offset again.
+    const bool replaced = folds_adjustment_only(get_printer_state()) ||
+                          helix::material_zoffset::MaterialZOffsetState::instance().active();
+    return replaced && facts.manual_save_supported && facts.global_dirty;
 }
 
 bool save_available() {

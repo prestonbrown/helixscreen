@@ -1,8 +1,20 @@
 locale: sv
 translations:
+  'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
+  'Only one band is marked': 'Bara ett band är markerat'
+  'Other {}: which material?': 'Annat {}: vilket material?'
+  Reset to Tag: 'Återställ tagg'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger.'
+  'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'
+  'Lines joined': 'Linjerna sitter ihop'
+  'Flow too high': 'För högt flöde'
+  'Thin lines, dark slits': 'Tunna linjer, mörka springor'
+  'Pieces missing': 'Bitar saknas'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Bortse från de första linjerna till vänster. Osäker? Dra loss en yta: bra linjer sitter ihop.'
   Always show E-Stop: Visa alltid nödstopp
   Keep the button up when nothing is printing: Behåll knappen framme när inget skrivs ut
   Show a shell on this machine below. Anyone at the screen can then run commands on it.: Visa ett skal för den här maskinen nedan. Alla vid skärmen kan då köra kommandon i det.
+  Use Measured: 'Använd mätt'
   Used for spools without a price in Spoolman. Set the same currency Spoolman uses.: Används för spolar utan pris i Spoolman. Ställ in samma valuta som i Spoolman.
   Applies to every price on this page: Gäller alla priser på den här sidan
   Connection Type: Anslutningstyp
@@ -628,6 +640,8 @@ translations:
   : 'Tillämpat på {}. Klipper glömmer värdet vid omstart: spara {} i konfigurationen, ange det som Pressure advance i skivningsprogrammets filamentprofil eller spara det på spolen.'
   ? 'Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer''s filament profile.'
   : 'Tillämpat på {}. Klipper glömmer värdet vid omstart: spara {} i konfigurationen eller ange det som Pressure advance i skivningsprogrammets filamentprofil.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Tillämpat tills vidare. Spara det, annars går nästa utskrift tillbaka till den gamla höjden.'
+  'Applied for now. The next print goes back to the old height.': 'Tillämpat tills vidare. Nästa utskrift går tillbaka till den gamla höjden.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Tillämpat: nästa utskrift använder värdet. Spara det för att behålla det efter en omstart.'
   Applies after the next Klipper restart: Gäller efter nästa omstart av Klipper
   Applies to: Gäller för
@@ -1848,6 +1862,9 @@ translations:
   Distance moved per jog button tap: Förflyttning per tryck på joggknappen
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: Förflyttning per tryck på joggknappen. Pilarna erbjuder alla avstånd som steg.
   Distance to the mark: Avstånd till markeringen
+  "The tool left the carriage.": "Verktyget lämnade vagnen."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Gör inte ett kallt utdrag med ett belagt munstycke. Skrivaren byter först till det valda munstycket."
+  "Changing to the chosen nozzle...": "Byter till det valda munstycket..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: Gör inte ett kallt utdrag med ett belagt munstycke. Utdraget utförs på det aktiva verktyget.
   Do not power off your printer.: Stäng inte av skrivaren.
   Do not touch the filament until this is done.: Rör inte filamentet förrän detta är klart.
@@ -2644,8 +2661,6 @@ translations:
   Good evening: God kväll
   Good match: Bra matchning
   Good morning: God morgon
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Bra ytor är jämna, med linjer som möts. För högt flöde ger glipor eller tunna, grova linjer. Bortse från de första linjerna till vänster. Siffrorna är mm³/s.'
   Got it: Uppfattat
   Gradient: Toning
   Gray: Grå
@@ -2822,7 +2837,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Håller munstycket vid {} för att rensa ut föregående filament.
   'Holding {}: the rest print at this height': 'Håller {}: resten skrivs ut på den här höjden'
   Holds temperature better when the fan changes · +3 min: Håller temperaturen bättre när fläkten ändras · +3 min
-  Home: Hem
+  Home: Referenskör
   Home & Continue: Referenskör och fortsätt
   Home All: Referenskör alla
   Home X and Y before Z: Referenskör X och Y före Z
@@ -5434,7 +5449,7 @@ translations:
   Section Detail: Avsnittsdetaljer
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Avsnitt [{2}] kräver inställningen '{1}', som saknas i konfigurationen.
   Security: Säkerhet
-  See or delete your telemetry data: 'Visa eller radera dina telemetridata'
+  See exactly what data will be sent: Se exakt vilka data som skickas
   See results: Se resultat
   See the log: Se loggen
   See the quick tour of HelixScreen again: Se HelixScreens snabba rundtur igen
@@ -5686,7 +5701,7 @@ translations:
   Snapshot only: Endast ögonblicksbild
   Snapshots, 2 per second: Ögonblicksbilder, 2 per sekund
   Snapshots, every %d s: Ögonblicksbilder, var %d s
-  Soak: Värmehållning
+  Soak: 'Håll'
   Soaking hot enough to melt what is left in the nozzle.: Håller tillräckligt varmt för att smälta det som finns kvar i munstycket.
   Soft: Mjuk
   Soft filament is never unloaded: Mjukt filament matas aldrig ut
@@ -6019,14 +6034,12 @@ translations:
   Tap anywhere if this text is right-side up: Tryck var som helst om texten står rättvänd
   Tap anywhere to begin: Tryck var som helst för att börja
   Tap anywhere to begin calibration: Tryck var som helst för att börja kalibreringen
-  Tap every band that looks clean: 'Tryck på varje band som ser rent ut'
   Tap the band that looks best: Tryck på bandet som ser bäst ut
   Tap the bed's back-left corner: Tryck på bäddens bakre vänstra hörn
   Tap the bed's back-right corner: Tryck på bäddens bakre högra hörn
   Tap the bed's front-left corner: Tryck på bäddens främre vänstra hörn
   Tap the bed's front-right corner: Tryck på bäddens främre högra hörn
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tryck på siktet (punkt %1$d av 3) – beröring %2$d av %3$d
-  Tap the highest number whose patch has no gaps: 'Tryck på den högsta siffran vars yta saknar glipor'
   Tap the light: Tryck på lampan
   Tap the nozzle tip: Tryck på munstycksspetsen
   Tap the part cooling fan: Tryck på detaljkylningsfläkten

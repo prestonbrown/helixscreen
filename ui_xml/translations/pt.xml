@@ -528,6 +528,8 @@
   <translation tag="App Background" pt="Fundo do Aplicativo"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." pt="A inicialização do aplicativo encontrou um erro. Alguns recursos podem estar indisponíveis."/>
   <translation tag="Appearance" pt="Aparência"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." pt="Aplicado por enquanto. Salve-o, ou a próxima impressão voltará à altura anterior."/>
+  <translation tag="Applied for now. The next print goes back to the old height." pt="Aplicado por enquanto. A próxima impressão voltará à altura anterior."/>
   <translation tag="Applied for this session only: {}" pt="Aplicado apenas nesta sessão: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." pt="Aplicado a {} como linear_advance, a inclinação em alta velocidade do modelo não linear. O Klipper o esquece ao reiniciar: informe {} como linear_advance na seção do extrusor da configuração."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." pt="Aplicado a {}. O Klipper esquece ao reiniciar: insira {} como Pressure Advance no perfil de filamento do seu fatiador, ou salve no carretel."/>
@@ -1050,6 +1052,7 @@
   <translation tag="Changes not saved" pt="Alterações não salvas"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" pt="Primeiro altera o printer.cfg e reinicia o Klipper"/>
   <translation tag="Changing filament" pt="Trocando filamento"/>
+  <translation tag="Changing to the chosen nozzle..." pt="Trocando para o bico escolhido..."/>
   <translation tag="Check AFC configuration" pt="Verifique a configuração do AFC"/>
   <translation tag="Check Again" pt="Verificar Novamente"/>
   <translation tag="Check Klipper console for details" pt="Verifique o console do Klipper para detalhes"/>
@@ -1698,6 +1701,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." pt="Distância movida por toque no botão de movimento. As disposições com setas oferecem cada distância como passo."/>
   <translation tag="Distance to the mark" pt="Distância até a marca"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." pt="Não faça extração a frio em um bico revestido. A extração a frio é feita na ferramenta ativa."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." pt="Não faça extração a frio em um bico revestido. A impressora troca primeiro para o bico escolhido."/>
   <translation tag="Do not power off your printer." pt="Não desligue sua impressora."/>
   <translation tag="Do not touch the filament until this is done." pt="Não toque no filamento até terminar."/>
   <translation tag="Do not touch the filament yet." pt="Ainda não toque no filamento."/>
@@ -2358,6 +2362,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." pt="A calibração de fluxo está ligada para um par de filamento e bico que não a permite."/>
   <translation tag="Flow calibration not allowed for {}" pt="Calibração de fluxo não permitida para {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." pt="Os fluxos ajustados no fatiador usavam o valor antigo. Verifique-os novamente."/>
+  <translation tag="Flow too high" pt="Fluxo alto demais"/>
   <translation tag="Flow type" pt="Tipo de fluxo"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." pt="Fluxo: quanto da alimentação da engrenagem o extrusor consome."/>
   <translation tag="FlowGuard" pt="FlowGuard"/>
@@ -2469,7 +2474,6 @@
   <translation tag="Good evening" pt="Boa noite"/>
   <translation tag="Good match" pt="Boa correspondência"/>
   <translation tag="Good morning" pt="Bom dia"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." pt="As áreas boas são uniformes, com linhas que se tocam. Fluxo demais deixa falhas ou linhas finas e ásperas. Ignore as primeiras linhas à esquerda. Os números são mm³/s."/>
   <translation tag="Got it" pt="Entendi"/>
   <translation tag="Gradient" pt="Gradiente"/>
   <translation tag="Gray" pt="Cinza"/>
@@ -2649,7 +2653,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." pt="Mantendo o bico a {} para purgar o filamento anterior."/>
   <translation tag="Holding {}: the rest print at this height" pt="Mantendo {}: o restante imprime nesta altura"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" pt="Mantém melhor a temperatura quando a ventoinha muda · +3 min"/>
-  <translation tag="Home" pt="Início"/>
+  <translation tag="Home" pt="Posicionar"/>
   <translation tag="Home &amp; Continue" pt="Fazer home e continuar"/>
   <translation tag="Home All" pt="Posicionar tudo"/>
   <translation tag="Home Selector" pt="Fazer home do seletor"/>
@@ -2789,6 +2793,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." pt="Se estiverem certas, a relação de engrenagem na configuração provavelmente é de outro extrusor."/>
   <translation tag="Ignore" pt="Ignorar"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" pt="Ignora o clique que ocorre ao soltar após rolagem"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." pt="Ignore as primeiras linhas à esquerda. Na dúvida, descole uma área: linhas boas continuam unidas."/>
   <translation tag="Ignored: never warns" pt="Ignorado: nunca avisa"/>
   <translation tag="Immediately" pt="Imediatamente"/>
   <translation tag="Import failed: {}" pt="Falha ao importar: {}"/>
@@ -3162,6 +3167,7 @@
   <translation tag="Linear rails interval" pt="Intervalo dos trilhos lineares"/>
   <translation tag="Lines from other apps mix with tips" pt="Linhas de outros apps se misturam às dicas"/>
   <translation tag="Lines from other apps replace tips" pt="Linhas de outros apps substituem as dicas"/>
+  <translation tag="Lines joined" pt="Linhas unidas"/>
   <translation tag="Link Spools from Tags" pt="Vincular carretéis pela etiqueta"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" pt="Vincula um slot ao carretel do Spoolman indicado pela etiqueta"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." pt="Vincular a etiqueta em {} ao carretel #{} do Spoolman? Assim a impressora reconhece o carretel ao ler a etiqueta."/>
@@ -3890,6 +3896,7 @@
   <translation tag="Notify when print finishes" pt="Notificar quando a impressão terminar"/>
   <translation tag="Now" pt="Atual"/>
   <translation tag="Now printing" pt="Imprimindo agora"/>
+  <translation tag="Now tap every other band you would accept" pt="Agora toque em todas as outras faixas que aceitaria"/>
   <translation tag="Noz max" pt="Bico máx"/>
   <translation tag="Noz min" pt="Bico mín"/>
   <translation tag="Noz rec" pt="Bico rec"/>
@@ -3980,6 +3987,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." pt="Uma volta da engrenagem move {:.3f} mm, não {:.3f}. Com o novo valor, o Klipper a gira um pouco mais."/>
   <translation tag="One-time setup" pt="Configuração inicial"/>
   <translation tag="Only on {0}: {1} Hz" pt="Somente em {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" pt="Só há uma faixa marcada"/>
   <translation tag="Only skipped objects are left to print." pt="Só restam objetos pulados para imprimir."/>
   <translation tag="Only what the steps you picked need, asked once" pt="Só o que as etapas escolhidas precisam, perguntado uma vez"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." pt="Somente enquanto este app estiver conectado. Instale o plugin HelixPrint para cobrir todas as impressões."/>
@@ -4024,6 +4032,7 @@
   <translation tag="Orrery" pt="Planetário"/>
   <translation tag="Oscillating... cycle %d/%d" pt="Oscilando... ciclo %d/%d"/>
   <translation tag="Other" pt="Outro"/>
+  <translation tag="Other {}: which material?" pt="Outro {}: qual material?"/>
   <translation tag="Other…" pt="Outro…"/>
   <translation tag="Outcome" pt="Resultado"/>
   <translation tag="Outline" pt="Contorno"/>
@@ -4172,6 +4181,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" pt="Etapa de coleta cancelada; nada foi enviado"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." pt="Falha ao pegar ou estacionar o cabeçote ao verificar a posição da doca."/>
   <translation tag="Picking up tool" pt="Pegando ferramenta"/>
+  <translation tag="Pieces missing" pt="Faltam pedaços"/>
   <translation tag="Pill" pt="Pílula"/>
   <translation tag="Pin conflict in the configuration" pt="Conflito de pinos na configuração"/>
   <translation tag="Pin name not valid for this board" pt="Nome de pino inválido para esta placa"/>
@@ -4787,6 +4797,7 @@
   <translation tag="Reset tags" pt="Resetar marcações"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." pt="Zerar este contador? Faça isso após a manutenção da peça."/>
   <translation tag="Reset to Default" pt="Restaurar Padrão"/>
+  <translation tag="Reset to Tag" pt="Voltar à etiqueta"/>
   <translation tag="Reset to defaults" pt="Restaurar padrões"/>
   <translation tag="Reset to original values" pt="Restaurar valores originais"/>
   <translation tag="Reset to tag" pt="Restaurar do tag"/>
@@ -5156,7 +5167,7 @@
   <translation tag="Section Detail" pt="Detalhe da Seção"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." pt="A seção [{2}] precisa da configuração &apos;{1}&apos;, e a configuração não a tem."/>
   <translation tag="Security" pt="Segurança"/>
-  <translation tag="See or delete your telemetry data" pt="Veja ou exclua seus dados de telemetria"/>
+  <translation tag="See exactly what data will be sent" pt="Veja exatamente quais dados serão enviados"/>
   <translation tag="See results" pt="Ver resultados"/>
   <translation tag="See the log" pt="Verifique o registro"/>
   <translation tag="See the quick tour of HelixScreen again" pt="Veja novamente o tour rápido do HelixScreen"/>
@@ -5397,7 +5408,7 @@
   <translation tag="Snapshot only" pt="Apenas captura"/>
   <translation tag="Snapshots, 2 per second" pt="Capturas, 2 por segundo"/>
   <translation tag="Snapshots, every %d s" pt="Capturas, a cada %d s"/>
-  <translation tag="Soak" pt="Aquecimento"/>
+  <translation tag="Soak" pt="Manter"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." pt="Aquecimento suficiente para derreter o que restou no bico."/>
   <translation tag="Soft" pt="Suave"/>
   <translation tag="Soft filament is never unloaded" pt="Filamento flexível nunca é descarregado"/>
@@ -5711,14 +5722,13 @@
   <translation tag="Tap anywhere if this text is right-side up" pt="Toque em qualquer lugar se este texto estiver correto"/>
   <translation tag="Tap anywhere to begin" pt="Toque em qualquer lugar para começar"/>
   <translation tag="Tap anywhere to begin calibration" pt="Toque em qualquer lugar para iniciar a calibração"/>
-  <translation tag="Tap every band that looks clean" pt="Toque em cada faixa que parecer limpa"/>
   <translation tag="Tap the band that looks best" pt="Toque na faixa que parece melhor"/>
   <translation tag="Tap the bed&apos;s back-left corner" pt="Toque no canto traseiro esquerdo da mesa"/>
   <translation tag="Tap the bed&apos;s back-right corner" pt="Toque no canto traseiro direito da mesa"/>
   <translation tag="Tap the bed&apos;s front-left corner" pt="Toque no canto frontal esquerdo da mesa"/>
   <translation tag="Tap the bed&apos;s front-right corner" pt="Toque no canto frontal direito da mesa"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" pt="Toque na mira (ponto %1$d de 3) — toque %2$d de %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" pt="Toque no maior número cuja área não tem falhas"/>
+  <translation tag="Tap the highest number whose lines are still joined" pt="Toque no maior número cujas linhas ainda estão unidas"/>
   <translation tag="Tap the light" pt="Toque na luz"/>
   <translation tag="Tap the nozzle tip" pt="Toque na ponta do bico"/>
   <translation tag="Tap the part cooling fan" pt="Toque na ventoinha de resfriamento da peça"/>
@@ -6074,6 +6084,7 @@
   <translation tag="The nozzle waited too long; start again." pt="O bico esperou demais; comece novamente."/>
   <translation tag="The number on each color is its backup on runout." pt="O número em cada cor é a sua reserva no fim de filamento."/>
   <translation tag="The old filament would not purge" pt="O filamento antigo não foi purgado"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." pt="As outras velocidades serão guardadas como a evitar. Marque todas as faixas que aceitaria."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." pt="A peça na mesa é alta demais para passar por cima. Remova-a e toque em &quot;Liberado&quot;."/>
   <translation tag="The pass stopped" pt="A passagem parou"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." pt="O pico de {0} saiu da zona. Confira se girou apenas o tensor de {1}. Não sabe qual é qual? Toque no lápis para identificar as correias."/>
@@ -6310,6 +6321,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." pt="O plugin de timelapse está instalado. Para criar vídeos também é preciso o ffmpeg, que não está instalado nesta impressora."/>
   <translation tag="The tool change under way finished, and the tool was not parked" pt="A troca de ferramenta em andamento terminou e a ferramenta não foi estacionada"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" pt="A troca de ferramenta em andamento terminou e {} não foi devolvida ao carro"/>
+  <translation tag="The tool left the carriage." pt="A ferramenta saiu do carro."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." pt="A lista de ferramentas é lida quando o HelixScreen se conecta. Reinicie agora para aplicar a alteração."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." pt="O mapa de ferramentas da impressora mudou desde que abriu isto. Aplicar substitui-o pelo seu. Recarregar recomeça a partir do da impressora."/>
   <translation tag="The toolhead drives into the cutter to find its position" pt="O cabeçote avança contra o cortador para encontrar sua posição"/>
@@ -6377,6 +6389,7 @@
   <translation tag="These tools have no filament loaded:" pt="Estas ferramentas não têm filamento carregado:"/>
   <translation tag="These tools have no matching filament loaded:" pt="Estas ferramentas não têm filamento correspondente carregado:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." pt="Estes explicariam o resultado. Salvar reinicia o Klipper."/>
+  <translation tag="Thin lines, dark slits" pt="Linhas finas, frestas escuras"/>
   <translation tag="Third" pt="Terceira"/>
   <translation tag="This .3mf has no sliced plate to print." pt="Este .3mf não tem nenhuma placa fatiada para imprimir."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." pt="Este .3mf precisa ser convertido em G-code antes de entrar na fila. Imprima-o daqui."/>
@@ -6925,6 +6938,7 @@
   <translation tag="Use DHCP" pt="Usar DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" pt="Usar retração de firmware G10/G11"/>
   <translation tag="Use Hyperlapse" pt="Usar Hyperlapse"/>
+  <translation tag="Use Measured" pt="Usar medida"/>
   <translation tag="Use Measured Color" pt="Usar cor medida"/>
   <translation tag="Use New Address" pt="Usar novo endereço"/>
   <translation tag="Use Scan" pt="Usar leitura"/>

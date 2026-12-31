@@ -7,7 +7,6 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_edit_filament_panel.h"
-#include "ui_ams_edit_follow_up.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
@@ -129,6 +128,12 @@ helix::xml::IndexedSubjectPool s_product_labels{"ams_edit_product_label",
                                                 helix::xml::IndexedSubjectPool::Type::String};
 helix::xml::IndexedSubjectPool s_product_details{"ams_edit_product_detail",
                                                  helix::xml::IndexedSubjectPool::Type::String};
+/// ams_edit_brand_fav_<i>: 1 on the Favorites row, which leads with a filled star.
+helix::xml::IndexedSubjectPool s_brand_favorite{"ams_edit_brand_fav",
+                                                helix::xml::IndexedSubjectPool::Type::Int};
+/// ams_edit_product_star_<i>: 0 no star, 1 outline, 2 filled.
+helix::xml::IndexedSubjectPool s_product_star{"ams_edit_product_star",
+                                              helix::xml::IndexedSubjectPool::Type::Int};
 /// The panel's material chips, ams_edit_pick_filter_label_<i>: the common materials, then
 /// every other one the catalog has, alphabetically.
 helix::xml::IndexedSubjectPool s_filter_labels{"ams_edit_pick_filter_label",
@@ -140,6 +145,28 @@ helix::xml::IndexedSubjectPool s_color_chip_colors{"ams_edit_color_chip_color",
                                                    helix::xml::IndexedSubjectPool::Type::Color};
 constexpr size_t kMaxColorChips = 24;
 constexpr std::array<const char*, 5> kQuickMaterials{"PLA", "PETG", "ABS", "ASA", "TPU"};
+
+/// The common materials first, in kQuickMaterials order, then the rest alphabetically.
+std::vector<std::string> quick_materials_first(std::vector<std::string> names) {
+    std::vector<std::string> ordered;
+    for (const char* quick : kQuickMaterials) {
+        for (auto it = names.begin(); it != names.end(); ++it) {
+            if (helix::text_io::equals_ignore_case(*it, quick)) {
+                ordered.push_back(std::move(*it));
+                names.erase(it);
+                break;
+            }
+        }
+    }
+    std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+        return std::lexicographical_compare(
+            a.begin(), a.end(), b.begin(), b.end(),
+            [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
+    });
+    ordered.insert(ordered.end(), std::make_move_iterator(names.begin()),
+                   std::make_move_iterator(names.end()));
+    return ordered;
+}
 /// The most recent chips the color row shows.
 // The color row's swatches: ams_edit_overlay.xml's ams_edit_swatch_cap, which
 // its <repeat> builds; this stands in only if the XML has not registered it.
@@ -276,41 +303,6 @@ void AmsEditOverlay::rest_selection() {
 
 // Public API
 
-SpoolPlace lane_place(int slot) {
-    SpoolPlace place;
-    place.slot_index = slot;
-    place.label = active_place_label(slot);
-    place.commit = [slot](const SlotInfo& info) {
-        AmsBackend* backend = AmsState::instance().get_backend();
-        if (!backend) {
-            return false;
-        }
-        // The lane as it is before the commit: its unlink arm (clear the server's active
-        // spool) needs the old link. What the filament system said of it is the slot's edit
-        // result.
-        const SlotInfo original = backend->get_slot_info(slot);
-        const AmsError err =
-            AmsState::instance().commit_slot_edit(slot, original, info, SlotEditOrigin::User);
-        if (err.success() || err.partially_applied) {
-            offer_edit_follow_up(slot, original, info);
-        }
-        return true;
-    };
-    return place;
-}
-
-SpoolPlace external_place() {
-    SpoolPlace place;
-    place.slot_index = kExternalSpoolSlot;
-    place.label = active_place_label(kExternalSpoolSlot);
-    // Owns the server active-spool sync, the emptiness predicate and the settings persist.
-    place.commit = [](const SlotInfo& info) {
-        AmsState::instance().commit_external_spool_edit(info);
-        return true;
-    };
-    return place;
-}
-
 bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
                                    IMoonrakerAPI* api, bool open_on_picker) {
     return show_for_place(
@@ -331,12 +323,7 @@ bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrak
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
         return false;
     }
-    SlotInfo initial_info =
-        initial ? *initial : spool_change::read_place(slot_index, place.read).value_or(SlotInfo{});
-    if (slot_index < 0) {
-        initial_info.slot_index = slot_index;
-        initial_info.global_index = slot_index;
-    }
+    SlotInfo initial_info = read_spool_place(place, initial);
     // Every piece of per-session state starts from THIS slot. A picker-entry
     // session never runs enter_editor() up front, so nothing may be left for
     // it to inherit from the previous slot.
@@ -492,6 +479,7 @@ void AmsEditOverlay::feed_read() {
     }
     if (slot_index_ >= 0) {
         refresh_lane_strip();
+        refresh_tag_state();
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
         if (now && generation == editor_.state.generation) {
             // A scan can still land on the spool while it is open.
@@ -803,6 +791,10 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(pick_filter_subject_, -1, "ams_edit_pick_filter", subjects_);
         UI_MANAGED_SUBJECT_STRING(pick_no_detail_subject_, pick_no_detail_buf_, "",
                                   "ams_edit_pick_no_detail", subjects_);
+        UI_MANAGED_SUBJECT_INT(pick_no_star_subject_, 0, "ams_edit_pick_no_star", subjects_);
+        UI_MANAGED_SUBJECT_INT(pick_asking_subject_, 0, "ams_edit_pick_asking", subjects_);
+        UI_MANAGED_SUBJECT_STRING(pick_prompt_subject_, pick_prompt_buf_, "",
+                                  "ams_edit_pick_prompt", subjects_);
         UI_MANAGED_SUBJECT_INT(lane_count_subject_, 0, "ams_edit_lane_count", subjects_);
         UI_MANAGED_SUBJECT_INT(lane_selected_subject_, -1, "ams_edit_lane_selected", subjects_);
         UI_MANAGED_SUBJECT_INT(clear_archive_subject_, 0, "ams_edit_clear_archive", subjects_);
@@ -938,6 +930,8 @@ void AmsEditOverlay::deinit_subjects() {
         s_seg_colors.reclaim();
         s_tile_colors.reclaim();
         s_tile_labels.reclaim();
+        s_brand_favorite.reclaim();
+        s_product_star.reclaim();
         s_lane_colors.reclaim();
         s_lane_labels.reclaim();
         s_lane_filled.reclaim();
@@ -2071,50 +2065,16 @@ void AmsEditOverlay::handle_row_use(size_t row) {
         return;
     }
     const size_t index = listed_[row].index;
-    const SpoolInfo spool = cached_spools_[index];
-    spdlog::info("[AmsEditOverlay] Use spool {} ('{}') for slot {}", spool.id, spool.display_name(),
-                 slot_index_);
+    const SpoolPick chosen{cached_spools_[index], index < history_entries_.size()
+                                                      ? history_entries_[index].catalog_id
+                                                      : std::string()};
+    spdlog::info("[AmsEditOverlay] Use spool {} ('{}') for slot {}", chosen.spool.id,
+                 chosen.spool.display_name(), slot_index_);
     // The form keeps what it showed until the spool is in: a refused pick leaves it as it was.
-    const SlotInfo form = form_.working;
-    if (spool.id > 0) {
-        apply_spool_to_slot(form_.working, spool);
-    } else {
-        // A lane-history spool: describe the lane with it, linked to nothing.
-        form_.working.clear_spoolman_link();
-        form_.working.material = spool.material;
-        form_.working.brand = spool.vendor.empty() ? std::string("Generic") : spool.vendor;
-        form_.working.product_name = spool.filament_name;
-        form_.working.spool_name.clear();
-        if (const auto rgb = helix::parse_hex_color(spool.color_hex)) {
-            form_.working.color_rgb = *rgb;
-            form_.working.color_name.clear();
-            form_.working.multi_color_hexes.clear();
-            form_.working.color_mode.clear();
-        }
-        form_.apply_material_defaults(spool.material);
-        // The catalog product it named brings its own temperatures back.
-        const std::string catalog_id =
-            index < history_entries_.size() ? history_entries_[index].catalog_id : std::string();
-        if (const auto* ef =
-                (catalog_ && !catalog_id.empty()) ? catalog_->resolve_id(catalog_id) : nullptr) {
-            form_.working.nozzle_temp_min = ef->nozzle_min;
-            form_.working.nozzle_temp_max = ef->nozzle_max;
-            form_.working.nozzle_temp_recommended = ef->nozzle_recommended;
-            form_.working.bed_temp = ef->bed_temp;
-            form_.working.catalog_id = ef->id;
-        }
-        form_.working.product_name = spool.filament_name;
-        // The history names a filament, not a spool: the lane's own spool keeps its weight.
-        const spool_assign::SpoolSize size =
-            spool_assign::size_for_history_pick(form_.original, spool_assign::SpoolSize{});
-        form_.working.total_weight_g = size.total_g;
-        form_.working.remaining_weight_g = size.remaining_g;
-    }
-    SpoolChange change = change_from_form(spool.id > 0 ? SpoolOp::Take : SpoolOp::Untracked);
-    form_.working = form;
+    SpoolChange change = pick_change(change_here(), form_, chosen, catalog_ ? &*catalog_ : nullptr);
     EditorEvent pick;
     pick.kind = EditorEvent::Kind::ListPick;
-    pick.tracked = spool.id > 0;
+    pick.tracked = chosen.spool.id > 0;
     confirm_change(pick, std::move(change));
 }
 
@@ -2681,18 +2641,23 @@ void AmsEditOverlay::open_brand_panel() {
     panel_product_ = -1;
     panel_products_.clear();
     panel_other_shown_ = false;
+    stop_material_question();
     lv_subject_set_int(&product_selected_subject_, -1);
     lv_subject_set_int(&brand_selected_subject_, -1);
     rebuild_panel_brands();
     lv_subject_set_int(&product_count_subject_, 0);
-    // An unset lane starts with nothing picked; a described one shows its brand and
-    // product marked.
+    // An unset lane starts on the favorites, else on nothing; a described one shows its
+    // brand and product marked.
+    if (!lane_described && !panel_brands_.empty() && panel_brands_.front().empty()) {
+        handle_brand_chip(0);
+    }
     if (lane_described) {
         const std::string type = SpoolForm::selected_type(form_.sel, *catalog_);
         const std::string name = !form_.working.spool_name.empty() ? form_.working.spool_name
                                                                    : form_.working.product_name;
         for (size_t i = 0; i < panel_brands_.size(); ++i) {
-            if (!helix::text_io::equals_ignore_case(panel_brands_[i], form_.sel.brand)) {
+            if (panel_brands_[i].empty() ||
+                !helix::text_io::equals_ignore_case(panel_brands_[i], form_.sel.brand)) {
                 continue;
             }
             handle_brand_chip(static_cast<int>(i));
@@ -2755,6 +2720,9 @@ void AmsEditOverlay::rebuild_panel_brands() {
     panel_brands_.clear();
     if (catalog_) {
         const auto allowed = firmware_materials();
+        if (!favorite_products().empty()) {
+            panel_brands_.emplace_back();
+        }
         for (const std::string& brand : panel_brand_order_) {
             bool visible =
                 filament_picker::row_visible(panel_query_, panel_material_, brand, "", "");
@@ -2774,21 +2742,29 @@ void AmsEditOverlay::rebuild_panel_brands() {
         }
     }
     s_brand_labels.ensure_size(panel_brands_.size());
+    s_brand_favorite.ensure_size(panel_brands_.size());
     for (size_t i = 0; i < panel_brands_.size(); ++i) {
-        s_brand_labels.set_string(i, panel_brands_[i]);
+        const bool favorites = panel_brands_[i].empty();
+        s_brand_labels.set_string(i,
+                                  favorites ? std::string(lv_tr("Favorites")) : panel_brands_[i]);
+        s_brand_favorite.set_int(i, favorites ? 1 : 0);
     }
     lv_subject_set_int(&brand_count_subject_, static_cast<int>(panel_brands_.size()));
 }
 
 void AmsEditOverlay::apply_panel_filter() {
-    const std::string kept =
-        panel_brand_ >= 0 && panel_brand_ < static_cast<int>(panel_brands_.size())
-            ? panel_brands_[static_cast<size_t>(panel_brand_)]
-            : std::string();
+    std::optional<std::string> kept;
+    if (panel_brand_ >= 0 && panel_brand_ < static_cast<int>(panel_brands_.size())) {
+        kept = panel_brands_[static_cast<size_t>(panel_brand_)];
+    }
     rebuild_panel_brands();
+    // With the last favorite gone, the list falls back to the selection's brand.
+    if (kept && kept->empty() && (panel_brands_.empty() || !panel_brands_.front().empty())) {
+        kept = form_.sel.brand;
+    }
     int index = -1;
-    for (size_t i = 0; i < panel_brands_.size() && !kept.empty(); ++i) {
-        if (panel_brands_[i] == kept) {
+    for (size_t i = 0; i < panel_brands_.size() && kept; ++i) {
+        if (helix::text_io::equals_ignore_case(panel_brands_[i], *kept)) {
             index = static_cast<int>(i);
         }
     }
@@ -2805,6 +2781,7 @@ void AmsEditOverlay::apply_panel_filter() {
     panel_product_ = -1;
     panel_products_.clear();
     panel_other_shown_ = false;
+    stop_material_question();
     lv_subject_set_int(&product_count_subject_, 0);
     lv_subject_set_int(&brand_selected_subject_, -1);
     lv_subject_set_int(&product_selected_subject_, -1);
@@ -2819,27 +2796,10 @@ void AmsEditOverlay::handle_pick_search(const std::string& query) {
 }
 
 void AmsEditOverlay::build_material_chips() {
-    panel_materials_.clear();
     const auto allowed = firmware_materials();
     std::vector<std::string> families =
         allowed ? catalog_->families_allowing(*allowed) : catalog_->all_families();
-    for (const char* quick : kQuickMaterials) {
-        for (auto it = families.begin(); it != families.end(); ++it) {
-            if (helix::text_io::equals_ignore_case(*it, quick)) {
-                panel_materials_.push_back(std::move(*it));
-                families.erase(it);
-                break;
-            }
-        }
-    }
-    std::sort(families.begin(), families.end(), [](const std::string& a, const std::string& b) {
-        return std::lexicographical_compare(
-            a.begin(), a.end(), b.begin(), b.end(),
-            [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
-    });
-    for (std::string& family : families) {
-        panel_materials_.push_back(std::move(family));
-    }
+    panel_materials_ = quick_materials_first(std::move(families));
     s_filter_labels.ensure_size(panel_materials_.size());
     lv_obj_t* screen = overlay_root_ ? lv_obj_get_screen(overlay_root_) : nullptr;
     lv_obj_t* row = screen ? lv_obj_find_by_name(screen, "material_row") : nullptr;
@@ -2883,30 +2843,43 @@ void AmsEditOverlay::handle_brand_chip(int index) {
     }
     panel_brand_ = index;
     panel_product_ = -1;
+    stop_material_question();
     const std::string& brand = panel_brands_[static_cast<size_t>(index)];
-    // Only the products the firmware accepts, as the Filament form lists them.
-    const auto allowed = firmware_materials();
+    const bool favorites = brand.empty();
     panel_products_.clear();
-    for (const auto* ef : catalog_->products_for_brand(brand)) {
-        if (printer::type_allowed(allowed, ef->type) &&
-            filament_picker::row_visible(panel_query_, panel_material_, brand, ef->name,
-                                         ef->type)) {
-            panel_products_.push_back(ef);
+    if (favorites) {
+        panel_products_ = favorite_products();
+    } else {
+        // Only the products the firmware accepts, as the Filament form lists them.
+        const auto allowed = firmware_materials();
+        for (const auto* ef : catalog_->products_for_brand(brand)) {
+            if (printer::type_allowed(allowed, ef->type) &&
+                filament_picker::row_visible(panel_query_, panel_material_, brand, ef->name,
+                                             ef->type)) {
+                panel_products_.push_back(ef);
+            }
         }
     }
-    // The "Other" row after the products is the brand without a catalog product.
-    panel_other_shown_ = filament_picker::row_visible(panel_query_, panel_material_, brand, "", "");
+    // The "Other" row after the products is the brand without a catalog product. Generic
+    // lists every plain material, so it has none.
+    panel_other_shown_ = !favorites && !helix::text_io::equals_ignore_case(brand, "Generic") &&
+                         filament_picker::row_visible(panel_query_, panel_material_, brand, "", "");
     const size_t rows = panel_products_.size() + (panel_other_shown_ ? 1 : 0);
     s_product_labels.ensure_size(rows);
     s_product_details.ensure_size(rows);
+    s_product_star.ensure_size(rows);
     for (size_t i = 0; i < panel_products_.size(); ++i) {
         const auto& ef = *panel_products_[i];
-        s_product_labels.set_string(i, product_label_under(ef.name, brand));
+        s_product_labels.set_string(i, favorites
+                                           ? ef.brand + " " + product_label_under(ef.name, ef.brand)
+                                           : product_label_under(ef.name, brand));
         s_product_details.set_string(i, ef.type);
+        s_product_star.set_int(i, helix::filament_favorites::is_favorite(ef.id) ? 2 : 1);
     }
     if (panel_other_shown_) {
         s_product_labels.set_string(panel_products_.size(), lv_tr("Other"));
         s_product_details.set_string(panel_products_.size(), "");
+        s_product_star.set_int(panel_products_.size(), 0);
     }
     lv_subject_set_int(&product_count_subject_, static_cast<int>(rows));
     lv_subject_set_int(&brand_selected_subject_, index);
@@ -2919,8 +2892,31 @@ void AmsEditOverlay::handle_product_chip(int index) {
     if (!brand_panel_open_ || brand_panel_confirmed_) {
         return; // a second tap while the panel slides out would pop the editor too
     }
+    if (asking_material()) {
+        if (index < 0 || index >= static_cast<int>(panel_material_picks_.size()) ||
+            panel_brand_ < 0) {
+            return;
+        }
+        clear_save_problem();
+        const auto& [family, variant] = panel_material_picks_[static_cast<size_t>(index)];
+        form_.sel.brand = panel_brands_[static_cast<size_t>(panel_brand_)];
+        form_.sel.family = family;
+        form_.sel.variant = variant;
+        form_.sel.product_id.clear();
+        spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='Other' material='{}'",
+                     slot_index_, form_.sel.brand, filament::compose_family_type(family, variant));
+        selection_changed();
+        brand_panel_confirmed_ = true;
+        helix::nav::go_back();
+        return;
+    }
     const int rows = static_cast<int>(panel_products_.size()) + (panel_other_shown_ ? 1 : 0);
     if (index < 0 || index >= rows || panel_brand_ < 0) {
+        return;
+    }
+    if (index == static_cast<int>(panel_products_.size())) {
+        // Deferred: the question replaces the row whose click this is.
+        lifetime_.defer("AmsEditOverlay::ask_other_material", [this]() { ask_other_material(); });
         return;
     }
     panel_product_ = index;
@@ -2928,24 +2924,121 @@ void AmsEditOverlay::handle_product_chip(int index) {
     confirm_brand_panel();
 }
 
+bool AmsEditOverlay::asking_material() const {
+    return lv_subject_get_int(pick_asking_subject_.get()) != 0;
+}
+
+void AmsEditOverlay::stop_material_question() {
+    panel_material_picks_.clear();
+    lv_subject_set_int(&pick_asking_subject_, 0);
+}
+
+void AmsEditOverlay::ask_other_material() {
+    if (!brand_panel_open_ || brand_panel_confirmed_ || asking_material() || panel_brand_ < 0 ||
+        !panel_other_shown_) {
+        return;
+    }
+    // One row per precise material the Generic brand lists and the printer accepts.
+    const auto allowed = firmware_materials();
+    std::vector<std::string> names;
+    std::map<std::string, std::pair<std::string, std::string>> picks;
+    for (const auto* ef : catalog_->products_for_brand("Generic")) {
+        if (!printer::type_allowed(allowed, ef->type)) {
+            continue;
+        }
+        const std::string family = filament::display_family(ef->type);
+        const std::string variant = filament::variant_label(ef->type, family);
+        std::string name = filament::compose_family_type(family, variant);
+        if (picks.emplace(name, std::make_pair(family, variant)).second) {
+            names.push_back(std::move(name));
+        }
+    }
+    names = quick_materials_first(std::move(names));
+    s_product_labels.ensure_size(names.size());
+    s_product_details.ensure_size(names.size());
+    s_product_star.ensure_size(names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+        s_product_labels.set_string(i, names[i]);
+        s_product_details.set_string(i, "");
+        s_product_star.set_int(i, 0);
+        panel_material_picks_.push_back(picks[names[i]]);
+    }
+    const std::string prompt = fmt::format(fmt::runtime(lv_tr("Other {}: which material?")),
+                                           panel_brands_[static_cast<size_t>(panel_brand_)]);
+    lv_subject_set_string(&pick_prompt_subject_, prompt.c_str());
+    lv_subject_set_int(&product_selected_subject_, -1);
+    lv_subject_set_int(&pick_asking_subject_, 1);
+    lv_subject_set_int(&product_count_subject_, static_cast<int>(names.size()));
+    lv_obj_t* screen = overlay_root_ ? lv_obj_get_screen(overlay_root_) : nullptr;
+    if (lv_obj_t* column = screen ? lv_obj_find_by_name(screen, "product_column") : nullptr) {
+        lv_obj_scroll_to_y(column, 0, LV_ANIM_OFF);
+    }
+}
+
+bool AmsEditOverlay::leave_material_question() {
+    if (!brand_panel_open_ || brand_panel_confirmed_ || !asking_material()) {
+        return false;
+    }
+    handle_brand_chip(panel_brand_);
+    return true;
+}
+
+std::vector<const printer::EffectiveFilament*> AmsEditOverlay::favorite_products() {
+    std::vector<const printer::EffectiveFilament*> products;
+    if (!catalog_) {
+        return products;
+    }
+    const auto allowed = firmware_materials();
+    for (const std::string& id : helix::filament_favorites::load_favorite_ids()) {
+        const auto* ef = catalog_->resolve_id(id);
+        if (ef && printer::type_allowed(allowed, ef->type) &&
+            filament_picker::row_visible(panel_query_, panel_material_, ef->brand, ef->name,
+                                         ef->type)) {
+            products.push_back(ef);
+        }
+    }
+    return products;
+}
+
+void AmsEditOverlay::handle_pick_star(int index) {
+    if (!brand_panel_open_ || brand_panel_confirmed_ || asking_material() || index < 0 ||
+        index >= static_cast<int>(panel_products_.size())) {
+        return;
+    }
+    const bool starred =
+        helix::filament_favorites::toggle_favorite(panel_products_[static_cast<size_t>(index)]->id);
+    s_product_star.set_int(static_cast<size_t>(index), starred ? 2 : 1);
+    // The old Filament page's Favorites entry and the spool tiles follow.
+    rebuild_option_lists();
+    // Deferred: unstarring under Favorites removes the row whose click this is.
+    lifetime_.defer("AmsEditOverlay::refresh_after_star", [this]() {
+        if (!brand_panel_open_ || brand_panel_confirmed_ || asking_material()) {
+            return;
+        }
+        const std::string lit =
+            panel_product_ >= 0 && panel_product_ < static_cast<int>(panel_products_.size())
+                ? panel_products_[static_cast<size_t>(panel_product_)]->id
+                : std::string();
+        apply_panel_filter();
+        for (size_t i = 0; i < panel_products_.size() && !lit.empty(); ++i) {
+            if (panel_products_[i]->id == lit) {
+                panel_product_ = static_cast<int>(i);
+                lv_subject_set_int(&product_selected_subject_, panel_product_);
+            }
+        }
+    });
+}
+
 void AmsEditOverlay::confirm_brand_panel() {
-    if (!brand_panel_open_ || brand_panel_confirmed_ || panel_brand_ < 0 || panel_product_ < 0) {
+    if (!brand_panel_open_ || brand_panel_confirmed_ || panel_product_ < 0 ||
+        panel_product_ >= static_cast<int>(panel_products_.size())) {
         return;
     }
     clear_save_problem();
-    const std::string brand = panel_brands_[static_cast<size_t>(panel_brand_)];
-    if (panel_product_ < static_cast<int>(panel_products_.size())) {
-        const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
-        spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='{}' material='{}'",
-                     slot_index_, ef.brand, ef.name, ef.type);
-        apply_catalog_pick(ef);
-    } else {
-        spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='Other'", slot_index_,
-                     brand);
-        form_.sel.brand = brand;
-        form_.sel.product_id.clear();
-        selection_changed();
-    }
+    const auto ef = *panel_products_[static_cast<size_t>(panel_product_)];
+    spdlog::info("[AmsEditOverlay] Slot {}: picked brand='{}' product='{}' material='{}'",
+                 slot_index_, ef.brand, ef.name, ef.type);
+    apply_catalog_pick(ef);
     brand_panel_confirmed_ = true;
     helix::nav::go_back();
 }
@@ -4303,15 +4396,15 @@ const SpoolInfo* AmsEditOverlay::listed_spool(int spoolman_id) const {
     return spoolman_id > 0 && it != cached_spools_.end() ? &*it : nullptr;
 }
 
-SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
-    SpoolChange change;
+SpoolChange AmsEditOverlay::change_here() const {
+    SpoolChange change = change_for_place(place_, api_, editor_.state.generation);
     change.slot_index = slot_index_;
     change.lane_label = editor_lane_label(slot_index_);
-    change.backend_generation = editor_.state.generation;
-    change.api = api_;
-    change.read_target = place_.read;
-    change.commit = place_.commit;
-    change.undo_target = place_.undo;
+    return change;
+}
+
+SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
+    SpoolChange change = change_here();
     if (const SpoolInfo* listed = listed_spool(form_.working.spoolman_id)) {
         change.listed = *listed;
     }
@@ -4636,6 +4729,12 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {
                  get_ams_edit_overlay().handle_product_chip(*i);
+             }
+         }},
+        {"ams_edit_pick_star_cb",
+         [](lv_event_t* e) {
+             if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().handle_pick_star(*i);
              }
          }},
         {"ams_edit_color_chip_cb",

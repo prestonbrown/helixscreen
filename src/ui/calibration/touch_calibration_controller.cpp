@@ -3,16 +3,25 @@
 #include "touch_calibration_controller.h"
 
 #include "config.h"
+#include "core/update_queue.h"
 #include "display_manager.h"
 #include "touch_calibration_wrapper.h"
 
 #include <spdlog/spdlog.h>
+
+#include <algorithm>
 
 namespace helix::ui {
 
 namespace {
 constexpr int kDefaultScreenW = 800;
 constexpr int kDefaultScreenH = 480;
+
+bool within(Point a, Point b, int radius) {
+    const int dx = a.x - b.x;
+    const int dy = a.y - b.y;
+    return dx * dx + dy * dy <= radius * radius;
+}
 } // namespace
 
 TouchCalibrationController::TouchCalibrationController()
@@ -44,6 +53,9 @@ void TouchCalibrationController::begin() {
 
     panel_->reset();
     clear_pending();
+    exit_pressed_.reset();
+    exit_lookup_ = !exit_found_;
+    exit_found_ = false;
 
     if (ICalibrationSink* s = sink()) {
         session_.begin_capture(*s);
@@ -68,6 +80,14 @@ void TouchCalibrationController::on_press() {
 
     lv_point_t point;
     lv_indev_get_point(lv_indev_active(), &point);
+    press_at({point.x, point.y});
+}
+
+void TouchCalibrationController::press_at(Point point) {
+    if (!panel_) {
+        return;
+    }
+    exit_pressed_.reset();
 
     const auto state_before = panel_->get_state();
 
@@ -92,6 +112,43 @@ void TouchCalibrationController::on_press() {
     spdlog::debug("[TouchCalController] Touch at ({}, {}) during state {}", point.x, point.y,
                   static_cast<int>(state_before));
 
+    // Capture runs with the affine disabled, so `point` is in raw capture space - which is
+    // NOT screen space on a panel whose digitizer over-reports its ABS range (Qidi Q2,
+    // #943). `landed` is where the calibration in force before the session puts it. A
+    // first-ever calibration has none, so that is the raw point.
+    Point landed{point.x, point.y};
+    lv_display_t* disp = lv_display_get_default();
+    const int w = disp ? lv_display_get_horizontal_resolution(disp) : 0;
+    const int h = disp ? lv_display_get_vertical_resolution(disp) : 0;
+    const TouchCalibration& pre_session = session_.backup();
+    // The pre-session affine sits on the stored range and means nothing off it.
+    if (pre_session.valid && !session_.left_stored_range()) {
+        landed = transform_point(calibration_at_scale(pre_session, display_render_scale()), landed,
+                                 w - 1, h - 1);
+    }
+
+    // The exit button takes its own presses at raw coordinates, which may never reach it, so
+    // it is also looked for at `landed`. A press near the live target is always a sample,
+    // however the calibration maps it, so a wrong one can be calibrated away: near in raw
+    // terms (a panel that needs none) or in mapped terms (one the calibration fits).
+    lv_obj_t* exit = view_ ? view_->exit_button() : nullptr;
+    if (exit_lookup_ && exit && lv_obj_is_visible(exit)) {
+        const int short_side = std::min(w, h);
+        const bool at_target =
+            active_target_index() >= 0 &&
+            (within({point.x, point.y}, active_target_position(), short_side / 5) ||
+             within(landed, active_target_position(), short_side / 10));
+        lv_area_t area;
+        lv_obj_get_coords(exit, &area);
+        const bool on_exit = landed.x >= area.x1 && landed.x <= area.x2 && landed.y >= area.y1 &&
+                             landed.y <= area.y2;
+        if (!at_target && on_exit) {
+            exit_pressed_ = exit;
+            exit_found_ = true;
+            return;
+        }
+    }
+
     // Pair the press with the untouched digitizer reading behind it, when the
     // backend can supply one. Fetched at the press edge, so it belongs to this
     // coordinate and not to some later motion event (#1259, #1276).
@@ -106,24 +163,6 @@ void TouchCalibrationController::on_press() {
         (state_after == TouchCalibrationPanel::State::POINT_1 ||
          state_after == TouchCalibrationPanel::State::POINT_2 ||
          state_after == TouchCalibrationPanel::State::POINT_3)) {
-        // Capture runs with the affine disabled, so `point` is in raw capture
-        // space - which is NOT screen space on a panel whose digitizer
-        // over-reports its ABS range (Qidi Q2, #943): raw space is compressed
-        // ~0.5x, and a mark drawn there lands centimetres from the crosshair and
-        // reads as broken even while calibration is working. Map it through the
-        // calibration the user's touches were tracking under when the session
-        // opened. A first-ever calibration has no backup, and the pre-calibration
-        // state really is that far off, so it shows at the raw point.
-        Point landed{point.x, point.y};
-        const TouchCalibration& pre_session = session_.backup();
-        // The pre-session affine sits on the stored range and means nothing off it.
-        if (pre_session.valid && !session_.left_stored_range()) {
-            lv_display_t* disp = lv_display_get_default();
-            const int max_x = disp ? lv_display_get_horizontal_resolution(disp) - 1 : 0;
-            const int max_y = disp ? lv_display_get_vertical_resolution(disp) - 1 : 0;
-            landed = transform_point(calibration_at_scale(pre_session, display_render_scale()),
-                                     landed, max_x, max_y);
-        }
         view_->on_capture_feedback(landed);
     }
 
@@ -139,6 +178,18 @@ void TouchCalibrationController::on_release() {
     if (!panel_) {
         return;
     }
+    // Acted on at the lift, so nothing behind the closing view receives it. Queued: the
+    // click can tear down the capture surface whose event this is.
+    if (lv_obj_t* exit = exit_pressed_.get()) {
+        exit_pressed_.reset();
+        helix::ui::queue_update("touch_calibration_exit", [button = WeakWidget(exit)]() {
+            if (button.get()) {
+                lv_obj_send_event(button.get(), LV_EVENT_CLICKED, nullptr);
+            }
+        });
+        return;
+    }
+
     // Forward the finger-lift so a pending press commits (#943). No-op when
     // debounce is off. Main-thread input only.
     panel_->on_release();

@@ -1,8 +1,20 @@
 locale: en
 translations:
+  'Now tap every other band you would accept': 'Now tap every other band you would accept'
+  'Only one band is marked': 'Only one band is marked'
+  'Other {}: which material?': 'Other {}: which material?'
+  Reset to Tag: 'Reset to Tag'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'The other speeds will be saved as ones to avoid. Mark every band you would accept.'
+  'Tap the highest number whose lines are still joined': 'Tap the highest number whose lines are still joined'
+  'Lines joined': 'Lines joined'
+  'Flow too high': 'Flow too high'
+  'Thin lines, dark slits': 'Thin lines, dark slits'
+  'Pieces missing': 'Pieces missing'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.'
   Always show E-Stop: Always show E-Stop
   Keep the button up when nothing is printing: Keep the button up when nothing is printing
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Show a shell on this machine below. Anyone at the screen can then run commands on it.'
+  Use Measured: 'Use Measured'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.'
   'Applies to every price on this page': 'Applies to every price on this page'
   Connection Type: 'Connection Type'
@@ -623,6 +635,8 @@ translations:
   : "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile, or save it to the spool."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Applied for now. Save it, or the next print goes back to the old height.'
+  'Applied for now. The next print goes back to the old height.': 'Applied for now. The next print goes back to the old height.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Applied: the next print uses it. Save it to keep it after a restart.'
   Applies after the next Klipper restart: Applies after the next Klipper restart
   Applies to: Applies to
@@ -1839,6 +1853,9 @@ translations:
   Distance moved per jog button tap: Distance moved per jog button tap
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: Distance moved per jog button tap. The arrow layouts offer every distance as a step.
   Distance to the mark: Distance to the mark
+  "The tool left the carriage.": "The tool left the carriage."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first."
+  "Changing to the chosen nozzle...": "Changing to the chosen nozzle..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: Do not cold pull a coated nozzle. The cold pull runs on the active tool.
   Do not power off your printer.: Do not power off your printer.
   Do not touch the filament until this is done.: Do not touch the filament until this is done.
@@ -2611,8 +2628,6 @@ translations:
   Good evening: Good evening
   Good match: Good match
   Good morning: Good morning
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
   Got it: Got it
   Gradient: Gradient
   Gray: Gray
@@ -5307,7 +5322,7 @@ translations:
   Section Detail: Section Detail
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Section [{2}] needs the setting '{1}', and the configuration does not have it.
   Security: Security
-  See or delete your telemetry data: See or delete your telemetry data
+  See exactly what data will be sent: See exactly what data will be sent
   See results: See results
   See the log: See the log
   See the quick tour of HelixScreen again: See the quick tour of HelixScreen again
@@ -5854,14 +5869,12 @@ translations:
   Tap anywhere if this text is right-side up: Tap anywhere if this text is right-side up
   Tap anywhere to begin: Tap anywhere to begin
   Tap anywhere to begin calibration: Tap anywhere to begin calibration
-  Tap every band that looks clean: Tap every band that looks clean
   Tap the band that looks best: Tap the band that looks best
   Tap the bed's back-left corner: Tap the bed's back-left corner
   Tap the bed's back-right corner: Tap the bed's back-right corner
   Tap the bed's front-left corner: Tap the bed's front-left corner
   Tap the bed's front-right corner: Tap the bed's front-right corner
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d
-  Tap the highest number whose patch has no gaps: Tap the highest number whose patch has no gaps
   Tap the light: Tap the light
   Tap the nozzle tip: Tap the nozzle tip
   Tap the part cooling fan: Tap the part cooling fan

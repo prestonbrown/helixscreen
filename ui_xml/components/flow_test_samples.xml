@@ -1,0 +1,138 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What the max flow test's patches look like from above, for judging them by eye: lines joined
+     (good), thin lines with the plate showing between them, and lines with pieces missing (both
+     too much flow: some hotends thin out evenly, others skip). first_layer_samples is its
+     counterpart for the First-Layer Coach, drawn end-on. -->
+<component>
+  <styles>
+    <style name="cell" width="0" height="content" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="plate" pad_all="0" radius="0" border_width="0" bg_color="#screen_bg" bg_opa="255"/>
+    <style name="plastic" pad_all="0" radius="0" border_width="0" bg_color="#text_muted" bg_opa="255"/>
+    <style name="broken" pad_all="0" radius="0" border_width="0" bg_opa="0"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_all="0"
+        style_pad_gap="#space_md" flex_flow="row" scrollable="false" clickable="false">
+    <!-- Good -->
+    <lv_obj name="flow_sample_good"
+            flex_flow="row" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+            clickable="false">
+      <style name="cell"/>
+      <lv_obj width="#button_height_sm"
+              height="#button_height_sm" flex_flow="row" style_pad_gap="0" scrollable="false" clickable="false">
+        <style name="plate"/>
+        <repeat count="4">
+          <lv_obj width="0" height="100%" flex_grow="1" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+          <lv_obj width="0" height="100%" flex_grow="1" style_opa="200" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </repeat>
+      </lv_obj>
+      <lv_obj width="0"
+              height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
+              style_border_width="0" scrollable="false" clickable="false">
+        <text_small width="100%"
+                    text="Good" long_mode="wrap" style_text_color="#success" style_text_font="#cal_font_name_bold"/>
+        <text_small width="100%"
+                    text="Lines joined" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
+      </lv_obj>
+    </lv_obj>
+    <!-- Too much flow: thin lines -->
+    <lv_obj name="flow_sample_thin"
+            flex_flow="row" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+            clickable="false">
+      <style name="cell"/>
+      <lv_obj width="#button_height_sm"
+              height="#button_height_sm" flex_flow="row" style_pad_gap="#space_xxs" scrollable="false" clickable="false">
+        <style name="plate"/>
+        <!-- The first lines, full at any flow -->
+        <lv_obj width="0" height="100%" flex_grow="2" scrollable="false" clickable="false">
+          <style name="plastic"/>
+        </lv_obj>
+        <repeat count="5">
+          <lv_obj width="0" height="100%" flex_grow="1" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </repeat>
+      </lv_obj>
+      <lv_obj width="0"
+              height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
+              style_border_width="0" scrollable="false" clickable="false">
+        <text_small width="100%"
+                    text="Flow too high" long_mode="wrap" style_text_color="#warning"
+                    style_text_font="#cal_font_name_bold"/>
+        <text_small width="100%"
+                    text="Thin lines, dark slits" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
+      </lv_obj>
+    </lv_obj>
+    <!-- Too much flow: skipped steps -->
+    <lv_obj name="flow_sample_skips"
+            flex_flow="row" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+            clickable="false">
+      <style name="cell"/>
+      <lv_obj width="#button_height_sm"
+              height="#button_height_sm" flex_flow="row" style_pad_gap="0" scrollable="false" clickable="false">
+        <style name="plate"/>
+        <!-- The first lines, full at any flow -->
+        <lv_obj width="0" height="100%" flex_grow="2" scrollable="false" clickable="false">
+          <style name="plastic"/>
+        </lv_obj>
+        <lv_obj width="0" height="100%" flex_grow="1" style_opa="200" scrollable="false" clickable="false">
+          <style name="broken"/>
+          <lv_obj width="100%" height="100%" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj width="0" height="100%" flex_grow="1" scrollable="false" clickable="false">
+          <style name="broken"/>
+          <lv_obj width="100%" height="20%" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+          <lv_obj width="100%" height="50%" align="bottom_mid" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj width="0" height="100%" flex_grow="1" style_opa="200" scrollable="false" clickable="false">
+          <style name="broken"/>
+          <lv_obj width="100%" height="60%" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+          <lv_obj width="100%" height="15%" align="bottom_mid" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj width="0" height="100%" flex_grow="1" scrollable="false" clickable="false">
+          <style name="broken"/>
+          <lv_obj width="100%" height="35%" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+          <lv_obj width="100%" height="45%" align="bottom_mid" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj width="0" height="100%" flex_grow="1" style_opa="200" scrollable="false" clickable="false">
+          <style name="broken"/>
+          <lv_obj width="100%" height="70%" scrollable="false" clickable="false">
+            <style name="plastic"/>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+      <lv_obj width="0"
+              height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
+              style_border_width="0" scrollable="false" clickable="false">
+        <text_small width="100%"
+                    text="Flow too high" long_mode="wrap" style_text_color="#warning"
+                    style_text_font="#cal_font_name_bold"/>
+        <text_small width="100%"
+                    text="Pieces missing" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
+      </lv_obj>
+    </lv_obj>
+  </view>
+</component>

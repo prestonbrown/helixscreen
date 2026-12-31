@@ -222,6 +222,9 @@ TemplateTemperatureUse template_temperature_use(std::string_view gcode_template)
         if (line.find('{') == std::string_view::npos) {
             use.commands_given_no_value.emplace(command);
         }
+        if (line.find("RAWPARAMS") != std::string_view::npos) {
+            use.commands_given_rawparams.emplace(command);
+        }
         if (const auto target = bed_target(command, line)) {
             use.heats_bed = true;
             use.heats_bed_to_number = use.heats_bed_to_number || *target;
@@ -412,6 +415,34 @@ bool runs_command(
     return false;
 }
 
+/// Adds the parameters @p macro reads, and those of the macros it passes all of its own, to
+/// @p params. @p always: every run gets here.
+void add_call_params(const std::unordered_map<std::string, CachedMacroInfo>& cache,
+                     const std::string& macro, bool always, int depth,
+                     std::unordered_set<std::string>& visited, std::vector<MacroParam>& params) {
+    const auto it = cache.find(macro);
+    if (it == cache.end() || depth > kMaxMacroCallDepth || !visited.insert(macro).second) {
+        return;
+    }
+    for (const MacroParam& p : it->second.params) {
+        const bool known = std::any_of(params.begin(), params.end(), [&p](const MacroParam& have) {
+            return have.name == p.name;
+        });
+        if (!known) {
+            params.push_back(p);
+            params.back().required = p.required && always;
+        }
+    }
+    const auto& use = it->second.temperature_use;
+    for (const std::string& command : use.commands_given_rawparams) {
+        const bool runs = std::find(use.always_run.begin(), use.always_run.end(), command) !=
+                          use.always_run.end();
+        std::string callee = command;
+        add_call_params(cache, to_lower_inplace(callee), always && runs, depth + 1, visited,
+                        params);
+    }
+}
+
 /// Adds what @p macro and the macros it calls do to the bed to @p use.
 void add_bed_use(const std::unordered_map<std::string, CachedMacroInfo>& cache,
                  const std::string& macro, int depth, std::unordered_set<std::string>& visited,
@@ -555,6 +586,16 @@ CachedMacroInfo MacroParamCache::get(const std::string& macro_name) const {
         return it->second;
     }
     return CachedMacroInfo{MacroParamKnowledge::UNKNOWN, {}};
+}
+
+std::vector<MacroParam> MacroParamCache::call_params(const std::string& macro_name) const {
+    std::string lower = macro_name;
+    to_lower_inplace(lower);
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<MacroParam> params;
+    std::unordered_set<std::string> visited;
+    add_call_params(cache_, lower, true, 0, visited, params);
+    return params;
 }
 
 bool MacroParamCache::has_macro(const std::string& macro_name) const {

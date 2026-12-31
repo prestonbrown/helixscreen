@@ -1,8 +1,20 @@
 locale: fr
 translations:
+  'Now tap every other band you would accept': 'Touchez maintenant les autres bandes acceptables'
+  'Only one band is marked': 'Une seule bande est marquée'
+  'Other {}: which material?': 'Autre {} : quel matériau ?'
+  Reset to Tag: 'Revenir au tag'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Les autres vitesses seront enregistrées comme étant à éviter. Marquez toutes les bandes acceptables.'
+  'Tap the highest number whose lines are still joined': 'Touchez le nombre le plus élevé dont les lignes sont encore soudées'
+  'Lines joined': 'Lignes soudées'
+  'Flow too high': 'Débit trop élevé'
+  'Thin lines, dark slits': 'Lignes fines, fentes sombres'
+  'Pieces missing': 'Morceaux manquants'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Ignorez les premières lignes à gauche. Un doute ? Décollez une zone : les bonnes lignes restent soudées.'
   Always show E-Stop: Toujours afficher l'arrêt d'urgence
   Keep the button up when nothing is printing: Garder le bouton affiché hors impression
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Affiche ci-dessous un shell de cette machine. Toute personne devant l''écran pourra alors y exécuter des commandes.'
+  Use Measured: 'Utiliser mesure'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Pour les bobines sans prix dans Spoolman. Choisissez la même devise que Spoolman.'
   'Applies to every price on this page': 'S''applique à tous les prix de cette page'
   Connection Type: 'Type de connexion'
@@ -657,6 +669,8 @@ translations:
   : "Appliqué à {}. Klipper oublie la valeur au redémarrage : enregistrez {} dans la config, saisissez-la comme Pressure advance dans le profil de filament de votre slicer ou enregistrez-la sur la bobine."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Appliqué à {}. Klipper oublie la valeur au redémarrage : enregistrez {} dans la config ou saisissez-la comme Pressure advance dans le profil de filament de votre slicer.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Appliqué pour l''instant. Enregistrez-le, sinon la prochaine impression reviendra à l''ancienne hauteur.'
+  'Applied for now. The next print goes back to the old height.': 'Appliqué pour l''instant. La prochaine impression reviendra à l''ancienne hauteur.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Appliqué : la prochaine impression l''utilise. Enregistrez-le pour le garder après un redémarrage.'
   Applies after the next Klipper restart: "S'applique après le prochain redémarrage de Klipper"
   Applies to: S'applique à
@@ -1870,6 +1884,9 @@ translations:
   Distance moved per jog button tap: Distance parcourue par appui sur un bouton de déplacement
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Distance parcourue par appui sur un bouton de déplacement. Les dispositions à flèches proposent chaque distance comme pas.'
   Distance to the mark: 'Distance jusqu''au repère'
+  "The tool left the carriage.": "L'outil a quitté le chariot."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Ne faites pas de cold pull sur une buse revêtue. L'imprimante passe d'abord à la buse choisie."
+  "Changing to the chosen nozzle...": "Passage à la buse choisie..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Ne faites pas de cold pull sur une buse revêtue. Le cold pull s'exécute sur l'outil actif."
   Do not power off your printer.: N'éteignez pas votre imprimante.
   Do not touch the filament until this is done.: 'Ne touchez pas au filament avant la fin.'
@@ -2645,8 +2662,6 @@ translations:
   Good evening: "Bonsoir"
   Good match: "Bonne correspondance"
   Good morning: "Bonjour"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Ignorez les premières lignes à gauche. Les nombres sont en mm³/s.'
   Got it: Compris
   Gradient: Dégradé
   Gray: Gris
@@ -5335,7 +5350,7 @@ translations:
   Section Detail: Détail de section
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: La section [{2}] a besoin du réglage '{1}', et la configuration ne l'a pas.
   Security: Sécurité
-  See or delete your telemetry data: 'Voir ou supprimer vos données de télémétrie'
+  See exactly what data will be sent: Voir exactement quelles données seront envoyées
   See results: 'Voir les résultats'
   See the log: 'Consultez le journal'
   See the quick tour of HelixScreen again: Revoir la visite rapide de HelixScreen
@@ -5886,14 +5901,12 @@ translations:
   Tap anywhere if this text is right-side up: Appuyez n'importe où si ce texte est à l'endroit
   Tap anywhere to begin: Appuyez n'importe où pour commencer
   Tap anywhere to begin calibration: Appuyez n'importe où pour démarrer la calibration
-  Tap every band that looks clean: 'Touchez chaque bande qui paraît nette'
   Tap the band that looks best: "Appuyez sur la bande qui rend le mieux"
   Tap the bed's back-left corner: Touchez le coin arrière gauche du plateau
   Tap the bed's back-right corner: Touchez le coin arrière droit du plateau
   Tap the bed's front-left corner: Touchez le coin avant gauche du plateau
   Tap the bed's front-right corner: Touchez le coin avant droit du plateau
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Appuyez sur la cible (point %1$d sur 3) — appui %2$d sur %3$d
-  Tap the highest number whose patch has no gaps: 'Touchez le nombre le plus élevé dont la zone n''a pas de trous'
   Tap the light: 'Touchez l''éclairage'
   Tap the nozzle tip: Touchez la pointe de la buse
   Tap the part cooling fan: Touchez le ventilateur de refroidissement pièce

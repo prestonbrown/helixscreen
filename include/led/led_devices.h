@@ -14,6 +14,8 @@ constexpr const char* kLightButtonAll = "all";
 
 constexpr const char* kLightButtonPendingPath = "leds/light_button_pending";
 constexpr const char* kAutoStateStripsPath = "leds/auto_state/strips";
+/// The strip some saved settings name without anyone having picked it.
+constexpr const char* kPlaceholderStrip = "neopixel chamber_light";
 
 /// Where a saved leds/selected_strips list goes when it stops being user-facing.
 struct SelectionMigration {

@@ -179,6 +179,9 @@ class WizardTouchCalibrationStep : public helix::wizard::Step,
     // helix::ui::ITouchCalibrationView - what the controller asks this step to draw
     void on_progress() override;
     void on_capture_feedback(helix::Point landed) override;
+    lv_obj_t* exit_button() override {
+        return raised_skip_.obj ? lv_obj_find_by_name(raised_skip_.obj, "btn_skip") : nullptr;
+    }
 
     // Instance method handlers
     void handle_retry_clicked();

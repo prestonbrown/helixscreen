@@ -1,8 +1,20 @@
 locale: ja
 translations:
+  'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
+  'Only one band is marked': '1つの帯だけが選択されています'
+  'Other {}: which material?': '{} のその他: 材料は？'
+  Reset to Tag: 'タグに戻す'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '他の速度は避ける速度として保存されます。許容できる帯をすべて選択してください。'
+  'Tap the highest number whose lines are still joined': '線がまだつながっているパッチのうち最も大きい数値をタップ'
+  'Lines joined': '線がつながっている'
+  'Flow too high': '流量が多すぎ'
+  'Thin lines, dark slits': '細い線、暗いすき間'
+  'Pieces missing': '欠けがある'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': '左端の最初の数本は無視してください。迷ったら1枚はがします。良い線はつながったままです。'
   Always show E-Stop: 緊急停止を常に表示
   Keep the button up when nothing is printing: 印刷していないときもボタンを表示
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
+  Use Measured: '測定値を使用'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
   'Applies to every price on this page': 'このページのすべての価格に適用されます'
   Connection Type: '接続タイプ'
@@ -618,6 +630,8 @@ translations:
   : "{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力してください。'
+  'Applied for now. Save it, or the next print goes back to the old height.': '一時的に適用しました。保存しないと、次の印刷で以前の高さに戻ります。'
+  'Applied for now. The next print goes back to the old height.': '一時的に適用しました。次の印刷で以前の高さに戻ります。'
   'Applied: the next print uses it. Save it to keep it after a restart.': '適用しました: 次の印刷で使われます。再起動後も残すには保存してください。'
   Applies after the next Klipper restart: "次回のKlipper再起動後に適用されます"
   Applies to: 適用対象
@@ -1839,6 +1853,9 @@ translations:
   Distance moved per jog button tap: ジョグボタン1回あたりの移動距離
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'ジョグボタン1回あたりの移動距離。方向キーレイアウトでは各距離をステップとして選べます。'
   Distance to the mark: '印までの距離'
+  "The tool left the carriage.": "ツールがキャリッジから外れました。"
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "コーティングされたノズルにはコールドプルを行わないでください。プリンターは先に選択したノズルに切り替えます。"
+  "Changing to the chosen nozzle...": "選択したノズルに切り替えています..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "コーティングされたノズルにはコールドプルを行わないでください。コールドプルはアクティブなツールで実行されます。"
   Do not power off your printer.: プリンターの電源を切らないでください。
   Do not touch the filament until this is done.: '完了するまでフィラメントに触れないでください。'
@@ -2620,8 +2637,6 @@ translations:
   Good evening: "こんばんは"
   Good match: "良好な一致"
   Good morning: "おはようございます"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : '良いパッチは均一で、線が隙間なく接しています。流量が多すぎると隙間や細く粗い線が出ます。左端の最初の数本は無視してください。数値は mm³/s です。'
   Got it: 了解
   Gradient: グラデーション
   Gray: グレー
@@ -5329,7 +5344,7 @@ translations:
   Section Detail: セクション詳細
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: セクション [{2}] には設定 '{1}' が必要ですが、設定にありません。
   Security: セキュリティ
-  See or delete your telemetry data: 'テレメトリーデータの確認と削除'
+  See exactly what data will be sent: 送信されるデータを正確に確認
   See results: '結果を見る'
   See the log: 'ログを確認してください'
   See the quick tour of HelixScreen again: HelixScreen のクイックツアーをもう一度見る
@@ -5881,14 +5896,12 @@ translations:
   Tap anywhere if this text is right-side up: この文字が正しい向きならどこかをタップ
   Tap anywhere to begin: どこかをタップして開始
   Tap anywhere to begin calibration: どこかをタップしてキャリブレーション開始
-  Tap every band that looks clean: 'きれいに見える帯をすべてタップ'
   Tap the band that looks best: "一番よく見える帯をタップ"
   Tap the bed's back-left corner: ベッドの奥左の角をタップ
   Tap the bed's back-right corner: ベッドの奥右の角をタップ
   Tap the bed's front-left corner: ベッドの手前左の角をタップ
   Tap the bed's front-right corner: ベッドの手前右の角をタップ
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d
-  Tap the highest number whose patch has no gaps: '隙間のないパッチのうち最も大きい数値をタップ'
   Tap the light: ライトをタップ
   Tap the nozzle tip: ノズルの先端をタップ
   Tap the part cooling fan: パーツ冷却ファンをタップ

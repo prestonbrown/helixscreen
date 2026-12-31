@@ -1057,6 +1057,8 @@ This one is hands-on: stay at the printer for the whole print, about a quarter o
 
 ### Before you start
 
+The coach does not run on a FlashForge Creator 5 or 5 Pro with Z-Mod, because that firmware saves every height change for the mounted head. Use its [tool offset calibration](#flashforge-creator-5-pro-z-mod) instead.
+
 The coach needs Klipper's `[respond]` module, which lets the printer tell HelixScreen when each strip starts. Mainsail's and Fluidd's standard configs already include it. If the coach says your printer doesn't have it, add this line to `printer.cfg`, then restart Klipper:
 
 ```ini

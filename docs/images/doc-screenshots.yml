@@ -2533,6 +2533,46 @@ images:
       - click dialog_footer/modal_button_row_0/1/btn_primary
       - wait_for tool_cal_active 1 --timeout 30
       - wait_for tool_cal_active 0 --timeout 200
+  - path: docs/images/user/spool-editor.png
+    kind: app
+    steps:
+      - navigate filament
+      - click btn_manage_slots
+      - click ams_slot_view
+      - click btn_edit
+      - click lane_strip/2
+      - wait_idle
+      - set ams_edit_measured_shown 1
+      - set ams_edit_measured_color 40680
+      - set ams_edit_measured_text "TD 4.2"
+      - set ams_edit_reset_tag_visible 1
+      - wait_idle
+  - path: docs/images/user/spool-editor-favorites.png
+    kind: app
+    steps:
+      - navigate filament
+      - click btn_manage_slots
+      - click ams_slot_view
+      - click btn_edit
+      - click lane_strip/2
+      - wait_idle
+      - click filament_tile
+      - wait_idle
+      - click product_column/1/pick_star
+      - wait_idle
+      - click product_column/3/pick_star
+      - wait_idle
+      - click product_column/4/pick_star
+      - wait_idle
+      - click brand_column/0
+      - wait_idle
+  - path: docs/images/user/cold-pull.png
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger"}
+    steps:
+      - navigate advanced
+      - click row_cold_pull
+      - wait_idle
   - path: docs/images/user/calibration-max-flow.png
     kind: app
     steps:

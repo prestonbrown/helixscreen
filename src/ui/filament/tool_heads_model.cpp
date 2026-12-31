@@ -62,16 +62,20 @@ IndexedSubjectPool s_seg_state{"tool_switcher_seg", IndexedSubjectPool::Type::In
 IndexedSubjectPool s_seg_target_state{"tool_switcher_seg", IndexedSubjectPool::Type::Int, 0,
                                       "_target_state"};
 // The head's label in a target row, one pool per row surface so each fits
-// its own width: the Filament panel's and the temperature graph's.
+// its own width: the Filament panel's, the temperature graph's and the cold pull's.
 IndexedSubjectPool s_seg_row{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48, "_row"};
 IndexedSubjectPool s_seg_row_graph{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48,
                                    "_row_graph"};
+IndexedSubjectPool s_seg_row_cold_pull{"tool_switcher_seg", IndexedSubjectPool::Type::String, 48,
+                                       "_row_cold_pull"};
 
 struct RowPool {
     const char* key;
     IndexedSubjectPool* pool;
 };
-const RowPool s_row_pools[] = {{"_row", &s_seg_row}, {"_row_graph", &s_seg_row_graph}};
+const RowPool s_row_pools[] = {{"_row", &s_seg_row},
+                               {"_row_graph", &s_seg_row_graph},
+                               {"_row_cold_pull", &s_seg_row_cold_pull}};
 // The material named on the band, and the text color that reads on its fill.
 IndexedSubjectPool s_seg_material{"tool_switcher_seg", IndexedSubjectPool::Type::String, 24,
                                   "_material"};
@@ -79,10 +83,10 @@ IndexedSubjectPool s_seg_band_text{"tool_switcher_seg", IndexedSubjectPool::Type
                                    "_band_text"};
 
 IndexedSubjectPool* const s_pools[] = {
-    &s_seg_color, &s_seg_has_color, &s_seg_colors,     &s_seg_finish,    &s_seg_temp,
-    &s_seg_pick,  &s_seg_pick_sub,  &s_seg_pick_state, &s_seg_state,     &s_seg_target_state,
-    &s_seg_row,   &s_seg_row_graph, &s_seg_material,   &s_seg_band_text, &s_seg_heat,
-    &s_seg_empty, &s_seg_strip_sub};
+    &s_seg_color, &s_seg_has_color, &s_seg_colors,       &s_seg_finish,    &s_seg_temp,
+    &s_seg_pick,  &s_seg_pick_sub,  &s_seg_pick_state,   &s_seg_state,     &s_seg_target_state,
+    &s_seg_row,   &s_seg_row_graph, &s_seg_material,     &s_seg_band_text, &s_seg_heat,
+    &s_seg_empty, &s_seg_strip_sub, &s_seg_row_cold_pull};
 
 const HeadFilament kNoFilament{};
 

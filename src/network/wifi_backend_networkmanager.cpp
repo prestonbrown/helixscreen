@@ -14,9 +14,11 @@
 // Linux Implementation: NetworkManager fallback via nmcli
 
 #include "core/file_io.h"
+#include "core/http_executor.h"
 #include "core/text_io.h"
 #include "wifi_5ghz_detection.h"
 #include "wifi_country.h"
+#include "wifi_link_monitor.h" // parse_proc_net_wireless
 #include "wifi_regdomain.h"
 
 #include <algorithm>
@@ -394,6 +396,7 @@ WiFiError WifiBackendNetworkManager::trigger_scan() {
         scan_active_ = false;
         return WiFiError(WiFiResult::BACKEND_ERROR, "Could not start scan", "system busy");
     }
+    request_status_refresh();
     return WiFiErrorHelper::success();
 }
 
@@ -1585,29 +1588,71 @@ bool WifiBackendNetworkManager::supports_5ghz() const {
 
 // Background Status Polling
 
+bool WifiBackendNetworkManager::status_read_due(bool requested, bool link_event, bool awaiting_ipv4,
+                                                bool unsettled,
+                                                std::chrono::milliseconds since_read) {
+    if (requested || link_event) {
+        return true;
+    }
+    if (awaiting_ipv4) {
+        return since_read >= kAwaitingIpv4ReadInterval;
+    }
+    return since_read >= (unsettled ? kUnsettledReadInterval : kQuietReadInterval);
+}
+
 void WifiBackendNetworkManager::status_thread_func() {
     spdlog::debug("[WifiBackend] NM: Status polling thread started");
 
-    constexpr auto kPollInterval = std::chrono::seconds(5);
-    // While DHCP is pending the address is the news the UI is waiting for.
-    constexpr auto kAwaitingIpv4PollInterval = std::chrono::seconds(1);
+    using Clock = std::chrono::steady_clock;
     // How often a wait drains the kernel's link events. It also spaces out
-    // polls when events keep coming, since each check follows a full poll.
+    // reads when events keep coming, since each check follows a full read.
     constexpr auto kLinkEventCheckInterval = std::chrono::milliseconds(200);
+    constexpr auto kSignalInterval = std::chrono::seconds(5);
 
+    // Between reads the signal follows /proc/net/wireless. That table takes the
+    // kernel's network lock, which a hung driver can hold, so it is read on the
+    // kernel lane and this thread stays joinable. The job owns the probe alone.
+    struct SignalProbe {
+        std::atomic<bool> busy{false};
+        std::atomic<int> dbm{0}; ///< 0 = no new sample
+    };
+    const auto probe = std::make_shared<SignalProbe>();
+    auto sample_signal = [this, &probe]() {
+        auto& lane = helix::http::HttpExecutor::kernel();
+        if (!lane.running() || probe->busy.exchange(true)) {
+            return;
+        }
+        lane.submit([probe, iface = wifi_interface_]() {
+            if (const auto table = helix::text_io::read_file("/proc/net/wireless")) {
+                const auto row = helix::parse_proc_net_wireless(*table, iface);
+                if (row && row->rssi_dbm) {
+                    probe->dbm = *row->rssi_dbm;
+                }
+            }
+            probe->busy = false;
+        });
+    };
+
+    Clock::time_point last_wake = Clock::now();
     while (status_running_) {
-        // Poll nmcli for current status. nullopt = the poll itself failed
-        // (transient nmcli/popen error); keep the last-known status and skip
-        // event firing so a hiccup doesn't flip the UI to Disconnected (#1059).
+        // A request made during the read below stays set for the next one.
+        status_refresh_requested_ = false;
+
+        // nullopt = the read itself failed (transient nmcli/popen error); keep
+        // the last-known status and skip event firing so a hiccup doesn't flip
+        // the UI to Disconnected (#1059).
         std::optional<ConnectionStatus> polled;
+        bool failed = false;
         if (running_) {
             polled = poll_status_now();
             // Pick up a radio state someone changed behind our back (nmcli,
             // a hardware kill switch, another UI). Keep the last-known value
             // when the query is inconclusive.
-            if (std::optional<bool> radio = query_radio_enabled()) {
+            const std::optional<bool> radio = query_radio_enabled();
+            if (radio) {
                 radio_enabled_.store(*radio);
             }
+            failed = !polled || !radio;
         }
 
         if (polled) {
@@ -1623,7 +1668,14 @@ void WifiBackendNetworkManager::status_thread_func() {
                 "[WifiBackend] NM: Status poll failed/indeterminate — keeping last-known state");
         }
 
-        // Sleep until next poll or wakeup signal.
+        // What nmcli's percent is above the dBm, taken from the first sample
+        // after this read: the signal then moves on nmcli's scale, whatever
+        // formula this NetworkManager uses.
+        std::optional<int> signal_offset;
+        probe->dbm = 0;
+        sample_signal();
+
+        // Sleep until a read is due.
         // Uses dedicated status_cv_mutex_ (not status_mutex_) so get_status() callers
         // aren't blocked during the wait. Safe because the predicates
         // (status_running_, status_refresh_requested_) are both atomic.
@@ -1632,30 +1684,48 @@ void WifiBackendNetworkManager::status_thread_func() {
             std::lock_guard<std::mutex> status_lock(status_mutex_);
             awaiting_ipv4 = cached_status_.awaiting_ipv4;
         }
-        // A kernel link or address event also ends the wait: a link leaving
-        // the activated state must clear the screens now, not at the next poll.
-        const auto deadline = std::chrono::steady_clock::now() +
-                              (awaiting_ipv4 ? kAwaitingIpv4PollInterval : kPollInterval);
-        {
-            std::unique_lock<std::mutex> lock(status_cv_mutex_);
-            for (;;) {
-                const auto now = std::chrono::steady_clock::now();
-                if (now >= deadline) {
-                    break;
-                }
-                const auto slice = std::min<std::chrono::steady_clock::duration>(
-                    deadline - now, kLinkEventCheckInterval);
-                if (status_cv_.wait_for(lock, slice, [this] {
-                        return !status_running_.load() || status_refresh_requested_.load();
-                    })) {
-                    break;
-                }
-                if (link_events_ && link_events_->poll()) {
-                    spdlog::debug("[WifiBackend] NM: Kernel link/address event; polling now");
-                    break;
+        const Clock::time_point read_at = Clock::now();
+        Clock::time_point signal_at = read_at;
+        while (status_running_) {
+            {
+                std::unique_lock<std::mutex> lock(status_cv_mutex_);
+                status_cv_.wait_for(lock, kLinkEventCheckInterval, [this] {
+                    return !status_running_.load() || status_refresh_requested_.load();
+                });
+            }
+            if (!status_running_) {
+                break;
+            }
+            const Clock::time_point now = Clock::now();
+
+            if (const int dbm = probe->dbm.exchange(0)) {
+                std::lock_guard<std::mutex> status_lock(status_mutex_);
+                // 0% is a link nmcli gave no signal for.
+                if (cached_status_.connected && cached_status_.signal_strength > 0) {
+                    if (!signal_offset) {
+                        signal_offset = cached_status_.signal_strength - dbm;
+                    }
+                    cached_status_.signal_strength = std::clamp(dbm + *signal_offset, 1, 100);
                 }
             }
-            status_refresh_requested_ = false;
+            if (now - signal_at >= kSignalInterval) {
+                signal_at = now;
+                sample_signal();
+            }
+
+            // A kernel link or address event ends the wait at once: a link
+            // leaving the activated state must clear the screens now.
+            const bool link_event = link_events_ && link_events_->poll();
+            const bool requested = status_refresh_requested_.load();
+            if (link_event || requested) {
+                last_wake = now;
+            }
+            const bool unsettled = failed || !link_events_ || now - last_wake < kSettleTime;
+            if (status_read_due(
+                    requested, link_event, awaiting_ipv4, unsettled,
+                    std::chrono::duration_cast<std::chrono::milliseconds>(now - read_at))) {
+                break;
+            }
         }
     }
 

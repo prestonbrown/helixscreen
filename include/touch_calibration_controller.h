@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "ui_widget_ref.h"
+
 #include "touch_calibration.h"
 #include "touch_calibration_panel.h"
 #include "touch_calibration_session.h"
@@ -34,6 +36,12 @@ class ITouchCalibrationView {
     /// A press arrived while verifying, at screen-absolute `p`.
     virtual void on_verify_feedback(Point p) {
         (void)p;
+    }
+
+    /// The button that leaves the capture (Cancel, Skip). A press that the pre-session
+    /// calibration puts on it clicks it instead of being a sample.
+    virtual lv_obj_t* exit_button() {
+        return nullptr;
     }
 };
 
@@ -88,6 +96,9 @@ class TouchCalibrationController {
     /// A press on the capture surface. Reads the active input device itself.
     void on_press();
 
+    /// on_press() with the position already read.
+    void press_at(Point p);
+
     /// A finger-lift on the capture surface.
     void on_release();
 
@@ -137,6 +148,11 @@ class TouchCalibrationController {
     void clear_pending();
 
   private:
+    WeakWidget exit_pressed_; ///< clicked when this press lifts
+    /// A wrong stored calibration can map presses on a target onto the exit button, which
+    /// would end every try. So a try that ended that way is followed by one without the lookup.
+    bool exit_lookup_ = true;
+    bool exit_found_ = false; ///< this try's exit came from the lookup
     std::unique_ptr<TouchCalibrationPanel> panel_;
     TouchCalibrationSession session_;
     ITouchCalibrationView* view_ = nullptr;

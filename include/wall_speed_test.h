@@ -74,7 +74,7 @@ struct Ceiling {
 struct Result {
     std::string date; ///< "YYYY-MM-DD", empty when unknown
     std::string material;
-    /// The fastest clean speed; nullopt when none was.
+    /// The clean speed that looked best; nullopt when none was clean.
     std::optional<double> best;
     /// The speeds that were not clean, neighbors as one range.
     std::vector<Range> avoid;
@@ -82,8 +82,10 @@ struct Result {
     std::vector<double> clean;
 };
 
-/// @p clean says of each of the rising @p speeds whether its band looked clean.
-[[nodiscard]] Result judge(const std::vector<double>& speeds, const std::vector<bool>& clean);
+/// @p clean says of each of the rising @p speeds whether its band looked clean, @p best which of
+/// them looked best.
+[[nodiscard]] Result judge(const std::vector<double>& speeds, const std::vector<bool>& clean,
+                           std::optional<size_t> best);
 
 [[nodiscard]] nlohmann::json to_json(const Result& r);
 /// Anyone on the network can write the stored result, so a wrong type, an implausible speed or a

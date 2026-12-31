@@ -1,8 +1,20 @@
 locale: nl
 translations:
+  'Now tap every other band you would accept': 'Tik nu op elke andere band die goed genoeg is'
+  'Only one band is marked': 'Er is maar één band gemarkeerd'
+  'Other {}: which material?': 'Ander {}: welk materiaal?'
+  Reset to Tag: 'Terug naar tag'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andere snelheden worden opgeslagen als te vermijden. Markeer elke band die goed genoeg is.'
+  'Tap the highest number whose lines are still joined': 'Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten'
+  'Lines joined': 'Lijnen aaneen'
+  'Flow too high': 'Flow te hoog'
+  'Thin lines, dark slits': 'Dunne lijnen, donkere spleten'
+  'Pieces missing': 'Stukken ontbreken'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Negeer de eerste lijnen links. Twijfel je? Trek een vlak los: goede lijnen blijven aaneen.'
   Always show E-Stop: Noodstop altijd tonen
   Keep the button up when nothing is printing: Knop zichtbaar houden als er niet geprint wordt
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Toon hieronder een shell op deze machine. Iedereen bij het scherm kan er dan commando''s op uitvoeren.'
+  Use Measured: 'Meting gebruiken'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Voor spoelen zonder prijs in Spoolman. Stel dezelfde valuta in als in Spoolman.'
   'Applies to every price on this page': 'Geldt voor alle prijzen op deze pagina'
   Connection Type: 'Verbindingstype'
@@ -618,6 +630,8 @@ translations:
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config, vul het in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config of vul het in als pressure advance in het filamentprofiel van je slicer.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Voorlopig toegepast. Sla het op, anders gaat de volgende print terug naar de oude hoogte.'
+  'Applied for now. The next print goes back to the old height.': 'Voorlopig toegepast. De volgende print gaat terug naar de oude hoogte.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Toegepast: de volgende print gebruikt het. Sla het op om het na een herstart te behouden.'
   Applies after the next Klipper restart: Geldt na de volgende Klipper-herstart
   Applies to: Geldt voor
@@ -1838,6 +1852,9 @@ translations:
   Distance moved per jog button tap: Afstand per tik op een verplaatsknop
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: Afstand per tik op een verplaatsknop. De pijlindelingen bieden elke afstand als stap.
   Distance to the mark: 'Afstand tot de markering'
+  "The tool left the carriage.": "De tool heeft de wagen verlaten."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Doe geen cold pull bij een gecoate nozzle. De printer wisselt eerst naar de gekozen nozzle."
+  "Changing to the chosen nozzle...": "Wisselen naar de gekozen nozzle..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: Doe geen cold pull bij een gecoate nozzle. De cold pull draait op de actieve tool.
   Do not power off your printer.: Schakel je printer niet uit.
   Do not touch the filament until this is done.: 'Raak het filament niet aan tot dit klaar is.'
@@ -2634,8 +2651,6 @@ translations:
   Good evening: "Goedenavond"
   Good match: Goede match
   Good morning: "Goedemorgen"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Goede vlakken zijn gelijkmatig, met lijnen die elkaar raken. Te veel flow geeft gaten of dunne, ruwe lijnen. Negeer de eerste lijnen links. Getallen zijn mm³/s.'
   Got it: Begrepen
   Gradient: Verloop
   Gray: Grijs
@@ -5426,7 +5441,7 @@ translations:
   Section Detail: Sectiedetails
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Sectie [{2}] vereist de instelling '{1}', maar die ontbreekt in de configuratie.
   Security: Beveiliging
-  See or delete your telemetry data: 'Je telemetriegegevens bekijken of wissen'
+  See exactly what data will be sent: Bekijk precies welke gegevens worden verzonden
   See results: Resultaten bekijken
   See the log: Bekijk het logboek
   See the quick tour of HelixScreen again: Bekijk de korte rondleiding door HelixScreen opnieuw
@@ -5660,7 +5675,7 @@ translations:
   Snapshot only: Alleen momentopname
   "Snapshots, 2 per second": "Momentopnamen, 2 per seconde"
   "Snapshots, every %d s": "Momentopnamen, elke %d s"
-  Soak: Doorwarmen
+  Soak: 'Houden'
   Soaking hot enough to melt what is left in the nozzle.: Doorwarmen tot heet genoeg om de resten in de nozzle te smelten.
   Soft: Zacht
   Soft filament is never unloaded: Zacht filament wordt nooit ontladen
@@ -5980,14 +5995,12 @@ translations:
   Tap anywhere if this text is right-side up: Tik ergens als deze tekst rechtop staat
   Tap anywhere to begin: Tik ergens om te beginnen
   Tap anywhere to begin calibration: Tik ergens om de kalibratie te starten
-  Tap every band that looks clean: 'Tik op elke band die er schoon uitziet'
   Tap the band that looks best: Tik op de band die er het best uitziet
   Tap the bed's back-left corner: Tik op de linkerachterhoek van het bed
   Tap the bed's back-right corner: Tik op de rechterachterhoek van het bed
   Tap the bed's front-left corner: Tik op de linkervoorhoek van het bed
   Tap the bed's front-right corner: Tik op de rechtervoorhoek van het bed
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tik op het kruisje (punt %1$d van 3) — aanraking %2$d van %3$d
-  Tap the highest number whose patch has no gaps: 'Tik op het hoogste getal waarvan het vlak geen gaten heeft'
   Tap the light: Tik op de verlichting
   Tap the nozzle tip: Tik op de punt van de nozzle
   Tap the part cooling fan: Tik op de printkoelventilator

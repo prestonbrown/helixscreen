@@ -120,7 +120,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `tool_offsets` | Tool offsets | Recommended | `HasToolOffsetCal` |
 | `vertical_artifact` | Vertical artifact compensation | OnRequest | `HasStepperResonanceCal` |
 | `pa_tuning` | Pressure advance tuning | OnRequest | always |
-| `first_layer_coach` | First-layer coach | OnRequest | always; the screen refuses to start without a reported Z offset or `[respond]` |
+| `first_layer_coach` | First-layer coach | OnRequest | always; the screen refuses to start without a reported Z offset or `[respond]`, and where the firmware stores each step per head |
 | `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` (never where `firmware_measures_shapers()`: its carriages change with the tool) |
 | `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 | `rotation_distance` | Rotation distance | OnRequest | the config gives the active extruder a `rotation_distance` |
@@ -1080,14 +1080,17 @@ keeps printing, so every strip would print at the start height. Discovery record
 `PrinterDiscovery::has_respond()` from `configfile.settings`; the setup refuses a printer
 without it and names the line to add. A printer whose settings have not arrived is not
 refused. The setup also refuses until the printer has reported `gcode_move.homing_origin`
-(`PrinterMotionState::z_offset_reported()`).
+(`PrinterMotionState::z_offset_reported()`), and always on firmware that stores every relative step
+for the mounted head (`zoffset::firmware_applies_z_offset_per_head()`, a Creator 5 on Z-Mod): the
+file's own restore is absolute, so the last strip's height would stay stored for that head.
 
 **Sending the offset.** The session sends relative deltas from the offset it last *asked*
 for, so a marker that arrives before the previous change's report still lands right, and
 never an absolute Z of its own. The screen sends them through `zoffset::adjust()` (the
 pending delta a save folds in, MOVE=1 when homed); during the print the base is the
-session's, after it the displayed offset, so firmware that clears the live offset at
-END_PRINT gets the absolute form `build_z_adjust_gcode()` picks there. Before the run has
+session's. After it the target goes out as an absolute `Z=`, since a step the printer refused
+leaves the displayed offset wrong as a base; only firmware that stores each head's steps
+(`firmware_applies_z_offset_per_head()`) still gets a relative one. Before the run has
 sent anything, a different reported offset (a start macro or material offset setting it)
 becomes the run's start.
 
@@ -1119,6 +1122,12 @@ is not the run's start; the screen, when it is there, puts the run's start back 
 print. Its report can arrive before the done marker's echo: once the last strip has started,
 a report of that value the run did not ask for ends the test instead of counting against the
 last strip.
+
+**The unsaved adjustment.** Where the firmware sets part of the live offset itself, a save
+folds in the pending delta, not the live offset. The strips' steps do not add up to it (the
+file's restore is no step), so once the print is over `settle_adjustment()` sets it: the delta
+from before the run, plus the pick's distance from the run's start. When the printer replaced
+the offset at the print's start, a pick counts from that offset alone.
 
 **Saving.** The pick is applied at once. Save asks `zoffset::current_save_route()` and
 `zoffset::save_timing()`: a machine-wide save runs Z_OFFSET_APPLY_* and SAVE_CONFIG, which

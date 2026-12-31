@@ -1,8 +1,20 @@
 locale: tr
 translations:
+  'Now tap every other band you would accept': 'Şimdi kabul edeceğiniz diğer tüm bantlara dokunun'
+  'Only one band is marked': 'Yalnızca bir bant işaretli'
+  'Other {}: which material?': 'Diğer {}: hangi malzeme?'
+  Reset to Tag: 'Etikete sıfırla'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Diğer hızlar kaçınılacak hızlar olarak kaydedilecek. Kabul edeceğiniz tüm bantları işaretleyin.'
+  'Tap the highest number whose lines are still joined': 'Çizgileri hâlâ bitişik olan en yüksek sayıya dokunun'
+  'Lines joined': 'Çizgiler bitişik'
+  'Flow too high': 'Akış çok yüksek'
+  'Thin lines, dark slits': 'İnce çizgiler, koyu yarıklar'
+  'Pieces missing': 'Eksik parçalar var'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Soldaki ilk çizgileri dikkate almayın. Emin değil misiniz? Bir alanı sökün: iyi çizgiler bitişik kalır.'
   "Always show E-Stop": "Acil Durdurma Her Zaman Görünsün"
   "Keep the button up when nothing is printing": "Baskı yokken de düğme ekranda kalsın"
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Bu cihazda aşağıda bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir.'
+  Use Measured: 'Ölçüleni kullan'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman''da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin.'
   'Applies to every price on this page': 'Bu sayfadaki tüm fiyatlar için geçerlidir'
   Connection Type: 'Bağlantı türü'
@@ -1828,6 +1840,9 @@ translations:
   "Distance moved per jog button tap": "Hareket düğmesine her dokunuştaki mesafe"
   "Distance moved per jog button tap. The arrow layouts offer every distance as a step.": "Hareket düğmesine her dokunuşta gidilen mesafe. Ok düzenlerinde her mesafe ayrı adım olarak bulunur."
   Distance to the mark: 'İşarete olan mesafe'
+  "The tool left the carriage.": "Baskı kafası taşıyıcıdan ayrıldı."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Kaplamalı nozula soğuk çekme uygulamayın. Yazıcı önce seçilen nozula geçer."
+  "Changing to the chosen nozzle...": "Seçilen nozula geçiliyor..."
   "Do not cold pull a coated nozzle. The cold pull runs on the active tool.": "Kaplamalı nozula soğuk çekme uygulamayın. İşlem etkin baskı kafasında yapılır."
   "Do not power off your printer.": "Yazıcınızı kapatmayın."
   Do not touch the filament until this is done.: 'Bitene kadar filamente dokunmayın.'
@@ -2589,8 +2604,6 @@ translations:
   Good evening: "İyi akşamlar"
   "Good match": "İyi uyum"
   Good morning: "Günaydın"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Soldaki ilk çizgileri dikkate almayın. Sayılar mm³/s cinsindendir.'
   "Got it": "Anladım"
   "Gradient": "Gradyan"
   "Gray": "Gri"
@@ -2765,7 +2778,7 @@ translations:
   "Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.": "{} parçasını kafaya tam oturtun. Mandal kilitlendiğinde takılı takım hâline gelir."
   "Holding nozzle at {} to purge previous filament.": "Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."
   "Holds temperature better when the fan changes · +3 min": "Fan değişimlerinde sıcaklığı daha kararlı tutar · +3 dk"
-  "Home": "Ana Ekran"
+  "Home": "Referansla"
   "Home & Continue": "Referansla ve Devam Et"
   "Home All": "Tüm Eksenleri Referansla"
   "Home X and Y before Z": "Z ekseninden önce X ve Y eksenlerini referanslayın"
@@ -5264,7 +5277,7 @@ translations:
   "Section Detail": "Bölüm Ayrıntısı"
   "Section [{2}] needs the setting '{1}', and the configuration does not have it.": "[{2}] bölümünde '{1}' ayarı gerekli; ancak yapılandırmada yok."
   "Security": "Güvenlik"
-  See or delete your telemetry data: 'Telemetri verilerinizi görün veya silin'
+  "See exactly what data will be sent": "Tam olarak hangi verilerin gönderileceğini görün"
   "See results": "Sonuçları gör"
   "See the log": "Günlüğü görüntüle"
   "See the quick tour of HelixScreen again": "HelixScreen hızlı tanıtımını yeniden izle"
@@ -5806,14 +5819,12 @@ translations:
   "Tap anywhere if this text is right-side up": "Bu metin düz görünüyorsa herhangi bir yere dokunun"
   "Tap anywhere to begin": "Başlamak için herhangi bir yere dokunun"
   "Tap anywhere to begin calibration": "Kalibrasyonu başlatmak için herhangi bir yere dokunun"
-  Tap every band that looks clean: 'Temiz görünen her banda dokunun'
   "Tap the band that looks best": "En iyi görünen bandı seçin"
   "Tap the bed's back-left corner": "Tablanın sol arka köşesine dokunun"
   "Tap the bed's back-right corner": "Tablanın sağ arka köşesine dokunun"
   "Tap the bed's front-left corner": "Tablanın sol ön köşesine dokunun"
   "Tap the bed's front-right corner": "Tablanın sağ ön köşesine dokunun"
   "Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d": "Artı işaretine dokunun (3 noktadan %1$d.'si) — %3$d dokunuştan %2$d.'si"
-  Tap the highest number whose patch has no gaps: 'Alanında boşluk olmayan en yüksek sayıya dokunun'
   "Tap the light": "Işığa dokunun"
   "Tap the nozzle tip": "Nozul ucuna dokunun"
   "Tap the part cooling fan": "Parça soğutma fanına dokunun"
@@ -7879,6 +7890,8 @@ translations:
   "About right": "Uygun görünüyor"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{} için uygulandı. Klipper yeniden başlatılınca ayarı unutur; {} değerini yapılandırmaya veya dilimleyici filament profilindeki Pressure Advance ayarına kaydedin.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Şimdilik uygulandı. Kaydedin, yoksa sonraki baskı eski yüksekliğe döner.'
+  'Applied for now. The next print goes back to the old height.': 'Şimdilik uygulandı. Sonraki baskı eski yüksekliğe döner.'
   "Applied: the next print uses it. Save it to keep it after a restart.": "Uygulandı: sonraki baskıda kullanılır. Yeniden başlatma sonrasında korumak için kaydedin."
   "Back to start height": "Başlangıç yüksekliğine dön"
   "Back up one step": "Bir adım geri dön"

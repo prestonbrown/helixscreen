@@ -148,7 +148,7 @@ void add_test_print_commands(helix::tuning::MachineSetup& machine, const std::st
             if (!cache.has_macro(name)) {
                 return std::nullopt;
             }
-            return cache.get(name).params;
+            return cache.call_params(name);
         });
     machine.macros.home_before_start =
         !machine.macros.start.empty() && cache.macro_homes(machine.macros.start) == false;

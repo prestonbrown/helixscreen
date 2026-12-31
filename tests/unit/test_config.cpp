@@ -1141,9 +1141,7 @@ TEST_CASE("Config::init() gives a versionless config with no printer the default
     CHECK(on_disk.value("config_version", 0) == kCurrentConfigVersion);
 }
 
-// The fresh-install path is for documents that hold no printer at all. A real
-// config, versioned or a shipped preset's versionless /printer, keeps its own
-// shape and runs the migration chain.
+// Only a document with no printer takes the fresh-install path; a real one keeps its shape.
 TEST_CASE("Config::init() leaves a config with a printer off the fresh-install path",
           "[core][config][moonraker-update]") {
     TarballTestEnv env("versionless_with_printer");
@@ -1167,6 +1165,8 @@ TEST_CASE("Config::init() leaves a config with a printer off the fresh-install p
 
         CHECK(test_config.get_active_printer_id() == "voron");
         CHECK(test_config.get<std::string>("/printers/voron/moonraker_host") == "192.168.1.60");
+        CHECK(test_config.get<json>("/printers/voron/leds", json()) ==
+              json{{"strip", ""}, {"selected", json::array()}});
         CHECK_FALSE(test_config.exists("/log_path"));
         CHECK_FALSE(test_config.exists("/printers/default"));
     }

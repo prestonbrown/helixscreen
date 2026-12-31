@@ -26,8 +26,11 @@ class WallSpeedTestOverlay : public LabeledTestOverlay {
     void register_callbacks() override;
     void before_show() override;
 
-    /// Marks a band clean, or takes the mark back. Bands count from the bottom.
+    /// The first band tapped is the best, later taps mark others clean or take the mark back.
+    /// Tapping the best leaves it clean and lets the next tap choose the best again. Bands count
+    /// from the bottom.
     void toggle(int band);
+    void clear_marks();
     /// Stores what is marked; nothing marked makes every printed speed one to avoid.
     void save();
 
@@ -46,20 +49,24 @@ class WallSpeedTestOverlay : public LabeledTestOverlay {
     void init_test_subjects() override;
     void on_new_run() override {
         clean_.assign(wall_test::kBands, false);
+        best_band_.reset();
     }
     void publish_test() override;
 
   private:
     [[nodiscard]] wall_test::Result result() const;
     void load_result();
+    void store(const wall_test::Result& r);
     void saved(const wall_test::Result& stored);
 
     std::vector<bool> clean_ = std::vector<bool>(wall_test::kBands, false);
+    std::optional<size_t> best_band_;
     /// "Last result: ..."; empty without one.
     std::string last_text_;
 
     helix::Subject any_clean_{};
-    helix::Subject none_clean_{};
+    helix::Subject unmarked_{};
+    helix::Subject has_best_{};
     helix::Subject has_last_{};
     helix::Subject save_text_{};
     helix::Subject last_{};

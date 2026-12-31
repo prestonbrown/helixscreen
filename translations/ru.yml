@@ -1,8 +1,20 @@
 locale: ru
 translations:
+  'Now tap every other band you would accept': 'Теперь нажмите на все остальные приемлемые полосы'
+  'Only one band is marked': 'Отмечена только одна полоса'
+  'Other {}: which material?': 'Другой {}: какой материал?'
+  Reset to Tag: 'Вернуть метку'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Остальные скорости будут сохранены как нежелательные. Отметьте все приемлемые полосы.'
+  'Tap the highest number whose lines are still joined': 'Нажмите наибольшее число, линии которого ещё соединены'
+  'Lines joined': 'Линии слились'
+  'Flow too high': 'Слишком большой поток'
+  'Thin lines, dark slits': 'Тонкие линии, тёмные щели'
+  'Pieces missing': 'Не хватает кусков'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Не учитывайте первые линии слева. Сомневаетесь? Снимите участок: хорошие линии держатся вместе.'
   Always show E-Stop: Всегда показывать аварийную остановку
   Keep the button up when nothing is printing: Кнопка остаётся на экране и без печати
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Показывает ниже командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
+  Use Measured: 'Взять замер'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Для катушек без цены в Spoolman. Укажите ту же валюту, что и в Spoolman.'
   'Applies to every price on this page': 'Применяется ко всем ценам на этой странице'
   Connection Type: 'Тип подключения'
@@ -618,6 +630,8 @@ translations:
   : "Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации, введите его как Pressure advance в профиле филамента слайсера или сохраните на катушке."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации или введите его как Pressure advance в профиле филамента слайсера.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Применено временно. Сохраните, иначе следующая печать вернётся к прежней высоте.'
+  'Applied for now. The next print goes back to the old height.': 'Применено временно. Следующая печать вернётся к прежней высоте.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Применено: следующая печать его использует. Сохраните, чтобы он остался после перезапуска.'
   Applies after the next Klipper restart: "Применится после следующего перезапуска Klipper"
   Applies to: Применяется к
@@ -1839,6 +1853,9 @@ translations:
   Distance moved per jog button tap: Расстояние за одно нажатие кнопки перемещения
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Расстояние за одно нажатие кнопки перемещения. Раскладки со стрелками предлагают каждое расстояние как шаг.'
   Distance to the mark: 'Расстояние до метки'
+  "The tool left the carriage.": "Инструмент снят с каретки."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Не выполняйте холодную протяжку на сопле с покрытием. Сначала принтер установит выбранное сопло."
+  "Changing to the chosen nozzle...": "Установка выбранного сопла..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Не выполняйте холодную протяжку на сопле с покрытием. Протяжка выполняется на активном инструменте."
   Do not power off your printer.: Не выключайте принтер.
   Do not touch the filament until this is done.: 'Не трогайте филамент до завершения.'
@@ -2620,8 +2637,6 @@ translations:
   Good evening: "Добрый вечер"
   Good match: "Хорошее совпадение"
   Good morning: "Доброе утро"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Не учитывайте первые линии слева. Числа в мм³/с.'
   Got it: Понятно
   Gradient: Градиент
   Gray: Серый
@@ -2799,7 +2814,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
   'Holding {}: the rest print at this height': 'Держим {}: остальное печатается на этой высоте'
   Holds temperature better when the fan changes · +3 min: Лучше держит температуру при смене оборотов вентилятора · +3 мин
-  Home: Главная
+  Home: Парковка
   Home & Continue: Запарковать и продолжить
   Home All: "Парковка всех осей"
   Home X and Y before Z: Выполните парковку X и Y перед Z
@@ -5329,7 +5344,7 @@ translations:
   Section Detail: Детали раздела
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Секции [{2}] нужен параметр '{1}', а в конфигурации его нет.
   Security: Безопасность
-  See or delete your telemetry data: 'Просмотр или удаление телеметрии'
+  See exactly what data will be sent: Посмотрите, какие именно данные будут отправлены
   See results: 'Посмотреть результаты'
   See the log: 'Подробности в журнале'
   See the quick tour of HelixScreen again: Посмотреть краткий тур по HelixScreen снова
@@ -5881,14 +5896,12 @@ translations:
   Tap anywhere if this text is right-side up: Нажмите в любом месте, если текст расположен правильно
   Tap anywhere to begin: Нажмите в любом месте для начала
   Tap anywhere to begin calibration: Нажмите в любом месте для начала калибровки
-  Tap every band that looks clean: 'Нажмите каждую полосу, которая выглядит чистой'
   Tap the band that looks best: "Нажмите на полосу, которая выглядит лучше всего"
   Tap the bed's back-left corner: Нажмите на задний левый угол стола
   Tap the bed's back-right corner: Нажмите на задний правый угол стола
   Tap the bed's front-left corner: Нажмите на передний левый угол стола
   Tap the bed's front-right corner: Нажмите на передний правый угол стола
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Нажмите на перекрестие (точка %1$d из 3) — касание %2$d из %3$d
-  Tap the highest number whose patch has no gaps: 'Нажмите наибольшее число, участок которого без просветов'
   Tap the light: Нажмите на подсветку
   Tap the nozzle tip: Нажмите на кончик сопла
   Tap the part cooling fan: Нажмите на вентилятор охлаждения детали

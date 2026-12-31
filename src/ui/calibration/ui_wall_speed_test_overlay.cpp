@@ -3,6 +3,7 @@
 #include "ui_wall_speed_test_overlay.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_modal.h"
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
@@ -66,7 +67,8 @@ WallSpeedTestOverlay::WallSpeedTestOverlay()
 
 void WallSpeedTestOverlay::init_test_subjects() {
     UI_MANAGED_SUBJECT_INT(any_clean_, 0, "wall_test_any_clean", subjects_);
-    UI_MANAGED_SUBJECT_INT(none_clean_, 1, "wall_test_none_clean", subjects_);
+    UI_MANAGED_SUBJECT_INT(unmarked_, 1, "wall_test_unmarked", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_best_, 0, "wall_test_has_best", subjects_);
     UI_MANAGED_SUBJECT_INT(has_last_, 0, "wall_test_has_last", subjects_);
     UI_MANAGED_SUBJECT_STRING(save_text_, save_buf_, "", "wall_test_save_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(last_, last_buf_, "", "wall_test_last", subjects_);
@@ -92,6 +94,7 @@ void WallSpeedTestOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_wall_speed_test_overlay().toggle(event_user_int(e).value_or(-1));
          }},
+        {"on_wall_test_clear", [](lv_event_t*) { get_wall_speed_test_overlay().clear_marks(); }},
         {"on_wall_test_save", [](lv_event_t*) { get_wall_speed_test_overlay().save(); }},
     });
 }
@@ -175,13 +178,25 @@ std::string WallSpeedTestOverlay::cut_short_text() const {
 void WallSpeedTestOverlay::toggle(int band) {
     if (band >= 0 && band < static_cast<int>(run_.values.size())) {
         const auto at = static_cast<size_t>(band);
-        clean_[at] = !clean_[at];
+        if (!best_band_) {
+            best_band_ = at;
+            clean_[at] = true;
+        } else if (*best_band_ == at) {
+            best_band_.reset();
+        } else {
+            clean_[at] = !clean_[at];
+        }
         publish();
     }
 }
 
+void WallSpeedTestOverlay::clear_marks() {
+    on_new_run();
+    publish();
+}
+
 wall_test::Result WallSpeedTestOverlay::result() const {
-    auto r = wall_test::judge(run_.values, clean_);
+    auto r = wall_test::judge(run_.values, clean_, best_band_);
     r.material = run_.material;
     r.date = calibration::iso_date(std::time(nullptr));
     return r;
@@ -191,6 +206,22 @@ void WallSpeedTestOverlay::save() {
     if (run_.values.empty()) {
         return;
     }
+    if (std::count(clean_.begin(), clean_.end(), true) != 1) {
+        store(result());
+        return;
+    }
+    // Every band without a mark is stored as a speed to avoid.
+    ConfirmOptions options;
+    options.owner_token = object_lifetime_.token();
+    modal_confirm(
+        lv_tr("Only one band is marked"),
+        lv_tr("The other speeds will be saved as ones to avoid. Mark every band you would "
+              "accept."),
+        ModalSeverity::Warning, lv_tr("Save anyway"),
+        [this, marked = result()]() { store(marked); }, options);
+}
+
+void WallSpeedTestOverlay::store(const wall_test::Result& r) {
     const auto failed = [](const std::string& why) {
         spdlog::warn("[WallSpeedTest] Could not store the result: {}", why);
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not save the result."),
@@ -201,7 +232,6 @@ void WallSpeedTestOverlay::save() {
         failed("no connection");
         return;
     }
-    const auto r = result();
     api->database_post_item(
         kDbNamespace, kResultDbKey, wall_test::to_json(r),
         object_lifetime_.bg_cb("WallSpeedTestOverlay::saved", [this, r]() { saved(r); }),
@@ -253,11 +283,14 @@ void WallSpeedTestOverlay::publish_test() {
         const bool printed = i < run_.values.size();
         lv_subject_set_string(&band_[i],
                               printed ? fmt::format("{:.0f}", run_.values[i]).c_str() : "");
-        lv_subject_set_int(&band_clean_[i], printed && clean_[i] ? 1 : 0);
+        const int mark = !printed || !clean_[i] ? 0 : best_band_ == i ? 2 : 1;
+        lv_subject_set_int(&band_clean_[i], mark);
     }
-    const auto best = wall_test::judge(run_.values, clean_).best;
-    lv_subject_set_int(&any_clean_, best ? 1 : 0);
-    lv_subject_set_int(&none_clean_, best ? 0 : 1);
+    const auto best = wall_test::judge(run_.values, clean_, best_band_).best;
+    const bool any = std::find(clean_.begin(), clean_.end(), true) != clean_.end();
+    lv_subject_set_int(&any_clean_, any ? 1 : 0);
+    lv_subject_set_int(&unmarked_, any ? 0 : 1);
+    lv_subject_set_int(&has_best_, best ? 1 : 0);
     lv_subject_set_string(&save_text_,
                           best ? fmt::format(fmt::runtime(lv_tr("Save {}")),
                                              max_flow::speed_label(static_cast<float>(*best)))

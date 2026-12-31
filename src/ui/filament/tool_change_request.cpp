@@ -5,6 +5,7 @@
 
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
+#include "ui_widget_ref.h"
 
 #include "ams_state.h"
 #include "ams_tool_park.h"
@@ -271,14 +272,18 @@ ToolChangeVerdict offer_tool_change(const PrinterState& printer_state, int tool_
                    : fmt::format(fmt::runtime(lv_tr("Switch to {}?")), full_tool_label(tool_index));
         ConfirmOptions options;
         options.owner_token = hooks.owner_token;
+        WidgetRef* dialog = hooks.dialog;
         auto pending =
             std::make_shared<PendingChange>(printer_state, tool_index, paused, std::move(hooks));
         options.on_cancel = [pending] { pending->decline(); };
         options.on_dismiss = [pending] { pending->decline(); };
-        modal_confirm(
+        lv_obj_t* shown = modal_confirm(
             paused ? lv_tr("Change Tool While Paused") : lv_tr("Change Tool"), message.c_str(),
             paused ? ::ModalSeverity::Warning : ::ModalSeverity::Info, lv_tr("Change Tool"),
             [pending] { pending->confirm(); }, options);
+        if (dialog) {
+            *dialog = shown;
+        }
         return decision.verdict;
     }
     }

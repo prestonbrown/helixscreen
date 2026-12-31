@@ -552,14 +552,17 @@ bool is_plausible(double mm_s) {
     return mm_s >= 1.0 && mm_s <= 1000.0;
 }
 
-Result judge(const std::vector<double>& speeds, const std::vector<bool>& clean) {
+Result judge(const std::vector<double>& speeds, const std::vector<bool>& clean,
+             std::optional<size_t> best) {
     Result r;
     r.speeds = speeds;
     bool joins = false;
     for (size_t i = 0; i < speeds.size(); ++i) {
         if (i < clean.size() && clean[i]) {
             r.clean.push_back(speeds[i]);
-            r.best = speeds[i];
+            if (best == i) {
+                r.best = speeds[i];
+            }
             joins = false;
         } else if (joins) {
             r.avoid.back().high = speeds[i];

@@ -286,9 +286,12 @@ The editor shows one page at a time. **Back** returns to the page before, and fr
 
 The editor opens on the slot's summary. That includes a spool the slot has filament from but HelixScreen knows nothing about yet, such as an untagged spool: tap a field to say what it is.
 
+![A slot's summary: filament, color and remaining, the temperatures with Reset to Tag and Use Measured, and the two settings pages](../../images/user/spool-editor.png)
+
 The summary shows:
 
 - **Filament, Color and Remaining** are three fields in one row. Tap **Filament** to pick the brand and product (for example **Polymaker PolyTerra**), **Color** to open the color view, and **Remaining** to type how much is left. A field you changed reads **changed** until you save. Under them are the product's nozzle and bed temperatures.
+- Beside the temperatures, **Reset to Tag** appears when the slot differs from the spool's RFID or NFC tag, and **Use Measured** when a sensor has measured the spool's color (with its TD when known).
 - **Lane Settings** (named for your system, such as **Gate Settings**) says which tool number loads the slot and what happens when it runs out, for example **Assigned T0 · Pauses on runout**. Tap it to change either: see [Lane Settings](#lane-settings). It only appears where one of them can be changed.
 - **Spoolman Details** appears on a slot linked to a Spoolman spool.
 - **Remove**, **Change Spool** and, with a label printer set up, **Print Label** sit at the bottom. Once you change something, **Save** takes their place.
@@ -344,9 +347,9 @@ Tap **Filament** on the summary to say what the spool is.
 
 1. Narrow the list if you like. Type in **Search brand or product...**, or tap a material chip (tap it again to clear it). A chip keeps its whole family, so **PLA** also keeps PLA-CF and Silk PLA.
 2. Pick the **brand** on the left.
-3. Tap the **product** on the right. Each shows its material. The page closes and the summary takes the product's material and temperatures.
+3. Tap the **product** on the right. Each shows its material. The page closes and the summary takes the product's material and temperatures. The **star** at the right of a product makes it a [favorite](#favorite-filaments) without picking it.
 
-The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. **Other**, under a brand, takes the brand without a product and leaves the material as it was. Back closes the page without picking. Nothing is written until you tap **Save** on the summary.
+The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. **Other**, under a brand, takes the brand without a product and then asks which material it is; Back returns to the products. Back closes the page without picking. Nothing is written until you tap **Save** on the summary.
 
 A slot with no filament picked yet reads **Not set**.
 
@@ -364,17 +367,13 @@ Tap **Confirm** to keep your pick. Back drops it. The color is written when you 
 
 ### Favorite filaments
 
-Star the filaments you use most, so they are quick to find:
+Tap the **star** on a product's row, on the [Filament page](#the-filament-page) or in the full filament catalog (press and hold a material preset button: see [Reassigning a Preset's Filament Type](temperature.md#reassigning-a-presets-filament-type)). A filled star marks a favorite; tap it again to remove it.
 
-1. Open the full filament catalog. Press and hold a material preset button on the Filament panel (see [Reassigning a Preset's Filament Type](temperature.md#reassigning-a-presets-filament-type)).
-2. Tap the **star** on a product's row. It fills in to show the product is a favorite.
+- **Favorites** is the first row of the Filament page's brand list, listing your starred products. A spool with nothing picked yet opens on it.
+- The catalog's vendor list leads with a **Favorites** section, and favorites float to the top of their own vendor's list.
+- Favorites belong to the screen, not the printer, so every printer you switch to shows the same ones.
 
-Your favorites then:
-
-- lead the catalog's vendor list in a **Favorites** section, and float to the top of their own vendor's list;
-- move their brands up the brand list on the [Filament page](#the-filament-page).
-
-Favorites belong to the screen, not the printer, so they are the same on every printer you switch to. Tap a star again to take a filament out of your favorites.
+![The Filament page with Favorites picked, its starred products on the right](../../images/user/spool-editor-favorites.png)
 
 ### Lane Settings
 

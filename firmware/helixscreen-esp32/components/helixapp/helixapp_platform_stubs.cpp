@@ -136,6 +136,7 @@ static helix::Subject g_home_edit_mode_subject;
 static helix::Subject g_home_edit_page_deletable_subject;
 static helix::Subject g_screen_power_supported_subject;
 static helix::Subject g_platform_extras_subject;
+static helix::Subject g_telemetry_deletion_offered_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
@@ -193,7 +194,10 @@ void app_globals_init_subjects() {
     g_wizard_active_subject.init_int(0); // not XML-bound, observed programmatically
     // Rows for hardware features outside the firmware cut bind hidden on 0.
     g_platform_extras_subject.init_int(0);
+    g_telemetry_deletion_offered_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_extras_available", &g_platform_extras_subject);
+    lv_xml_register_subject(nullptr, "telemetry_deletion_offered",
+                            &g_telemetry_deletion_offered_subject);
     // The firmware cut has no camera view (HELIX_HAS_CAMERA=0): camera rows bind hidden.
     g_camera_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_camera_supported", &g_camera_supported_subject);

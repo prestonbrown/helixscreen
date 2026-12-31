@@ -76,7 +76,9 @@
           <event_cb trigger="clicked" callback="on_change_printer_image_clicked"/>
           <lv_image name="pm_printer_image"
                     width="100%" height="100%" inner_align="contain" style_radius="#border_radius" clickable="false"
-                    event_bubble="true"/>
+                    event_bubble="true">
+            <event_cb trigger="size_changed" callback="pm_printer_image_sized"/>
+          </lv_image>
           <!-- Pencil badge overlaid in lower-right corner of image -->
           <lv_obj width="#icon_button_size"
                   height="#icon_button_size" style_bg_color="#card_bg" style_bg_opa="#modal_backdrop_opacity"

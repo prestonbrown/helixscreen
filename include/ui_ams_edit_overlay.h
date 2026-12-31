@@ -21,6 +21,7 @@
 #include "spool_change.h"
 #include "spool_editor.h"
 #include "spool_form.h"
+#include "spool_place.h"
 #include "spool_source.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -75,30 +76,10 @@ namespace helix::ui {
  * helix::ui::get_ams_edit_overlay().show_for_place(parent, helix::ui::lane_place(slot), api);
  * @endcode
  */
-/// What the editor edits: a lane, the external spool, or a spool no lane holds (a dryer place):
-/// its slot (AmsEditOverlay::kSpoolTargetSlot for the last), the name it shows, what it holds
-/// now, where a save goes and what Undo puts back. A place no lane holds offers no Clear, and
-/// choosing a spool another lane holds leaves that lane as it is; one with no commit holds
-/// nothing, and a spool made in the editor goes to its source alone.
-struct SpoolPlace {
-    int slot_index = -1;
-    std::string label;
-    std::function<SlotInfo()> read;              ///< unset: a lane or the external spool
-    std::function<bool(const SlotInfo&)> commit; ///< false: the place is gone
-    /// Puts the place back as it was before the last commit, which may have held something a
-    /// SlotInfo cannot say (a link to a lane).
-    std::function<void()> undo;
-};
-
-/// Lane @p slot of the filament system, written through AmsState::commit_slot_edit().
-[[nodiscard]] SpoolPlace lane_place(int slot);
-/// The external spool, written through AmsState::commit_external_spool_edit().
-[[nodiscard]] SpoolPlace external_place();
-
 class AmsEditOverlay : public OverlayBase {
   public:
     /// The slot index of a spool no lane holds, such as a dryer place (SpoolPlace).
-    static constexpr int kSpoolTargetSlot = -3;
+    static constexpr int kSpoolTargetSlot = helix::ui::kSpoolTargetSlot;
 
     // The page shown, the ams_edit_page subject.
     static constexpr int kPageSummary = 0;
@@ -109,6 +90,9 @@ class AmsEditOverlay : public OverlayBase {
     static constexpr int kPageDetails = 5;
     /// The Filament panel went away (Confirm, Back, hot reload): a pick not confirmed is dropped.
     void handle_brand_panel_closed();
+    /// The panel's Back while "Other" asks for the material: the products come back.
+    /// False when it is not asking, and Back closes the panel.
+    bool leave_material_question();
     [[nodiscard]] bool brand_panel_open() const {
         return brand_panel_open_;
     }
@@ -673,6 +657,15 @@ class AmsEditOverlay : public OverlayBase {
     void open_brand_panel();
     void handle_brand_chip(int index);
     void handle_product_chip(int index);
+    /// "Other" under @p panel_brand_: the plain materials, to say which one it is.
+    void ask_other_material();
+    /// A product row's star: the product joins or leaves the favorites.
+    void handle_pick_star(int index);
+    /// The starred products the search, the material chip and the printer let show.
+    [[nodiscard]] std::vector<const printer::EffectiveFilament*> favorite_products();
+    /// The product column goes back to listing products.
+    void stop_material_question();
+    [[nodiscard]] bool asking_material() const;
     /// Confirm puts the pick on the draft and returns to the summary.
     void confirm_brand_panel();
     void drop_brand_panel_pick();
@@ -709,7 +702,13 @@ class AmsEditOverlay : public OverlayBase {
     bool brand_panel_confirmed_ = false;
     helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail
     char pick_no_detail_buf_[4] = {0};
-    std::vector<std::string> panel_brands_;
+    helix::Subject pick_no_star_subject_{}; ///< always 0: a pick row with no star
+    helix::Subject pick_asking_subject_{};  ///< 1 while the product column lists materials
+    helix::Subject pick_prompt_subject_{};  ///< "Other <brand>: which material?"
+    char pick_prompt_buf_[128] = {0};
+    /// The materials "Other" offers, as {family, variant}.
+    std::vector<std::pair<std::string, std::string>> panel_material_picks_;
+    std::vector<std::string> panel_brands_; ///< "" is the Favorites row
     std::vector<const printer::EffectiveFilament*> panel_products_;
     /// A brand, product or material was picked: show it.
     void selection_changed();
@@ -800,6 +799,8 @@ class AmsEditOverlay : public OverlayBase {
     // Confirming a change (SpoolSaveQueue carries it out)
     /// Spoolman spool @p spoolman_id as the spool list read it, or null.
     [[nodiscard]] const SpoolInfo* listed_spool(int spoolman_id) const;
+    /// A change for the holder the editor is on, with nothing yet of what it does.
+    [[nodiscard]] SpoolChange change_here() const;
     /// The form as one change doing @p op to the lane.
     [[nodiscard]] SpoolChange change_from_form(SpoolOp op) const;
     /// change_from_form() for the form's Save: it carries the Print label checkbox.
