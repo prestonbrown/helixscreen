@@ -1755,8 +1755,8 @@ constants), and every page is a child of `overlay_content` in
 `ui_xml/ams_edit_overlay.xml` hidden by a `bind_flag_if_not_eq` on that subject, so a
 page switch is a subject write and nothing is rebuilt. The overlay is a destination
 (`is_destination()`): full width, never a modal. It edits one **holder**: a lane, the external
-spool, or a dryer place. The opener hands it a `SpoolPlace` (`lane_place()` /
-`external_place()`) carrying the holder's read, commit and undo.
+spool, or a dryer place. The opener hands it a `SpoolPlace` (`include/spool_place.h`,
+`lane_place()` / `external_place()`) carrying the holder's read, commit and undo.
 
 #### The model: one draft, one Save
 
@@ -1955,6 +1955,11 @@ settings go first. Then:
 - The editor closes once the spool is in; the queue's toast names the lane and the spool and offers
   **Undo**, which puts the lane back while it still holds what the pick put in
   (`spool_assign::undo_still_applies()`).
+
+Putting a chosen spool in a place needs no editor: `assign_spool()`
+(`src/ui/filament/spool_place.cpp#assign_spool`) builds the same change (`pick_change()`) and hands it to
+the queue, refusing a place whose change is still saving. A scan and a spool tag pick do not use
+it: they link through `AmsState::link_spool_to_slot()`.
 
 The list's states ride `edit_picker_state`: loading, a failed fetch (a tap retries), the rows, no
 match and no spools. **New Spool** (the footer) starts a blank draft over the list's state

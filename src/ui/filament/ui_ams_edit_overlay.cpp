@@ -7,7 +7,6 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_edit_filament_panel.h"
-#include "ui_ams_edit_follow_up.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
@@ -276,41 +275,6 @@ void AmsEditOverlay::rest_selection() {
 
 // Public API
 
-SpoolPlace lane_place(int slot) {
-    SpoolPlace place;
-    place.slot_index = slot;
-    place.label = active_place_label(slot);
-    place.commit = [slot](const SlotInfo& info) {
-        AmsBackend* backend = AmsState::instance().get_backend();
-        if (!backend) {
-            return false;
-        }
-        // The lane as it is before the commit: its unlink arm (clear the server's active
-        // spool) needs the old link. What the filament system said of it is the slot's edit
-        // result.
-        const SlotInfo original = backend->get_slot_info(slot);
-        const AmsError err =
-            AmsState::instance().commit_slot_edit(slot, original, info, SlotEditOrigin::User);
-        if (err.success() || err.partially_applied) {
-            offer_edit_follow_up(slot, original, info);
-        }
-        return true;
-    };
-    return place;
-}
-
-SpoolPlace external_place() {
-    SpoolPlace place;
-    place.slot_index = kExternalSpoolSlot;
-    place.label = active_place_label(kExternalSpoolSlot);
-    // Owns the server active-spool sync, the emptiness predicate and the settings persist.
-    place.commit = [](const SlotInfo& info) {
-        AmsState::instance().commit_external_spool_edit(info);
-        return true;
-    };
-    return place;
-}
-
 bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
                                    IMoonrakerAPI* api, bool open_on_picker) {
     return show_for_place(
@@ -331,12 +295,7 @@ bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrak
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
         return false;
     }
-    SlotInfo initial_info =
-        initial ? *initial : spool_change::read_place(slot_index, place.read).value_or(SlotInfo{});
-    if (slot_index < 0) {
-        initial_info.slot_index = slot_index;
-        initial_info.global_index = slot_index;
-    }
+    SlotInfo initial_info = read_spool_place(place, initial);
     // Every piece of per-session state starts from THIS slot. A picker-entry
     // session never runs enter_editor() up front, so nothing may be left for
     // it to inherit from the previous slot.
@@ -2071,50 +2030,16 @@ void AmsEditOverlay::handle_row_use(size_t row) {
         return;
     }
     const size_t index = listed_[row].index;
-    const SpoolInfo spool = cached_spools_[index];
-    spdlog::info("[AmsEditOverlay] Use spool {} ('{}') for slot {}", spool.id, spool.display_name(),
-                 slot_index_);
+    const SpoolPick chosen{cached_spools_[index], index < history_entries_.size()
+                                                      ? history_entries_[index].catalog_id
+                                                      : std::string()};
+    spdlog::info("[AmsEditOverlay] Use spool {} ('{}') for slot {}", chosen.spool.id,
+                 chosen.spool.display_name(), slot_index_);
     // The form keeps what it showed until the spool is in: a refused pick leaves it as it was.
-    const SlotInfo form = form_.working;
-    if (spool.id > 0) {
-        apply_spool_to_slot(form_.working, spool);
-    } else {
-        // A lane-history spool: describe the lane with it, linked to nothing.
-        form_.working.clear_spoolman_link();
-        form_.working.material = spool.material;
-        form_.working.brand = spool.vendor.empty() ? std::string("Generic") : spool.vendor;
-        form_.working.product_name = spool.filament_name;
-        form_.working.spool_name.clear();
-        if (const auto rgb = helix::parse_hex_color(spool.color_hex)) {
-            form_.working.color_rgb = *rgb;
-            form_.working.color_name.clear();
-            form_.working.multi_color_hexes.clear();
-            form_.working.color_mode.clear();
-        }
-        form_.apply_material_defaults(spool.material);
-        // The catalog product it named brings its own temperatures back.
-        const std::string catalog_id =
-            index < history_entries_.size() ? history_entries_[index].catalog_id : std::string();
-        if (const auto* ef =
-                (catalog_ && !catalog_id.empty()) ? catalog_->resolve_id(catalog_id) : nullptr) {
-            form_.working.nozzle_temp_min = ef->nozzle_min;
-            form_.working.nozzle_temp_max = ef->nozzle_max;
-            form_.working.nozzle_temp_recommended = ef->nozzle_recommended;
-            form_.working.bed_temp = ef->bed_temp;
-            form_.working.catalog_id = ef->id;
-        }
-        form_.working.product_name = spool.filament_name;
-        // The history names a filament, not a spool: the lane's own spool keeps its weight.
-        const spool_assign::SpoolSize size =
-            spool_assign::size_for_history_pick(form_.original, spool_assign::SpoolSize{});
-        form_.working.total_weight_g = size.total_g;
-        form_.working.remaining_weight_g = size.remaining_g;
-    }
-    SpoolChange change = change_from_form(spool.id > 0 ? SpoolOp::Take : SpoolOp::Untracked);
-    form_.working = form;
+    SpoolChange change = pick_change(change_here(), form_, chosen, catalog_ ? &*catalog_ : nullptr);
     EditorEvent pick;
     pick.kind = EditorEvent::Kind::ListPick;
-    pick.tracked = spool.id > 0;
+    pick.tracked = chosen.spool.id > 0;
     confirm_change(pick, std::move(change));
 }
 
@@ -4303,15 +4228,15 @@ const SpoolInfo* AmsEditOverlay::listed_spool(int spoolman_id) const {
     return spoolman_id > 0 && it != cached_spools_.end() ? &*it : nullptr;
 }
 
-SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
-    SpoolChange change;
+SpoolChange AmsEditOverlay::change_here() const {
+    SpoolChange change = change_for_place(place_, api_, editor_.state.generation);
     change.slot_index = slot_index_;
     change.lane_label = editor_lane_label(slot_index_);
-    change.backend_generation = editor_.state.generation;
-    change.api = api_;
-    change.read_target = place_.read;
-    change.commit = place_.commit;
-    change.undo_target = place_.undo;
+    return change;
+}
+
+SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
+    SpoolChange change = change_here();
     if (const SpoolInfo* listed = listed_spool(form_.working.spoolman_id)) {
         change.listed = *listed;
     }
