@@ -454,7 +454,8 @@ bool SensorManager::unlisted_role_covered(std::string_view klipper_name,
         holder.klipper_name = std::string(klipper_name);
         holder.display_name = holder.klipper_name.substr(holder.klipper_name.rfind(' ') + 1);
         holder.role = role_from_config_name(saved_role(item));
-        return holder.role != 0 &&
+        // A sensor with no role does no job that anyone could miss.
+        return holder.role == 0 ||
                std::any_of(entries_.begin(), entries_.end(), [&](const SensorEntry& e) {
                    return e.role == holder.role &&
                           covers_missing_locked(e, holder, item, single_toolhead);
