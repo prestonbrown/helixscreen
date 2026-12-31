@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle" ko="노즐 보정"/>
   <translation tag="Calibrate part fan" ko="파트 팬 보정"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" ko="익스트루더 모터 엔코더를 보정한 후 오프셋을 보정합니다"/>
+  <translation tag="Calibrate the load cell first." ko="먼저 로드셀을 보정하세요."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" ko="노즐 프로브의 Z 영점을 기준으로 스캐닝 프로브를 보정합니다"/>
   <translation tag="Calibrate this printer, step by step" ko="단계별로 이 프린터를 보정합니다"/>
   <translation tag="Calibrate tool offsets?" ko="툴 오프셋을 보정할까요?"/>

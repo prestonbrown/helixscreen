@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle" de="Düse kalibrieren"/>
   <translation tag="Calibrate part fan" de="Bauteillüfter kalibrieren"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" de="Den Encoder des Extrudermotors kalibrieren, dann seinen Versatz"/>
+  <translation tag="Calibrate the load cell first." de="Zuerst die Wägezelle kalibrieren."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" de="Den Scan-Sensor auf den Z-Nullpunkt des Düsensensors kalibrieren"/>
   <translation tag="Calibrate this printer, step by step" de="Diesen Drucker Schritt für Schritt kalibrieren"/>
   <translation tag="Calibrate tool offsets?" de="Werkzeug-Offsets kalibrieren?"/>

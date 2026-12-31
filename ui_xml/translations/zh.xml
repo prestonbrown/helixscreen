@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle" zh="校准喷嘴"/>
   <translation tag="Calibrate part fan" zh="校准模型风扇"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" zh="先校准挤出机电机的编码器，再校准其偏移"/>
+  <translation tag="Calibrate the load cell first." zh="请先校准称重传感器。"/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" zh="以喷嘴探针的Z零点校准扫描探针"/>
   <translation tag="Calibrate this printer, step by step" zh="分步校准此打印机"/>
   <translation tag="Calibrate tool offsets?" zh="校准工具偏移？"/>

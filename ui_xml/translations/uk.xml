@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle"/>
   <translation tag="Calibrate part fan"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset"/>
+  <translation tag="Calibrate the load cell first." uk="Спочатку відкалібруйте тензодатчик."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero"/>
   <translation tag="Calibrate this printer, step by step"/>
   <translation tag="Calibrate tool offsets?"/>

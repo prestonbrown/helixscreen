@@ -998,7 +998,14 @@ Each extruder section is measured on its own. The firmware (ESP32) build leaves 
 
 Calibration -> Load cell teaches a `[load_cell_probe]` what a weight reads: `TARE` on an empty
 bed, then `CALIBRATE GRAMS=n` with a known weight. Klipper refuses to home Z until it has.
-Nothing on the screen moves an axis or heats. The guided run does not include it.
+Nothing on the screen moves an axis or heats.
+
+**The guided run** does not run it. While the step is Required, `guided_run_steps()` marks every
+step with `kPrereqLoadCell`: "Before you start" shows a row nobody can tick, which opens this
+screen, so no run starts before the load cell is calibrated.
+
+**An empty bed.** A reading that moves the printed percentage by less than 0.05
+(`kMinPercentChange`) is never saved: noise alone prints a positive counts per gram.
 
 **Saving.** An accepted value goes through `ACCEPT` and the normal save with restart. Klipper
 refuses a weight that moves the reading less than 1% of the sensor's range, which on a 300 kg

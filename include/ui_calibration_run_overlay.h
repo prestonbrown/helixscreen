@@ -27,8 +27,9 @@ namespace helix::ui {
 inline constexpr std::array<const char*, 4> kRunStepIds = {"z_offset", "heaters", "bed_mesh",
                                                            "input_shaper"};
 /// The prerequisite ids, in calibration::kPrereqOrder's order.
-inline constexpr std::array<const char*, 6> kRunPrereqIds = {
-    "bed_clear", "build_plate", "toolhead_unloaded", "filament_loaded", "paper", "accelerometer"};
+inline constexpr std::array<const char*, 7> kRunPrereqIds = {
+    "load_cell",       "bed_clear", "build_plate",  "toolhead_unloaded",
+    "filament_loaded", "paper",     "accelerometer"};
 
 enum class RunPage : int { Pick = 0, Prereqs = 1, Running = 2, Results = 3 };
 

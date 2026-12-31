@@ -229,13 +229,16 @@ Actions Flow::command_done(bool ok, const std::string& error) {
 
 Actions Flow::too_light() {
     const double value = reply_->counts_per_gram;
+    const double change = tare_ ? std::fabs(reply_->percent - tare_->percent) : 0.0;
+    // Noise on an empty bed also prints a positive value, and two of them can agree.
+    if (change < kMinPercentChange) {
+        problem_ = Problem::Unchanged;
+        return {};
+    }
     const bool writable =
         tare_ && tare_->counts && single_tare_config_ && grams_ >= kMinGrams && value > 0.0;
     if (!writable) {
-        const double change = tare_ ? std::fabs(reply_->percent - tare_->percent) : 0.0;
-        // The percentages are printed to two decimals, so no change at all says nothing.
-        needed_grams_ =
-            change > 0.0 ? static_cast<int>(std::ceil(grams_ / change / 100.0 - 1e-9)) * 100 : 0;
+        needed_grams_ = static_cast<int>(std::ceil(grams_ / change / 100.0 - 1e-9)) * 100;
         problem_ = Problem::TooLight;
         return {};
     }
@@ -292,6 +295,10 @@ void Flow::verified(bool calibrated) {
 }
 
 Actions Flow::leave() {
+    // A save under way finishes on its own: ACCEPT's reply still has to ask for SAVE_CONFIG.
+    if (stage_ == Stage::Saving) {
+        return {};
+    }
     Actions a;
     a.abort = session_open_;
     session_open_ = false;

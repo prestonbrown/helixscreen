@@ -28,6 +28,9 @@ inline constexpr int kMinGrams = 200;
 inline constexpr int kMaxGrams = 25000;
 /// Two readings of one weight further apart than this fraction are not saved.
 inline constexpr double kAgreement = 0.02;
+/// The least a weight moves the printed percentage. An empty bed's noise moves it by about
+/// 0.003, and 370 g moves a 300 kg cell by 0.12.
+inline constexpr double kMinPercentChange = 0.05;
 
 /// The status fields the app reads, subscribed on a printer with a load cell probe.
 [[nodiscard]] nlohmann::json required_status_objects(const PrinterDiscovery& hw);

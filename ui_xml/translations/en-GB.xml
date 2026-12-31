@@ -30,6 +30,7 @@
   <translation tag="CANCELED" en-GB="CANCELLED"/>
   <translation tag="COLOR SENSORS" en-GB="COLOUR SENSORS"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" en-GB="Calibrate input shaping to reduce ringing artefacts in prints"/>
+  <translation tag="Calibrate the load cell first." en-GB="Calibrate the load cell first."/>
   <translation tag="Calibration canceled." en-GB="Calibration cancelled."/>
   <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." en-GB="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again."/>
   <translation tag="Camera Settings" en-GB="Camera Settings"/>

@@ -891,6 +891,7 @@
   <translation tag="Calibrate nozzle" sv="Kalibrera munstycket"/>
   <translation tag="Calibrate part fan" sv="Kalibrera detaljkylfläkten"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" sv="Kalibrera extrudermotorns pulsgivare och sedan dess förskjutning"/>
+  <translation tag="Calibrate the load cell first." sv="Kalibrera lastcellen först."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" sv="Kalibrera skanningsproben mot munstycksprobens Z-nollpunkt"/>
   <translation tag="Calibrate this printer, step by step" sv="Kalibrera skrivaren steg för steg"/>
   <translation tag="Calibrate tool offsets?" sv="Kalibrera verktygens förskjutningar?"/>

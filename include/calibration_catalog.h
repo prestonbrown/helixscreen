@@ -65,6 +65,8 @@ enum Prereq : uint32_t {
     kPrereqBuildPlate = 1u << 3,       ///< the build plate is on the bed
     kPrereqPaper = 1u << 4,            ///< a sheet of paper for the paper test
     kPrereqAccelerometer = 1u << 5,    ///< an accelerometer is attached
+    /// The bed load cell is calibrated. Nothing the owner can tick: the run waits for it.
+    kPrereqLoadCell = 1u << 6,
 };
 using PrereqSet = uint32_t;
 

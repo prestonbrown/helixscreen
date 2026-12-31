@@ -131,6 +131,16 @@ TEST_CASE("load cell: a 1% refusal writes the values only where one tare number 
         CHECK(save.write->counts_per_gram == Catch::Approx(108.06172));
         CHECK(save.write->reference_tare_counts == -334759);
     }
+    SECTION("no weight on the bed") {
+        Flow f = at_weight(true);
+        f.weigh(1280);
+        f.line("// Calibration value: -1.01% (-337900), Counts/gram: 2.45391,             Total "
+               "capacity: +/- 13522.99Kg");
+        CHECK(f.command_done(false, kOnePercent).command.empty());
+        CHECK(f.stage() == Stage::Place);
+        CHECK(f.problem() == Problem::Unchanged);
+        CHECK_FALSE(f.save().write);
+    }
     SECTION("a list") {
         CHECK_FALSE(load_cell::holds_single_tare(nlohmann::json::array({1, 2, 3, 4})));
         Flow f = at_weight(false);
@@ -164,6 +174,15 @@ TEST_CASE_METHOD(LoadCellFixture, "load cell run: leaving closes the printer's s
     REQUIRE(api->sent == std::vector<std::string>{"LOAD_CELL_CALIBRATE"});
     runner->leave();
     CHECK(api->sent == std::vector<std::string>{"LOAD_CELL_CALIBRATE", "ABORT"});
+
+    // Leaving while ACCEPT is in flight leaves the save to finish.
+    Flow f = at_weight(false);
+    f.weigh(1280);
+    f.line(kCalibrationLine);
+    f.command_done(true, "");
+    REQUIRE(f.save().command == "ACCEPT");
+    CHECK_FALSE(f.leave().abort);
+    CHECK(f.command_done(true, "").save_config);
 }
 
 TEST_CASE_METHOD(LoadCellFixture, "load cell run: a print refuses the start", "[load_cell_cal]") {

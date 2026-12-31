@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle" nl="Nozzle kalibreren"/>
   <translation tag="Calibrate part fan" nl="Printventilator kalibreren"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" nl="Kalibreer de encoder van de extrudermotor, daarna de offset"/>
+  <translation tag="Calibrate the load cell first." nl="Kalibreer eerst de loadcell."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" nl="Kalibreer de scannende probe tegen de Z-nul van de nozzleprobe"/>
   <translation tag="Calibrate this printer, step by step" nl="Kalibreer deze printer, stap voor stap"/>
   <translation tag="Calibrate tool offsets?" nl="Tooloffsets kalibreren?"/>

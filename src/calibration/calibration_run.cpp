@@ -72,6 +72,16 @@ std::vector<StepInfo> guided_run_steps(const std::vector<StepInfo>& applicable) 
     helix::sort_small(out.begin(), out.end(), [](const StepInfo& a, const StepInfo& b) {
         return run_rank(a.kind) < run_rank(b.kind);
     });
+    // An uncalibrated load cell refuses to home, so no run starts until it is calibrated.
+    const bool load_cell_due =
+        std::any_of(applicable.begin(), applicable.end(), [](const StepInfo& s) {
+            return s.kind == StepKind::LoadCell && s.tier == Tier::Required;
+        });
+    if (load_cell_due) {
+        for (auto& s : out) {
+            s.prereqs |= kPrereqLoadCell;
+        }
+    }
     return out;
 }
 

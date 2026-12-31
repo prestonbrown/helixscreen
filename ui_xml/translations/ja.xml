@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle" ja="ノズルをキャリブレート"/>
   <translation tag="Calibrate part fan" ja="パーツファンを校正"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" ja="エクストルーダーモーターのエンコーダーを、次にオフセットをキャリブレート"/>
+  <translation tag="Calibrate the load cell first." ja="先にロードセルをキャリブレーションしてください。"/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" ja="スキャンプローブをノズルプローブのZゼロに合わせてキャリブレート"/>
   <translation tag="Calibrate this printer, step by step" ja="このプリンターを順番にキャリブレーション"/>
   <translation tag="Calibrate tool offsets?" ja="ツールオフセットをキャリブレートしますか？"/>

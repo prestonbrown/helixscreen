@@ -874,6 +874,7 @@
   <translation tag="Calibrate nozzle" tr="Nozulu kalibre et"/>
   <translation tag="Calibrate part fan" tr="Parça fanını kalibre et"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" tr="Ekstrüder motorunun enkoderini, ardından ofsetini kalibre edin"/>
+  <translation tag="Calibrate the load cell first." tr="Önce yük hücresini kalibre edin."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" tr="Tarama probunu nozzle probunun Z sıfırına göre kalibre edin"/>
   <translation tag="Calibrate this printer, step by step" tr="Bu yazıcıyı adım adım kalibre edin"/>
   <translation tag="Calibrate tool offsets?" tr="Kafa ofsetleri kalibre edilsin mi?"/>
