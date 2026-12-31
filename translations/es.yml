@@ -4544,6 +4544,7 @@ translations:
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Esta impresora no tiene descarga automática. Corte el filamento en el cabezal y sáquelo a mano.
   This printer has no video player. Scan the code with your phone to watch the timelapse.: 'Esta impresora no tiene reproductor de vídeo. Escanea el código con tu teléfono para ver el timelapse.'
   This printer has no timelapse recording: 'Esta impresora no tiene grabación de timelapse'
+  This printer has too little memory to scan files.: "Esta impresora tiene muy poca memoria para analizar archivos."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Esta impresora no tiene el comando {}, así que no se puede guardar el Z-offset.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Esta impresora parece una {} ({}% de confianza), pero está configurada como {}. Un tipo erróneo aplica opciones y preajustes de preimpresión incorrectos.

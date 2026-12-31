@@ -76,6 +76,11 @@ backfill and print policy stay in Moonraker: while a print runs, analysis runs
 only on a multi-core host with enough memory
 (helix_gcode_reader.whole_file_analysis_allowed), and a print starting on any
 other host kills the worker and queues its file again.
+
+A host under helix_gcode_reader.ANALYSIS_MIN_HOST_KB runs no analysis at all
+(reason "low_memory"): the worker pushes Klipper into swap even with nothing
+printing, and killing it as a print starts leaves the first homing move waiting
+for those pages ("Timer too close").
 """
 
 from __future__ import annotations
@@ -1093,6 +1098,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write("usage: helix_analysis.py GCODES_ROOT RELPATH < metadata.json\n")
         return 2
     reader.worker_nice()
+    try:
+        size = os.stat(os.path.join(args[0], args[1])).st_size
+    except OSError:
+        size = 0  # analyze_file reports the missing file
+    reader.worker_deadline(size)
     raw = sys.stdin.read()
     metadata = json.loads(raw) if raw.strip() else {}
     out = analyze_file(Path(args[0]), args[1], metadata if isinstance(metadata, dict) else {})
@@ -1145,6 +1155,8 @@ class HelixAnalysis(file_queue.FileTracker):
     def availability(self) -> Tuple[bool, Optional[str]]:
         if self.gc_path is None:
             return False, "no_gcodes_dir"
+        if self.memory_kb is not None and self.memory_kb < reader.ANALYSIS_MIN_HOST_KB:
+            return False, "low_memory"
         return True, None
 
     def register(self) -> None:
@@ -1158,7 +1170,13 @@ class HelixAnalysis(file_queue.FileTracker):
             register(READY_EVENT)
 
     async def start(self) -> None:
-        """Load records, read whether a print runs, and backfill."""
+        """Load records, read whether a print runs, and backfill. Where
+        analysis cannot run, only drop the layer indexes nothing reads."""
+        if not self.availability()[0]:
+            if self.gc_path is not None:
+                await self._run_in_thread(reader.prune_layer_indexes, self.gc_path,
+                                          self.protected_indexes())
+            return
         self._resume = asyncio.Event()
         self._resume.set()
         await self._load_records()

@@ -4542,6 +4542,7 @@ translations:
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: Questa stampante non ha lo scarico automatico. Taglia il filamento sulla testina ed estrailo a mano.
   This printer has no video player. Scan the code with your phone to watch the timelapse.: 'Questa stampante non ha un lettore video. Scansiona il codice con il telefono per guardare il timelapse.'
   This printer has no timelapse recording: 'Questa stampante non ha la registrazione timelapse'
+  This printer has too little memory to scan files.: "Questa stampante ha troppo poca memoria per analizzare i file."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'Questa stampante non ha il comando {}, quindi l''offset Z non può essere salvato.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Questa stampante sembra una {} (affidabilità {}%), ma è configurata come {}. Un tipo errato applica opzioni pre-stampa e preset errati.

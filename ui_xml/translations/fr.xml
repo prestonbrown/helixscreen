@@ -4157,6 +4157,7 @@
   <translation tag="This printer has no timelapse recording" fr="Cette imprimante n&apos;a pas d&apos;enregistrement de timelapse"/>
   <translation tag="This printer has no video player. Scan the code with your phone to watch the timelapse." fr="Cette imprimante n&apos;a pas de lecteur vidéo. Scannez le code avec votre téléphone pour regarder le timelapse."/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." fr="Cette imprimante n&apos;a pas de commande {}, le décalage Z ne peut donc pas être enregistré."/>
+  <translation tag="This printer has too little memory to scan files." fr="Cette imprimante a trop peu de mémoire pour analyser les fichiers."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." fr="Cette imprimante ressemble à un {} ({} % de confiance), mais elle est configurée en {}. Un type erroné applique des options et des préréglages de pré-impression incorrects."/>
   <translation tag="This printer sets the active spool itself" fr="Cette imprimante définit elle-même la bobine active"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" fr="Il manque aux macros INDX de cette imprimante : {}"/>

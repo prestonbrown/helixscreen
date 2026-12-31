@@ -4587,6 +4587,7 @@ translations:
   This printer has no automatic unload. Cut the filament at the head and pull it out by hand.: У этого принтера нет автоматической выгрузки. Отрежьте филамент у головки и вытащите его вручную.
   This printer has no video player. Scan the code with your phone to watch the timelapse.: 'На этом принтере нет видеоплеера. Отсканируйте код телефоном, чтобы посмотреть таймлапс.'
   This printer has no timelapse recording: 'У этого принтера нет записи таймлапса'
+  This printer has too little memory to scan files.: "У этого принтера слишком мало памяти для сканирования файлов."
   'This printer has no {} command, so the Z-offset cannot be saved.': 'У этого принтера нет команды {}, поэтому Z-смещение нельзя сохранить.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Этот принтер похож на {} (уверенность {}%), но настроен как {}. Неверный тип применяет неправильные параметры перед печатью и пресеты.
