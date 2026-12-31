@@ -88,6 +88,13 @@ struct PromptData {
     std::string severity; ///< "" (neutral, default) or "error" — drives the modal's error icon
 };
 
+/// Where @p gcode takes a typed number: the position of NUMPAD in its first `NAME=NUMPAD`, a
+/// convention of Simple AF's macros. nullopt for a command that is sent as it stands.
+[[nodiscard]] std::optional<size_t> prompt_number_slot(const std::string& gcode);
+
+/// @p gcode with @p value in place of its NUMPAD; unchanged when it takes no number.
+[[nodiscard]] std::string fill_prompt_number(const std::string& gcode, double value);
+
 /**
  * @brief How a prompt's dialog was closed on this screen
  */

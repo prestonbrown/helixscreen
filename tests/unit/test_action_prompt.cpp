@@ -71,6 +71,14 @@ TEST_CASE("parse_action_line: commands, payloads and refused lines", "[action_pr
     }
 }
 
+TEST_CASE("a prompt command's NUMPAD takes the typed number", "[action_prompt][parser]") {
+    CHECK(fill_prompt_number("_WEIGHT GRAMS=NUMPAD SAVE=1", 1000.0) == "_WEIGHT GRAMS=1000 SAVE=1");
+    CHECK(fill_prompt_number("_Z OFFSET=NUMPAD", 0.25) == "_Z OFFSET=0.25");
+    for (const char* as_is : {"NUMPAD", "RESUME", "A B=NUMPADS"}) {
+        CHECK_FALSE(prompt_number_slot(as_is));
+    }
+}
+
 TEST_CASE("ActionPromptManager: a whole prompt from begin to end", "[action_prompt][build]") {
     ActionPromptManager manager;
     int shows = 0;
