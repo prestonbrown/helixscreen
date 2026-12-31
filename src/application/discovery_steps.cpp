@@ -159,11 +159,23 @@ struct ManualProbeWatch {
     /// discovery runs while it goes on.
     int was_active = 0;
     ObserverGuard observer;
+    ObserverGuard idle_observer;
 };
 
 ManualProbeWatch& manual_probe_watch() {
     static ManualProbeWatch watch;
     return watch;
+}
+
+/// A routine that probes several points drops is_active between them while its moves
+/// keep idle_timeout "Printing". It is over once neither is busy: idle_timeout alone
+/// also reads "Ready" while a point waits for the user.
+void end_probe_routine_if_over() {
+    auto& calibration = get_printer_state().calibration_state();
+    if (lv_subject_get_int(calibration.get_manual_probe_active_subject()) == 0 &&
+        lv_subject_get_int(calibration.get_idle_timeout_printing_subject()) == 0) {
+        get_global_zoffset_cal_panel().forget_dismissed_probe();
+    }
 }
 
 /// Whether something of the app's own is calibrating, so a manual probe is its own.
@@ -188,8 +200,8 @@ void open_for_manual_probe(ManualProbeWatch& watch) {
         return;
     }
     const bool open = panel.get_root() && helix::nav::is_in_stack(panel.get_root());
-    if (open || app_calibration_running() || is_wizard_active() ||
-        ui::LockScreenOverlay::instance().is_visible() ||
+    if (open || panel.external_probe_dismissed() || app_calibration_running() ||
+        is_wizard_active() || ui::LockScreenOverlay::instance().is_visible() ||
         job_holds_machine(ps.print_state().get_print_lifecycle())) {
         spdlog::debug("[Application] Manual probe active, leaving the screen as it is");
         return;
@@ -211,11 +223,16 @@ void manual_probe_autoopen_step(DiscoveryContext& ctx) {
         [](ManualProbeWatch* self, int active) {
             const bool started = active == 1 && self->was_active == 0;
             self->was_active = active;
+            end_probe_routine_if_over();
             if (started) {
                 open_for_manual_probe(*self);
             }
         },
         ps.get_subjects_lifetime());
+    std::shared_ptr<bool> idle_lifetime;
+    lv_subject_t* idle = ps.calibration_state().get_idle_timeout_printing_subject(idle_lifetime);
+    watch.idle_observer = ui::observe<int>(
+        idle, &watch, [](ManualProbeWatch*, int) { end_probe_routine_if_over(); }, idle_lifetime);
 }
 
 // Per-filament operation temperatures are static firmware data kept in files, not

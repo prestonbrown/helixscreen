@@ -216,6 +216,15 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// firmware-managed Accept writes an offset of its own instead.
     [[nodiscard]] bool accept_suits_any_probe() const;
 
+    /// Whether the user left this page on a manual probe something else started,
+    /// until forget_dismissed_probe(): the page does not open itself for it again.
+    [[nodiscard]] bool external_probe_dismissed() const {
+        return external_probe_dismissed_;
+    }
+    void forget_dismissed_probe() {
+        external_probe_dismissed_ = false;
+    }
+
   private:
     helix::calibration::StageHolds holds_;
     void on_ui_destroyed() override;
@@ -382,6 +391,7 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// The adjust session is a manual probe this page found already running, so
     /// leaving the page is not a request to stop it.
     bool session_external_ = false;
+    bool external_probe_dismissed_ = false;
     void begin_adjust_session(bool from_probe);
     void refresh_guide();
     void set_run_mode(bool on);

@@ -367,6 +367,26 @@ TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only when it i
     print_state("standby");
     ps.set_printer_type_sync("");
     ps.profile_state().set_z_offset_per_head(false);
+
+    // Left by the user, a routine's next point (moves in between) does not reopen it.
+    auto ctx = context(/*hw_changed=*/true);
+    run_step("manual_probe_autoopen", ctx);
+    set(active, 1);
+    panel.init_subjects();
+    panel.on_activate();
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.set_api(nullptr);
+    lv_subject_t* busy = ps.calibration_state().get_idle_timeout_printing_subject();
+    set(busy, 1);
+    set(active, 0);
+    set(active, 1);
+    CHECK(ZOffsetCalibrationTestAccess::api(panel) == nullptr);
+    set(active, 0);
+    set(busy, 0);
+    set(active, 1);
+    CHECK(ZOffsetCalibrationTestAccess::api(panel) == &api);
+
+    set(active, 0);
     panel.set_api(nullptr);
 }
 

@@ -387,6 +387,7 @@ void ZOffsetCalibrationPanel::on_deactivating(DeactivateReason reason) {
         if (reason == DeactivateReason::NavigateAway && session_external_) {
             // Only the Abort button ends someone else's calibration.
             spdlog::info("[ZOffsetCal] Leaving a calibration this page did not start");
+            external_probe_dismissed_ = true;
             set_state(State::IDLE);
         } else if (reason == DeactivateReason::NavigateAway) {
             spdlog::info("[ZOffsetCal] Aborting calibration on deactivate");
