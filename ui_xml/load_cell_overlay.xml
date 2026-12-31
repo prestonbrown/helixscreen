@@ -16,7 +16,7 @@
       <calibration_intro name="load_cell_intro"
                          settings_micro_hidden_cond="0" left_label="Now" right_label="Steps"
                          primary_name="btn_load_cell_start" primary_text="Start" primary_callback="on_load_cell_start"
-                         primary_moves_machine="false">
+                         primary_moves_machine="true">
         <lv_obj name="load_cell_now_card"
                 width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
                 style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_sm"
