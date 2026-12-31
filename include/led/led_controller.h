@@ -692,6 +692,9 @@ class LedController {
     /// Macro devices have no readable state; toggle_power() alternates on this.
     std::unordered_map<std::string, bool> macro_last_sent_on_;
 
+    /// Take kPlaceholderStrip out of the saved LED settings, for a printer without it.
+    void forget_placeholder_strip();
+
     /// Stage a saved leds/selected_strips once, the first discovery with no
     /// leds/auto_state/strips saved (see plan_selection_migration()).
     void migrate_legacy_selection();
