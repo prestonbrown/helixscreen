@@ -4272,8 +4272,8 @@
   <translation tag="Preset ID: {}" ko="프리셋 ID: {}"/>
   <translation tag="Presets" ko="프리셋"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." ko="프리셋은 WLED 장치에서 가져옵니다. WLED 앱에서 편집하세요."/>
-  <translation tag="Press Abort to stop" ko="중지하려면 중단을 누르세요"/>
   <translation tag="Press Scan to search" ko="검색하려면 스캔을 누르세요"/>
+  <translation tag="Press Stop to end the test" ko="테스트를 끝내려면 중지를 누르세요"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." ko="{}의 레버를 누르고 필라멘트를 당겨 빼내세요."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." ko="{1}에 있는 {0}의 레버를 누르고 필라멘트를 당겨 빼내세요."/>
   <translation tag="Pressed" ko="눌림"/>
@@ -5024,13 +5024,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." ko="구성에 저장과 버리기 모두 Klipper를 재시작합니다."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." ko="구성에 저장을 누르면 Klipper가 계속 실행되며, 버리기를 누르면 재시작됩니다."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." ko="구성에 저장을 누르면 extruder 섹션에 기록되어 재시작 후에도 유지됩니다."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." ko="구성에 저장을 누르면 extruder 섹션에 값을 기록하고 Klipper를 재시작합니다."/>
   <translation tag="Save to Spool" ko="스풀에 저장"/>
   <translation tag="Save to Spoolman" ko="Spoolman에 저장"/>
   <translation tag="Save to the printer config?" ko="프린터 구성에 저장할까요?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" ko="켜면 출력한 재질별로 저장하고, 끄면 모든 출력에 공통으로 하나의 오프셋을 저장합니다"/>
   <translation tag="Save writes the shaper to your printer." ko="&apos;저장&apos;을 누르면 셰이퍼가 프린터에 기록됩니다."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." ko="저장을 누르면 extruder 구성 섹션에 값을 기록하고 Klipper를 재시작합니다. 유지를 누르면 다음 재시작 전까지만 적용됩니다."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." ko="저장을 누르면 extruder 구성 섹션에 값을 기록합니다. 유지를 누르면 다음 재시작 전까지만 적용됩니다."/>
   <translation tag="Save {}" ko="{} 저장"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." ko="{1}에 대해 {0} mm를 저장할까요? 다른 재질은 각자의 오프셋을 유지합니다."/>
   <translation tag="Saved" ko="저장됨"/>
@@ -5255,7 +5254,7 @@
   <translation tag="Set up" ko="설정"/>
   <translation tag="Set up your label printer in Settings" ko="설정에서 라벨 프린터를 구성하세요"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ko="실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정하고 Klipper를 다시 시작합니다."/>
+  <translation tag="Sets the default for every filament on this extruder." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." ko="이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다. 스풀이나 레인에 저장된 값은 해당 스풀이 장착된 동안 이 값을 대체합니다."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ko="프린터를 손으로 작업할 수 있도록 준비합니다.&#10;&#10;- 챔버 조명이 켜지고 계속 켜져 있습니다.&#10;- 히터가 꺼지고 모터 고정이 해제됩니다.&#10;- 툴헤드에는 전원이 계속 공급됩니다. 무엇이든 분리하기 전에 프린터 전원을 끄세요.&#10;- 종료하려면 서비스 모드를 다시 탭하세요."/>
   <translation tag="Setting the nozzle height" ko="노즐 높이 설정 중"/>

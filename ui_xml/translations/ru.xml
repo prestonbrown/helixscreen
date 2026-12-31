@@ -4338,8 +4338,8 @@
   <translation tag="Preset ID: {}" ru="ID пресета: {}"/>
   <translation tag="Presets" ru="Пресеты"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." ru="Пресеты берутся с устройства WLED. Изменяйте их в приложении WLED."/>
-  <translation tag="Press Abort to stop" ru="Нажмите «Прервать», чтобы остановить"/>
   <translation tag="Press Scan to search" ru="Нажмите «Поиск» для сканирования"/>
+  <translation tag="Press Stop to end the test" ru="Нажмите «Стоп», чтобы завершить тест"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." ru="Нажмите рычаг канала {} и вытяните филамент."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." ru="Нажмите рычаг канала {} на {} и вытяните филамент."/>
   <translation tag="Pressed" ru="Нажата"/>
@@ -5096,13 +5096,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." ru="«Сохранить в конфигурацию» и «Отменить» перезапускают Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." ru="«Сохранить в конфигурацию» не останавливает Klipper. «Отменить» перезапускает его."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." ru="Сохранить в конфигурацию записывает значение в секцию экструдера; Klipper сохранит его после перезапуска."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." ru="Сохранить в конфигурацию записывает их в секцию экструдера и перезапускает Klipper."/>
   <translation tag="Save to Spool" ru="Сохранить на катушку"/>
   <translation tag="Save to Spoolman" ru="Сохранить в Spoolman"/>
   <translation tag="Save to the printer config?" ru="Сохранить в конфигурацию принтера?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" ru="Сохранение пишет материал печати; выкл. — одно смещение для всех печатей"/>
   <translation tag="Save writes the shaper to your printer." ru="«Сохранить» записывает шейпер в принтер."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." ru="Сохранить записывает эти значения в секцию экструдера конфигурации и перезапускает Klipper. Оставить применяет их до следующего перезапуска."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." ru="Сохранить записывает эти значения в секцию экструдера конфигурации. Оставить применяет их до следующего перезапуска."/>
   <translation tag="Save {}" ru="Сохранить {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." ru="Сохранить {} мм для {}? Другие материалы сохранят свои смещения."/>
   <translation tag="Saved" ru="Сохранено"/>
@@ -5327,7 +5326,7 @@
   <translation tag="Set up" ru="Настроить"/>
   <translation tag="Set up your label printer in Settings" ru="Настройте принтер этикеток в Настройках"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ru="Укажите, что на самом деле выбрано и загружено. Ничего не двигается."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." ru="Задаёт значение по умолчанию для всех филаментов этого экструдера и перезапускает Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder." ru="Задаёт значение по умолчанию для всех филаментов этого экструдера."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." ru="Задаёт значение по умолчанию для всех филаментов этого экструдера. Значение, сохранённое для катушки или канала, заменяет его, пока эта катушка загружена."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ru="Готовит принтер к ручной работе.&#10;&#10;- Подсветка камеры включается и остаётся включённой.&#10;- Нагреватели выключаются, моторы отпускаются.&#10;- Печатающая головка остаётся под питанием: выключите принтер, прежде чем что-либо отсоединять.&#10;- Нажмите «Сервисный режим» ещё раз, чтобы выйти."/>
   <translation tag="Setting the nozzle height" ru="Установка высоты сопла"/>

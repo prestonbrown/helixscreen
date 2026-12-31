@@ -4294,8 +4294,8 @@
   <translation tag="Preset ID: {}" sv="Förinställnings-ID: {}"/>
   <translation tag="Presets" sv="Förinställningar"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." sv="Förinställningarna kommer från WLED-enheten. Redigera dem i WLED-appen."/>
-  <translation tag="Press Abort to stop" sv="Tryck på Avbryt för att stoppa"/>
   <translation tag="Press Scan to search" sv="Tryck på Skanna för att söka"/>
+  <translation tag="Press Stop to end the test" sv="Tryck på Stoppa för att avsluta testet"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." sv="Tryck på spaken för {} och dra ut filamentet."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." sv="Tryck på spaken för {} på {} och dra ut filamentet."/>
   <translation tag="Pressed" sv="Intryckt"/>
@@ -5048,13 +5048,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." sv="Både Spara i konfigurationen och Kasta startar om Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." sv="Spara i konfigurationen låter Klipper fortsätta köra. Kasta startar om det."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." sv="Spara i konfigurationen skriver värdet till extruderavsnittet. Klipper behåller det efter omstart."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." sv="Spara i konfigurationen skriver värdena till extruderavsnittet och startar om Klipper."/>
   <translation tag="Save to Spool" sv="Spara till spolen"/>
   <translation tag="Save to Spoolman" sv="Spara till Spoolman"/>
   <translation tag="Save to the printer config?" sv="Spara i skrivarens konfiguration?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" sv="Med Spara skrivs materialet för utskriften. Med Av sparas en förskjutning för alla utskrifter."/>
   <translation tag="Save writes the shaper to your printer." sv="”Spara” skriver shapern till skrivaren."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." sv="Spara skriver värdena till extruderns konfigurationsavsnitt och startar om Klipper. Behåll använder dem till nästa omstart."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." sv="Spara skriver värdena till extruderns konfigurationsavsnitt. Behåll använder dem till nästa omstart."/>
   <translation tag="Save {}" sv="Spara {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." sv="Spara {} mm för {}? Andra material behåller sina egna förskjutningar."/>
   <translation tag="Saved" sv="Sparad"/>
@@ -5279,7 +5278,7 @@
   <translation tag="Set up" sv="Konfigurera"/>
   <translation tag="Set up your label printer in Settings" sv="Konfigurera etikettskrivaren i Inställningar"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." sv="Ange vad som faktiskt är valt och inmatat. Ingenting rör sig."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." sv="Anger standardvärdet för alla filament på den här extrudern och startar om Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder." sv="Anger standardvärdet för alla filament på den här extrudern."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." sv="Anger standardvärdet för alla filament på den här extrudern. Spolens eller kanalens sparade värde ersätter det medan spolen är inmatad."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." sv="Förbereder skrivaren för manuellt arbete.&#10;&#10;- Kammarbelysningen tänds och förblir på.&#10;- Värmarna stängs av och motorerna släpps.&#10;- Skrivhuvudet har fortfarande ström. Stäng av skrivaren innan du kopplar från något.&#10;- Tryck på Serviceläge igen för att lämna det."/>
   <translation tag="Setting the nozzle height" sv="Ställer in munstyckets höjd"/>

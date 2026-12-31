@@ -159,7 +159,6 @@ translations:
   Output Device: Périphérique de sortie
   'PRESETS: {}': 'PRÉRÉGLAGES : {}'
   Performance: Performances
-  Press Abort to stop: Appuyez sur Abandonner pour arrêter
   Print Anyway: Imprimer quand même
   Print is still stuck to the bed: "Pièce encore collée au plateau"
   Print issue detected: "Problème d'impression détecté"
@@ -4473,6 +4472,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} est écrit dans la section {}."
   Pressure on the bed: Pression sur le plateau
   'Pressure:': 'Pression :'
+  Press Stop to end the test: Appuyez sur Arrêter pour terminer le test
   Press {}'s lever and pull the filament out.: 'Appuyez sur le levier de {} et retirez le filament.'
   Press {}'s lever on {} and pull the filament out.: 'Appuyez sur le levier de {} sur {} et retirez le filament.'
   Pressed: Appuyé
@@ -5200,7 +5200,6 @@ translations:
   Save tip forming: 'Enregistrer le formage de pointe'
   Save to Config: "Enregistrer dans la config"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "Enregistrer dans la config l'écrit dans la section de l'extrudeur ; Klipper le conserve après un redémarrage."
-  Save to Config writes them to the extruder section and restarts Klipper.: "Enregistrer dans la config les écrit dans la section de l'extrudeur et redémarre Klipper."
   "Save to Config and Discard both restart Klipper.": "Enregistrer dans la config et Abandonner redémarrent tous deux Klipper."
   "Save to Config keeps Klipper running. Discard restarts it.": "Enregistrer dans la config laisse Klipper tourner. Abandonner le redémarre."
   Save to Spool: Enregistrer sur la bobine
@@ -5208,7 +5207,7 @@ translations:
   Save to the printer config?: "Enregistrer dans la config de l'imprimante ?"
   Save writes the print's material; off, it saves one offset for every print: "Enregistrer écrit le matériau de l'impression ; désactivé, un seul décalage pour toutes les impressions"
   Save writes the shaper to your printer.: '« Enregistrer » écrit le shaper dans l''imprimante.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Enregistrer écrit ces valeurs dans la section de l'extrudeur de la configuration et redémarre Klipper. Conserver les applique jusqu'au prochain redémarrage."
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: 'Enregistrer écrit ces valeurs dans la section de l''extrudeur de la configuration. Conserver les applique jusqu''au prochain redémarrage.'
   Save {}: 'Enregistrer {}'
   Save {} mm for {}? Other materials keep their own offsets.: "Enregistrer {} mm pour {} ? Les autres matériaux gardent leurs propres décalages."
   Saved: 'Enregistré'
@@ -5434,7 +5433,7 @@ translations:
   Set up: Configurer
   Set up your label printer in Settings: Configurez votre imprimante d'étiquettes dans les Paramètres
   Set what is really selected and loaded. Nothing moves.: 'Indiquez ce qui est réellement sélectionné et chargé. Rien ne bouge.'
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Définit la valeur par défaut de tous les filaments de cet extrudeur et redémarre Klipper.'
+  Sets the default for every filament on this extruder.: Définit la valeur par défaut de tous les filaments de cet extrudeur.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Définit la valeur par défaut de tous les filaments de cet extrudeur. La valeur enregistrée d''une bobine ou d''une voie la remplace tant que cette bobine est chargée.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."

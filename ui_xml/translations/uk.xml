@@ -4272,8 +4272,8 @@
   <translation tag="Preset ID: {}"/>
   <translation tag="Presets"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app."/>
-  <translation tag="Press Abort to stop"/>
   <translation tag="Press Scan to search"/>
+  <translation tag="Press Stop to end the test"/>
   <translation tag="Press {}&apos;s lever and pull the filament out."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out."/>
   <translation tag="Pressed"/>
@@ -5024,13 +5024,12 @@
   <translation tag="Save to Config and Discard both restart Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper."/>
   <translation tag="Save to Spool"/>
   <translation tag="Save to Spoolman"/>
   <translation tag="Save to the printer config?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print"/>
   <translation tag="Save writes the shaper to your printer."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart."/>
   <translation tag="Save {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets."/>
   <translation tag="Saved"/>
@@ -5255,7 +5254,7 @@
   <translation tag="Set up"/>
   <translation tag="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave."/>
   <translation tag="Setting the nozzle height"/>

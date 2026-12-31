@@ -4420,7 +4420,6 @@ translations:
   'Preset ID: {}': '프리셋 ID: {}'
   Presets: '프리셋'
   Presets come from the WLED device. Edit them in the WLED app.: '프리셋은 WLED 장치에서 가져옵니다. WLED 앱에서 편집하세요.'
-  Press Abort to stop: '중지하려면 중단을 누르세요'
   Press Scan to search: '검색하려면 스캔을 누르세요'
   Pressure Advance Tuning: '프레셔 어드밴스 튜닝'
   Pressure advance: '프레셔 어드밴스'
@@ -4432,6 +4431,7 @@ translations:
   Pressure advance {} is written to the {} section.: '프레셔 어드밴스 {} 값이 {} 섹션에 기록됩니다.'
   Pressure on the bed: '베드 압력'
   'Pressure:': '압력:'
+  Press Stop to end the test: 테스트를 끝내려면 중지를 누르세요
   Press {}'s lever and pull the filament out.: '{}의 레버를 누르고 필라멘트를 당겨 빼내세요.'
   Press {}'s lever on {} and pull the filament out.: '{1}에 있는 {0}의 레버를 누르고 필라멘트를 당겨 빼내세요.'
   Pressed: '눌림'
@@ -5170,7 +5170,6 @@ translations:
   Save tip forming: '끝부분 성형 설정 저장'
   Save to Config: '구성에 저장'
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: '구성에 저장을 누르면 extruder 섹션에 기록되어 재시작 후에도 유지됩니다.'
-  Save to Config writes them to the extruder section and restarts Klipper.: '구성에 저장을 누르면 extruder 섹션에 값을 기록하고 Klipper를 재시작합니다.'
   Save to Config and Discard both restart Klipper.: '구성에 저장과 버리기 모두 Klipper를 재시작합니다.'
   Save to Config keeps Klipper running. Discard restarts it.: '구성에 저장을 누르면 Klipper가 계속 실행되며, 버리기를 누르면 재시작됩니다.'
   Save to Spool: '스풀에 저장'
@@ -5178,7 +5177,7 @@ translations:
   Save to the printer config?: '프린터 구성에 저장할까요?'
   Save writes the print's material; off, it saves one offset for every print: '켜면 출력한 재질별로 저장하고, 끄면 모든 출력에 공통으로 하나의 오프셋을 저장합니다'
   Save writes the shaper to your printer.: '''저장''을 누르면 셰이퍼가 프린터에 기록됩니다.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: '저장을 누르면 extruder 구성 섹션에 값을 기록하고 Klipper를 재시작합니다. 유지를 누르면 다음 재시작 전까지만 적용됩니다.'
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: 저장을 누르면 extruder 구성 섹션에 값을 기록합니다. 유지를 누르면 다음 재시작 전까지만 적용됩니다.
   Save {}: '{} 저장'
   Save {} mm for {}? Other materials keep their own offsets.: '{1}에 대해 {0} mm를 저장할까요? 다른 재질은 각자의 오프셋을 유지합니다.'
   Saved: '저장됨'
@@ -5403,7 +5402,7 @@ translations:
   Set up: '설정'
   Set up your label printer in Settings: '설정에서 라벨 프린터를 구성하세요'
   Set what is really selected and loaded. Nothing moves.: '실제로 선택되고 로드된 상태를 수동으로 지정합니다. 모터는 움직이지 않습니다.'
-  Sets the default for every filament on this extruder, and restarts Klipper.: '이 익스트루더의 모든 필라멘트에 대한 기본값을 설정하고 Klipper를 다시 시작합니다.'
+  Sets the default for every filament on this extruder.: 이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : '이 익스트루더의 모든 필라멘트에 대한 기본값을 설정합니다. 스풀이나 레인에 저장된 값은 해당 스풀이 장착된 동안 이 값을 대체합니다.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."

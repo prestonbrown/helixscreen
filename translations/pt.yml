@@ -4448,7 +4448,6 @@ translations:
   'Preset ID: {}': 'ID da predefinição: {}'
   Presets: Predefinições
   Presets come from the WLED device. Edit them in the WLED app.: As predefinições vêm do dispositivo WLED. Edite-as no app WLED.
-  Press Abort to stop: Pressione Abortar para parar
   Press Scan to search: Pressione Escanear para buscar
   Pressure Advance Tuning: Ajuste de Pressure Advance
   Pressure advance: Pressure Advance
@@ -4460,6 +4459,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} é gravado na seção {}."
   Pressure on the bed: Pressão na mesa
   'Pressure:': 'Pressão:'
+  Press Stop to end the test: Pressione Parar para encerrar o teste
   Press {}'s lever and pull the filament out.: 'Pressione a alavanca de {} e puxe o filamento para fora.'
   Press {}'s lever on {} and pull the filament out.: 'Pressione a alavanca de {} em {} e puxe o filamento para fora.'
   Pressed: Pressionado
@@ -5194,7 +5194,6 @@ translations:
   Save tip forming: 'Salvar formação de ponta'
   Save to Config: "Salvar na configuração"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "Salvar na configuração grava na seção do extrusor; o Klipper mantém após reiniciar."
-  Save to Config writes them to the extruder section and restarts Klipper.: "Salvar na configuração grava-os na seção do extrusor e reinicia o Klipper."
   "Save to Config and Discard both restart Klipper.": "Salvar na configuração e Descartar reiniciam o Klipper."
   "Save to Config keeps Klipper running. Discard restarts it.": "Salvar na configuração mantém o Klipper rodando. Descartar o reinicia."
   Save to Spool: Salvar no carretel
@@ -5202,7 +5201,7 @@ translations:
   Save to the printer config?: "Salvar na configuração da impressora?"
   Save writes the print's material; off, it saves one offset for every print: "Salvar grava o material da impressão; desligado, salva um offset para todas as impressões"
   Save writes the shaper to your printer.: '“Salvar” grava o shaper na impressora.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Salvar grava estes valores na seção do extrusor da configuração e reinicia o Klipper. Manter os usa até a próxima reinicialização."
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Salvar grava estes valores na seção do extrusor da configuração. Manter os usa até a próxima reinicialização.
   Save {}: 'Salvar {}'
   Save {} mm for {}? Other materials keep their own offsets.: "Salvar {} mm para {}? Os outros materiais mantêm seus próprios offsets."
   Saved: 'Salvo'
@@ -5428,7 +5427,7 @@ translations:
   Set up: Configurar
   Set up your label printer in Settings: Configure sua impressora de etiquetas em Configurações
   Set what is really selected and loaded. Nothing moves.: 'Defina o que está realmente selecionado e carregado. Nada se move.'
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Define o padrão para todos os filamentos deste extrusor e reinicia o Klipper.'
+  Sets the default for every filament on this extruder.: Define o padrão para todos os filamentos deste extrusor.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Define o padrão para todos os filamentos deste extrusor. O valor salvo de um carretel ou de uma lane o substitui enquanto esse carretel estiver carregado.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."

@@ -4338,8 +4338,8 @@
   <translation tag="Preset ID: {}" pl="ID presetu: {}"/>
   <translation tag="Presets" pl="Presety"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." pl="Presety pochodzą z urządzenia WLED. Edytujesz je w aplikacji WLED."/>
-  <translation tag="Press Abort to stop" pl="Naciśnij Przerwij, aby zatrzymać"/>
   <translation tag="Press Scan to search" pl="Naciśnij Skanuj, aby wyszukać"/>
+  <translation tag="Press Stop to end the test" pl="Naciśnij Stop, aby zakończyć test"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." pl="Naciśnij dźwignię toru {} i wyciągnij filament."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." pl="Naciśnij dźwignię toru {} na {} i wyciągnij filament."/>
   <translation tag="Pressed" pl="Wciśnięty"/>
@@ -5096,13 +5096,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." pl="Zarówno Zapisz w konfiguracji, jak i Odrzuć restartują Klippera."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." pl="Zapisz w konfiguracji nie restartuje Klippera. Odrzuć go restartuje."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." pl="Zapisz w konfiguracji zapisuje to w sekcji extruder; Klipper zachowuje to po restarcie."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." pl="Zapisz w konfiguracji zapisuje je w sekcji extruder i restartuje Klippera."/>
   <translation tag="Save to Spool" pl="Zapisz do szpuli"/>
   <translation tag="Save to Spoolman" pl="Zapisz do Spoolman"/>
   <translation tag="Save to the printer config?" pl="Zapisać w konfiguracji drukarki?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" pl="Zapis dotyczy materiału wydruku; wyłączone — jeden offset dla każdego wydruku"/>
   <translation tag="Save writes the shaper to your printer." pl="„Zapisz” zapisuje shaper w drukarce."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." pl="Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji i restartuje Klippera. Zachowaj używa ich do następnego restartu."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." pl="Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji. Zachowaj używa ich do następnego restartu."/>
   <translation tag="Save {}" pl="Zapisz {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." pl="Zapisać {} mm dla {}? Inne materiały zachowują własne offsety."/>
   <translation tag="Saved" pl="Zapisano"/>
@@ -5327,7 +5326,7 @@
   <translation tag="Set up" pl="Skonfiguruj"/>
   <translation tag="Set up your label printer in Settings" pl="Skonfiguruj drukarkę etykiet w Ustawieniach"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." pl="Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." pl="Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze i uruchamia ponownie Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder." pl="Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." pl="Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze. Wartość zapisana dla szpuli lub toru zastępuje ją, dopóki ta szpula jest załadowana."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." pl="Przygotowuje drukarkę do pracy ręcznej.&#10;&#10;- Oświetlenie komory włącza się i pozostaje włączone.&#10;- Grzałki wyłączają się, a silniki zostają zwolnione.&#10;- Głowica pozostaje zasilana: wyłącz drukarkę przed odłączeniem czegokolwiek.&#10;- Dotknij ponownie Tryb serwisowy, aby wyjść."/>
   <translation tag="Setting the nozzle height" pl="Ustawianie wysokości dyszy"/>

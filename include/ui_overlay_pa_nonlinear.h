@@ -39,7 +39,7 @@
  * height the judged side looked best (and, on a two-sided pass, whether the
  * left looked best lower, level or higher than the front);
  * pa::NonlinearProcedure decides what prints next. The result is kept for the
- * session or written to the extruder's config section, with a restart.
+ * session or written to the extruder's config section.
  *
  * Nothing is written to printer.cfg until Save; the runtime model switch is
  * undone by Discard. A printer without the tower module is offered the one

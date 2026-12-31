@@ -4272,8 +4272,8 @@
   <translation tag="Preset ID: {}" tr="Ön Ayar Kimliği: {}"/>
   <translation tag="Presets" tr="Ön Ayarlar"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." tr="Ön ayarlar WLED cihazından alınır. WLED uygulamasında düzenleyin."/>
-  <translation tag="Press Abort to stop" tr="Durdurmak için İptal&apos;e basın"/>
   <translation tag="Press Scan to search" tr="Aramak için Tara&apos;ya basın"/>
+  <translation tag="Press Stop to end the test" tr="Testi bitirmek için Durdur&apos;a basın"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." tr="{} ünitesinin mandalına basıp filamenti çekerek çıkarın."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." tr="{} mandalına {} üzerinde basıp filamenti çekerek çıkarın."/>
   <translation tag="Pressed" tr="Basıldı"/>
@@ -5024,13 +5024,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." tr="Yapılandırmaya Kaydet ve Vazgeç işlemlerinin ikisi de Klipper’ı yeniden başlatır."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." tr="Yapılandırmaya Kaydet, Klipper’ı çalışır durumda tutar. Vazgeç, Klipper’ı yeniden başlatır."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." tr="Yapılandırmaya Kaydet, değeri ekstrüder bölümüne yazar; Klipper yeniden başladıktan sonra da korur."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." tr="Yapılandırmaya Kaydet, değerleri ekstrüder bölümüne yazar ve Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Save to Spool" tr="Makaraya Kaydet"/>
   <translation tag="Save to Spoolman" tr="Spoolman&apos;a Kaydet"/>
   <translation tag="Save to the printer config?" tr="Yazıcı yapılandırmasına kaydedilsin mi?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" tr="Kaydet seçeneği baskının malzeme ofsetini yazar; kapalıyken tüm baskılar için tek bir ofset kaydeder"/>
   <translation tag="Save writes the shaper to your printer." tr="“Kaydet” shaper&apos;ı yazıcıya yazar."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." tr="Kaydet, değerleri ekstrüder yapılandırmasına yazar ve Klipper&apos;ı yeniden başlatır. Koru ise sonraki yeniden başlatmaya kadar uygular."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." tr="Kaydet, değerleri ekstrüder yapılandırmasına yazar. Koru ise sonraki yeniden başlatmaya kadar uygular."/>
   <translation tag="Save {}" tr="{} kaydet"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." tr="{} için {} mm kaydedilsin mi? Diğer malzemelerin ofsetleri korunur."/>
   <translation tag="Saved" tr="Kaydedildi"/>
@@ -5255,7 +5254,7 @@
   <translation tag="Set up" tr="Kur"/>
   <translation tag="Set up your label printer in Settings" tr="Etiket yazıcınızı Ayarlar&apos;dan kurun"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." tr="Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar ve Klipper&apos;ı yeniden başlatır."/>
+  <translation tag="Sets the default for every filament on this extruder." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." tr="Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar. Bir makara veya kanal için kaydedilen değer, o makara yüklü olduğu sürece bunun yerine geçer."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." tr="Yazıcıyı elle çalışmaya hazırlar.&#10;&#10;- Kabin ışığı yanar ve açık kalır.&#10;- Isıtıcılar kapanır ve motorlar serbest bırakılır.&#10;- Baskı kafası enerjili kalır: herhangi bir şeyi çıkarmadan önce yazıcıyı kapatın.&#10;- Çıkmak için Servis Modu&apos;na tekrar dokunun."/>
   <translation tag="Setting the nozzle height" tr="Nozul yüksekliği ayarlanıyor"/>

@@ -1141,13 +1141,13 @@ rationale.
 threads, or the mock backends' own threads (see the gap table above).
 `--stable` is the black-box
 backstop — it hashes the actual captured pixels (FNV-1a over the composited
-RGBA buffer) and polls, at most 180 samples 16ms apart (~3s), until three
+RGBA buffer) and polls, at most 180 samples 16ms apart (~3 to 9s), until three
 consecutive frames hash identically. It throws rather than returning a
 possibly-mid-repaint frame if the screen never settles in that window, naming
 the likely fix:
 
 ```
-Screen never stabilized: no 3 identical consecutive frames within 3s. Try `freeze` first.
+Screen never stabilized: no 3 identical consecutive frames in 180 samples. Try `freeze` first.
 ```
 
 `--stable` measures pixels, not timers — it complements `freeze` (which stops

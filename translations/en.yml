@@ -4423,7 +4423,6 @@ translations:
   'Preset ID: {}': 'Preset ID: {}'
   Presets: Presets
   Presets come from the WLED device. Edit them in the WLED app.: Presets come from the WLED device. Edit them in the WLED app.
-  Press Abort to stop: Press Abort to stop
   Press Scan to search: Press Scan to search
   Pressure Advance Tuning: Pressure Advance Tuning
   Pressure advance: Pressure advance
@@ -4435,6 +4434,7 @@ translations:
   Pressure advance {} is written to the {} section.: Pressure advance {} is written to the {} section.
   Pressure on the bed: Pressure on the bed
   'Pressure:': 'Pressure:'
+  Press Stop to end the test: Press Stop to end the test
   Press {}'s lever and pull the filament out.: Press {}'s lever and pull the filament out.
   Press {}'s lever on {} and pull the filament out.: Press {}'s lever on {} and pull the filament out.
   Pressed: Pressed
@@ -5173,7 +5173,6 @@ translations:
   Save tip forming: Save tip forming
   Save to Config: Save to Config
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: Save to Config writes it to the extruder section; Klipper keeps it after a restart.
-  Save to Config writes them to the extruder section and restarts Klipper.: Save to Config writes them to the extruder section and restarts Klipper.
   Save to Config and Discard both restart Klipper.: Save to Config and Discard both restart Klipper.
   Save to Config keeps Klipper running. Discard restarts it.: Save to Config keeps Klipper running. Discard restarts it.
   Save to Spool: Save to Spool
@@ -5181,7 +5180,7 @@ translations:
   Save to the printer config?: Save to the printer config?
   Save writes the print's material; off, it saves one offset for every print: Save writes the print's material; off, it saves one offset for every print
   Save writes the shaper to your printer.: Save writes the shaper to your printer.
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Save writes these values to the extruder's config section. Keep runs them until the next restart.
   Save {}: Save {}
   Save {} mm for {}? Other materials keep their own offsets.: Save {} mm for {}? Other materials keep their own offsets.
   Saved: Saved
@@ -5406,7 +5405,7 @@ translations:
   Set up: Set up
   Set up your label printer in Settings: Set up your label printer in Settings
   Set what is really selected and loaded. Nothing moves.: Set what is really selected and loaded. Nothing moves.
-  Sets the default for every filament on this extruder, and restarts Klipper.: Sets the default for every filament on this extruder, and restarts Klipper.
+  Sets the default for every filament on this extruder.: Sets the default for every filament on this extruder.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."

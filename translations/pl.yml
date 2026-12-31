@@ -4532,7 +4532,6 @@ translations:
   'Preset ID: {}': 'ID presetu: {}'
   Presets: Presety
   Presets come from the WLED device. Edit them in the WLED app.: Presety pochodzą z urządzenia WLED. Edytujesz je w aplikacji WLED.
-  Press Abort to stop: Naciśnij Przerwij, aby zatrzymać
   Press Scan to search: Naciśnij Skanuj, aby wyszukać
   Pressure Advance Tuning: Strojenie pressure advance
   Pressure advance: Pressure advance
@@ -4544,6 +4543,7 @@ translations:
   Pressure advance {} is written to the {} section.: Pressure advance {} zapisano w sekcji {}.
   Pressure on the bed: Nacisk na stół
   'Pressure:': 'Nacisk:'
+  Press Stop to end the test: Naciśnij Stop, aby zakończyć test
   Press {}'s lever and pull the filament out.: 'Naciśnij dźwignię toru {} i wyciągnij filament.'
   Press {}'s lever on {} and pull the filament out.: 'Naciśnij dźwignię toru {} na {} i wyciągnij filament.'
   Pressed: Wciśnięty
@@ -5287,7 +5287,6 @@ translations:
   Save tip forming: 'Zapisz formowanie końcówki'
   Save to Config: Zapisz do konfiguracji
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: Zapisz w konfiguracji zapisuje to w sekcji extruder; Klipper zachowuje to po restarcie.
-  Save to Config writes them to the extruder section and restarts Klipper.: Zapisz w konfiguracji zapisuje je w sekcji extruder i restartuje Klippera.
   Save to Config and Discard both restart Klipper.: Zarówno Zapisz w konfiguracji, jak i Odrzuć restartują Klippera.
   Save to Config keeps Klipper running. Discard restarts it.: Zapisz w konfiguracji nie restartuje Klippera. Odrzuć go restartuje.
   Save to Spool: Zapisz do szpuli
@@ -5295,7 +5294,7 @@ translations:
   Save to the printer config?: Zapisać w konfiguracji drukarki?
   Save writes the print's material; off, it saves one offset for every print: Zapis dotyczy materiału wydruku; wyłączone — jeden offset dla każdego wydruku
   Save writes the shaper to your printer.: '„Zapisz” zapisuje shaper w drukarce.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji i restartuje Klippera. Zachowaj używa ich do następnego restartu.
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji. Zachowaj używa ich do następnego restartu.
   Save {}: 'Zapisz {}'
   Save {} mm for {}? Other materials keep their own offsets.: Zapisać {} mm dla {}? Inne materiały zachowują własne offsety.
   Saved: 'Zapisano'
@@ -5520,7 +5519,7 @@ translations:
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze i uruchamia ponownie Klipper.'
+  Sets the default for every filament on this extruder.: Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze. Wartość zapisana dla szpuli lub toru zastępuje ją, dopóki ta szpula jest załadowana.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."

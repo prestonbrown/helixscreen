@@ -4272,8 +4272,8 @@
   <translation tag="Preset ID: {}" es="ID de preajuste: {}"/>
   <translation tag="Presets" es="Preajustes"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." es="Los preajustes vienen del dispositivo WLED. Edítalos en la app de WLED."/>
-  <translation tag="Press Abort to stop" es="Pulsa Abortar para detener"/>
   <translation tag="Press Scan to search" es="Presione Buscar para empezar"/>
+  <translation tag="Press Stop to end the test" es="Pulsa Detener para terminar la prueba"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." es="Presione la palanca de {} y saque el filamento."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." es="Presione la palanca de {} en {} y saque el filamento."/>
   <translation tag="Pressed" es="Pulsado"/>
@@ -5024,13 +5024,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." es="Guardar en configuración y Descartar reinician Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." es="Guardar en configuración mantiene Klipper en marcha. Descartar lo reinicia."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." es="Guardar en configuración lo escribe en la sección del extrusor; Klipper lo conserva tras reiniciar."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." es="Guardar en configuración los escribe en la sección del extrusor y reinicia Klipper."/>
   <translation tag="Save to Spool" es="Guardar en bobina"/>
   <translation tag="Save to Spoolman" es="Guardar en Spoolman"/>
   <translation tag="Save to the printer config?" es="¿Guardar en la configuración de la impresora?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" es="Guardar escribe el material de la impresión; desactivado, guarda un offset para todas las impresiones"/>
   <translation tag="Save writes the shaper to your printer." es="«Guardar» escribe el shaper en la impresora."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." es="Guardar escribe estos valores en la sección del extrusor de la configuración y reinicia Klipper. Mantener los usa hasta el próximo reinicio."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." es="Guardar escribe estos valores en la sección del extrusor de la configuración. Mantener los usa hasta el próximo reinicio."/>
   <translation tag="Save {}" es="Guardar {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." es="¿Guardar {} mm para {}? Los demás materiales conservan sus propios offsets."/>
   <translation tag="Saved" es="Guardado"/>
@@ -5255,7 +5254,7 @@
   <translation tag="Set up" es="Configurar"/>
   <translation tag="Set up your label printer in Settings" es="Configure su impresora de etiquetas en Ajustes"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." es="Indica qué está realmente seleccionado y cargado. Nada se mueve."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." es="Establece el valor predeterminado para todos los filamentos de este extrusor y reinicia Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder." es="Establece el valor predeterminado para todos los filamentos de este extrusor."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." es="Establece el valor predeterminado para todos los filamentos de este extrusor. El valor guardado de una bobina o carril lo sustituye mientras esa bobina esté cargada."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." es="Prepara la impresora para trabajar a mano.&#10;&#10;- La luz de cámara se enciende y permanece encendida.&#10;- Los calentadores se apagan y los motores se liberan.&#10;- El cabezal sigue con corriente: apaga la impresora antes de desconectar nada.&#10;- Toca Modo de servicio de nuevo para salir."/>
   <translation tag="Setting the nozzle height" es="Ajustando la altura de la boquilla"/>
