@@ -183,6 +183,7 @@ class ColdPullRunner {
     PrinterState& state_;
     Clock clock_;
     std::optional<ColdPullFlow> flow_;
+    int flow_head_ = -1; ///< the physical head the running pull started on
     std::optional<Owed> owed_;
     bool owed_query_in_flight_ = false;
     CleanupHold heater_hold_;

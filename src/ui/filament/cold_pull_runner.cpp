@@ -69,12 +69,34 @@ std::string commandable_part_fan(PrinterState& state) {
     return fan;
 }
 
-/// Whether @p heater's head is on the carriage. A single head always is. Klipper keeps
-/// naming the last extruder active after a park, so its word alone does not say.
-bool head_is_mounted(const std::string& heater) {
+/// Whether a tool number says which head is on the carriage. On a lane system over fixed
+/// heads it names a lane: with nothing loaded the active tool is a guess, and sending T<n>
+/// loads filament.
+bool tools_name_heads() {
+    if (!ToolState::instance().tools_are_lanes()) {
+        return true;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return backend && backend->carriage_can_be_empty();
+}
+
+/// The physical head on the carriage, or -1.
+int mounted_head() {
     const ToolState& tools = ToolState::instance();
-    return !tools.has_multiple_toolheads() ||
-           tools.extruder_name_for_tool(tools.active_tool_index()) == heater;
+    return head_index_for_tool(tools.physical_heads(), tools.active_tool_index());
+}
+
+/// Whether @p heater's head is on the carriage. A single head always is. Where heads dock,
+/// Klipper keeps naming the last extruder active after a park, so its word alone does not say.
+bool head_is_mounted(const std::string& heater, const PrinterState& state) {
+    const ToolState& tools = ToolState::instance();
+    if (!tools.has_multiple_toolheads()) {
+        return true;
+    }
+    if (!tools_name_heads()) {
+        return state.temperature_state().active_extruder_name() == heater;
+    }
+    return tools.extruder_name_for_tool(tools.active_tool_index()) == heater;
 }
 
 } // namespace
@@ -192,7 +214,7 @@ bool ColdPullRunner::printer_ready() const {
 
 ColdPullRefusal ColdPullRunner::can_start() const {
     const std::string& extruder = state_.temperature_state().active_extruder_name();
-    return refusal_for(extruder, head_is_mounted(extruder));
+    return refusal_for(extruder, head_is_mounted(extruder, state_));
 }
 
 ColdPullRefusal ColdPullRunner::setup_refusal() const {
@@ -282,6 +304,7 @@ ColdPullRefusal ColdPullRunner::start(ColdPullMaterial material, ColdPullTemps t
     }
     ++flow_gen_;
     flow_.emplace(std::move(p));
+    flow_head_ = mounted_head();
     watch(true);
     apply(flow_->start(now()));
     after_event();
@@ -626,7 +649,10 @@ void ColdPullRunner::on_sensor(int value) {
 }
 
 void ColdPullRunner::drop_if_unmounted() {
-    if (running() && !head_is_mounted(flow_->params().heater)) {
+    // Nozzles that share a heater differ only in the head.
+    if (running() && (!head_is_mounted(flow_->params().heater, state_) ||
+                      (ToolState::instance().has_multiple_toolheads() && tools_name_heads() &&
+                       mounted_head() != flow_head_))) {
         apply(flow_->tool_unmounted());
         after_event();
     }
@@ -723,7 +749,7 @@ void ColdPullRunner::adjust_pull(int delta_c) {
 
 bool ColdPullRunner::offers_nozzle_choice() {
     const ToolState& tools = ToolState::instance();
-    return tools.has_multiple_toolheads() &&
+    return tools.has_multiple_toolheads() && tools_name_heads() &&
            tools.tool_count() <= static_cast<int>(tools.physical_heads().size());
 }
 

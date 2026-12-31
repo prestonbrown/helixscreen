@@ -212,6 +212,23 @@ TEST_CASE_METHOD(TwoHeadFixture, "cold pull: an unmounted head never heats",
     CHECK_FALSE(sent("SET_HEATER_TEMPERATURE"));
 }
 
+TEST_CASE_METHOD(TwoHeadFixture,
+                 "cold pull: an empty lane system over fixed heads pulls on Klipper's extruder",
+                 "[cold_pull][multi_extruder]") {
+    rig.backend->heads_dock = false;
+    mount(1);
+    helix::ToolTopology topo; // no lane loaded, so no active tool
+    topo.tool_count = 2;
+    topo.tool_to_slot = {0, 1};
+    topo.tool_extruder = {"extruder", "extruder1"};
+    topo.tools_are_lanes = true;
+    helix::ToolState::instance().set_ams_topology(topo);
+    drain();
+    CHECK_FALSE(ColdPullRunner::offers_nozzle_choice()); // T<n> would load a lane
+    CHECK(runner->start(ColdPullMaterial::Pla, {230, 90}, false) == ColdPullRefusal::Ok);
+    helix::ToolState::instance().clear_ams_topology();
+}
+
 TEST_CASE_METHOD(TwoHeadFixture, "cold pull: a docked nozzle heats only after a finished change",
                  "[cold_pull][multi_extruder]") {
     helix::ui::TargetTool::instance().attach(state);

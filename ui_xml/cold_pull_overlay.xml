@@ -26,7 +26,7 @@
             <bind_flag_if_eq subject="cold_pull_nozzle_choice" flag="hidden" ref_value="0"/>
             <bind_state_if_eq subject="cold_pull_changing_tool" state="disabled" ref_value="1"/>
             <text_small width="100%" text="Nozzle" style_text_color="#text_muted"/>
-            <tool_target_row name="cold_pull_nozzles" labels="_row_cold_pull"/>
+            <tool_target_row name="cold_pull_nozzles" labels="_row_cold_pull" blocked="cold_pull_changing_tool"/>
           </lv_obj>
           <text_small width="100%" text="Material" style_text_color="#text_muted"/>
           <lv_obj width="100%"
