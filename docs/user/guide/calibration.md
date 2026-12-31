@@ -786,7 +786,7 @@ Finds outer wall speeds that print without fine vertical lines. HelixScreen prin
    ![Wall speed setup: the filament, the lowest and highest speed, the estimated time and Print the test](../../images/user/calibration-wall-speed.png)
 2. Pick the filament, and set **Lowest** and **Highest** if you like. The screen says what caps the range, such as the filament's [max flow](#max-flow) or the printer's top speed.
 3. Tap **Print the test**, then confirm and clear the bed.
-4. When the print finishes, look along the sides without numbers in slanting light.
+4. When the print finishes, look at the sides without numbers. Turn the part and try different light: the lines show only at some angles.
 5. Tap every band that looks clean. Ripples right after a corner do not count. The numbers are in mm/s.
 6. Tap **Save**, or **None look clean**.
 
