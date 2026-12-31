@@ -18,6 +18,7 @@
 #include "nozzle_size.h"
 #include "pa_tuning.h"
 #include "print_lifecycle_state.h"
+#include "print_start_inputs.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -37,6 +38,10 @@
 namespace helix::lane_pa {
 
 using helix::ui::observe;
+
+LanePaApplier::LanePaApplier() : footer_reader_(std::make_unique<FileStartFactsLoader>(nullptr)) {}
+
+LanePaApplier::~LanePaApplier() = default;
 
 LanePaApplier& LanePaApplier::instance() {
     static LanePaApplier applier;
@@ -109,6 +114,7 @@ void LanePaApplier::detach() {
     state_observer_.reset();
     preparing_observer_.reset();
     lifetime_.invalidate();
+    footer_reader_->cancel();
     // The next printer says for itself whether it has the companion.
     companion_available_ = false;
     job_.reset();
@@ -343,10 +349,13 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
     }
     // From here every way this ends without a table withdraws any the companion still holds:
     // rows a start that never printed left for this same file would otherwise apply.
-    if (file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
+    const bool from_plugin =
+        file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
                                  kFileAnalysisFeature, kFileAnalysisMinVersion),
-                             filename) != FileAnalysisSource::Plugin) {
-        spdlog::debug("[LanePaApplier] No lane table for {}: no analysis to say what it sets",
+                             filename) == FileAnalysisSource::Plugin;
+    // Without the analysis the file's own footer says what it sets, which only a table needs.
+    if (!from_plugin && (!companion_available_ || !script_param(filename))) {
+        spdlog::debug("[LanePaApplier] No lane table for {}: nothing to say what it sets",
                       filename);
         withdraw_table();
         release_start();
@@ -356,6 +365,10 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
     const LifetimeToken token = lifetime_.token();
     if (start_gate_) {
         run_after_ms(kTableWaitMs, [gate = start_gate_]() { gate->fire(); });
+    }
+    if (!from_plugin) {
+        read_footer(api, filename);
+        return;
     }
     request_file_analysis(
         api, filename, [this, token, api, filename, generation](FileAnalysisReply reply) {
@@ -373,6 +386,49 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
                 on_analysis(api, filename, *reply.record);
             });
         });
+}
+
+void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename) {
+    const uint64_t generation = job_generation_;
+    const auto no_table = [this, filename](const char* why) {
+        spdlog::info("[LanePaApplier] No lane table for {}: {}", filename, why);
+        withdraw_table();
+        release_start();
+    };
+    FileStartFactsLoader::ScanRequest req;
+    req.file_key = filename;
+    // Not the tools question: its answer is cached against a file version unknown here.
+    req.need.palette = true;
+    req.allow_full_scan = false;
+    FileStartFactsLoader::ScanHooks hooks;
+    hooks.on_footer = [this, api, filename, generation,
+                       no_table](const gcode::GcodeFooterSummary& summary, bool) {
+        if (generation != job_generation_) {
+            return;
+        }
+        if (summary.sets_pressure_advance != std::optional<bool>(false)) {
+            no_table(summary.sets_pressure_advance
+                         ? "the file sets pressure advance itself"
+                         : "its footer does not say whether it sets pressure advance");
+            return;
+        }
+        FileAnalysisRecord record;
+        record.sets_pressure_advance = false;
+        for (const int tool : summary.tools_used) {
+            record.tools.emplace_back().tool = tool;
+        }
+        on_analysis(api, filename, record);
+    };
+    hooks.on_footer_unanswered = [this, generation, no_table](bool) {
+        if (generation == job_generation_) {
+            no_table("its footer cannot be read");
+        }
+    };
+    footer_reader_->set_api(api);
+    if (footer_reader_->scan(std::move(req), std::move(hooks)) !=
+        FileStartFactsLoader::ScanStart::Started) {
+        no_table("it has no footer to read");
+    }
 }
 
 std::optional<float> LanePaApplier::config_k(const std::string& extruder) const {

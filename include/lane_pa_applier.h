@@ -18,6 +18,7 @@
 
 namespace helix {
 class AmsBackend;
+class FileStartFactsLoader;
 struct SlotInfo;
 struct FileAnalysisRecord;
 class IMoonrakerAPI;
@@ -65,8 +66,9 @@ class LanePaApplier {
 
     /// The screen is starting @p filename (gcodes-relative): load the job's lane table into the
     /// Klipper companion so each lane's K applies at its change. Nothing is loaded when the
-    /// companion is missing, the file sets pressure advance itself, or its analysis is not
-    /// there to say. Rows are a table only: loading one changes no K.
+    /// companion is missing, the file sets pressure advance itself, or nothing says it does
+    /// not: the plugin's analysis where that feature is Ready, else the file's footer. Rows are a
+    /// table only: loading one changes no K.
     ///
     /// @p proceed is the screen's print start. It runs once, on the main thread, after the
     /// table's last script is acknowledged, so the companion's rows are in before PRINT_START
@@ -108,7 +110,8 @@ class LanePaApplier {
     [[nodiscard]] std::map<std::string, std::pair<std::string, float>> sent_rows() const;
 
   private:
-    LanePaApplier() = default;
+    LanePaApplier();
+    ~LanePaApplier();
 
     /// What feeds one extruder: the representative tool and its lane's spool link.
     struct Feeding {
@@ -121,6 +124,9 @@ class LanePaApplier {
                    local_spool_id == o.local_spool_id;
         }
     };
+
+    /// Ask the end of @p filename what it sets, and load the table or drop it on the answer.
+    void read_footer(IMoonrakerAPI* api, const std::string& filename);
 
     /// Decide and send. @p may_fetch lets a lane with a Spoolman spool and no K of its own
     /// fetch the filament's once.
@@ -177,6 +183,7 @@ class LanePaApplier {
     };
     std::shared_ptr<StartGate> start_gate_;
 
+    std::unique_ptr<FileStartFactsLoader> footer_reader_;
     ObserverGuard slots_observer_;
     ObserverGuard tool_observer_;
     ObserverGuard state_observer_;
