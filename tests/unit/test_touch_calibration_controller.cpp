@@ -1,11 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../lvgl_test_fixture.h"
+#include "core/update_queue.h"
 #include "touch_calibration_controller.h"
 #include "touch_calibration_session.h"
-
-#include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -18,6 +17,7 @@ namespace {
 /// Minimal sink: enough to prove the controller drives one, and which one.
 struct RecordingSink : ICalibrationSink {
     TouchCalibration stored{};
+    bool affine_enabled = true;
     int capture_active_calls = 0;
     bool capture_active = false;
 
@@ -26,10 +26,14 @@ struct RecordingSink : ICalibrationSink {
     }
     bool apply_calibration(const TouchCalibration& cal) override {
         stored = cal;
-        return true;
+        return cal.valid;
     }
-    void disable_affine() override {}
-    void enable_affine() override {}
+    void disable_affine() override {
+        affine_enabled = false;
+    }
+    void enable_affine() override {
+        affine_enabled = true;
+    }
     void clear_calibration() override {
         stored = TouchCalibration{};
     }
@@ -42,70 +46,15 @@ struct RecordingSink : ICalibrationSink {
 /// Counts what the controller asks a view to draw.
 struct CountingView : ITouchCalibrationView {
     int progress = 0;
-    int capture_feedback = 0;
-    Point last_landed{};
+    lv_obj_t* exit = nullptr;
 
+    lv_obj_t* exit_button() override {
+        return exit;
+    }
     void on_progress() override {
         ++progress;
     }
-    void on_capture_feedback(Point landed) override {
-        ++capture_feedback;
-        last_landed = landed;
-    }
-};
-
-// Records the sequence of operations the session drives, and models the
-// device's stored calibration + affine-enabled state the way the real backend
-// does (disable_affine() leaves the stored calibration intact; enable_affine()
-// re-activates it).
-struct FakeSink : ICalibrationSink {
-    TouchCalibration stored{};
-    bool affine_enabled = true;
-    std::vector<std::string> ops;
-
-    static TouchCalibration make(float a, bool valid = true) {
-        TouchCalibration c{};
-        c.a = a;
-        c.e = a;
-        c.valid = valid;
-        return c;
-    }
-
-    TouchCalibration current_calibration() const override {
-        return stored;
-    }
-    bool apply_calibration(const TouchCalibration& cal) override {
-        if (!cal.valid) {
-            ops.push_back("apply:rejected");
-            return false;
-        }
-        stored = cal;
-        affine_enabled = true;
-        ops.push_back("apply");
-        return true;
-    }
-    void disable_affine() override {
-        affine_enabled = false;
-        ops.push_back("disable");
-    }
-    void enable_affine() override {
-        affine_enabled = true;
-        ops.push_back("enable");
-    }
-    void clear_calibration() override {
-        stored = TouchCalibration{};
-        ops.push_back("clear");
-    }
-
-    /// What calibrated_read_cb would actually apply to an incoming touch: the
-    /// stored matrix while the affine is enabled, nothing while it is disabled.
-    TouchCalibration live() const {
-        TouchCalibration l = stored;
-        if (!affine_enabled) {
-            l.valid = false;
-        }
-        return l;
-    }
+    void on_capture_feedback(Point) override {}
 };
 
 } // namespace
@@ -143,33 +92,57 @@ TEST_CASE("controller: the live target advances with the capture sequence",
     CHECK(controller.active_target_index() == -1);
 }
 
-TEST_CASE("controller: a finger lift tells the view to redraw", "[touch-calibration][controller]") {
-    TouchCalibrationController controller;
-    CountingView view;
-    controller.attach(view);
-    controller.on_release();
-    CHECK(view.progress == 1);
-}
-
-TEST_CASE("controller: every phase drives the injected sink", "[touch-calibration][controller]") {
+TEST_CASE_METHOD(LVGLTestFixture, "controller: every phase drives the injected sink",
+                 "[touch-calibration][controller]") {
     TouchCalibrationController controller;
     RecordingSink sink;
+    sink.stored = TouchCalibration{true, 1.66f, 0, 0, 0, 1.76f, 0};
     controller.set_sink_override(&sink);
-
     REQUIRE(controller.sink() == &sink);
 
     CountingView view;
     controller.attach(view);
-    controller.panel()->set_screen_size(800, 480);
+    int exits = 0;
+    view.exit = lv_obj_create(lv_screen_active());
+    lv_obj_set_pos(view.exit, 12, 420);
+    lv_obj_set_size(view.exit, 110, 48);
+    lv_obj_add_event_cb(
+        view.exit, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
+        LV_EVENT_CLICKED, &exits);
 
     // begin() suppresses the global debug ripple through the sink rather than
     // reaching for DisplayManager, which is what lets a test run this at all.
     controller.begin();
     REQUIRE(sink.capture_active == true);
+    controller.panel()->start();
+    const auto tap = [&](Point raw) {
+        lv_obj_update_layout(view.exit);
+        controller.press_at(raw);
+        controller.on_release();
+        UpdateQueue::instance().drain();
+        return controller.panel()->get_progress().current_sample;
+    };
+    // Raw (36, 256) is on the button only through the stored calibration.
+    CHECK(tap({36, 256}) == 0);
+    CHECK(exits == 1);
+    // A press on the target is a sample although that calibration maps it onto the button.
+    lv_obj_set_pos(view.exit, 150, 140);
+    CHECK(tap(controller.active_target_position()) == 1);
+    CHECK(exits == 1);
+
+    // The try after such an exit has no lookup: a wrong calibration cannot end every one.
+    controller.end();
+    controller.begin();
+    controller.panel()->start();
+    lv_obj_set_pos(view.exit, 12, 420);
+    CHECK(tap({36, 256}) == 1);
+    CHECK(exits == 1);
+
+    CHECK(view.progress > 0); // a finger lift tells the view to redraw
 
     controller.end();
     REQUIRE(sink.capture_active == false);
-    REQUIRE(sink.capture_active_calls == 2);
+    REQUIRE(sink.capture_active_calls == 4);
 }
 
 TEST_CASE("TouchCalibrationSession: aborting an uncalibrated device does not leave the "
@@ -181,13 +154,12 @@ TEST_CASE("TouchCalibrationSession: aborting an uncalibrated device does not lea
     // Leaving it in place would reproduce the original #943 symptom through a
     // different door: a recalibration the user abandoned still changes touch for
     // the rest of the session.
-    FakeSink sink;
-    sink.stored = FakeSink::make(1.0f, /*valid=*/false);
+    RecordingSink sink;
 
     TouchCalibrationSession session;
     session.begin_capture(sink);
 
-    const TouchCalibration candidate = FakeSink::make(1.67f);
+    const TouchCalibration candidate{true, 1.67f, 0, 0, 0, 1.67f, 0};
     REQUIRE(sink.apply_calibration(candidate));
     REQUIRE(sink.stored.a == Approx(candidate.a));
 
@@ -197,6 +169,5 @@ TEST_CASE("TouchCalibrationSession: aborting an uncalibrated device does not lea
     INFO("stored a=" << sink.stored.a << " valid=" << sink.stored.valid
                      << " affine_enabled=" << sink.affine_enabled);
     REQUIRE(sink.affine_enabled == true); // #943 invariant: touch stays usable
-    REQUIRE(sink.live().valid == false);  // ...and uncalibrated, as it started
     REQUIRE(sink.stored.valid == false);  // the candidate is gone, not hidden
 }

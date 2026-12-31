@@ -33,7 +33,7 @@ class MaxFlowTestOverlay : public LabeledTestOverlay {
     void save();
 
   protected:
-    /// Around the limit in use, else around a cautious one.
+    /// Around expected_limit(), else around a cautious one.
     [[nodiscard]] tuning::ValueRange default_range() const override;
     [[nodiscard]] tuning::ValueRange clamped(tuning::ValueRange range) const override;
     [[nodiscard]] std::vector<double> values_over(const tuning::ValueRange& range) const override;
@@ -51,6 +51,9 @@ class MaxFlowTestOverlay : public LabeledTestOverlay {
     void publish_test() override;
 
   private:
+    /// The limit in use, or OrcaSlicer's for this printer model where only the material's type
+    /// gives one. It places the range and holds no print.
+    [[nodiscard]] max_flow::Limit expected_limit() const;
     /// The most this printer can show, and the test takes.
     [[nodiscard]] double ceiling() const;
     [[nodiscard]] std::vector<double> next_flows() const;

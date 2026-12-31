@@ -129,6 +129,15 @@ inline std::string_view trim(std::string_view s) {
     return s.substr(first, s.find_last_not_of(ws) - first + 1);
 }
 
+/// The records of lines(), each trimmed and copied; a blank one keeps its place.
+inline std::vector<std::string> split_trimmed(std::string_view text, char delim) {
+    std::vector<std::string> fields;
+    for (std::string_view field : lines(text, delim)) {
+        fields.emplace_back(trim(field));
+    }
+    return fields;
+}
+
 /// The longest prefix of `s` that fits in @p max_bytes without ending inside a
 /// multi-byte UTF-8 codepoint. The view points into `s`.
 inline std::string_view utf8_prefix(std::string_view s, size_t max_bytes) {

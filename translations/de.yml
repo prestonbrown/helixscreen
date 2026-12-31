@@ -1,5 +1,11 @@
 locale: de
 translations:
+  'Tap the highest number whose lines are still joined': 'Tippe auf die höchste Zahl, deren Linien noch verbunden sind'
+  'Lines joined': 'Linien verbunden'
+  'Flow too high': 'Fluss zu hoch'
+  'Thin lines, dark slits': 'Dünne Linien, dunkle Spalten'
+  'Pieces missing': 'Stücke fehlen'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Beachte die ersten Linien links nicht. Unsicher? Zieh ein Feld ab: Gute Linien bleiben verbunden.'
   Always show E-Stop: Notaus immer anzeigen
   Keep the button up when nothing is printing: Taste bleibt sichtbar, wenn nicht gedruckt wird
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Zeigt darunter eine Shell auf diesem Rechner. Jeder am Bildschirm kann dann Befehle darauf ausführen.'
@@ -618,6 +624,8 @@ translations:
   : "Auf {} angewendet. Klipper vergisst den Wert beim Neustart: Speichere {} in der Konfiguration, trage ihn als Pressure Advance im Filamentprofil deines Slicers ein oder speichere ihn auf der Spule."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Auf {} angewendet. Klipper vergisst den Wert beim Neustart: Speichere {} in der Konfiguration oder trage ihn als Pressure Advance im Filamentprofil deines Slicers ein.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Vorerst übernommen. Speichere ihn, sonst kehrt der nächste Druck zur alten Höhe zurück.'
+  'Applied for now. The next print goes back to the old height.': 'Vorerst übernommen. Der nächste Druck kehrt zur alten Höhe zurück.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Übernommen: Der nächste Druck verwendet ihn. Speichere ihn, damit er nach einem Neustart bleibt.'
   Applies after the next Klipper restart: "Gilt nach dem nächsten Klipper-Neustart"
   Applies to: Gilt für
@@ -2620,8 +2628,6 @@ translations:
   Good evening: "Guten Abend"
   Good match: "Gute Passung"
   Good morning: "Guten Morgen"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Gute Felder sind gleichmäßig, die Linien berühren sich. Zu viel Fluss hinterlässt Lücken oder dünne, raue Linien. Beachte die ersten Linien links nicht. Zahlen in mm³/s.'
   Got it: Verstanden
   Gradient: Verlauf
   Gray: Grau
@@ -5888,7 +5894,6 @@ translations:
   Tap the bed's front-left corner: Auf die vordere linke Ecke des Heizbetts tippen
   Tap the bed's front-right corner: Auf die vordere rechte Ecke des Heizbetts tippen
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Fadenkreuz antippen (Punkt %1$d von 3) — Berührung %2$d von %3$d
-  Tap the highest number whose patch has no gaps: 'Tippe auf die höchste Zahl, deren Feld keine Lücken hat'
   Tap the light: Auf die Beleuchtung tippen
   Tap the nozzle tip: Auf die Düsenspitze tippen
   Tap the part cooling fan: Auf den Teile-Kühllüfter tippen

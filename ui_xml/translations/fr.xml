@@ -535,6 +535,8 @@
   <translation tag="App Background" fr="Arrière-plan de l&apos;application"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." fr="Le démarrage de l&apos;application a rencontré une erreur. Certaines fonctionnalités peuvent être indisponibles."/>
   <translation tag="Appearance" fr="Apparence"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." fr="Appliqué pour l&apos;instant. Enregistrez-le, sinon la prochaine impression reviendra à l&apos;ancienne hauteur."/>
+  <translation tag="Applied for now. The next print goes back to the old height." fr="Appliqué pour l&apos;instant. La prochaine impression reviendra à l&apos;ancienne hauteur."/>
   <translation tag="Applied for this session only: {}" fr="Appliqué pour cette session uniquement : {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." fr="Appliqué à {} comme linear_advance, la pente à haute vitesse du modèle non linéaire. Klipper l&apos;oublie au redémarrage : saisissez {} comme linear_advance dans la section de l&apos;extrudeur de la configuration."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." fr="Appliqué à {}. Klipper l&apos;oublie au redémarrage : saisissez {} comme Pressure Advance dans le profil de filament de votre trancheur, ou enregistrez-le sur la bobine."/>
@@ -2366,6 +2368,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." fr="La calibration du débit est activée pour une combinaison filament et buse qui ne l&apos;autorise pas."/>
   <translation tag="Flow calibration not allowed for {}" fr="Calibration du débit non autorisée pour {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." fr="Les débits réglés dans votre slicer se basent sur l&apos;ancienne valeur. Vérifiez-les à nouveau."/>
+  <translation tag="Flow too high" fr="Débit trop élevé"/>
   <translation tag="Flow type" fr="Type de débit"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." fr="Débit : la part de l&apos;alimentation de l&apos;engrenage que prend l&apos;extrudeur."/>
   <translation tag="FlowGuard" fr="FlowGuard"/>
@@ -2477,7 +2480,6 @@
   <translation tag="Good evening" fr="Bonsoir"/>
   <translation tag="Good match" fr="Bonne correspondance"/>
   <translation tag="Good morning" fr="Bonjour"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." fr="Les bonnes zones sont régulières, avec des lignes qui se touchent. Trop de débit laisse des trous ou des lignes fines et rugueuses. Ignorez les premières lignes à gauche. Les nombres sont en mm³/s."/>
   <translation tag="Got it" fr="Compris"/>
   <translation tag="Gradient" fr="Dégradé"/>
   <translation tag="Gray" fr="Gris"/>
@@ -2797,6 +2799,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." fr="Si elles sont justes, le rapport d&apos;engrenage de la configuration appartient probablement à un autre extrudeur."/>
   <translation tag="Ignore" fr="Ignorer"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" fr="Ignorer le clic déclenché au relâchement après un défilement"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." fr="Ignorez les premières lignes à gauche. Un doute ? Décollez une zone : les bonnes lignes restent soudées."/>
   <translation tag="Ignored: never warns" fr="Ignoré : n&apos;avertit jamais"/>
   <translation tag="Immediately" fr="Immédiatement"/>
   <translation tag="Import failed: {}" fr="Échec de l&apos;importation : {}"/>
@@ -3170,6 +3173,7 @@
   <translation tag="Linear rails interval" fr="Intervalle des rails linéaires"/>
   <translation tag="Lines from other apps mix with tips" fr="Les lignes d&apos;autres applis s&apos;ajoutent aux astuces"/>
   <translation tag="Lines from other apps replace tips" fr="Les lignes d&apos;autres applis remplacent les astuces"/>
+  <translation tag="Lines joined" fr="Lignes soudées"/>
   <translation tag="Link Spools from Tags" fr="Lier les bobines par étiquette"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" fr="Lier un slot à la bobine Spoolman indiquée par son étiquette"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." fr="Lier l&apos;étiquette sur {} à la bobine Spoolman #{} ? L&apos;imprimante reconnaîtra alors la bobine en lisant l&apos;étiquette."/>
@@ -4180,6 +4184,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" fr="Étape de prise annulée ; rien n&apos;a été envoyé"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." fr="La prise ou le rangement de la tête a échoué pendant la vérification de la position de son dock."/>
   <translation tag="Picking up tool" fr="Prise de l&apos;outil"/>
+  <translation tag="Pieces missing" fr="Morceaux manquants"/>
   <translation tag="Pill" fr="Pilule"/>
   <translation tag="Pin conflict in the configuration" fr="Conflit de broches dans la configuration"/>
   <translation tag="Pin name not valid for this board" fr="Nom de broche non valide pour cette carte"/>
@@ -5726,7 +5731,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" fr="Touchez le coin avant gauche du plateau"/>
   <translation tag="Tap the bed&apos;s front-right corner" fr="Touchez le coin avant droit du plateau"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" fr="Appuyez sur la cible (point %1$d sur 3) — appui %2$d sur %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" fr="Touchez le nombre le plus élevé dont la zone n&apos;a pas de trous"/>
+  <translation tag="Tap the highest number whose lines are still joined" fr="Touchez le nombre le plus élevé dont les lignes sont encore soudées"/>
   <translation tag="Tap the light" fr="Touchez l&apos;éclairage"/>
   <translation tag="Tap the nozzle tip" fr="Touchez la pointe de la buse"/>
   <translation tag="Tap the part cooling fan" fr="Touchez le ventilateur de refroidissement pièce"/>
@@ -6385,6 +6390,7 @@
   <translation tag="These tools have no filament loaded:" fr="Ces outils n&apos;ont pas de filament chargé :"/>
   <translation tag="These tools have no matching filament loaded:" fr="Ces outils n&apos;ont pas de filament correspondant chargé :"/>
   <translation tag="These would explain the result. Saving restarts Klipper." fr="Ceux-ci expliqueraient le résultat. L&apos;enregistrement redémarre Klipper."/>
+  <translation tag="Thin lines, dark slits" fr="Lignes fines, fentes sombres"/>
   <translation tag="Third" fr="Troisième"/>
   <translation tag="This .3mf has no sliced plate to print." fr="Ce .3mf ne contient aucun plateau tranché à imprimer."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." fr="Ce .3mf doit être converti en G-Code avant de pouvoir être mis en file d&apos;attente. Imprimez-le d&apos;ici."/>

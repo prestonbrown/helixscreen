@@ -1,5 +1,11 @@
 locale: pl
 translations:
+  'Tap the highest number whose lines are still joined': 'Dotknij najwyższej liczby, której linie są nadal złączone'
+  'Lines joined': 'Linie złączone'
+  'Flow too high': 'Za duży przepływ'
+  'Thin lines, dark slits': 'Cienkie linie, ciemne szczeliny'
+  'Pieces missing': 'Brakuje fragmentów'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Pomiń pierwsze linie z lewej. Nie masz pewności? Oderwij jedno pole: dobre linie trzymają się razem.'
   Always show E-Stop: Zawsze pokazuj E-Stop
   Keep the button up when nothing is printing: Przycisk widoczny także, gdy nic się nie drukuje
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Pokaż poniżej powłokę tej maszyny. Każdy przy ekranie może wtedy wykonywać na niej polecenia.'
@@ -622,6 +628,8 @@ translations:
   : 'Zastosowano do {}. Klipper zapomni to po restarcie: zapisz {} w konfiguracji, wpisz jako Pressure advance w profilu filamentu w slicerze albo zapisz w danych szpuli.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Zastosowano do {}. Klipper zapomni to po restarcie: zapisz {} w konfiguracji albo wpisz jako Pressure advance w profilu filamentu w slicerze.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Zastosowano tymczasowo. Zapisz go, inaczej następny wydruk wróci do starej wysokości.'
+  'Applied for now. The next print goes back to the old height.': 'Zastosowano tymczasowo. Następny wydruk wróci do starej wysokości.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Zastosowano: następny wydruk go użyje. Zapisz go, aby został po restarcie.'
   Applies after the next Klipper restart: "Zacznie obowiązywać po następnym restarcie Klippera"
   Applies to: Dotyczy
@@ -2640,8 +2648,6 @@ translations:
   Good evening: "Dobry wieczór"
   Good match: Dobre dopasowanie
   Good morning: "Dzień dobry"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Dobre pola są równe, a linie się stykają. Zbyt duży przepływ zostawia przerwy lub cienkie, szorstkie linie. Pomiń pierwsze linie z lewej. Liczby w mm³/s.'
   Got it: Rozumiem
   Gradient: Gradient
   Gray: Szary
@@ -2818,7 +2824,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Dysza trzyma {}, aby wypłukać poprzedni filament.
   'Holding {}: the rest print at this height': 'Utrzymuję {}: reszta drukuje się na tej wysokości'
   Holds temperature better when the fan changes · +3 min: Lepiej trzyma temperaturę przy zmianach wentylatora · +3 min
-  Home: Start
+  Home: Bazuj
   Home & Continue: Bazuj i kontynuuj
   Home All: Bazuj wszystko
   Home X and Y before Z: Bazuj X i Y przed Z
@@ -5980,7 +5986,6 @@ translations:
   Tap the bed's front-left corner: Dotknij przedniego lewego narożnika stołu
   Tap the bed's front-right corner: Dotknij przedniego prawego narożnika stołu
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Dotknij celownika (punkt %1$d z 3) — dotyk %2$d z %3$d
-  Tap the highest number whose patch has no gaps: 'Dotknij najwyższej liczby, której pole nie ma przerw'
   Tap the light: Dotknij oświetlenia
   Tap the nozzle tip: Dotknij końcówki dyszy
   Tap the part cooling fan: Dotknij wentylatora chłodzenia wydruku

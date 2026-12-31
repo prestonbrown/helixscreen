@@ -20,7 +20,7 @@ constexpr double kMinPatchWidthMm = 20.0;
 constexpr double kMinPatchLengthMm = 25.0;
 constexpr double kMaxPatchWidthMm = 32.0;
 constexpr double kMaxPatchLengthMm = 60.0;
-constexpr double kLabelRoomMm = 12.0;
+constexpr double kLabelRoomMm = 13.5;
 constexpr double kEdgeMm = 2.0;
 
 constexpr double kTravelSpeedMmS = 150.0;
@@ -34,22 +34,119 @@ constexpr int kSettleMs = 2000;
 /// A slow material gets shorter patches, so its slowest one ends in about this long.
 constexpr double kSlowestPatchSeconds = 75.0;
 
-constexpr double kLabelSpeedMmS = 20.0;
+constexpr double kTagSpeedMmS = 40.0;
+/// Wider lines leave none between two digits.
+constexpr double kMaxTagLineMm = 0.9;
 constexpr double kFlowTextMm = 8.0;
+/// How wide the open digits of a tag are, and the plastic beside them.
+constexpr double kDigitGapMm = 1.2;
+constexpr double kTagSideMm = 2.0;
+constexpr double kDigitPitchMm = 6.5;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
 constexpr double kAboveStockLimit = 2.0;
 constexpr double kAboveMeasuredLimit = 1.4;
+/// About where a hotend that is not built for high flow gives up, whatever the material.
+constexpr double kStandardHotendTopMm3S = 35.0;
 
-/// The patch's flow, centered on the bare plate in front of it: on ridges of the same color the
-/// strokes along them cannot be seen.
-std::vector<Stroke> label_strokes(const Patch& patch) {
+/// The tag's own lines: thinner than the patch's, so its digits have clean edges.
+double tag_height_mm(const PrintParams& p) {
+    return std::min(layer_height_mm(p), std::max(0.2, layer_height_mm(p) / 2.0));
+}
+
+double tag_line_mm(const PrintParams& p) {
+    return std::min(p.nozzle_diameter_mm * 1.1, kMaxTagLineMm);
+}
+
+double tag_e_per_mm(const PrintParams& p) {
+    return tuning::e_per_mm(tag_line_mm(p), tag_height_mm(p), p.filament_diameter_mm, p.flow_ratio);
+}
+
+double distance(const tuning::Point& at, const tuning::Point& a, const tuning::Point& b) {
+    const double dx = b.first - a.first;
+    const double dy = b.second - a.second;
+    const double t = std::clamp(((at.first - a.first) * dx + (at.second - a.second) * dy) /
+                                    std::max(dx * dx + dy * dy, 1e-9),
+                                0.0, 1.0);
+    return std::hypot(at.first - a.first - t * dx, at.second - a.second - t * dy);
+}
+
+/// The tag on the front edge of a patch, with the patch's flow left open in it: the plate shows
+/// through where plastic of one color would hide a number. Its lines run into the patch, so both
+/// come off the plate as one piece.
+std::vector<Stroke> tag_strokes(const PrintParams& p, const Patch& patch) {
     const std::string flow = flow_text(patch.flow);
+    const double line = tag_line_mm(p);
     const double middle = (patch.x_min + patch.x_max) / 2.0;
+    const double bottom = patch.label_y_min + line / 2.0;
+    const double seen_top = patch.y_min - line_width_mm(p) / 2.0;
+    const double text_y = (patch.label_y_min + seen_top - kFlowTextMm) / 2.0;
+    const double reach = (kDigitGapMm + line) / 2.0;
+    const double char_w = kFlowTextMm * tuning::kCharWidth;
+    // Each digit's middle is on a line, so a wide line still leaves every digit its shape.
+    const double pitch = std::ceil(kDigitPitchMm / line) * line;
+    const double text_w = static_cast<double>(flow.size() - 1) * pitch;
+    std::vector<Stroke> digits;
+    std::vector<tuning::Point> bridges;
+    for (size_t i = 0; i < flow.size(); ++i) {
+        const double x = middle - text_w / 2.0 + static_cast<double>(i) * pitch - char_w / 2.0;
+        tuning::add_text(digits, {&flow[i], 1}, x, text_y, kFlowTextMm);
+        const auto more = tuning::stencil_bridges(flow[i], x, text_y, kFlowTextMm);
+        bridges.insert(bridges.end(), more.begin(), more.end());
+    }
+
+    const auto open = [&](const tuning::Point& at) {
+        for (const auto& bridge : bridges) {
+            if (std::abs(at.first - bridge.first) < line / 2.0 &&
+                std::abs(at.second - bridge.second) <= reach) {
+                return false;
+            }
+        }
+        for (const Stroke& s : digits) {
+            for (size_t i = 1; i < s.size(); ++i) {
+                if (distance(at, s[i - 1], s[i]) < reach) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
+    const double beside = std::min((char_w + kDigitGapMm) / 2.0 + kTagSideMm,
+                                   (patch.x_max - patch.x_min - text_w - line) / 2.0);
+    const int columns = static_cast<int>(std::lround(text_w / line)) +
+                        2 * std::max(1, static_cast<int>(std::floor(beside / line + 1e-6))) + 1;
+    const int steps = static_cast<int>(std::lround((patch.y_min - bottom) / 0.1));
+    const double step = (patch.y_min - bottom) / steps;
     std::vector<Stroke> out;
-    tuning::add_text(out, flow, middle - tuning::text_width(flow, kFlowTextMm) / 2.0,
-                     patch.label_y_min + (kLabelRoomMm - kFlowTextMm) / 2.0, kFlowTextMm);
+    for (int c = 0; c < columns; ++c) {
+        const double x = middle + (c - (columns - 1) / 2.0) * line;
+        const bool up = c % 2 == 0;
+        // The line before ended beside where this one starts: one line with a turn.
+        bool printing =
+            !out.empty() && std::abs(out.back().back().second - (up ? bottom : patch.y_min)) < 1e-6;
+        if (printing) {
+            out.back().emplace_back(x, up ? bottom : patch.y_min);
+        }
+        tuning::Point last;
+        for (int i = 0; i <= steps; ++i) {
+            const tuning::Point at{x, up ? bottom + i * step : patch.y_min - i * step};
+            if (open(at)) {
+                if (printing) {
+                    out.back().push_back(last);
+                }
+                printing = false;
+            } else if (!printing) {
+                out.push_back({at});
+                printing = true;
+            }
+            last = at;
+        }
+        if (printing) {
+            out.back().push_back(last);
+        }
+    }
     return out;
 }
 
@@ -57,8 +154,8 @@ double travel_z_mm(const PrintParams& p) {
     return std::max(kTravelZMm, layer_height_mm(p) + kTravelClearanceMm);
 }
 
-double label_speed_mm_s(const PrintParams& p) {
-    return std::min(kLabelSpeedMmS, speed_for(p, p.safe_flow_mm3_s));
+double tag_speed_mm_s(const PrintParams& p) {
+    return std::min(kTagSpeedMmS, p.safe_flow_mm3_s / (tag_line_mm(p) * tag_height_mm(p)));
 }
 
 int lines_across(const PrintParams& p, const Patch& patch) {
@@ -91,8 +188,11 @@ void add_flow(std::vector<double>& flows, double mm3_s) {
 } // namespace
 
 Range range_around(double limit_mm3_s, bool measured) {
-    return {rounded_flow(limit_mm3_s / kBelowLimit),
-            rounded_flow(limit_mm3_s * (measured ? kAboveMeasuredLimit : kAboveStockLimit))};
+    double high = limit_mm3_s * kAboveMeasuredLimit;
+    if (!measured) {
+        high = std::max(high, std::min(limit_mm3_s * kAboveStockLimit, kStandardHotendTopMm3S));
+    }
+    return {rounded_flow(limit_mm3_s / kBelowLimit), rounded_flow(high)};
 }
 
 Range clamped(Range range, double ceiling_mm3_s) {
@@ -185,8 +285,8 @@ int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patch
         seconds += kSettleMs / 1000.0 + 6.0;
         seconds += tuning::move_seconds(fill_length(p, patch, patch.y_min, patch.y_max),
                                         speed_for(p, patch.flow));
-        for (const Stroke& s : label_strokes(patch)) {
-            seconds += tuning::stroke_length(s) / label_speed_mm_s(p) + 1.0;
+        for (const Stroke& s : tag_strokes(p, patch)) {
+            seconds += tuning::stroke_length(s) / tag_speed_mm_s(p) + 0.1;
         }
     }
     return static_cast<int>(std::lround(seconds));
@@ -196,8 +296,8 @@ double filament_mm(const PrintParams& p, const std::vector<Patch>& patches) {
     double length = 0.0;
     for (const Patch& patch : patches) {
         length += fill_length(p, patch, patch.y_min, patch.y_max) * e_per_mm(p);
-        for (const Stroke& s : label_strokes(patch)) {
-            length += tuning::stroke_length(s) * e_per_mm(p);
+        for (const Stroke& s : tag_strokes(p, patch)) {
+            length += tuning::stroke_length(s) * tag_e_per_mm(p);
         }
     }
     return length;
@@ -215,7 +315,8 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     const double w = line_width_mm(p);
     const double h = layer_height_mm(p);
     const double epm = e_per_mm(p);
-    const double label_f = label_speed_mm_s(p) * 60.0;
+    const double tag_f = tag_speed_mm_s(p) * 60.0;
+    const double tag_epm = tag_e_per_mm(p);
     const double travel_z = travel_z_mm(p);
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int est = estimate_print_seconds(p, patches);
@@ -257,14 +358,23 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     };
 
     auto label = [&](const Patch& patch) {
-        for (const Stroke& s : label_strokes(patch)) {
-            travel(s.front().first, s.front().second);
-            down(h);
+        bool on_tag = false;
+        for (const Stroke& s : tag_strokes(p, patch)) {
+            if (on_tag) {
+                // Across an open digit, or the turn beside one. A retract at each would grind the
+                // short piece of filament a tag takes.
+                line(fmt::format("G1 X{:.3f} Y{:.3f} F{:.0f}", s.front().first, s.front().second,
+                                 travel_f));
+            } else {
+                travel(s.front().first, s.front().second);
+                down(tag_height_mm(p));
+                on_tag = true;
+            }
             for (size_t i = 1; i < s.size(); ++i) {
                 const double length =
                     std::hypot(s[i].first - s[i - 1].first, s[i].second - s[i - 1].second);
                 line(fmt::format("G1 X{:.3f} Y{:.3f} E{:.5f} F{:.0f}", s[i].first, s[i].second,
-                                 length * epm, label_f));
+                                 length * tag_epm, tag_f));
             }
         }
     };

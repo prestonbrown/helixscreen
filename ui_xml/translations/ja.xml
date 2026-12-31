@@ -528,6 +528,8 @@
   <translation tag="App Background" ja="アプリ背景"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." ja="アプリの起動中にエラーが発生しました。一部の機能が利用できない場合があります。"/>
   <translation tag="Appearance" ja="外観"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." ja="一時的に適用しました。保存しないと、次の印刷で以前の高さに戻ります。"/>
+  <translation tag="Applied for now. The next print goes back to the old height." ja="一時的に適用しました。次の印刷で以前の高さに戻ります。"/>
   <translation tag="Applied for this session only: {}" ja="このセッションのみ適用: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ja="{} を linear_advance として適用しました。これは非線形モデルの高速域の傾きです。Klipper は再起動すると忘れます。プリンター設定のエクストルーダーのセクションに、linear_advance として {} を入力してください。"/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ja="{}に適用しました。Klipperは再起動で忘れます: スライサーのフィラメントプロファイルでPressure Advanceに{}を入力するか、スプールに保存してください。"/>
@@ -2358,6 +2360,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ja="対応していないフィラメントとノズルの組み合わせでフローキャリブレーションがオンになっています。"/>
   <translation tag="Flow calibration not allowed for {}" ja="{} はフローキャリブレーションできません"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." ja="スライサーで調整したフロー比は古い値に基づいています。もう一度確認してください。"/>
+  <translation tag="Flow too high" ja="流量が多すぎ"/>
   <translation tag="Flow type" ja="フロータイプ"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ja="フロー: ギアの送り量のうちエクストルーダーが引き込む割合。"/>
   <translation tag="FlowGuard" ja="FlowGuard"/>
@@ -2469,7 +2472,6 @@
   <translation tag="Good evening" ja="こんばんは"/>
   <translation tag="Good match" ja="良好な一致"/>
   <translation tag="Good morning" ja="おはようございます"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." ja="良いパッチは均一で、線が隙間なく接しています。流量が多すぎると隙間や細く粗い線が出ます。左端の最初の数本は無視してください。数値は mm³/s です。"/>
   <translation tag="Got it" ja="了解"/>
   <translation tag="Gradient" ja="グラデーション"/>
   <translation tag="Gray" ja="グレー"/>
@@ -2789,6 +2791,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." ja="距離が正しければ、設定のギア比は別のエクストルーダーのものである可能性があります。"/>
   <translation tag="Ignore" ja="無視"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ja="スクロール後に指を離したときに発生するクリックを無視"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." ja="左端の最初の数本は無視してください。迷ったら1枚はがします。良い線はつながったままです。"/>
   <translation tag="Ignored: never warns" ja="無視：警告しません"/>
   <translation tag="Immediately" ja="すぐに"/>
   <translation tag="Import failed: {}" ja="インポートに失敗しました: {}"/>
@@ -3162,6 +3165,7 @@
   <translation tag="Linear rails interval" ja="リニアレールの間隔"/>
   <translation tag="Lines from other apps mix with tips" ja="他のアプリからの一言をヒントに混ぜて表示"/>
   <translation tag="Lines from other apps replace tips" ja="他のアプリからの一言をヒントの代わりに表示"/>
+  <translation tag="Lines joined" ja="線がつながっている"/>
   <translation tag="Link Spools from Tags" ja="タグからスプールをリンク"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ja="タグが示す Spoolman スプールにスロットをリンク"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." ja="{} のタグを Spoolman スプール #{} にリンクしますか？タグを読み取ると、プリンターがスプールを認識します。"/>
@@ -4172,6 +4176,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" ja="装着後の操作を取り消しました。何も送信していません"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." ja="ドック位置の確認中に、ヘッドの装着またはドックへの戻しに失敗しました。"/>
   <translation tag="Picking up tool" ja="ツールを取得中"/>
+  <translation tag="Pieces missing" ja="欠けがある"/>
   <translation tag="Pill" ja="ピル"/>
   <translation tag="Pin conflict in the configuration" ja="設定でピンが競合しています"/>
   <translation tag="Pin name not valid for this board" ja="このボードでは無効なピン名です"/>
@@ -5718,7 +5723,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" ja="ベッドの手前左の角をタップ"/>
   <translation tag="Tap the bed&apos;s front-right corner" ja="ベッドの手前右の角をタップ"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" ja="十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" ja="隙間のないパッチのうち最も大きい数値をタップ"/>
+  <translation tag="Tap the highest number whose lines are still joined" ja="線がまだつながっているパッチのうち最も大きい数値をタップ"/>
   <translation tag="Tap the light" ja="ライトをタップ"/>
   <translation tag="Tap the nozzle tip" ja="ノズルの先端をタップ"/>
   <translation tag="Tap the part cooling fan" ja="パーツ冷却ファンをタップ"/>
@@ -6377,6 +6382,7 @@
   <translation tag="These tools have no filament loaded:" ja="これらのツールにフィラメントが装填されていません:"/>
   <translation tag="These tools have no matching filament loaded:" ja="これらのツールに一致するフィラメントが装填されていません:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." ja="結果に合うエクストルーダーです。保存するとKlipperが再起動します。"/>
+  <translation tag="Thin lines, dark slits" ja="細い線、暗いすき間"/>
   <translation tag="Third" ja="3回目"/>
   <translation tag="This .3mf has no sliced plate to print." ja="この .3mf には印刷できるスライス済みプレートがありません。"/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." ja="この .3mf はキューに追加する前に G-code に変換する必要があります。ここから印刷してください。"/>

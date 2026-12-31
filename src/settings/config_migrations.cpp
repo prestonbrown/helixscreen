@@ -105,9 +105,7 @@ static void move_single_printer_under_printers(json& config) {
 
     json printer_data = *printer_obj;
 
-    // A printer with no LEDs gets an explicit empty selection. Config::init()
-    // fills an absent leds block with a placeholder strip and selects it, which
-    // would pre-select an LED the printer does not have.
+    // A printer with no LEDs gets an explicit empty selection.
     if (!ju::has_member(printer_data, "leds")) {
         printer_data["leds"] = {{"selected", json::array()}};
     }

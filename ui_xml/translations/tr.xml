@@ -528,6 +528,8 @@
   <translation tag="App Background" tr="Uygulama Arka Planı"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." tr="Uygulama açılırken hata oluştu. Bazı özellikler kullanılamayabilir."/>
   <translation tag="Appearance" tr="Görünüm"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." tr="Şimdilik uygulandı. Kaydedin, yoksa sonraki baskı eski yüksekliğe döner."/>
+  <translation tag="Applied for now. The next print goes back to the old height." tr="Şimdilik uygulandı. Sonraki baskı eski yüksekliğe döner."/>
   <translation tag="Applied for this session only: {}" tr="Yalnızca bu oturum için uygulandı: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." tr="{} için doğrusal olmayan modelin yüksek hız eğimi linear_advance olarak uygulandı. Klipper yeniden başlatılınca bu ayarı unutur; ekstrüder yapılandırmasına linear_advance = {} ekleyin."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." tr="{} için uygulandı. Klipper yeniden başlatıldığında ayarı unutur; dilimleyicinizin filament profilinde Pressure Advance değerini {} yapın veya makaraya kaydedin."/>
@@ -2358,6 +2360,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." tr="Akış kalibrasyonu desteklemeyen bir filament ve nozul çifti için etkinleştirilmiş."/>
   <translation tag="Flow calibration not allowed for {}" tr="{} için akış kalibrasyonuna izin verilmiyor"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." tr="Dilimleyicide ayarlanan akış oranları eski değere göreydi. Yeniden kontrol edin."/>
+  <translation tag="Flow too high" tr="Akış çok yüksek"/>
   <translation tag="Flow type" tr="Akış türü"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." tr="Akış: dişlinin beslediğinin ne kadarını ekstrüderin aldığı."/>
   <translation tag="FlowGuard" tr="FlowGuard"/>
@@ -2469,7 +2472,6 @@
   <translation tag="Good evening" tr="İyi akşamlar"/>
   <translation tag="Good match" tr="İyi uyum"/>
   <translation tag="Good morning" tr="Günaydın"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." tr="İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Soldaki ilk çizgileri dikkate almayın. Sayılar mm³/s cinsindendir."/>
   <translation tag="Got it" tr="Anladım"/>
   <translation tag="Gradient" tr="Gradyan"/>
   <translation tag="Gray" tr="Gri"/>
@@ -2649,7 +2651,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." tr="Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."/>
   <translation tag="Holding {}: the rest print at this height" tr="{} korunuyor: kalan şeritler bu yükseklikte basılır"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" tr="Fan değişimlerinde sıcaklığı daha kararlı tutar · +3 dk"/>
-  <translation tag="Home" tr="Ana Ekran"/>
+  <translation tag="Home" tr="Referansla"/>
   <translation tag="Home &amp; Continue" tr="Referansla ve Devam Et"/>
   <translation tag="Home All" tr="Tüm Eksenleri Referansla"/>
   <translation tag="Home Selector" tr="Referanslama Seçimi"/>
@@ -2789,6 +2791,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." tr="Doğruysalar yapılandırmadaki dişli oranı muhtemelen başka bir ekstrüdere ait."/>
   <translation tag="Ignore" tr="Yoksay"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" tr="Kaydırmadan sonra parmağınızı kaldırırken oluşan tıklamayı yok say"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." tr="Soldaki ilk çizgileri dikkate almayın. Emin değil misiniz? Bir alanı sökün: iyi çizgiler bitişik kalır."/>
   <translation tag="Ignored: never warns" tr="Yok sayıldı: uyarı vermez"/>
   <translation tag="Immediately" tr="Hemen"/>
   <translation tag="Import failed: {}" tr="İçe aktarma başarısız: {}"/>
@@ -3162,6 +3165,7 @@
   <translation tag="Linear rails interval" tr="Lineer Ray Bakım Aralığı"/>
   <translation tag="Lines from other apps mix with tips" tr="Diğer uygulamaların satırları ipuçlarıyla birlikte gösterilir"/>
   <translation tag="Lines from other apps replace tips" tr="Diğer uygulamaların satırları ipuçlarının yerini alır"/>
+  <translation tag="Lines joined" tr="Çizgiler bitişik"/>
   <translation tag="Link Spools from Tags" tr="Etiketlerden makara eşleştir"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" tr="Yuvayı, etiketinin gösterdiği Spoolman makarasına bağla"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." tr="{} üzerindeki etiket Spoolman makarası #{} ile eşleştirilsin mi? Yazıcı etiketi okuduğunda makarayı tanır."/>
@@ -4172,6 +4176,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" tr="Alma adımı iptal edildi; komut gönderilmedi"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." tr="Kafanın yuva konumu kontrol edilirken kafayı alma veya park etme başarısız oldu."/>
   <translation tag="Picking up tool" tr="Baskı kafası alınıyor"/>
+  <translation tag="Pieces missing" tr="Eksik parçalar var"/>
   <translation tag="Pill" tr="Hap"/>
   <translation tag="Pin conflict in the configuration" tr="Yapılandırmada pin çakışması"/>
   <translation tag="Pin name not valid for this board" tr="Pin adı bu kart için geçersiz"/>
@@ -5718,7 +5723,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" tr="Tablanın sol ön köşesine dokunun"/>
   <translation tag="Tap the bed&apos;s front-right corner" tr="Tablanın sağ ön köşesine dokunun"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" tr="Artı işaretine dokunun (3 noktadan %1$d.&apos;si) — %3$d dokunuştan %2$d.&apos;si"/>
-  <translation tag="Tap the highest number whose patch has no gaps" tr="Alanında boşluk olmayan en yüksek sayıya dokunun"/>
+  <translation tag="Tap the highest number whose lines are still joined" tr="Çizgileri hâlâ bitişik olan en yüksek sayıya dokunun"/>
   <translation tag="Tap the light" tr="Işığa dokunun"/>
   <translation tag="Tap the nozzle tip" tr="Nozul ucuna dokunun"/>
   <translation tag="Tap the part cooling fan" tr="Parça soğutma fanına dokunun"/>
@@ -6377,6 +6382,7 @@
   <translation tag="These tools have no filament loaded:" tr="Bu kafalarda filament yüklü değil:"/>
   <translation tag="These tools have no matching filament loaded:" tr="Bu kafalarda eşleşen filament yüklü değil:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." tr="Bunlar sonucu açıklar. Kaydetmek Klipper&apos;ı yeniden başlatır."/>
+  <translation tag="Thin lines, dark slits" tr="İnce çizgiler, koyu yarıklar"/>
   <translation tag="Third" tr="Üçüncü"/>
   <translation tag="This .3mf has no sliced plate to print." tr="Bu .3mf dosyasında yazdırılacak dilimlenmiş tabla bulunmuyor."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." tr="Bu .3mf dosyası sıraya alınmadan önce G-code&apos;a dönüştürülmelidir. Bunun yerine buradan yazdırın."/>

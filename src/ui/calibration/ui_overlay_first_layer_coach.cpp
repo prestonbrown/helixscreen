@@ -31,10 +31,12 @@
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "system/usage_actions.h"
 #include "tool_state.h"
+#include "z_offset_persistence.h"
 #include "z_offset_utils.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -279,6 +281,9 @@ std::string FirstLayerCoachOverlay::refusal_text(Refusal r) {
                      "Add this line to printer.cfg, restart Klipper, and try again: [respond]");
     case Refusal::NoRoom:
         return lv_tr("The bed is too small for the test strips, or its size is unknown.");
+    case Refusal::StoresSteps:
+        return lv_tr("Each head keeps its own Z offset on this printer. Use its tool offset "
+                     "calibration instead.");
     case Refusal::None:
         break;
     }
@@ -300,6 +305,9 @@ void FirstLayerCoachOverlay::select_answer(int answer) {
 
 Refusal FirstLayerCoachOverlay::current_refusal() const {
     auto& state = get_printer_state();
+    if (helix::zoffset::firmware_applies_z_offset_per_head(state.get_discovery())) {
+        return Refusal::StoresSteps;
+    }
     std::optional<int> offset;
     if (state.motion_state().z_offset_reported()) {
         offset = helix::zoffset::displayed_z_offset_microns(state);
@@ -566,6 +574,9 @@ void FirstLayerCoachOverlay::delete_test_file() {
 
 void FirstLayerCoachOverlay::begin_observing() {
     auto& state = get_printer_state();
+    offset_before_ = helix::zoffset::displayed_z_offset_microns(state);
+    pending_before_ = state.motion_state().get_pending_z_offset_delta();
+    run_tool_ = -1;
     const auto lifetime = state.get_subjects_lifetime();
     // What the printer reported, never the value zoffset::adjust() publishes
     // ahead of it: a send the printer never applied must not count as printed.
@@ -650,6 +661,7 @@ void FirstLayerCoachOverlay::on_print_state(PrintJobState state) {
         spdlog::info("[{}] Test print ended; {} strips to judge", get_name(),
                      run_pass_.relative_microns.size());
     } else {
+        settle_adjustment();
         fail_start(lv_tr("The print ended before the first strip. Nothing was changed."));
     }
 }
@@ -659,6 +671,9 @@ void FirstLayerCoachOverlay::on_gcode_line(const std::string& line) {
         return;
     }
     if (session_.on_gcode_response(line)) {
+        if (const int tool = helix::ToolState::instance().active_tool_index(); tool >= 0) {
+            run_tool_ = tool;
+        }
         refresh_running();
         refresh_map();
     }
@@ -713,14 +728,53 @@ void FirstLayerCoachOverlay::send_adjustment(const Session::Adjustment& a) {
     // print the target goes through the Z-offset tools' route from what the
     // printer shows, which knows the firmwares that clear the offset at the end.
     const bool printing = stage_ == STARTING || stage_ == RUNNING;
+    if (!printing && blocked_after_print() != nullptr) {
+        return;
+    }
     const int base = printing ? a.target_microns - a.delta_microns
                               : helix::zoffset::displayed_z_offset_microns(state);
     const int delta = a.target_microns - base;
-    if (delta == 0) {
-        return;
+    // The offset shown counts a step the printer refused, so once the print is over
+    // the target itself is sent, and also when only the printer's own report differs.
+    const bool absolute =
+        !printing && !helix::zoffset::firmware_applies_z_offset_per_head(state.get_discovery());
+    const int held = helix::zoffset::displayed_z_offset_microns(
+        lv_subject_get_int(state.motion_state().get_reported_z_offset_subject()),
+        state.get_persisted_z_offset_microns(),
+        lv_subject_get_int(state.print_state().get_print_active_subject()) != 0,
+        state.profile_state().z_offset_reapplied_per_head());
+    if (delta != 0 || (absolute && held != a.target_microns)) {
+        spdlog::info("[{}] Z offset {} um -> {} um", get_name(), base, a.target_microns);
+        helix::zoffset::adjust(api_, &state, base / 1000.0, base / 1000.0, delta / 1000.0,
+                               absolute);
     }
-    spdlog::info("[{}] Z offset {} um -> {} um", get_name(), base, a.target_microns);
-    helix::zoffset::adjust(api_, &state, base / 1000.0, base / 1000.0, delta / 1000.0);
+    if (!printing) {
+        settle_adjustment();
+    }
+}
+
+const char* FirstLayerCoachOverlay::blocked_after_print() const {
+    // RAW_PRINT_STATE_OK: any job on the printer, whoever started it.
+    if (printer_has_job(get_printer_state().print_state().get_print_job_state())) {
+        return lv_tr("A print is running. Apply the result after it ends.");
+    }
+    // A parked head (no active tool) is still the one that printed.
+    const int tool = helix::ToolState::instance().active_tool_index();
+    if (tool >= 0 && run_tool_ >= 0 && tool != run_tool_) {
+        return lv_tr("A different toolhead than the one asked for is on the carriage.");
+    }
+    return nullptr;
+}
+
+void FirstLayerCoachOverlay::settle_adjustment() {
+    // The steps sent do not add up to what changed: the file puts the start offset
+    // back itself, and a print start can drop the unsaved adjustment.
+    // A start the printer set itself (a head's or a material's own offset) replaced
+    // the adjustment from before; the strips were judged without it.
+    const int start = session_.start_microns();
+    const int pending = (start == offset_before_ ? pending_before_ : 0) +
+                        session_.result_microns().value_or(start) - start;
+    helix::zoffset::settle_adjustment(get_printer_state(), pending);
 }
 
 void FirstLayerCoachOverlay::back_off(bool to_start) {
@@ -948,7 +1002,14 @@ void FirstLayerCoachOverlay::refresh_judging() {
 }
 
 void FirstLayerCoachOverlay::pick() {
-    if (stage_ != JUDGE || !session_.pick_strip(judged_)) {
+    if (stage_ != JUDGE) {
+        return;
+    }
+    if (const char* blocked = blocked_after_print()) {
+        ToastManager::instance().show(ToastSeverity::WARNING, blocked);
+        return;
+    }
+    if (!session_.pick_strip(judged_)) {
         return;
     }
     refinement_ = session_.refinement();
@@ -969,9 +1030,6 @@ void FirstLayerCoachOverlay::show_result() {
     }
     lv_subject_set_string(&result_offset_, result ? offset_text(*result).c_str() : "--");
     lv_subject_set_string(&before_offset_, offset_text(session_.start_microns()).c_str());
-    lv_subject_set_string(&result_note_,
-                          lv_tr("Applied: the next print uses it. Save it to keep it after a "
-                                "restart."));
     std::string refine_text;
     if (refinement_) {
         switch (refinement_->kind) {
@@ -993,11 +1051,21 @@ void FirstLayerCoachOverlay::show_result() {
 
     const auto timing =
         helix::zoffset::save_timing(helix::zoffset::current_save_route(), job_holds_machine_now());
-    lv_subject_set_int(&can_save_, timing == helix::zoffset::SaveTiming::Nothing ? 0 : 1);
+    const bool can_save = timing != helix::zoffset::SaveTiming::Nothing;
+    const bool lost_unsaved = helix::zoffset::next_print_drops_adjustment();
+    lv_subject_set_int(&can_save_, can_save ? 1 : 0);
+    const char* note =
+        lv_tr("Applied: the next print uses it. Save it to keep it after a restart.");
+    if (lost_unsaved) {
+        note = can_save ? lv_tr("Applied for now. Save it, or the next print goes back to the old "
+                                "height.")
+                        : lv_tr("Applied for now. The next print goes back to the old height.");
+    }
+    lv_subject_set_string(&result_note_, note);
     lv_subject_set_string(
-        &save_note_, timing == helix::zoffset::SaveTiming::Nothing
-                         ? lv_tr("This printer keeps the Z offset on its own: nothing to save.")
-                         : "");
+        &save_note_, can_save || lost_unsaved
+                         ? ""
+                         : lv_tr("This printer keeps the Z offset on its own: nothing to save."));
 }
 
 void FirstLayerCoachOverlay::refine() {

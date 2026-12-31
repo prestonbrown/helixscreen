@@ -1,5 +1,11 @@
 locale: it
 translations:
+  'Tap the highest number whose lines are still joined': 'Tocca il numero più alto le cui linee sono ancora unite'
+  'Lines joined': 'Linee unite'
+  'Flow too high': 'Flusso troppo alto'
+  'Thin lines, dark slits': 'Linee sottili, fessure scure'
+  'Pieces missing': 'Pezzi mancanti'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Ignora le prime linee a sinistra. Dubbi? Stacca una zona: le linee buone restano unite.'
   Always show E-Stop: Mostra sempre l'arresto emergenza
   Keep the button up when nothing is printing: Mantieni il pulsante visibile quando non si stampa
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Mostra qui sotto una shell di questa macchina. Chiunque davanti allo schermo potrà eseguirvi comandi.'
@@ -618,6 +624,8 @@ translations:
   : "Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione, inseriscilo come Pressure advance nel profilo filamento del tuo slicer o salvalo sulla bobina."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Applicato a {}. Klipper dimentica il valore al riavvio: salva {} nella configurazione o inseriscilo come Pressure advance nel profilo filamento del tuo slicer.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Applicato per ora. Salvalo, altrimenti la prossima stampa tornerà all''altezza precedente.'
+  'Applied for now. The next print goes back to the old height.': 'Applicato per ora. La prossima stampa tornerà all''altezza precedente.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Applicato: la prossima stampa lo usa. Salvalo per mantenerlo dopo un riavvio.'
   Applies after the next Klipper restart: "Si applica dopo il prossimo riavvio di Klipper"
   Applies to: Si applica a
@@ -2620,8 +2628,6 @@ translations:
   Good evening: "Buonasera"
   Good match: "Buona corrispondenza"
   Good morning: "Buongiorno"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Le zone buone sono uniformi, con linee che si toccano. Troppo flusso lascia vuoti o linee sottili e ruvide. Ignora le prime linee a sinistra. I numeri sono in mm³/s.'
   Got it: Capito
   Gradient: Sfumato
   Gray: Grigio
@@ -5888,7 +5894,6 @@ translations:
   Tap the bed's front-left corner: 'Tocca l''angolo anteriore sinistro del piano'
   Tap the bed's front-right corner: 'Tocca l''angolo anteriore destro del piano'
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tocca il mirino (punto %1$d di 3) — tocco %2$d di %3$d
-  Tap the highest number whose patch has no gaps: 'Tocca il numero più alto la cui zona non ha vuoti'
   Tap the light: Tocca la luce
   Tap the nozzle tip: 'Tocca la punta dell''ugello'
   Tap the part cooling fan: Tocca la ventola raffreddamento pezzo

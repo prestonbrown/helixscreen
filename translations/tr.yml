@@ -1,5 +1,11 @@
 locale: tr
 translations:
+  'Tap the highest number whose lines are still joined': 'Çizgileri hâlâ bitişik olan en yüksek sayıya dokunun'
+  'Lines joined': 'Çizgiler bitişik'
+  'Flow too high': 'Akış çok yüksek'
+  'Thin lines, dark slits': 'İnce çizgiler, koyu yarıklar'
+  'Pieces missing': 'Eksik parçalar var'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Soldaki ilk çizgileri dikkate almayın. Emin değil misiniz? Bir alanı sökün: iyi çizgiler bitişik kalır.'
   "Always show E-Stop": "Acil Durdurma Her Zaman Görünsün"
   "Keep the button up when nothing is printing": "Baskı yokken de düğme ekranda kalsın"
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Bu cihazda aşağıda bir komut kabuğu gösterir. Böylece ekranı kullanan herkes cihazda komut çalıştırabilir.'
@@ -2589,8 +2595,6 @@ translations:
   Good evening: "İyi akşamlar"
   "Good match": "İyi uyum"
   Good morning: "Günaydın"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'İyi alanlar düzgündür ve çizgileri birbirine değer. Fazla akış boşluk ya da ince, pürüzlü çizgiler bırakır. Soldaki ilk çizgileri dikkate almayın. Sayılar mm³/s cinsindendir.'
   "Got it": "Anladım"
   "Gradient": "Gradyan"
   "Gray": "Gri"
@@ -2765,7 +2769,7 @@ translations:
   "Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.": "{} parçasını kafaya tam oturtun. Mandal kilitlendiğinde takılı takım hâline gelir."
   "Holding nozzle at {} to purge previous filament.": "Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."
   "Holds temperature better when the fan changes · +3 min": "Fan değişimlerinde sıcaklığı daha kararlı tutar · +3 dk"
-  "Home": "Ana Ekran"
+  "Home": "Referansla"
   "Home & Continue": "Referansla ve Devam Et"
   "Home All": "Tüm Eksenleri Referansla"
   "Home X and Y before Z": "Z ekseninden önce X ve Y eksenlerini referanslayın"
@@ -5813,7 +5817,6 @@ translations:
   "Tap the bed's front-left corner": "Tablanın sol ön köşesine dokunun"
   "Tap the bed's front-right corner": "Tablanın sağ ön köşesine dokunun"
   "Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d": "Artı işaretine dokunun (3 noktadan %1$d.'si) — %3$d dokunuştan %2$d.'si"
-  Tap the highest number whose patch has no gaps: 'Alanında boşluk olmayan en yüksek sayıya dokunun'
   "Tap the light": "Işığa dokunun"
   "Tap the nozzle tip": "Nozul ucuna dokunun"
   "Tap the part cooling fan": "Parça soğutma fanına dokunun"
@@ -7879,6 +7882,8 @@ translations:
   "About right": "Uygun görünüyor"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{} için uygulandı. Klipper yeniden başlatılınca ayarı unutur; {} değerini yapılandırmaya veya dilimleyici filament profilindeki Pressure Advance ayarına kaydedin.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Şimdilik uygulandı. Kaydedin, yoksa sonraki baskı eski yüksekliğe döner.'
+  'Applied for now. The next print goes back to the old height.': 'Şimdilik uygulandı. Sonraki baskı eski yüksekliğe döner.'
   "Applied: the next print uses it. Save it to keep it after a restart.": "Uygulandı: sonraki baskıda kullanılır. Yeniden başlatma sonrasında korumak için kaydedin."
   "Back to start height": "Başlangıç yüksekliğine dön"
   "Back up one step": "Bir adım geri dön"

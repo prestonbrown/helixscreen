@@ -162,6 +162,12 @@ std::shared_ptr<const std::vector<MaterialInfo>> materials();
 // NAMESPACE_OK: extends filament::, the material table's existing namespace
 std::shared_ptr<const std::vector<MaterialInfo>> shipped_materials();
 
+/// What OrcaSlicer's profiles for @p printer (its printer database name) say it
+/// melts of @p material, mm³/s: the generic profile's limit on a 0.4 mm nozzle.
+/// 0 when they state none, or the same as the material type's own.
+// NAMESPACE_OK: extends filament::, the material table's existing namespace
+[[nodiscard]] float printer_max_flow(const std::string& printer, const std::string& material);
+
 /// Re-read the shipped asset and the user overlay from their default paths.
 // NAMESPACE_OK: extends filament::, the material table's existing namespace
 void reload_materials();

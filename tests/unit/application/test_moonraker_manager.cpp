@@ -21,9 +21,6 @@
 
 using namespace helix;
 
-// PrinterDetector::auto_detect_and_save() keeps a saved printer type, so
-// MoonrakerManager::init() settles it from HELIX_MOCK_PRINTER first.
-
 #include "config.h"
 #include "wizard_config_paths.h"
 
@@ -94,28 +91,10 @@ TEST_CASE("should_start_print_collector arms on a fresh print only",
     }
 }
 
-// Shutdown Observer Release Contract (generalized; original: issue #888)
-// `Application::shutdown()` deinit's all PrinterState subjects via
-// StaticSubjectRegistry::deinit_all() BEFORE destroying singletons that the
-// Application owns directly (m_moonraker, etc.). Subject memory is freed at
-// that point, so any ObserverGuard member whose dtor still calls
-// lv_observer_delete() — i.e. any member its class's own shutdown() does not end
-// with reset() (lifetime-token checked) or release() — segfaults during teardown.
-//
-// Every class in the SHUTDOWN_OBSERVER_CLASSES table below is structurally
-// checked for this contract (#888).
-//
-// **When to add a class to the table:** when the class is owned by
-// Application as a unique_ptr that's destroyed AFTER
-// StaticSubjectRegistry::deinit_all() in Application::shutdown() (search for
-// the deinit_all() call to find the boundary), AND the class observes static
-// PrinterState/AmsState subjects via ObserverGuard members. New singletons
-// reset()'d *before* deinit_all() don't need this — their observers are
-// removed cleanly while subjects are still alive.
-//
-// The test parses both header and impl. It catches the structural mistake
-// of adding a new ObserverGuard member without a matching release() call,
-// without needing to spin up the class's full dependency graph.
+// Application::shutdown() deinit's every PrinterState subject before it destroys
+// the singletons it owns, so an ObserverGuard member its class's shutdown() does
+// not end with reset() or release() crashes at teardown (#888). A class belongs
+// in the table below when Application destroys it after that deinit_all().
 
 namespace {
 
@@ -131,9 +110,6 @@ std::string read_file(const std::string& path) {
 
 std::set<std::string> extract_observer_guard_members(const std::string& header) {
     std::set<std::string> members;
-    // Match: optional whitespace, "ObserverGuard" (with optional helix:: qual),
-    // whitespace, identifier, ";". Captures m_-prefixed names and trailing-
-    // underscore names so the contract works for both naming conventions.
     std::regex re(R"((?:helix::)?ObserverGuard\s+([A-Za-z][A-Za-z0-9_]*)\s*;)");
     auto begin = std::sregex_iterator(header.begin(), header.end(), re);
     auto end = std::sregex_iterator();
@@ -143,10 +119,7 @@ std::set<std::string> extract_observer_guard_members(const std::string& header) 
     return members;
 }
 
-// Body of <ClassName>::<methodName>(), from the signature's opening brace to its
-// match via a brace-balance state machine. Empty when the signature is not found.
-// Nested lambdas are included, which is what callers parsing registration sites
-// need — those live inside the discovery lambdas, not at statement level.
+// Body of <ClassName>::<methodName>(), nested lambdas included. Empty when not found.
 std::string extract_method_body(const std::string& impl, const std::string& class_name,
                                 const std::string& method_name) {
     std::regex sig_re("(?:void|bool|int)\\s+" + class_name + "::" + method_name +
@@ -171,7 +144,6 @@ std::string extract_method_body(const std::string& impl, const std::string& clas
 std::set<std::string> extract_ended_members_in_method(const std::string& impl,
                                                       const std::string& class_name,
                                                       const std::string& method_name) {
-    // Extract `member.release();` and `member.reset();` calls from the method body.
     std::string body = extract_method_body(impl, class_name, method_name);
     if (body.empty()) {
         return {};
@@ -195,9 +167,6 @@ struct ShutdownObserverContract {
     int min_expected_members; // Sanity guard for the regex parser.
 };
 
-// Classes whose destructor runs AFTER StaticSubjectRegistry::deinit_all() in
-// Application::shutdown(). Add new entries when the same risk pattern
-// appears — see comment block above for criteria.
 const std::vector<ShutdownObserverContract>& shutdown_observer_classes() {
     static const std::vector<ShutdownObserverContract> contracts = {
         {"include/moonraker_manager.h", "src/application/moonraker_manager.cpp", "MoonrakerManager",
@@ -478,8 +447,7 @@ namespace {
 class ManagerCollectorArmingFixture : public ApplicationTestFixture {
   public:
     ManagerCollectorArmingFixture() {
-        // The global PrinterState the observer registers on; park it in
-        // STANDBY so the write below is a real no-job -> PRINTING edge.
+        // Parked in STANDBY, so a write of PRINTING is a real no-job edge.
         auto& ps = get_printer_state();
         ps.init_subjects(false);
         lv_subject_set_int(ps.print_state().get_print_state_enum_subject(),
@@ -491,9 +459,7 @@ class ManagerCollectorArmingFixture : public ApplicationTestFixture {
 
     ~ManagerCollectorArmingFixture() override {
         mgr.shutdown();
-        // create_api() handed this manager's API to app_globals and three
-        // singletons; null them so nothing later in the binary dereferences
-        // the freed instance.
+        // create_api() handed this API to app_globals and three singletons.
         set_moonraker_api(nullptr);
         AmsState::instance().set_moonraker_api(nullptr);
         FilamentSensorManager::instance().set_moonraker_api(nullptr);
@@ -505,13 +471,6 @@ class ManagerCollectorArmingFixture : public ApplicationTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ManagerCollectorArmingFixture, "shutdown clears the global client it installed",
-                 "[application][moonraker_manager]") {
-    REQUIRE(get_moonraker_client() != nullptr);
-    mgr.shutdown();
-    CHECK(get_moonraker_client() == nullptr);
-}
 
 TEST_CASE_METHOD(ManagerCollectorArmingFixture,
                  "a homed_axes change reaches the armed collector without a timer tick",
@@ -569,6 +528,43 @@ TEST_CASE_METHOD(ManagerCollectorArmingFixture,
     second->stop();
 }
 
+TEST_CASE_METHOD(ManagerCollectorArmingFixture,
+                 "a resume ends the preparation only once the start is over",
+                 "[application][print_start]") {
+    auto& print = get_printer_state().print_state();
+    const auto set = [](lv_subject_t* subject, int value) {
+        lv_subject_set_int(subject, value);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const auto job = [&](PrintJobState state) {
+        set(print.get_print_state_enum_subject(), static_cast<int>(state));
+    };
+    // A printer that reports layers, so a purge alone ends nothing.
+    print.update_from_status({{"print_stats", {{"info", {{"current_layer", 0}}}}}});
+    set(print.get_print_active_subject(), 1);
+    const auto collector = mgr.print_start_collector();
+    const struct {
+        const char* name;
+        int duration, layer;
+        bool preparing;
+    } rows[] = {{"pause in the start", 0, 0, true},
+                {"pause after a purge", 20, 0, true},
+                {"pause in the print", 20, 1, false}};
+    for (const auto& r : rows) {
+        INFO(r.name);
+        job(PrintJobState::STANDBY);
+        set(print.get_print_duration_subject(), 0);
+        set(print.get_print_layer_current_subject(), 0);
+        job(PrintJobState::PRINTING);
+        set(print.get_print_duration_subject(), r.duration);
+        set(print.get_print_layer_current_subject(), r.layer);
+        job(PrintJobState::PAUSED);
+        job(PrintJobState::PRINTING);
+        CHECK(collector->is_active() == r.preparing);
+        collector->stop();
+    }
+}
+
 TEST_CASE("MoonrakerManager takes back a connection a connection test made its own",
           "[application][moonraker_manager][reconnect]") {
     MoonrakerManager manager;
@@ -614,12 +610,14 @@ TEST_CASE("MoonrakerManager redials a test connection that closed before it took
 }
 
 TEST_CASE_METHOD(ManagerCollectorArmingFixture,
-                 "shutdown drops the stop-reason tracker before the client it taps",
+                 "shutdown drops the stop-reason tracker and the global client",
                  "[application][moonraker_manager][stop_reason]") {
     // The tracker unregisters from its client when destroyed; outliving shutdown
     // would make that call on the freed client.
     mgr.init_print_stop_reason();
     REQUIRE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
+    REQUIRE(get_moonraker_client() != nullptr);
     mgr.shutdown();
     CHECK_FALSE(helix::MoonrakerManagerTestAccess::tracks_stop_reason(mgr));
+    CHECK(get_moonraker_client() == nullptr);
 }

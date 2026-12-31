@@ -1,5 +1,11 @@
 locale: ja
 translations:
+  'Tap the highest number whose lines are still joined': '線がまだつながっているパッチのうち最も大きい数値をタップ'
+  'Lines joined': '線がつながっている'
+  'Flow too high': '流量が多すぎ'
+  'Thin lines, dark slits': '細い線、暗いすき間'
+  'Pieces missing': '欠けがある'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': '左端の最初の数本は無視してください。迷ったら1枚はがします。良い線はつながったままです。'
   Always show E-Stop: 緊急停止を常に表示
   Keep the button up when nothing is printing: 印刷していないときもボタンを表示
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
@@ -618,6 +624,8 @@ translations:
   : "{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力してください。'
+  'Applied for now. Save it, or the next print goes back to the old height.': '一時的に適用しました。保存しないと、次の印刷で以前の高さに戻ります。'
+  'Applied for now. The next print goes back to the old height.': '一時的に適用しました。次の印刷で以前の高さに戻ります。'
   'Applied: the next print uses it. Save it to keep it after a restart.': '適用しました: 次の印刷で使われます。再起動後も残すには保存してください。'
   Applies after the next Klipper restart: "次回のKlipper再起動後に適用されます"
   Applies to: 適用対象
@@ -2620,8 +2628,6 @@ translations:
   Good evening: "こんばんは"
   Good match: "良好な一致"
   Good morning: "おはようございます"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : '良いパッチは均一で、線が隙間なく接しています。流量が多すぎると隙間や細く粗い線が出ます。左端の最初の数本は無視してください。数値は mm³/s です。'
   Got it: 了解
   Gradient: グラデーション
   Gray: グレー
@@ -5888,7 +5894,6 @@ translations:
   Tap the bed's front-left corner: ベッドの手前左の角をタップ
   Tap the bed's front-right corner: ベッドの手前右の角をタップ
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d
-  Tap the highest number whose patch has no gaps: '隙間のないパッチのうち最も大きい数値をタップ'
   Tap the light: ライトをタップ
   Tap the nozzle tip: ノズルの先端をタップ
   Tap the part cooling fan: パーツ冷却ファンをタップ

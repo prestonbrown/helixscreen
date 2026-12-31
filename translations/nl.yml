@@ -1,5 +1,11 @@
 locale: nl
 translations:
+  'Tap the highest number whose lines are still joined': 'Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten'
+  'Lines joined': 'Lijnen aaneen'
+  'Flow too high': 'Flow te hoog'
+  'Thin lines, dark slits': 'Dunne lijnen, donkere spleten'
+  'Pieces missing': 'Stukken ontbreken'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Negeer de eerste lijnen links. Twijfel je? Trek een vlak los: goede lijnen blijven aaneen.'
   Always show E-Stop: Noodstop altijd tonen
   Keep the button up when nothing is printing: Knop zichtbaar houden als er niet geprint wordt
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Toon hieronder een shell op deze machine. Iedereen bij het scherm kan er dan commando''s op uitvoeren.'
@@ -618,6 +624,8 @@ translations:
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config, vul het in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config of vul het in als pressure advance in het filamentprofiel van je slicer.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Voorlopig toegepast. Sla het op, anders gaat de volgende print terug naar de oude hoogte.'
+  'Applied for now. The next print goes back to the old height.': 'Voorlopig toegepast. De volgende print gaat terug naar de oude hoogte.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Toegepast: de volgende print gebruikt het. Sla het op om het na een herstart te behouden.'
   Applies after the next Klipper restart: Geldt na de volgende Klipper-herstart
   Applies to: Geldt voor
@@ -2634,8 +2642,6 @@ translations:
   Good evening: "Goedenavond"
   Good match: Goede match
   Good morning: "Goedemorgen"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Goede vlakken zijn gelijkmatig, met lijnen die elkaar raken. Te veel flow geeft gaten of dunne, ruwe lijnen. Negeer de eerste lijnen links. Getallen zijn mm³/s.'
   Got it: Begrepen
   Gradient: Verloop
   Gray: Grijs
@@ -5987,7 +5993,6 @@ translations:
   Tap the bed's front-left corner: Tik op de linkervoorhoek van het bed
   Tap the bed's front-right corner: Tik op de rechtervoorhoek van het bed
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tik op het kruisje (punt %1$d van 3) — aanraking %2$d van %3$d
-  Tap the highest number whose patch has no gaps: 'Tik op het hoogste getal waarvan het vlak geen gaten heeft'
   Tap the light: Tik op de verlichting
   Tap the nozzle tip: Tik op de punt van de nozzle
   Tap the part cooling fan: Tik op de printkoelventilator

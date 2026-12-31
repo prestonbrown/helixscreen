@@ -573,6 +573,8 @@
   <translation tag="App Background" ru="Фон приложения"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." ru="При запуске приложения произошла ошибка. Некоторые функции могут быть недоступны."/>
   <translation tag="Appearance" ru="Внешний вид"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." ru="Применено временно. Сохраните, иначе следующая печать вернётся к прежней высоте."/>
+  <translation tag="Applied for now. The next print goes back to the old height." ru="Применено временно. Следующая печать вернётся к прежней высоте."/>
   <translation tag="Applied for this session only: {}" ru="Применено только на этот сеанс: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ru="Применено к {} как linear_advance, наклон нелинейной модели на высокой скорости. Klipper забывает это при перезапуске: введите {} как linear_advance в секции экструдера конфигурации."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ru="Применено к {}. Klipper забудет значение после перезапуска: укажите {} как Pressure Advance в профиле филамента в слайсере или сохраните его на катушку."/>
@@ -2415,6 +2417,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ru="Калибровка потока включена для пары филамента и сопла, где она недоступна."/>
   <translation tag="Flow calibration not allowed for {}" ru="Калибровка потока недоступна: {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." ru="Коэффициенты потока в слайсере настроены по старому значению. Проверьте их снова."/>
+  <translation tag="Flow too high" ru="Слишком большой поток"/>
   <translation tag="Flow type" ru="Тип потока"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ru="Поток: какую долю подачи шестерни забирает экструдер."/>
   <translation tag="FlowGuard" ru="FlowGuard"/>
@@ -2529,7 +2532,6 @@
   <translation tag="Good evening" ru="Добрый вечер"/>
   <translation tag="Good match" ru="Хорошее совпадение"/>
   <translation tag="Good morning" ru="Доброе утро"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." ru="Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Не учитывайте первые линии слева. Числа в мм³/с."/>
   <translation tag="Got it" ru="Понятно"/>
   <translation tag="Gradient" ru="Градиент"/>
   <translation tag="Gray" ru="Серый"/>
@@ -2709,7 +2711,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." ru="Удержание сопла при {} для очистки от предыдущего филамента."/>
   <translation tag="Holding {}: the rest print at this height" ru="Держим {}: остальное печатается на этой высоте"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" ru="Лучше держит температуру при смене оборотов вентилятора · +3 мин"/>
-  <translation tag="Home" ru="Главная"/>
+  <translation tag="Home" ru="Парковка"/>
   <translation tag="Home &amp; Continue" ru="Запарковать и продолжить"/>
   <translation tag="Home All" ru="Парковка всех осей"/>
   <translation tag="Home Selector" ru="Парковать селектор"/>
@@ -2849,6 +2851,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." ru="Если они верны, передаточное число в конфигурации, вероятно, от другого экструдера."/>
   <translation tag="Ignore" ru="Игнорировать"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ru="Игнорировать клик, возникающий при отпускании после прокрутки"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." ru="Не учитывайте первые линии слева. Сомневаетесь? Снимите участок: хорошие линии держатся вместе."/>
   <translation tag="Ignored: never warns" ru="Игнорируется: без предупреждений"/>
   <translation tag="Immediately" ru="Сразу"/>
   <translation tag="Import failed: {}" ru="Ошибка импорта: {}"/>
@@ -3222,6 +3225,7 @@
   <translation tag="Linear rails interval" ru="Интервал линейных направляющих"/>
   <translation tag="Lines from other apps mix with tips" ru="Строки из других приложений чередуются с советами"/>
   <translation tag="Lines from other apps replace tips" ru="Строки из других приложений заменяют советы"/>
+  <translation tag="Lines joined" ru="Линии слились"/>
   <translation tag="Link Spools from Tags" ru="Привязывать катушки по меткам"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ru="Привязывать слот к катушке Spoolman, указанной в его метке"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." ru="Привязать метку на {} к катушке Spoolman #{}? Тогда принтер узнает катушку, прочитав метку."/>
@@ -4232,6 +4236,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" ru="Шаг после установки отменён; ничего не отправлено"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." ru="Не удалось взять или поставить головку при проверке положения её дока."/>
   <translation tag="Picking up tool" ru="Захват инструмента"/>
+  <translation tag="Pieces missing" ru="Не хватает кусков"/>
   <translation tag="Pill" ru="Овал"/>
   <translation tag="Pin conflict in the configuration" ru="Конфликт пинов в конфигурации"/>
   <translation tag="Pin name not valid for this board" ru="Недопустимое имя пина для этой платы"/>
@@ -5790,7 +5795,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" ru="Нажмите на передний левый угол стола"/>
   <translation tag="Tap the bed&apos;s front-right corner" ru="Нажмите на передний правый угол стола"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" ru="Нажмите на перекрестие (точка %1$d из 3) — касание %2$d из %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" ru="Нажмите наибольшее число, участок которого без просветов"/>
+  <translation tag="Tap the highest number whose lines are still joined" ru="Нажмите наибольшее число, линии которого ещё соединены"/>
   <translation tag="Tap the light" ru="Нажмите на подсветку"/>
   <translation tag="Tap the nozzle tip" ru="Нажмите на кончик сопла"/>
   <translation tag="Tap the part cooling fan" ru="Нажмите на вентилятор охлаждения детали"/>
@@ -6449,6 +6454,7 @@
   <translation tag="These tools have no filament loaded:" ru="В эти инструменты не загружен филамент:"/>
   <translation tag="These tools have no matching filament loaded:" ru="В этих инструментах нет подходящего филамента:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." ru="Они объяснили бы результат. Сохранение перезапустит Klipper."/>
+  <translation tag="Thin lines, dark slits" ru="Тонкие линии, тёмные щели"/>
   <translation tag="Third" ru="Третий"/>
   <translation tag="This .3mf has no sliced plate to print." ru="В этом .3mf нет нарезанной пластины для печати."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." ru="Этот .3mf нужно преобразовать в G-code, прежде чем ставить в очередь. Напечатайте его отсюда."/>

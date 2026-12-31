@@ -543,6 +543,8 @@
   <translation tag="App Background" sv="Appens bakgrund"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." sv="Ett fel inträffade när appen startades. Vissa funktioner kan vara otillgängliga."/>
   <translation tag="Appearance" sv="Utseende"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." sv="Tillämpat tills vidare. Spara det, annars går nästa utskrift tillbaka till den gamla höjden."/>
+  <translation tag="Applied for now. The next print goes back to the old height." sv="Tillämpat tills vidare. Nästa utskrift går tillbaka till den gamla höjden."/>
   <translation tag="Applied for this session only: {}" sv="Gäller endast under den här sessionen: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." sv="Tillämpat på {} som linear_advance, den olinjära modellens lutning vid hög hastighet. Klipper glömmer värdet vid omstart: ange {} som linear_advance i extruderns konfigurationsavsnitt."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." sv="Tillämpat på {}. Klipper glömmer värdet vid omstart: ange {} som Pressure advance i skivningsprogrammets filamentprofil eller spara det på spolen."/>
@@ -2377,6 +2379,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." sv="Flödeskalibrering är aktiverad för en kombination av filament och munstycke som inte tillåter det."/>
   <translation tag="Flow calibration not allowed for {}" sv="Flödeskalibrering är inte tillåten för {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." sv="Flödeskvoter som justerats i skivningsprogrammet utgick från det gamla värdet. Kontrollera dem igen."/>
+  <translation tag="Flow too high" sv="För högt flöde"/>
   <translation tag="Flow type" sv="Flödestyp"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." sv="Flöde: hur stor del av kugghjulets matning extrudern tar emot."/>
   <translation tag="FlowGuard" sv="FlowGuard"/>
@@ -2489,7 +2492,6 @@
   <translation tag="Good evening" sv="God kväll"/>
   <translation tag="Good match" sv="Bra matchning"/>
   <translation tag="Good morning" sv="God morgon"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." sv="Bra ytor är jämna, med linjer som möts. För högt flöde ger glipor eller tunna, grova linjer. Bortse från de första linjerna till vänster. Siffrorna är mm³/s."/>
   <translation tag="Got it" sv="Uppfattat"/>
   <translation tag="Gradient" sv="Toning"/>
   <translation tag="Gray" sv="Grå"/>
@@ -2669,7 +2671,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." sv="Håller munstycket vid {} för att rensa ut föregående filament."/>
   <translation tag="Holding {}: the rest print at this height" sv="Håller {}: resten skrivs ut på den här höjden"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" sv="Håller temperaturen bättre när fläkten ändras · +3 min"/>
-  <translation tag="Home" sv="Hem"/>
+  <translation tag="Home" sv="Referenskör"/>
   <translation tag="Home &amp; Continue" sv="Referenskör och fortsätt"/>
   <translation tag="Home All" sv="Referenskör alla"/>
   <translation tag="Home Selector" sv="Referenskör väljaren"/>
@@ -2809,6 +2811,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." sv="Om de stämmer gäller utväxlingen i konfigurationen troligen en annan extruder."/>
   <translation tag="Ignore" sv="Ignorera"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" sv="Ignorera klicket som utlöses när du lyfter fingret efter rullning"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." sv="Bortse från de första linjerna till vänster. Osäker? Dra loss en yta: bra linjer sitter ihop."/>
   <translation tag="Ignored: never warns" sv="Ignorerad: varnar aldrig"/>
   <translation tag="Immediately" sv="Omedelbart"/>
   <translation tag="Import failed: {}" sv="Importen misslyckades: {}"/>
@@ -3182,6 +3185,7 @@
   <translation tag="Linear rails interval" sv="Intervall för linjärskenor"/>
   <translation tag="Lines from other apps mix with tips" sv="Rader från andra appar blandas med tipsen"/>
   <translation tag="Lines from other apps replace tips" sv="Rader från andra appar ersätter tipsen"/>
+  <translation tag="Lines joined" sv="Linjerna sitter ihop"/>
   <translation tag="Link Spools from Tags" sv="Länka spolar från taggar"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" sv="Länka en plats till spolen i Spoolman som dess tagg anger"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." sv="Koppla taggen på {} till Spoolman-spole #{}? Skrivaren känner då igen spolen när den läser taggen."/>
@@ -4192,6 +4196,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" sv="Hämtningssteget avbröts. Ingenting skickades"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." sv="Hämtning eller parkering av skrivhuvudet misslyckades vid kontrollen av dockningspositionen."/>
   <translation tag="Picking up tool" sv="Hämtar verktyget"/>
+  <translation tag="Pieces missing" sv="Bitar saknas"/>
   <translation tag="Pill" sv="Kapsel"/>
   <translation tag="Pin conflict in the configuration" sv="Stiftkonflikt i konfigurationen"/>
   <translation tag="Pin name not valid for this board" sv="Stiftnamnet är ogiltigt för det här kortet"/>
@@ -5742,7 +5747,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" sv="Tryck på bäddens främre vänstra hörn"/>
   <translation tag="Tap the bed&apos;s front-right corner" sv="Tryck på bäddens främre högra hörn"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" sv="Tryck på siktet (punkt %1$d av 3) – beröring %2$d av %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" sv="Tryck på den högsta siffran vars yta saknar glipor"/>
+  <translation tag="Tap the highest number whose lines are still joined" sv="Tryck på den högsta siffran vars linjer fortfarande sitter ihop"/>
   <translation tag="Tap the light" sv="Tryck på lampan"/>
   <translation tag="Tap the nozzle tip" sv="Tryck på munstycksspetsen"/>
   <translation tag="Tap the part cooling fan" sv="Tryck på detaljkylningsfläkten"/>
@@ -6401,6 +6406,7 @@
   <translation tag="These tools have no filament loaded:" sv="Dessa verktyg har inget filament inmatat:"/>
   <translation tag="These tools have no matching filament loaded:" sv="Dessa verktyg har inget matchande filament inmatat:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." sv="Dessa skulle förklara resultatet. När du sparar startar Klipper om."/>
+  <translation tag="Thin lines, dark slits" sv="Tunna linjer, mörka springor"/>
   <translation tag="Third" sv="Tredje"/>
   <translation tag="This .3mf has no sliced plate to print." sv="Den här .3mf-filen innehåller ingen färdigskivad platta att skriva ut."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." sv="Denna .3mf-fil måste konverteras till G-kod innan den kan köas. Skriv ut den härifrån i stället."/>

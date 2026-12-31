@@ -26,6 +26,22 @@ TYPE_MAP = {
 # resolves inheritance within its own directory, never across packs.
 VENDOR_PACKS = ("Eryone",)
 
+# Printers of our database whose Orca model has another name; the rest match by name.
+ORCA_MODEL_FOR_PRINTER = {
+    "FLSUN Super Racer": "FLSun Super Racer (SR)",
+    "FLSUN S1 / S1 Pro": "FLSun S1",
+    "FLSUN T1 Pro": "FLSun T1",
+    "FlashForge Adventurer 5X": "Flashforge AD5X",
+    "Qidi Max 4": "Qidi X-Max 4",
+    "Qidi Plus 4": "Qidi X-Plus 4",
+    "Qidi Plus 5": "Qidi X-Plus 5",
+    "RH3D E3NG": "E3NG v1.2S",
+    "RatRig V-Core 3": "RatRig V-Core 3 300",
+    "RatRig V-Core 4": "RatRig V-Core 4 300",
+    "RatRig V-Core 4 IDEX": "RatRig V-Core 4 IDEX 300",
+    "VzBot": "Vzbot 330 AWD",
+}
+
 # Per-material facts a vendor-pack profile inherits from its template only when
 # both are the same material (resolve_vendor_profile).
 _MATERIAL_FACT_KEYS = (
@@ -349,6 +365,73 @@ def apply_type_numbers(types, numbers):
     return types
 
 
+def _plain(name):
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def _load_machines(vendor_root):
+    machines = {}
+    for dirpath, _dirs, files in os.walk(os.path.join(vendor_root, "machine")):
+        for fn in files:
+            if fn.endswith(".json"):
+                with open(os.path.join(dirpath, fn), encoding="utf-8") as f:
+                    m = json.load(f)
+                if "name" in m:
+                    machines[m["name"]] = m
+    return machines
+
+
+def _model_flow_limits(orca_root):
+    """{plain model name: {plain generic filament name: mm^3/s}} on a 0.4 mm nozzle."""
+    limits = {}
+    library = load_profiles(os.path.join(orca_root, "OrcaFilamentLibrary", "filament"))
+    for vendor in sorted(os.listdir(orca_root)):
+        vendor_root = os.path.join(orca_root, vendor)
+        own = load_profiles(os.path.join(vendor_root, "filament"))
+        machines = _load_machines(vendor_root)
+        by_name = {**library, **own}
+        for pname in sorted(own):
+            profile = own[pname]
+            if profile.get("instantiation") != "true" or not pname.startswith("Generic "):
+                continue
+            resolved = resolve_inherits(profile, by_name)
+            flow = type_number(resolved, "max_volumetric_speed")
+            if flow is None:
+                continue
+            filament = _plain(pname[len("Generic "):].split("@")[0])
+            for printer in resolved.get("compatible_printers") or []:
+                machine = resolve_inherits(machines.get(printer, {}), machines)
+                model = machine.get("printer_model")
+                if model and first_scalar(machine.get("nozzle_diameter")) == "0.4":
+                    limits.setdefault(_plain(model), {}).setdefault(filament, flow)
+    # One number for every material, TPU included, is a placeholder and not a melt limit.
+    return {model: flows for model, flows in limits.items()
+            if len(flows) < 4 or len(set(flows.values())) > 1}
+
+
+def printer_flow_limits(orca_root, printers, type_names, numbers):
+    """{our printer name: {our type: mm^3/s}} from the generic profiles of Orca's printer packs.
+
+    A firmware variant takes its base printer's. A type the pack has no profile for, or
+    whose limit is the type's own (`numbers`, from type_numbers), is left out.
+    """
+    models = _model_flow_limits(orca_root)
+    names = {p["id"]: p["name"] for p in printers}
+    out = {}
+    for p in printers:
+        base = names.get(p.get("variant_of"), p["name"])
+        model = models.get(_plain(ORCA_MODEL_FOR_PRINTER.get(base, base)), {})
+        found = {}
+        for t in type_names:
+            spellings = [t, " ".join(reversed(t.split())), *_orca_names_for_type(t)]
+            flow = next((model[_plain(s)] for s in spellings if _plain(s) in model), None)
+            if flow is not None and flow != numbers.get(t, {}).get("max_volumetric_speed"):
+                found[t] = flow
+        if found:
+            out[p["name"]] = found
+    return out
+
+
 def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibrary",
                   vendor_packs=None, id_products=None, numbers=None):
     """Products and library types from one Orca tree, plus the seed.
@@ -610,6 +693,7 @@ def main(argv=None):
     ap.add_argument("--orca", required=True, help="OrcaSlicer resources/profiles root")
     ap.add_argument("--seed", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--printers", help="printer_database.json, for printer_flow_limits")
     ap.add_argument("--orca-tag", default="unknown")
     ap.add_argument("--orca-ids", help="resources/profiles root of the tag the orca_ids come from")
     ap.add_argument("--orca-id-tag", help="the tag --orca-ids was checked out at")
@@ -631,11 +715,18 @@ def main(argv=None):
     id_products = build_catalog(args.orca_ids, [], ranges)[0] if args.orca_ids else None
     catalog, library_types = build_catalog(args.orca, seed, ranges, id_products=id_products,
                                            numbers=numbers)
+    printers = []
+    if args.printers:
+        with open(args.printers, encoding="utf-8") as f:
+            printers = json.load(f)["printers"]
     doc = {
         "_attribution": attribution(args.orca_tag, args.orca_id_tag),
         "orca_library_types": library_types,
         "orca_type_overrides": ORCA_TYPE_OVERRIDES,
         "types": types,
+        # The ids tag is the newer one, and its printer packs name their generic profiles alike.
+        "printer_flow_limits": printer_flow_limits(args.orca_ids or args.orca, printers,
+                                                   [t["name"] for t in types], numbers),
         "filaments": catalog,
     }
     with open(args.out, "w", encoding="utf-8") as f:
