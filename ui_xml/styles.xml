@@ -118,7 +118,7 @@
          it (a white lamp or tone preview on a light panel, a dark swatch on a dark
          dialog). Thinner than the selection ring, so the ring stays the strongest
          mark. -->
-    <style name="contrast_edge" border_width="#border_width" border_color="#border" border_opa="255"/>
+    <style name="contrast_edge" border_width="1" border_color="#border" border_opa="255"/>
     <!-- A thinner ring for the dense preset grids, so their discs keep their size. -->
     <style name="grid_swatch_ring" border_width="#swatch_grid_ring_width" border_color="#text" border_opa="255"/>
     <!-- A filament color swatch's edge, so black reads on a dark card and white
