@@ -969,6 +969,10 @@ void EmergencyStopOverlay::recovery_recheck_cb(lv_timer_t* /*timer*/) {
 
     spdlog::info("[KlipperRecovery] Expected-restart window ended with {} still pending",
                  recovery_reason_str(static_cast<RecoveryReason>(pending)));
+    if (inst.recovery_recheck_retries_ == 0) {
+        // The status lights held back their error state for the same window.
+        helix::led::LedAutoState::instance().evaluate();
+    }
     // Already on the main thread: this is an lv_timer callback.
     if (inst.show_recovery_for_main(static_cast<RecoveryReason>(pending))) {
         inst.recovery_recheck_retries_ = 0;
@@ -1411,12 +1415,14 @@ void EmergencyStopOverlay::request_restart(RestartKind kind) {
         kind == RestartKind::Klipper ? instance.restart_klipper() : instance.firmware_restart();
     };
 
-    // A halted Klipper has nothing left to interrupt.
+    // A halted Klipper has nothing left to interrupt. SHUTDOWN is also the subject's
+    // placeholder before the first report, when a job may well be running.
     bool job_at_risk = false;
     if (printer_state_) {
         const auto klippy = static_cast<KlippyState>(
             lv_subject_get_int(printer_state_->network_state().get_klippy_state_subject()));
-        if (klippy == KlippyState::SHUTDOWN || klippy == KlippyState::ERROR) {
+        if (printer_state_->network_state().klippy_state_reported() &&
+            (klippy == KlippyState::SHUTDOWN || klippy == KlippyState::ERROR)) {
             send();
             return;
         }
