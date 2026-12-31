@@ -29,6 +29,7 @@
 #include "klippy_notification.h"
 #include "moonraker_auth.h"
 #include "moonraker_auth_http.h"
+#include "moonraker_liveness.h"
 #include "moonraker_status_notification.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -1016,8 +1017,11 @@ void MoonrakerClient::on_ws_close() {
             discovery_.reset_completion();
 
             if (!suppressed) {
-                // Emit event with rate limiting to prevent spam during reconnect loop
+                // Emit event with rate limiting to prevent spam during reconnect loop. A
+                // restart this app asked for drops the link by design; if Moonraker never
+                // returns, the outage monitor says so after the same grace.
                 if (!watch_only_.load(std::memory_order_acquire) &&
+                    !helix::moonraker_liveness::restart_expected() &&
                     !g_already_notified_disconnect.load()) {
                     emit_event(moonraker_event::connection_lost_reconnecting());
                     g_already_notified_disconnect.store(true);
