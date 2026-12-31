@@ -2800,7 +2800,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Удержание сопла при {} для очистки от предыдущего филамента.
   'Holding {}: the rest print at this height': 'Держим {}: остальное печатается на этой высоте'
   Holds temperature better when the fan changes · +3 min: Лучше держит температуру при смене оборотов вентилятора · +3 мин
-  Home: Главная
+  Home: Парковка
   Home & Continue: Запарковать и продолжить
   Home All: "Парковка всех осей"
   Home X and Y before Z: Выполните парковку X и Y перед Z
