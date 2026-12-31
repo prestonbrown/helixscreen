@@ -163,7 +163,6 @@ translations:
   ', also {}': ', także {}'
   '- Check [resonance_tester] in printer.cfg': '- Sprawdź [resonance_tester] w printer.cfg'
   '- Ensure ADXL345 is connected': '- Upewnij się, że ADXL345 jest podłączony'
-  '- Try Measure Noise first': '- Najpierw spróbuj Pomiaru szumu'
   -- A: -- A
   -- V: -- V
   -- W: -- W

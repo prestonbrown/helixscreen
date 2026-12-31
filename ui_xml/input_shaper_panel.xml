@@ -256,7 +256,6 @@
           <text_small text="Troubleshooting:"/>
           <text_small text="- Ensure ADXL345 is connected"/>
           <text_small text="- Check [resonance_tester] in printer.cfg"/>
-          <text_small text="- Try Measure Noise first"/>
         </lv_obj>
         <!-- Action buttons -->
         <lv_obj width="100%"

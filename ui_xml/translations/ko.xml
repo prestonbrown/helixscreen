@@ -93,7 +93,6 @@
   <translation tag=", also {}" ko=", 및 {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" ko="- printer.cfg의 [resonance_tester] 확인"/>
   <translation tag="- Ensure ADXL345 is connected" ko="- ADXL345 연결 상태 확인"/>
-  <translation tag="- Try Measure Noise first" ko="- 먼저 노이즈 측정을 실행해 보세요"/>
   <translation tag="-- A" ko="-- A"/>
   <translation tag="-- V" ko="-- V"/>
   <translation tag="-- W" ko="-- W"/>

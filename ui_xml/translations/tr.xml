@@ -93,7 +93,6 @@
   <translation tag=", also {}" tr=", ayrıca {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" tr="- printer.cfg içindeki [resonance_tester] bölümünü kontrol edin"/>
   <translation tag="- Ensure ADXL345 is connected" tr="- ADXL345&apos;in bağlı olduğundan emin olun"/>
-  <translation tag="- Try Measure Noise first" tr="- Önce Gürültüyü Ölç işlemini deneyin"/>
   <translation tag="-- A" tr="-- A"/>
   <translation tag="-- V" tr="-- V"/>
   <translation tag="-- W" tr="-- W"/>

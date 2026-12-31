@@ -93,7 +93,6 @@
   <translation tag=", also {}" it=", anche {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" it="- Controllare [resonance_tester] in printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected" it="- Assicurarsi che ADXL345 sia collegato"/>
-  <translation tag="- Try Measure Noise first" it="- Provare prima Misura rumore"/>
   <translation tag="-- A" it="-- A"/>
   <translation tag="-- V" it="-- V"/>
   <translation tag="-- W" it="-- W"/>

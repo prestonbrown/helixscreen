@@ -93,7 +93,6 @@
   <translation tag=", also {}" nl=", ook {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" nl="- Controleer [resonance_tester] in printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected" nl="- Zorg dat de ADXL345 is aangesloten"/>
-  <translation tag="- Try Measure Noise first" nl="- Probeer eerst Ruis meten"/>
   <translation tag="-- A" nl="-- A"/>
   <translation tag="-- V" nl="-- V"/>
   <translation tag="-- W" nl="-- W"/>

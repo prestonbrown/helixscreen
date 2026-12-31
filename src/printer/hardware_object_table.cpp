@@ -193,15 +193,36 @@ bool contains_word_ci(std::string_view name, const std::string_view (&words)[N])
     return false;
 }
 
-/// Precedence fan > LED > speaker; matching is a case-insensitive substring
-/// ("caselight", "Enclosure_LEDs" and "fan0" all match).
+/// Whether @p name holds "led" or "leds" as a word of its own: bounded by the ends,
+/// a non-letter or a camel-case hump. A bare substring is also in "enabled".
+bool contains_led_word(std::string_view name) {
+    const auto alpha = [](char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; };
+    const auto upper = [](char c) { return std::isupper(static_cast<unsigned char>(c)) != 0; };
+    const auto lower = [](char c) { return std::islower(static_cast<unsigned char>(c)) != 0; };
+    const auto boundary = [&](size_t i) {
+        return i == 0 || i >= name.size() || !alpha(name[i - 1]) || !alpha(name[i]) ||
+               (lower(name[i - 1]) && upper(name[i]));
+    };
+    for (size_t i = 0; i + 3 <= name.size(); ++i) {
+        if (!text_io::equals_ignore_case(name.substr(i, 3), "led") || !boundary(i))
+            continue;
+        const size_t end = i + 3;
+        const bool plural = end < name.size() && (name[end] == 's' || name[end] == 'S');
+        if (boundary(end) || (plural && boundary(end + 1)))
+            return true;
+    }
+    return false;
+}
+
+/// Precedence fan > LED > speaker; matching ignores case. "led" must be a word of its
+/// own, the other words match anywhere ("caselight", "Enclosure_LEDs" and "fan0").
 ObjectKind output_pin_kind(std::string_view pin_name) {
     static constexpr std::string_view kFanWords[] = {"fan"};
-    static constexpr std::string_view kLedWords[] = {"light", "led", "lamp"};
+    static constexpr std::string_view kLedWords[] = {"light", "lamp"};
     static constexpr std::string_view kSpeakerWords[] = {"beeper", "buzzer", "speaker"};
     if (contains_word_ci(pin_name, kFanWords))
         return ObjectKind::OutputPinFan;
-    if (contains_word_ci(pin_name, kLedWords))
+    if (contains_word_ci(pin_name, kLedWords) || contains_led_word(pin_name))
         return ObjectKind::OutputPinLed;
     if (contains_word_ci(pin_name, kSpeakerWords))
         return ObjectKind::Speaker;

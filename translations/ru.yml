@@ -163,7 +163,6 @@ translations:
   ', also {}': ', также {}'
   '- Check [resonance_tester] in printer.cfg': '- Проверьте блок [resonance_tester] в printer.cfg'
   '- Ensure ADXL345 is connected': '- Убедитесь, что ADXL345 подключен'
-  '- Try Measure Noise first': '- Сначала попробуйте измерить шум акселерометра'
   -- A: -- А
   -- V: -- В
   -- W: -- Вт

@@ -163,7 +163,6 @@ translations:
   ', also {}': ', även {}'
   '- Check [resonance_tester] in printer.cfg': '- Kontrollera [resonance_tester] i printer.cfg'
   '- Ensure ADXL345 is connected': '- Kontrollera att ADXL345 är ansluten'
-  '- Try Measure Noise first': '- Mät bruset först'
   -- A: -- A
   -- V: -- V
   -- W: -- W

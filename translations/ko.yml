@@ -159,7 +159,6 @@ translations:
   ', also {}': ', 및 {}'
   '- Check [resonance_tester] in printer.cfg': '- printer.cfg의 [resonance_tester] 확인'
   '- Ensure ADXL345 is connected': '- ADXL345 연결 상태 확인'
-  '- Try Measure Noise first': '- 먼저 노이즈 측정을 실행해 보세요'
   -- A: -- A
   -- V: -- V
   -- W: -- W

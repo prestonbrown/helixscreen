@@ -163,7 +163,6 @@ translations:
   ", also {}": ", ayrıca {}"
   "- Check [resonance_tester] in printer.cfg": "- printer.cfg içindeki [resonance_tester] bölümünü kontrol edin"
   "- Ensure ADXL345 is connected": "- ADXL345'in bağlı olduğundan emin olun"
-  "- Try Measure Noise first": "- Önce Gürültüyü Ölç işlemini deneyin"
   "-- A": "-- A"
   "-- V": "-- V"
   "-- W": "-- W"

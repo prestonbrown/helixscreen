@@ -163,7 +163,6 @@ translations:
   ', also {}': '，另有 {}'
   '- Check [resonance_tester] in printer.cfg': '- 检查 printer.cfg 中的 [resonance_tester]'
   '- Ensure ADXL345 is connected': '- 确保 ADXL345 已连接'
-  '- Try Measure Noise first': '- 先尝试测量噪声'
   -- A: -- A
   -- V: -- V
   -- W: -- W

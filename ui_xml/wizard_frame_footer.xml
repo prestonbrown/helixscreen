@@ -19,6 +19,9 @@
                               <name>_compact. back_compact_subject retitles the compact
                               Back live, as back_subject does the full one
      compact_texts="2"        the same, and in portrait too
+     covers_navbar          an expression, default "0": while it holds, the footer spans the
+                              whole screen over the navbar, and keeps its buttons clear of
+                              the E-stop that floats over the navbar's slot
      back_style="cal_footer_danger" outlines the leading button in red (Stop calibration).
      equal_width="1"          Back, Skip and the primary all take one width, #cal_steps_w
                               (room for the longest translated caption), and in portrait
@@ -58,6 +61,11 @@
            radius="#btn_radius" shadow_width="0" text_font="#cal_font_primary"/>
     <style name="cal_footer_landscape" height="#cal_footer_h" pad_top="0" pad_bottom="0" pad_row="0"/>
     <style name="cal_footer_portrait" height="content" pad_top="#space_md" pad_bottom="#space_lg" pad_row="#space_md"/>
+    <style name="cal_footer_pad" pad_left="#cal_page_pad_x" pad_right="#cal_page_pad_x"/>
+    <!-- The navbar is a column on the left in landscape and a bar along the bottom,
+         E-stop at its right end, in portrait: the footer leaves that strip free. -->
+    <style name="cal_footer_estop_left" pad_left="#nav_width"/>
+    <style name="cal_footer_estop_bottom" pad_bottom="#button_height_lg"/>
     <style name="cal_footer_row_gap" pad_column="#space_lg"/>
     <style name="cal_footer_row_gap_tight" pad_column="#space_md"/>
     <style name="cal_footer_primary_fill" flex_grow="1"/>
@@ -81,6 +89,7 @@
     <prop name="skip_callback" type="string" default=""/>
     <prop name="skip_name" type="string" default="cal_footer_skip"/>
     <prop name="equal_width" type="int" default="0"/>
+    <prop name="covers_navbar" type="string" default="0"/>
     <prop name="compact_texts" type="int" default="0"/>
     <prop name="back_compact_text" type="string" default="Back"/>
     <prop name="back_compact_tag" type="string" default="Back"/>
@@ -110,11 +119,15 @@
     <prop name="status_sub_compact_subject" type="string" default=""/>
   </api>
   <view extends="lv_obj"
-        width="100%" style_pad_left="#cal_page_pad_x" style_pad_right="#cal_page_pad_x" style_bg_opa="0"
-        style_radius="0" style_border_width="$divider" style_border_side="top" style_border_color="#border"
-        style_border_opa="255" flex_flow="column" style_flex_main_place="center" scrollable="false">
+        width="100%" style_bg_opa="0" style_radius="0" style_border_width="$divider" style_border_side="top"
+        style_border_color="#border" style_border_opa="255" flex_flow="column" style_flex_main_place="center"
+        scrollable="false">
+    <style name="cal_footer_pad"/>
+    <bind_style_if name="cal_footer_estop_left" cond="estop_visible eq 1 and ui_is_portrait eq 0 and (${covers_navbar})"/>
     <bind_style_if_eq name="cal_footer_landscape" subject="ui_is_portrait" ref_value="0"/>
     <bind_style_if_eq name="cal_footer_portrait" subject="ui_is_portrait" ref_value="1"/>
+    <bind_style_if name="cal_footer_estop_bottom"
+                   cond="estop_visible eq 1 and ui_is_portrait eq 1 and (${covers_navbar})"/>
     <!-- Portrait: the status line sits above the buttons, which share the width. A
          footer with no status gives its row to the page: the box the props hide holds
          the box the orientation binding shows. -->
