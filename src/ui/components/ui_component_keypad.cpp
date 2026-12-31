@@ -94,6 +94,7 @@ static float temperature_min_c = 0.0f;
 static float temperature_max_c = 0.0f;
 // Set by a confirm: the close that follows is not a cancel, and carries this value.
 static bool confirmed = false;
+static bool confirmed_by_preset = false;
 
 /// @p value as the keys would type it: plain decimal digits, never exponent form,
 /// with no trailing fractional zeros.
@@ -232,7 +233,7 @@ void ui_keypad_init(lv_obj_t* parent) {
                      update_display();
                      if (current_config.on_preset) {
                          current_config.callback = nullptr;
-                         current_config.on_confirm = current_config.on_preset;
+                         confirmed_by_preset = true;
                      }
                      handle_confirm();
                  }
@@ -373,21 +374,25 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
         }
     }
     confirmed = false;
+    confirmed_by_preset = false;
     // Runs once the keypad is off screen, so either hook may open the keypad again.
-    helix::nav::on_close(keypad_widget, [on_confirm = config->on_confirm,
-                                         on_confirm_text = config->on_confirm_text,
-                                         on_cancel = config->on_cancel]() {
-        destroy_keypad_backdrop();
-        const bool was_confirmed = confirmed;
-        const float value = confirmed_value;
-        const std::string text = confirmed_text;
-        if (was_confirmed && on_confirm_text)
-            on_confirm_text(text);
-        else if (was_confirmed && on_confirm)
-            on_confirm(value);
-        else if (!was_confirmed && on_cancel)
-            on_cancel();
-    });
+    helix::nav::on_close(keypad_widget,
+                         [on_confirm = config->on_confirm, on_preset = config->on_preset,
+                          on_confirm_text = config->on_confirm_text,
+                          on_cancel = config->on_cancel]() {
+                             destroy_keypad_backdrop();
+                             const bool was_confirmed = confirmed;
+                             const float value = confirmed_value;
+                             const std::string text = confirmed_text;
+                             if (was_confirmed && on_confirm_text)
+                                 on_confirm_text(text);
+                             else if (was_confirmed && confirmed_by_preset && on_preset)
+                                 on_preset(value);
+                             else if (was_confirmed && on_confirm)
+                                 on_confirm(value);
+                             else if (!was_confirmed && on_cancel)
+                                 on_cancel();
+                         });
 
     helix::nav::push_overlay(keypad_widget, false /* hide_previous */);
 
