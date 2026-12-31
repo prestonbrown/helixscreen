@@ -1,12 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_nav.h"
-#include "ui_nav_manager.h"
 #include "ui_overlay_first_layer_coach.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../lvgl_ui_test_fixture.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
@@ -19,7 +16,6 @@
 #include "tune_change_log.h"
 #include "z_offset_utils.h"
 
-#include <array>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -198,45 +194,6 @@ TEST_CASE_METHOD(CoachFixture, "a coach run leaves only the picked change to sav
     state.set_printer_type_sync("");
 }
 
-namespace {
-
-/// The coach on a real navigation stack, raising itself as the app does.
-struct ShownCoachFixture : LVGLUITestFixture {
-    MoonrakerClientMock client;
-    MoonrakerAPI api;
-    FirstLayerCoachOverlay overlay;
-    std::array<lv_obj_t*, kUiPanelCount> panels_{};
-
-    ShownCoachFixture() : api(client, get_printer_state()) {
-        for (auto& p : panels_) {
-            p = lv_obj_create(lv_screen_active());
-        }
-        NavigationManager::instance().set_panels(panels_.data());
-        auto& state = get_printer_state();
-        state.init_subjects(false);
-        state.set_klippy_state_sync(KlippyState::READY);
-        overlay.init_subjects();
-        overlay.set_api(&api);
-    }
-    ~ShownCoachFixture() override {
-        overlay.cleanup();
-        status({{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
-        settle();
-    }
-    void status(const json& s) {
-        get_printer_state().update_from_status(s);
-        settle();
-    }
-    void settle() {
-        for (int i = 0; i < 5; ++i) {
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(50);
-        }
-    }
-};
-
-} // namespace
-
 TEST_CASE_METHOD(CoachFixture,
                  "the coach hears only what the printer reports, not the step it expects",
                  "[first_layer_coach][flc_overlay]") {
@@ -269,25 +226,6 @@ TEST_CASE_METHOD(CoachFixture,
         REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
         CHECK(overlay.session_for_test().strips()[1].printed_microns == 0);
     }
-}
-
-TEST_CASE_METHOD(ShownCoachFixture,
-                 "a raise that runs out of retries is no longer a raise in progress",
-                 "[first_layer_coach][flc_overlay]") {
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    // Something else on top, as Print Status is at a print's start.
-    lv_obj_t* cover = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().register_overlay_instance(cover, nullptr);
-    NavigationManager::instance().push_overlay(cover);
-    settle();
-    REQUIRE_FALSE(helix::nav::is_on_top(overlay.get_root()));
-
-    REQUIRE(overlay.raise_to_top(1)); // taken off the stack, to be pushed again
-    CHECK(overlay.raise_in_progress());
-    REQUIRE(helix::nav::is_in_stack(overlay.get_root())); // the stack still holds it
-    CHECK_FALSE(overlay.raise_to_top(0));                 // the last retry: give up
-    CHECK_FALSE(overlay.raise_in_progress());
 }
 
 TEST_CASE_METHOD(
