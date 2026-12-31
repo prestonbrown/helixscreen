@@ -1,5 +1,8 @@
 locale: ko
 translations:
+  'Now tap every other band you would accept': '이제 받아들일 수 있는 다른 구간을 모두 누르세요'
+  'Only one band is marked': '구간이 하나만 선택되었습니다'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '다른 속도는 피해야 할 속도로 저장됩니다. 받아들일 수 있는 구간을 모두 선택하세요.'
   'Tap the highest number whose lines are still joined': '선이 아직 붙어 있는 패치 중 가장 큰 숫자를 누르세요'
   'Lines joined': '선이 붙어 있음'
   'Flow too high': '유량이 너무 많음'
@@ -5853,7 +5856,6 @@ translations:
   Tap anywhere if this text is right-side up: '이 글자가 똑바로 보이면 화면 아무 곳이나 누르세요'
   Tap anywhere to begin: '시작하려면 아무 곳이나 누르세요'
   Tap anywhere to begin calibration: '보정을 시작하려면 아무 곳이나 누르세요'
-  Tap every band that looks clean: '깨끗해 보이는 구간을 모두 누르세요'
   Tap the band that looks best: '가장 잘 출력된 구간을 누르세요'
   Tap the bed's back-left corner: '베드의 좌측 후면 모서리를 누르세요'
   Tap the bed's back-right corner: '베드의 우측 후면 모서리를 누르세요'

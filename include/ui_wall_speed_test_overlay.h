@@ -46,15 +46,18 @@ class WallSpeedTestOverlay : public LabeledTestOverlay {
     void init_test_subjects() override;
     void on_new_run() override {
         clean_.assign(wall_test::kBands, false);
+        best_band_.reset();
     }
     void publish_test() override;
 
   private:
     [[nodiscard]] wall_test::Result result() const;
     void load_result();
+    void store();
     void saved(const wall_test::Result& stored);
 
     std::vector<bool> clean_ = std::vector<bool>(wall_test::kBands, false);
+    std::optional<size_t> best_band_;
     /// "Last result: ..."; empty without one.
     std::string last_text_;
 

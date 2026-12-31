@@ -3888,6 +3888,7 @@
   <translation tag="Notify when print finishes" en="Notify when print finishes"/>
   <translation tag="Now" en="Now"/>
   <translation tag="Now printing" en="Now printing"/>
+  <translation tag="Now tap every other band you would accept" en="Now tap every other band you would accept"/>
   <translation tag="Noz max" en="Noz max"/>
   <translation tag="Noz min" en="Noz min"/>
   <translation tag="Noz rec" en="Noz rec"/>
@@ -3978,6 +3979,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." en="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more."/>
   <translation tag="One-time setup" en="One-time setup"/>
   <translation tag="Only on {0}: {1} Hz" en="Only on {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" en="Only one band is marked"/>
   <translation tag="Only skipped objects are left to print." en="Only skipped objects are left to print."/>
   <translation tag="Only what the steps you picked need, asked once" en="Only what the steps you picked need, asked once"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." en="Only while this app is connected. Install the HelixPrint plugin to cover every print."/>
@@ -5711,7 +5713,6 @@
   <translation tag="Tap anywhere if this text is right-side up" en="Tap anywhere if this text is right-side up"/>
   <translation tag="Tap anywhere to begin" en="Tap anywhere to begin"/>
   <translation tag="Tap anywhere to begin calibration" en="Tap anywhere to begin calibration"/>
-  <translation tag="Tap every band that looks clean" en="Tap every band that looks clean"/>
   <translation tag="Tap the band that looks best" en="Tap the band that looks best"/>
   <translation tag="Tap the bed&apos;s back-left corner" en="Tap the bed&apos;s back-left corner"/>
   <translation tag="Tap the bed&apos;s back-right corner" en="Tap the bed&apos;s back-right corner"/>
@@ -6074,6 +6075,7 @@
   <translation tag="The nozzle waited too long; start again." en="The nozzle waited too long; start again."/>
   <translation tag="The number on each color is its backup on runout." en="The number on each color is its backup on runout."/>
   <translation tag="The old filament would not purge" en="The old filament would not purge"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." en="The other speeds will be saved as ones to avoid. Mark every band you would accept."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." en="The part on the bed is too tall to clear. Remove it, then tap Cleared."/>
   <translation tag="The pass stopped" en="The pass stopped"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." en="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts."/>

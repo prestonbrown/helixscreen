@@ -1,5 +1,8 @@
 locale: it
 translations:
+  'Now tap every other band you would accept': 'Ora tocca tutte le altre fasce che accetteresti'
+  'Only one band is marked': 'È segnata una sola fascia'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Le altre velocità verranno salvate come da evitare. Segna tutte le fasce che accetteresti.'
   'Tap the highest number whose lines are still joined': 'Tocca il numero più alto le cui linee sono ancora unite'
   'Lines joined': 'Linee unite'
   'Flow too high': 'Flusso troppo alto'
@@ -5882,7 +5885,6 @@ translations:
   Tap anywhere if this text is right-side up: Tocca ovunque se questo testo è dritto
   Tap anywhere to begin: Tocca ovunque per iniziare
   Tap anywhere to begin calibration: Tocca ovunque per avviare la calibrazione
-  Tap every band that looks clean: 'Tocca ogni fascia che sembra pulita'
   Tap the band that looks best: "Tocca la fascia che sembra migliore"
   Tap the bed's back-left corner: 'Tocca l''angolo posteriore sinistro del piano'
   Tap the bed's back-right corner: 'Tocca l''angolo posteriore destro del piano'

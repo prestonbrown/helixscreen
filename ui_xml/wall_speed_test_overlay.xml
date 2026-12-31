@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The wall speed test: labeled_test_setup, then the pick of every clean band.
+<!-- The wall speed test: labeled_test_setup, then the pick: the best band, then others that will do.
      WallSpeedTestOverlay publishes every wall_test_* subject.
      wall_test_stage: 0 setup, 1 pick. -->
 <component>
@@ -41,7 +41,13 @@
                 scrollable="false">
           <bind_style_if_eq name="beside" subject="ui_is_portrait" ref_value="0"/>
           <bind_style_if_eq name="text_above" subject="ui_is_portrait" ref_value="1"/>
-          <text_body name="wall_test_ask" width="100%" long_mode="wrap" text="Tap every band that looks clean"/>
+          <text_body name="wall_test_ask" width="100%" long_mode="wrap" text="Tap the band that looks best">
+            <bind_flag_if_eq subject="wall_test_any_clean" flag="hidden" ref_value="1"/>
+          </text_body>
+          <text_body name="wall_test_ask_more"
+                     width="100%" long_mode="wrap" text="Now tap every other band you would accept">
+            <bind_flag_if_eq subject="wall_test_any_clean" flag="hidden" ref_value="0"/>
+          </text_body>
           <text_small name="wall_test_look"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
                       text="• Look along the sides without numbers in slanting light."/>
@@ -70,7 +76,7 @@
           <wall_speed_band name="wall_test_band_0" index="0"/>
         </lv_obj>
       </lv_obj>
-      <!-- One answer at a time: "None look clean" until a band is marked, then Save. -->
+      <!-- One answer at a time: "None look clean" until the best band is marked, then Save. -->
       <wizard_frame_footer name="wall_test_footer"
                            back_text="Print again" back_callback="on_labeled_test_again" back_name="btn_wall_test_again"
                            skip_text="None look clean" skip_callback="on_wall_test_save" skip_name="btn_wall_test_none"

@@ -3888,6 +3888,7 @@
   <translation tag="Notify when print finishes" nl="Melden wanneer print klaar is"/>
   <translation tag="Now" nl="Nu"/>
   <translation tag="Now printing" nl="Nu aan het printen"/>
+  <translation tag="Now tap every other band you would accept" nl="Tik nu op elke andere band die goed genoeg is"/>
   <translation tag="Noz max" nl="Noz max"/>
   <translation tag="Noz min" nl="Noz min"/>
   <translation tag="Noz rec" nl="Noz adv"/>
@@ -3978,6 +3979,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." nl="Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets meer."/>
   <translation tag="One-time setup" nl="Eenmalige instelling"/>
   <translation tag="Only on {0}: {1} Hz" nl="Alleen op {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" nl="Er is maar één band gemarkeerd"/>
   <translation tag="Only skipped objects are left to print." nl="Er zijn alleen nog overgeslagen objecten te printen."/>
   <translation tag="Only what the steps you picked need, asked once" nl="Alleen wat de gekozen stappen nodig hebben, één keer gevraagd"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." nl="Alleen zolang deze app verbonden is. Installeer de HelixPrint-plug-in om elke print te dekken."/>
@@ -5711,7 +5713,6 @@
   <translation tag="Tap anywhere if this text is right-side up" nl="Tik ergens als deze tekst rechtop staat"/>
   <translation tag="Tap anywhere to begin" nl="Tik ergens om te beginnen"/>
   <translation tag="Tap anywhere to begin calibration" nl="Tik ergens om de kalibratie te starten"/>
-  <translation tag="Tap every band that looks clean" nl="Tik op elke band die er schoon uitziet"/>
   <translation tag="Tap the band that looks best" nl="Tik op de band die er het best uitziet"/>
   <translation tag="Tap the bed&apos;s back-left corner" nl="Tik op de linkerachterhoek van het bed"/>
   <translation tag="Tap the bed&apos;s back-right corner" nl="Tik op de rechterachterhoek van het bed"/>
@@ -6074,6 +6075,7 @@
   <translation tag="The nozzle waited too long; start again." nl="De nozzle wachtte te lang; begin opnieuw."/>
   <translation tag="The number on each color is its backup on runout." nl="Het nummer op elke kleur is de reserve bij runout."/>
   <translation tag="The old filament would not purge" nl="Het oude filament wilde niet purgen"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." nl="De andere snelheden worden opgeslagen als te vermijden. Markeer elke band die goed genoeg is."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." nl="Het onderdeel op het bed is te hoog om over te bewegen. Verwijder het en tik dan op Vrijgemaakt."/>
   <translation tag="The pass stopped" nl="De doorgang is gestopt"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." nl="De piek van {0} verliet de zone. Controleer of alleen de spanner van {1} is gedraaid. Weet je niet welke welke is? Tik op het potlood om de riemen te herkennen."/>

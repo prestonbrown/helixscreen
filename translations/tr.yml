@@ -1,5 +1,8 @@
 locale: tr
 translations:
+  'Now tap every other band you would accept': 'Şimdi kabul edeceğiniz diğer tüm bantlara dokunun'
+  'Only one band is marked': 'Yalnızca bir bant işaretli'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Diğer hızlar kaçınılacak hızlar olarak kaydedilecek. Kabul edeceğiniz tüm bantları işaretleyin.'
   'Tap the highest number whose lines are still joined': 'Çizgileri hâlâ bitişik olan en yüksek sayıya dokunun'
   'Lines joined': 'Çizgiler bitişik'
   'Flow too high': 'Akış çok yüksek'
@@ -5807,7 +5810,6 @@ translations:
   "Tap anywhere if this text is right-side up": "Bu metin düz görünüyorsa herhangi bir yere dokunun"
   "Tap anywhere to begin": "Başlamak için herhangi bir yere dokunun"
   "Tap anywhere to begin calibration": "Kalibrasyonu başlatmak için herhangi bir yere dokunun"
-  Tap every band that looks clean: 'Temiz görünen her banda dokunun'
   "Tap the band that looks best": "En iyi görünen bandı seçin"
   "Tap the bed's back-left corner": "Tablanın sol arka köşesine dokunun"
   "Tap the bed's back-right corner": "Tablanın sağ arka köşesine dokunun"

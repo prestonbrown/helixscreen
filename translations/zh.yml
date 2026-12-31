@@ -1,5 +1,8 @@
 locale: zh
 translations:
+  'Now tap every other band you would accept': '再点选其他可以接受的各段'
+  'Only one band is marked': '只标记了一段'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '其他速度将保存为应避免的速度。请标记所有可以接受的段。'
   'Tap the highest number whose lines are still joined': '点选线条仍然连在一起的方块中最大的数字'
   'Lines joined': '线条相连'
   'Flow too high': '流量过大'
@@ -5882,7 +5885,6 @@ translations:
   Tap anywhere if this text is right-side up: 如果文字方向正确请点击任意位置
   Tap anywhere to begin: 点击任意位置开始
   Tap anywhere to begin calibration: 点击任意位置开始校准
-  Tap every band that looks clean: '点选每段看起来干净的区域'
   Tap the band that looks best: "点按看起来最好的条带"
   Tap the bed's back-left corner: 点击热床的左后角
   Tap the bed's back-right corner: 点击热床的右后角

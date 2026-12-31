@@ -162,15 +162,16 @@ TEST_CASE("Wall speed test: each band's outer wall prints at its label, on the b
 
 TEST_CASE("Wall speed test: the stored result says which speeds to avoid",
           "[wall_speed][calibration]") {
-    const auto r =
-        wall_test::judge({100, 130, 160, 190, 220, 250}, {true, false, false, true, false, true});
+    const auto r = wall_test::judge({100, 130, 160, 190, 220, 250},
+                                    {true, false, false, true, false, true}, 3);
     const auto doc = wall_test::to_json(r);
-    CHECK(doc["best"] == 250);
+    CHECK(doc["best"] == 190);
+    CHECK(doc["clean"] == nlohmann::json({100, 190, 250}));
     CHECK(doc["avoid"] ==
           nlohmann::json::parse(R"([{"lo":130,"hi":160},{"lo":220,"hi":220}])", nullptr, false));
 
-    const auto none = wall_test::to_json(
-        wall_test::judge({100, 130, 160, 190, 220, 250}, std::vector<bool>(6, false)));
+    const auto none = wall_test::to_json(wall_test::judge(
+        {100, 130, 160, 190, 220, 250}, std::vector<bool>(6, false), std::nullopt));
     CHECK_FALSE(none.contains("best"));
     CHECK(none["avoid"] == nlohmann::json::parse(R"([{"lo":100,"hi":250}])", nullptr, false));
 }

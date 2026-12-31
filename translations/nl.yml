@@ -1,5 +1,8 @@
 locale: nl
 translations:
+  'Now tap every other band you would accept': 'Tik nu op elke andere band die goed genoeg is'
+  'Only one band is marked': 'Er is maar één band gemarkeerd'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andere snelheden worden opgeslagen als te vermijden. Markeer elke band die goed genoeg is.'
   'Tap the highest number whose lines are still joined': 'Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten'
   'Lines joined': 'Lijnen aaneen'
   'Flow too high': 'Flow te hoog'
@@ -5981,7 +5984,6 @@ translations:
   Tap anywhere if this text is right-side up: Tik ergens als deze tekst rechtop staat
   Tap anywhere to begin: Tik ergens om te beginnen
   Tap anywhere to begin calibration: Tik ergens om de kalibratie te starten
-  Tap every band that looks clean: 'Tik op elke band die er schoon uitziet'
   Tap the band that looks best: Tik op de band die er het best uitziet
   Tap the bed's back-left corner: Tik op de linkerachterhoek van het bed
   Tap the bed's back-right corner: Tik op de rechterachterhoek van het bed

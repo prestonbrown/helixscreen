@@ -3888,6 +3888,7 @@
   <translation tag="Notify when print finishes" zh="打印完成时通知"/>
   <translation tag="Now" zh="当前"/>
   <translation tag="Now printing" zh="正在打印"/>
+  <translation tag="Now tap every other band you would accept" zh="再点选其他可以接受的各段"/>
   <translation tag="Noz max" zh="喷嘴最高"/>
   <translation tag="Noz min" zh="喷嘴最低"/>
   <translation tag="Noz rec" zh="喷嘴推荐"/>
@@ -3978,6 +3979,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." zh="齿轮转一圈移动 {:.3f} mm，而不是 {:.3f}。使用新值后，Klipper 会让它多转一点。"/>
   <translation tag="One-time setup" zh="一次性设置"/>
   <translation tag="Only on {0}: {1} Hz" zh="仅 {0}：{1} Hz"/>
+  <translation tag="Only one band is marked" zh="只标记了一段"/>
   <translation tag="Only skipped objects are left to print." zh="只剩下已跳过的对象。"/>
   <translation tag="Only what the steps you picked need, asked once" zh="只询问所选步骤需要的项目，仅问一次"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." zh="仅在此应用连接时生效。安装 HelixPrint 插件以覆盖所有打印。"/>
@@ -5711,7 +5713,6 @@
   <translation tag="Tap anywhere if this text is right-side up" zh="如果文字方向正确请点击任意位置"/>
   <translation tag="Tap anywhere to begin" zh="点击任意位置开始"/>
   <translation tag="Tap anywhere to begin calibration" zh="点击任意位置开始校准"/>
-  <translation tag="Tap every band that looks clean" zh="点选每段看起来干净的区域"/>
   <translation tag="Tap the band that looks best" zh="点按看起来最好的条带"/>
   <translation tag="Tap the bed&apos;s back-left corner" zh="点击热床的左后角"/>
   <translation tag="Tap the bed&apos;s back-right corner" zh="点击热床的右后角"/>
@@ -6074,6 +6075,7 @@
   <translation tag="The nozzle waited too long; start again." zh="喷嘴等待时间过长;请重新开始。"/>
   <translation tag="The number on each color is its backup on runout." zh="每种颜色上的数字是它用尽时的备用。"/>
   <translation tag="The old filament would not purge" zh="旧耗材无法排出"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." zh="其他速度将保存为应避免的速度。请标记所有可以接受的段。"/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." zh="热床上的打印件太高，无法越过。请将其移除，然后点击“已清空”。"/>
   <translation tag="The pass stopped" zh="本轮已停止"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." zh="{0} 的峰离开了区间。请确认只转动了 {1} 的张紧器。分不清哪条是哪条?点按编辑图标来识别皮带。"/>

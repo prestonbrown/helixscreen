@@ -1,5 +1,8 @@
 locale: sv
 translations:
+  'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
+  'Only one band is marked': 'Bara ett band är markerat'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger.'
   'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'
   'Lines joined': 'Linjerna sitter ihop'
   'Flow too high': 'För högt flöde'
@@ -6020,7 +6023,6 @@ translations:
   Tap anywhere if this text is right-side up: Tryck var som helst om texten står rättvänd
   Tap anywhere to begin: Tryck var som helst för att börja
   Tap anywhere to begin calibration: Tryck var som helst för att börja kalibreringen
-  Tap every band that looks clean: 'Tryck på varje band som ser rent ut'
   Tap the band that looks best: Tryck på bandet som ser bäst ut
   Tap the bed's back-left corner: Tryck på bäddens bakre vänstra hörn
   Tap the bed's back-right corner: Tryck på bäddens bakre högra hörn

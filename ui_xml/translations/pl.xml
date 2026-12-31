@@ -3948,6 +3948,7 @@
   <translation tag="Notify when print finishes" pl="Powiadom po zakończeniu druku"/>
   <translation tag="Now" pl="Teraz"/>
   <translation tag="Now printing" pl="Teraz drukuje"/>
+  <translation tag="Now tap every other band you would accept" pl="Teraz dotknij pozostałych pasów, które są do przyjęcia"/>
   <translation tag="Noz max" pl="Dysza maks."/>
   <translation tag="Noz min" pl="Dysza min."/>
   <translation tag="Noz rec" pl="Dysza zal."/>
@@ -4038,6 +4039,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." pl="Jeden obrót koła zębatego przesuwa {:.3f} mm, a nie {:.3f}. Z nową wartością Klipper obraca je trochę więcej."/>
   <translation tag="One-time setup" pl="Jednorazowa konfiguracja"/>
   <translation tag="Only on {0}: {1} Hz" pl="Tylko na {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" pl="Zaznaczono tylko jeden pas"/>
   <translation tag="Only skipped objects are left to print." pl="Do wydrukowania pozostały tylko pominięte obiekty."/>
   <translation tag="Only what the steps you picked need, asked once" pl="Tylko to, czego potrzebują wybrane kroki, pytane raz"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." pl="Tylko gdy ta aplikacja jest połączona. Zainstaluj wtyczkę HelixPrint, aby objąć każdy wydruk."/>
@@ -5783,7 +5785,6 @@
   <translation tag="Tap anywhere if this text is right-side up" pl="Dotknij gdziekolwiek, jeśli ten tekst nie jest do góry nogami"/>
   <translation tag="Tap anywhere to begin" pl="Dotknij gdziekolwiek, aby zacząć"/>
   <translation tag="Tap anywhere to begin calibration" pl="Dotknij gdziekolwiek, aby zacząć kalibrację"/>
-  <translation tag="Tap every band that looks clean" pl="Dotknij każdego pasa, który wygląda czysto"/>
   <translation tag="Tap the band that looks best" pl="Dotknij pasma, które wygląda najlepiej"/>
   <translation tag="Tap the bed&apos;s back-left corner" pl="Dotknij tylnego lewego narożnika stołu"/>
   <translation tag="Tap the bed&apos;s back-right corner" pl="Dotknij tylnego prawego narożnika stołu"/>
@@ -6146,6 +6147,7 @@
   <translation tag="The nozzle waited too long; start again." pl="Dysza czekała za długo; zacznij ponownie."/>
   <translation tag="The number on each color is its backup on runout." pl="Numer na każdym kolorze to jego zapas po końcu filamentu."/>
   <translation tag="The old filament would not purge" pl="Nie udało się wypłukać starego filamentu"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." pl="Pozostałe prędkości zostaną zapisane jako te, których należy unikać. Zaznacz wszystkie pasy, które są do przyjęcia."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." pl="Część na stole jest za wysoka, by ją ominąć. Zdejmij ją, potem dotknij Usunięto."/>
   <translation tag="The pass stopped" pl="Przebieg został zatrzymany"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." pl="Szczyt {0} wyszedł poza strefę. Sprawdź, czy kręcono tylko napinaczem {1}. Nie wiesz, który jest który? Dotknij ołówka, aby rozpoznać pasy."/>
