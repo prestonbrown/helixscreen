@@ -4027,6 +4027,7 @@
   <translation tag="Orrery" ko="태양계 모형 (Orrery)"/>
   <translation tag="Oscillating... cycle %d/%d" ko="진동 측정 중... 주기 %d/%d"/>
   <translation tag="Other" ko="기타"/>
+  <translation tag="Other {}: which material?" ko="기타 {}: 어떤 소재입니까?"/>
   <translation tag="Other…" ko="기타…"/>
   <translation tag="Outcome" ko="결과"/>
   <translation tag="Outline" ko="윤곽선"/>
@@ -4791,6 +4792,7 @@
   <translation tag="Reset tags" ko="태그 초기화"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." ko="이 카운터를 0으로 초기화할까요? 부품을 정비한 후에 하세요."/>
   <translation tag="Reset to Default" ko="기본값으로 초기화"/>
+  <translation tag="Reset to Tag" ko="태그 값으로 복원"/>
   <translation tag="Reset to defaults" ko="기본값으로 초기화"/>
   <translation tag="Reset to original values" ko="원래 값으로 초기화"/>
   <translation tag="Reset to tag" ko="태그 값으로 초기화"/>
@@ -6930,6 +6932,7 @@
   <translation tag="Use DHCP" ko="DHCP 사용"/>
   <translation tag="Use G10/G11 firmware retraction" ko="G10/G11 펌웨어 리트랙션 사용"/>
   <translation tag="Use Hyperlapse" ko="하이퍼랩스 사용"/>
+  <translation tag="Use Measured" ko="측정값 사용"/>
   <translation tag="Use Measured Color" ko="측정한 색상 사용"/>
   <translation tag="Use New Address" ko="새 주소 사용"/>
   <translation tag="Use Scan" ko="스캔 사용"/>

@@ -4087,6 +4087,7 @@
   <translation tag="Orrery" ru="Планетарий"/>
   <translation tag="Oscillating... cycle %d/%d" ru="Осцилляция... цикл %d/%d"/>
   <translation tag="Other" ru="Другое"/>
+  <translation tag="Other {}: which material?" ru="Другой {}: какой материал?"/>
   <translation tag="Other…" ru="Другое…"/>
   <translation tag="Outcome" ru="Результат"/>
   <translation tag="Outline" ru="Контур"/>
@@ -4863,6 +4864,7 @@
   <translation tag="Reset tags" ru="Сбросить отметки"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." ru="Сбросить этот счётчик на 0? Делайте это после обслуживания детали."/>
   <translation tag="Reset to Default" ru="Сбросить до умолчания"/>
+  <translation tag="Reset to Tag" ru="Вернуть из метки"/>
   <translation tag="Reset to defaults" ru="Сбросить по умолчанию"/>
   <translation tag="Reset to original values" ru="Сбросить к исходным значениям"/>
   <translation tag="Reset to tag" ru="Восстановить по метке"/>
@@ -7002,6 +7004,7 @@
   <translation tag="Use DHCP" ru="Использовать DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" ru="Использовать аппаратный ретракт G10/G11"/>
   <translation tag="Use Hyperlapse" ru="Гиперлапс"/>
+  <translation tag="Use Measured" ru="Взять измеренный"/>
   <translation tag="Use Measured Color" ru="Использовать измеренный цвет"/>
   <translation tag="Use New Address" ru="Использовать новый адрес"/>
   <translation tag="Use Scan" ru="Взять скан"/>

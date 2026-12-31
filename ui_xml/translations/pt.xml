@@ -4027,6 +4027,7 @@
   <translation tag="Orrery" pt="Planetário"/>
   <translation tag="Oscillating... cycle %d/%d" pt="Oscilando... ciclo %d/%d"/>
   <translation tag="Other" pt="Outro"/>
+  <translation tag="Other {}: which material?" pt="Outro {}: qual material?"/>
   <translation tag="Other…" pt="Outro…"/>
   <translation tag="Outcome" pt="Resultado"/>
   <translation tag="Outline" pt="Contorno"/>
@@ -4791,6 +4792,7 @@
   <translation tag="Reset tags" pt="Resetar marcações"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." pt="Zerar este contador? Faça isso após a manutenção da peça."/>
   <translation tag="Reset to Default" pt="Restaurar Padrão"/>
+  <translation tag="Reset to Tag" pt="Voltar à etiqueta"/>
   <translation tag="Reset to defaults" pt="Restaurar padrões"/>
   <translation tag="Reset to original values" pt="Restaurar valores originais"/>
   <translation tag="Reset to tag" pt="Restaurar do tag"/>
@@ -6930,6 +6932,7 @@
   <translation tag="Use DHCP" pt="Usar DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" pt="Usar retração de firmware G10/G11"/>
   <translation tag="Use Hyperlapse" pt="Usar Hyperlapse"/>
+  <translation tag="Use Measured" pt="Usar medida"/>
   <translation tag="Use Measured Color" pt="Usar cor medida"/>
   <translation tag="Use New Address" pt="Usar novo endereço"/>
   <translation tag="Use Scan" pt="Usar leitura"/>

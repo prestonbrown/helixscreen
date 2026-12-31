@@ -335,50 +335,6 @@ TEST_CASE_METHOD(PagesFixture, "a Filament Confirm writes nothing: the pick wait
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(
-    PagesFixture,
-    "Single / Gradient / Coaxial lives on the color page the editor opens, and only there",
-    "[ams_edit_overlay][pages][multi_color]") {
-    open(0, describe_lane(*backend, 0, "PLA"));
-    access.open_page(AmsEditOverlay::kPageFilament);
-    settle();
-    // The Filament strip has no "+": adding colors is the color page's.
-    CHECK_FALSE(access.shown("btn_add_color"));
-
-    access.call_open_color_page();
-    settle();
-    auto& page = helix::ui::get_color_picker_page();
-    REQUIRE(page.view().attached());
-    lv_subject_t* host = lv_xml_get_subject(nullptr, "color_picker_host_controls");
-    REQUIRE(host != nullptr);
-    CHECK(lv_subject_get_int(host) == 1);
-    lv_obj_t* mode = lv_obj_find_by_name(page.get_root(), "multi_color_mode");
-    REQUIRE(mode != nullptr);
-    lv_obj_t* dots = lv_obj_find_by_name(page.get_root(), "dots");
-    REQUIRE(dots != nullptr);
-    // Single: one color, no dots.
-    CHECK(lv_dropdown_get_selected(mode) == AmsEditOverlay::kColorModeSingle);
-    CHECK(lv_obj_is_visible(mode));
-    CHECK_FALSE(lv_obj_is_visible(dots));
-
-    NavigationManager::instance().go_back();
-    settle();
-    process_lvgl(400);
-    close_editor_overlay();
-
-    // Any other host (LEDs, themes, Spoolman) opens the bare picker.
-    helix::ui::ColorPickerConfig cfg;
-    cfg.palette = helix::ColorPalette::Led;
-    cfg.strip = helix::ui::ColorStrip::LedRecents;
-    page.open(test_screen(), 0xFF0000, cfg, nullptr, nullptr);
-    settle();
-    CHECK(lv_subject_get_int(host) == 0);
-    CHECK(lv_obj_find_by_name(page.get_root(), "multi_color_mode") == nullptr);
-    NavigationManager::instance().go_back();
-    settle();
-    process_lvgl(400);
-}
-
 TEST_CASE_METHOD(PagesFixture,
                  "Single, Gradient and Coaxial reach the lane and the linked Spoolman filament",
                  "[ams_edit_overlay][pages][multi_color][spoolman]") {

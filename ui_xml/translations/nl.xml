@@ -4027,6 +4027,7 @@
   <translation tag="Orrery" nl="Planetarium"/>
   <translation tag="Oscillating... cycle %d/%d" nl="Oscilleren... cyclus %d/%d"/>
   <translation tag="Other" nl="Overig"/>
+  <translation tag="Other {}: which material?" nl="Ander {}: welk materiaal?"/>
   <translation tag="Other…" nl="Overig…"/>
   <translation tag="Outcome" nl="Resultaat"/>
   <translation tag="Outline" nl="Omtrek"/>
@@ -4791,6 +4792,7 @@
   <translation tag="Reset tags" nl="Tags resetten"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." nl="Deze teller op 0 zetten? Doe dit na onderhoud aan het onderdeel."/>
   <translation tag="Reset to Default" nl="Standaard herstellen"/>
+  <translation tag="Reset to Tag" nl="Terug naar tag"/>
   <translation tag="Reset to defaults" nl="Standaardwaarden herstellen"/>
   <translation tag="Reset to original values" nl="Originele waarden herstellen"/>
   <translation tag="Reset to tag" nl="Terugzetten naar tag"/>
@@ -6930,6 +6932,7 @@
   <translation tag="Use DHCP" nl="DHCP gebruiken"/>
   <translation tag="Use G10/G11 firmware retraction" nl="G10/G11-firmwareretractie gebruiken"/>
   <translation tag="Use Hyperlapse" nl="Hyperlapse gebruiken"/>
+  <translation tag="Use Measured" nl="Meting gebruiken"/>
   <translation tag="Use Measured Color" nl="Gemeten kleur gebruiken"/>
   <translation tag="Use New Address" nl="Nieuw adres gebruiken"/>
   <translation tag="Use Scan" nl="Scan gebruiken"/>

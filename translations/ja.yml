@@ -2,6 +2,8 @@ locale: ja
 translations:
   'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
   'Only one band is marked': '1つの帯だけが選択されています'
+  'Other {}: which material?': '{} のその他: 材料は？'
+  Reset to Tag: 'タグに戻す'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '他の速度は避ける速度として保存されます。許容できる帯をすべて選択してください。'
   'Tap the highest number whose lines are still joined': '線がまだつながっているパッチのうち最も大きい数値をタップ'
   'Lines joined': '線がつながっている'
@@ -12,6 +14,7 @@ translations:
   Always show E-Stop: 緊急停止を常に表示
   Keep the button up when nothing is printing: 印刷していないときもボタンを表示
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
+  Use Measured: '測定値を使用'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
   'Applies to every price on this page': 'このページのすべての価格に適用されます'
   Connection Type: '接続タイプ'

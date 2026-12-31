@@ -4027,6 +4027,7 @@
   <translation tag="Orrery" tr="Orrery"/>
   <translation tag="Oscillating... cycle %d/%d" tr="Salınım sürüyor... döngü %d/%d"/>
   <translation tag="Other" tr="Diğer"/>
+  <translation tag="Other {}: which material?" tr="Diğer {}: hangi malzeme?"/>
   <translation tag="Other…" tr="Diğer…"/>
   <translation tag="Outcome" tr="Sonuç"/>
   <translation tag="Outline" tr="Çerçeve"/>
@@ -4791,6 +4792,7 @@
   <translation tag="Reset tags" tr="Etiketleri sıfırla"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." tr="Bu sayaç 0&apos;a sıfırlansın mı? Bunu parçanın bakımından sonra yapın."/>
   <translation tag="Reset to Default" tr="Varsayılana Sıfırla"/>
+  <translation tag="Reset to Tag" tr="Etikete sıfırla"/>
   <translation tag="Reset to defaults" tr="Varsayılanlara sıfırla"/>
   <translation tag="Reset to original values" tr="İlk değerlere sıfırla"/>
   <translation tag="Reset to tag" tr="Etiket değerine sıfırla"/>
@@ -6930,6 +6932,7 @@
   <translation tag="Use DHCP" tr="DHCP kullan"/>
   <translation tag="Use G10/G11 firmware retraction" tr="G10/G11 firmware geri çekmesini kullan"/>
   <translation tag="Use Hyperlapse" tr="Hyperlapse kullan"/>
+  <translation tag="Use Measured" tr="Ölçüleni kullan"/>
   <translation tag="Use Measured Color" tr="Ölçülen rengi kullan"/>
   <translation tag="Use New Address" tr="Yeni Adresi Kullan"/>
   <translation tag="Use Scan" tr="Taramayı Kullan"/>

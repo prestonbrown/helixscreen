@@ -2,6 +2,8 @@ locale: sv
 translations:
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
+  'Other {}: which material?': 'Annat {}: vilket material?'
+  Reset to Tag: 'Återställ till tagg'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger.'
   'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'
   'Lines joined': 'Linjerna sitter ihop'
@@ -12,6 +14,7 @@ translations:
   Always show E-Stop: Visa alltid nödstopp
   Keep the button up when nothing is printing: Behåll knappen framme när inget skrivs ut
   Show a shell on this machine below. Anyone at the screen can then run commands on it.: Visa ett skal för den här maskinen nedan. Alla vid skärmen kan då köra kommandon i det.
+  Use Measured: 'Använd uppmätt'
   Used for spools without a price in Spoolman. Set the same currency Spoolman uses.: Används för spolar utan pris i Spoolman. Ställ in samma valuta som i Spoolman.
   Applies to every price on this page: Gäller alla priser på den här sidan
   Connection Type: Anslutningstyp
