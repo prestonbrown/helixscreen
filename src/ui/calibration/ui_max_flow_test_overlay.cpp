@@ -206,7 +206,8 @@ std::string MaxFlowTestOverlay::cut_short_text() const {
 
 std::vector<double> MaxFlowTestOverlay::next_flows() const {
     const auto next = static_cast<size_t>(picked_ + 1);
-    return picked_ >= 0 && next < run_.values.size() && run_.values[next] <= ceiling()
+    return picked_ >= 0 && next < run_.values.size() && run_.values[next] <= ceiling() &&
+                   run_is_this_hotend()
                ? flow_test::flows_over({run_.values[next - 1], run_.values[next]})
                : std::vector<double>{};
 }
@@ -345,7 +346,9 @@ void MaxFlowTestOverlay::publish_test() {
         const auto flow = static_cast<float>(run_.values[static_cast<size_t>(picked_)]);
         save = fmt::format(fmt::runtime(lv_tr("Save {}")), max_flow::flow_label(flow));
         covers = covers_text(flow);
-        if (picked_ == count - 1 && !can_test_above()) {
+        if (!run_is_this_hotend()) {
+            // Another nozzle printed it: it says nothing about what to print next.
+        } else if (picked_ == count - 1 && !can_test_above()) {
             note =
                 lv_tr("The highest patch is clean, and the test cannot go higher on this printer.");
         } else if (picked_ == count - 1) {
