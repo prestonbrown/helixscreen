@@ -5239,7 +5239,6 @@
   <translation tag="Session Start" de="Sitzungsbeginn"/>
   <translation tag="Set " de="Setzen "/>
   <translation tag="Set %s to %s" de="%s auf %s setzen"/>
-  <translation tag="Set Active" de="Aktiv setzen"/>
   <translation tag="Set PIN" de="PIN festlegen"/>
   <translation tag="Set Up WiFi" de="WiFi einrichten"/>
   <translation tag="Set a drying temperature and a duration, then start again." de="Trocknungstemperatur und Dauer einstellen, dann erneut starten."/>

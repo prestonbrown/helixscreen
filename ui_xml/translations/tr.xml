@@ -5239,7 +5239,6 @@
   <translation tag="Session Start" tr="Oturum başlangıcı"/>
   <translation tag="Set " tr="Ayarla "/>
   <translation tag="Set %s to %s" tr="%s değerini %s olarak ayarla"/>
-  <translation tag="Set Active" tr="Etkinleştir"/>
   <translation tag="Set PIN" tr="PIN Belirle"/>
   <translation tag="Set Up WiFi" tr="WiFi Kurulumu"/>
   <translation tag="Set a drying temperature and a duration, then start again." tr="Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."/>

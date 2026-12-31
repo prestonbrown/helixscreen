@@ -110,14 +110,15 @@ With Spoolman connected, **Advanced > My Spools** lists your spools:
 - **Search and filter.** Type in the search box, which says how many spools there are, to find a spool by vendor, material, filament name, color, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
 - **Header buttons.** **New Spool** (**+** on small screens) creates a spool (below), the QR button scans a spool label and opens that spool's menu, the refresh button reloads the list, and the gear opens [Spoolman settings](settings/printing.md#spoolman).
 - **If the list cannot be read**, it says so; tap the message to try again.
-- **The spool menu.** Tap a spool for **Use...**, **Set Active**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**. Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
+- **The spool menu.** Tap a spool for **Use...**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**. Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
 - **Use...** asks where the spool goes:
     - each lane, the external spool, and **Next Load** on Happy Hare and AFC (see [Next load](filament-ams-panel.md#sidebar))
     - each place says what it holds; **here now** is where the spool already is
     - a gray place cannot take it, and says why
     - a printer with only an external spool does not ask
     - the message that follows has **Undo**, which also gives a moved spool's old lane its spool back
-- **Set Active** tells Spoolman and HelixScreen that this is the spool feeding the printer. The Home panel's **Active Spool** widget shows it. Where the printer switches the active spool itself, a message says so and nothing changes.
+    - **External Spool** also makes it Spoolman's active spool, unless the printer does that itself
+    - pick the external spool's own spool again to send it as the active one once more
 - **Link a spool to a slot.** Tap a slot and choose **Choose Spool**, then tap **Use** on a spool. The slot takes that spool's brand, material, color and temperatures. A spool already in another slot moves to this one, unless it is feeding the current print. See [Putting in a different spool](filament-ams-panel.md#putting-in-a-different-spool).
 - **Scan to link.** Scan a QR-coded spool label to look the spool up and link it. See [Barcode Scanner](barcode-scanner.md) and [Label Printing](label-printing.md).
 
@@ -128,7 +129,7 @@ A printer that keeps its spools in the local spool registry (kept by the tag rea
 - **Edit** changes the remaining weight, the empty spool weight, location, lot number, notes and color. A remaining weight you type is what is left on the spool; the registry works out how much was used.
 - A spool whose full weight nobody stated shows no weight. Type what is left to set it.
 - **Archive** hides the spool from the list. **Delete** removes it for good, and is refused while the spool is feeding.
-- There is no price, **Set Active**, **Duplicate**, **Print Label**, scan button or Spoolman settings gear: those belong to Spoolman.
+- There is no price, **Duplicate**, **Print Label**, scan button or Spoolman settings gear: those belong to Spoolman.
 
 When a tag reader or another screen changes a spool, the open list updates by itself.
 

@@ -5239,7 +5239,6 @@
   <translation tag="Session Start" zh="会话开始"/>
   <translation tag="Set " zh="设置 "/>
   <translation tag="Set %s to %s" zh="将 %s 设置为 %s"/>
-  <translation tag="Set Active" zh="设为活动"/>
   <translation tag="Set PIN" zh="设置 PIN"/>
   <translation tag="Set Up WiFi" zh="设置 WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." zh="请设置烘干温度和时长，然后重新开始。"/>

@@ -197,7 +197,6 @@ class SpoolmanPanel : public OverlayBase {
     void handle_scan();
     void handle_scanned(const SpoolInfo& spool);
     void handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action, int spool_id);
-    void set_active_spool(int spool_id);
     void duplicate_spool(int spool_id);
     void archive_spool(int spool_id);
     void delete_spool(int spool_id);

@@ -5239,7 +5239,6 @@
   <translation tag="Session Start" ko="세션 시작"/>
   <translation tag="Set " ko="설정 "/>
   <translation tag="Set %s to %s" ko="%s을(를) %s(으)로 설정"/>
-  <translation tag="Set Active" ko="활성으로 설정"/>
   <translation tag="Set PIN" ko="PIN 설정"/>
   <translation tag="Set Up WiFi" ko="WiFi 설정"/>
   <translation tag="Set a drying temperature and a duration, then start again." ko="건조 온도와 시간을 설정한 후 다시 시작하세요."/>

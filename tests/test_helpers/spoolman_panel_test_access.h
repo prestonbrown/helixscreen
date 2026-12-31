@@ -9,11 +9,7 @@
 #include <string>
 #include <vector>
 
-// Test-only access to SpoolmanPanel's private spool-assignment path. Lets a
-// consumer-mirroring test drive the ACTUAL set_active_spool() the context
-// menu dispatches (never a mirror) and observe the stores it must have
-// routed through AmsState::commit_external_spool_edit(): settings, the
-// Spoolman server's active spool, and the identity cache.
+// Test-only access to SpoolmanPanel's private state.
 class SpoolmanPanelTestAccess {
   public:
     static void show_edit(SpoolmanPanel& panel, int spool_id) {
@@ -26,10 +22,6 @@ class SpoolmanPanelTestAccess {
 
     static const std::string& search_query(const SpoolmanPanel& panel) {
         return panel.search_query_;
-    }
-
-    static void set_active_spool(SpoolmanPanel& panel, int spool_id) {
-        panel.set_active_spool(spool_id);
     }
 
     static void seed_cached_spools(SpoolmanPanel& panel, std::vector<SpoolInfo> spools) {

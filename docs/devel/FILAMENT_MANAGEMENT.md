@@ -4812,7 +4812,7 @@ Beyond slot assignment, HelixScreen provides full Spoolman spool management:
 
 - **SpoolmanPanel overlay**: Browse, search, edit, and delete spools with virtualized list (20-row pool)
 - **New Spool Wizard**: 3-step guided creation: Vendor → Filament → Spool Details
-- **Context menu**: Per-spool actions: Set Active, load next (AFC and Happy Hare), Edit, Print Label, Duplicate, Archive, Delete
+- **Context menu**: Per-spool actions: Use... (asks where, including Next Load), Edit, Print Label, Duplicate, Archive, Delete
 - **Edit modal**: Update weight, price, lot number, notes via PATCH
 
 ### Spool Wizard Architecture

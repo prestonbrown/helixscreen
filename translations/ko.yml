@@ -5397,7 +5397,6 @@ translations:
   Session Start: '세션 시작'
   'Set ': '설정 '
   Set %s to %s: '%s을(를) %s(으)로 설정'
-  Set Active: '활성으로 설정'
   Set PIN: 'PIN 설정'
   Set Up WiFi: 'WiFi 설정'
   Set a drying temperature and a duration, then start again.: '건조 온도와 시간을 설정한 후 다시 시작하세요.'

@@ -28,7 +28,6 @@ namespace helix::ui {
  * helix::ui::SpoolmanContextMenu menu;
  * menu.set_action_callback([](MenuAction action, int spool_id) {
  *     switch (action) {
- *         case MenuAction::SET_ACTIVE: // set active spool...
  *         case MenuAction::EDIT:       // show edit modal...
  *         case MenuAction::PRINT_LABEL: // print label...
  *         case MenuAction::DUPLICATE:  // create a copy...
@@ -48,7 +47,6 @@ class SpoolmanContextMenu : public ContextMenu {
 
     enum class MenuAction {
         CANCELLED,   ///< User dismissed menu without action
-        SET_ACTIVE,  ///< Set this spool as active
         EDIT,        ///< Edit spool properties
         PRINT_LABEL, ///< Print a label for this spool
         DUPLICATE,   ///< Create a fresh copy of this spool
@@ -127,7 +125,6 @@ class SpoolmanContextMenu : public ContextMenu {
 
     // Event Handlers
     void handle_use();
-    void handle_set_active();
     void handle_edit();
     void handle_print_label();
     void handle_duplicate();
@@ -143,7 +140,6 @@ class SpoolmanContextMenu : public ContextMenu {
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static SpoolmanContextMenu* get_active_instance();
     static void on_use_cb(lv_event_t* e);
-    static void on_set_active_cb(lv_event_t* e);
     static void on_edit_cb(lv_event_t* e);
     static void on_print_label_cb(lv_event_t* e);
     static void on_duplicate_cb(lv_event_t* e);

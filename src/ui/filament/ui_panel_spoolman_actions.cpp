@@ -191,7 +191,13 @@ void SpoolmanPanel::use_in(const SpoolInfo& spool,
         return;
     }
     if (place) {
-        helix::ui::assign_spool(*place, {spool, {}}, get_moonraker_api(), nullptr);
+        if (!helix::ui::assign_spool(*place, {spool, {}}, get_moonraker_api(), nullptr) &&
+            place->slot_index == helix::ui::kExternalSpoolSlot) {
+            // The active spool may have been sent again, which moves no place: the list
+            // reads which one is active.
+            preserve_scroll_ = true;
+            load_spools(/*quiet=*/true);
+        }
         return;
     }
     // The record in hand names the spool in the next-load line.
@@ -210,10 +216,6 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
         } else {
             ask_where(spool_id);
         }
-        break;
-
-    case MenuAction::SET_ACTIVE:
-        set_active_spool(spool_id);
         break;
 
     case MenuAction::EDIT:
@@ -242,64 +244,6 @@ void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAc
         spdlog::debug("[{}] Context menu cancelled", get_name());
         break;
     }
-}
-
-void SpoolmanPanel::set_active_spool(int spool_id) {
-    const SpoolInfo* found = find_cached_spool(spool_id);
-    if (!found) {
-        spdlog::warn("[{}] Spool {} not found in cache, cannot set active", get_name(), spool_id);
-        return;
-    }
-
-    std::string name = get_name();
-    auto tok = lifetime_.token();
-    std::string spool_name = found->display_name();
-
-    // External-spool slot (sentinel -2), identity transferred by the shared
-    // helper. The commit is the single authority for spool assignment writes:
-    // S1 server set gated on the round-trip, S5 store subset with the
-    // emptiness predicate, S6 identity-cache invalidation of the replaced
-    // link (prestonbrown/helixscreen#1283).
-    helix::SlotInfo slot;
-    slot.slot_index = -2;
-    slot.global_index = -2;
-    apply_spool_to_slot(slot, *found);
-
-    // Where the printer switches the active spool nothing would be sent, so refuse
-    // and change nothing.
-    if (slot.spoolman_id > 0 &&
-        !helix::helix_sets_active_spool_on_edit(helix::AmsState::instance().get_backend(),
-                                                /*external_spool=*/true)) {
-        ToastManager::instance().show(ToastSeverity::WARNING,
-                                      lv_tr("This printer sets the active spool itself"), 3000);
-        return;
-    }
-
-    helix::AmsState::instance().commit_external_spool_edit(
-        slot,
-        [this, spool_id, spool_name, name, tok]() {
-            // Main-thread-only: AmsState::commit_external_spool_edit marshals
-            // on_committed through queue_update before invoking it.
-            if (tok.expired())
-                return; // L081_OK: see comment above
-            spdlog::info("[{}] Set active spool to {}", name, spool_id);
-
-            active_spool_id_ = spool_id;
-            preserve_scroll_ = true;
-            populate_spool_list();
-
-            std::string msg = std::string(lv_tr("Active")) + ": " + spool_name;
-            ToastManager::instance().show(ToastSeverity::SUCCESS, msg.c_str(), 2000);
-        },
-        [name, spool_id, tok](const MoonrakerError& err) {
-            // Main-thread-only: on_error is marshalled through queue_update
-            // by commit_external_spool_edit before invocation.
-            if (tok.expired())
-                return; // L081_OK: see comment above
-            spdlog::error("[{}] Failed to set active spool {}: {}", name, spool_id, err.message);
-            ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to set active spool"),
-                                          3000);
-        });
 }
 
 // Edit Spool Modal

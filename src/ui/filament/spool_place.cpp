@@ -191,6 +191,10 @@ bool assign_spool(const SpoolPlace& place, const SpoolPick& pick, IMoonrakerAPI*
     drafted.working = drafted.original;
     drafted.lane_baseline = drafted.original;
     if (pick.spool.id > 0 && spool_link_of(drafted.original) == pick.spool.link()) {
+        // Moonraker's active spool can differ from what the external spool holds.
+        if (place.slot_index == kExternalSpoolSlot) {
+            AmsState::instance().send_external_active_spool(pick.spool.link().spoolman_id);
+        }
         return false;
     }
     spdlog::info("[SpoolPlace] Put spool {} ('{}') in slot {}", pick.spool.id,

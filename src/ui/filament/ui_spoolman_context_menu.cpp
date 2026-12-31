@@ -41,7 +41,6 @@ HELIX_PSRAM_BSS helix::Subject s_price_subject;
 HELIX_PSRAM_BSS char s_price_buf[64];
 HELIX_PSRAM_BSS helix::Subject s_price_shown_subject;
 // Items a source may not offer: 1 shown, 0 left out.
-HELIX_PSRAM_BSS helix::Subject s_set_active_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_label_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_duplicate_shown_subject;
 // Use: 0 hidden (the place holds the spool), 1 offered, 2 refused right now.
@@ -62,8 +61,6 @@ void init_menu_subjects() {
         UI_MANAGED_SUBJECT_STRING(s_price_subject, s_price_buf, "", "spoolman_menu_price",
                                   s_subjects);
         UI_MANAGED_SUBJECT_INT(s_price_shown_subject, 0, "spoolman_menu_price_shown", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_set_active_shown_subject, 1, "spoolman_menu_set_active_shown",
-                               s_subjects);
         UI_MANAGED_SUBJECT_INT(s_label_shown_subject, 1, "spoolman_menu_label_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(s_duplicate_shown_subject, 1, "spoolman_menu_duplicate_shown",
                                s_subjects);
@@ -148,7 +145,6 @@ void SpoolmanContextMenu::on_created(lv_obj_t* menu_obj) {
     lv_subject_set_string(&s_use_text_subject, use_ ? use_->text.c_str() : "");
     lv_subject_set_string(&s_use_reason_subject, use_ ? use_->refusal.c_str() : "");
 
-    lv_subject_set_int(&s_set_active_shown_subject, caps_.active_spool ? 1 : 0);
     lv_subject_set_int(&s_label_shown_subject, caps_.labels ? 1 : 0);
     lv_subject_set_int(&s_duplicate_shown_subject, caps_.duplicate ? 1 : 0);
 
@@ -206,11 +202,6 @@ void SpoolmanContextMenu::handle_use() {
     dispatch_spoolman_action(MenuAction::USE);
 }
 
-void SpoolmanContextMenu::handle_set_active() {
-    spdlog::info("[SpoolmanContextMenu] Set active requested for spool {}", get_item_index());
-    dispatch_spoolman_action(MenuAction::SET_ACTIVE);
-}
-
 void SpoolmanContextMenu::handle_edit() {
     spdlog::info("[SpoolmanContextMenu] Edit requested for spool {}", get_item_index());
     dispatch_spoolman_action(MenuAction::EDIT);
@@ -245,7 +236,6 @@ void SpoolmanContextMenu::register_callbacks() {
 
     register_xml_callbacks({
         {"spoolman_context_use_cb", on_use_cb},
-        {"spoolman_context_set_active_cb", on_set_active_cb},
         {"spoolman_context_edit_cb", on_edit_cb},
         {"spoolman_context_print_label_cb", on_print_label_cb},
         {"spoolman_context_duplicate_cb", on_duplicate_cb},
@@ -271,13 +261,6 @@ void SpoolmanContextMenu::on_use_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_use();
-    }
-}
-
-void SpoolmanContextMenu::on_set_active_cb(lv_event_t* /*e*/) {
-    auto* self = get_active_instance();
-    if (self) {
-        self->handle_set_active();
     }
 }
 
