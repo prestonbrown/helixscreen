@@ -45,6 +45,7 @@
 #include "ui/ui_widget_helpers.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_max_flow_test_overlay.h"
+#include "ui_pa_pattern_overlay.h"
 #include "ui_wall_speed_test_overlay.h"
 
 #include "skew_ring_runner.h"
@@ -175,6 +176,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             }
             helix::ui::resume_max_flow_test(*a);
             helix::ui::resume_wall_speed_test(*a);
+            helix::ui::resume_pa_pattern_test(*a);
 #endif
             tour::FirstRunTour::instance().on_printer_ready();
             spdlog::info("[Discovery] applied: {} heaters, {} fans, {} sensors, {} initial-status "

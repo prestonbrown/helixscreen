@@ -55,6 +55,11 @@ struct GcodeFooterSummary {
     /// "auto") or unresolvable.
     std::optional<float> outer_wall_speed_mm_s;
 
+    /// Its acceleration, mm/s²: `outer_wall_acceleration`, else `default_acceleration`;
+    /// PrusaSlicer `external_perimeter_acceleration`. A percentage is one of the default. nullopt
+    /// as for the speed.
+    std::optional<float> outer_wall_accel_mm_s2;
+
     /// The build plate the file was sliced for, and its bed temperatures for
     /// every plate.
     build_plate::FilePlate plate;

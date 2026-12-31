@@ -19,6 +19,7 @@
 #include "printer_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "ui_max_flow_test_overlay.h"
+#include "ui_pa_pattern_overlay.h"
 #include "ui_test_cube_overlay.h"
 #include "ui_wall_speed_test_overlay.h"
 
@@ -235,7 +236,7 @@ void init_calibration_hub_row_handler() {
              if (entry == calibration::PaEntry::Measured) {
                  open_pa_cal_panel(lv_screen_active());
              } else if (entry == calibration::PaEntry::PrintedTest) {
-                 open_pa_tuning_overlay(lv_screen_active(), get_moonraker_api());
+                 open_pa_pattern_overlay();
              }
 #endif
          }},

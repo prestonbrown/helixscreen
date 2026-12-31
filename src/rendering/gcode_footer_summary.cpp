@@ -126,6 +126,9 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
     std::optional<float> wall_speed;
     std::optional<float> wall_percent;
     std::optional<float> perimeter_speed;
+    std::optional<float> wall_accel;
+    bool wall_accel_percent = false;
+    std::optional<float> default_accel;
     bool pa_command = false;
     bool config_opened = false;
     bool config_closed = false;
@@ -188,6 +191,13 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
                 wall_speed = v;
                 wall_percent.reset();
             }
+        } else if (key == "outer_wall_acceleration" || key == "external_perimeter_acceleration") {
+            const std::string_view value = helix::text_io::trim(body.substr(eq + 1));
+            wall_accel = helix::text_io::parse_leading<float>(value);
+            wall_accel_percent = !value.empty() && value.back() == '%';
+        } else if (key == "default_acceleration") {
+            default_accel =
+                helix::text_io::parse_leading<float>(helix::text_io::trim(body.substr(eq + 1)));
         } else if (key == "perimeter_speed") {
             perimeter_speed =
                 helix::text_io::parse_leading<float>(helix::text_io::trim(body.substr(eq + 1)));
@@ -212,6 +222,14 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
     }
     if (wall_speed && *wall_speed > 0.0f) {
         summary.outer_wall_speed_mm_s = wall_speed;
+    }
+    if (wall_accel_percent && wall_accel) {
+        wall_accel = *wall_accel * default_accel.value_or(0.0f) / 100.0f;
+    }
+    if (const float accel =
+            wall_accel.value_or(0.0f) > 0.0f ? *wall_accel : default_accel.value_or(0.0f);
+        accel > 0.0f) {
+        summary.outer_wall_accel_mm_s2 = accel;
     }
     if (pa_command || pa_enabled == true) {
         summary.sets_pressure_advance = true;

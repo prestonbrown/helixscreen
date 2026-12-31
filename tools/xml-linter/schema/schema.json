@@ -2000,6 +2000,22 @@
       },
       "inherits": "lv_obj"
     },
+    "pa_pattern": {
+      "attributes": {
+        "look": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
+    "pa_tip": {
+      "attributes": {
+        "look": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "pa_tower": {
       "attributes": {},
       "inherits": "lv_obj"
@@ -3240,6 +3256,8 @@
     "belt_gap_gauge",
     "belt_path_sketch",
     "heater_response_sketch",
+    "pa_pattern",
+    "pa_tip",
     "pa_tower",
     "pluck_animation",
     "rotation_distance_sketch",

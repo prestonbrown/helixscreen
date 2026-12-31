@@ -126,8 +126,8 @@ LabeledTestOverlay::Typing WallSpeedTestOverlay::typing(End end) const {
     const double top = wall_test::speed_ceiling(params()).speed;
     const double span = wall_test::kMinSpanMmS;
     return end == End::Low ? Typing{wall_test::kSlowestMmS,
-                                    std::max(wall_test::kSlowestMmS, top - span), false, "mm/s"}
-                           : Typing{std::min(top, range().low + span), top, false, "mm/s"};
+                                    std::max(wall_test::kSlowestMmS, top - span), 0, "mm/s"}
+                           : Typing{std::min(top, range().low + span), top, 0, "mm/s"};
 }
 
 std::string WallSpeedTestOverlay::value_label(double value) const {

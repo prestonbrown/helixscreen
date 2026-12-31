@@ -6,7 +6,7 @@
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
-#include "ui_overlay_pa_tuning.h"
+#include "ui_pa_pattern_overlay.h"
 #include "ui_temperature_utils.h"
 #include "ui_toast_manager.h"
 
@@ -174,11 +174,9 @@ void PACalibrationPanel::register_callbacks() {
         {"on_pa_cal_save_spool", [](lv_event_t*) { get_global_pa_cal_panel().save_to_spool(); }},
         {"on_pa_cal_tower",
          [](lv_event_t*) {
-             // Pressure advance by eye on a printed tower, for printers or
+             // Pressure advance by eye on a printed test, for printers or
              // filaments the measured run does not suit.
-             auto& tuner = get_global_pa_tuning_overlay();
-             tuner.set_api(get_global_pa_cal_panel().api_);
-             tuner.show(lv_screen_active());
+             open_pa_pattern_overlay();
          }},
         {"on_pa_cal_reset",
          [](lv_event_t*) {

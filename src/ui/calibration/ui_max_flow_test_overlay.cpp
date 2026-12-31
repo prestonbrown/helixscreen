@@ -166,8 +166,8 @@ double MaxFlowTestOverlay::stepped(double value, int steps) const {
 
 LabeledTestOverlay::Typing MaxFlowTestOverlay::typing(End end) const {
     const double top = ceiling();
-    return end == End::Low ? Typing{1.0, top / flow_test::kMinReach, true, "mm³/s"}
-                           : Typing{range().low * flow_test::kMinReach, top, true, "mm³/s"};
+    return end == End::Low ? Typing{1.0, top / flow_test::kMinReach, 1, "mm³/s"}
+                           : Typing{range().low * flow_test::kMinReach, top, 1, "mm³/s"};
 }
 
 std::string MaxFlowTestOverlay::value_label(double value) const {

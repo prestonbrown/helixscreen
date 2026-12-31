@@ -89,12 +89,17 @@ class LabeledTestOverlay : public OverlayBase {
         /// When its job started by the printer's history, Unix seconds; 0: not known. With the
         /// file name it is what tells the job from every other one.
         double job_start = 0.0;
+        /// The nozzle heater it prints with.
+        std::string extruder;
+        /// That extruder's pressure advance from before the test, for a test that sets one: owed
+        /// back until its job ends well.
+        std::optional<double> own_pressure_advance;
     };
     /// What the keypad takes for one end of the range.
     struct Typing {
         double min = 0.0;
         double max = 0.0;
-        bool tenths = false;
+        int decimals = 0;
         const char* unit = "";
     };
 
@@ -117,6 +122,10 @@ class LabeledTestOverlay : public OverlayBase {
     [[nodiscard]] virtual std::string source_text() const = 0;
     [[nodiscard]] virtual const char* confirm_title() const = 0;
     [[nodiscard]] virtual const char* confirm_message() const = 0;
+    /// Adds what only this test's print needs to @p p, which has everything else.
+    virtual void complete(tuning::GeneratedPrint& p) const {
+        (void)p;
+    }
     /// Why plan() has no print for the range.
     [[nodiscard]] virtual std::string no_plan_text() const;
     /// The print ended too soon to judge.
@@ -197,6 +206,9 @@ class LabeledTestOverlay : public OverlayBase {
     /// job end and reconnect. A read that fails changes nothing.
     void settle();
     void look_up_job();
+    /// The record's job ended early: its file never reached the line that puts the pressure
+    /// advance back.
+    void put_back_pressure_advance();
     /// What the newest job of the test's file says about the record. @p jobs: newest first.
     void judge(const std::vector<PrintHistoryJob>& jobs);
     [[nodiscard]] std::optional<Record> parse(const nlohmann::json& doc) const;
