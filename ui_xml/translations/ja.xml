@@ -4791,6 +4791,7 @@
   <translation tag="Reset tags" ja="タグをリセット"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." ja="このカウンターを0にリセットしますか？部品の整備後に行ってください。"/>
   <translation tag="Reset to Default" ja="デフォルトにリセット"/>
+  <translation tag="Reset to Tag" ja="タグに戻す"/>
   <translation tag="Reset to defaults" ja="デフォルトに戻す"/>
   <translation tag="Reset to original values" ja="元の値にリセット"/>
   <translation tag="Reset to tag" ja="タグから復元"/>
@@ -6930,6 +6931,7 @@
   <translation tag="Use DHCP" ja="DHCPを使用"/>
   <translation tag="Use G10/G11 firmware retraction" ja="G10/G11 ファームウェアリトラクションを使用"/>
   <translation tag="Use Hyperlapse" ja="ハイパーラプスを使う"/>
+  <translation tag="Use Measured" ja="測定値を使用"/>
   <translation tag="Use Measured Color" ja="測定した色を使用"/>
   <translation tag="Use New Address" ja="新しいアドレスを使用"/>
   <translation tag="Use Scan" ja="スキャンを使用"/>

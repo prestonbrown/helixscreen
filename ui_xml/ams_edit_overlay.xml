@@ -401,13 +401,48 @@
 
         <!-- Temperatures, read-only: the product's, else the material's. -->
         <lv_obj name="temps_line"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_xs" scrollable="false">
-          <bind_flag_if cond="ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1"
+                width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
+                style_flex_main_place="end" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+          <bind_flag_if cond="ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1 and ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0"
                         flag="hidden"/>
-          <text_small name="summary_temps"
-                      bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
-          <tag_badge subject="ams_edit_tag_temps"/>
+          <!-- The text gives way to the buttons; on the small screens a draft with a label
+               printer drops it alone. -->
+          <lv_obj name="temps_text"
+                  width="1" height="content" flex_grow="1" flex_flow="row" style_flex_cross_place="center"
+                  style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+            <bind_flag_if cond="ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1"
+                          flag="hidden"/>
+            <text_small name="summary_temps"
+                        style_max_width="70%" bind_text="ams_edit_temp_text" long_mode="dots"
+                        style_text_color="#text_muted"/>
+            <tag_badge subject="ams_edit_tag_temps"/>
+          </lv_obj>
+          <lv_obj name="btn_summary_reset_tag"
+                  width="content" height="#button_height_sm" ext_click_area="#ams_edit_tag_hit" flex_flow="row"
+                  style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs"
+                  style_pad_ver="0" scrollable="false" clickable="true" hidden="true">
+            <style name="nav_row"/>
+            <style name="styles.press_wash" selector="pressed"/>
+            <bind_flag_if_eq subject="ams_edit_reset_tag_visible" flag="hidden" ref_value="0"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+            <event_cb trigger="clicked" callback="ams_edit_reset_tag_cb"/>
+            <icon src="nfc_variant" size="sm" clickable="false" event_bubble="true"/>
+            <text_small text="Reset to Tag" clickable="false" event_bubble="true"/>
+          </lv_obj>
+          <lv_obj name="btn_summary_use_measured"
+                  width="content" height="#button_height_sm" ext_click_area="#ams_edit_tag_hit" flex_flow="row"
+                  style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs"
+                  style_pad_ver="0" scrollable="false" clickable="true" hidden="true">
+            <style name="nav_row"/>
+            <style name="styles.press_wash" selector="pressed"/>
+            <bind_flag_if_eq subject="ams_edit_measured_shown" flag="hidden" ref_value="0"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+            <event_cb trigger="clicked" callback="ams_edit_use_measured_cb"/>
+            <color_dot color_subject="ams_edit_measured_color" size="#space_lg"/>
+            <text_small text="Use Measured" clickable="false" event_bubble="true"/>
+            <text_small bind_text="ams_edit_measured_text"
+                        style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+          </lv_obj>
         </lv_obj>
 
         <!-- The rows that open more: the lane's settings, only where one can

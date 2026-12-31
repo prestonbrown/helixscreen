@@ -2,6 +2,7 @@ locale: pl
 translations:
   'Now tap every other band you would accept': 'Teraz dotknij pozostałych pasów, które są do przyjęcia'
   'Only one band is marked': 'Zaznaczono tylko jeden pas'
+  Reset to Tag: 'Przywróć z tagu'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Pozostałe prędkości zostaną zapisane jako te, których należy unikać. Zaznacz wszystkie pasy, które są do przyjęcia.'
   'Tap the highest number whose lines are still joined': 'Dotknij najwyższej liczby, której linie są nadal złączone'
   'Lines joined': 'Linie złączone'
@@ -12,6 +13,7 @@ translations:
   Always show E-Stop: Zawsze pokazuj E-Stop
   Keep the button up when nothing is printing: Przycisk widoczny także, gdy nic się nie drukuje
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Pokaż poniżej powłokę tej maszyny. Każdy przy ekranie może wtedy wykonywać na niej polecenia.'
+  Use Measured: 'Użyj pomiaru'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Dla szpul bez ceny w Spoolman. Ustaw tę samą walutę co w Spoolman.'
   'Applies to every price on this page': 'Dotyczy wszystkich cen na tej stronie'
   Connection Type: 'Typ połączenia'

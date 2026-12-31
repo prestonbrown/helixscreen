@@ -2,6 +2,7 @@ locale: ko
 translations:
   'Now tap every other band you would accept': '이제 받아들일 수 있는 다른 구간을 모두 누르세요'
   'Only one band is marked': '구간이 하나만 선택되었습니다'
+  Reset to Tag: '태그 값으로 복원'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '다른 속도는 피해야 할 속도로 저장됩니다. 받아들일 수 있는 구간을 모두 선택하세요.'
   'Tap the highest number whose lines are still joined': '선이 아직 붙어 있는 패치 중 가장 큰 숫자를 누르세요'
   'Lines joined': '선이 붙어 있음'
@@ -12,6 +13,7 @@ translations:
   Always show E-Stop: 비상 정지 항상 표시
   Keep the button up when nothing is printing: 출력 중이 아니어도 버튼 유지
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다.'
+  Use Measured: '측정값 사용'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요.'
   'Applies to every price on this page': '이 페이지의 모든 가격에 적용됩니다'
   Connection Type: '연결 방식'

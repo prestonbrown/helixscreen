@@ -654,6 +654,10 @@ class AmsEditOverlay : public OverlayBase {
     void open_brand_panel();
     void handle_brand_chip(int index);
     void handle_product_chip(int index);
+    /// A product row's star: the product joins or leaves the favorites.
+    void handle_pick_star(int index);
+    /// The starred products the search, the material chip and the printer let show.
+    [[nodiscard]] std::vector<const printer::EffectiveFilament*> favorite_products();
     /// Confirm puts the pick on the draft and returns to the summary.
     void confirm_brand_panel();
     void drop_brand_panel_pick();
@@ -690,7 +694,8 @@ class AmsEditOverlay : public OverlayBase {
     bool brand_panel_confirmed_ = false;
     helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail
     char pick_no_detail_buf_[4] = {0};
-    std::vector<std::string> panel_brands_;
+    helix::Subject pick_no_star_subject_{}; ///< always 0: a pick row with no star
+    std::vector<std::string> panel_brands_; ///< "" is the Favorites row
     std::vector<const printer::EffectiveFilament*> panel_products_;
     /// A brand, product or material was picked: show it.
     void selection_changed();

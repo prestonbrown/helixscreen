@@ -4815,6 +4815,7 @@
   <translation tag="Reset tags" sv="Återställ taggar"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." sv="Återställa räknaren till 0? Gör detta efter att delen har servats."/>
   <translation tag="Reset to Default" sv="Återställ till standard"/>
+  <translation tag="Reset to Tag" sv="Återställ till tagg"/>
   <translation tag="Reset to defaults" sv="Återställ till standardvärden"/>
   <translation tag="Reset to original values" sv="Återställ till ursprungliga värden"/>
   <translation tag="Reset to tag" sv="Återställ till tagg"/>
@@ -6954,6 +6955,7 @@
   <translation tag="Use DHCP" sv="Använd DHCP"/>
   <translation tag="Use G10/G11 firmware retraction" sv="Använd G10/G11 för indragning i fast programvara"/>
   <translation tag="Use Hyperlapse" sv="Använd hyperlapse"/>
+  <translation tag="Use Measured" sv="Använd uppmätt"/>
   <translation tag="Use Measured Color" sv="Använd uppmätt färg"/>
   <translation tag="Use New Address" sv="Använd ny adress"/>
   <translation tag="Use Scan" sv="Använd skanning"/>
