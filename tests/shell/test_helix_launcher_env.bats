@@ -547,12 +547,13 @@ EOF
     # A named setting the parse refuses is one users edit to no effect.
     # docs/user names one as `NAME=value` or as the first cell of a variable
     # table; docs/devel where it tells users to write it into the file.
-    # HELIX_DEBUG_BUNDLE is a console command, typed as `ECHO HELIX_DEBUG_BUNDLE=1`.
+    # HELIX_DEBUG_BUNDLE is a console command, typed as `ECHO HELIX_DEBUG_BUNDLE=1`;
+    # HELIX_ALLOW_UNSIGNED is typed before install.sh and never belongs in the file.
     local template user devel k missing=""
     template=$(grep -oE '^#?[ ]?[A-Z][A-Z0-9_]*=' "$WORKTREE_ROOT/config/helixscreen.env" |
         sed 's/^#[ ]\{0,1\}//; s/=$//' | sort -u)
     user=$(grep -rhoE '(\b(HELIX|MOONRAKER|MALLOC)_[A-Z0-9_]*[A-Z0-9]=|^\| *`(HELIX|MOONRAKER|MALLOC)_[A-Z0-9_]*[A-Z0-9]`)' \
-        "$WORKTREE_ROOT/docs/user" | sed 's/^| *`//; s/`$//; s/=$//' | grep -vx HELIX_DEBUG_BUNDLE | sort -u)
+        "$WORKTREE_ROOT/docs/user" | sed 's/^| *`//; s/`$//; s/=$//' | grep -vxE 'HELIX_(DEBUG_BUNDLE|ALLOW_UNSIGNED)' | sort -u)
     devel=$(devel_doc_env_keys)
     echo "$template" | grep -qx HELIX_LOG_LEVEL || fail "extraction missed a template key"
     echo "$user" | grep -qx HELIX_TOUCH_MIN_X || fail "extraction missed a table key"
