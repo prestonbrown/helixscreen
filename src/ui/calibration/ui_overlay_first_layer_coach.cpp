@@ -566,6 +566,8 @@ void FirstLayerCoachOverlay::delete_test_file() {
 
 void FirstLayerCoachOverlay::begin_observing() {
     auto& state = get_printer_state();
+    offset_before_ = helix::zoffset::displayed_z_offset_microns(state);
+    pending_before_ = state.motion_state().get_pending_z_offset_delta();
     const auto lifetime = state.get_subjects_lifetime();
     // What the printer reported, never the value zoffset::adjust() publishes
     // ahead of it: a send the printer never applied must not count as printed.
@@ -650,6 +652,7 @@ void FirstLayerCoachOverlay::on_print_state(PrintJobState state) {
         spdlog::info("[{}] Test print ended; {} strips to judge", get_name(),
                      run_pass_.relative_microns.size());
     } else {
+        settle_adjustment();
         fail_start(lv_tr("The print ended before the first strip. Nothing was changed."));
     }
 }
@@ -716,11 +719,26 @@ void FirstLayerCoachOverlay::send_adjustment(const Session::Adjustment& a) {
     const int base = printing ? a.target_microns - a.delta_microns
                               : helix::zoffset::displayed_z_offset_microns(state);
     const int delta = a.target_microns - base;
-    if (delta == 0) {
-        return;
+    if (delta != 0) {
+        spdlog::info("[{}] Z offset {} um -> {} um", get_name(), base, a.target_microns);
+        helix::zoffset::adjust(api_, &state, base / 1000.0, base / 1000.0, delta / 1000.0);
     }
-    spdlog::info("[{}] Z offset {} um -> {} um", get_name(), base, a.target_microns);
-    helix::zoffset::adjust(api_, &state, base / 1000.0, base / 1000.0, delta / 1000.0);
+    if (!printing) {
+        settle_adjustment();
+    }
+}
+
+void FirstLayerCoachOverlay::settle_adjustment() {
+    // The steps sent do not add up to what changed: the file puts the start offset
+    // back itself, and a print start can drop the unsaved adjustment.
+    int pending = pending_before_;
+    if (const auto picked = session_.result_microns()) {
+        const int start = session_.start_microns();
+        // A start the printer set itself (a head's or a material's own offset)
+        // replaced the adjustment from before; the strips were judged without it.
+        pending = (start == offset_before_ ? pending_before_ : 0) + *picked - start;
+    }
+    helix::zoffset::settle_adjustment(get_printer_state(), pending);
 }
 
 void FirstLayerCoachOverlay::back_off(bool to_start) {

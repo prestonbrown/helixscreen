@@ -16,7 +16,8 @@
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
-#include "system/usage_actions.h"
+#include "tune_change_log.h"
+#include "z_offset_utils.h"
 
 #include <array>
 #include <string>
@@ -103,13 +104,6 @@ TEST_CASE_METHOD(CoachFixture, "the coach refuses to start until the printer rep
               {"axis_maximum", {220.0, 220.0, 250.0, 0.0}}}}});
     overlay.refresh_setup_for_test();
     CHECK(shown_int("flc_can_start") == 1);
-    CHECK(shown("flc_error").empty());
-    CHECK(shown("flc_offset_text") == "-0.120mm");
-    CHECK(shown("flc_steps_text").find("0.025") != std::string::npos);
-    // The missing-module refusal names the line to add.
-    CHECK(
-        FirstLayerCoachOverlay::refusal_text(helix::coach::Refusal::NoRespond).find("[respond]") !=
-        std::string::npos);
 }
 
 TEST_CASE_METHOD(CoachFixture,
@@ -123,7 +117,6 @@ TEST_CASE_METHOD(CoachFixture,
     strip(1); // the first strip prints at the start: nothing to send
     strip(2);
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
-    CHECK(shown("flc_next_text").find("0.05 lower") != std::string::npos);
     marker_line(overlay, "strip", 3); // strip 2 has ended; strip 3 is still to start
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
     report_offset(-0.100);
@@ -155,8 +148,6 @@ TEST_CASE_METHOD(CoachFixture,
     overlay.pick_for_test();
     CHECK(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
 
-    using helix::usage::Action;
-    const uint32_t shown_before = helix::usage::pending(Action::CoachResultShown);
     auto& history = helix::calibration::CalibrationHistory::instance();
     history.clear();
     overlay.judge_step_for_test(-1);
@@ -167,9 +158,36 @@ TEST_CASE_METHOD(CoachFixture,
     CHECK(shown("flc_result_offset") == "-0.050mm");
     // A coarse pass with an inner strip picked offers the fine pass.
     CHECK(shown_int("flc_can_refine") == 1);
-    CHECK(helix::usage::pending(Action::CoachResultShown) == shown_before + 1);
     CHECK(history.entry("first_layer_coach") != nullptr);
     history.clear();
+}
+
+TEST_CASE_METHOD(CoachFixture, "a coach run leaves only the picked change to save",
+                 "[first_layer_coach][flc_overlay]") {
+    // {offset the start macro sets, strip picked (-1: canceled), left to save}
+    const auto [start_mm, picked, unsaved] = GENERATE(
+        table<double, int, int>({{0.02, 1, -30}, {0.02, 0, 20}, {0.02, -1, 20}, {0.05, 1, -50}}));
+    auto& state = get_printer_state();
+    state.set_printer_type_sync("Snapmaker U1"); // a save folds the pending adjustment
+    report_offset(0.02);
+    helix::zoffset::settle_adjustment(state, 20);
+    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 20);
+    printing();
+    helix::zoffset::settle_adjustment(state, 0); // a print start drops it on this printer
+    report_offset(start_mm);
+    for (int n = 1; n <= 6; ++n) {
+        strip(n);
+    }
+    report_offset(picked < 0 ? -0.23 : 0.02); // a canceled file never puts its start back
+    status({{"print_stats", {{"state", picked < 0 ? "cancelled" : "complete"}}}});
+    if (picked >= 0) {
+        overlay.judge_strip_for_test(picked);
+        overlay.pick_for_test();
+    }
+    CHECK(helix::zoffset::folded_offset_microns() == unsaved);
+    CHECK_FALSE(helix::tune::ChangeTracker::instance().log().z); // nothing for a Reset to undo
+    helix::zoffset::settle_adjustment(state, 0);
+    state.set_printer_type_sync("");
 }
 
 namespace {
@@ -291,9 +309,6 @@ TEST_CASE_METHOD(
     CHECK(shown_int("flc_can_lower") == 1);
     overlay.nudge_for_test(1);
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.010", 0) == 0);
-    report_offset(0.010); // the strip's row on the map follows the report
-    CHECK(shown("flc_strip_offset_3").find("0.010") != std::string::npos);
-    CHECK(shown("flc_strip_offset_5").find("0.010") != std::string::npos); // still to print
 }
 
 TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges that strip",

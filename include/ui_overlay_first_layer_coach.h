@@ -210,6 +210,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// The coach left the stack by the user's hand, not to be raised again.
     void on_left();
     void send_adjustment(const helix::coach::Session::Adjustment& a);
+    /// Leave unsaved what was unsaved before the run, plus what the pick changed.
+    void settle_adjustment();
     /// Warn once the printer has reported an offset other than the one the run
     /// asked for for longer than kUnconfirmedMs.
     void check_confirmation(uint32_t now_ms);
@@ -248,6 +250,9 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// The run's strip height, which bounds how far its passes reach down.
     float run_layer_mm_ = 0.2f;
     std::optional<helix::coach::Refinement> refinement_;
+    /// The offset and the unsaved adjustment when the print was requested.
+    int offset_before_ = 0;
+    int pending_before_ = 0;
     int judged_ = 0;
     /// What the printer last reported, which the running screen shows.
     std::optional<int> reported_microns_;

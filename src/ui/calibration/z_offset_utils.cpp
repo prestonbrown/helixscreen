@@ -629,6 +629,12 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
     return AdjustResult{delta_mm, new_offset, true, false};
 }
 
+void settle_adjustment(PrinterState& ps, int microns) {
+    auto& motion = ps.motion_state();
+    motion.add_pending_z_offset_delta(microns - motion.get_pending_z_offset_delta());
+    tune::ChangeTracker::instance().edit([](tune::ChangeLog& log) { log.z.reset(); });
+}
+
 // Save availability
 
 namespace {

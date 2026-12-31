@@ -1108,6 +1108,12 @@ print. Its report can arrive before the done marker's echo: once the last strip 
 a report of that value the run did not ask for ends the test instead of counting against the
 last strip.
 
+**The unsaved adjustment.** Where the firmware sets part of the live offset itself, a save
+folds in the pending delta, not the live offset. The strips' steps do not add up to it (the
+file's restore is no step), so once the print is over `settle_adjustment()` sets it: the delta
+from before the run, plus the pick's distance from the run's start. When the printer replaced
+the offset at the print's start, a pick counts from that offset alone.
+
 **Saving.** The pick is applied at once. Save asks `zoffset::current_save_route()` and
 `zoffset::save_timing()`: a machine-wide save runs Z_OFFSET_APPLY_* and SAVE_CONFIG, which
 restarts the firmware, so it never runs while a print holds the machine; it waits on
