@@ -7,52 +7,71 @@ images:
     recapture: not a capture; it changes only when the icon does
   - path: docs/images/mm-1x1-crop.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, at 800x480"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; ctl home place maintenance-meter__tile 0 0 1 1; ctl screenshot --target maintenance-meter__tile"
   - path: docs/images/mm-1x1-micro.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, at 480x272"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; ctl home place maintenance-meter__tile 0 0 1 1; ctl screenshot --target maintenance-meter__tile"
   - path: docs/images/mm-2x1-medium.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, at 800x480"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; ctl home place maintenance-meter__tile 0 0 2 1; ctl screenshot --target maintenance-meter__tile"
   - path: docs/images/mm-2x1-micro.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, at 480x272"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; ctl home place maintenance-meter__tile 0 0 2 1; ctl screenshot --target maintenance-meter__tile"
   - path: docs/images/mm-2x2-medium.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, at 800x480"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; ctl home place maintenance-meter__tile 0 0 2 2; ctl screenshot --target maintenance-meter__tile"
   - path: docs/images/mm-4x2-medium.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, at 800x480"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; ctl home place maintenance-meter__tile 0 0 4 2; ctl screenshot --target maintenance-meter__tile"
   - path: docs/images/mm-overlay-medium.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, the tile tapped, at 800x480"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; place the tile 4 2, tap it, ctl screenshot"
   - path: docs/images/mm-reset-confirm.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the maintenance-meter example plugin (examples/plugins/maintenance-meter) under --test with a seeded store (total 449h; used: filter 113, nozzle 412, rails 248), enabled in Settings > Plugins, other home widgets removed, the rails Reset button tapped, at 800x480"
+    recapture: "boot with HELIX_PLUGIN_DIR holding a copy of the plugin and HELIX_CONFIG_DIR/plugin-data/maintenance-meter.json = {\"state\":{...}}; enable it in Settings > Plugins; open the overlay, ctl click maintenance-meter__btn_rails, ctl screenshot"
   - path: docs/images/readme-print-status.png
-    kind: manual
-    source: "Print Status (demo print-status) in tokyonight dark; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
-    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+    kind: app
+    env:
+      HELIX_THEME: "tokyonight"
+    steps:
+      - demo print-live
+      - wait_for print_progress 43 --timeout 400
   - path: docs/images/readme-theme-editor.png
-    kind: manual
-    source: "Settings > Appearance > Theme > Edit in material-design light, idle; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
-    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+    kind: app
+    env:
+      HELIX_THEME: "material-design"
+    steps:
+      - navigate settings
+      - click row_appearance
+      - wait_idle
+      - click row_theme_settings
+      - wait_idle
+      - click preview_dark_mode_toggle
+      - wait_idle
+      - click btn_edit_colors
   - path: docs/images/readme-theme-preview.png
-    kind: manual
-    source: "Settings > Appearance > Theme in material-design light, idle; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
-    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+    kind: app
+    env:
+      HELIX_THEME: "material-design"
+    steps:
+      - navigate settings
+      - click row_appearance
+      - wait_idle
+      - click row_theme_settings
+      - wait_idle
+      - click preview_dark_mode_toggle
   - path: docs/images/readme-themes.png
     kind: manual
-    source: "a 2x2 montage (ImageMagick, 6 px gaps) of the home screen in bamboo dark, tokyonight dark, catppuccin light, gruvbox dark; the README's release shots: the headless app at 800x480 under HELIX_MOCK_AUTO_PRINT=1, paused at 43% into the mock print, with the 12x8 home layout (print_status 6x4, files/ams/tool_switcher 2x3, printer_image 6x7)"
-    recapture: "retake each release with HELIX_THEME and --dark/--light per shot, then ctl freeze + screenshot --stable"
+    source: "a 2x2 montage (8 px border and gaps, color 18,18,20) of four 800x480 home screens in bamboo dark, tokyonight dark, catppuccin light (--light) and gruvbox dark, each from the headless --test app with the mock print at 43%"
+    recapture: "per theme: HELIX_THEME=<name>, --dark or --light; ctl home remove the default widgets, then ctl home place printer_image 3 0.5 3 3.5, print_status 0 0.5 3 2, files 0 2.5 1 1.5, ams 1 2.5 1 1.5, tool_switcher 2 2.5 1 1.5, printer_state 0 0 1.5 0.5, camera 4 0 0.5 0.5, network 4.5 0 0.5 0.5; ctl demo print-live; wait_for print_progress 43; navigate home; freeze; screenshot --stable; then paste the four with PIL"
   - path: docs/images/screenshot-ams-panel.png
     kind: app
     recipe: ams
@@ -60,9 +79,13 @@ images:
     kind: app
     recipe: bed-mesh
   - path: docs/images/screenshot-chips-instant.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    crop: filament_mapping_card
+    margin: 6
+    steps:
+      - navigate print-select
+      - tap 525 160
+      - wait_idle
   - path: docs/images/screenshot-controls-panel.png
     kind: app
     recipe: controls
@@ -70,44 +93,72 @@ images:
     kind: app
     recipe: home
   - path: docs/images/screenshot-model-row.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    crop: pm_identity_card
+    margin: 12
+    steps:
+      - navigate home
+      - tap 160 100
   - path: docs/images/screenshot-motion-panel.png
     kind: app
     recipe: motion
   - path: docs/images/screenshot-nav-stack-modal.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate settings
+      - click row_safety
+      - wait_idle
+      - demo runout-modal
   - path: docs/images/screenshot-nav-stack-overlay.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate settings
+      - click row_safety
   - path: docs/images/screenshot-nav-stack-panel.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate settings
   - path: docs/images/screenshot-objects-icon.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env:
+      HELIX_MOCK_EXCLUDE_OBJECTS: "1"
+    crop: preview_corner_buttons
+    margin: 30
+    steps:
+      - demo print-live
+      - wait_for print_progress 15 --timeout 300
   - path: docs/images/screenshot-objects-side-list.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env:
+      HELIX_MOCK_EXCLUDE_OBJECTS: "1"
+    crop: print_status_body
+    margin: 4
+    steps:
+      - demo print-live
+      - wait_for print_progress 15 --timeout 300
+      - click btn_objects
+      - wait_idle
   - path: docs/images/screenshot-pid-panel.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_heaters
+      - wait_idle
+      - click btn_start
+      - wait_for pid_cal_state 6 --timeout 60
   - path: docs/images/screenshot-preparing-card.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the print_status home widget at 3x2 cells on the mock at 800x480 during the pre-print phase"
+    recapture: "boot with HELIX_MOCK_AUTO_PRINT=1; ctl home resize print_status 3 2; navigate home; freeze; ctl screenshot --target print_status (the pre-print shimmer never settles for --stable)"
   - path: docs/images/screenshot-press-wash-row.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    crop: product_list
+    margin: 0
+    steps:
+      - navigate filament
+      - long_press 447 77
+      - wait_idle
   - path: docs/images/screenshot-print-select-card.png
     kind: app
     recipe: print-select
@@ -115,41 +166,96 @@ images:
     kind: app
     recipe: settings
   - path: docs/images/screenshot-shaper-analysis.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_input_shaper
+      - wait_idle
+      - click shaper_axis_x
+      - click cal_intro_primary
+      - wait_idle
+      - click btn_primary
+      - wait_for is_measuring_has_progress 1 --timeout 60
+      - wait_for is_measuring_has_progress 0 --timeout 200
   - path: docs/images/screenshot-shaper-delta.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    crop: delta_x
+    margin: 0
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_input_shaper
+      - wait_idle
+      - click shaper_axis_x
+      - click cal_intro_primary
+      - wait_idle
+      - click btn_primary
+      - wait_for is_results_has_x 1 --timeout 300
+      - wait_idle
+      - scroll delta_x
   - path: docs/images/screenshot-shaper-results.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_input_shaper
+      - wait_idle
+      - click shaper_axis_x
+      - click cal_intro_primary
+      - wait_idle
+      - click btn_primary
+      - wait_for is_results_has_x 1 --timeout 300
+      - wait_idle
+      - scroll chip_row_x
   - path: docs/images/screenshot-shaper-sweep.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_input_shaper
+      - wait_idle
+      - click shaper_axis_x
+      - click cal_intro_primary
+      - wait_idle
+      - click btn_primary
+      - wait_for is_measuring_progress 48 --timeout 200
   - path: docs/images/screenshot-temp-graph-overlay.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    recipe: temperature
   - path: docs/images/screenshot-theme-dark.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
   - path: docs/images/screenshot-theme-light.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate settings
+      - click row_appearance
+      - wait_idle
+      - click row_dark_mode
+      - wait_idle
+      - go_back
+      - navigate home
   - path: docs/images/screenshot-type-picker.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - tap 160 100
+      - wait_idle
+      - click pm_printer_model_row
   - path: docs/images/screenshot-unaccounted-dialog.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env:
+      HELIX_MOCK_AMS_STATE: "unaccounted"
+    crop: modal_dialog
+    margin: 5
+    steps:
+      - navigate print-select
+      - tap 169 160
+      - wait_idle
+      - click print_button
+      - wait_idle
   - path: docs/images/screenshot-wizard-wifi.png
     kind: app
     wizard: wifi
@@ -194,25 +300,57 @@ images:
     kind: app
     recipe: spoolman
   - path: docs/images/user/advanced-tool-offsets-complete.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger"}
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_tool_offsets
+      - wait_idle
+      - click tool_cal_start_btn
+      - wait_idle
+      - click dialog_footer/modal_button_row_0/1/btn_primary
+      - wait_for tool_cal_active 1 --timeout 30
+      - wait_for tool_cal_active 0 --timeout 200
   - path: docs/images/user/advanced-tool-offsets-confirm.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger"}
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_tool_offsets
+      - wait_idle
+      - click tool_cal_start_btn
+      - wait_idle
   - path: docs/images/user/advanced-tool-offsets-many-tools.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger", HELIX_MOCK_TOOLCHANGER_TOOLS: "8"}
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_tool_offsets
+      - wait_idle
+      - scroll tool_cal_row_7
   - path: docs/images/user/advanced-tool-offsets-running.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger"}
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_tool_offsets
+      - wait_idle
+      - click tool_cal_start_btn
+      - wait_idle
+      - click dialog_footer/modal_button_row_0/1/btn_primary
+      - wait_for tool_cal_active 1 --timeout 30
   - path: docs/images/user/advanced-tool-offsets.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger"}
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_tool_offsets
+      - wait_idle
   - path: docs/images/user/advanced-zoffset.png
     kind: app
     recipe: zoffset
@@ -232,8 +370,8 @@ images:
       - {n: 3, widget: btn_load, at: top_right}
   - path: docs/images/user/camera.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "ctl screenshot of demo camera in a 800x480 --test app whose HELIX_MOCK_WEBCAMS entry streams a real chamber camera frame from a local MJPEG server"
+    recapture: "serve a chamber photo as multipart MJPEG on 127.0.0.1, run the app with HELIX_MOCK_WEBCAMS='Cam=http://127.0.0.1:<port>/stream', ctl demo camera, then ctl screenshot"
   - path: docs/images/user/calibration-belt-compare.png
     kind: app
     steps:
@@ -361,9 +499,10 @@ images:
       - {n: 4, widget: nozzle_presets, at: top_right}
       - {n: 5, widget: nozzle_btn_custom, at: top_right}
   - path: docs/images/user/controls-tool-offsets.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "toolchanger"}
+    steps:
+      - navigate controls
   - path: docs/images/user/filament-preset-picker.png
     kind: app
     steps:
@@ -371,9 +510,178 @@ images:
       - long_press 719 77
       - wait_idle
   - path: docs/images/user/home-carousel-modes.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place temp_stack 0 0 3 2
+      - home place fan_stack 3 0 3 2
+      - home place temp_graph 0 2 6 2
+      - wait_idle
+      - long_press 259 122
+      - wait_idle
+      - tap 259 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 259 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click tile_callout_configure
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 617 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 617 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click tile_callout_configure
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click picker_option_row_1
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click nav_btn_edit_done
+      - wait_idle
+      - home resize fan_stack 2 2
+      - home resize fan_stack 3 2
+      - wait_idle
   - path: docs/images/user/home-edit-mode.png
     kind: app
     steps:
@@ -384,25 +692,234 @@ images:
       - wait_idle
       - tap 617 63
   - path: docs/images/user/home-fan-carousel.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove temp_graph
+      - home remove notifications
+      - home place fan_stack 4 0 2 2
+      - home place temp_graph 4 2 2 2
+      - wait_idle
+      - long_press 676 122
+      - wait_idle
+      - tap 676 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 676 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click tile_callout_configure
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click picker_option_row_1
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click nav_btn_edit_done
+      - wait_idle
+      - home resize fan_stack 1 1
+      - home resize fan_stack 2 2
+      - wait_idle
   - path: docs/images/user/home-filament-buffer.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS_UNITS: "1"}
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place filament_buffer 0 0 2 1
+      - wait_idle
+      - scenario buffer_fps_on_target
+      - long_press 5 475 9000
+      - scenario buffer_fps_loose
+      - long_press 5 475 9000
+      - scenario buffer_fps_on_target
+      - long_press 5 475 9000
+      - scenario buffer_fps
+      - long_press 5 475 9000
+    crop: filament_buffer
+    margin: 0
   - path: docs/images/user/home-flowguard-bar.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place clog_detection 0 0 2 1
+      - wait_idle
+      - scenario sync_feedback_tight
+      - long_press 5 475 1500
+    crop: clog_detection
+    margin: 0
   - path: docs/images/user/home-image-picker.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - click printer_container
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click pm_image_container
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/home-job-queue-tile.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place job_queue 0 0 2 1
+      - wait_idle
+    crop: job_queue
+    margin: 0
   - path: docs/images/user/home-job-queue.png
     kind: app
     steps:
@@ -413,21 +930,167 @@ images:
       - click job_queue
       - wait_idle
   - path: docs/images/user/home-led-control.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - demo leds
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/home-macro-picker.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove temp_graph
+      - home remove notifications
+      - home remove fan_stack
+      - home place favorite_macro 4 0 1 1
+      - wait_idle
+      - long_press 617 63
+      - wait_idle
+      - tap 617 63
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 617 63
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click tile_callout_configure
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/home-printer-manager.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - click printer_container
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/home-widget-bed-mesh.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place bed_mesh_tile 0 0 2 2
+      - wait_idle
+    crop: bed_mesh_tile
+    margin: 8
   - path: docs/images/user/home-widget-catalog-category.png
     kind: app
     recipe: widget-catalog-category
@@ -435,25 +1098,113 @@ images:
     kind: app
     recipe: widget-catalog
   - path: docs/images/user/home-widget-dryer.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_AMS: "afc_ace"}
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place dryer 0 0 2 2
+      - wait_idle
+    crop: dryer
+    margin: 8
   - path: docs/images/user/home-widget-exclude-map.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    env: {HELIX_MOCK_EXCLUDE_OBJECTS: "6"}
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place exclude_map 0 0 2 2
+      - wait_idle
+      - demo print-live
+      - wait_for print_progress 2 --timeout 200
+      - click btn_objects
+      - wait_idle
+      - click exclude_object_row_1
+      - wait_idle
+      - click btn_primary
+      - long_press 5 475 7000
+      - navigate home
+    crop: exclude_map
+    margin: 0
   - path: docs/images/user/home-widget-host-health.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place host_health 0 0 2 2
+      - wait_idle
+      - long_press 5 475 20000
+    crop: host_health
+    margin: 8
   - path: docs/images/user/home-widget-speed-flow.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place speed_flow 0 0 2 2
+      - wait_idle
+      - demo print-live
+      - wait_for print_progress 2 --timeout 200
+      - navigate home
+      - wait_idle
+      - click speed_flow_speed_part/speed_flow_full/pass_through_1/speed_flow_minus
+      - click speed_flow_speed_part/speed_flow_full/pass_through_1/speed_flow_minus
+      - click speed_flow_speed_part/speed_flow_full/pass_through_1/speed_flow_minus
+      - click speed_flow_speed_part/speed_flow_full/pass_through_1/speed_flow_minus
+      - click speed_flow_speed_part/speed_flow_full/pass_through_1/speed_flow_minus
+      - click speed_flow_flow_part/speed_flow_full/pass_through_1/speed_flow_plus
+      - click speed_flow_flow_part/speed_flow_full/pass_through_1/speed_flow_plus
+      - click speed_flow_flow_part/speed_flow_full/pass_through_1/speed_flow_plus
+      - long_press 5 475 2000
+    crop: speed_flow
+    margin: 8
   - path: docs/images/user/home-widget-toolhead.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place toolhead 0 0 2 2
+      - wait_idle
+      - click toolhead_home_all
+      - wait_idle
+      - long_press 5 475 6000
+    crop: toolhead
+    margin: 0
   - path: docs/images/user/home-widget-trash.png
     kind: app
     steps:
@@ -551,17 +1302,148 @@ images:
     kind: app
     recipe: preflight-check
   - path: docs/images/user/print-detail.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate print-select
+      - wait_idle
+      - click card_root[1]
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/print-history-detail.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_print_history
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click btn_view_full_history
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click history_row[1]
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/print-select-list.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate print-select
+      - wait_idle
+      - click view_toggle_btn
   - path: docs/images/user/print-select.png
     kind: app
     recipe: print-select
@@ -590,40 +1472,173 @@ images:
     recipe: lock-screen
   - path: docs/images/user/screen-sharing-badge.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "ctl screenshot of the Settings panel of a --test app at 1024x768, just after a browser tapped the shared picture"
+    recapture: "run the app with --test --remote at 1024x768, turn on Share Screen and Allow Remote Control, open Settings, click the page header in the browser page at http://127.0.0.1:7130/, then ctl screenshot within ten seconds"
   - path: docs/images/user/screen-sharing-browser.png
     kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    source: "the shared screen page in headless Chrome at 1100x700, view only, --test app on Home"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, go to Home, and screenshot http://127.0.0.1:7130/ in headless Chrome at 1100x700"
   - path: docs/images/user/web-setup-editor.png
     kind: manual
-    source: headless Chrome at 1400x900 on the setup/ page of a --test app with Share Screen on, paired, after a corner resize and Apply
-    recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, edit, Apply
+    source: "headless Chrome at 1400x900 on the setup/ page of a --test app, paired, after shrinking the temperature graph by its corner and Apply"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ in headless Chrome at 1400x900, pair with the code on that page, put the printer screen on Home, drag the Temperature Graph corner up and press Apply"
   - path: docs/images/user/web-setup-files.png
     kind: manual
-    source: headless Chrome at 1400x900 on the setup/ page's Files tab of a --test app with Share Screen on, paired
-    recapture: start the app with --test, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ at 1400x900, pair, open the Files tab
+    source: "headless Chrome at 1400x900 on the setup/ page's Files tab, --test app paired; the log lines naming the build machine's hardware are removed from the page before the shot"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ in headless Chrome at 1400x900, pair with the code on that page, open the Files tab, remove the \"Platform detected\" log lines, and screenshot"
   - path: docs/images/user/web-setup-led-confirm.png
     kind: manual
-    source: the printer's screen (ctl screenshot, 800x480 --test app) after a browser applied a macro device with new On and Off G-code on the Settings tab's LED Settings card
-    recapture: with Web Setup paired, change a macro device's On and Off fields on the LED Settings card and press Apply, then capture the printer's screen; tap Cancel afterwards
+    source: "the printer's screen (ctl screenshot, 800x480 --test app) after a browser applied a macro device with new On and Off G-code on the Settings tab's LED Settings card"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ in headless Chrome at 1400x900, pair with the code on that page, put the printer screen on Home, change the macro device's On and Off fields to SET_PIN lines on the LED Settings card, press Apply, then ctl screenshot; tap Cancel afterward"
   - path: docs/images/user/web-setup-leds.png
     kind: manual
-    source: headless Chrome at 1400x900 on the setup/ page's Settings tab, scrolled to the LED Settings card, --test app paired
-    recapture: open the Settings tab at 1400x900 and scroll the LED Settings card to the top
+    source: "headless Chrome at 1400x900 on the setup/ page's Settings tab, scrolled to the LED Settings card, --test app paired"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ in headless Chrome at 1400x900, pair with the code on that page, open the Settings tab and scroll the LED Settings card to the top"
   - path: docs/images/user/web-setup-settings.png
     kind: manual
-    source: headless Chrome at 1400x900 on the setup/ page's Settings tab, top of the page, --test app paired
-    recapture: open http://127.0.0.1:7130/setup/ at 1400x900, pair, open the Settings tab
+    source: "headless Chrome at 1400x900 on the setup/ page's Settings tab, top of the page, --test app paired"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, open http://127.0.0.1:7130/setup/ in headless Chrome at 1400x900, pair with the code on that page, open the Settings tab"
   - path: docs/images/user/screen-sharing-pair.png
     kind: manual
-    source: the screen page (assets/remote_screen/index.html) in headless Chrome at 1100x700, after a tap on the picture raised the pairing prompt
-    recapture: run the app with --test, open Settings > Connection > Screen Sharing and turn on Share Screen, Allow Remote Control and Require Pairing Code (ctl click row_remote_screen, row_remote_control, row_remote_pairing_required); open http://127.0.0.1:7130/ in a fresh headless Chrome profile at 1100x700, click the middle of the picture, and screenshot the page
+    source: "the screen page (assets/web/remote_screen) in headless Chrome at 1100x700, after a click on the picture raised the pairing prompt"
+    recapture: "run the app with --test --remote at 800x480, turn on Settings > Connection > Screen Sharing > Share Screen, Allow Remote Control and Require Pairing Code; open http://127.0.0.1:7130/ in a fresh headless Chrome profile at 1100x700, click the middle of the picture, and screenshot the page"
   - path: docs/images/user/screen-sharing-settings.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    size: 1024x768
+    steps:
+      - navigate settings
+      - click row_connection
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click row_screen_sharing
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click row_remote_screen
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click row_remote_control
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click row_remote_pairing_required
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/settings-about.png
     kind: app
     recipe: about
@@ -758,21 +1773,349 @@ images:
     kind: app
     recipe: settings
   - path: docs/images/user/touch-cal-begin.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    wizard: touch_calibration
   - path: docs/images/user/touch-cal-overlay.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    wizard: touch_calibration
+    steps:
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 240
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/touch-cal-point2.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    wizard: touch_calibration
+    steps:
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 240
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 374
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/touch-cal-verify.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    wizard: touch_calibration
+    steps:
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 240
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 120 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 374
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 374
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 400 374
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 680 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 680 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 680 96
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
   - path: docs/images/user/wizard-calibration.png
     kind: app
     wizard: calibration
@@ -1011,13 +2354,15 @@ images:
       - {n: 5, widget: btn_save_material, at: top_right}
   - path: docs/images/user/printing-filament-rows.png
     kind: app
+    size: 1024x600
     env:
       HELIX_MOCK_AMS: toolchanger
     steps:
       - navigate settings
       - click row_printing
       - wait_idle
-      - scroll overlay_content 0 -1068
+      - scroll row_macro_buttons
+      - scroll row_filament_auto_open_editor
     markers:
       - {n: 1, widget: row_filament_auto_open_editor, at: top_right}
       - {n: 2, widget: row_number_lanes_from_zero, at: top_right}
@@ -1090,7 +2435,7 @@ images:
       - navigate settings
       - click row_system
       - wait_idle
-      - scroll overlay_content 0 -150
+      - scroll row_log_level
     crop: row_log_level
     margin: 12
     markers:
@@ -1173,3 +2518,285 @@ images:
       - wait_for print_show_progress 1 --timeout 400
       - wait_for print_start_phase 0 --timeout 400
     size: 480x1920
+  - path: docs/images/user/advanced-tool-offsets-vrtx.png
+    kind: app
+    env: {HELIX_MOCK_AMS: "vrtx"}
+    steps:
+      - navigate controls
+      - click btn_home_all
+      - wait_idle
+      - long_press 5 475 5000
+      - click btn_tool_offsets
+      - wait_idle
+      - click tool_cal_start_btn
+      - wait_idle
+      - click dialog_footer/modal_button_row_0/1/btn_primary
+      - wait_for tool_cal_active 1 --timeout 30
+      - wait_for tool_cal_active 0 --timeout 200
+  - path: docs/images/user/calibration-max-flow.png
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_max_flow
+  - path: docs/images/user/calibration-wall-speed.png
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_wall_speed
+  - path: docs/images/user/home-filament-strip.png
+    kind: app
+    env: {HELIX_MOCK_AMS: "vivid"}
+    size: 480x272
+    steps:
+      - navigate home
+      - home remove printer_image
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove print_status
+      - home remove temp_graph
+      - home remove ams
+      - home remove bed_temperature
+      - home place ams 0 0 1 1
+      - wait_idle
+    crop: ams
+    margin: 4
+  - path: docs/images/user/home-clock-face-picker.png
+    kind: app
+    steps:
+      - navigate home
+      - home remove temperature
+      - home remove fan_stack
+      - home remove notifications
+      - home remove temp_graph
+      - home remove bed_temperature
+      - home remove ams
+      - home remove print_status
+      - home place clock 3 0 2 2
+      - wait_idle
+      - long_press 557 122
+      - wait_idle
+      - tap 557 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - tap 557 122
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click tile_callout_configure
+      - wait_idle
+  - path: docs/images/user/print-detail-cost.png
+    kind: app
+    steps:
+      - navigate settings
+      - click row_printing
+      - click row_print_cost
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click row_cost_price_PLA/value_field
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click btn_2
+      - click btn_0
+      - click btn_set
+      - wait_idle
+      - navigate print-select
+      - wait_idle
+      - click card_root[1]
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+  - path: docs/images/user/settings-firmware-update-progress.png
+    kind: app
+    steps:
+      - navigate settings
+      - click row_system
+      - click row_firmware_update
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click fwupdate_update_1
+      - wait_idle
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - ping
+      - click dialog_footer/modal_button_row_0/1/btn_primary
+      - wait_for fwupdate_run_has_pct 1 --timeout 30

@@ -76,7 +76,7 @@ Tap a job to open its details:
 
 Three buttons act on the job:
 
-- **Reprint** takes you to the file's details in Print Files so you can start it again. It is greyed out when the original file is no longer on the printer.
+- **Reprint** takes you to the file's details in Print Files so you can start it again. It is grayed out when the original file is no longer on the printer.
 - **Delete** asks **Delete the history record for <filename>?** and, when you confirm with **Delete**, removes the job from the history along with its camera photos. The G-code file itself stays.
 - **View Timelapse** appears only when a timelapse exists for that job and opens the timelapse browser.
 

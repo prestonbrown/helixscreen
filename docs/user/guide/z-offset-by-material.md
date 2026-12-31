@@ -112,7 +112,10 @@ The name the slicer sends is the material type of your filament profile (`PLA`, 
 
 - **Any other material**: the default offset, used for a material without its own entry and for prints where the slicer passed no material.
 - **PLA, PETG, ABS, ASA, TPU, PA and PC**, each with its usual bed temperature to remind you why its offset differs.
+- Any other material your printer already stores an offset for, such as PETG-CF.
 - A grid mark beside a material that has a stored bed mesh.
+
+To give another material its own offset, tap **Add material**, type the name your slicer sends (for example PEBA), tap **Next** and enter the offset.
 
 Tap an offset to type a new value in millimeters, with up to three decimals (for example 0.035). Negative values move the nozzle closer to the bed. The new value is saved straight away and used from the next print of that material.
 
@@ -186,7 +189,6 @@ If you never set it, it is 0, which means no offset beyond your probe's own.
 - **The macro must have run since Klipper last started.** With HelixScreen's macro, the screen learns the print's material from the macro itself. Until the first print after a Klipper restart has run it, no Save is offered. If Save never appears, check that your `PRINT_START` calls `HELIX_MATERIAL_OFFSET`.
 - **A `_START_PRINT_VARS` file HelixScreen can't find: changes don't survive a restart.** If the section is in more than one loaded file, or in none that `printer.cfg` loads (for example only in a file included by an absolute path), or your `printer.cfg` loads more than 64 config files or one larger than 1 MB, the screen still reads the values and Save still changes the running value, but it can't write the file. You'll see **"Applied for this session only"** with the reason. Keep the section in one loaded file.
 - **A new material on a K2 waits for a restart.** If you save for a material that `_START_PRINT_VARS` doesn't list yet, HelixScreen adds its line to the file, and the value starts working after the next Klipper restart.
-- **Only seven materials are listed in Settings.** Other materials (PETG-CF, PLA+, PVA...) still get their own value when you save during a print, but you can't edit them from the Settings screen.
 - **Material names.** With HelixScreen's macro, `-`, spaces, `+` and `.` in a material name become `_`, so `PETG-CF` and `PETG CF` share one entry. Quotes, backslashes, `#` and `;` are dropped (the console says so), so a filament type like `PLA "Silk"` is used as `PLA SILK` instead of stopping the print. A name with other symbols (such as `/`) can't be stored, and that print uses the default.
 - **Saving a mesh restarts Klipper.** Unlike the offsets, a stored mesh is written by Klipper's `SAVE_CONFIG`. A mesh calibrated on a cold bed isn't offered for any material.
 - **Prints started from the Job Queue widget** use the slicer's first filament rather than the most-by-weight material.

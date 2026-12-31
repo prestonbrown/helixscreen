@@ -31,7 +31,7 @@ later, usually on a customer's printer.
    vs member is not what decides correctness: the `get_*_subject(name, lifetime)`
    accessors assign the owner's own `shared_ptr`, so a caller's copy dying never
    expires the guard.
-5. **A raw `lv_timer_t*` cancelled in `cleanup()` must also be cancelled in the
+5. **A raw `lv_timer_t*` canceled in `cleanup()` must also be canceled in the
    destructor.** `StaticPanelRegistry::destroy_all()` runs before `lv_deinit()`, so
    teardown that skips the explicit stop leaves the timer armed on a freed `this`
    (#1173). Share one `cancel_*_timer()` between both paths and use

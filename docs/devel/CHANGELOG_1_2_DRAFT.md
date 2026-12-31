@@ -33,20 +33,21 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **A Printers dashboard** - every printer you use on one screen, with a state on each tile.
 - **Printer pictures that show what is happening** - drawn toolheads that look like yours, live spool colors, a glow where the heat is, and the lane tray on Print Status.
 - **Filament systems, drawn and deeper** - drawn units, path sensors you can trust, a Tool Map editor, statistics, guided load and cold pull, and much more for AFC, Happy Hare, the K2 CFS, ACE, IFS, INDX and the Elegoo CANVAS.
-- **A new lane editor and spools without Spoolman** - one screen that saves each change at once, brands and products side by side, and a spool registry on printers running LaneTag.
+- **A new spool editor and spools without Spoolman** - everything about a spool on one page, brands and products side by side, nothing written until you tap Save, and a spool registry on printers running LaneTag.
 - **Pressure advance per lane** - a tuned K saved on the lane wins over the spool's, the material's and the printer's, and Gauge PA measures K on printers with a nozzle force sensor.
-- **Calibration rebuilt** - routines on their own screen, pressure advance towers, the First-Layer Coach, rotation distance, a printed ring that measures and corrects skew, and results that wait for your decision. Pressure advance, input shaper and nozzle size apply without a restart where the firmware allows.
+- **Calibration rebuilt** - routines on their own screen, pressure advance towers, the First-Layer Coach, rotation distance, max flow and wall speed tests, a test cube, a printed ring that measures and corrects skew, and results that wait for your decision. Pressure advance, input shaper and nozzle size apply without a restart where the firmware allows.
 - **Filament dryers** - redesigned dryer screens, standalone dryers, the Flashforge VDS, and custom bed drying.
 - **Updates that look after themselves** - overnight installs with automatic rollback, recovery from a power loss mid-install, and a fallback to GitHub.
 - **Updates you can trust** - every release is signed three independent ways, including two signature schemes built to resist attacks from quantum computers, and the screen, the installer and the K-Touch refuse an update unless all three check out.
-- **Web Setup** - change settings and manage files from a browser.
+- **Web Setup** - change settings, arrange the home screen and manage files from a browser.
 - **Network** - static IP addresses for Wi-Fi and Ethernet, and failed Wi-Fi joins that retry and say why.
 - **Faster on small boards** - screens open faster, covered screens stop drawing, and images are decoded once.
-- **New printers and firmware** - the Elegoo Centauri Carbon 2, WonderMaker ZR Ultra and ZR Ultra S, QIDI Plus 5, Creator 5 Reforge and the community K2 image.
+- **New printers and firmware** - the Elegoo Centauri Carbon 2, the Sovol M1D, WonderMaker ZR Ultra and ZR Ultra S, QIDI Plus 5, Creator 5 Reforge and the community K2 image.
 - **Android and iPhone** - Android TV, kiosk mode, printer power from Android, and the iPhone and iPad app through TestFlight.
-- **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK). Ukrainian can be chosen too, and reads in English until its translation arrives. Swedish is offered too (#2480). **New themes** - Petrol and Bamboo.
+- **New languages** - Turkish, Dutch, Korean, Swedish (#2480) and English (UK). Ukrainian can be chosen too, and reads in English until its translation arrives (#2475).
+- **A new default look** - brighter blue, tinted buttons and clearer card edges, and four new themes: Petrol, Bamboo, Blueprint and Ember.
 - **K-Touch** - Wi-Fi setup from your phone, a boot splash, and a recovery program that installs updates and brings the screen back when one fails.
-- **Light and safety** - hold-to-fire E-Stop on the lock screen, Z jogs that never go below Z 0, a light that follows the screen's sleep or stays on after a failed print, and a Service Mode for working inside the printer.
+- **Light and safety** - hold-to-fire E-Stop on the lock screen, an E-Stop button that can stay on screen all the time, Z jogs that never go below Z 0, a light that follows the screen's sleep or stays on after a failed print, and a Service Mode for working inside the printer.
 
 **Upgrading a K-Touch from 1.1?** The first install of 1.2 has to be done over USB, because 1.2 lays out the panel's memory differently. Use the browser flasher, the easy installer or the `@flash_args` command in [Moving from 1.1 to 1.2](https://github.com/prestonbrown/helixscreen/blob/main/docs/user/guide/install-esp32.md#moving-from-11-to-12). The recovery program installs every update after that.
 
@@ -65,6 +66,10 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **ACE PRO units** - each unit shows its own slots, dryer and readings.
 - **CFS slot edits reach Creality Print** (#2048), and the CFS step bar follows what the box is doing.
 - **Spool tags ask before they move** - a pick that would replace a tag's pairing asks "Move this tag?" first, on AFC, CFS and Lane Status.
+- **Bambu AMS, ACE and BMCU units on AFC** - drawn as the unit they are, with drying from the screen. Bambu AMS has not been tried on real hardware yet.
+- **Find a spool faster** - the Filament panel searches, filters by material and picks in one tap, and lists show Spoolman's color names.
+- **What's left on each spool** - the filament picture shows the grams or length left when there is room.
+- **OrcaSlicer sync** - OrcaSlicer sees ACE slots nobody edited and materials its library does not have.
 
 **Tool changers**
 
@@ -82,15 +87,32 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Bed plate setting** (#2383) - warns when a file was sliced for another plate, and can print at your plate's bed temperature with the HelixPrint plugin.
 - **Max flow test** - prints eight numbered patches, each faster than the last, over a range you can set; tap the best one to save how much your hotend can melt of that filament.
 - **Wall speed test** - prints one part with six labeled bands, each with its outer wall at another speed; tap the ones without fine vertical lines, and your printer remembers which speeds are clean and which to avoid.
+- **Skew and shrinkage** - print a ring, measure it with a caliper, and the screen shows how far the printer is out of square and how much the material shrinks. It can save the skew to Klipper.
+- **Test cube** - a 25 mm cube with your printer's own start macro and temperatures.
+- **Z offset by material** - the page can add its line to your start macro, after showing you the change.
+
+**Screens**
+
+- **Why is this locked?** - tap a grayed-out button and it tells you.
+- **Always show E-Stop**, and an **Emergency Stop tile** (#2456) for the Home screen.
+- **Fullscreen camera** - tap the picture beside a print, pinch to zoom, and switch cameras from there.
+- **Original sounds** - Midnight Toolpath, Glass, Deep Sea and Precision, with a Preview Sounds page.
+- **Debug bundle from the console** - type `HELIX_DEBUG_BUNDLE` in Mainsail or Fluidd to send a report when the screen is frozen.
 
 **Printers**
 
+- **Sovol M1D Essential and Advanced** - recognized with their fixed head and six swappable nozzles. Screen, touch and tool changes work on a real one; the rest has only been tested in simulation.
 - **More toolhead pictures** (#1873) - EVA 2.4, the Qidi X-3 series head and the Dragon Burner.
 - **Elegoo Centauri Carbon preset**, a K1 purge-chute X jog, and Z offset calibration on eddy probes.
 - **Forge-X: update from Mainsail and Fluidd** (#2147) - on the Stable channel, keeping your settings.
 
 ### Changed
 
+- **New default colors.** Any other theme you picked stays.
+- **Pages instead of crowded dialogs** (#2448) - forms, pickers and tile settings slide in as full pages.
+- **Print Tuning** - Z, speed and flow each have minus, plus and a step size, and Reset goes back to the print's own values.
+- **Shorter Settings pages** - no more headers over a single row.
+- **Three old songs are gone** - we had no license to ship them. A sound theme that used one plays its replacement.
 - **Updates carry post-quantum signatures** (#2434) - an update installs only when its Ed25519, ML-DSA-87 and SLH-DSA signatures all verify.
 - **Belt Balance** - the belt check has a new name.
 - **The spool screen is named Filament Management.**

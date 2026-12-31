@@ -174,7 +174,7 @@ On DragonBreath firmware the card also shows the heater's own readings:
 
 ## If HelixScreen picks the wrong heater
 
-HelixScreen picks the chamber heater by name. It recognises the Panda Breath and DragonBreath heaters, and anything called `chamber`, `enclosure`, `cavity` or `box`. If your setup has more than one generic heater and it chooses badly, set it yourself:
+HelixScreen picks the chamber heater by name. It recognizes the Panda Breath and DragonBreath heaters, and anything called `chamber`, `enclosure`, `cavity` or `box`. If your setup has more than one generic heater and it chooses badly, set it yourself:
 
 **Settings > Devices > Sensors**, then in the **Temperature Sensors** section use the **Chamber Heater** dropdown. **Auto** keeps the automatic pick, and **None (disable)** turns the chamber heater off in HelixScreen.
 
@@ -194,9 +194,11 @@ The chamber target will not go above the `max_temp` in your Klipper heater secti
 
 **The chamber never reaches its target.** These heaters are slow, and the chamber warms far more slowly than the heating element inside the unit. A target only a few degrees above room temperature can also sit unreached for a long time. Check that your enclosure is actually closed.
 
+**"Chamber heater didn't start" appears during a print.** The print is waiting for the chamber, but the heater is not heating. The dialog shows the heater's reason when it gives one. **Try Again** sends the target again, and is hidden when HelixScreen has no way to do that while the printer waits. **Keep waiting** closes the dialog. **Cancel print** stops the print. Some waits can only be ended with an emergency stop and a firmware restart, and the dialog says so before you choose.
+
 **"External" is showing and I did not do that.** Something other than HelixScreen's target is driving the heater: the unit's own web page, a button on the unit, or its built-in Auto mode. It is informational, not a fault.
 
-**The filter-fan switch is greyed out and says "Device".** The unit is running the fan itself, during warm-up or while purging after a heating cycle, and your request cannot override it. It returns to normal when the unit is done.
+**The filter-fan switch is grayed out and says "Device".** The unit is running the fan itself, during warm-up or while purging after a heating cycle, and your request cannot override it. It returns to normal when the unit is done.
 
 **The heater refused my target.** If the unit turns a target down (it is switched off, faulted, or another controller changed it), the chamber card shows the reason in red, with a **Retry** button where HelixScreen can resend the target.
 

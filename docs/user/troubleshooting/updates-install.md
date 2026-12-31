@@ -12,7 +12,7 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
 - HelixScreen installed and worked, but after a reboot the screen is blank and the printer is unreachable over WiFi (Mainsail/Fluidd won't load).
 - Most often seen right after upgrading the PAXX Extended Firmware, or on a fresh install of an older HelixScreen version on Extended Firmware 1.4.
 
-**What happened:** A firmware upgrade clears HelixScreen's files (they live in a layer the upgrade resets), so it isn't installed anymore, and because HelixScreen manages the WiFi connection, nothing brings WiFi up. HelixScreen starts by itself on Extended Firmware 1.2, 1.3 and 1.4 once it is installed, so the fix is to reinstall the current version.
+**What happened:** A firmware upgrade resets the system changes that start HelixScreen at boot (its files and your settings stay on the printer). On the affected setups, nothing then brings WiFi up. HelixScreen starts by itself on Extended Firmware 1.2, 1.3 and 1.4 once it is installed, so the fix is to reinstall the current version.
 
 **Fix:** Recover over a wired connection, then reinstall:
 
@@ -46,7 +46,7 @@ chroot /usr/data/.mod/.zmod
 curl -fsSL https://releases.helixscreen.org/install.sh | sh -s -- --update
 ```
 
-The `chroot` step is required; see [Upgrading](../UPGRADING.md) for why.
+The `chroot` step is required: on ZMOD, HelixScreen is installed inside ZMOD's own environment, and the installer has to run there. See [Updating in the Adventurer 5X guide](../guide/install-ad5x.md#updating).
 
 ### The service never starts (GLIBC version not found)
 
@@ -82,13 +82,14 @@ uname -m                         # armv7l = 32-bit, aarch64 = 64-bit
 2. **Install the `cc1` package instead.** It is **statically linked**, it carries its own
    C library and does not care what glibc the host has. This is the practical answer on
    stock printer images that are pinned to Buster and cannot be upgraded. Despite the
-   name it is not Creality-specific; it is a generic static armv7 build and has been run
+   name it is not only for the Centauri Carbon: it is a generic static armv7 build and has been run
    successfully on other armv7 hardware, including Rockchip RV1126 boards.
 
    ```bash
    # replace vX.Y.Z with the current release
    wget https://github.com/prestonbrown/helixscreen/releases/download/vX.Y.Z/helixscreen-cc1.zip
-   ./install.sh --local helixscreen-cc1.zip
+   wget https://github.com/prestonbrown/helixscreen/releases/download/vX.Y.Z/install.sh
+   sh install.sh --local helixscreen-cc1.zip
    ```
 
    Trade-off: a static binary is larger and does not pick up the host's own OpenSSL/system
@@ -188,7 +189,7 @@ grep helixscreen_active /opt/config/mod/.shell/screen.sh
 - SSH works, printer responds
 
 **Causes:**
-1. ForgeX not in GUPPY mode
+1. Forge-X not in `HEADLESS` display mode
 2. GuppyScreen still running
 3. Backlight not enabled
 
@@ -197,7 +198,7 @@ grep helixscreen_active /opt/config/mod/.shell/screen.sh
 **Check ForgeX display mode:**
 ```bash
 grep display /opt/config/mod_data/variables.cfg
-# Should show: display = 'GUPPY'
+# Should show: display = 'HEADLESS'
 ```
 
 **Verify GuppyScreen is disabled:**
@@ -211,8 +212,8 @@ ls -la /opt/config/mod/.root/S80guppyscreen
 /usr/sbin/chroot /data/.mod/.forge-x /etc/init.d/S90helixscreen status   # Forge-X
 /etc/init.d/S80helixscreen status                        # Klipper Mod
 tail /data/.helixscreen/logs/helix.log                   # structured app log
-cat /opt/config/mod_data/helixscreen/logs/launcher.log   # Forge-X launcher capture
-cat /root/printer_software/helixscreen/logs/launcher.log # Klipper Mod launcher capture
+ls -l /var/log/helixscreen/launcher.log /data/.helixscreen/logs/launcher.log \
+      /opt/config/mod_data/helixscreen-state/logs/launcher.log 2>/dev/null   # startup log: tail the one listed
 ```
 
 ### Adventurer 5M: service commands
@@ -222,13 +223,15 @@ AD5M uses SysV init, not systemd. Commands are different. On Forge-X the service
 ```bash
 # Forge-X
 /usr/sbin/chroot /data/.mod/.forge-x /etc/init.d/S90helixscreen start|stop|restart|status
-cat /opt/config/mod_data/helixscreen/logs/launcher.log
 tail -100 /data/.helixscreen/logs/helix.log    # structured app log
 
 # Klipper Mod
 /etc/init.d/S80helixscreen start|stop|restart|status
-cat /root/printer_software/helixscreen/logs/launcher.log
 tail -100 /data/.helixscreen/logs/helix.log
+
+# Startup log, either mod
+ls -l /var/log/helixscreen/launcher.log /data/.helixscreen/logs/launcher.log \
+      /opt/config/mod_data/helixscreen-state/logs/launcher.log 2>/dev/null   # tail the one listed
 ```
 
 > The `launcher.log` file captures startup messages and crash output from the supervisor shell. The full structured app log (everything the app itself logs) goes to `/data/.helixscreen/logs/helix.log`, written directly to flash and rotated; `/var/log/messages` carries only the earliest startup output, before the app's own logging takes over. You usually want both when reporting an issue. 
@@ -288,4 +291,4 @@ The installer will not uninstall from inside its own folder, so it is copied to 
 
 ### Checking for updates or changing the update channel
 
-The channel (**Stable** or **Beta**) is under **Settings > Updates > Update Channel**. **Check for Updates** and **Install Update** are on the same page. See [Updates settings](../guide/settings/updates.md). Printers whose firmware manages HelixScreen show a notice there instead, and update through the firmware's own tools.
+The channel (**Stable**, **Beta** or **Dev**) is under **Settings > Updates > Update Channel**. **Check for Updates** and **Install Update** are on the same page. See [Updates settings](../guide/settings/updates.md). Printers whose firmware manages HelixScreen show a notice there instead, and update through the firmware's own tools.

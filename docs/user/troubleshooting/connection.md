@@ -9,7 +9,7 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
 ### The screen says it cannot connect to Moonraker
 
 **Symptoms:**
-- Red connection indicator on home screen
+- The small connection dot on the navigation bar is not showing a connected printer
 - "Disconnected" status
 - Cannot control printer
 
@@ -20,6 +20,8 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
 4. Network issues
 
 **Solutions:**
+
+**Android, iPhone or iPad app:** HelixScreen needs your permission to reach devices on your network. See [Android](../guide/install-android.md#good-to-know) or [iPhone and iPad](../guide/install-ios.md).
 
 **Check Moonraker is running:**
 ```bash
@@ -143,6 +145,8 @@ iw wlan0 set power_save off
 - Authentication failures
 
 **Solutions:**
+
+> **Note:** A network that is joined but has no address yet shows **IP: Getting address** under **Network Settings**. Wait for the router, or check its DHCP settings.
 
 **Verify WiFi is working at OS level:**
 ```bash

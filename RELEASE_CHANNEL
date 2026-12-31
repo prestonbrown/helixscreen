@@ -4,9 +4,12 @@ beta
 # Read by scripts/release-channel.sh, which drives .github/workflows/release.yml.
 # Valid values: stable, beta, dev
 #
-#   stable -> stable          full GitHub release, triggers the docs deploy
+#   stable -> stable + beta   full GitHub release
 #   beta   -> beta + dev      GitHub prerelease; the devel track
 #   dev    -> dev             GitHub prerelease; bleeding edge only
+#
+# The second channel takes a release only while that moves it forward. Every
+# published release triggers the docs deploy, prereleases included.
 #
 # This is declared per-branch rather than derived from the tag string because
 # routing is a property of the branch. The dev channel cannot be spelled in a

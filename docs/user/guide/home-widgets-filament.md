@@ -13,7 +13,7 @@ At the smallest size the strip is a row of bars, one per lane, each filled to sh
 - **As many lines as it takes.** The strip wraps its units onto as many lines as gives the largest bars the tile can hold, and it never draws a bar too small to read its fill (about 4 by 8 pixels).
 - **"+N" for what does not fit.** When the units cannot all fit at a readable size, whole units are left off, never the active one, and a **+N** at the end counts the lanes that were left off. A single unit too wide for the tile shows the lanes that fit and counts the rest in **+N**, keeping the active lane in view.
 
-<!-- TODO: screenshot of the strip with two units, the active one outlined, and a +N -->
+![The strip on a small screen: two units, the active one outlined, and +4 for the lanes left off](../../images/user/home-filament-strip.png)
 
 A tile tall enough to wrap its lanes switches to the detailed spool view (see the [Widget Catalog](home-widgets.md)): each unit becomes a group of spools, titled with the unit's name when the printer has several units, and the spools grow to use the room. A bypass lane, when your system has one, stays at the end of the strip after a divider.
 
@@ -34,7 +34,7 @@ A horizontal scale that fills as your clog or flow reading moves, shifting from 
 | Where | What it tells you |
 |-------|-------------------|
 | **Top left** | Which sensor is measuring, `Clog Auto`, `Clog Manual`, `FlowGuard` or `AFC buffer` |
-| **Top right** | How worried it is, as an icon: a **check** while healthy, a **warning triangle** once the reading reaches the danger threshold, and a **red nozzle** once your firmware has actually flagged a fault |
+| **Top right** | How worried it is, as an icon: a **check** while healthy, a **warning triangle** once the reading reaches the danger threshold, a **red filament alert** once your firmware has actually flagged a fault, and a **crossed-out eye** when the detector is present but not armed |
 | **The bar** | The reading. A shaded red band marks the danger zone, with a bright amber line where that zone begins |
 | **Ticks** | A bright tick at the current reading, a fainter one at the worst value seen this print |
 | **Underneath** | The reading as a number, headroom in mm, flow deviation as a percentage, or distance to fault |
@@ -59,7 +59,7 @@ Tap the Clog Detection widget to open the **Buffer Status** modal, a detailed re
 
 The same FlowGuard bar sits across the top, so the modal shows everything the widget did and more - the reading, the danger threshold and the worst value seen this print.
 
-**Happy Hare printers also show:**
+**Happy Hare printers also show** (where the unit reports them):
 - Filament tension description (e.g., "Running tight", "Balanced")
 - Spool motor state
 - Gear sync status
@@ -73,16 +73,14 @@ Where your printer has a filament buffer with a proportional reading, the modal 
 
 ### Configuring Clog Detection
 
-In Edit Mode, open the Clog Detection widget's menu and tap **Configure** to open the configuration modal:
+In Edit Mode, open the Clog Detection widget's menu and tap **Configure**. A settings page opens:
 
-| Setting | Options |
-|---------|---------|
-| **Detection Source** | Auto (recommended), Encoder, Flowguard, or AFC |
-| **Detection Mode** | Auto or Manual, in Manual mode, a G-code command is sent to the firmware |
-| **Detection Length** | Filament distance threshold (Manual mode only) |
-| **Danger Threshold** | Override the computed danger zone percentage |
-
-**Auto** mode is recommended, HelixScreen automatically selects the best source based on your detected hardware.
+| Setting | What it does |
+|---------|--------------|
+| **Source** | **Auto** (recommended), **Encoder**, **Flowguard** or **AFC**. Only the sources your printer has are offered |
+| **Detection Mode** | **Auto** or **Manual**. A change is sent to the filament system's firmware. Shown only where the firmware has this setting (Happy Hare) |
+| **Detection Length** | The filament distance before a clog is reported. Adjustable in Manual mode only. Shown with Detection Mode |
+| **Danger Zone** | Where the danger zone starts. 0 means automatic |
 
 ---
 
@@ -125,7 +123,7 @@ Below 2x2, the idle humidity sits beside a drop filled to the wettest box's read
 
 When two or more dryers run at once, the smaller sizes show how many are drying and the times left instead of a ring. A chamber heater's cycle only gets a ring if HelixScreen saw it start, because the heater reports minutes left but not how long the cycle was.
 
-**Tap** the widget to open the screen of the dryer that finishes first, or the first filament box with a dryer when none is running. On 2x2 and larger, tap a row to open that dryer instead. The widget never starts or stops a cycle.
+**Tap** the widget to open the screen of the dryer that finishes first, or the first filament box with a dryer when none is running. On 2x2 and larger, tap a row to open that dryer instead. The widget never starts or stops a cycle. A dryer that HelixScreen cannot reach reads **Not connected** instead of **Not drying**.
 
 ---
 

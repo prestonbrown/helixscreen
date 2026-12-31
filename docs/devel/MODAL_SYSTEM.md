@@ -331,6 +331,7 @@ The Modal destructor auto-hides if visible, so storing a `Modal` subclass as a m
 | `on_dismissed()` | no-op | After `on_hide()`, when the close was not a button's answer: backdrop tap, hot reload, a system sweep, or a programmatic `hide()` |
 | `on_ok()` | `hide(ButtonPress)` | When primary button is clicked |
 | `on_cancel()` | `hide(ButtonPress)` | When secondary button is clicked |
+| `on_backdrop_tap()` | `hide(BackdropTap)` | On a tap on the backdrop. Override to ignore it while something in progress must stay up |
 | `on_escape()` | `on_cancel()` | On ESC. Override it to close without acting (`hide(EscKey)`) when Cancel commits something: Abort, Resume, a saved preference |
 | `on_tertiary()` | `hide(ButtonPress)` | Third button clicked |
 | `on_quaternary()` | `hide(ButtonPress)` | Fourth button clicked |
@@ -523,10 +524,11 @@ Reusable button footer with divider. Provides the standard "secondary | primary"
 | `primary_tag` / `secondary_tag` | string | "" | Translation tag for the label |
 | `primary_icon` / `secondary_icon` | string | "" | Optional leading icon name |
 | `primary_variant` / `secondary_variant` | string | "primary" / "secondary" | Button style variant (`primary`, `danger`, ...) |
+| `primary_solid` | string | "true" | `"false"` with `primary_variant="secondary"` leaves no button standing out |
 | `hide_secondary` | string | "false" | Pass `"true"` to hide the secondary button |
 | `secondary_show_subject` | string | "" | Subject carrying 1 shows the secondary button and its divider |
 | `primary_subject` / `secondary_subject` | string | "" | Subject-bound caption in place of the static text |
-| `primary_moves_machine` | string | "false" | `"true"` installs the toolhead guard on the primary (rows whose primary runs a filament op) |
+| `primary_moves_machine` / `secondary_moves_machine` | string | "false" | `"true"` installs the toolhead guard on that button (rows where it runs a filament op) |
 | `primary_enable_subject` | string | "" | Subject carrying 1 enables the primary button, 0 disables it |
 | `*_user_data` | string | "" | User data on each button's event |
 | `tertiary_text` | string | "" | Optional third (leading) action label |
@@ -540,7 +542,7 @@ Reusable button footer with divider. Provides the standard "secondary | primary"
 | `hide_quaternary` | string | "true" | Pass `"false"` to reveal the fourth action |
 | `primary_name` / `secondary_name` / `tertiary_name` / `quaternary_name` | string | `btn_primary` ... | Widget names, for C++ lookups and `wire_*_button()`; set them when a dialog has several rows |
 | `primary_hide_subject` | string | "" | Subject carrying 1 hides the primary button and the divider before it |
-| `primary_disable_subject` | string | "" | Subject carrying 1 disables the primary button (inverse of `primary_enable_subject`) |
+| `primary_disable_subject` / `secondary_disable_subject` | string | "" | Subject carrying 1 disables that button (the inverse of `primary_enable_subject`) |
 | `primary_accent_subject` | string | "" | Subject carrying 1 rings the primary button with `styles.accent_outline` |
 
 A dialog that shows different buttons per state uses one `modal_button_row` per state, each

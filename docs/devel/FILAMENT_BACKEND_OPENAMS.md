@@ -271,7 +271,7 @@ reports the unit's range (`dryer_target_min_c` / `dryer_target_max_c`), whether 
 temperature (`telemetry.dryer.chamber_c`) and the fan. The generic environment indicator and
 overlay drive it per unit. Start refuses a target outside the unit's range or a duration
 outside 1 minute - 7 days, sending nothing, and otherwise sends `OAMS_DRYER_START OAMS=<units[].id> TARGET=<C> DURATION=<s>`; stop sends
-`OAMS_DRYER_STOP OAMS=<idx>`. The unit reports only the time left, so the length of a cycle is
+`OAMS_DRYER_STOP OAMS=<units[].id>`. The unit reports only the time left, so the length of a cycle is
 what a start of ours asked for, once Klipper has run it, else the most time left seen since the
 cycle began. A stop drops that only once it has run: refused or timed out, the dryer still reads
 as on. A unit with `dryer_requires_unloaded` (the AMS 2 Pro) refuses

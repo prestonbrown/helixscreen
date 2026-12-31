@@ -289,7 +289,7 @@ escape hatch is an annotation in the call or within ~400 characters above it:
 // ERROR_OWNERSHIP_OK: cleanup failure is expected; router must stay quiet
 ```
 
-Behaviour is pinned by `tests/unit/test_gcode_error_routing.cpp`
+Behavior is pinned by `tests/unit/test_gcode_error_routing.cpp`
 (end-to-end surface selection), and `tests/unit/test_connection_plumbing.cpp`
 (the raw-vs-cleaned lookup identity).
 
@@ -309,7 +309,7 @@ Behaviour is pinned by `tests/unit/test_gcode_error_routing.cpp`
    through rather than re-deriving it (`std::optional<bool>` is the pattern
    `AmsSubscriptionBackend` uses, `include/ams_subscription_backend.h#AmsSubscriptionBackend`).
 6. Never re-implement the matrix. Call `rpc_error_policy::decide()` - the mock's inline gcode
-   path does exactly that (`src/mock/moonraker_client_mock_print.cpp#register_print_handlers`) so its behaviour
+   path does exactly that (`src/mock/moonraker_client_mock_print.cpp#register_print_handlers`) so its behavior
    cannot drift from the real tracker's.
 
 ## Timeouts
@@ -334,7 +334,7 @@ the mechanism is real and mutation-proven at that level.
 It has **not** been shown to change what a user sees. On a CB1 / BoxTurtle, `LANE_UNLOAD` and
 `SET_LED` were each shadowed by a macro calling `action_raise_error` (so the failure is raised
 before any hardware acts), and the send was driven from the UI through two of the log-only
-sites this policy governs - `NativeBackend::set_color` and `AmsBackendAfc::dispatch_lane_unload`.
+sites this policy governs - `NativeBackend::set_color` and the AFC backend's lane unload.
 Both surfaced a toast. **A build without the intent capture also surfaced a toast on both
 paths**, although it records for dedup and passes a non-null AFC error callback, so by the
 model above it should have muted the router. Why is unresolved; that build has no usable
@@ -358,7 +358,7 @@ Two things follow:
   dispositions and the `on_queued` contract
 - `FILAMENT_MANAGEMENT.md` § "Two error channels" - the AMS Channel A / Channel B pair that
   sits downstream of `GcodeErrorRouter`
-- `LED_CONTROL.md` § the `toggle_all()` settle triple - a per-branch example of declaring both
+- `LED_CONTROL.md` § "In-Flight Command Tracking" - a per-branch example of declaring both
   `on_queued` and error ownership
 - `REVIEW_RUBRIC.md` § "Tier 2" (silent failures)
 - `architecture/06-discovery-capabilities.md` § "Error wording" - the table that rewords a `!!` line's

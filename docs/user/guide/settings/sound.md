@@ -26,7 +26,7 @@ Sets the volume for every sound, from 0% to 100%. Starts at 80%. A test beep pla
 
 ## UI Sounds
 
-Button taps, switch clicks, menu opening and the sounds for opening and closing screens. **On** by default. On a speaker a button tap is a short noise-and-thump that varies slightly each time; a piezo buzzer keeps its plain 4 kHz click. Turn it off to keep only the sounds that matter: print finished, errors and alarms.
+Button taps, switch clicks and the sounds for opening and closing screens. **On** by default. On a speaker a button tap is a short noise-and-thump that varies slightly each time; a piezo buzzer keeps its plain 4 kHz click. Turn it off to keep only the sounds that matter: print finished, errors and alarms.
 
 ---
 
@@ -81,7 +81,6 @@ Plays, or stops, the Midnight Toolpath music track. Use it to check that music p
 | Switch off | Falling chirp | You turn a switch off |
 | Navigate forward | Rising tone | A screen opens |
 | Navigate back | Falling tone | You go back or close a screen |
-| Dropdown open | Soft pop | You open a dropdown menu |
 | Print complete | Victory melody | A print finishes |
 | Print canceled | Falling tone | A print is canceled |
 | Error alert | Pulsing alarm | Something went seriously wrong |
@@ -90,7 +89,7 @@ Plays, or stops, the Midnight Toolpath music track. Use it to check that music p
 | Test sound | Short beep | You turn Sounds on, let go of the Volume slider, or switch themes in the Sound Theme list |
 | Startup | Theme jingle | HelixScreen starts |
 
-The first six are **UI sounds** and follow the UI Sounds switch. The rest play whenever the master Sounds switch is on.
+The first five are **UI sounds** and follow the UI Sounds switch. The rest play whenever the master Sounds switch is on.
 
 ---
 

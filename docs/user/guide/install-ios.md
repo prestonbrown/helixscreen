@@ -12,7 +12,7 @@ HelixScreen runs on iPhone and iPad as a remote screen, like the [Android app](i
 
 ## Installing
 
-Anyone can join the beta through HelixScreen's public TestFlight link. No invitation or sign-up is needed.
+The beta is not open yet. When it is, anyone can join through a public TestFlight link, with no invitation or sign-up.
 
 **Join the beta:** the public link is posted here when the first build is out.
 <!-- TODO(Preston): replace the line above with the public TestFlight link, as [Join the HelixScreen beta on TestFlight](https://testflight.apple.com/join/XXXXXXXX). -->

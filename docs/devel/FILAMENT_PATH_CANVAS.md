@@ -11,11 +11,12 @@
 7. [Topology Renderers](#topology-renderers)
 8. [Cache & Invalidation](#cache--invalidation)
 9. [Animation Overlay](#animation-overlay)
-10. [Off-page stubs](#off-page-stubs)
-11. [A lane row that scrolls](#a-lane-row-that-scrolls)
-12. [Extending the Renderer](#extending-the-renderer)
-13. [Testing](#testing)
-14. [File Map](#file-map)
+10. [The view scale](#the-view-scale)
+11. [Off-page stubs](#off-page-stubs)
+12. [A lane row that scrolls](#a-lane-row-that-scrolls)
+13. [Extending the Renderer](#extending-the-renderer)
+14. [Testing](#testing)
+15. [File Map](#file-map)
 
 ---
 
@@ -411,8 +412,8 @@ the hub and buffer stack above the toolhead glyph (`glyph_top` is
 `toolhead_top_y()`), and the toolhead band sits in the gap above the glyph.
 
 **The buffer on the trunk.** A unit with a buffer carries its tension control on the
-trunk's final vertical drop, never on a sideways run. `place_under_unit()` in
-`compute_linear_hub_frame()` is the one rule for a hub and a selector (bar or rail art): the
+trunk's final vertical drop, never on a sideways run. `place_buffer_under_unit()`, sized by
+`room_under_hub()`, is the one rule for a hub and a selector (bar or rail art): the
 buffer stands with equal gaps to the unit's outlet above and the head below, and the lower gap
 holds the bypass merge and the toolhead band in the clear room over the head. A selector's
 exit stands under the active lane, so its filament jogs to the center first and the buffer
@@ -442,7 +443,7 @@ breakpoint's scale and a range of heights.
 
 **Lane numbers and labels under a drawn unit.** Each lane's sensor band, and the number on
 it, stands below where the lane leaves the drawing's slanted foot by half a number
-(`set_lane_band_drop`). Where the numbers alternate rows, odd lanes drop a number further
+(`ui_filament_path_canvas_set_lane_band_drop()`). Where the numbers alternate rows, odd lanes drop a number further
 (less the foot's slant), and the planner keeps the hub a radius below the lowest number
 (`badges_bottom` in `compute_linear_hub_frame()`). The labels above the unit, their ticks and
 which lanes show one (none for an empty lane) are the unit view's: FILAMENT_MANAGEMENT.md,
@@ -590,6 +591,7 @@ struct HitRects {            // exact drawn boxes, read by the click handler
     lv_area_t hub = {};    bool hub_valid    = false;
     lv_area_t buffer = {}; bool buffer_valid = false;
     lv_area_t bypass = {}; bool bypass_valid = false;
+    // plus the hub anchor, the off-page chips, the sensor "!" mark and the pulse marks
 };
 ```
 
@@ -604,7 +606,7 @@ A PARALLEL tap goes through the pure `helix::ui::parallel_tap_at()`
 `parallel_rows()` and `toolhead_glyph_bounds()` the renderer draws with. Above the head
 glyph's top, and above the sensor row however tall the glyph is drawn, a tap is the lane's
 (tube or spool); below that it is a head's only inside the drawn glyph, and where
-neighbours overlap the nearest column answers. A lane tap reaches the slot callback. A head
+neighbors overlap the nearest column answers. A lane tap reaches the slot callback. A head
 tap reaches the toolhead callback (`filament_path_canvas_set_toolhead_callback()`), or the
 slot callback when none is set. The AMS panel's toolhead callback offers a tool change and
 falls back to the slot menu for the mounted head or a slot mapped to no tool
@@ -752,7 +754,7 @@ larger than a row of four leaves each, nor smaller than the theme's
 (`loose_staggered_row()` in `ui_ams_detail_labels.cpp`). Past that it staggers into two rows
 (`calculate_ams_staggered_spool_row()`, `include/ui_ams_slot_layout.h`;
 `AmsSlotLayout::spool_rows`): even lanes in front, odd lanes behind
-(`helix::ui::ams_slot_back_row()`). Each slot is two pitches wide and overlaps each neighbour by
+(`helix::ui::ams_slot_back_row()`). Each slot is two pitches wide and overlaps each neighbor by
 one, so the lanes stand a pitch apart in tool order and each back lane midway between the two
 front lanes either side. Two pitches hold a front spool and a back lane's tube, a box's gap
 from the spools either side, so the spools grow toward full size only as far as that room

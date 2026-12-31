@@ -2,7 +2,7 @@
 
 HelixScreen records timelapse videos through the [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin on your printer. The plugin takes the pictures and makes the video. HelixScreen turns it on and off, picks the recording mode, warns you when a print would come out empty, and plays the finished videos.
 
-This page explains the two recording modes, the one line your slicer needs for Layer mode, parking, and what the "No Timelapse Frames" warning means. To install the plugin, see [Advanced > Timelapse](advanced.md#timelapse).
+This page explains the two recording modes, the one line your slicer needs for Layer mode, parking, and what the "No Timelapse Frames" warning means. To install the plugin, or to set the framerate and auto-render, see [Advanced > Timelapse](advanced.md#timelapse). The finished videos are listed under **Advanced > Timelapse Videos** (see [Video Browser](advanced.md#video-browser)).
 
 **Snapmaker U1:** the printer records by itself, without the plugin. Go straight to [Snapmaker U1](#snapmaker-u1).
 
@@ -70,7 +70,7 @@ When you start a print with timelapse on in Layer mode, HelixScreen reads the be
 
 | Button | What happens |
 |--------|--------------|
-| **Use Hyperlapse** | The print starts and records in Hyperlapse mode, with head parking off if it was on. When the print ends (finished, cancelled or failed), HelixScreen puts Layer mode and parking back for you |
+| **Use Hyperlapse** | The print starts and records in Hyperlapse mode, with head parking off if it was on. When the print ends (finished, canceled or failed), HelixScreen puts Layer mode and parking back for you |
 | **Off for This Print** | The print starts with timelapse recording off. When it ends, HelixScreen turns timelapse back on |
 | **Print Anyway** | The print starts as is. Expect a video with almost no frames |
 | **Cancel** | Nothing starts. Tapping outside the dialog does the same |

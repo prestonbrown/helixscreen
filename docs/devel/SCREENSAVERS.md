@@ -14,14 +14,14 @@ This doc is the map: which file owns what, how the gate decides, and how to add 
 | `include/screensaver_sim_contract.h`, `include/screensaver_sim_saver.h` | The calling shape of a sim (`init_sim`, `step_sim`, with or without an rng) and `SimSaver<Sim>`, which implements every `SaverBase` hook from it |
 | `include/screensaver_clock_saver.h` | `ClockSaver<Sim, State>`: a SimSaver whose sim draws a clock, with the clock state, the text cache and the redraw-over-what-changed step. The input source (`ClockInputSink`) is on `SaverBase`, so every saver reads the print |
 | `include/screensaver_print_latch.h` | `PrintEndLatch`: how long an ended print stays on the savers |
-| `include/screensaver_print_card.h`, `include/screensaver_print_colors.h` | The progress card savers without their own print display show, and the shared print state colours |
+| `include/screensaver_print_card.h`, `include/screensaver_print_colors.h` | The progress card savers without their own print display show, and the shared print state colors |
 | `include/print_completion_alert.h` | `plan_completion_alert`: wake, modal and toast at a print's end, none of the wake while a saver runs |
 | `include/screensaver_image.h` | Decoding a sprite or picture once into an owned draw buffer, reading an image header, and the printer picture a saver shows |
 | `include/screensaver_overlay.h` | `SaverOverlay`: the black, clickable overlay on `lv_layer_top()`, so nothing beneath it is ever the press target |
 | `include/screensaver_canvas.h` | `SaverCanvas`: stride-sized buffer, the two canvas formats (`kSaverBuildCanvasFormat`, `kLvDrawCanvasFormat`), hide-before-free, dirty areas reduced to `kSaverMaxDirtyAreas` or the whole canvas (`reduce_dirty`), the dirty-box layer session |
 | `include/screensaver_frame_timer.h` | `SaverFrameTimer`: frame timer with a `MotionClock`, period changes without a motion jump |
 | `include/refresh_period_hold.h` | The display refresh while a saver runs, at the saver's current period; `period()` holds `HELIX_SCREENSAVER_REFR_PERIOD_MS` |
-| `include/screensaver_frame.h`, `include/screensaver_pixel_writer.h` | `DirtyRect` (`whole`, `clipped`), `reduce_dirty`, `FrameTarget`, `frame_row`, `with_pixel_type`, `scaled_extent`, `round_px`; `PixelWriter` (RGB565 and XRGB8888, ordered dither, max blend, `blend_over`, `fill_rect`, lines) and the colour rules every saver shares (`mix_rgb`, `blend_cov`, `scale_rgb`, `to_u8`, `unit_to_u8`, `edge_coverage`). No LVGL |
+| `include/screensaver_frame.h`, `include/screensaver_pixel_writer.h` | `DirtyRect` (`whole`, `clipped`), `reduce_dirty`, `FrameTarget`, `frame_row`, `with_pixel_type`, `scaled_extent`, `round_px`; `PixelWriter` (RGB565 and XRGB8888, ordered dither, max blend, `blend_over`, `fill_rect`, lines) and the color rules every saver shares (`mix_rgb`, `blend_cov`, `scale_rgb`, `to_u8`, `unit_to_u8`, `edge_coverage`). No LVGL |
 | `include/screensaver_motion.h`, `include/screensaver_vec.h`, `include/screensaver_buffer.h` | Frame-time motion and the portable rng draws (`random_int`, `random_between`, `random_normal`, `shuffle_in_place`), `wrap_index`/`wrap_period`; `SaverVec3`; `buffer_bytes`/`release_buffers` for the buffers a saver holds only while it runs |
 | `include/screensaver_gate.h`, `include/screensaver_cpu_clock.h` | Budget, decision, idle baseline, windows, environment switches, the CPU clock seam |
 | `include/screensaver_level_store.h` | The stored level per saver |
@@ -141,7 +141,7 @@ cells; corridors are a tile wide and walls a tile tall, with the eye at mid-heig
 - **The maze** starts as a perfect maze from a recursive backtracker. The walk starts in one of
   its dead ends facing out past the start sign, and the exit, a translucent smiley, is the cell
   furthest from the start in that tree. `MazeMap::open_up` then opens it: a wall out of half the
-  other dead ends (toward a neighbouring dead end where there is one), six more walls at random,
+  other dead ends (toward a neighboring dead end where there is one), six more walls at random,
   and 2 or 3 rooms of 2x2, 2x3 or 3x2 cells with every tile inside open, pillars included. Start
   and exit keep their walls, and any opening that would cut one of their walls off from the
   outer ring is undone, so both stay dead ends on the wall a hand can follow to them.
@@ -164,13 +164,13 @@ cells; corridors are a tile wide and walls a tile tall, with the eye at mid-heig
   the walk to the other hand, and a toolhead that wanders on its own walk, which has no stop
   cell and so never tracks circling.
 - **Fog**: every surface darkens with distance toward a dark tint, keeping
-  `k / 32` of its colour with `k = round(32 * (0.1 + 0.9 * exp(-(d - 0.5) / 5)))`
+  `k / 32` of its color with `k = round(32 * (0.1 + 0.9 * exp(-(d - 0.5) / 5)))`
   (`maze_fog_k`, `maze_fog`): a third darker 3 tiles off, about 60% darker at 6. The renderer reads `k` from a 128-slot table, four slots a tile, and
   blends in the format's own lanes (RGB565 spread as `0x07E0F81F`), so nothing divides per
   pixel. A wall slice taller than the texture shades its 64 texels once and copies them; a
   shorter one shades per pixel. The textured floor and ceiling read 16 pre-fogged copies of
   their textures, one per row's band, built when a textured level is applied and freed at a
-  flat one; flat levels bake the fog into each row's colour. Sprites take the fog of their
+  flat one; flat levels bake the fog into each row's color. Sprites take the fog of their
   depth. East-west faces keep 21/32 of that on top, as Wolfenstein drew them.
 - **Wall art**: 16 picture walls per maze, each with its own index, show up to 12 pictures
   (index modulo the count; brick when there are none). `MazeScreensaver::on_start` gathers them
@@ -193,7 +193,7 @@ cells; corridors are a tile wide and walls a tile tall, with the eye at mid-heig
   on the dearer floor and ceiling, which the 66 ms rung pays for. It renders into its own
   column-major frame, then copies that into the canvas row by row. Frame, textures and sprites
   are packed at the display's own pixel width (2 bytes on RGB565), so the inner loops copy
-  pixels and never convert colour. Resident art is `(3 + pictures) x 64 x 64` texture pixels
+  pixels and never convert color. Resident art is `(3 + pictures) x 64 x 64` texture pixels
   plus the fog bands (`2 x 16 x 64 x 64` pixels) on textured levels.
 
 Motion is a function of elapsed time (`include/screensaver_motion.h`), so a level that changes
@@ -422,10 +422,10 @@ disagree, and `set_screensaver_type()` republishes the row kind when the saver c
 
 ## Fireflies
 
-A clean reimplementation of Matt Perry's Fireflies from its described behaviour and published
+A clean reimplementation of Matt Perry's Fireflies from its described behavior and published
 numbers only: the original is GPL-2.0-only, so nothing of its source is used. On black, 2 to 5
 invisible baits wander a box 80 units tall, aspect-scaled wide and 50 deep, seen through a fixed
-perspective camera, and 100 to 175 flies chase them in coloured swarms. Seven modes break up the
+perspective camera, and 100 to 175 flies chase them in colored swarms. Seven modes break up the
 wandering every 8 to 15 s: stop, loop, glow, hyperspeed, split, merge and a wind gust.
 
 - **Fixed steps.** `FirefliesSim` advances the world in 10 ms steps and reads its random
@@ -507,7 +507,8 @@ eyes are all `EyesSim`; `EyesScreensaver` is a `ClockSaver` that draws the clock
 
 ## Flip clock
 
-The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface, High Fly and Eyes) are the ones that read app state.
+The clock savers (the flip clock, the nixie clock, the analog clock, Aqua Surface, High Fly and
+Eyes) are built around app state: the time and the print.
 `SaverHost::print_status` hands them the print lifecycle, the remaining time the print status panel shows (`print_time_left`, smoothed
 by `PrintEtaEstimator`) and the displayed progress; `saver_clock_now()` adds the local time,
 the date and the Time Format setting. `ClockState` (shared with Aqua Surface and High Fly)
@@ -520,17 +521,17 @@ a print runs, a row of small cards under them (`kSubCardScale` of the main size)
 | Running, no estimate yet (PROGRESS) | the percent, `63%` | the time of day, with its AM/PM in 12-hour mode |
 | Counting down | H:MM:SS (as many hour cards as the hours need, up to `kClockMaxCountdownS`) | the finish time with its AM/PM in 12-hour mode, then the percent |
 | Paused | `PAUSE` | the time left as H:MM when there is an estimate, then the percent |
-| Done, failed, cancelled | `DONE`, `FAIL`, `STOP` | the percent the print reached |
+| Done, failed, canceled | `DONE`, `FAIL`, `STOP` | the percent the print reached |
 
 The words are English. In any other UI language (`SaverHost::spell_states`, false when
 `locale_current_language()` is not `en`) the main row is one card with the state's symbol
-instead: two bars paused, a check mark done, a cross failed, a solid square cancelled
+instead: two bars paused, a check mark done, a cross failed, a solid square canceled
 (`kGlyphPause`, `kGlyphCheck`, `kGlyphCross`, `kGlyphSquare`). Words and symbols come from
 `clock_state_word`, which High Fly and the fireflies spell from too. The small row is the same in
 every language.
 
-The cards draw in the state colour (`print_state_color`): white while running, amber paused,
-green done, red failed or cancelled. Letters, symbols and `%` are stroke glyphs like the digits
+The cards draw in the state color (`print_state_color`): white while running, amber paused,
+green done, red failed or canceled. Letters, symbols and `%` are stroke glyphs like the digits
 (`stroke_glyph_distance`); `StrokeGlyphSet` rasterises each character the first time a face
 shows it. An estimate within `kClockCountdownResyncS` of the running count is ignored, so
 estimator jitter never flips the seconds backwards. An ended print holds for as long as the
@@ -543,7 +544,7 @@ strokes (lines and arcs, `build_stroke_digits` at a stroke of 0.2) into a covera
 sized to the layout, so they scale to any screen and draw at both depths. Only the cards (small ones too) whose character changes flip, each with its own
 fold and dirty box, all at once when several change (09:59 to 10:00 flips four, 10:59 to
 11:00 three); nothing is written between changes. While a flip stays on one side of the split
-line only that half of the card is drawn and dirtied (`changed_part`), and a row's flat colour is
+line only that half of the card is drawn and dirtied (`changed_part`), and a row's flat color is
 filled once, outside the glyph and the rounded corners. A card more than one step from its new value runs
 forward through its drum, a station board's run: digits turn through 0 to 9 and wrap
 (`flip_drum_next`), each value between in a quick flip of at most `kFlipRunStepMs` and the
@@ -767,18 +768,19 @@ through `request_display_wake()` (`include/display_wake_request.h`), from
 `src/ui/notify/recovery_modal_presenter.cpp#present`: a U1 head's failed load is one.
 
 Each `kScreensavers` row says where its saver shows a print (`PrintDisplay`). SCENE savers
-(the flip clock, the nixie clock, Aqua Surface, High Fly) draw it themselves. For CARD savers `SaverBase`
+(the flip clock, the nixie clock, the analog clock, Aqua Surface, High Fly, Eyes) draw it
+themselves. For CARD savers `SaverBase`
 creates a card on its own canvas above the scene (`start_print_card`): a ring that fills in
-the state colour beside stroke-drawn text, 1h05 or 23m left, or 63% before an estimate, with a
-mark in the ring when paused or ended (`PrintCardPainter`). Its home is centred at the bottom
+the state color beside stroke-drawn text, 1h05 or 23m left, or 63% before an estimate, with a
+mark in the ring when paused or ended (`PrintCardPainter`). Its home is centered at the bottom
 of the screen (`print_card_home`), its top edge in the bottom third at every drift offset, so
 the middle of the screen, where the planet, the tunnel's light and the fireflies' text tell the
 print, stays clear. It drifts like the clocks and
 repaints only when `PrintCardFace` changes, which the text's whole minutes bound to once a
 minute. `print_card_visible` shows it for paused and ended prints always and for a running
 print with Settings > Display > Show Print Progress on (`settings_screensaver_print_progress`,
-on by default, reaching savers as `ClockInput::show_print_progress`). The state colours,
-amber paused, green done and red failed or cancelled, live in `screensaver_print_colors.h`.
+on by default, reaching savers as `ClockInput::show_print_progress`). The state colors,
+amber paused, green done and red failed or canceled, live in `screensaver_print_colors.h`.
 
 ### The scenes behind the card
 
@@ -803,8 +805,8 @@ a call, only while the grid's taken share is below the progress (carried between
 at the countdown's rate). Paused stops the carry and grows only up to the reported progress.
 Done fills the rest of the grid, then sets one teapot in `kPipesDoneTeapotMaterial` (emerald) on
 the node reserved for it, nearest the camera in the middle of the view; the full screen holds
-for `kPipesDoneHoldMs` (30 s), then dissolves and regrows at the idle pace. Failed or cancelled
-stops growing and greys the frame once. A screen begun on a paused or ended print catches up at
+for `kPipesDoneHoldMs` (30 s), then dissolves and regrows at the idle pace. Failed or canceled
+stops growing and grays the frame once. A screen begun on a paused or ended print catches up at
 `kPipesFastForwardSteps` steps a call, then shows the end, so no single frame grows the whole
 grid. A new print, or no print after an end, dissolves the screen first. A level's raster scale
 waits for the next screen, so a print keeps one scale for its whole screen.
@@ -816,18 +818,18 @@ A running print shortens the longest launch gap from the pacing value toward
 to all of them, with no periodic finale (`src/ui/screensaver/screensaver_fireworks_sim.cpp#follow_print`).
 Paused launches nothing and stops the show's clocks, so hours of pause queue nothing. Done
 runs the finale and re-arms it each time its shells burn out, until the reading changes. Failed
-or cancelled sends up one small red (`kPrintFailed`) willow, then nothing.
+or canceled sends up one small red (`kPrintFailed`) willow, then nothing.
 
 #### Starfield
 
-A planet at the centre grows from `kStarfieldPlanetStartShare` to `kStarfieldPlanetEndShare` of
-the shorter side as the print goes, redrawn only when its centre or whole-pixel radius changes,
+A planet at the center grows from `kStarfieldPlanetStartShare` to `kStarfieldPlanetEndShare` of
+the shorter side as the print goes, redrawn only when its center or whole-pixel radius changes,
 with one dirty box over its old and new discs; a star never draws or erases a planet pixel. A
 disc larger than a running print's, during the arrival or a new print's shrink back, repaints
 at most every `kStarfieldLargePlanetRepaintMs` (100 ms).
 Paused stars fly at `kStarfieldPausedSpeed`. Done arrives at the planet over
 `kStarfieldArriveMs`, its radius ending at `kStarfieldDoneShare` of the shorter side with the
-stars drifting past at `kStarfieldDoneSpeed`; failed or cancelled shrinks it and drifts it off
+stars drifting past at `kStarfieldDoneSpeed`; failed or canceled shrinks it and drifts it off
 over `kStarfieldDepartMs`. With no print there is no planet.
 
 #### Hyperspace
@@ -836,7 +838,7 @@ A light at the vanishing point, the end of the tunnel, grows from `kHyperspaceLi
 `kHyperspaceLightEndShare` of the shorter side (`kHyperspaceCheapLightEndShare` on the rung
 without a tunnel, which draws it per pixel). Paused flies at `kHyperspacePausedSpeed`. Done
 drops out over `kHyperspaceDropOutMs`: the camera eases to `kHyperspaceDoneDriftSpeed`, the
-tunnel fades and there are no starbursts. Failed or cancelled
+tunnel fades and there are no starbursts. Failed or canceled
 dims the light out and closes the tunnel.
 
 #### Fireflies
@@ -847,39 +849,39 @@ spanning 70% of the width (`fireflies_text_layout`), the targets sampled from th
 without the rng and handed to the drawn flies first so the cheapest rung's 48 flies still read
 (`src/ui/screensaver/screensaver_fireflies_sim.cpp#update_gather`). Done gathers
 and holds, glowing: "DONE" where the reading's `spell_states` is set, the shared `kGlyphCheck`
-otherwise, as the flip clock decides. Failed or cancelled turns the flies `kPrintFailed` and
+otherwise, as the flip clock decides. Failed or canceled turns the flies `kPrintFailed` and
 sends the baits to new waypoints once.
 
 #### Bouncing printer and logo
 
-While a print runs the sprite fills with colour from the bottom: an owned copy of the art has
-its top `grey_rows_for(src_h, pct)` rows rewritten to grey, only when that line moves
+While a print runs the sprite fills with color from the bottom: an owned copy of the art has
+its top `grey_rows_for(src_h, pct)` rows rewritten to gray, only when that line moves
 (`src/ui/screensaver/screensaver_bounce.cpp#apply_fill`), and the
-wall tints pause. Done shows full colour and celebrates every bounce, the logo included: on
+wall tints pause. Done shows full color and celebrates every bounce, the logo included: on
 every rung the backdrop flashes `kPrintDone` green, and above the cheapest rung, on boards that
 animate, a confetti burst flies too, at most one alive at a time and behind the card. With no
-print every corner hit still throws its own burst. Failed or cancelled holds a steady
+print every corner hit still throws its own burst. Failed or canceled holds a steady
 `kPrintFailed` recolor.
 
 #### Flying toasters
 
 Six tinted toast buffers, light to dark (`FlyingToasterScreensaver::kToastShadeCount`), and a
 burnt one are built at start; the toast switches buffer by progress band and turns burnt for a
-failed or cancelled print. Done has a visible toaster pop a toast every `kToastPopPeriodMs`
+failed or canceled print. Done has a visible toaster pop a toast every `kToastPopPeriodMs`
 (3 s), one reused image rising and falling over `kToastPopMs`.
 
 ## The heightfield renderer
 
 Aqua Surface and High Fly are both a surface seen at a grazing angle from just above it, drawn
 by `HeightfieldRenderer`, a voxel-space column renderer. Depth slices run front to back, each
-`dz_grow` thicker than the last; for each slice the scene fills one row of heights and colours
+`dz_grow` thicker than the last; for each slice the scene fills one row of heights and colors
 (`HeightfieldScene::sample_slice`), the renderer projects each height to a screen row, and
 where that row rises above the column's current top it fills the span and raises the top. The
 cost is columns x slices samples plus the fills, whatever the scene shows; per-slice constants
 are tables built once per view, so the inner loop has no divide.
 
-- A span shades from this slice's colour at its top to the previous slice's at its bottom,
-  only where the previous slice also drew the column. Elsewhere it is flat, or near colours
+- A span shades from this slice's color at its top to the previous slice's at its bottom,
+  only where the previous slice also drew the column. Elsewhere it is flat, or near colors
   would smear upward as icicles.
 - `FEATHERED_SILHOUETTE` (water) draws hard spans, then gives the final silhouette pixel its
   fractional coverage and a [1 2 1] smoothing across columns.
@@ -889,7 +891,7 @@ are tables built once per view, so the inner loop has no divide.
 - `sink_depth` scales near heights down so near clouds pass under the camera instead of being
   cut into a wall by the near plane.
 
-`render()` leaves premultiplied colour, coverage and the slice where coverage reached half
+`render()` leaves premultiplied color, coverage and the slice where coverage reached half
 (for depth-testing billboards); `resolve()` composes that over a background into a row-major
 frame; `upscale_frame()` writes rows and columns of it to the canvas at 2x (bilinear) or any
 other scale (replicated), dithered at 16 bpp. It decides the output format once per call, sums
@@ -912,7 +914,7 @@ tank sloshing modes, four steep Gerstner waves with a one-pass inversion (crests
 and impulse pulses that split and travel apart, all on sim time at a quarter of real time.
 The shading is fresnel reflection (floored at `kAquaFresnelFloor`) of four soft "softbox"
 bands, read from an environment table pre-blurred at six levels and picked per pixel by how
-fast the reflection changes across neighbours, plus a sun glint, light through thin crests,
+fast the reflection changes across neighbors, plus a sun glint, light through thin crests,
 and one octave of wrinkle; then a near-neutral cool tint.
 
 - The near edge always carries a lit meniscus (`kAquaRimFloor`); below it are near-black
@@ -932,7 +934,7 @@ and one octave of wrinkle; then a near-neutral cool tint.
 ### Aqua Surface during a print
 
 The water stands higher as the print goes: `aqua_level_target` rises from today's rest level
-to `kAquaBrimRise` at 100% and at DONE, and falls back to rest for a failed or cancelled print,
+to `kAquaBrimRise` at 100% and at DONE, and falls back to rest for a failed or canceled print,
 eased at `kAquaLevelRate`. The level lowers the camera (`AquaSim::cam_h`) rather than lifting
 the heights, so crest scoring and splashing are unchanged; with no print the level is 0 and the
 water is exactly the idle scene. Paused water calms: the waves, the slosh and the wrinkle
@@ -955,8 +957,8 @@ white haze over the bottom rows.
 - Towers: three shapes baked at start, lit from above with sunlit crowns; one enters every
   13 to 14 s on alternating sides, comes on at the deck's speed, keeps its world x so it
   slides out to the side as it nears (with a little wind drift), and leaves once off screen.
-- A fly-through every one to two minutes: the cloud ahead grows from the centre, the screen
-  eases toward a blue-grey interior capped at `kHighflyWhiteoutMax`, wisps stream outward
+- A fly-through every one to two minutes: the cloud ahead grows from the center, the screen
+  eases toward a blue-gray interior capped at `kHighflyWhiteoutMax`, wisps stream outward
   from a polar lookup sampled bilinearly, and it clears. Over the clock the two together cover
   at most `kHighflyClockCoverMax` of the scene, so the numerals stay readable.
 - The clock: stroke numerals at the cloud line with superscript seconds, AM/PM under
@@ -968,7 +970,7 @@ white haze over the bottom rows.
   own (`highfly_text_font`): the largest that fits, from the breakpoint fonts and the regular
   faces between them.
 - The numerals and their shadows are baked once per digit change into a layer per group
-  (hours and minutes, seconds): per pixel, the colour they leave over black and how much of the
+  (hours and minutes, seconds): per pixel, the color they leave over black and how much of the
   scene shows through. A frame composes those layers over whatever it repainted, so the
   stroke and halo blends run only when a digit changes, and the drift only moves the layers.
 - A frame repaints the band of rows from the far billows or the deck down, plus boxes above it
@@ -976,7 +978,7 @@ white haze over the bottom rows.
   last rung keeps the scene still and redraws only the clock.
 - During a print (`highfly_numerals`): the big numerals count the time left (H:MM big, seconds
   small, hours to 99 with no leading zero) while the left lines show the finish time and the
-  time of day, AM/PM blank, in the state colour. A pause slows flight time to 25% and sways the
+  time of day, AM/PM blank, in the state color. A pause slows flight time to 25% and sways the
   view sideways in a slow holding pattern.
 - The palette (`highfly_palette`): the sky, the deck's light and the haze blend from the day
   palette toward golden hour with progress in `kHighflyPaletteSteps` steps; DONE's is the sunset
@@ -985,7 +987,7 @@ white haze over the bottom rows.
   the band, layer and tower textures (`tint_billboards`), so every cloud follows the sky, the
   near towers included. Each texture keeps a shade byte per 2 x 2 texels beside its RGBA
   (`HighFlyTexture::shade`, `highfly_pack_shade`): the coverage-weighted mean of its texels,
-  with empty cells filled from their covered neighbours so a cloud's edge never pulls toward
+  with empty cells filled from their covered neighbors so a cloud's edge never pulls toward
   the shadow end. A recolor upsamples it bilinearly (`HighFlyTexture::shade_at`) through the
   palette's ramp and keeps each texel's coverage, at full resolution. Half resolution costs
   nothing visible: where a billboard shows it never draws larger than about a pixel a texel

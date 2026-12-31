@@ -2,7 +2,7 @@
 
 Reverse-engineering reference for the CFS as it runs on the K2 series: the `box_wrapper.cpython-39.so`
 module (Python 3.9, ARM), its Klipper configuration, the `box` Moonraker object and its schema
-variants, the command surface, error codes and runout behaviour, plus the community Kalico port
+variants, the command surface, error codes and runout behavior, plus the community Kalico port
 that replaces the module.
 
 This is the *firmware side*. For how HelixScreen talks to it, see
@@ -552,7 +552,7 @@ CFS errors are reported as JSON with `key8xx` codes:
 | `key862` | Right RFID card error — **provenance uncertain** |
 | `key863`-`key865` | Retraction/extrusion completion errors — **provenance uncertain** |
 
-> **Provenance caveat.** The codes themselves are certain — every `keyNNN` string above was recovered from `box_wrapper.cpython-39.so`. What could **not** be determined from the stripped binary is *which condition raises which code* for `key847` and for the `key856`-`key865` block: Cython folded the raise sites into generated dispatch code with no recoverable mapping back to the calling method. Those descriptions are inference from Creality's user-facing error text and neighbouring codes, not from the raise site. Do not build behaviour that depends on a specific one of them meaning a specific thing until it has been observed on hardware. `key839`, `key846` and `key852` are listed because the strings exist; nothing at all is known about their conditions.
+> **Provenance caveat.** The codes themselves are certain — every `keyNNN` string above was recovered from `box_wrapper.cpython-39.so`. What could **not** be determined from the stripped binary is *which condition raises which code* for `key847` and for the `key856`-`key865` block: Cython folded the raise sites into generated dispatch code with no recoverable mapping back to the calling method. Those descriptions are inference from Creality's user-facing error text and neighboring codes, not from the raise site. Do not build behavior that depends on a specific one of them meaning a specific thing until it has been observed on hardware. `key839`, `key846` and `key852` are listed because the strings exist; nothing at all is known about their conditions.
 
 ### Runout and auto-refill
 

@@ -93,7 +93,6 @@
   <translation tag=", also {}" it=", anche {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" it="- Controllare [resonance_tester] in printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected" it="- Assicurarsi che ADXL345 sia collegato"/>
-  <translation tag="- Try Measure Noise first" it="- Provare prima Misura rumore"/>
   <translation tag="-- A" it="-- A"/>
   <translation tag="-- V" it="-- V"/>
   <translation tag="-- W" it="-- W"/>
@@ -741,7 +740,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." it="Passi grandi finché la carta non inizia a strisciare, poi 0.01. Non forzare mai l&apos;ugello contro il piano."/>
   <translation tag="Big steps: keep a finger on Back up one step." it="Passi grandi: tieni un dito su «Risali di un passo»."/>
   <translation tag="Black" it="Nero"/>
-  <translation tag="Blade change and parking" it="Cambio lama e parcheggio"/>
   <translation tag="Blob" it="Goccia"/>
   <translation tag="Block top to heatsink top" it="Cima del blocco alla cima del dissipatore"/>
   <translation tag="Blocked" it="Bloccato"/>
@@ -2739,6 +2737,7 @@
   <translation tag="Hub &amp; Cutter" it="Hub e taglierina"/>
   <translation tag="Hub Bowden Length" it="Lunghezza del bowden dell&apos;hub"/>
   <translation tag="Hub Cutter" it="Taglierina dell&apos;hub"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" it="Taglierina dell&apos;hub, lunghezze del bowden e retrazione"/>
   <translation tag="Hub output" it="Uscita hub"/>
   <translation tag="Hub: clear" it="Hub: libero"/>
   <translation tag="Hub: filament" it="Hub: filamento"/>
@@ -3049,7 +3048,7 @@
   <translation tag="Lane" it="Corsia"/>
   <translation tag="Lane Settings" it="Impostazioni corsia"/>
   <translation tag="Lane name contains invalid characters" it="Il nome della corsia contiene caratteri non validi"/>
-  <translation tag="Lane tests and motor resets" it="Test delle corsie e ripristini motore"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" it="Test delle corsie, cambio lama, parcheggio e pulizia della spazzola"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." it="Il motore della corsia {1} gira ma il suo sensore di movimento non rileva movimento: un groviglio sulla bobina, un tubo PTFE piegato o un rullo di trascinamento che slitta."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." it="Il sensore della corsia {1} ha perso il filamento durante l&apos;alimentazione: la bobina è vuota, il filamento si è rotto oppure non è mai entrato oltre il sensore."/>
   <translation tag="Lane {}" it="Corsia {}"/>
@@ -4277,8 +4276,8 @@
   <translation tag="Preset ID: {}" it="ID preset: {}"/>
   <translation tag="Presets" it="Preset"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." it="I preset provengono dal dispositivo WLED. Modificali nell&apos;app WLED."/>
-  <translation tag="Press Abort to stop" it="Premi Interrompi per fermare"/>
   <translation tag="Press Scan to search" it="Premi Scansiona per cercare"/>
+  <translation tag="Press Stop to end the test" it="Premi Ferma per terminare il test"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." it="Premi la leva di {} ed estrai il filamento."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." it="Premi la leva di {} su {} ed estrai il filamento."/>
   <translation tag="Pressed" it="Premuto"/>
@@ -5029,13 +5028,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." it="Salva nella configurazione e Scarta riavviano entrambi Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." it="Salva nella configurazione lascia Klipper attivo. Scarta lo riavvia."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." it="Salva nella configurazione lo scrive nella sezione dell&apos;estrusore; Klipper lo mantiene dopo un riavvio."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." it="Salva nella configurazione li scrive nella sezione dell&apos;estrusore e riavvia Klipper."/>
   <translation tag="Save to Spool" it="Salva sulla bobina"/>
   <translation tag="Save to Spoolman" it="Salva su Spoolman"/>
   <translation tag="Save to the printer config?" it="Salvare nella configurazione della stampante?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" it="Salva scrive il materiale della stampa; disattivato, salva un offset per tutte le stampe"/>
   <translation tag="Save writes the shaper to your printer." it="«Salva» scrive lo shaper nella stampante."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." it="Salva scrive questi valori nella sezione dell&apos;estrusore della configurazione e riavvia Klipper. Mantieni li usa fino al prossimo riavvio."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." it="Salva scrive questi valori nella sezione dell&apos;estrusore della configurazione. Mantieni li usa fino al prossimo riavvio."/>
   <translation tag="Save {}" it="Salva {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." it="Salvare {} mm per {}? Gli altri materiali mantengono i propri offset."/>
   <translation tag="Saved" it="Salvato"/>
@@ -5260,7 +5258,7 @@
   <translation tag="Set up" it="Configura"/>
   <translation tag="Set up your label printer in Settings" it="Configura la stampante etichette nelle Impostazioni"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." it="Imposta cosa è davvero selezionato e caricato. Nulla si muove."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." it="Imposta il valore predefinito per tutti i filamenti di questo estrusore e riavvia Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder." it="Imposta il valore predefinito per tutti i filamenti di questo estrusore."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." it="Imposta il valore predefinito per tutti i filamenti di questo estrusore. Il valore salvato di una bobina o di una corsia lo sostituisce finché quella bobina è caricata."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." it="Prepara la stampante per lavorare a mano.&#10;&#10;- La luce della camera si accende e resta accesa.&#10;- I riscaldatori si spengono e i motori vengono rilasciati.&#10;- La testina resta alimentata: spegni la stampante prima di scollegare qualsiasi cosa.&#10;- Tocca di nuovo Modalità assistenza per uscire."/>
   <translation tag="Setting the nozzle height" it="Impostazione dell&apos;altezza dell&apos;ugello"/>
@@ -6540,6 +6538,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." it="Questo ripristinerà tutte le impostazioni ai valori predefiniti. Questa azione non può essere annullata."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." it="Il firmware Klipper verrà riavviato. Le operazioni attive saranno interrotte."/>
   <translation tag="This will restart Klipper." it="Questo riavvierà Klipper."/>
+  <translation tag="This will restart Klipper. The running print will be lost." it="Questo riavvierà Klipper. La stampa in corso andrà persa."/>
   <translation tag="This will restore the default jog step distances for all three modes." it="Questo ripristinerà le distanze di passo predefinite per tutte e tre le modalità."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." it="Questo salverà lo Z-offset e riavvierà Klipper per scrivere la configurazione. La stampante si disconnetterà brevemente."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." it="Questo scrive gli offset degli strumenti nella configurazione della stampante e riavvia Klipper, operazione che richiede alcuni secondi. Fino ad allora valgono solo per questa sessione."/>

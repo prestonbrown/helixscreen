@@ -2,13 +2,13 @@
 
 The home panel is not one hardcoded screen: it is a grid of independently developed "widgets" (fan speeds, temperatures, camera, macros and 30-odd more), each pairing an XML component (appearance) with a C++ `PanelWidget` subclass (behavior and sizing). `PanelWidgetManager`, a `::instance()` singleton, owns the lifecycle: it reads the user's saved layout from disk, decides which widgets the connected hardware earns, places them on a responsive grid, and creates and attaches each one. When hardware, config, or the user in edit mode changes the layout, the manager does the least work that change needs: a gate flip re-creates only the flipped tiles, a move re-seats the built tiles in place, and only an id-list change tears the page down. Even then C++ instances are recycled, so expensive state (a live camera stream) never restarts.
 
-Counts, recounted 2026-10-13 (method included so you can re-run it):
+Counts (method included so you can re-run it):
 
 | What | Count | Method |
 |------|-------|--------|
-| Built-in widget defs | 46 (45 + `camera` behind `HELIX_HAS_CAMERA`) | rows of `s_widget_defs` (`src/layout/panel_widget_registry.cpp#"s_widget_defs = {"`) |
-| `PanelWidget` subclasses | 40, counting the `TiledPanelWidget` base; plus `LuaPanelWidget` for plugin tiles | `rg -l 'public (Tiled)?PanelWidget' include src -g '*.h' -g '*.cpp'` |
-| XML components | 49 | `ls ui_xml/components/panel_widget_*.xml \| wc -l` |
+| Built-in widget defs | 52 (51 + `camera` behind `HELIX_HAS_CAMERA`) | rows of `s_widget_defs` (`src/layout/panel_widget_registry.cpp#"s_widget_defs = {"`) |
+| `PanelWidget` subclasses | 48, counting the `TiledPanelWidget` and `FullPageTileWidget` bases; plus `LuaPanelWidget` for plugin tiles | `rg 'class \w+ (final )?: public (helix::)?(Tiled\|FullPageTile)?(Panel)?Widget\b' include src`, plus `UnitTileWidget`, which derives from `TiledPanelWidget` |
+| XML components | 55 | `ls ui_xml/components/panel_widget_*.xml \| wc -l` |
 | Factory-less (pure XML) defs | 1 | `ams`; `register_tile_widgets()` gives every other def without a class a sizing-only `TileWidget` |
 | Hardware-gated defs | 17 (17 distinct gate subjects) | defs with a non-null `hardware_gate_subject` in the table below |
 | Single-instance defs | 0 | Every built-in def can be placed again as `base_id:N` (copies of `camera` share one stream per feed); plugin tiles are single-instance |
@@ -80,6 +80,7 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 |-----------|-----------|--------------|
 | `printer_image` | `PrinterImageWidget` | - |
 | `print_status` | `PrintStatusWidget` | - |
+| `files` | `FilesWidget` | - |
 | `shutdown` | `ShutdownWidget` | - |
 | `lock` | `TileWidget` (sizing only) | - |
 | `power_device` | `PowerDeviceWidget` (`src/ui/widgets/`) | `power_device_count` |
@@ -103,15 +104,16 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 | `bypass` | `BypassWidget` | `ams_supports_bypass` |
 | `active_spool` | `ActiveSpoolWidget` | - |
 | `filament` | `FilamentSensorWidget` | `filament_sensor_count` |
-| `humidity` | `TileWidget` (sizing only) | `humidity_sensor_count` |
-| `width_sensor` | `TileWidget` (sizing only) | `width_sensor_count` |
+| `filament_ops` | `FilamentOpsWidget` | - |
+| `humidity` | `UnitTileWidget` | `humidity_sensor_count` |
+| `width_sensor` | `UnitTileWidget` | `width_sensor_count` |
 | `favorite_macro` | `FavoriteMacroWidget` (`src/ui/widgets/`) | - |
 | `macros` | `MacrosWidget` | - |
 | `motion` | `MotionWidget` | - |
 | `clock` | `ClockWidget` | - |
 | `host_health` | `HostHealthWidget` | `perf_available` |
 | `control_buttons` | `ControlButtonsWidget` | - |
-| `job_queue` | `JobQueueWidget` | - |
+| `job_queue` | `JobQueueWidget` | `printer_has_job_queue` |
 | `speed_flow` | `SpeedFlowWidget` | - |
 | `dryer` | `DryerWidget` | `home_dryer_available` |
 | `z_offset` | `ZOffsetWidget` | - |
@@ -122,6 +124,7 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 | `clog_detection` | `ClogDetectionWidget` (the FlowGuard bar) | `clog_meter_mode` |
 | `filament_buffer` | `FilamentBufferWidget` | `buffer_present` |
 | `print_stats` | `PrintStatsWidget` | - |
+| `maintenance` | `MaintenanceWidget` | - |
 | `display_message` | `DisplayMessageWidget` | - |
 | `printer_state` | `PrinterStateWidget`; the state is `printer_state_model`'s `printer_machine_status`, classified by `include/machine_status.h` | - |
 | `gcode_console` | `GCodeConsoleWidget` | - |
@@ -131,6 +134,13 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 That catalog, rendered: the stock grid a fresh mock instance resolves from the [`assets/config/default_layout.json`](../../../assets/config/default_layout.json) table at 800x480 (see [LAYOUT_SYSTEM.md](../LAYOUT_SYSTEM.md)):
 
 <img src="../../images/screenshot-home-panel.png" alt="Home panel grid: printer image with light bulb chip, nozzle and bed temperatures, fans, notifications corner, AMS spools, temperature graph and print status card on a dark theme with a left nav bar" width="800"/>
+
+### Layouts
+
+A page follows one of three arrangements: Balanced (the default table), Glance or Pro. The last two are overlays
+in `assets/config/layout_templates/`, chosen in home Edit Mode or when adding a page (the K-Touch shows Balanced
+only). A template sets the arrangement and nothing about which widgets exist.
+[`../LAYOUT_SYSTEM.md`](../LAYOUT_SYSTEM.md#layout-templates) has the rules.
 
 ### populate_widgets(): from saved layout to attached grid
 
@@ -147,7 +157,7 @@ That catalog, rendered: the stock grid a fresh mock instance resolves from the [
 
 Every page build costs seconds of UI thread on slow boards, so `HomePanel` picks the narrowest path the change allows:
 
-- **Gate observers.** `setup_gate_observers(panel_id, rebuild_cb)` (`src/ui/home/panel_widget_manager.cpp#setup_gate_observers`) subscribes to every distinct `hardware_gate_subject` in the registry, so a new gated widget needs no manager edit. A firing does not rebuild inline: it sets `pending` on a stable per-panel `GateRebuildSlot` and queues one `lv_async_call` trampoline, so N gates flipping in one tick give one rebuild, and the rebuild escapes the UpdateQueue batch (chapter 03). HomePanel's callback skips while grid edit mode is active or any widget has an overlay open (`src/ui/home/ui_panel_home.cpp#setup_widget_gate_observers`), then calls `populate_page()` on every page. There, `gate_flips_only()` recognises a change that only flips gates and `swap_gated_tiles()` re-creates just those tiles in the cells they hold; anything else falls through to a full populate.
+- **Gate observers.** `setup_gate_observers(panel_id, rebuild_cb)` (`src/ui/home/panel_widget_manager.cpp#setup_gate_observers`) subscribes to every distinct `hardware_gate_subject` in the registry, so a new gated widget needs no manager edit. A firing does not rebuild inline: it sets `pending` on a stable per-panel `GateRebuildSlot` and queues one `lv_async_call` trampoline, so N gates flipping in one tick give one rebuild, and the rebuild escapes the UpdateQueue batch (chapter 03). HomePanel's callback skips while grid edit mode is active or any widget has an overlay open (`src/ui/home/ui_panel_home.cpp#setup_widget_gate_observers`), then calls `populate_page()` on every page. There, `gate_flips_only()` recognizes a change that only flips gates and `swap_gated_tiles()` re-creates just those tiles in the cells they hold; anything else falls through to a full populate.
 - **Config changes.** `notify_config_changed(panel_id)` marks the cached `PanelWidgetConfig` dirty and fires the registered rebuild callback (settings toggle, widget catalog). HomePanel first tries `reseat_widgets()`: if every page holds the same widgets with the same config and only placement differs, `reseat_tiles()` moves the built tiles in place; otherwise it repopulates. `get_widget_config()` loads once, so code that mutates layout JSON directly must route through `notify_config_changed()` or the cache serves stale data (#804). A plugin loading or unloading widget defs calls `notify_widget_defs_changed()`, which reloads every layout and queues each panel's rebuild through its gate slot.
 - **Edit mode.** A committed move, swap or resize goes through `GridEditMode`'s relayout callback to `relayout_tiles()`, which re-seats the touched tiles and tells a resized one its new span through `notify_size_changed()`; when it refuses (a tile with no placed entry, a span this grid had to change, a resized widget that cannot draw at its new size), the rebuild callback runs `populate_widgets()` on the next tick. A change to the page set rebuilds the whole carousel through `HomePanel::on_edit_pages_changed`, landing where `helix::page_set_landing()` says. [`../HOME_EDIT_MODE.md`](../HOME_EDIT_MODE.md) has the page lifecycle.
 - **Full populate.** `HomePanel::populate_page()` (`src/ui/home/ui_panel_home.cpp#populate_page`) calls `detach_tile()` on every widget on the page; ones returning `supports_reuse()` move into a `WidgetReuseMap` (id to `unique_ptr<PanelWidget>`); the tree is cleaned with `safe_clean_children` under an UpdateQueue freeze+drain (a synchronous `lv_obj_clean` batched with sibling deletes corrupts the event list, #776/#834); then `populate_widgets()` receives the map, and each widget either gets its old instance re-attached to the fresh tree ("Reusing widget instance" in the debug log) or is built from its factory. A changed `runtime_widget_generation()` always takes this path, since the factories behind unchanged ids now build for a different plugin runtime.
@@ -162,7 +172,7 @@ A tile that spans a whole page other than the main page can show the view it nor
 
 ### Sized widgets: a shared ladder
 
-Seven widgets (`speed_flow`, `z_offset`, `dryer`, `host_health`, `toolhead`, `bed_mesh_tile`, `exclude_map`) size themselves on one ladder instead of each inventing its own: `helix::SizeRung` (`src/ui/panel_widgets/size_rung.h`) names the rungs from `Glance` (half a cell square) to `Large`, `choose_size_rung()` picks the largest one whose measured box fits, and a pure `decide_*_layout()` header per widget turns the rung into the flags its XML binds. The content box comes from `measure_content_chrome()` (`src/ui/panel_widgets/content_chrome.h`), not from a guess at the tile's padding. Each copy publishes its rung and readings in its own `instance_subjects()`, and the readings are classified by `helix::status` in `include/value_status.h`. Every one registers half-cell support, so a `fits_at()` that can refuse a size is part of the registry contract rather than an extra. [`../PANEL_WIDGET_GUIDE.md`](../PANEL_WIDGET_GUIDE.md#the-sized-widget-family) has the table of what each draws and the checklist a new member passes: vertical centring, the covered-panel redraw gate, language re-composition, the toolhead-safety census, the gate subject's owner row and `HELIX_PSRAM_BSS` for the statics.
+Seven widgets (`speed_flow`, `z_offset`, `dryer`, `host_health`, `toolhead`, `bed_mesh_tile`, `exclude_map`) size themselves on one ladder instead of each inventing its own: `helix::SizeRung` (`src/ui/panel_widgets/size_rung.h`) names the rungs from `Glance` (half a cell square) to `Large`, `choose_size_rung()` picks the largest one whose measured box fits, and a pure `decide_*_layout()` header per widget turns the rung into the flags its XML binds. The content box comes from `measure_content_chrome()` (`src/ui/panel_widgets/content_chrome.h`), not from a guess at the tile's padding. Each copy publishes its rung and readings in its own `instance_subjects()`, and the readings are classified by `helix::status` in `include/value_status.h`. Every one registers half-cell support, so a `fits_at()` that can refuse a size is part of the registry contract rather than an extra. [`../PANEL_WIDGET_GUIDE.md`](../PANEL_WIDGET_GUIDE.md#the-sized-widget-family) has the table of what each draws and the checklist a new member passes: vertical centering, the covered-panel redraw gate, language re-composition, the toolhead-safety census, the gate subject's owner row and `HELIX_PSRAM_BSS` for the statics.
 
 `ToolheadWidget` (`src/ui/panel_widgets/toolhead_widget.h`) is the one member that moves the machine. Its plate is the Motion panel's Bed tab at tile size, and it holds no rules of its own: the plate area, the homed-and-idle gate, the lift floor and the part-too-tall refusal come from `include/bed_plate_context.h`, the gesture (tap versus drag, latest-wins streaming) from `helix::BedPlateGesture`, the send from `helix::ToolheadMoveSender`, and the grid and print outlines from `include/bed_plate_draw.h`, all shared with `MotionPanel` (chapter 08, "The Motion panel's plate"). The plate is a drag surface (`include/ui_drag_surface.h`) while it is interactive, so it neither swipes the page nor enters edit mode. A 2x3 tile adds three preset slots (`include/toolhead_preset_slots.h`), stored in the widget's per-instance config under `presets` and set from the edit-mode gear through `ToolheadPresetOverlay`; a missing or malformed array parses to the defaults (Front, Center, then Park, or Dock tool where `toolhead_can_dock_tool()` finds a usable `IToolPark`), so no migration is involved. An unsaved layout re-resolves its default when the AMS backend arrives; a saved array is never rewritten. A Dock tool tap goes through `ui::request_tool_park()`, the tool picker's Park path, and a saved Dock tool on a machine that cannot park is hidden.
 

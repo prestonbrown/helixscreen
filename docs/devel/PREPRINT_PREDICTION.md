@@ -326,7 +326,7 @@ mesh), CLEANING twice and BED_MESH twice, with heater waits between them. The 90
 heating belong to no phase in that entry, so the phases sum to less than the entry's
 `total` of wall clock. Three exclusions shape what gets recorded:
 
-- **Heating phases.** HEATING_BED and HEATING_NOZZLE are skipped. Heating time is modelled by `ThermalRateModel` from live temperatures, which adapts to the actual start temperature and target instead of averaging over prints that heated to different numbers.
+- **Heating phases.** HEATING_BED and HEATING_NOZZLE are skipped. Heating time is modeled by `ThermalRateModel` from live temperatures, which adapts to the actual start temperature and target instead of averaging over prints that heated to different numbers.
 - **Zero-second phases.** A phase shown for under a second gives a duration of 0, which would drag that phase's median down and suppress the default floor that `compute_predicted_weights()` applies.
 - **Whole entries from fallback completions.** When the collector completes on a timeout rather than on an end-of-preparation signal, `save_prediction_entry()` returns without saving. Those phases may be interrupted or incomplete, and a short bogus entry would shorten the adaptive timeout on the next print, which shortens the entry after that.
 
@@ -490,7 +490,7 @@ Entries are stored in the main config file (`config/settings.json`) at the JSON 
 - `total`: wall-clock seconds for the whole measured window, from the moment the collector armed to completion (`src/print/print_start_collector.cpp#save_prediction_entry`). Larger than the sum of `phases`, and deliberately so - heating never appears in `phases` (the 90s in the timing example above has no home there), nor does time before the first detected phase, nor any stretch the matcher did not map. **The gap between the two numbers is a diagnostic.** Once heating is accounted for, a `total` still far above the sum of its `phases` means the profile is missing phases on that printer
 - `timestamp`: Unix timestamp when the entry was recorded
 - `phases`: Map of `PrintStartPhase` NAME to duration in seconds. A name this build does not
-  recognise is skipped and the rest of the entry still loads, so a document written by a newer
+  recognize is skipped and the rest of the entry still loads, so a document written by a newer
   build stays usable. Configs written before schema version 25 keyed this by enum ordinal;
   `migrate_v24_to_v25` converts them.
 - `temp_bucket`: Optional. 1 = cold start (bed below 40°C at start), 2 = warm start (40°C or above); omitted means unknown. `PreprintPredictor::temp_bucket_for()` is the one rule: the collector's history load, the entry it saves and the print details estimate all call it. Older versions stored the raw nozzle target temperature here; those values are dropped at load time as a one-shot migration.
@@ -557,6 +557,7 @@ pure function from that struct to rows:
 - A done row shows the seconds it took, the current row its predicted seconds left (never below 0), an upcoming row its predicted seconds. A row nothing predicts has no time.
 - The expected order is the file's own start block when it has one, else the `PRINT_START` macro analysis the collector was handed through `set_macro_analysis()`, else empty. Upcoming rows come only from it, so with no prediction the list is the done rows plus the current one. A future step is never invented.
 - At most `kPreprintChecklistMaxRows` (8) rows show, the oldest done rows dropping first; the current row never drops. IDLE, INITIALIZING and COMPLETE never appear.
+- The list covers the card's M117 row, so it shows the printer's own status line itself, unless that message was already up when the start began (`preparing_message_visible`, `include/printer_print_state.h`).
 
 `PrintStatusTiles::refresh_checklist()` (`src/ui/print/ui_print_status_tiles.cpp#refresh_checklist`) copies the rows into the `ps_step_<i>_name` / `_time` / `_status` subjects, and the compact form's `ps_step_position_text`, `ps_step_current_name` and `ps_step_current_time`. The collector fires no subject for elapsed time, a start block loading or a macro analysis arriving, so the panel re-reads on its own tick and on activation.
 
@@ -650,7 +651,7 @@ There is no total-duration cap. Outlier rejection is per-phase MAD: a duration m
 
 ### Changing the ETA Update Interval
 
-`ETA_UPDATE_INTERVAL_MS = 5000` in `print_start_collector.h`. Lower values give smoother countdowns but consume more CPU. Since the countdown subtracts elapsed time in real-time, 5 seconds is a reasonable balance.
+`kEtaUpdateIntervalMs = 5000` in `print_start_collector.h`. Lower values give smoother countdowns but consume more CPU. Since the countdown subtracts elapsed time in real-time, 5 seconds is a reasonable balance.
 
 ---
 

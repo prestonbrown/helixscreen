@@ -1165,6 +1165,7 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
                 std::string mode = payload->value;
                 ConfigurePicker* picker = payload->picker;
                 FanStackWidget& owner = picker->owner_;
+                const bool changed = (mode == "carousel") != owner.is_carousel_mode();
                 if (mode == "carousel") {
                     owner.config_["display_mode"] = "carousel";
                 } else {
@@ -1173,6 +1174,10 @@ void FanStackWidget::ConfigurePicker::on_created(lv_obj_t* backdrop) {
                 spdlog::info("[FanStackWidget] {} display_mode -> {}", owner.id(), mode);
                 owner.save_fan_config();
                 picker->hide();
+                // The two modes are different components, so the tile is re-created.
+                if (changed) {
+                    owner.request_rebuild();
+                }
                 LVGL_SAFE_EVENT_CB_END();
             },
             LV_EVENT_CLICKED, nullptr);

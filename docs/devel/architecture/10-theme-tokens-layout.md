@@ -2,24 +2,24 @@
 
 Every appearance value in HelixScreen resolves through one of two indirections: a **theme** (a named 16-color palette, switchable dark/light at runtime without recreating widgets) or a **token** (a named constant that resolves differently per screen size). A third system cuts across both: `LayoutManager` classifies the display's aspect ratio, and each panel branches on that class inside its one XML file. Themes control colors, tokens control scale, layouts control structure. The three axes combine freely, and together they are why one codebase renders acceptably from a 480x272 Ender panel to a 4K desktop window.
 
-Counts, recounted 2026-10-09 (method included so you can re-run it):
+Counts (method included so you can re-run it):
 
 | What | Count | Method |
 |------|-------|--------|
-| Theme presets shipped | 18 | `ls assets/config/themes/defaults/*.json \| wc -l` (nord, dracula, gruvbox, ...) |
-| Shared styles in the theme table | 41 | `StyleRole` entries before `COUNT` (`include/theme_manager.h#StyleRole`) |
-| `theme_manager_get_color()` call sites | 363 | `rg -c 'theme_manager_get_color\(' src include \| awk -F: '{s+=$2} END {print s}'` |
+| Theme presets shipped | 22 | `ls assets/config/themes/defaults/*.json \| wc -l` (nord, dracula, gruvbox, ...) |
+| Shared styles in the theme table | 55 | `StyleRole` entries before `COUNT` (`include/theme_manager.h#StyleRole`) |
+| `theme_manager_get_color()` call sites | 333 | `rg -c 'theme_manager_get_color\(' src include \| awk -F: '{s+=$2} END {print s}'` |
 | Breakpoint tiers | 7 | `UiBreakpoint` (`include/core/breakpoint.h#UiBreakpoint`): Micro..XXLarge |
 | Layout variants | 7 | `LayoutType` (`include/layout_manager.h#LayoutType`): standard, ultrawide, portrait, micro, micro_portrait, tiny, tiny_portrait |
-| globals.xml | 1444 lines | `wc -l ui_xml/globals.xml`: tiered consts and illustration colors, no semantic palette |
-| Top-level XML files the token scanner reads | 283 | `ls ui_xml/*.xml \| wc -l`: globals.xml plus 282 more, alphabetical last-wins |
-| Hardcoded-color lint baseline | 27 | `HEX_BASELINE` in [`scripts/qc/design_tokens.sh`](../../../scripts/qc/design_tokens.sh) (ratchets down only) |
+| globals.xml | 1593 lines | `wc -l ui_xml/globals.xml`: tiered consts and illustration colors, no semantic palette |
+| Top-level XML files the token scanner reads | 358 | `ls ui_xml/*.xml \| wc -l`: globals.xml plus 357 more, alphabetical last-wins |
+| Hardcoded-color lint baseline | 19 | `HEX_BASELINE` in [`scripts/qc/design_tokens.sh`](../../../scripts/qc/design_tokens.sh) (ratchets down only) |
 
 ```mermaid
 flowchart TB
     subgraph COLORS["Colors: theme engine (live-switchable)"]
-        TJSON["theme JSON<br/>assets/config/themes/defaults/*.json (18 presets)<br/>16-color ModePalette, dark + light"]
-        TM["ThemeManager singleton<br/>src/ui/theme/theme_manager_new.cpp<br/>table of 41 shared lv_style_t (StyleRole)"]
+        TJSON["theme JSON<br/>assets/config/themes/defaults/*.json (22 presets)<br/>16-color ModePalette, dark + light"]
+        TM["ThemeManager singleton<br/>src/ui/theme/theme_manager_new.cpp<br/>table of 55 shared lv_style_t (StyleRole)"]
         kWrap["helix_theme wrapper<br/>src/ui/theme/theme_lvgl_apply.cpp<br/>lv_theme_default first, then layers<br/>shared styles per widget class"]
         TJSON --> TM --> kWrap
     end
@@ -52,7 +52,7 @@ flowchart TB
 | [`src/ui/style_configs.cpp`](../../../src/ui/style_configs.cpp) | One `configure_*` function per `StyleRole`, writing palette colors into its style |
 | [`include/core/breakpoint.h`](../../../include/core/breakpoint.h) | The canonical 7-tier breakpoint ladder (`Micro`..`XXLarge`) and `breakpoint_for()` |
 | [`ui_xml/globals.xml`](../../../ui_xml/globals.xml) | Tiered `<px>`/`<str>`/`<color>` consts: the `globals` scope every `#token` resolves against |
-| [`src/content/theme_loader.cpp`](../../../src/content/theme_loader.cpp) | JSON theme loading: user themes dir first, then the 18 shipped defaults |
+| [`src/content/theme_loader.cpp`](../../../src/content/theme_loader.cpp) | JSON theme loading: user themes dir first, then the 22 shipped defaults |
 | [`include/layout_manager.h`](../../../include/layout_manager.h) + [`src/layout/layout_manager.cpp`](../../../src/layout/layout_manager.cpp) | Aspect-ratio classification, `--layout` override, `variant_chain()` |
 | [`assets/config/default_layout.json`](../../../assets/config/default_layout.json) | Home-grid anchor placements, keyed by layout variant then breakpoint |
 | [`src/settings/display_settings_manager.cpp`](../../../src/settings/display_settings_manager.cpp) | Dark-mode toggle and theme selection; persists `/dark_mode` and `/display/theme` |
@@ -69,7 +69,7 @@ XML refers to a token by name (`style_pad_all="#space_md"`, `style_bg_color="#ca
 
 - **Tiered px/str consts** (`space_md_tiny` ... `space_md_xxlarge`) live in [`ui_xml/globals.xml`](../../../ui_xml/globals.xml) and any other **top-level** `ui_xml/*.xml` file, scanned in alphabetical order with **last-wins** precedence, so [`ams_tokens.xml`](../../../ui_xml/ams_tokens.xml) (and any file sorting after globals.xml) can override a globals token by re-declaring its tiers. At startup and again on rotation, `theme_manager_resolve_px_tokens()` (`src/ui/theme/theme_responsive.cpp#theme_manager_resolve_px_tokens`) picks the variant for the live display and registers it under the base name (`space_md`) via `lv_xml_register_const()`. C++ reads the same value with `theme_manager_get_spacing("space_md")` / `theme_manager_get_font("font_body")`.
 - **Semantic palette colors** (`card_bg`, `primary`, `danger`, ...) are *not* in globals.xml. They come from the active theme JSON: `register_semantic_colors()` (`src/ui/theme/theme_tokens_register.cpp#helix::theme::detail/register_semantic_colors`) registers each palette slot as `name`, `name_light`, and `name_dark` consts. A second pass, `register_color_pairs()`, auto-discovers hand-authored `xxx_light`/`xxx_dark` pairs from top-level XML (e.g. `filament_idle_light/dark` in globals.xml).
-- **One lookup rule for C++:** `theme_manager_get_color("card_bg")` for tokens; it tries `{base}_light`/`{base}_dark` and falls back to the bare name. `theme_manager_parse_hex_color()` parses a hex *literal* only; feeding it a token name returns black. Two ratcheting gates keep the split honest: [`scripts/qc/design_tokens.sh`](../../../scripts/qc/design_tokens.sh) fails on `lv_color_hex(0x...)` above a baseline (33, exemptions for theme_manager itself and procedural renderers), and [`scripts/check_hardcoded_pixels.py`](../../../scripts/check_hardcoded_pixels.py) caps raw pixel literals (150, set in `scripts/qc/design_pixels.sh`).
+- **One lookup rule for C++:** `theme_manager_get_color("card_bg")` for tokens; it tries `{base}_light`/`{base}_dark` and falls back to the bare name. `theme_manager_parse_hex_color()` parses a hex *literal* only; feeding it a token name returns black. Two ratcheting gates keep the split honest: [`scripts/qc/design_tokens.sh`](../../../scripts/qc/design_tokens.sh) fails on `lv_color_hex(0x...)` above a baseline (19, exemptions for theme_manager itself and procedural renderers), and [`scripts/check_hardcoded_pixels.py`](../../../scripts/check_hardcoded_pixels.py) caps raw pixel literals (120, set in `scripts/qc/design_pixels.sh`).
 
 The resolver's completeness rule: a token needs the full `_small`/`_medium`/`_large` triplet to register at all; anything shorter is an incomplete set, left unregistered rather than guessed at (`theme_manager_validate_constant_sets()` warns, and the unit suite fails on, these). The outer tiers (`_micro`, `_tiny`, `_xlarge`, `_xxlarge`) are optional and fall back inward toward `_small`/`_large`. One token has its own ladder: `nav_width` keys off horizontal resolution (with vertical-resolution and ultrawide exceptions) via `nav_width_suffix()`, because the nav bar's width tracks the *long* axis. Overlay geometry is *computed* from tokens at push time rather than declared: `compute_overlay_widths()` / `compute_overlay_heights()` (`src/ui/overlay_geometry.cpp#compute_overlay_widths`) spend nav-bar space and the transient gap on whichever axis the nav bar occupies.
 
@@ -97,7 +97,7 @@ A theme is a JSON file with `dark` and/or `light` 16-color `ModePalette`s plus n
 
 Two cooperating pieces apply it, both behind [`theme_manager.h`](../../../include/theme_manager.h):
 
-- **`ThemeManager`** ([`src/ui/theme/theme_manager_new.cpp`](../../../src/ui/theme/theme_manager_new.cpp)) owns a fixed table of 41 shared `lv_style_t` objects, one per `StyleRole` (`Card`, `ButtonPrimary`, `SeverityDanger`, ...), each configured by a `configure_*` function in [`style_configs.cpp`](../../../src/ui/style_configs.cpp). Widgets add these styles *by reference*; nobody copies palette colors into private styles. Unfilled input fields take their outline from `helix::field_outline_color()`, which shifts `text_subtle` just far enough to clear 3:1 against the screen, overlay, card and dialog surfaces.
+- **`ThemeManager`** ([`src/ui/theme/theme_manager_new.cpp`](../../../src/ui/theme/theme_manager_new.cpp)) owns a fixed table of 55 shared `lv_style_t` objects, one per `StyleRole` (`Card`, `ButtonPrimary`, `SeverityDanger`, ...), each configured by a `configure_*` function in [`style_configs.cpp`](../../../src/ui/style_configs.cpp). Widgets add these styles *by reference*; nobody copies palette colors into private styles. Unfilled input fields take their outline from `helix::field_outline_color()`, which shifts `text_subtle` just far enough to clear 3:1 against the screen, overlay, card and dialog surfaces.
 - **The `helix_theme` wrapper** (`src/ui/theme/theme_lvgl_apply.cpp#"static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {"`) is the bridge into LVGL's own theming. Its apply callback runs for every widget created: it calls through to `lv_theme_default_init()`'s theme for base padding and tracks, then layers shared styles per widget class (buttons get `Button` + `Pressed` + `Focused`, textareas `InputBg`, sliders track/indicator/knob styles, dropdowns contrast-selected list styling). `theme_manager_init()` is called from `Application::init_theme()` (`src/application/application_display.cpp#init_theme`).
 
 **Redraw-costly effects are tier-gated in one place.** `helix::full_style_effects_allowed(tier)` (`include/platform_capabilities.h#full_style_effects_allowed`) is the single predicate for style effects that cost a redraw per use. The pressed scale-down renders through a TRANSFORM layer on every press, so `configure_pressed_for_tier()` (declared in theme_manager.h) gives the limited tiers (BASIC, EMBEDDED) no scale; `Pressed`, `CardPressed` and `ButtonPressed` all go through it, and the card role gets a primary outline ring instead. The restyled scrollbar while scrolling redraws the whole scroller, so `helix_theme_apply` strips the `LV_STATE_SCROLLED` scrollbar style on those tiers. A new effect of that kind asks the same predicate rather than its own copy of the rule.
@@ -118,6 +118,8 @@ The same home panel under `theme_manager_apply_theme()` in both modes: identical
 <img src="../../images/screenshot-theme-dark.png" alt="Home panel in dark mode: dark background, light text, blue accents" width="800"/>
 
 <img src="../../images/screenshot-theme-light.png" alt="The same home panel in light mode: light gray background, dark text, same layout and accents" width="800"/>
+
+One more layer sits over whatever theme is active: **Glass Effects** (Settings > Appearance, saved as `/display/glass_effects`) adds depth and lighting by mixing each widget's own color toward white or black (`include/glass_shading.h`), so it works on any palette. It takes effect only where a hardware gate passes. [`../THEME_SYSTEM.md`](../THEME_SYSTEM.md#glass-appearance) has the families and the gate.
 
 A few colors are *computed* from the palette rather than named by it: `theme_get_knob_color()` picks the more saturated of primary/tertiary for switch and slider handles, `theme_get_accent_color()` the more saturated of primary/secondary for icon accents, and `theme_manager_get_contrast_color(bg)` returns text from whichever palette contrasts with the given background. One rotating palette exists outside the theme: `theme_manager_get_object_palette_color(index)` cycles the fixed `object_color_1..8` consts so an excluded object keeps the same color across the map, list and 3D brackets.
 
@@ -149,7 +151,7 @@ The home panel's widget grid (chapter 09 covers the widget lifecycle) is measure
 
 Default placement comes from [`assets/config/default_layout.json`](../../../assets/config/default_layout.json), authored in tracks: a base `anchors` table keyed by widget id with per-breakpoint placements (`micro` through `xxlarge`, as `col`/`row`/`colspan`/`rowspan`), a `variants` table (`ultrawide`, `portrait`) keyed by layout name and resolved most-specific-first through `variant_chain()`, and a `disabled` list for widgets that should start off. A placement key may also name an exact grid (`<tier>@<cols>x<rows>`), which wins within its tier. Missing tiers fall back toward the middle (`micro`, `tiny`, `small` and `xxlarge`, `xlarge`, `large`; `src/layout/panel_widget_config.cpp#choose_breakpoint_key`). The placement code clamps an anchor's span to the columns that exist, so a wide anchor degrades into a full-width band rather than leaving a gap.
 
-`PanelWidgetConfig::build_default_grid()` (`src/layout/panel_widget_config.cpp#build_default_grid`) reads the file through `helix::find_readable()`, so a user's config-dir copy wins over the shipped asset. Widgets not listed are auto-placed after the anchored ones.
+`PanelWidgetConfig::build_default_grid()` (`src/layout/panel_widget_config.cpp#build_default_grid`) reads the file through `helix::find_readable()`, so a user's config-dir copy wins over the shipped asset. Widgets not listed are auto-placed after the anchored ones. This table is the Balanced layout; the Glance and Pro layout templates are overlays on it ([`../LAYOUT_SYSTEM.md`](../LAYOUT_SYSTEM.md#layout-templates)).
 
 ## Patterns & gotchas
 
@@ -160,7 +162,7 @@ Editing this subsystem rarely needs C++. The workflows, in increasing order of c
 - **New theme**: copy any JSON from `assets/config/themes/defaults/` into the config dir's `themes/`, fill the 16 slots, select it in Settings > Appearance > Theme Colors. [`THEME_CONTRIBUTOR_GUIDE.md`](../THEME_CONTRIBUTOR_GUIDE.md) has the schema.
 - **New token**: add the full `_small`/`_medium`/`_large` triplet (plus optional outer tiers) to a *top-level* XML file, relaunch, reference `#name`. Then `make regen-tokens` and refresh the const golden (`HELIX_UPDATE_GOLDEN=1 ./build/bin/helix-tests "[theme_pins]"`); a token missing from the committed table renders unstyled on ESP32 and release builds only, which no native run will show you.
 - **A panel that differs on one screen shape**: branch in its own file (`LAYOUT_SYSTEM.md` § "Adapting a Panel"), keep every widget name, subject binding and callback in each branch, test with `--layout <class>` and the matching `-s`.
-- **Testing across sizes**: run with `-s/--size <preset>` (`micro`, `tiny`, `small`, `medium`, `large`, `xlarge`; `include/core/breakpoint.h#UI_SCREEN_MICRO_W` and its neighbours); combined with `--layout` this covers the geometry matrix without hardware.
+- **Testing across sizes**: run with `-s/--size <preset>` (`micro`, `tiny`, `small`, `medium`, `large`, `xlarge`; `include/core/breakpoint.h#UI_SCREEN_MICRO_W` and its neighbors); combined with `--layout` this covers the geometry matrix without hardware.
 
 The traps, in rough order of how often they bite:
 
@@ -192,7 +194,7 @@ The traps, in rough order of how often they bite:
 
 ## Guided code tour
 
-1. `include/theme_manager.h#StyleRole`: 41 roles, each a shared style. The file header states the threading and lookup rules.
+1. `include/theme_manager.h#StyleRole`: 55 roles, each a shared style. The file header states the threading and lookup rules.
 2. `src/ui/theme/theme_manager_new.cpp#init`: `ThemeManager::init()` registers style configs and applies default Nord palettes if none were set. Small file; read it whole.
 3. [`src/ui/style_configs.cpp`](../../../src/ui/style_configs.cpp): `configure_pressed_for_tier()` at the top, then three or four `configure_*` functions to see palette colors become style properties.
 4. `src/ui/theme/theme_lvgl_apply.cpp#"static void helix_theme_apply(lv_theme_t* theme, lv_obj_t* obj) {"`: default theme first, the scrollbar tier strip, then shared styles per widget class.

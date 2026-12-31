@@ -69,8 +69,8 @@ about 385 samples a second, so on a Q2 nothing above about 170 Hz is measured.
 ## Bands
 
 A speed is shaky when any ripple there exceeds **3.0 x that ripple's own median over the
-sweep and 500 mm/s^2**. Each shaky speed covers half the gap to its neighbours, touching
-ranges merge, and a band is labelled with its highest peak. Broadband shaking was tried
+sweep and 500 mm/s^2**. Each shaky speed covers half the gap to its neighbors, touching
+ranges merge, and a band is labeled with its highest peak. Broadband shaking was tried
 first and missed the Voron's 1x peak at 172 mm/s (5x its own median, 1.2x broadband).
 
 On the fixtures this gives Voron X 77-97, 113-122 and 166-179 mm/s and Voron Y 42-45,

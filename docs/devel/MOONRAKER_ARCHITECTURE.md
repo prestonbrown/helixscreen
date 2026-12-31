@@ -15,7 +15,7 @@ The Moonraker integration is split into three distinct layers with clean separat
 ┌─────────────────────────────▼───────────────────────────────────┐
 │                      MoonrakerAPI                                │
 │  (Domain Logic Layer)                                           │
-│  ├─ PrinterDiscovery (SINGLE SOURCE OF TRUTH)           │
+│  ├─ hardware(): PrinterState's discovery (read only)            │
 │  │   ├─ heaters, fans, sensors, leds                            │
 │  │   ├─ macros, hostname, printer_info                          │
 │  │   └─ capability queries (has_qgl, has_probe, etc.)           │
@@ -38,11 +38,11 @@ The Moonraker integration is split into three distinct layers with clean separat
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-**Key Architectural Principle:** MoonrakerClient is pure transport. It does NOT store hardware data. All discovered hardware information flows via callbacks to MoonrakerAPI, which owns the `PrinterDiscovery` instance as the single source of truth.
+**Key Architectural Principle:** MoonrakerClient is pure transport. It does NOT store hardware data. Discovered hardware flows out through callbacks; `PrinterState` holds the one live `PrinterDiscovery`, and `IMoonrakerAPI::hardware()` returns it.
 
 **Abstraction boundary:** UI code talks only to the API layer, never the transport layer directly. The API provides proxy methods for connection state (`get_connection_state()`, `get_websocket_url()`), subscriptions (`subscribe_notifications()`, `register_method_callback()`), database operations (`database_get_item()`, `database_post_item()`), `suppress_disconnect_modal()` and plugin RPCs. Shared data types (`BedMeshProfile`, `GcodeStoreEntry`) live in `moonraker_types.h`.
 
-**Interfaces are the consumer contract:** `IMoonrakerAPI` (`include/i_moonraker_api.h`), `helix::IMoonrakerClient` (`include/i_moonraker_client.h`), and the ten sub-API interfaces in `include/i_moonraker_sub_apis.h` are what every consumer depends on, not the concrete classes, so the network layer can be swapped out (the ESP32 port's non-libhv client) behind the same interfaces. The concretes (`MoonrakerAPI`, `helix::MoonrakerClient`, the ten `Moonraker*API` sub-classes) live behind `MoonrakerManager` (`include/moonraker_manager.h`), which owns them via `std::unique_ptr<MoonrakerAPI>` (the concrete façade - the mock inherits it) / `std::unique_ptr<helix::IMoonrakerClient>` and constructs them in `create_api()` / `create_client()`. Mocks still inherit the concretes. Drift protection: `tests/unit/test_interface_drift_moonraker_*.cpp`. Lint-enforced: `scripts/code_lint.sh` fails CI if a concrete type is named outside the network layer.
+**Interfaces are the consumer contract:** `IMoonrakerAPI` (`include/i_moonraker_api.h`), `helix::IMoonrakerClient` (`include/i_moonraker_client.h`), and the ten sub-API interfaces in `include/i_moonraker_sub_apis.h` are what every consumer depends on, not the concrete classes, so the network layer can be swapped out (the ESP32 port's non-libhv client) behind the same interfaces. The concretes (`MoonrakerAPI`, `helix::MoonrakerClient`, the ten `Moonraker*API` sub-classes) live behind `MoonrakerManager` (`include/moonraker_manager.h`), which owns them via `std::unique_ptr<MoonrakerAPI>` (the concrete façade - the mock inherits it) / `std::unique_ptr<helix::IMoonrakerClient>` and constructs them in `create_api()` / `create_client()`. Mocks still inherit the concretes, so a pure virtual left unimplemented breaks the build. Lint-enforced: `scripts/code_lint.sh` fails CI if a concrete type is named outside the network layer.
 
 ## Layer Responsibilities
 
@@ -62,7 +62,7 @@ The Moonraker integration is split into three distinct layers with clean separat
 - UI notifications (replaced with event emission)
 - Business logic decisions
 - Hardware "guessing" logic
-- **Store hardware discovery data** (moved to MoonrakerAPI)
+- **Store hardware discovery data** (`PrinterState` holds it)
 
 **Broadcast notifications must be filtered by the consumer, at the edge.** The client fans a method callback out to every registered handler; it does not know which of them cares. `notify_filelist_changed` is the one that bites: Moonraker fires it for *every* registered root, and printers write to `config` constantly - an AFC unit rewrites `AFC/AFC.var.unit` on every `SET_*` command, a `SAVE_VARIABLE` `delayed_gcode` rewrites `saved_variables.cfg`. On bundle L53W5PKG that was one notification per ~10 s for a whole print. Two consumers, two different filters, both required:
 
@@ -76,7 +76,7 @@ A new consumer of this notification needs to state which axis it filters on befo
 **Location:** `include/moonraker_api.h`, `src/api/moonraker_api.cpp`
 
 **Responsibilities:**
-- **Owns `PrinterDiscovery`** - single source of truth for all hardware info
+- **Exposes the discovery** - `hardware()` returns `PrinterState::get_discovery()`, main thread only
 - **Owns bed mesh data** - in the `advanced()` sub-API (`MoonrakerAdvancedAPI`: `get_active_bed_mesh()`, `get_bed_mesh_profiles()`, `has_bed_mesh()`)
 - Hardware guessing via `PrinterHardware` (`include/printer_hardware.h`) - `guess_bed_heater()`, `guess_hotend_sensor()`, etc. are methods of a guesser constructed from the discovery lists
 - G-code command execution
@@ -116,7 +116,7 @@ Before adding a command to `detail::categorize_gcode_token()` in `gcode_classify
 - Store printer metadata: hostname, klipper_version, mcu_version
 - Provide unified query interface for all hardware capabilities
 
-**Accessed via:** `MoonrakerAPI::hardware()`
+**Accessed via:** `PrinterState::get_discovery()` or `IMoonrakerAPI::hardware()`, which returns the same object
 
 **Key Pattern:** All async methods use callback pattern:
 ```cpp
@@ -333,9 +333,8 @@ client.gcode_script("EXCLUDE_OBJECT NAME=Part_1", ...);
 | Aspect | MoonrakerAPI | MoonrakerClient |
 |--------|--------------|-----------------|
 | **Purpose** | Domain logic + data ownership | Transport only |
-| **Hardware data** | Owns `PrinterDiscovery` | Dispatches via callbacks |
+| **Hardware data** | Reads `PrinterState`'s discovery | Dispatches via callbacks |
 | **Bed mesh** | Owns `active_bed_mesh_`, `bed_mesh_profiles_` (in the `advanced()` sub-API) | Dispatches via callbacks |
-| Return types | Pointers (nullable) | N/A for hardware data |
 | G-code | `execute_gcode()` (async) | `gcode_script()` (sync-ish) |
 | Connection state | `is_connected()`, `get_connection_state()` | Internal state |
 | Subscriptions | `subscribe_notifications()`, `register_method_callback()` | Direct registration |
@@ -356,12 +355,6 @@ client.gcode_script("EXCLUDE_OBJECT NAME=Part_1", ...);
 
 # Integration tests
 ./build/bin/helix-tests "[integration]"
-
-# Domain method parity tests
-./build/bin/helix-tests "[domain]"
-
-# Shared state tests
-./build/bin/helix-tests "[shared_state]"
 ```
 
 ### Test Coverage
@@ -369,7 +362,7 @@ client.gcode_script("EXCLUDE_OBJECT NAME=Part_1", ...);
 | Test File | Focus |
 |-----------|-------|
 | `test_moonraker_events.cpp` | Event emission, handler registration |
-| `test_moonraker_api_guards.cpp` | Domain method parity (API vs Client) |
+| `test_moonraker_api_guards.cpp` | Input guards on API calls |
 | `test_moonraker_mock_behavior.cpp` | Mock client behavior |
 | `test_moonraker_full_stack.cpp` | Integration across all layers |
 

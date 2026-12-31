@@ -64,7 +64,7 @@ ninja or GNU parallel work with `helix-claim hold` or `scripts/pool-docker.sh`
 `core.hooksPath` is `.githooks`, tracked, so this reaches every worktree and every tool
 (opencode, plain `git`, a human) with no install step.
 
-| Hook | Behaviour |
+| Hook | Behavior |
 |------|-----------|
 | `pre-commit` | If `MERGE_HEAD` exists (a merge that stopped to be resolved), claims this tree under the **git process's** pid so the merge announces itself. Prints nothing unless another session already holds the tree. Then runs the staged-only quality checks. |
 | `pre-merge-commit` | The same claim for a clean `git merge`, which never runs `pre-commit`. Then the translation-pack freshness check: a merge that left the packs behind the YAML stops before its commit, with `make translations && git add ui_xml/translations && git commit` to finish it. No hook ever makes a commit. |

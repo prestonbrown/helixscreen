@@ -78,7 +78,7 @@ cut, it removes:
 
 Measured with the app-component LTO build (#1916): with the console and Snake gates at 0 the app image went from 6,197,264 to 6,164,992 bytes, saving
 32,272 bytes, nearly all of it in `.flash.text` (29 KB) and `.flash.rodata` (3 KB). The ceiling is `app_max_bytes` in
-`firmware/helixscreen-esp32/size_budget.json` (currently 6,662,144), and `scripts/check_esp32_size.py` fails a CI build whose image exceeds it. To cut another feature, gate it the same way and record the measured saving in this table.
+`firmware/helixscreen-esp32/size_budget.json` (the 11.5MB slot less a 100 KiB margin), and `scripts/check_esp32_size.py` fails a CI build whose image exceeds it. To cut another feature, gate it the same way and record the measured saving in this table.
 
 ## Building
 
@@ -117,8 +117,8 @@ image with 5,208,040 bytes of `.flash.text`:
 | Flags on helixapp and the LTO link | Image (bytes) | `.flash.text` change | Result |
 |------|---:|---:|------|
 | none (default) | 6,197,264 | | |
-| `-mtext-section-literals` | 6,806,128 | +608,860 | Links, 9.6 KB under the 0x680000 OTA slot |
-| `-mauto-litpools` | 6,879,968 | +682,796 | Overflows both OTA slots by 0xfae0 |
+| `-mtext-section-literals` | 6,806,128 | +608,860 | Links, 9.6 KB under a 0x680000 app slot |
+| `-mauto-litpools` | 6,879,968 | +682,796 | Overflows a 0x680000 app slot by 0xfae0 |
 
 `.flash.rodata` moves by under 100 bytes, and IRAM and DRAM not at all. The likely cause is sharing: in the default
 layout the linker can share one literal among the functions of a `.literal` section, while pools in `.text` give each
@@ -284,6 +284,37 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   boot clear the count.
 - The serial console's `ota stable|beta|dev` starts an update. It is refused during a print.
 
+### Why recovery is built this way
+
+- **Plain HTTP, no TLS.** The minisign signature plus the image's sha256 carry the trust. A TLS
+  stack and CA bundle cost about 0.6 MB, and a CA bundle frozen in a partition that is never
+  updated stops working when the mirror's certificate chain changes.
+- **Recovery is never updated over the air.** A cut while rewriting it would leave a device
+  whose only fallback is broken. Only USB writes `factory`, so its size is fixed once a board
+  is in a user's hands.
+- **A signed manifest never expires,** so anyone on the network path can replay an old one.
+  Hence an install the app asked for is pinned to version, sha256 and size, and an automatic
+  reinstall never goes below the newest of the last good, the failed and recovery's own version.
+- **The setup portal is an open access point with no authentication** (the screen has no input
+  to set one). The most it can do is point recovery at a different network, from which it
+  still installs only signed releases.
+
+## JSON flash cost
+
+`scripts/esp32_json_cost.py build/helixscreen_esp32.elf` shows what nlohmann/json costs in an
+image: out-of-line functions, and code inlined per construct and per source file. LTO already
+keeps one copy of each template instantiation, so `extern template` saves nothing. The bytes
+that can be saved are inlined at call sites, mostly brace-init building and iteration. In
+shared code:
+
+- Build and walk with the out-of-line helpers in `include/json_utils.h`
+  (`ObjectBuilder`, `string_array`, `objects_params`, `null_object`, `for_each_member`,
+  `for_each_element`).
+- Keep a constant table as a JSON text literal parsed once. A `0.1f` in brace-init stores
+  `0.10000000149011612`, so write that in the text or the document no longer compares equal.
+- The callback parser stays in the image: `src/printer/filament_database.cpp#read_asset_types`
+  uses it.
+
 ## Serial console
 
 The board's CH340 bridge resets the ESP32 every time the port is opened, and can drop off USB and re-enumerate
@@ -298,7 +329,7 @@ scripts/esp32_serial_snapshot.py /dev/ttyUSB0 out.png --tap 37,330 --settle 45  
 scripts/esp32_serial_snapshot.py /dev/ttyUSB0 out.png --notes                # also print the notification history
 ```
 
-Without `--settle` the capture lands during boot, before WiFi and Moonraker: zero temperatures and a greyed navbar
+Without `--settle` the capture lands during boot, before WiFi and Moonraker: zero temperatures and a grayed navbar
 mean "not connected yet", not a bug. The log lines worth grepping are listed in chapter 17 (Crash recovery and
 diagnostics); the boot heap gates print as `heap before pthread` and `internal heap before rgb panel`.
 
@@ -342,7 +373,7 @@ the only decoder. Changing the format means changing both, and the shared fixtur
 
 Why macros: a C++17 function cannot see its format literal as a constant, so hashing it at compile time
 is out, and tokens from `__builtin_FILE`/`__builtin_LINE` would need the strings parsed back out of the
-source. Two GCC behaviours shape the token macro: one section name shared by statics in inline and ordinary
+source. Two GCC behaviors shape the token macro: one section name shared by statics in inline and ordinary
 functions is a "section type conflict", so each site gets `.helix_logfmt.<__COUNTER__>`; and under LTO an
 inline function's static loses its section and lands in `.rodata` unless it is marked `used`.
 
@@ -359,13 +390,13 @@ parameter.
 |---------|---------|
 | Boot loop, `pthread_create failed: 12` or `no mem for bounce buffer` | Internal DRAM: compare `.dram0.bss` against `size_budget.json`, and the `[heap:*]` lines. A new static in a firmware file is the usual cause |
 | WiFi never associates, `wifi:malloc buffer fail` | Same: internal DRAM at boot |
-| Greyed navbar, `transport could not start` or `transport start refused` | The WebSocket task found no 8KB internal block; check what allocated internal RAM since boot |
+| Grayed navbar, `transport could not start` or `transport start refused` | The WebSocket task found no 8KB internal block; check what allocated internal RAM since boot |
 | A one-frame glitch on some action | `[scanout] underruns` and `[present] late blit` in the same 10s window; a PSRAM heap walk or a flash write in that path |
 | Taps land late during load | `slow ui cycle` / `slow refresh cycle`: the UI thread was busy and the taps waited in the touch queue |
 | Taps lost | `stack` on the console prints `TOUCH: dropped_taps=N`: whole taps dropped because LVGL fell a full touch queue behind |
 | Panic | Symbolize with `xtensa-esp32s3-elf-addr2line -pfiaC -e <elf>` against the exact ELF flashed; the crash log's `ELF file SHA256` names it |
 | Heap corruption | `scripts/esp32_build_debug_heap.sh` builds with heap poisoning in its own directory and archives the matching ELF |
-| Reconnect behaviour | `scripts/esp32_ws_chaos_proxy.py` sits between the panel and Moonraker and drops the connection on demand |
+| Reconnect behavior | `scripts/esp32_ws_chaos_proxy.py` sits between the panel and Moonraker and drops the connection on demand |
 
 ## Gates
 

@@ -11,7 +11,7 @@ A unit is defined once in `scripts/unit_art/units/<id>.py`. `make unit-art` turn
 
 1. Get real photos: a three-quarter view and a front view. Keep them out of git: they are usually vendor marketing images. The gitignored `.claude/scratchpad/` is the place.
 2. Read proportions off the photos: width to depth to height, and spool diameter against width. Spools must stay inside the body unless the photo shows otherwise.
-3. Note what changes between builds. DIY units get one default colour scheme, chosen with Preston.
+3. Note what changes between builds. DIY units get one default color scheme, chosen with Preston.
 
 ## What a unit defines
 
@@ -38,7 +38,7 @@ Add the unit to `UNITS` in `scripts/unit_art/build.py`.
 
 A unit built in several lane counts sets `lane_variants` on its `UnitDef` and draws from `len(colors)`, as left cap, N lanes, right cap. Each count bakes to `assets/images/units/<id>/<n>/`. Lane counts without a baked set keep the live tray shell and lose only the picture.
 
-A unit with a moving selector has no spools: it draws one `lane` stub per gate and puts the moving part in `scene.layer = "carriage"` at gate 0, and sets `carriage_step` on its `UnitDef`. The build writes a `CarriageTrack` row per gate count for the widget. `rail_face` gives its colours for the flat rail the path screen draws in place of the selector bar. `scripts/unit_art/units/rail.py` is the model.
+A unit with a moving selector has no spools: it draws one `lane` stub per gate and puts the moving part in `scene.layer = "carriage"` at gate 0, and sets `carriage_step` on its `UnitDef`. The build writes a `CarriageTrack` row per gate count for the widget. `rail_face` gives its colors for the flat rail the path screen draws in place of the selector bar. `scripts/unit_art/units/rail.py` is the model.
 
 ## Tray rules
 
@@ -56,7 +56,7 @@ Then look at `build/unit-art/contact_sheet.png` beside the photos, on both the d
 - Do the spools fit inside the body?
 - Do parts behind the spools sit behind them?
 - Does the lid outline match the photo's?
-- Are the thumbnail's colours readable?
+- Are the thumbnail's colors readable?
 
 To see a unit in the app, run the mock with its `HELIX_MOCK_AMS` value. `HELIX_MOCK_AMS=ace` gives an ACE; `afc` gives a Box Turtle, and `HELIX_MOCK_DRYER=0 HELIX_MOCK_AMS_ENV=off` shows it without an enclosure. Only `make` rebuilds the app: `test-host-run.sh exec --build` builds only the tests.
 
@@ -66,6 +66,6 @@ To see a unit in the app, run the mock with its `HELIX_MOCK_AMS` value. `HELIX_M
 |---|---|
 | Spools overflow the body | Spool radius or depth position not taken from the photo |
 | Rear leg in front of a spool | Drawn in the front layer |
-| A colour bleeds through the shell | Filament drawn without its `lane`, or shell drawn with one |
+| A color bleeds through the shell | Filament drawn without its `lane`, or shell drawn with one |
 | `test_generated_shell_table_is_current` fails | `make unit-art` not rerun, or generated table edited by hand |
 | Theme golden fails after a new token | Run `make regen-tokens`, then update `tests/fixtures/theme_const_golden.txt` |

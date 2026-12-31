@@ -244,8 +244,8 @@
         <lv_obj name="button_row"
                 width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row"
                 scrollable="false">
-          <!-- Delete button (secondary style) -->
-          <ui_button name="delete_button" text="Delete" variant="success" flex_grow="1">
+          <!-- Delete button -->
+          <ui_button name="delete_button" text="Delete" variant="danger" flex_grow="1">
             <event_cb trigger="clicked" callback="history_detail_delete"/>
           </ui_button>
           <!-- Reprint button (primary, disabled if file doesn't exist) -->

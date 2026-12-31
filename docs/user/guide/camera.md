@@ -74,7 +74,7 @@ While the camera connects or cannot be reached, the widget shows a message over 
 | **Snapshot unavailable** | Three snapshot requests in a row failed or could not be read. Check the camera's snapshot address in Mainsail or Fluidd |
 | **Camera unavailable** | The webcam has neither a stream nor a snapshot address HelixScreen can use |
 
-When the widget is only one column wide, it shows an icon and does not stream. Make it wider to see the live feed.
+When the widget is one column wide or less, it shows an icon and does not stream. Tap it for the fullscreen view, or make it wider to see the live feed.
 
 ---
 

@@ -54,7 +54,7 @@ full resolution order.
 `filament_id` it syncs the tray to that preset. Without one it takes the first
 visible preset whose `filament_type` equals `material`, of whatever brand comes
 first, then `map_filament_type_to_generic_id`, the family's
-`Generic <family> @System` preset. The first-visible pick is how an uncatalogued
+`Generic <family> @System` preset. The first-visible pick is how an uncataloged
 Eryone ASA got Generic ABS's 105C bed on a U1 capped at 100C, so a record with
 no product id carries its family's Generic id instead (§2). A printer profile on
 Orca's `Snapmaker` agent
@@ -78,8 +78,8 @@ types every supported Orca release carries.
 | `writer` | `"helixscreen"` (`kLaneDataWriter`) |
 | `lane` | the 0-based slot index as a string (Orca drops a numeric lane) |
 | `lane_name` | the outer key (`laneN` or `T<n>`, below); `"bypass"` on the bypass spool's record |
-| `loaded` | bool, or `null` |
-| `color` | `"#RRGGBB"`, or `null` when `color_set` is false (pure black is a colour) |
+| `loaded` | whether the lane holds filament, or `null`. A user's edit writes what the slot reads; a lane that empties writes `false`; the U1 also follows its lane both ways (`FILAMENT_BACKEND_SNAPMAKER_U1.md`) |
+| `color` | `"#RRGGBB"`, or `null` when `color_set` is false (pure black is a color) |
 | `colors`, `color_mode` | a multi-color filament's list (`FilamentSlotOverride::multi_color_hexes`, two or more `#RRGGBB`) and `"gradient"` or `"coaxial"`; for one color `colors` is `null` and `color_mode` is `"solid"` only when the write knew the count (`colors_stated`: a user's edit, a mirror replacing a stale list), else `null`; both `null` with no color (`include/filament_color_mode.h`, `src/printer/filament_slot_override_store.cpp#to_lane_data_record`) |
 | `helix_translucent` | `FilamentSlotOverride::translucent` beside a `color`, omitted while the record states none; read back with an 8-digit `color` below `FF` alpha as the other spelling (`docs/devel/COLOR_SWATCHES.md` § "Translucent filament") |
 | `material`, `filament_type` | the Orca match string and the precise type |
@@ -98,7 +98,8 @@ types every supported Orca release carries.
 (`vendor`, `spool_name`, `helix_material`, `helix_spoolman_filament_id`, a numeric `lane`) after, so a record
 written by an older HelixScreen, AFC, Happy Hare or Mainsail still reads. A
 stored color name made only of `describe_color()`'s own words ("Dark Gray",
-"Light Soft Blue": `helix::is_derived_color_name`) is dropped on read, because
+"Light Soft Blue", each with or without a "Translucent" prefix; "Clear" is kept:
+`helix::is_derived_color_name`) is dropped on read, because
 it caches the hex under whatever naming wrote it; the display derives it
 afresh and the next write omits it. A product's name ("Galaxy Black") stays. A
 record with no valid `lane` field does not parse, and costs its slot only.
@@ -174,11 +175,11 @@ time), so HelixScreen never writes there on those printers and keeps its own
 values in a private namespace (`kOverrideNamespace`, prestonbrown/helixscreen#1158).
 A store on any namespace other than `lane_data` holds extras only
 (`holds_extras_only()`): `extras_only()` (`src/printer/filament_slot_override_store.cpp#extras_only`)
-keeps what the firmware cannot hold, which is brand, name, colour name, catalog
+keeps what the firmware cannot hold, which is brand, name, color name, catalog
 pick, pressure advance, total weight and a registry spool's link, plus HelixScreen's
 bookkeeping. `ExtrasFields` narrows or widens that per firmware: Happy Hare's gate map holds the
 name, the brand on v4 and both weights from 4.2. A spool id, material or
-colour in an extras record is ignored on read and never written, because the
+color in an extras record is ignored on read and never written, because the
 firmware's value is the lane's: AFC and Happy Hare state those through their own
 status, filed as `Firmware`.
 
@@ -381,7 +382,7 @@ A Pending value is withdrawn by whichever comes first:
 
 | Event | Where |
 |-------|-------|
-| **Echo.** A `Firmware` or `Record` reading states the same value | `ingest()` strips the echoed fields (`strip_echoed_fields()`, `include/lane_source_store.h#strip_echoed_fields`). Weights compare within 0.1 g, colours on their RGB. A cleared Pending field is echoed by a `Record` that leaves the field unset, since a record states "none" as `null`; firmware silent on a field is no echo, because most firmware never holds it. A `Metered` reading answers nothing, except where its producer knows it is the firmware's own word and hands it to `echo_pending()` (`include/lane_source_store.h#echo_pending`): AFC does that with its lane `weight`, which `SET_WEIGHT` writes |
+| **Echo.** A `Firmware` or `Record` reading states the same value | `ingest()` strips the echoed fields (`strip_echoed_fields()`, `include/lane_source_store.h#strip_echoed_fields`). Weights compare within 0.1 g, colors on their RGB. A cleared Pending field is echoed by a `Record` that leaves the field unset, since a record states "none" as `null`; firmware silent on a field is no echo, because most firmware never holds it. A `Metered` reading answers nothing, except where its producer knows it is the firmware's own word and hands it to `echo_pending()` (`include/lane_source_store.h#echo_pending`): AFC does that with its lane `weight`, which `SET_WEIGHT` writes |
 | **Write failure.** The record write fails, or the firmware refuses the command | `save_override_async()` withdraws the lane's Pending and logs at warn; `undo_edit()` does for a refused command, on every engine backend. No toast: the spool editor, which waits on the lane (`await_pending()`), stays open with "Not saved: <reason>." under Save and keeps the user's values. The store's `set_on_write_failed()` hook repaints the lane |
 | **Refusal.** `apply_user_edit()` fails outright | `commit_user_edit()` withdraws at once and returns the error; a partially applied edit keeps what reached firmware |
 | **Timeout.** Neither echo nor failure within `kPendingWriteTimeout` (30 s) | `expire_pending()`, run by the poll and lazily on read, withdraws it with a warn log; the lane shows what Moonraker holds. No popup |
@@ -391,8 +392,8 @@ withdraws the field's earlier Pending value instead of standing as an empty one:
 the clear hands the field back to what Moonraker holds at once
 (prestonbrown/helixscreen#1661). Two clears stay engaged: an unlink
 (`spoolman_id` 0), which must displace the link Moonraker still holds until the
-write lands, and a colour name cleared beside a new colour, which must displace a
-name describing the old colour. An edit that only clears leaves an empty Pending record: it
+write lands, and a color name cleared beside a new color, which must displace a
+name describing the old color. An edit that only clears leaves an empty Pending record: it
 shows nothing, but stands for the write, so a waiter still hears the outcome.
 Only a `Record` reading (the read after the write) answers it; firmware frames
 arrive whether or not the write landed.
@@ -429,8 +430,8 @@ presence is unknown.
 | `AmsSubscriptionBackend::persist_override(slot, noun)` | The same from a backend, taking `mutex_` |
 | `AmsSubscriptionBackend::persist_user_record_locked(slot, info[, material])` | Stage an edited `SlotInfo` as the slot's record and save it |
 | `persist_override_weight()` | Put a metered weight on the record |
-| `persist_override_external_identity()` | Amend a linked slot's record with what Spoolman now states (colour only when the record has none) |
-| `mirror_firmware_to_lane_data(..., MirrorPolicy)` | Mirror firmware-detected colour and material into the record on backends whose firmware does not publish `lane_data` (IFS, Snapmaker and tool changers whose firmware states a head's filament `OverwriteAlways`, through `mirror_firmware_identity_locked()`; CFS `FillUnsetOnly`) |
+| `persist_override_external_identity()` | Amend a linked slot's record with what Spoolman now states (color only when the record has none) |
+| `mirror_firmware_to_lane_data(..., MirrorPolicy)` | Mirror firmware-detected color and material into the record on backends whose firmware does not publish `lane_data` (IFS, Snapmaker and tool changers whose firmware states a head's filament `OverwriteAlways`, through `mirror_firmware_identity_locked()`; CFS `FillUnsetOnly`) |
 | `clear_persisted_override()` | Erase a slot's record in memory and on the printer |
 
 **Color lists across sources.** A firmware mirror names a color, never how many the spool has, so
@@ -451,17 +452,17 @@ slot, through the engine's `paint_lane_locked()` or `overlay_lane_locked()`
 
 | Backend | Parse hook | Hardware-event signal | Record-only fields |
 |---------|------------|-----------------------|--------------------|
-| `AmsBackendAd5xIfs` | `update_slot_from_state` | `Adventurer5M.json` colour or type change on a present lane (`check_external_color_change`, `check_external_type_change`) runs the mirror | brand, spool name, Spoolman ids, weights, colour name |
+| `AmsBackendAd5xIfs` | `update_slot_from_state` | `Adventurer5M.json` color or type change on a present lane (`check_external_color_change`, `check_external_type_change`) runs the mirror | brand, spool name, Spoolman ids, weights, color name |
 | `AmsBackendSnapmaker` | `converge_lanes_locked` | `filament_detect.info[ch].CARD_UID`, canonicalized | spool name, Spoolman ids, remaining weight |
-| `AmsBackendMultiAce` | `rebuild_units_locked` per-bay loop | heads: the base's `CARD_UID` path; bays: the engine table's uid, else material plus colour, through the same tracker | spool name, Spoolman ids, remaining weight |
-| `AmsBackendAce` | `apply_slot_delta_locked`, once per slot of `parse_ace_object` | an insert whose tag reading is another spool's (`judge_insert_locked`); an insert with nothing to compare keeps the record and asks "same spool?" | brand, spool name, Spoolman ids, weights, colour name |
+| `AmsBackendMultiAce` | `rebuild_units_locked` per-bay loop | heads: the base's `CARD_UID` path; bays: the engine table's uid, else material plus color, through the same tracker | spool name, Spoolman ids, remaining weight |
+| `AmsBackendAce` | `apply_slot_delta_locked`, once per slot of `parse_ace_object` | an insert whose tag reading is another spool's (`judge_insert_locked`); an insert with nothing to compare keeps the record and asks "same spool?" | brand, spool name, Spoolman ids, weights, color name |
 | `AmsBackendCfs` | `converge_box_lanes_locked` | composite `material_type\|color_value` fingerprint | spool name, Spoolman ids, remaining weight |
 | `AmsBackendQidi` | `parse_save_variables` | the slot's saved ids, as a fingerprint (`check_hardware_event_clear`) | spool name, Spoolman ids, weights, color name |
 | `AmsBackendOpenAms` | `parse_snapshot_locked` | none | every field, without `[openams_spoolman]` |
 | `AmsBackendToolChanger` | `paint_lanes_locked` | none (below) | every field, unless the firmware states a head's material and color |
 | `AmsBackendIndx` | `ingest_tool_records_locked` | none | brand, spool name, weights, color name |
-| `AmsBackendAfc` | `apply_lane_status`, `apply_lane_data` | AFC's own firmware clears | brand, name, colour name, catalog pick, total weight (extras) |
-| `AmsBackendHappyHare` | `converge_mmu_locked` | the gate's spool id moving drops the departed spool's weights (`retire_departed_weights_locked()`); the frame's repaint drops its record-only fields | brand, name, colour name, catalog pick, total weight (extras) |
+| `AmsBackendAfc` | `apply_lane_status`, `apply_lane_data` | AFC's own firmware clears | brand, name, color name, catalog pick, total weight (extras) |
+| `AmsBackendHappyHare` | `converge_mmu_locked` | the gate's spool id moving drops the departed spool's weights (`retire_departed_weights_locked()`); the frame's repaint drops its record-only fields | brand, name, color name, catalog pick, total weight (extras) |
 
 "Record-only fields" are the fields a user can edit on that backend but the
 firmware never supplies: they come from the `Record`, a Pending edit or Spoolman,
@@ -477,7 +478,7 @@ Every other backend has something the machine reports. klipper-toolchanger does 
   per head (`helix::toolchanger_addon::MaterialReading`): `file_head_statement_locked()`
   files those as `Firmware`, and the record copies them after each read.
 - **There is no hardware-event clearing.** Nothing on a tool changer can tell
-  that a user swapped a spool: no RFID, no presence transition, no colour reading.
+  that a user swapped a spool: no RFID, no presence transition, no color reading.
   Inventing a clear signal would throw away user data on an event that does not
   mean what it would have to mean. The user's Clear Spool drops the record, the
   only record there is.
@@ -492,18 +493,18 @@ Every other backend has something the machine reports. klipper-toolchanger does 
 
 ## 7. Tag readings
 
-A backend with a tag reader (an RFID chip, or an inline colour scanner) answers
+A backend with a tag reader (an RFID chip, or an inline color scanner) answers
 `AmsBackend::tag_reading(slot)` with what the tag reported for the spool now in the
 slot, as a `helix::ams::TagReading` (`include/ams_tag_reading.h`): material, brand,
-product, colour with any multi-colour, nozzle min/max, bed temperature and total
+product, color with any multi-color, nozzle min/max, bed temperature and total
 weight, each optional. Every other backend answers `nullopt`. The reading is the
 tag's own, kept while a user's edit overrides it.
 
 `AmsBackend::tag_provenance(slot)` compares `get_slot_info()` against the reading:
 a field is from the tag when the tag states it and the slot shows that value (text
-case-insensitive; colour needs the multi-colour to match too).
+case-insensitive; color needs the multi-color to match too).
 `helix::ams::reset_to_tag(slot, reading)` is the edit that restores it, which also
-clears the colour name and a catalog pick the tag's identity no longer matches.
+clears the color name and a catalog pick the tag's identity no longer matches.
 
 | Backend | Reading | How it is kept |
 |---|---|---|
@@ -521,8 +522,8 @@ is indistinguishable from a tag read.
 
 A user override survives the tag reader's next poll through the lane resolve: a
 Pending edit outranks `Firmware`, and once echoed the edit is what firmware or the
-record states. A tag's multi-colour is not filed as a `Firmware` reading,
-so a backend lays it onto the slot only while the lane has no colour of its own,
+record states. A tag's multi-color is not filed as a `Firmware` reading,
+so a backend lays it onto the slot only while the lane has no color of its own,
 and `SlotInfo::assign_filament_fields` carries it through an edit.
 
 ### Lane Status Surface tag readers
@@ -685,7 +686,7 @@ each backend gets is set by what its firmware can be told to forget:
 The gesture refuses while its lane feeds an active print
 (`clear_spool_blocked_by_print()` in `include/filament_op_slot_resolver.h`): the
 job holds the machine and the lane is the one at the toolhead. The context menu
-greys the button with the reason (`ams_slot_can_clear` / `ams_slot_clear_hint`);
+grays the button with the reason (`ams_slot_can_clear` / `ams_slot_clear_hint`);
 the dispatch guard in `ams_dispatch_backend_action()` is the authority for a menu
 rendered before the print started.
 

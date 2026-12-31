@@ -21,7 +21,7 @@ its firmware version is unknown here.
 | Moonraker / web | Stock app API on :8898 | Z-Mod Moonraker, Fluidd + Mainsail | Moonraker v0.11.0, Mainsail :80, Fluidd :81 | Latest Moonraker, Fluidd or Mainsail |
 | Screen | `firmwareExe` (LVGL 8) | Stock UI by default; HelixScreen or GuppyScreen with `DISPLAY_OFF` | HelixScreen fork (`v1.2.0-beta.1-creator5`) | GrumpyScreen; HelixScreen start script added 2026-11-04 |
 | Changer model | `firmwareExe` does pickups | `zmod_color` + `_T_IN`/`_T_OUT`, afclite AFC shim (1.7.4+) | `ff_toolchange` publishing klipper-toolchanger-shaped `toolchanger` + `tool T0..T3`, AFC standalone on top (master, 2026-11-04) | `creator5_toolchanger` + AFC standalone (`AFC_Toolchanger Tools`, `AFC_extruder extruder0..3`) |
-| Per-head material/colour | Stock UI | `zmod_color.slots`, written with `CHANGE_ZCOLOR` | AFC lanes (`e0..e3`), Spoolman | AFC lanes, GrumpyScreen spool page |
+| Per-head material/color | Stock UI | `zmod_color.slots`, written with `CHANGE_ZCOLOR` | AFC lanes (`e0..e3`), Spoolman | AFC lanes, GrumpyScreen spool page |
 | Stock FW accepted | n/a | 1.9.9, 2.0.0 | 1.9.6 and newer (floor only); 2.0.0 unconfirmed | 1.7.8 through 2.0.0 |
 | Undo | n/a | `REMOVE_ZMOD` macro, or stock flash | Flash the stock package | Flash the stock package (restores stock MCU firmware) |
 | Maturity | Shipping | C5 since 1.7.3 (2026-09-09, alpha); 1.7.5 on 2026-10-28; 476 stars, 625 commits by the lead | Last tagged release 2026-09-24; master far ahead; one main author (373 of 380 commits) | Public alpha, Alpha 6 on 2026-11-02; one main author |
@@ -75,7 +75,7 @@ which is why its brick surface is the smallest of the three.
 
 **Screen.** Stock UI by default. `DISPLAY_OFF HELIX=1` runs HelixScreen instead
 ([changelog 1.7.0](https://wiki.zmod.link/Changelog/)); GuppyScreen is the other option
-([wiki C5PRO](https://wiki.zmod.link/C5PRO/)). Custom colours/types and Orca filament sync
+([wiki C5PRO](https://wiki.zmod.link/C5PRO/)). Custom colors/types and Orca filament sync
 need the native screen off (same page). Z-Mod installs and updates HelixScreen itself
 ([HelixScreen INSTALL.md](../../user/INSTALL.md), Creator 5 row).
 
@@ -83,14 +83,14 @@ need the native screen off (same page). Z-Mod installs and updates HelixScreen i
 `slots` and `palette` in its status (zmod 1.7.4+); 1.7.4 also publishes an AFC-shaped shim
 (`zmod_afclite`, `AFC`, `AFC_lane E0..E3`, `AFC_unit C5`) for Fluidd/Mainsail
 ([`FLASHFORGE_CREATOR5_PRO_SUPPORT.md`](../printers/FLASHFORGE_CREATOR5_PRO_SUPPORT.md),
-"Z-Mod tool changer support", field bundle `5WSPTZBL`). Per-head colour and type are set
+"Z-Mod tool changer support", field bundle `5WSPTZBL`). Per-head color and type are set
 with `COLOR` and stored in `mod_data/filament.json`
 ([wiki C5PRO](https://wiki.zmod.link/C5PRO/)). The `zmod_color` plugin source for C5 is not
 published (support doc, "Load feeds through the afclite shim's `CHANGE_TOOL`").
 
 **Maturity.** C5 alpha in 1.7.3 (2026-09-09), "everything that works on AD5X works here
 too, except Klipper 13" in 1.7.4 (2026-09-24), 1.7.5 on 2026-10-28 with 3MF and up to 100
-colours mapped to 4 heads ([changelog](https://wiki.zmod.link/Changelog/)). Commits land
+colors mapped to 4 heads ([changelog](https://wiki.zmod.link/Changelog/)). Commits land
 daily on `z_c5pro` branch `1.7` (last 2026-11-05). The project is two years old across the
 FF5M/AD5X/C5 line, 476 stars, ghzserg 625 commits, next contributor 81
 (`gh api repos/ghzserg/zmod/contributors`). Issues are closed fast; C5 reports include a
@@ -200,7 +200,7 @@ Carriage buttons are `gcode_button extruder_grab1..4` / `extruder_pos1..4`, cham
 in `printer.pro.cfg`, and `virtual_sdcard` sets `auto_creator5_start: True`
 ([printer.afc-standalone.cfg](https://github.com/FlashForge-C5-Modding-Group/opencreator-fs/blob/main/fs/usr/data/config/printer.afc-standalone.cfg),
 [printer.base.cfg](https://github.com/FlashForge-C5-Modding-Group/opencreator-fs/blob/main/fs/usr/data/config/printer.base.cfg)).
-Per-head material/colour lives in AFC lane state.
+Per-head material/color lives in AFC lane state.
 
 **Maturity.** Public alpha: ten releases from 2026-10-16 to Alpha 6 on 2026-11-02
 (`gh release list -R FlashForge-C5-Modding-Group/OpenCreator`). "This is an alpha. Expect
@@ -237,12 +237,12 @@ backends.
   `CHANGE_TOOL LANE=E<n>` through the shim (contributor test,
   [#1779](https://github.com/prestonbrown/helixscreen/issues/1779)). Unload is manual by
   design. Works.
-- **Per-head material/colour:** read from `zmod_color.slots`, written with
+- **Per-head material/color:** read from `zmod_color.slots`, written with
   `CHANGE_ZCOLOR`; field-confirmed on zmod 1.7.4.
 - **Print start, calibration, chamber air:** `CALIBRATE_EXTRUDERS`, `CALIBRATE_VFA`,
   `AIR_CIRCULATION_*` wired.
 - **Open:** swap step-bar markers on a live swap, stood-down runout sensors
-  ([#1714](https://github.com/prestonbrown/helixscreen/issues/1714)). 1.7.5's 100-colour
+  ([#1714](https://github.com/prestonbrown/helixscreen/issues/1714)). 1.7.5's 100-color
   mapping and 3MF intake are new and untested against HelixScreen. Also stale:
   `docs/user/FAQ.md` still says per-head material waits on "Z-Mod's pending status update",
   which shipped in 1.7.4.
@@ -256,15 +256,15 @@ backends.
   `id_aliases`, so the extension merge (`src/printer/printer_detector.cpp#merge_extension_file`)
   skips Reforge's copies and ours, with the preset and real image, is the only Creator 5
   entry of each name. Unverified on a real printer.
-- **Mount/park and colour:** the AFC objects (`AFC_Toolchanger`, `AFC_extruder e0..e3`)
+- **Mount/park and color:** the AFC objects (`AFC_Toolchanger`, `AFC_extruder e0..e3`)
   make discovery pick the AFC backend, since an MMU wins over the tool changer
   (`FILAMENT_BACKEND_TOOLCHANGER.md`, Detection). The AFC backend already handles a
   `toolchanger_unit` head-per-lane setup: mount by `AFC_SELECT_TOOL`, Load by
   `CHANGE_TOOL LANE=`, exercised on the Snapmaker U1 PAXX AFC build
   ([#1824](https://github.com/prestonbrown/helixscreen/issues/1824),
   [#1850](https://github.com/prestonbrown/helixscreen/issues/1850)). Per-head material
-  and colour come from AFC lanes. The `creator5_afc` mock persona publishes Reforge's
-  object set and drives the production AFC backend; `creator5` keeps modelling the tagged
+  and color come from AFC lanes. The `creator5_afc` mock persona publishes Reforge's
+  object set and drives the production AFC backend; `creator5` keeps modeling the tagged
   releases without AFC. Untested on a C5.
 - **Print start:** `[ff_print]` runs `FF_BEFORE_PRINT_START` before the first file line,
   the same shape as OpenCreator's `auto_creator5_start`, and `src/print/start_macro_injection.cpp`
@@ -284,10 +284,10 @@ backends.
 - **Detection:** `gcode_button extruder_grab1` (95) plus four heads plus the chamber heater
   should resolve the right entry; no `ff_toolchange` or Z-Mod corroborator. Probably works;
   unverified.
-- **Mount/park and colour:** AFC backend over `AFC_Toolchanger Tools` with lanes
+- **Mount/park and color:** AFC backend over `AFC_Toolchanger Tools` with lanes
   `extruder0..3`; tool swap through AFC to `C5_TOOL_SELECT` / `C5_TOOL_DOCK`. Same AFC path
   as Reforge. Likely works; untested.
-- **Print start:** `auto_creator5_start` is already recognised
+- **Print start:** `auto_creator5_start` is already recognized
   (`src/print/start_macro_injection.cpp`).
 - **Install:** HelixScreen goes in by hand to `/usr/data/helixscreen`; the 41-helixscreen.sh
   hook then starts it. GrumpyScreen would need disabling (how is unverified).
@@ -307,7 +307,7 @@ backends.
 3. Most mature project: two years and three printer families, three C5 releases, daily
    commits, fast issue turnaround. Reforge has had no tagged release in six weeks and
    OpenCreator is a two-week-old alpha.
-4. It keeps the stock UI one macro away, which helps when comparing behaviour to stock.
+4. It keeps the stock UI one macro away, which helps when comparing behavior to stock.
 
 **Risks.** Z-Mod runs FlashForge's 0.12-era klippy with no Klipper 13 on C5, so it will
 never be the "modern Klipper" option. Part of it is closed (`zmod_color`). The C5 install

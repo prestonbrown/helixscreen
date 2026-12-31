@@ -13,7 +13,7 @@ Display keys live in the `display` section unless the table says otherwise.
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
 | `brightness` (top level) | `100` | `10` to `100` | Screen brightness in percent. Set it with the slider at **Settings > Display > Brightness**, which is shown only on screens whose backlight HelixScreen can control. |
-| `dim_sec` | `600` | `0`, `30`, `60`, `120`, `300`, `600` | Seconds of inactivity before the screen dims. `0` never dims. Set it at **Settings > Display > Screen Dim**. A value that is not on this list snaps to the nearest one. |
+| `dim_sec` | `600` | `0`, `30`, `60`, `120`, `300`, `600`, `1200`, `1800`, `3600` | Seconds of inactivity before the screen dims. `0` never dims. Set it at **Settings > Display > Screen Dim**. A value that is not on this list snaps to the nearest one. |
 | `dim_brightness` | `30` | `1` to `100` | Brightness percentage while dimmed. |
 | `sleep_sec` | `3600` | `0`, `60`, `300`, `600`, `1200`, `1800`, `3600` | Seconds of inactivity before the screen turns off. `0` never sleeps. Set it at **Settings > Display > Display Sleep**. A value that is not on this list snaps to the nearest one. |
 | `sleep_while_printing` | `true` | `true` or `false` | Whether the screen may dim and sleep during a print. Set `false` to keep it lit for the whole print. A print starting wakes the screen either way. **Settings > Display > Sleep While Printing**. |
@@ -22,7 +22,7 @@ Display keys live in the `display` section unless the table says otherwise.
 
 Dimming starts the screensaver at the same moment, so while a screensaver is selected the **Screen Dim** row is called **Screensaver after**. On a screen with no backlight control (an Android phone, for example) the screensaver is the only idle sign, and the row appears only while a screensaver is selected.
 
-### Backlight behaviour on unusual panels
+### Backlight behavior on unusual panels
 
 You only need these if your screen misbehaves at sleep or at low brightness. Each takes effect after a restart.
 
@@ -31,7 +31,7 @@ You only need these if your screen misbehaves at sleep or at low brightness. Eac
 | `sleep_backlight_off` | `true` | `true` or `false` | Whether sleep switches the backlight off, rather than only dimming it. Set `false` if your screen goes dark at sleep and a touch does not bring it back. |
 | `backlight_enable_ioctl` | `true` | `true` or `false` | Whether HelixScreen also uses the kernel's backlight enable and disable call. A few panels wire this backwards, so the screen is dark when it should be lit. Set `false` so brightness alone controls it. |
 | `backlight_floor_percent` | `0` (`20` on K2 builds with a sysfs backlight) | `0` to `100` | The lowest brightness the panel can still show, as a percentage of its raw range. The brightness slider's minimum lands on the floor. Raise it if your panel goes black before the slider reaches its minimum. `0` turns the floor off. Stock K2 firmware drives its panel differently and takes no default floor. A value you set applies to every kind of backlight. |
-| `panel_power_off` | `-1` | `-1` automatic, `0` never, `1` always | Whether sleep powers the panel down or only turns the backlight off. Automatic powers it down only when the screen has no brightness control. Use `1` if the screen goes black but the backlight stays lit. Use `0` if the screen flashes colours, glows at the edges or fails to wake. See [Troubleshooting](../TROUBLESHOOTING.md#screen-goes-dark-at-sleep-but-the-backlight-stays-on). |
+| `panel_power_off` | `-1` | `-1` automatic, `0` never, `1` always | Whether sleep powers the panel down or only turns the backlight off. Automatic powers it down only when the screen has no brightness control. Use `1` if the screen goes black but the backlight stays lit. Use `0` if the screen flashes colors, glows at the edges or fails to wake. See [Troubleshooting](../TROUBLESHOOTING.md#screen-goes-dark-at-sleep-but-the-backlight-stays-on). |
 | `hardware_blank` | absent (automatic) | `0` or `1` | Whether sleep blanks the screen through the display hardware (`1`) or covers it with a black overlay in software (`0`). Absent, HelixScreen uses the hardware only on backlights it knows to be reliable, such as the Allwinner panel on the AD5M. Set `0` if the screen does not wake from sleep, and `1` to force the hardware path. |
 
 ---
@@ -76,13 +76,14 @@ Each screensaver measures how much processor time it uses on your hardware. If i
 
 ### Color correction
 
-For a panel whose colors look wrong. All four keys apply after a restart, have no menu row, and do nothing at their default of no change.
+For a panel whose colors look wrong. All these keys apply after a restart, have no menu row, and do nothing at their default of no change.
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
 | `gamma` | `1.0` | `0.5` to `2.0` | A gamma curve applied to every color. Raise it to darken the midtones. |
 | `warmth` | `0` | `-50` to `50` | Shifts the balance between red and blue. Positive is warmer (more red), negative is cooler (more blue). |
-| `r_gain`, `b_gain` | `1.0` | `0.1` to `1.0` | Dims the red or blue channel of the panel, for a screen that shows a color cast. `1.0` leaves the channel as it is. |
+| `tint` | `0` | `-50` to `50` | Shifts the balance between green and red plus blue, for a green or magenta cast. Positive adds green. |
+| `r_gain`, `g_gain`, `b_gain` | `1.0` | `0.1` to `1.0` | Dims the red, green or blue channel of the panel, for a screen that shows a color cast. `1.0` leaves the channel as it is. |
 
 ---
 

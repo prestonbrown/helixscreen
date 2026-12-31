@@ -1,6 +1,6 @@
 # Build System Documentation
 
-This document describes the HelixScreen prototype build system, including automatic patch application, multi-display support, and development workflows.
+This document describes the HelixScreen build system, including automatic patch application, multi-display support, and development workflows.
 
 **For common development tasks**, see **[DEVELOPMENT.md](DEVELOPMENT.md)** - this document covers advanced build system internals.
 
@@ -28,6 +28,9 @@ make mips-docker          # Aliases: k1-docker, ad5x-docker, creator5-docker
 # Build for Creality K2 series (ARM, tested on K2 Plus)
 make k2-docker
 
+# Build for the Snapmaker U1 (aarch64)
+make snapmaker-u1-docker
+
 # Verify the binaries
 file build/pi/bin/helix-screen     # ELF 64-bit LSB, ARM aarch64
 file build/pi32/bin/helix-screen   # ELF 32-bit LSB, ARM, EABI5
@@ -47,9 +50,14 @@ Docker images are **automatically built** on first use - no manual setup require
 | **Adventurer 5M, Centauri Carbon 1** | `make armv7-docker` (aliases `ad5m-docker`, `cc1-docker`) | armv7-a (hard-float, static glibc) | fbdev | `build/armv7/` |
 | **Creality K1 series, FlashForge AD5X, FlashForge Creator 5 Pro** | `make mips-docker` (aliases `k1-docker`, `ad5x-docker`, `creator5-docker`) | MIPS32r2, nan2008 (static musl) | fbdev | `build/mips/` |
 | **Creality K2** | `make k2-docker` | armv7-a (musl) | fbdev | `build/k2/` |
+| **Snapmaker U1** | `make snapmaker-u1-docker` | aarch64 | DRM | `build/snapmaker-u1/` |
 | **x86_64 SBC / mini PC (kiosk)** | `make x86-all-docker` | x86_64 (glibc 2.31) | DRM/fbdev | `build/x86/`, `build/x86-fbdev/` |
 | **x86_64 Linux desktop (window)** | `make x86-desktop-docker` | x86_64 (glibc 2.31) | SDL2 | `build/x86-desktop/` |
 | **Native (SDL)** | `make` | Host architecture | SDL2 | `build/` |
+
+Three apps and firmware build outside this table: Android (`android/`, Gradle and CMake,
+[ANDROID_PLAY_STORE.md](ANDROID_PLAY_STORE.md)), iOS (`ios/`, CMake, [IOS.md](IOS.md)) and the
+K-Touch firmware (`firmware/helixscreen-esp32/`, ESP-IDF, [ESP32_PORT.md](ESP32_PORT.md)).
 
 ### How It Works
 
@@ -212,7 +220,7 @@ lands on its own board's package. Docker image: `helixscreen/toolchain-armv7`
 #### Creality K1 Series — Static (K1C, K1 Max)
 - **CPU**: Ingenic X2000E (MIPS32r2 dual-core @ 1.2 GHz)
 - **Build**: the unified `mips` target (`make k1` / `make mips-docker`), shared with the AD5X and Creator 5 Pro: ct-ng `mipsel-k1-linux-musl-` (GCC 13.2, musl 1.2.4), `-march=mips32r2 -mnan=2008 -mfp64`
-- **Display**: 480×400 framebuffer
+- **Display**: 480×800 portrait framebuffer on the K1C and K1 Max, rotated to landscape
 - **Input**: evdev for touch
 - **C Library**: musl (fully static binary — no system library dependencies)
 - **RAM**: 256MB
@@ -266,9 +274,13 @@ docker/
 ├── Dockerfile.pi32        # Pi 32-bit toolchain (Debian Bullseye, GCC 10)
 ├── Dockerfile.armv7       # Unified armv7 toolchain: AD5M, CC1 (Debian Bookworm, ARM GCC 10.3)
 ├── Dockerfile.mips        # Unified MIPS toolchain: K1, AD5X, Creator 5 Pro (ct-ng musl, GCC 13.2)
+├── Dockerfile.k1          # Bootlin K1 toolchain; only `make docker-toolchain-k1` uses it
+├── Dockerfile.dev         # A build-and-gate host in a container (not a toolchain)
 ├── Dockerfile.k2          # K2 toolchain (Bootlin armv7-eabihf-musl, GCC 12)
 ├── Dockerfile.snapmaker-u1 # Snapmaker U1 toolchain
 ├── Dockerfile.x86         # x86 native/container build
+├── Dockerfile.sanitizer   # Sanitizer test builds
+├── Dockerfile.homeserver  # The home-server image (runs the x86 desktop package; not a toolchain)
 ├── build-openssl.sh       # The OpenSSL every image but the U1's links: version, sha256, features
 └── fetch.sh               # Download with retries
 ```
@@ -374,7 +386,7 @@ the host's service starts: `docs/devel/HELIXCTL.md` § "Running a fully isolated
 
 **Using make targets for AD5M:**
 ```bash
-# Full cycle: remote build on thelio + deploy + run
+# Full cycle: remote build on REMOTE_HOST + deploy + run
 make ad5m-test
 
 # Remote build only (builds on REMOTE_HOST, fetches binaries)
@@ -425,7 +437,7 @@ HelixScreen automatically detects the best logging backend:
 
 | Platform | Default Backend | View Logs |
 |----------|----------------|-----------|
-| Linux + systemd | journal | `journalctl -t helix -f` |
+| Linux + systemd | journal | `journalctl -u helixscreen -f` |
 | Linux (no systemd) | syslog | `tail -f /var/log/syslog \| grep helix` |
 | File fallback | rotating file | `tail -f /var/log/helix-screen.log` |
 
@@ -457,7 +469,7 @@ Display backend is selected via `DISPLAY_BACKEND` in `mk/cross.mk` and controls:
 
 ### Pi Dual-Link Build (Compile Once, Link Twice)
 
-Pi release builds produce two binaries: DRM (vsynced page flips via dumb buffers) and fbdev (framebuffer fallback). Instead of compiling all ~900 source files twice, the **dual-link build** compiles everything once with DRM superset defines, then links two binaries with different display libraries and link flags.
+Pi release builds produce two binaries: DRM (vsynced page flips via dumb buffers) and fbdev (framebuffer fallback). Instead of compiling every source file twice, the **dual-link build** compiles everything once with DRM superset defines, then links two binaries with different display libraries and link flags.
 
 **This cuts Pi CI build time roughly in half (~40 min instead of 80+).**
 
@@ -475,8 +487,8 @@ make PLATFORM_TARGET=pi-fbdev -j      # fbdev only
 
 1. **Compile phase**: All source files compile once using DRM superset defines (`-DHELIX_DISPLAY_DRM -DHELIX_DISPLAY_FBDEV`). Objects go to `build/pi/obj/`.
 
-2. **Variant-specific compilation** (only 4 files):
-   - `display_backend.cpp`, `display_backend_fbdev.cpp`, `touch_calibration.cpp` → compiled into `build/pi/display-fbdev/` without DRM defines, archived as `libhelix-display-fbdev.a`
+2. **Variant-specific compilation**:
+   - The display and input files in `FBDEV_DISPLAY_API_SRCS` (`mk/pi-dual-link.mk`: the display backends, `drm_rotation_strategy.cpp`, the touch calibration files and `input_device_scanner.cpp`) → compiled into `build/pi/display-fbdev/` without DRM defines, archived as `libhelix-display-fbdev.a`
    - `crash_reporter.cpp` → compiled into `build/pi/fbdev-variant/` with `-DHELIX_BINARY_VARIANT="fbdev"`
 
 3. **DRM link**: All objects + LVGL DRM drivers + OpenGLES objects + `-ldrm -linput -lEGL -lGLESv2 -lgbm` → `build/pi/bin/helix-screen`
@@ -507,7 +519,7 @@ build/
 
 #### Important Caveats for Developers
 
-- **`#ifdef HELIX_DISPLAY_DRM` in non-display files**: The shared objects are compiled with DRM defines enabled. If you add `#ifdef HELIX_DISPLAY_DRM` to a non-display source file, that code path will execute in the fbdev binary too. Only `display_backend*.cpp` is recompiled for fbdev. Use runtime detection (`DisplayBackend::get_type()`) instead of compile-time guards for behavior that should differ between DRM and fbdev.
+- **`#ifdef HELIX_DISPLAY_DRM` in non-display files**: The shared objects are compiled with DRM defines enabled. If you add `#ifdef HELIX_DISPLAY_DRM` to a non-display source file, that code path will execute in the fbdev binary too. Only the files in `FBDEV_DISPLAY_API_SRCS` and `crash_reporter.cpp` are recompiled for fbdev. Use runtime detection (`DisplayBackend::get_type()`) instead of compile-time guards for behavior that should differ between DRM and fbdev.
 - **Adding new DRM-only sources**: If you add a new source file that references DRM/GLES symbols (e.g., `drmModeGetResources`), you must add its object to `LVGL_DRM_DRIVER_OBJS` in `mk/pi-dual-link.mk` to exclude it from the fbdev link. The `verify-fbdev` target will catch this if you forget.
 - **The `pi` and `pi-both` targets share `build/pi/`**: Switching between them doesn't trigger a clean rebuild — the arch-change detection maps both to the same build directory.
 
@@ -779,7 +791,8 @@ make -j && ./build/bin/helix-screen --test -vv
 make t F='[tag]'
 
 # 4. Commit in the worktree (it's a normal checkout on its own branch)
-git add -A && git commit -m "feat(scope): ..."
+git add -N <new files>
+git commit -m "feat(scope): ..." -- <paths>
 
 # 5. When done, merge/push from the worktree, then tear it down (see Cleanup)
 ```
@@ -827,7 +840,7 @@ keep their gitdirs under `.git/worktrees/<name>/modules/` and are never touched
 ## Build System Overview
 
 The project uses **GNU Make** with a modular architecture:
-- **Modular design**: ~9,100 lines split across the top-level `Makefile` plus 17 `mk/*.mk` modules for maintainability
+- **Modular design**: the top-level `Makefile` plus the `mk/*.mk` modules
 - **Color-coded output** for easy visual parsing
 - **Verbosity control** to show/hide full compiler commands
 - **Automatic dependency checking** before builds with smart canvas detection
@@ -846,27 +859,33 @@ iteration speed. Revisit only if startup cost on SPI-flash platforms demands it.
 
 The build system is organized into focused modules:
 
-| File | Lines | Purpose |
-|------|-------|---------|
-| `Makefile` | ~1095 | Configuration, variables, platform detection, module includes |
-| `mk/cross.mk` | ~2990 | Cross-compilation, toolchain setup, display backends |
-| `mk/tests.mk` | ~924 | All test targets (unit, integration, by-feature) |
-| `mk/deps.mk` | ~672 | Dependency checking, installation, libhv/wpa_supplicant |
-| `mk/patches.mk` | ~666 | LVGL patch application |
-| `mk/rules.mk` | ~561 | Compilation rules, linking, main build targets |
-| `mk/remote.mk` | ~297 | Remote deployment (Pi, AD5M) |
-| `mk/fonts.mk` | ~283 | Font/icon generation, Material icons |
-| `mk/images.mk` | ~264 | Image conversion (PNG, SVG) |
-| `mk/tools.mk` | ~251 | Development tool targets |
-| `mk/pi-dual-link.mk` | ~249 | Pi dual-link build (compile once, link DRM + fbdev) |
-| `mk/watchdog.mk` | ~198 | Hardware watchdog support |
-| `mk/splash.mk` | ~183 | Splash screen generation |
-| `mk/verify.mk` | ~62 | `helix-verify`, install.sh's static manifest-signature checker (`make verify`) |
-| `mk/translations.mk` | ~168 | Translation string generation |
-| `mk/format.mk` | ~110 | Code and XML formatting |
-| `mk/bluetooth.mk` | ~86 | Bluetooth support |
-| `mk/display-lib.mk` | ~77 | Display library configuration |
-| `mk/filaments.mk` | ~22 | Filament database generation |
+| File | Purpose |
+|------|---------|
+| `Makefile` | Configuration, variables, platform detection, module includes |
+| `mk/cross.mk` | Cross-compilation, toolchain setup, display backends |
+| `mk/tests.mk` | All test targets (unit, integration, by-feature) |
+| `mk/deps.mk` | Dependency checking, installation, libhv/wpa_supplicant |
+| `mk/patches.mk` | LVGL patch application |
+| `mk/rules.mk` | Compilation rules, linking, main build targets |
+| `mk/remote.mk` | Remote deployment (Pi, AD5M) |
+| `mk/fonts.mk` | Font/icon generation, Material icons |
+| `mk/images.mk` | Image conversion (PNG, SVG) |
+| `mk/tools.mk` | Development tool targets |
+| `mk/pi-dual-link.mk` | Pi dual-link build (compile once, link DRM + fbdev) |
+| `mk/watchdog.mk` | Hardware watchdog support |
+| `mk/splash.mk` | Splash screen generation |
+| `mk/verify.mk` | `helix-verify`, install.sh's static manifest-signature checker (`make verify`) |
+| `mk/translations.mk` | Translation string generation |
+| `mk/format.mk` | Code and XML formatting |
+| `mk/bluetooth.mk` | Bluetooth support |
+| `mk/display-lib.mk` | Display library configuration |
+| `mk/egl-link.mk` | EGL presentation path linked into the Pi/x86 DRM binary |
+| `mk/enable-flags.mk` | Normalizes `ENABLE_*` values to `yes`/`no` |
+| `mk/implib.mk` | Lazy-loading trampolines for the display and GPU libraries |
+| `mk/filaments.mk` | Filament database generation |
+| `mk/build-lock.mk` | The build lock (see § "The build lock") |
+| `mk/depfiles.mk` | Which goals need the generated dependency files |
+| `mk/hotcode.mk` | Hot-code ordering of the armv7 and mips links |
 
 Each module is self-contained with GPL-3 copyright headers and clear separation of concerns.
 
@@ -985,6 +1004,8 @@ Individual clean targets are available for forcing rebuilds of specific librarie
 make libhv-clean    # Clean libhv WebSocket library artifacts
 make sdl2-clean     # Clean SDL2 CMake build directory ($(BUILD_DIR)/sdl2)
 make lvgl-clean     # Clean LVGL compiled objects
+make libnl-clean    # Clean libnl artifacts
+make wpa-clean      # Clean wpa_supplicant client artifacts
 make libs-clean     # Clean all library artifacts at once
 ```
 
@@ -1149,7 +1170,7 @@ The dependency system includes a comprehensive test suite:
 ./tests/test_deps.sh
 ```
 
-Tests 9 scenarios with 22 assertions covering dependency detection, platform-specific commands, and auto-installation workflow.
+It covers dependency detection, platform-specific commands, and auto-installation workflow.
 
 ### Build Options
 
@@ -1219,7 +1240,7 @@ make format-staged
 
 ### Pre-commit Integration
 
-Formatting is automatically checked by the pre-commit hook (`.git/hooks/pre-commit`), which calls `scripts/quality-checks.sh --staged-only`:
+Formatting is automatically checked by the pre-commit hook (`.githooks/pre-commit`, enabled by `make setup`), which calls `scripts/quality-checks.sh --staged-only`:
 
 1. **Resolves the pinned formatter**: the `clang-format` wheel pinned in `requirements.txt`, installed into `.venv` by `make venv-setup` (`scripts/qc/phase2.sh#qc_resolve_clang_format`). Nothing on `PATH` is consulted, and a tree without the wheel cannot commit C++ until it runs `make venv-setup` - one formatter everywhere is what keeps files from ping-ponging between machines
 2. **Checks staged files** with it and auto-formats the ones that need it
@@ -1246,8 +1267,8 @@ gate without one:
 
 | Tier | List | Runs |
 |------|------|------|
-| Per-file | `QC_PER_FILE` (19 gates) | at a commit (`--staged-only`), each on the staged content as the commit will hold it and behind its `QC_TRIGGER_qc_<gate>`; and in every full sweep |
-| Whole-tree | `QC_WHOLE_TREE` (41 gates) | in every full sweep only: a push to `main`, `release/*` or a tag, `make land-gate`, CI |
+| Per-file | `QC_PER_FILE` | at a commit (`--staged-only`), each on the staged content as the commit will hold it and behind its `QC_TRIGGER_qc_<gate>`; and in every full sweep |
+| Whole-tree | `QC_WHOLE_TREE` | in every full sweep only: a push to `main`, `release/*` or a tag, `make land-gate`, CI |
 
 A gate belongs in the per-file tier when it judges each staged file on its own: formatting,
 copyright headers, whitespace, XML well-formedness, the pattern rules that read one file, the
@@ -1404,7 +1425,7 @@ The build system automatically applies patches to git submodules before compilat
 
 ### Patch: LVGL SDL Window Position
 
-**File**: `patches/lvgl_sdl_window_position.patch`
+**File**: `patches/lvgl_sdl_window.patch`
 
 **Purpose**: Adds multi-display support to LVGL 9's SDL driver by reading environment variables.
 
@@ -1453,8 +1474,8 @@ To add a new submodule patch:
    cd lib/lvgl
    git diff src/path/to/file.c > ../../patches/my-new-patch.patch
    ```
-   If more than one patch touches that file, even a scoped diff folds the others in. Sixteen
-   files are shared today (`src/misc/lv_event.c` by seven patches). Check with
+   If more than one patch touches that file, even a scoped diff folds the others in. Many
+   files are shared. Check with
    `grep -l "diff --git a/<path>" patches/*.patch` and use the pristine-file method in
    `patches/README.md` § "Regenerating a patch whose file is shared".
 3. **Update Makefile** to apply the patch in the `apply-patches` target, as one helper
@@ -1518,7 +1539,7 @@ regression-tested in `tests/shell/test_libhv_dns_resolver_patch.bats`.
 
 ## Multi-Display Support (macOS)
 
-The prototype supports multi-monitor development workflows with automatic window positioning.
+The desktop (SDL) build can open its window on a chosen monitor or at a chosen position.
 
 ### Command Line Arguments
 
@@ -1530,7 +1551,7 @@ The prototype supports multi-monitor development workflows with automatic window
 
 # Exact pixel coordinates
 ./build/bin/helix-screen --x-pos 100 --y-pos 200
-./build/bin/helix-screen -x 1500 -y -500  # Works with negative Y (display above)
+./build/bin/helix-screen -x 1500 -y 500   # Both needed; each 0 to 10000
 
 # Combined with other options
 ./build/bin/helix-screen -d 1 -s small --skip-splash
@@ -1539,8 +1560,8 @@ The prototype supports multi-monitor development workflows with automatic window
 ### Implementation Details
 
 **Flow**:
-1. `main.cpp` parses command line arguments
-2. Sets environment variables before LVGL initialization:
+1. `src/application/cli_args.cpp` parses the command line arguments
+2. `src/application/application_display.cpp` sets environment variables before the display starts:
    ```cpp
    setenv("HELIX_SDL_DISPLAY", "1", 1);  // For --display 1
    // or
@@ -1553,7 +1574,8 @@ The prototype supports multi-monitor development workflows with automatic window
 6. Calls `SDL_SetWindowPosition()` after window creation (fixes macOS quirks)
 
 **Source Files**:
-- `src/main.cpp` - Argument parsing and environment setup (lines 218-220, 385-401)
+- `src/application/cli_args.cpp` - Argument parsing
+- `src/application/application_display.cpp` - Environment setup
 - `lvgl/src/drivers/sdl/lv_sdl_window.c` - Window positioning logic (patch)
 
 ### Screenshot Script Integration
@@ -1561,21 +1583,12 @@ The prototype supports multi-monitor development workflows with automatic window
 The `scripts/screenshot.sh` script automatically uses display positioning:
 
 ```bash
-# Default: opens on display 1 (keeps terminal visible on display 0)
+# Default: display 0 under Wayland, otherwise display 1
 ./scripts/screenshot.sh helix-screen output-name panel
 
 # Override display
 HELIX_SCREENSHOT_DISPLAY=0 ./scripts/screenshot.sh helix-screen output panel
 ```
-
-**How it works**:
-```bash
-# In screenshot.sh
-HELIX_SCREENSHOT_DISPLAY=${HELIX_SCREENSHOT_DISPLAY:-1}  # Default to display 1
-EXTRA_ARGS="--display $HELIX_SCREENSHOT_DISPLAY $EXTRA_ARGS"
-```
-
-This ensures the UI window appears on a different display from the terminal, making it easier to monitor build output and screenshots simultaneously.
 
 ## Parallel Compilation
 
@@ -1919,12 +1932,12 @@ The build system uses `lv_font_conv` to convert TrueType fonts into LVGL-compati
 **Material Design Icons (MDI):**
 - Source: `scripts/regen_mdi_fonts.sh`, fed the codepoint list by `scripts/mdi_icon_codepoints.py`
 - Font: `assets/fonts/materialdesignicons-webfont.ttf`
-- Output: `mdi_icons_16.c`, `mdi_icons_24.c`, `mdi_icons_32.c`, `mdi_icons_48.c`, `mdi_icons_64.c`
+- Output: `assets/fonts/mdi_icons_<size>.c`, one per size from 14 to 128
 - Codepoint mapping: `include/ui_icon_codepoints.h` (name -> glyph) and the `ICON_*` macros in `include/ui_fonts.h` (glyphs C++ writes directly). Together they are the font's glyph list: nothing else names one
 
 **Noto Sans Text Fonts:**
-- Source: `package.json` npm scripts
-- Font: `assets/fonts/NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`
+- Source: `scripts/regen_text_fonts.sh` (`make regen-text-fonts`)
+- Font: `assets/fonts/NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoSans-Light.ttf`
 - Output: `noto_sans_*.c`, `noto_sans_bold_*.c`
 
 ### How It Works
@@ -1996,14 +2009,8 @@ make generate-fonts
 make validate-fonts
 ```
 
-**Manual font generation:**
-```bash
-# Generate specific size
-npm run convert-noto-24
-
-# Generate all fonts
-npm run convert-noto-all
-```
+**Text fonts:** regenerate with `make regen-text-fonts`. The `convert-noto-*` npm scripts in
+`package.json` use a smaller character range than the build does.
 
 ## Icon Generation
 
@@ -2017,8 +2024,8 @@ make icon
 ```
 
 **Output:**
-- **macOS**: `helix-icon.icns` (multi-resolution bundle) + `helix-icon.png` (650x650)
-- **Linux**: `helix-icon.png` (650x650 for application use)
+- **macOS**: `helix-icon.icns` (multi-resolution bundle), plus the files below
+- **All platforms**: `helix-icon.png`, `helix-icon-128.png` and `include/helix_icon_data.h`
 
 ### Requirements
 
@@ -2036,24 +2043,15 @@ make icon
 The `make icon` target performs the following steps:
 
 **All platforms:**
-1. **Crops source logo** (`assets/images/helixscreen-logo.png`) to just the circular helix
-2. **Creates square icon** at 650x650px with transparent background → `helix-icon.png`
+1. **Crops the source logo** (`assets/images/helixscreen-logo.png`) to the circular helix, on a transparent 680x680 canvas → `helix-icon.png`
+2. **Scales it** to 128x128 → `helix-icon-128.png`
+3. **Embeds that** as a C header → `include/helix_icon_data.h`
 
 **macOS only (additional steps):**
-3. **Generates 12 resolutions**:
-   - Standard: 16x16, 32x32, 64x64, 128x128, 256x256, 512x512
-   - Retina (@2x): 32x32, 64x64, 128x128, 256x256, 512x512, 1024x1024
-4. **Bundles into .icns** file using `iconutil` → `helix-icon.icns`
-5. **Cleans up** temporary iconset directory
 
-### Generated Files
-
-**All platforms:**
-- **`assets/images/helix-icon.png`** - Cropped square logo (650x650px, ~245KB)
-
-**macOS only:**
-- **`assets/images/helix-icon.icns`** - macOS icon bundle (~1.3MB with all resolutions)
-- **`assets/images/icon.iconset/`** - Temporary directory (auto-deleted after .icns creation)
+4. **Generates the sizes** 16, 32, 64, 128, 256 and 512, each with its @2x version
+5. **Bundles them** with `iconutil` → `helix-icon.icns`
+6. **Removes** the temporary iconset directory
 
 ### Usage
 
@@ -2151,7 +2149,7 @@ The Makefile is **self-documenting** — these help targets are the authoritativ
 | `make help-cross` | Cross-compilation + per-device deployment targets and options |
 | `make help-remote` | Remote build system (build on a fast host, fetch binaries) |
 | `make help-images` / `help-splash` / `help-watchdog` | Asset/splash/watchdog targets |
-| `make help-all` | **Everything**, all topics combined |
+| `make help-all` | The build, test, cross and remote topics together |
 | `make cross-info` | Current cross-compile configuration (platform, backend) |
 
 ### Native build & run
@@ -2191,7 +2189,7 @@ The build system has 30+ test targets by feature area; see **[TESTING.md](TESTIN
 
 `make test-xml` is the odd one out: it drives the standalone suite in the `lib/helix-xml/`
 submodule rather than `helix-tests`. Its build tree is `build/helix-xml-tests/` (outside the
-submodule) and LVGL comes from CMake `FetchContent` pinned at v9.5.0, so the **first**
+submodule) and LVGL comes from CMake `FetchContent` pinned at v9.6.0, so the **first**
 configure needs network and takes minutes; every run after that is a no-op configure plus a
 couple of seconds of ctest. Forward extra ctest args with
 `make test-xml HELIX_XML_CTEST_ARGS='-R test_expr'`. See
@@ -2417,7 +2415,7 @@ make reapply-patches
 
 **Symptom**: Slow compilation
 
-The build compiles ~566 app source files. The dominant cost is **template instantiation and optimization passes** (not header parsing — preprocessing takes <1s even for the worst files). At `-O2`, individual files take 8–15s to compile.
+The dominant cost is **template instantiation and optimization passes** (not header parsing — preprocessing takes <1s even for the worst files). At `-O2`, individual files take 8–15s to compile.
 
 **Speed tiers** (full app rebuild, 32-core machine):
 
@@ -2450,15 +2448,8 @@ The build compiles ~566 app source files. The dominant cost is **template instan
 3. **Use parallel builds**: `make -j` (auto-detects all cores)
 4. **Use incremental builds**: `make -j` instead of `make clean && make`
 
-**Header fan-out** — changing these headers triggers the most recompilation:
-
-| Header | Files affected |
-|--------|---------------|
-| `theme_manager.h` | ~144 |
-| `core/update_queue.h` | ~144 |
-| `moonraker_api.h` | ~122 |
-| `app_globals.h` | ~121 |
-| `printer_state.h` | ~104 |
+**Header fan-out** — changing `theme_manager.h`, `core/update_queue.h`, `app_globals.h` or
+`printer_state.h` recompiles hundreds of files.
 
 With ccache installed, touching these headers without content changes costs ~8s (direct cache hit). Actual content changes recompile all dependents (~2 min at `-O2`, ~1 min at `-O0`).
 
@@ -2468,7 +2459,7 @@ With ccache installed, touching these headers without content changes costs ~8s 
 
 ccache (`~/.ccache`) is shared per-user, but two things stop it from being reused as widely as you'd expect:
 
-**1. Worktree path mismatch (native builds).** Because the native build compiles with `-g` and ccache defaults to `hash_dir=true`, the absolute working directory is part of the cache key — so the same source in `.worktrees/foo/` misses everything the main tree cached. `setup-worktree.sh` configures ccache (`base_dir=$HOME`, `hash_dir=false`, `max_size=25G`) so worktree builds reuse the main tree's objects. See **[Git Worktrees → Why worktree builds are fast](#why-worktree-builds-are-fast-and-the-ccache-config-the-script-sets)** for the full rationale and caveats. If you build outside `$HOME` (e.g. `/tmp`), set `CCACHE_BASEDIR` to a common ancestor yourself.
+**1. Worktree path mismatch (native builds).** Because the native build compiles with `-g` and ccache defaults to `hash_dir=true`, the absolute working directory is part of the cache key: so the same source in `.worktrees/foo/` misses everything the main tree cached. `setup-worktree.sh` configures ccache (`base_dir=$HOME`, `hash_dir=false`, `max_size=25G`) so worktree builds reuse the main tree's objects. See **[Git Worktrees → Why worktree builds are fast](#why-worktree-builds-are-fast)** for the full rationale and caveats. If you build outside `$HOME` (e.g. `/tmp`), set `CCACHE_BASEDIR` to a common ancestor yourself.
 
 **2. Docker cross-builds use a separate, per-target cache.** Containers can't see `~/.ccache`, so each `*-docker` target bind-mounts its own persistent cache directory (`mk/cross.mk`):
 
@@ -2605,7 +2596,7 @@ tier list of the smallest device that will run it.
 for the high-DPI UI scale factor to step into on phone-class panels. No printer target
 declares the `xxlarge` tier, so none of them links these (~11MB of `.rodata`). The
 Android and iOS apps do not build through this Makefile at all: their shared
-`cmake/helix_app.cmake` globs `assets/fonts/*.c` wholesale, so every face including these six is linked, and its
+`cmake/helix_app.cmake` globs `assets/fonts/*.c` wholesale, so every face including these eight is linked, and its
 `target_compile_definitions` declares `HELIX_MAX_FONT_TIER=6` to match, and
 `HELIX_HAS_HIDPI_FONTS` keeps its default of 1 from `include/helix_features.h`.
 
@@ -2618,7 +2609,7 @@ The iOS app's build, bundle layout and signing are in [IOS.md](IOS.md).
 | `ENABLE_SDL` | yes (native, `x86-desktop`) | SDL2 desktop display |
 | `ENABLE_OPENGLES` | no (all targets) | Requests LVGL's DRM EGL path; the #error in display_backend_drm.cpp fails the build if set without LV_USE_OPENGLES |
 | `ENABLE_GLES_3D` | yes (Linux) | 3D gcode rendering. DRM builds link `-lGLESv2`; SDL builds resolve GLES2 at runtime and link nothing |
-| `ENABLE_SCREENSAVER` | yes (desktop/Pi) | Flying toasters |
+| `ENABLE_SCREENSAVER` | yes | Screensavers |
 | `ENABLE_MOCKS` | yes (no on `armv7`/`ad5m-br`) | Mock backends for development |
 | `ENABLE_SSL` | per target | OpenSSL for HTTPS/WSS |
 | `HELIX_BACKLIGHT_FLOOR_PERCENT` | 0 | Lowest visible raw backlight level, percent of the raw range. 20 on `k2`, applied only by the sysfs and Sonic Pad CLI backends (the sysfs panel on community K2 firmware renders lower levels as off, #1709); the Allwinner `/dev/disp` backend ignores it. `/display/backlight_floor_percent` in settings.json overrides it on every backend |
@@ -2640,7 +2631,7 @@ lives. Presence flags the build sets by probing the host (`HELIX_HAS_SOUND`, `HE
 ```
 macOS          -lSDL2 -lhv -lz -lm -lpthread -liconv
                -framework Foundation -framework CoreWLAN -framework CoreLocation …
-Linux native   -lSDL2 -lhv -lwpa_client -lusb-1.0 -lssl -lcrypto -ldl -lstdc++fs -lGLESv2
+Linux native   -lSDL2 -lhv -lwpa_client -lusb-1.0 -lssl -lcrypto -ldl -lstdc++fs
 Pi (aarch64)   -L/usr/lib/aarch64-linux-gnu -lhv -lwpa_client -lnl-genl-3 -lnl-3
                -ldrm -linput -lEGL -lGLESv2 -lgbm -lusb-1.0 -lssl -lcrypto -lasound …
 K1 static      -lhv -lwpa_client -lnl-genl-3 -lnl-3 -latomic -ldl -lz -lm -lpthread
@@ -2745,7 +2736,7 @@ then snapshots the whole filesystem as the starting point of every later session
 environment. It must exit 0 and finish in a few minutes, so every step is best-effort and logged
 to `/var/log/helix-env-setup.log`: apt-installing the native build's dependencies
 (`scripts/cloud/env-setup.sh#install_apt_packages` names the single package list shared with CI),
-downloading and extracting a prebuilt ccache, seeding a full clone at `/opt/helixscreen-seed` for
+seeding a full clone at `/opt/helixscreen-seed` for
 submodule alternates, and prebuilding a Python venv at `/opt/helix-venv`.
 `/opt/helix-cloud-env/READY` records what landed and gates everything downstream.
 
@@ -2836,7 +2827,7 @@ moves them, and keep shared counters — the ratchet baselines in the gate files
 worker at a time, since two workers each ratcheting the same number is a guaranteed merge conflict
 over a line neither of them cares about.
 
-**A small finding in the diff's own neighbourhood is fixed, not filed.** Workers surface more than
+**A small finding in the diff's own neighborhood is fixed, not filed.** Workers surface more than
 they were sent for, and an issue is the reflex — but an issue costs triage, a milestone, a label, a
 brief and a box, which for a twenty-minute refactor is more than the fix. If the finding is small and
 sits in code the worker has already read, tell it to fix it in the same branch and say so in the
@@ -2860,8 +2851,8 @@ pinned `clang-format` from `.venv`, so a worker runs `make venv-setup` before `m
 formats only the files its own diff touched. The sweep's `--auto-fix` reformats every file in
 `CLANG_FORMAT_BASELINE`, which belong to whoever is retiring them, not to the worker.
 
-**A push to a work branch costs a full CI run.** Build, Code Quality and XML Lint all fire on the
-`claude/**` namespace, and Build alone budgets 200 minutes. Push when the gates are green locally,
+**A push to a work branch costs a full CI run.** Build and Code Quality fire on the
+`claude/**` namespace (XML Lint too, when the push touches the XML or UI paths), and the Build job alone may run for 260 minutes. Push when the gates are green locally,
 never to find out whether they are — a red run on a work branch is a signal the worker skipped a
 check it could have run itself, and it queues behind everyone else's work. A coordinator asking for
 an early push to review in parallel is accepting that cost deliberately; a worker iterating against

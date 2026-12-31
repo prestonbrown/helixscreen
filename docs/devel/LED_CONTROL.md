@@ -128,15 +128,15 @@ Executes user-configured Klipper macros for LED control. Three device types:
 | `TOGGLE` | Single toggle macro | `execute_toggle()` |
 | `PRESET` | Named presets, each mapped to a macro | `execute_custom_action()` |
 
-- **Discovery**: Macros with "led" or "light" in the name are auto-discovered as candidates
-- **Configuration**: User-configured only - macro devices are created/edited/deleted in LED Settings
+- **Discovery**: Macros with `LIGHT`, `LED`, `LAMP`, `ILLUMINAT`, `BACKLIGHT` or `NEON` in the name are candidates; names with a print, motion or calibration word (`PRINT_START`, `PAUSE`, `PROBE`, ...) are skipped
+- **Configuration**: A discovered `<base>_ON` / `<base>_OFF` pair becomes an `ON_OFF` device by itself, once (`leds/auto_paired_bases` remembers what was offered, so a deleted device stays deleted). Every other macro device is created by the user. All are edited and deleted in LED Settings
 - **No readable power state**: a macro device's page never shows a power dot or a filled power button, because HelixScreen cannot read whether it is on. `ON_OFF` gets explicit On/Off buttons where the slider would sit; `TOGGLE` gets one Toggle button; `PRESET` gets only its preset chips.
 
 ### OutputPinBackend
 
 Controls Klipper `[output_pin]` devices used for chamber lights, enclosure LEDs, and other single-channel lighting. These are brightness-only (no color) - either PWM (0-100% brightness slider) or digital on/off.
 
-- **Discovery**: Auto-detected from `printer.objects.list` - `output_pin *` objects with "light", "led", or "lamp" in the name (see the safety note below)
+- **Discovery**: Auto-detected from `printer.objects.list` - `output_pin *` objects with "light", "led", or "lamp" in the name and no "fan" ("led" inside an ordinary word such as `x_enabled` does not count) (see the safety note below)
 - **PWM detection**: Checks Klipper config object for `pwm: true` - determines slider vs toggle UI
 - **Control**: `SET_PIN PIN=<name> VALUE=<0.0-1.0>` via `MoonrakerAPI`
 - **State tracking**: Subscribes to `output_pin <name>` Moonraker status objects; reported `value` (0.0-1.0) maps to brightness percentage
@@ -146,19 +146,21 @@ Controls Klipper `[output_pin]` devices used for chamber lights, enclosure LEDs,
 #### ⚠️ The `output_pin` name heuristic is safety logic - do not loosen it
 
 `[output_pin]` is a generic Klipper primitive. Users wire it to whatever they like, and
-the object name is the *only* signal we get about what a pin actually does. The full
-classifier lives in `PrinterDiscovery::parse_objects()` (`include/printer_discovery.h`)
-and is a deliberately narrow allowlist:
+the object name is the *only* signal we get about what a pin actually does. The
+classifier is `src/printer/hardware_object_table.cpp#output_pin_kind`, a deliberately
+narrow allowlist. Each test is a case-insensitive substring of the name after the
+`output_pin ` prefix, except that `led` ending an ordinary word such as `enabled` or `cooled` does not
+count. They are taken in this order:
 
-| Pin name (upper-cased, after the `output_pin ` prefix) | Classified as |
+| Pin name contains | Classified as |
 |---|---|
-| starts with `FAN` | fan |
-| contains `LIGHT`, `LED`, or `LAMP` | LED |
-| contains `BEEPER`, `BUZZER`, or `SPEAKER` | speaker (enables M300) |
-| anything else | **ignored entirely** |
+| `fan` | fan |
+| `light`, `led`, or `lamp` | LED |
+| `beeper`, `buzzer`, or `speaker` | speaker (enables M300) |
+| none of these | **ignored entirely** |
 
 Anything we classify becomes writable from the UI via `SET_PIN PIN=<name> VALUE=<v>`.
-That is why the default is to ignore: a pin we do not recognise is a pin we never touch.
+That is why the default is to ignore: a pin we do not recognize is a pin we never touch.
 
 Real hardware makes the stakes concrete. The Snapmaker U1 defines `output_pin e0_heat_sw`
 through `e3_heat_sw` - per-extruder **hotend heater power switches**. They fall through
@@ -210,11 +212,11 @@ Automatically changes LED behavior based on printer state. Observes `PrinterStat
 
 | Key | Triggered When |
 |-----|---------------|
-| `idle` | Klipper ready, not printing |
-| `heating` | Extruder target > 0, not printing |
+| `idle` | None of the below |
+| `heating` | Active extruder target > 0, print state standby or canceled |
 | `printing` | Print in progress |
 | `paused` | Print paused |
-| `error` | Klipper in error/shutdown state |
+| `error` | Klipper in the error or shutdown state, or the print ended in error. A shutdown during a restart HelixScreen asked for does not count |
 | `complete` | Print just completed |
 
 ### Action Types
@@ -259,26 +261,30 @@ On any change, `compute_state_key()` determines the current state, and if it dif
 
 ## Config Persistence
 
-LED configuration is stored in `settings.json` under `/printer/leds/`:
+LED configuration is stored in `settings.json` per printer, under `/printers/<active-printer-id>/leds/`:
 
 ```json
 {
-    "printer": {
-        "leds": {
-            "selected_strips": ["neopixel chamber_light", "dotstar status"],
-            "last_color": 16777215,
-            "last_brightness": 100,
-            "color_presets": [16729156, 16739125, 6732650, 48340, 2712319, 10233776, 16728193],
-            "macro_devices": [
-                {
-                    "name": "Cabinet Light",
-                    "type": "on_off",
-                    "on_macro": "LIGHTS_ON",
-                    "off_macro": "LIGHTS_OFF"
-                }
-            ],
-            "led_on_at_start": false,
-            "light_button_pending": ""
+    "printers": {
+        "<active-printer-id>": {
+            "leds": {
+                "last_color": "#FFFFFF",
+                "last_brightness": 100,
+                "last_white": 0.0,
+                "color_presets": ["#FF4444", "#FF6B35", "#66BB6A", "#00BCD4", "#2962FF", "#9C27B0", "#FF4081"],
+                "macro_devices": [
+                    {
+                        "name": "Cabinet Light",
+                        "type": "on_off",
+                        "on_macro": "LIGHTS_ON",
+                        "off_macro": "LIGHTS_OFF"
+                    }
+                ],
+                "led_on_at_start": false,
+                "startup_brightness": 80,
+                "keep_light_after_failure": false,
+                "light_button_pending": ""
+            }
         }
     }
 }
@@ -290,7 +296,7 @@ LED configuration is stored in `settings.json` under `/printer/leds/`:
   finds no `leds/auto_state/strips` saved yet. Nothing writes it back and nothing else
   reads it; the key stays on disk as it was.
 - `leds.color_presets` defaults to `kDefaultColorPresets` in `include/led/led_devices.h`
-  (red, orange, green, cyan, blue, purple, pink). `migrate_color_presets()` recognises the
+  (red, orange, green, cyan, blue, purple, pink). `migrate_color_presets()` recognizes the
   untouched pre-1.1 default list and upgrades it silently; a list a user actually edited
   is left alone.
 - `leds.light_button_pending` is a one-shot value written by the legacy-selection
@@ -362,7 +368,7 @@ migrated") and the pending light-button value only when the plan produced one.
 
 ### The LEDs Overlay (LedControlOverlay)
 
-Opened from a home light button's arrow zone, the printer-image light chip, the LED
+Opened from a home light button's arrow zone, a hold on the printer-image light chip, the LED
 Controls widget, or the `leds` demo screen - always through
 `open_led_control_overlay(parent, device_id)`. An empty `device_id` opens on the overlay's last-focused device this
 session, else the chamber light (`pick_overlay_focus()`).
@@ -415,16 +421,19 @@ arrow zone and the printer-image chip land where they say they will.
 
 ### LED Settings Overlay
 
-Opened from Settings panel, still titled "LED Settings". Configures Automatic LED
+Opened from Settings > Devices > LED Settings. Configures Automatic LED
 Control and macro devices - no strip-selection chip row lives here any more; a home
 light button's target is set from that button's own edit-mode gear, not from Settings.
 
-**Sections** (top to bottom):
-1. Startup - "LED on at Start" toggle (turns on every device the home light buttons
-   control, or the chamber light with none placed) and Startup Brightness
-2. Automatic LED Control - enable toggle, its own "Applies to" device chip row
-   (`leds/auto_state/strips`), and per-state action editors
-3. Macro Devices - add/edit/delete macro device cards
+**Rows** (top to bottom):
+1. "LED on at Start" toggle (turns on every device the home light buttons control, or the
+   chamber light with none placed) and Startup Brightness
+2. "Keep light on after a failed print", and "Turn off when idle" where the firmware has an
+   idle light timer (see [Keeping the Chamber Light On or Off](#keeping-the-chamber-light-on-or-off))
+3. "Automatic LED Control" toggle, its own "Applies to" device chip row
+   (`leds/auto_state/strips`), and per-state action editors. A warning note shows when the
+   print start or end macro also sets LEDs
+4. Macro Devices - add/edit/delete macro device cards
 
 ## Threading Model
 
@@ -433,7 +442,31 @@ light button's target is set from that button's own edit-mode gear, not from Set
 - **LED commands**: Sent via `MoonrakerAPI` (through WebSocket, runs on libhv thread)
 - **Status updates**: `NativeBackend::update_from_status()`, `OutputPinBackend::update_from_status()`, and `WledBackend::update_strip_state()` called from Moonraker subscription handler (background thread), change callbacks dispatched to main thread
 - **UI updates**: All subject updates and widget manipulation on main thread only
-- **Auto-state lifecycle**: `LedAutoState::init()` / `deinit()` run on the main thread only (init via the `init_subsystems_from_hardware()` discovery path inside a `queue_update()` drain; deinit via `Application::tear_down_printer_state()`). Its `observe<int>` subscriptions defer callbacks through the UpdateQueue, so auto-state actions always apply on the main thread
+- **Auto-state lifecycle**: `LedAutoState::init()` / `deinit()` run on the main thread only (init via the `init_subsystems_from_hardware()` discovery path inside a `queue_update()` drain; deinit via `PrinterSession::tear_down_printer_state()`). Its `observe<int>` subscriptions defer callbacks through the UpdateQueue, so auto-state actions always apply on the main thread
+
+## Keeping the Chamber Light On or Off
+
+Three features switch the chamber light on their own. Each hides where the printer has no chamber
+light or the firmware gives it nothing to work with.
+
+| Feature | Where the user sets it | Code |
+|---------|------------------------|------|
+| Keep the light on after a print is paused, fails or is canceled, or Klipper shuts down mid-job, until the next print starts or the user switches it off | Settings > Devices > LED Settings > **Keep light on after a failed print** (`leds/keep_light_after_failure`, per printer, default off) | `include/led/light_hold.h` (`LightHoldController`) |
+| Set the firmware's own idle light timer | Settings > Devices > LED Settings > **Turn off when idle**, shown only where the firmware publishes a timer | `include/led/light_hold.h` (`IdleTimer`), `include/led/idle_timer_picker.h` |
+| Turn the light off after the screen dims, sleeps or shows a screensaver, and back on when it returns | Settings > Display > **Light Off With Screen** and **Light Off Delay** (Immediately to 1 hour, default 5 minutes) | `include/led/chamber_light_sleep.h`, `src/application/chamber_light_sleep_wiring.cpp` |
+
+**Holds.** Service mode holds the light the same way as a stopped print, with its own reason
+(`Reason::Service`), so the failure setting and service mode release separately. A print reaching
+Printing gives the firmware's timer back.
+
+**Firmware differences live in one table** (`src/led/light_hold.cpp`, `kProviders`): a firmware with
+`led_idle_manager` has a timer to suspend and set, and QIDI's `SMART_STATUS` switches the light off
+when the screen reports that it went dark. `SleepReporter` sends that report only while the printer
+is idle, the light is on and nothing holds it. Generic code never names a firmware: add a row.
+
+**Light Off With Screen** acts only on a light that was on, and only after the printer has been idle,
+with no heater target and no hold, for the whole delay. It restores the light's look only if the
+light is still off.
 
 ## Fading
 
@@ -454,7 +487,7 @@ light button's target is set from that button's own edit-mode gear, not from Set
 - **`MACRO`** calls user-defined macros, which stay non-discretionary under the default-allow rule in `gcode_classify.h` and always get a real ACK, so it only passes `cbs.done`/`cbs.fail`.
 - **`LED_EFFECT`** never touches this counter. Effects are driven separately via `activate`/`stop`.
 
-A new backend branch that emits gcode MUST pass `on_queued` (or route through something that does) - otherwise a command queued behind a blocking op wedges the counter and greys out every light button for the rest of the session (#1129, see `ARCHITECTURE.md` § "Klippy-Volatile Subjects" for the root cause and `MOONRAKER_ARCHITECTURE.md` § "MoonrakerAPI (Domain Logic Layer)" for the `execute_gcode()` contract).
+A new backend branch that emits gcode MUST pass `on_queued` (or route through something that does) - otherwise a command queued behind a blocking op wedges the counter and grays out every light button for the rest of the session (#1129, see `ARCHITECTURE.md` § "Klippy-Volatile Subjects" for the root cause and `MOONRAKER_ARCHITECTURE.md` § "MoonrakerAPI (Domain Logic Layer)" for the `execute_gcode()` contract).
 
 That branch must also **declare `caller_surfaces_errors` honestly**, and capture it before its own wrapper. `make_settle()` produces a `fail` callback for every branch, so by the time the send is issued `on_error` is non-null whether or not anything reaches the user - `activate_effect()` and `stop_all_effects()` therefore compute `caller_surfaces_errors && (on_error != nullptr)` from the *caller's* argument (`src/led/led_controller.cpp#activate_effect`), not from the settle wrapper. A branch whose failure handling only decrements the counter and logs must pass `false`: claiming the report records the rejection for cross-channel dedup and silences `GcodeErrorRouter`'s `!!` copy, which for a `SET_LED` rejection is the only thing that would have told the user. See `RPC_ERROR_OWNERSHIP.md`.
 
@@ -532,14 +565,14 @@ light, the same as an unset home light button.
 | Opened from | Lands on |
 |---|---|
 | A light button's arrow zone (2x1 or wider) | that button's target device (the chamber light for a button set to All lights) |
-| The printer-image light chip | the chamber light |
+| A hold on the printer-image light chip | the chip's target device, by the same rule |
 | LED Controls widget | the overlay's last-focused device, else the chamber light |
 
-The printer-image light chip shows only while the chamber light is on
-(`resolve_chamber_light()` decides which device that is; see [The Chamber
-Light](#the-chamber-light)). `PrinterImageWidget::route_callout_click()` stops the tap
-bubbling, so the Printer Manager behind the image does not open on top of the overlay;
-a long-press still bubbles to the home grid for edit mode.
+The printer-image light chip shows lit or dark whenever it has a light to switch.
+`PrinterImageWidget::route_callout_click()` stops the tap bubbling, so the Printer
+Manager behind the image does not open as well. A hold on the light chip does not reach
+the home grid's edit mode. While the screen is locked, a tap or hold on the chip does
+nothing.
 
 ## Extending the System
 

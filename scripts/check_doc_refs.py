@@ -121,6 +121,10 @@ EXEMPT_SUBSTRINGS = (
     # Written at runtime.
     'settings-test.json',  # seeded by --test
     'config/settings.json',
+    'telemetry_queue.json',
+    'telemetry_usage_history.json',
+    'tool_spools.json',
+    'user_filaments.json',
     # Device runtime state (systemd StateDirectory): root-owned files a dev
     # box never has, e.g. update_urls.json.
     'var/lib/helixscreen/',

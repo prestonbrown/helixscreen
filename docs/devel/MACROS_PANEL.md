@@ -8,7 +8,7 @@ The Macros Panel system: full-screen overlay for browsing and executing Klipper 
 
 ## Architecture Overview
 
-The Macros Panel is an overlay that lists all discovered Klipper macros, handles dangerous-macro confirmation, detects parameters, and dispatches execution. Two home panel widgets provide quick access.
+The Macros Panel is an overlay that lists all discovered Klipper macros, handles dangerous-macro confirmation, detects parameters, and dispatches execution. Two home panel widgets provide quick access (both default to 1x1, can be resized, and can be placed more than once).
 
 ```
 Home Panel
@@ -31,7 +31,7 @@ MacrosPanel (overlay)
 ├── populate_macro_list()
 │   └── MoonrakerAPI::hardware().macros() → sorted → filtered → create_macro_card()
 │
-├── on_macro_card_clicked (static callback)
+├── on_macro_row_clicked (XML event callback)
 │   └── fetch_params_and_execute()
 │       ├── Dangerous? → modal_confirm() → fetch_params_and_run()
 │       ├── A print holds the machine? → modal_confirm() → fetch_params_and_run(held)
@@ -57,14 +57,14 @@ MacrosPanel (overlay)
 | `include/macro_param_defaults.h` | Saved per-macro parameter defaults + the Ask toggle |
 | `include/macro_executor.h` | `decide_macro_run()`: the one run decision every surface shares |
 | `include/macro_param_overlay.h` | The run prompt for a macro's parameters: a dialog for one or two fields, else a slide-in panel |
-| `include/standard_macros.h` | 10 standard macro slots with auto-detection |
+| `include/standard_macros.h` | 13 standard macro slots with auto-detection |
 | `include/macro_manager.h` | HelixScreen helper macro (helix_macros.cfg) install/update |
-| `include/ui_settings_macro_buttons.h` | Settings overlay for quick buttons + standard macro config |
-| `include/favorite_macro_widget.h` | Home panel 1x1 widget for favorite macro execution |
+| `include/ui_settings_macro_buttons.h` | Settings overlay for quick buttons, paused-print macros and standard macro slots |
+| `include/favorite_macro_widget.h` | Home panel widget (Macro Button) that runs one configured macro |
 | `include/favorite_macro_config.h` | Per-instance widget config (macro, icon, color, `require_confirmation`) |
 | `include/favorite_macro_overlay.h` | The widget's Macro / Appearance / Options settings panel |
 | `ui_xml/favorite_macro_overlay.xml` | Layout for that panel, including the Options tab |
-| `src/ui/panel_widgets/macros_widget.h` | Home panel 1x1 widget to open Macros overlay |
+| `src/ui/panel_widgets/macros_widget.h` | Home panel widget that opens the Macros overlay |
 | `ui_xml/components/panel_widget_macros.xml` | XML for macros home panel widget |
 | `ui_xml/components/panel_widget_favorite_macro.xml` | XML for favorite macro home widget |
 
@@ -72,14 +72,18 @@ MacrosPanel (overlay)
 
 ## Macro Discovery and Display
 
-Macros come from `MoonrakerAPI::hardware().macros()`, populated during printer discovery. The panel sorts them alphabetically and filters system macros (prefixed with `_`) by default, with a toggle to show them.
+Macros come from `MoonrakerAPI::hardware().macros()`, populated during printer discovery. The panel sorts them alphabetically.
+
+A long-press on a row enters edit mode, which lists every macro with a visibility checkbox; the header Save keeps the choice, and Back discards it. Until a choice has been saved, macros prefixed with `_` are the hidden ones (`include/macro_edit_logic.h`).
 
 ### Display Name Prettification
 
 `prettify_macro_name()` converts raw Klipper macro names to human-readable form:
 
-- `CLEAN_NOZZLE` becomes "Clean Nozzle"
-- `_HELIX_BED_MESH` becomes "_Helix Bed Mesh" (system prefix preserved)
+It calls `get_display_name()` (`src/printer/device_display_name.cpp`), which turns underscores into spaces, drops a leading underscore or `HELIX_` prefix, and keeps all-uppercase words as they are. Discovery stores macro names in uppercase, so:
+
+- `CLEAN_NOZZLE` becomes "CLEAN NOZZLE"
+- `HELIX_CLEAN_NOZZLE` becomes "CLEAN NOZZLE"
 
 ---
 
@@ -93,6 +97,8 @@ These macros show a confirmation dialog before execution:
 - `SHUTDOWN`
 - `M112`
 - `EMERGENCY_STOP`
+
+So does a macro whose body restarts the host (`PrinterDiscovery::macro_restarts_host()`).
 
 The confirmation uses `modal_confirm()` with appropriate severity level.
 
@@ -113,9 +119,10 @@ cannot be told from the name: a nozzle-clean macro run on a paused print crossed
 bed at Z 5 through a 41 mm part (bundle 4DVFM577). It is one tap of friction, never a
 refusal. A macro that controls the job itself skips it
 (`StandardMacros::is_print_control_macro`: CANCEL_PRINT, PAUSE, RESUME, and whatever the
-Cancel, Pause and Resume slots run on this printer). A dangerous macro keeps its own dialog instead, and an accepted dialog is
+Cancel, Pause and Resume slots run on this printer). While a print is paused, More on the print status
+panel also offers Load, Unload, Purge and up to two macros picked in Settings > Macro Buttons. A dangerous macro keeps its own dialog instead, and an accepted dialog is
 never followed by the Safety setting's "Run X?". The Controls quick buttons are also
-greyed out during a print (`moves_machine`); the dialog backs them up for the
+grayed out during a print (`moves_machine`); the dialog backs them up for the
 remote-control server.
 
 ---
@@ -124,7 +131,7 @@ remote-control server.
 
 Each Macro Button widget instance carries its own `require_confirmation` flag
 (`FavoriteMacroConfig`, default `true`), edited on the Options tab of the widget's
-config modal. It governs both prompts a run can raise:
+settings panel. It governs both prompts a run can raise:
 
 | `require_confirmation` | Tapping the widget |
 |------------------------|--------------------|
@@ -227,7 +234,7 @@ passes ask as-is, the widget `require_confirmation && ask`, the filament router
 
 **Editing a record.** Two entry points, both `KNOWN_PARAMS` macros only: the
 Macros panel's edit mode shows a tune action on those rows, and the widget
-config modal's Options tab shows a "Default Parameters" action row (hidden
+settings panel's Options tab shows a "Default Parameters" action row (hidden
 otherwise, via the `fav_macro_has_param_defaults` subject recomputed per macro).
 Both open `MacroParamOverlay::show_for_defaults()` - the same parameter fields
 prefilled from the record, retitled "Default Parameters", with Save at the foot and
@@ -237,21 +244,23 @@ the "Ask for parameters" toggle under the fields.
 
 ## Standard Macros System
 
-10 semantic slots provide consistent access to common operations:
+13 semantic slots provide consistent access to common operations:
 
 - LoadFilament, UnloadFilament, Purge, Pause, Resume, Cancel
-- BedMesh, BedLevel, CleanNozzle, HeatSoak
+- BedMesh, BedLevel, ScrewsTilt, CleanNozzle, HeatSoak
+- ParkToolhead, NozzleOffsetCal (never auto-detected)
 
 ### Resolution Priority
 
 1. User configured (via Settings) - verified to exist on the printer before it is trusted
-2. Auto-detected (pattern matching against discovered macros)
-3. HELIX fallback (built-in helper macros from `helix_macros.cfg`)
-4. Empty (slot not available)
+2. Shipped (a macro or script from the printer database)
+3. Auto-detected (pattern matching against discovered macros)
+4. HELIX fallback (built-in helper macros from `helix_macros.cfg`)
+5. Empty (slot not available)
 
 A configured name the printer does not define is demoted at init and the slot
 resolves as though unconfigured. In the Controls panel a demoted slot keeps its
-button in place but greys it out - a button that disappears reads as a bug in
+button in place but grays it out - a button that disappears reads as a bug in
 the screen, while a disabled one points at the assignment that needs fixing -
 rather than sending a command Klipper would reject with "Unknown command".
 
@@ -263,16 +272,17 @@ See `STANDARD_MACROS_SPEC.md` for the full specification.
 
 Two widget types appear on the home panel:
 
-| Widget | Size | Behavior |
-|--------|------|----------|
+| Widget | Default size | Behavior |
+|--------|--------------|----------|
 | **MacrosWidget** | 1x1 | Opens the full MacrosPanel overlay |
-| **FavoriteMacroWidget** | 1x1, up to 5 slots | Executes a single configured macro directly |
+| **FavoriteMacroWidget** | 1x1 | Executes a single configured macro directly |
 
 ### Macro Settings
 
-`MacroButtonsOverlay` in settings provides:
+`MacroButtonsOverlay` (Settings > Macro Buttons) provides:
 
-- Quick button configuration (which macros appear on home panel)
+- Quick button configuration (the four buttons on the Controls panel)
+- The two macros in the paused print's More menu
 - Standard macro slot overrides (override auto-detection per slot)
 
 ---
@@ -288,9 +298,11 @@ MacrosPanel& get_global_macros_panel() {
     return helix::lazy_global<MacrosPanel>("MacrosPanel");
 }
 
-void MacrosPanel::on_macro_card_clicked(lv_event_t* e) {
+// XML event callback "on_macro_row_clicked"
+[](lv_event_t* e) {
     auto& self = get_global_macros_panel();
-    // ... find card in self.macro_entries_
+    if (auto i = helix::ui::event_user_int(e))
+        self.handle_row_clicked(self.item_in_slot(static_cast<size_t>(*i)));
 }
 ```
 
@@ -347,7 +359,8 @@ Extends `overlay_panel` with:
 
 - Title "Macros" (translatable)
 - Status message bound to `macros_status` subject
-- Scrollable `macro_list` container (populated dynamically in C++)
+- Scrollable `macro_list` container (a virtual list: XML builds a screenful of rows, C++ binds macros to them)
+- Header Save action, shown in edit mode
 - Empty state with icon + message (hidden by default, shown when no macros match)
 - Disabled state bound to `nav_buttons_enabled` subject
 
@@ -358,8 +371,9 @@ Extends `lv_button`. A pooled row: its API props name subjects (`name_subject`, 
 `slot_hidden_subject`) plus `row_index`, so C++ rebinds a row by writing subjects, never widgets.
 
 - Leading slot: `code_tags` icon, or a visibility checkbox while `macro_edit_mode` is 1
-- Click callback: `on_macro_row_clicked` (toggles visibility in edit mode, otherwise runs the macro);
-  `on_macro_card_long_press` and `on_macro_defaults_clicked` for the defaults button
+- Click callback: `on_macro_row_clicked` (toggles visibility in edit mode, otherwise runs the macro)
+- Long-press: `on_macro_card_long_press` (enters edit mode)
+- Defaults button: `on_macro_defaults_clicked`
 
 ---
 
@@ -378,5 +392,5 @@ Extends `lv_button`. A pooled row: its API props name subjects (`name_subject`, 
 
 ## Related Docs
 
-- `STANDARD_MACROS_SPEC.md` -- Full spec for the 10 standard macro slots
+- `STANDARD_MACROS_SPEC.md` -- Full spec for the standard macro slots
 - `MODAL_SYSTEM.md` -- Modal architecture used by confirmation dialogs

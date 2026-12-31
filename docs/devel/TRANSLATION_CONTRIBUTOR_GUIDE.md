@@ -1,6 +1,6 @@
 # Translation Contributor Guide
 
-HelixScreen currently ships in nine languages - English, German, Spanish, French, Italian, Japanese, Portuguese, Russian, and Chinese - plus British English, a regional variant of English. Every one of them exists because someone sat down with a YAML file and a coffee and did the work.
+HelixScreen offers English, German, Spanish, French, Italian, Japanese, Korean, Polish, Portuguese, Russian, Turkish, Dutch, Swedish and Chinese, plus British English, a regional variant of English. Ukrainian is in the language list and waiting for its first translator.
 
 This doc is for people who want to improve an existing translation, fix a bad one, or add a language that isn't there yet. You don't need to write any code. You do need to know the language you're translating into well enough to make judgment calls - especially around domain terminology (3D printing is vocabulary-heavy).
 
@@ -25,9 +25,11 @@ For the *implementation* of the translation system - how strings get from YAML t
 | `ru` | `translations/ru.yml` | Russian |
 | `tr` | `translations/tr.yml` | Turkish |
 | `nl` | `translations/nl.yml` | Dutch |
+| `sv` | `translations/sv.yml` | Swedish |
+| `uk` | `translations/uk.yml` | Ukrainian (awaiting translation) |
 | `zh` | `translations/zh.yml` | Chinese (Simplified) |
 
-All files have identical keys (every key in `en.yml`, about 4,900 strings) and differ only in their translated values. If English adds a new string, `make translation-sync` propagates the key to every other language file with an empty value, which marks it as needing a translation. In a regional variant such as `en-GB.yml` an empty value means something else: the string inherits its base language's text.
+All files have identical keys (every key in `en.yml`, about 7,800 strings) and differ only in their translated values. If English adds a new string, `make translation-sync` propagates the key to every other language file with an empty value, which marks it as needing a translation. In a regional variant such as `en-GB.yml` an empty value means something else: the string inherits its base language's text.
 
 ---
 
@@ -97,6 +99,8 @@ Two kinds of string stay outside Weblate and are edited on GitHub instead:
    | Russian | [translations/ru.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/ru.yml) |
    | Turkish | [translations/tr.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/tr.yml) |
    | Dutch | [translations/nl.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/nl.yml) |
+   | Swedish | [translations/sv.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/sv.yml) |
+   | Ukrainian | [translations/uk.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/uk.yml) |
    | Chinese | [translations/zh.yml](https://github.com/prestonbrown/helixscreen/blob/main/translations/zh.yml) |
 
 2. **Click the pencil icon** ✏️ at the top-right of the file view. You'll need a GitHub account (free, takes two minutes). If you've never edited this repo before, GitHub will quietly fork it for you and drop you into an in-browser editor - there's nothing to set up.
@@ -205,7 +209,7 @@ Registration lives in `src/settings/system_settings_manager.cpp` (the `kLanguage
 
 A regional variant is a language that already ships, written the way one region writes it: British English beside English, Brazilian Portuguese beside Portuguese. The locale code is the language, a hyphen and the region's [ISO 3166 code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2), in that case: `en-GB`, `pt-BR`.
 
-A variant file holds every key, like any other locale, but **only the strings the region writes differently get a value. Leave every other value empty: an empty value inherits the base language's text.** That keeps the file honest (every value in it is a real regional difference) and means a new English string needs nothing from the variant until it has a regional spelling. `translations/en-GB.yml` is the worked example: about 100 values out of 4,900 keys.
+A variant file holds every key, like any other locale, but **only the strings the region writes differently get a value. Leave every other value empty: an empty value inherits the base language's text.** That keeps the file honest (every value in it is a real regional difference) and means a new English string needs nothing from the variant until it has a regional spelling. `translations/en-GB.yml` is the worked example: about 240 values out of 7,800 keys.
 
 1. Create `translations/<lang>-<REGION>.yml` holding every key of `en.yml` with an empty value, and set `locale: <lang>-<REGION>` at the top.
 2. Fill in only the strings that differ. The same rules apply as for any translation: keep placeholders, G-code, Klipper and Moonraker names, product names, file names and units exactly as they are, and keep capitalization and punctuation the same as the base.

@@ -5,13 +5,14 @@ one size itself responsively. The nozzle-temps widget is the exemplar to copy:
 `src/ui/panel_widgets/nozzle_temps_widget.{h,cpp}`,
 `src/ui/panel_widgets/nozzle_layout.h`, and its three XML components. Ten widgets
 are built on the shared size ladder (`speed_flow`, `z_offset`, `dryer`, `host_health`,
-`toolhead`, `bed_mesh_tile`, `exclude_map`, `job_queue`, `print_stats`, `maintenance`); `speed_flow` is the smallest worked example:
+`toolhead`, `bed_mesh_tile`, `exclude_map`, `job_queue`, `print_stats`, `maintenance`), and Print
+Status picks its layout from the same ladder. `speed_flow` is the smallest worked example:
 `src/ui/panel_widgets/speed_flow_widget.{h,cpp}`,
 `src/ui/panel_widgets/speed_flow_layout.h`, and its two XML components. The ladder,
 the helpers around it and the checklist every one of them satisfies are in
 [Shared helpers: the size ladder, content chrome, tile ownership and value status](#shared-helpers-the-size-ladder-content-chrome-tile-ownership-and-value-status)
-and [The sized-widget family](#the-sized-widget-family). The nineteen
-centred-icon tiles run the same pattern one instance deeper; see
+and [The sized-widget family](#the-sized-widget-family). The
+centered-icon tiles run the same pattern one instance deeper; see
 [The tile instance of the pattern](#the-tile-instance-of-the-pattern) below, and the
 printer image's live callouts are a third instance
 ([The printer image callouts instance](#the-printer-image-callouts-instance)).
@@ -166,7 +167,7 @@ has one owner the copies hold and release, never one per copy
 `panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_basics.cpp` builds two copies
 of every widget and fails when the widget's own code publishes a subject both bind.
 
-**`include/value_status.h`** is the one classification for a reading a widget colours.
+**`include/value_status.h`** is the one classification for a reading a widget colors.
 `helix::ValueStatus` is `Normal = 0`, `Warn = 1`, `Danger = 2`, the same ints as the
 `ams_env_ind_<n>_humidity_status` subjects. Each function in `helix::status` returns a
 classification and never an appearance: the caller publishes the int and its XML maps
@@ -207,7 +208,7 @@ How speed/flow uses them (`src/ui/panel_widgets/speed_flow_widget.cpp`):
   and printing; the units setting never refuses a size.
 - **Bind.** `speed_flow_part.xml` binds every part's visibility, flow and font off
   `${inst}_rung`, `${inst}_show_measured` and `${inst}_show_steppers`, and the value
-  colour off `${inst}_speed_status` / `${inst}_flow_status`; the widget's XML passes
+  color off `${inst}_speed_status` / `${inst}_flow_status`; the widget's XML passes
   its `inst` prop down to both parts.
 
 ### The sized-widget family
@@ -221,8 +222,8 @@ is pure and has a boundary test; the widget measures, decides and publishes.
 | `z_offset` | `z_offset_layout.h` | - | the live offset (two decimals at Glance, three above); Save from Wide; baby-step buttons at Full; the tool name at Full on a tool changer |
 | `dryer` | `dryer_layout.h`, `dryer_model.h`, `include/dryer_summary.h` | `home_dryer_available` | a time-left readout with a progress ring where progress is known; one row per source at Full |
 | `host_health` | `host_health_layout.h` | `perf_available` | a status chip with the reading that set it; sparklines and MCU rows by rung; the busiest MCU in the memory row's place while printing at Wide |
-| `toolhead` | `toolhead_layout.h`, `toolhead_plate.h` | - | homed letters (Z height while printing) at Glance and Strip; axis rows at Column and Cell; a top-down plate with crosshair, Z bar, 50 mm grid and the bed-occupancy outlines from Wide, interactive while homed and idle (tap then Move here, or drag); Home All at Full while idle with an axis unhomed; three configurable preset slots and a lift line at Full when `presets_extra_h` fits (a 2x3); the Move here and Cleared chips go icon-only when the plate is narrower than the labelled chip (`chip_icon_only`) |
-| `bed_mesh_tile` | `bed_mesh_tile_layout.h` | `printer_has_bed_mesh` | a grid glyph and Z range at Glance; the heatmap from Strip; profile details at Wide; colour scale, footer, Calibrate and Load profile from Full; a static 3D render at Large on a full-tier board |
+| `toolhead` | `toolhead_layout.h`, `toolhead_plate.h` | - | homed letters (Z height while printing) at Glance and Strip; axis rows at Column and Cell; a top-down plate with crosshair, Z bar, 50 mm grid and the bed-occupancy outlines from Wide, interactive while homed and idle (tap then Move here, or drag); Home All at Full while idle with an axis unhomed; three configurable preset slots and a lift line at Full when `presets_extra_h` fits (a 2x3); the Move here and Cleared chips go icon-only when the plate is narrower than the labeled chip (`chip_icon_only`) |
+| `bed_mesh_tile` | `bed_mesh_tile_layout.h` | `printer_has_bed_mesh` | a grid glyph and Z range at Glance; the heatmap from Strip; profile details at Wide; color scale, footer, Calibrate and Load profile from Full; a static 3D render at Large on a full-tier board |
 | `exclude_map` | `exclude_map_layout.h` | `printer_has_exclude_object` | counts of skipped and remaining objects; the mini exclude-object map from Column up; the object printing now at Wide and above; a "Skip objects..." button at Full |
 | `job_queue` | `job_queue_tile_layout.h`, `include/job_queue_tile_state.h` | `printer_has_job_queue` | the next job and the queued count; Start next from Strip (icon only at Strip), with the thumbnail and estimate from Wide, and up to three following jobs at Full; "Starts automatically" only while a print runs under `automatic_transition` |
 | `print_stats` | `print_stats_tile_layout.h`, `include/print_activity.h` | - | this week's hours on one line at Strip; hours stacked over "this week" at Cell; seven day bars beside the hours at Wide; bars with weekday initials under them at Full; a lifetime line (prints, hours, filament in meters) where it fits whole |
@@ -300,8 +301,8 @@ These are the checks a new widget in this family has to pass. The ones with a ga
 - **Re-decide on `print_active`.** It is 1 while printing or paused. Where idle and printing
   content differ, a change re-runs the decision, because what is measured changed.
 
-- **Centre vertically with `flex_track_place`.** Inside a row flow, `flex_cross_place="center"`
-  centres children within their track, and the track is only as tall as its tallest child,
+- **Center vertically with `flex_track_place`.** Inside a row flow, `flex_cross_place="center"`
+  centers children within their track, and the track is only as tall as its tallest child,
   so it sits at the top of a taller box. Add `flex_track_place="center"` to the container
   (`ui_xml/components/panel_widget_speed_flow.xml`, `sf_body_row`;
   `ui_xml/components/panel_widget_z_offset.xml`, `z_offset_top`).
@@ -343,9 +344,9 @@ These are the checks a new widget in this family has to pass. The ones with a ga
   name in `gate_subject_lifetime()` (`src/ui/home/panel_widget_manager.cpp#gate_subject_lifetime`),
   which hands the gate observer the death token of the object that registers the
   subject. `tests/unit/test_gate_subject_lifetime.cpp` has one `owners()` row per gate name,
-  proves behaviourally that the token flips when the owner tears down, and fails a registry
+  proves behaviorally that the token flips when the owner tears down, and fails a registry
   def whose gate has no row. `home_dryer_available` is owned by `dryer_model`, which the
-  dryer widget initialises from its `register_widget_subjects()` hook so the gate exists
+  dryer widget initializes from its `register_widget_subjects()` hook so the gate exists
   before the manager resolves gates.
 - **Put module-level subjects and text buffers in PSRAM on the ESP32.** Every `lv_subject_t`
   and `char` buffer at namespace scope in these widgets is declared
@@ -361,7 +362,7 @@ These are the checks a new widget in this family has to pass. The ones with a ga
 
 ### The tile instance of the pattern
 
-The nineteen centred-icon tiles run the same four layers one instance deeper: a tile has
+The centered-icon tiles run the same four layers one instance deeper: a tile has
 no content of its own to arrange, so the rung its glyph draws at IS the layout
 (prestonbrown/helixscreen#1559). Pure decision: `helix::decide_tile_layout()`
 (`src/ui/panel_widgets/tile_layout.h`) takes measured content widths per icon rung and
@@ -403,16 +404,17 @@ rung that fits wins, so a tile grows its glyph rather than its text.
   `helix::grow_span_to_fit()` (`include/grid_layout.h`), so the rule lives once.
 - **`helix::TiledPanelWidget`** (`src/ui/panel_widgets/tiled_panel_widget.h`) owns the
   TileSizing and the four hooks that reach it (`on_size_changed`, `fits_at`, `xml_attrs`,
-  `tile_sizing`). A tile with behaviour derives from it and passes its TileSizing
+  `tile_sizing`). A tile with behavior derives from it and passes its TileSizing
   arguments to the base initializer; a tile with its own fit rule overrides `fits_at()`.
 - **`helix::TileWidget`** (`src/ui/panel_widgets/tile_widget.h`) is a `TiledPanelWidget`
   for a tile that has no widget class of its own: `notifications`, `firmware_restart`,
-  `humidity`, `width_sensor`, `lock` and `estop` (rows of `kPureXmlTiles` in `tile_widget.cpp`).
-  Every other centred-icon tile owns one on its own class, including the three heaters,
+  `lock`, `estop` and `ams` (rows of `kPureXmlTiles` in `tile_widget.cpp`). `humidity` and
+  `width_sensor` are two specs of `UnitTileWidget`.
+  Every other centered-icon tile owns one on its own class, including the three heaters,
   which share `HeaterTempWidget`, and `power_device` and `filament`, whose classes sit
   outside `src/ui/panel_widgets/`. It is registered LAST and skips any id a class
   already took, because the last factory registration wins and a sizing-only shell
-  would otherwise replace real behaviour. A tile that grows real behaviour stops using
+  would otherwise replace real behavior. A tile that grows real behavior stops using
   it and derives `TiledPanelWidget` directly.
 - **The root's `user_data` is the base's.** `attach_tile()` binds the tile root (and
   `root()` returns it) before `attach()`, `detach_tile()` clears it after `detach()`, on
@@ -431,7 +433,7 @@ The icon's top rung, xxl, is a size rather than a token (`#tile_icon_xxl_size`, 
 tier's xl): it draws in the largest MDI face the build links at or below that size and scales
 it up to reach it, at most 2x (`ui::TileFace`), so a tile grows past a cell and a half on every
 platform. Which boards link the larger faces is decided in `mk/fonts.mk`.
-`styles.tile_column` / `styles.tile_row` in `ui_xml/styles.xml` carry the direction. The seven single-icon action tiles share
+`styles.tile_column` / `styles.tile_row` in `ui_xml/styles.xml` carry the direction. The single-icon action tiles share
 `ui_xml/components/home_action_tile.xml`, whose `tile_icon_subject` prop installs the
 per-instance rung binding (empty installs none). The Controls panel's calibration cells and
 Motors Off use the same component; its props are listed in
@@ -446,7 +448,7 @@ decision is `helix::compute_callout_layout()` (`include/callout_layout.h`),
 which returns a `CalloutMode`, the image rect, and each chip's rect and leader line.
 
 - **The mode ladder.** Image only (one cell on both axes, or an image too short for three
-  chip heights); both sides (each side band of the centred image fits a chip column, each
+  chip heights); both sides (each side band of the centered image fits a chip column, each
   chip on the side nearer its point); one side (the image moves to the near edge and every
   chip stacks in the far band); pinned (tagged image, no band: chips sit on their points,
   nozzle + fan merge into one toolhead chip, and chips that would overlap slide apart);
@@ -527,7 +529,7 @@ which returns a `CalloutMode`, the image rect, and each chip's rect and leader l
 - **A chip's shown int has three values.** `callout_<kind>_shown` is 0 hidden, 1 active,
   2 residual: a heater that is off but still above 50C. XML hides a chip on `eq 0`, and
   `activity_chip` takes the chip's shown subject as `shown_subject` and binds a
-  `#text_subtle` style on its label for 2, so a residual chip's text is greyed with no C++
+  `#text_subtle` style on its label for 2, so a residual chip's text is grayed with no C++
   styling (the chip text is already `#text_muted`).
 - **Where the points come from.** Each shipped image's nozzle, bed plate, part fan, chamber
   and light, plus the enclosure's see-through `windows` and the `cutouts` in front of them,
@@ -574,7 +576,7 @@ sizes segments with `bind_style_prop` off `_cell_w`/`_cell_h`. The face sizes it
 across it. What every copy shows alike lives in `src/ui/panel_widgets/tool_switcher_model.h`:
 whether a change is blocked, the action cells offered, and the rail's and detail block's
 slot counts its `<repeat>`s expand over (each copy hides the detail rows it has no room for).
-Every cell carries its filament colour as one band (`ui_xml/components/tool_switcher_band.xml`),
+Every cell carries its filament color as one band (`ui_xml/components/tool_switcher_band.xml`),
 sized per surface by the pure `tool_switcher_band()`: the lower part of the cell with the
 material name on it where one small line fits, else a plain bar. A head known to be empty
 (`_empty`) says "Empty" on the neutral band or outlines the plain bar; an unknown one keeps the

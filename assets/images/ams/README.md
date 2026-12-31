@@ -4,7 +4,7 @@ Logos for multi-material system identification. Most are white marks on a transp
 
 ## Regenerating PNGs from SVGs
 
-See [BUILD_SYSTEM.md - SVG to PNG Conversion](../../../docs/BUILD_SYSTEM.md#svg-to-png-conversion) for details on using `rsvg-convert`.
+See [BUILD_SYSTEM.md - SVG to PNG Conversion](../../../docs/devel/BUILD_SYSTEM.md#svg-to-png-conversion) for details on using `rsvg-convert`.
 
 ```bash
 # Regenerate all logos at 64x64:
@@ -17,7 +17,9 @@ done
 
 | File | System |
 |------|--------|
-| box_turtle | AFC / Box Turtle |
+| afc | AFC (PNG only) |
+| happy_hare | Happy Hare (PNG only) |
+| box_turtle | Box Turtle |
 | ercf | ERCF (Enraged Rabbit) |
 | 3ms | 3MS |
 | tradrack | Tradrack |

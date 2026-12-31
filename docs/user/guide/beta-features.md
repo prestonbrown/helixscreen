@@ -45,7 +45,7 @@ curl -sSL https://releases.helixscreen.org/install.sh | R2_CHANNEL=beta sh
 Or name the beta you want:
 
 ```bash
-curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --version v1.2.0-beta.1
+curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --version v1.2.0-beta.8
 ```
 
 A new install from a beta package starts on the Beta channel. An existing install keeps the channel you picked on the screen. Printers without `curl` use the installer in their install folder, as in [Update from a Terminal](../UPGRADING.md#update-from-a-terminal).
@@ -72,10 +72,10 @@ The [browser flasher](https://helixscreen.org/flash/) offers the current beta be
 2. HelixScreen checks the Stable channel. The newest stable release is older than your beta, so **Install Update** asks **Install Older Version?** first.
 3. Tap to confirm. HelixScreen installs the stable release and restarts.
 
-From a terminal, name the stable version:
+From a terminal, name the stable version you want, for example:
 
 ```bash
-curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --version v1.1.4
+curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --version v1.1.7
 ```
 
 `--update` alone never installs an older version, so it stops and says HelixScreen is already newer. See [Upgrade to a Specific Version](../UPGRADING.md#upgrade-to-a-specific-version) for the safest way to install an older release.
@@ -129,7 +129,7 @@ What works today:
 - Live printer status and bed mesh over WiFi through Moonraker
 - WiFi setup on first boot: the panel broadcasts its own setup hotspot. Join it from your phone to set up the network
 - Updating over USB that keeps your WiFi and settings. There are no over-the-air updates yet
-- Languages: English, English (UK), German, French, Spanish, Russian, Portuguese, Italian, Polish and Dutch. Chinese, Japanese, Korean and Turkish don't fit in the panel's storage
+- Languages: English, English (UK), German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Swedish and Ukrainian (reads in English until its translation arrives). Chinese, Japanese and Korean are left out: the firmware carries no font for them
 - Printer pictures for the DIY and Klipper-converted machines an add-on panel usually drives (Voron, RatRig, Sovol SV08, Zero G and others); other printers show a generic picture
 - Notification history: tap the bell to see past alerts
 - Temperature graphs that start from the printer's recent history

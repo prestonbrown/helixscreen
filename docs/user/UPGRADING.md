@@ -56,8 +56,8 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 |---------|---------------|
 | Creality K1 / K1C / K1 Max | [Updating in the K1 Series guide](guide/install-k1.md#updating): `sh /usr/data/helixscreen/install.sh --update`, or copy a newer package to the printer first when it has no internet |
 | Flashforge Adventurer 5M / 5M Pro | [Updating in the Adventurer 5M guide](guide/install-ad5m.md#updating): on Forge-X, `sh /opt/config/mod_data/helixscreen/install.sh --update`; on Klipper Mod, the same command at the install folder for your version |
-| Flashforge Adventurer 5X | [Updating in the Adventurer 5X guide](guide/install-ad5x.md#updating): from inside ZMOD's environment (`chroot`) |
-| Flashforge Creator 5 / Creator 5 Pro | Z-Mod or Reforge updates HelixScreen with the firmware |
+| Flashforge Adventurer 5X | [Updating in the Adventurer 5X guide](guide/install-ad5x.md#updating): from inside ZMOD's environment (`chroot`). On Kiln OS, HelixScreen updates with Kiln OS |
+| Flashforge Creator 5 / Creator 5 Pro | Z-Mod or Reforge updates HelixScreen with the firmware. On OpenCreator, update **helixscreen** in Fluidd or Mainsail |
 | Linux desktop (HelixScreen in a window) | [Updating in the Linux desktop guide](guide/install-linux-desktop.md#updating) |
 | Android | Install the new APK over the old one: see [Android App](guide/install-android.md) |
 | BigTreeTech K-Touch | [Updating in the K-Touch guide](guide/install-esp32.md#updating) |
@@ -70,7 +70,18 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 
 > **Note:** 1.2 is in beta. It reaches the **Beta** and **Dev** update channels, and Stable once it is released. To try it, switch to **Settings > Updates > Update Channel > Beta**, then **Check for Updates**. A beta is meant for daily use but may have some rough edges. [Beta Releases](guide/beta-features.md) covers what that means and how to go back to 1.1.
 
-1.2 installs over 1.1 as a normal update. What to expect:
+1.2 installs over 1.1 as a normal update, except on the K-Touch.
+
+Check these before you update:
+
+- **BigTreeTech K-Touch:** the first 1.2 install has to go over USB. See [Moving from 1.1 to 1.2](guide/install-esp32.md#moving-from-11-to-12).
+- **Creality K1 with Creality's services turned off:** the older installer runs this one update and switches them back on. To stop that, first add the line `K1_CREALITY_BACKEND_ENABLED=0` to `/usr/data/helixscreen/config/helixscreen.env`. Later updates keep your choice.
+
+Check this after you update:
+
+- **Power-loss recovery users:** if **Settings > Printing > Resume reloads the saved bed mesh** reads **Not added**, tap it, then **Add**. Some earlier builds put the include where Klipper ignores your saved calibration values. **Add** moves it, backs up `printer.cfg` and asks you to restart Klipper.
+
+What else to expect:
 
 - **Hardware Health lists everything your printer reports,** each piece with its state, and the old **Save to expected list** button is gone. Hardware you already had is carried over as accepted, so the first start does not greet you with a list of "new" items.
 - **A filament sensor you set to None may get its role back once.** On the first connect after updating, a sensor your printer's preset assigns can return to its role. Set it to None again and it stays that way.
@@ -79,14 +90,21 @@ For example, on a K2: `sh /mnt/UDISK/helixscreen/install.sh --update`. When the 
 - **The HelixPrint plugin moves to 1.5.2.** A running 1.5.1 plugin updates the next time Klipper restarts. Until then HelixScreen edits your config the way it did before.
 - **Automatic Updates defaults to Download and ask,** so nothing installs by itself until you pick **Install overnight** (see [Updates](guide/settings/updates.md#automatic-updates)).
 - **The Dev channel no longer needs beta features.** **Settings > Updates** offers Stable, Beta and Dev on every install.
+- **Updates are signed three ways.** 1.2 installs a release only when all three signatures check out. You don't need to do anything.
+- **New default colors.** A theme you picked yourself stays.
+- **Three old songs are gone.** A sound theme that used one now plays its replacement.
 - **`--update` never installs an older version than the one you have.** To go back on purpose, name the version with `--version` (see [Upgrade to a Specific Version](#upgrade-to-a-specific-version)).
 - **Helper macros change their names when you update them.** After **Update Helper Macros**, the print signal macros are listed as `_HELIX_READY`, `_HELIX_ENDED`, `_HELIX_RESET` and `_HELIX_PHASE_*`, and Mainsail and Fluidd stop listing them. If your printer had the old names, small forwarding macros keep them working, so your own macros and sliced files go on working.
+
+### Going back to 1.1
+
+See [Going Back to Stable](guide/beta-features.md#going-back-to-stable) for the steps and what is lost. One more thing if you updated the helper macros under 1.2: your `PRINT_START` may now call the underscore names, which 1.1's macros don't define. Restore the `.bak` copy of the file the HelixPrint plugin edited, or go back to 1.2.
 
 ---
 
 ## Coming from 1.0
 
-1.1 installs over 1.0 as a normal update, from the app, from Mainsail or Fluidd, or from a terminal. It reaches the Stable channel once 1.1.0 is released. To try it earlier, switch to the Beta channel first: **Settings > Updates > Update Channel > Beta**, then **Check for Updates**. On printers whose firmware ships HelixScreen, the Updates screen says **Managed by your firmware** instead; update the firmware to get the new version.
+1.1 installs over 1.0 as a normal update, from the app, from Mainsail or Fluidd, or from a terminal. 1.1 is on the Stable channel. On printers whose firmware ships HelixScreen, the Updates screen says **Managed by your firmware** instead; update the firmware to get the new version.
 
 What to expect after the update:
 

@@ -46,7 +46,7 @@ no error; the code under test simply does nothing and the test fails on a value 
 like a logic bug.
 
 That is the trap: `NavigationManager::push_overlay()` queues its entire body through
-`UpdateQueue`. With an uninitialised queue, `push_overlay()` + `drain()` is a no-op pair, so a
+`UpdateQueue`. With an uninitialized queue, `push_overlay()` + `drain()` is a no-op pair, so a
 width/lifecycle assertion fails as if the production logic were wrong.
 
 ```cpp
@@ -170,7 +170,7 @@ Key the choice on the question you actually have, not on a phase of work:
 | Does any test even reach this code? | `make cov-diff` | minutes |
 | Do my changed lines have detection? | `make mutate-diff MUTATE_ARGS="--base <origin/main before the series>"`, **once, when the series of work is done** | per hunk: one rebuild + that file's tests |
 | Did I break something elsewhere in C++? | `make unit-sweep` | ~50s idle, minutes loaded |
-| Will CI's unit job pass? | `make unit-sweep NPROCS=8`: CI runs 8 shards, split four apiece across two 4-core runners, so tests share a process with different neighbours than the local 96 | ~100s |
+| Will CI's unit job pass? | `make unit-sweep NPROCS=8`: CI runs 8 shards, split four apiece across two 4-core runners, so tests share a process with different neighbors than the local 96 | ~100s |
 | Did I break anything elsewhere, C++ or bats, before handing in? | `make full-test-run` (skips tests/ui and CI's shard layout; the finish is `land-gate`) | ~2m |
 | **May this land on main?** - will CI go green on it | `make land-gate`: THE pre-landing gate (below) | prints its measured ETA at start, **once per landing** |
 | What does any of this actually cost? | `make dev-timing` | 5s, measured medians |
@@ -206,7 +206,7 @@ table.
 `make t`'s cost is make's dependency scan (about 5-18s, moving with load); the binary runs one
 case in 0.05s. Edited code: `make t`, because `make -j` builds only the app and the test binary
 would silently report the previous build. Nothing edited (re-running a failure, another filter,
-a neighbouring tag): run `./build/bin/helix-tests` directly.
+a neighboring tag): run `./build/bin/helix-tests` directly.
 
 ### Reading a mutation verdict
 
@@ -432,7 +432,7 @@ different boundary; `test_sandbox_gate.bats` proves both.
 Installer code reaches systemctl through paths a test never names - the update-unit
 stop/disable sweep is not gated on INIT_SYSTEM - and on headless CI the denied call hides
 behind the installer's `|| true` while on a desktop it raises a polkit prompt per call. A
-test that wants scripted systemctl behaviour still calls `mock_command*` (its later write
+test that wants scripted systemctl behavior still calls `mock_command*` (its later write
 to the same PATH slot wins); `HELIX_TEST_REAL_SYSTEMCTL=1` disables the shadow for
 debugging the helpers themselves.
 
@@ -516,7 +516,7 @@ quality-checks.sh runs every gate over the real tree in a full sweep (a push to 
 per-file tier, `QC_PER_FILE`, each gate on the staged content as the commit will hold it
 (`tests/shell/test_commit_hook_staged_content.bats`), and a gate that needs other files
 belongs to `QC_WHOLE_TREE` (`tests/shell/test_quality_tiers.bats`). A
-meta-test pins behaviour on fixtures and the `scripts/qc/` wiring, never the repo verdict. Lints too small for a script of their own are functions in
+meta-test pins behavior on fixtures and the `scripts/qc/` wiring, never the repo verdict. Lints too small for a script of their own are functions in
 `scripts/code_lint.sh`, run as `qc_code_lint`, `qc_test_lint` and `qc_ui_lint`, with
 their fixture tests in `test_code_lint.bats`.
 

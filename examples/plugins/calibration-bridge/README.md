@@ -1,17 +1,16 @@
 # calibration-bridge
 
 > **Proof of concept.** The screen half below is built and unit-tested, but
-> no companion exists yet: the OrcaSlicer plugin that would send these
-> events and receive the answers is still being developed by a community
-> member, and Orca's plugin system is read-only today. The contract in this
-> README is a proposal for that companion to code against - and the payload
-> the unit tests post is exactly what it will look like.
+> no companion ships with it: nothing in this repository sends these events
+> or receives the answers. The contract in this README is a proposal for a
+> companion (an OrcaSlicer plugin, say) to code against, and the payload the
+> unit tests post is exactly what it will look like.
 
 Run slicer-side filament calibrations at the printer. A companion - an
 OrcaSlicer plugin reading the loaded profile - posts the wizard context
 through Moonraker agent events; the screen starts the pre-sliced calibration
 print, asks which result is best, and posts the answer back to the
-companion, which (once Orca plugins can write) lands it in the profile.
+companion, which lands it in the profile.
 
 This is the screen half of that story: no home tile, because calibration is
 episodic. An overlay holds the flow and a dialog asks the question when the
@@ -19,7 +18,7 @@ print completes. The companion event is the front door; a settings action
 row is the manual one, and **Calibrate with this file** on the print details
 screen points a waiting calibration at a different sliced file.
 
-The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../docs/devel/PLUGIN_DEVELOPMENT.md).
+The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../../docs/devel/PLUGIN_DEVELOPMENT.md).
 
 ## The contract (a companion implements the other side)
 
@@ -91,7 +90,7 @@ companion listening on the printer itself cannot receive the answer.
   with this file" on the print details "more" menu. Its check
   (`can_calibrate_file`) only reads - the file's `source` and `path`, the
   state subject - and returns `{visible, enabled, reason}`, so a USB file or
-  an idle bridge shows the item greyed with why. The handler
+  an idle bridge shows the item grayed with why. The handler
   (`calibrate_file`) makes the file the waiting calibration's print and opens
   the overlay.
 - **A question asked at print completion**: `helix.ui.dialog` opens

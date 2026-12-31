@@ -169,7 +169,6 @@ translations:
   ', also {}': ', także {}'
   '- Check [resonance_tester] in printer.cfg': '- Sprawdź [resonance_tester] w printer.cfg'
   '- Ensure ADXL345 is connected': '- Upewnij się, że ADXL345 jest podłączony'
-  '- Try Measure Noise first': '- Najpierw spróbuj Pomiaru szumu'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -828,7 +827,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Duże kroki, aż papier zacznie się zahaczać, potem 0,01. Nigdy nie wciskaj dyszy w stół.
   'Big steps: keep a finger on Back up one step.': 'Duże kroki: trzymaj palec na „Cofnij o jeden krok”.'
   Black: Czarny
-  Blade change and parking: Wymiana ostrza i parkowanie
   Blob: 'Kropla'
   Block top to heatsink top: 'Góra bloku do góry radiatora'
   Blocked: Zablokowane
@@ -2914,6 +2912,7 @@ translations:
   Hub & Cutter: Hub i obcinak
   Hub Bowden Length: Długość Bowdena do huba
   Hub Cutter: Obcinak huba
+  Hub cutter, Bowden distances and retraction: Obcinak huba, długości Bowdena i cofanie
   'Hub output': 'Wyjście huba'
   'Hub: clear': 'Hub: wolny'
   'Hub: filament': 'Hub: filament'
@@ -3233,7 +3232,7 @@ translations:
   Lane: Tor
   Lane Settings: Ustawienia toru
   Lane name contains invalid characters: Nazwa toru zawiera niedozwolone znaki
-  Lane tests and motor resets: Testy torów i resety silników
+  Lane tests, blade change, parking and brush cleaning: Testy torów, wymiana ostrza, parkowanie i czyszczenie szczotki
   ? 'Lane {1}''s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller.'
   : 'Silnik toru {1} się obraca, ale jego czujnik ruchu nie widzi ruchu: splątanie na szpuli, zagięta rurka PTFE albo ślizgająca się rolka napędowa.'
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'
@@ -4538,7 +4537,6 @@ translations:
   'Preset ID: {}': 'ID presetu: {}'
   Presets: Presety
   Presets come from the WLED device. Edit them in the WLED app.: Presety pochodzą z urządzenia WLED. Edytujesz je w aplikacji WLED.
-  Press Abort to stop: Naciśnij Przerwij, aby zatrzymać
   Press Scan to search: Naciśnij Skanuj, aby wyszukać
   Pressure Advance Tuning: Strojenie pressure advance
   Pressure advance: Pressure advance
@@ -4550,6 +4548,7 @@ translations:
   Pressure advance {} is written to the {} section.: Pressure advance {} zapisano w sekcji {}.
   Pressure on the bed: Nacisk na stół
   'Pressure:': 'Nacisk:'
+  Press Stop to end the test: Naciśnij Stop, aby zakończyć test
   Press {}'s lever and pull the filament out.: 'Naciśnij dźwignię toru {} i wyciągnij filament.'
   Press {}'s lever on {} and pull the filament out.: 'Naciśnij dźwignię toru {} na {} i wyciągnij filament.'
   Pressed: Wciśnięty
@@ -5293,7 +5292,6 @@ translations:
   Save tip forming: 'Zapisz formowanie końcówki'
   Save to Config: Zapisz do konfiguracji
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: Zapisz w konfiguracji zapisuje to w sekcji extruder; Klipper zachowuje to po restarcie.
-  Save to Config writes them to the extruder section and restarts Klipper.: Zapisz w konfiguracji zapisuje je w sekcji extruder i restartuje Klippera.
   Save to Config and Discard both restart Klipper.: Zarówno Zapisz w konfiguracji, jak i Odrzuć restartują Klippera.
   Save to Config keeps Klipper running. Discard restarts it.: Zapisz w konfiguracji nie restartuje Klippera. Odrzuć go restartuje.
   Save to Spool: Zapisz do szpuli
@@ -5301,7 +5299,7 @@ translations:
   Save to the printer config?: Zapisać w konfiguracji drukarki?
   Save writes the print's material; off, it saves one offset for every print: Zapis dotyczy materiału wydruku; wyłączone — jeden offset dla każdego wydruku
   Save writes the shaper to your printer.: '„Zapisz” zapisuje shaper w drukarce.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji i restartuje Klippera. Zachowaj używa ich do następnego restartu.
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Zapisz wpisuje te wartości do sekcji ekstrudera w konfiguracji. Zachowaj używa ich do następnego restartu.
   Save {}: 'Zapisz {}'
   Save {} mm for {}? Other materials keep their own offsets.: Zapisać {} mm dla {}? Inne materiały zachowują własne offsety.
   Saved: 'Zapisano'
@@ -5526,7 +5524,7 @@ translations:
   Set up: Skonfiguruj
   Set up your label printer in Settings: Skonfiguruj drukarkę etykiet w Ustawieniach
   Set what is really selected and loaded. Nothing moves.: Ustaw, co jest naprawdę wybrane i załadowane. Nic się nie poruszy.
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze i uruchamia ponownie Klipper.'
+  Sets the default for every filament on this extruder.: Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Ustawia wartość domyślną dla każdego filamentu na tym ekstruderze. Wartość zapisana dla szpuli lub toru zastępuje ją, dopóki ta szpula jest załadowana.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
@@ -6873,6 +6871,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: To przywróci wszystkie ustawienia domyślne. Tej operacji nie można cofnąć.
   This will restart Klipper firmware. Any active operations will be interrupted.: To zrestartuje firmware Klipper. Trwające operacje zostaną przerwane.
   This will restart Klipper.: To zrestartuje Klippera.
+  This will restart Klipper. The running print will be lost.: To zrestartuje Klippera. Trwający wydruk zostanie utracony.
   This will restore the default jog step distances for all three modes.: To przywróci domyślne kroki ruchu ręcznego dla wszystkich trzech trybów.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: To zapisze offset Z i zrestartuje Klippera, aby zapisać konfigurację. Drukarka na chwilę się rozłączy.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

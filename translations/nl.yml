@@ -165,7 +165,6 @@ translations:
   ', also {}': ', ook {}'
   '- Check [resonance_tester] in printer.cfg': '- Controleer [resonance_tester] in printer.cfg'
   '- Ensure ADXL345 is connected': '- Zorg dat de ADXL345 is aangesloten'
-  '- Try Measure Noise first': '- Probeer eerst Ruis meten'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -824,7 +823,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Grote stappen tot het papier begint te slepen, dan 0.01. Druk de nozzle nooit in het bed.
   'Big steps: keep a finger on Back up one step.': 'Grote stappen: houd een vinger op Eén stap terug.'
   Black: Zwart
-  Blade change and parking: Mes wisselen en parkeren
   Blob: Klodder
   Block top to heatsink top: Bovenkant blok tot bovenkant koellichaam
   Blocked: Geblokkeerd
@@ -2908,6 +2906,7 @@ translations:
   Hub & Cutter: Hub & snijder
   Hub Bowden Length: Bowdenlengte hub
   Hub Cutter: Hub-snijder
+  Hub cutter, Bowden distances and retraction: Hub-snijder, bowdenafstanden en retractie
   'Hub output': 'Hub-uitgang'
   'Hub: clear': 'Hub: vrij'
   'Hub: filament': 'Hub: filament'
@@ -3227,7 +3226,7 @@ translations:
   Lane: Baan
   Lane Settings: Baaninstellingen
   Lane name contains invalid characters: Baannaam bevat ongeldige tekens
-  Lane tests and motor resets: Baantests en motorresets
+  Lane tests, blade change, parking and brush cleaning: Baantests, mes wisselen, parkeren en borstel schoonmaken
   ? 'Lane {1}''s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller.'
   : 'De motor van baan {1} draait, maar de bewegingssensor ziet geen beweging: een knoop op de spoel, een geknikte PTFE-buis of een slippende aandrijfrol.'
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'
@@ -4543,7 +4542,6 @@ translations:
   'Preset ID: {}': 'Preset-ID: {}'
   Presets: Presets
   Presets come from the WLED device. Edit them in the WLED app.: Presets komen van het WLED-apparaat. Bewerk ze in de WLED-app.
-  Press Abort to stop: Druk op Afbreken om te stoppen
   Press Scan to search: Druk op Scannen om te zoeken
   Pressure Advance Tuning: Pressure advance afstellen
   Pressure advance: Pressure advance
@@ -4555,6 +4553,7 @@ translations:
   Pressure advance {} is written to the {} section.: Pressure advance {} wordt in de sectie {} geschreven.
   Pressure on the bed: Druk op het bed
   'Pressure:': 'Druk:'
+  Press Stop to end the test: Druk op Stoppen om de test te beëindigen
   Press {}'s lever and pull the filament out.: Druk de hendel van {} in en trek het filament eruit.
   Press {}'s lever on {} and pull the filament out.: Druk de hendel van {} op {} in en trek het filament eruit.
   Pressed: Ingedrukt
@@ -5298,7 +5297,6 @@ translations:
   Save tip forming: Tipvorming opslaan
   Save to Config: Opslaan in config
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: Opslaan in config schrijft het naar de extrudersectie; Klipper behoudt het na een herstart.
-  Save to Config writes them to the extruder section and restarts Klipper.: Opslaan in config schrijft ze naar de extrudersectie en herstart Klipper.
   Save to Config and Discard both restart Klipper.: Opslaan in config en Verwerpen herstarten allebei Klipper.
   Save to Config keeps Klipper running. Discard restarts it.: Opslaan in config laat Klipper draaien. Verwerpen herstart het.
   Save to Spool: Opslaan op spoel
@@ -5306,7 +5304,7 @@ translations:
   Save to the printer config?: Opslaan in de printerconfiguratie?
   Save writes the print's material; off, it saves one offset for every print: Opslaan schrijft het materiaal van de print; uit, slaat het één offset op voor elke print
   Save writes the shaper to your printer.: '''Opslaan'' schrijft de shaper naar de printer.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Opslaan schrijft deze waarden naar de extrudersectie van de config en herstart Klipper. Behouden gebruikt ze tot de volgende herstart.
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Opslaan schrijft deze waarden naar de extrudersectie van de config. Behouden gebruikt ze tot de volgende herstart.
   Save {}: '{} opslaan'
   Save {} mm for {}? Other materials keep their own offsets.: '{} mm opslaan voor {}? Andere materialen behouden hun eigen offsets.'
   Saved: Opgeslagen
@@ -5531,7 +5529,7 @@ translations:
   Set up: Instellen
   Set up your label printer in Settings: Stel je labelprinter in via Instellingen
   Set what is really selected and loaded. Nothing moves.: Stel in wat echt geselecteerd en geladen is. Er beweegt niets.
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Stelt de standaardwaarde in voor elk filament op deze extruder en start Klipper opnieuw.'
+  Sets the default for every filament on this extruder.: Stelt de standaardwaarde in voor elk filament op deze extruder.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Stelt de standaardwaarde in voor elk filament op deze extruder. De opgeslagen waarde van een spoel of baan vervangt die zolang die spoel geladen is.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
@@ -6881,6 +6879,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Dit zet alle instellingen terug naar de standaardwaarden. Dit kan niet ongedaan worden gemaakt.
   This will restart Klipper firmware. Any active operations will be interrupted.: Dit herstart de Klipper-firmware. Lopende bewerkingen worden onderbroken.
   This will restart Klipper.: Dit herstart Klipper.
+  This will restart Klipper. The running print will be lost.: Dit herstart Klipper. De lopende print gaat verloren.
   This will restore the default jog step distances for all three modes.: Dit herstelt de standaard verplaatsstappen voor alle drie de modi.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Dit slaat de Z-offset op en herstart Klipper om de configuratie weg te schrijven. De printer verliest kort de verbinding.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

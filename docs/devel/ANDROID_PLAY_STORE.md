@@ -48,9 +48,9 @@ libraries in debug APKs too; the unstripped `libmain.so` stays under
 - **Predictive back.** Targeting 36 stops `KEYCODE_BACK` reaching SDL by default, so the
   activity sets `android:enableOnBackInvokedCallback="false"` to keep the back key popping
   the nav stack.
-- **Large screens (sw >= 600dp) ignore `screenOrientation`.** A tablet can run the app in
-  portrait despite `sensorLandscape`. That is accepted: portrait is allowed there, and the
-  temporary `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` opt-out is deliberately not used.
+- **Large screens (sw >= 600dp) ignore `screenOrientation`.** The app allows portrait
+  anyway (`fullUser`), so the temporary `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`
+  opt-out is not used.
 - **Edge-to-edge** is already enforced from 35 and handled by `HelixActivity`'s inset listener.
 
 Native libraries must be 16 KB page aligned. Everything bundled is built from source with NDK
@@ -104,7 +104,7 @@ launcher. The explanation is filed under **App content → Sign in details** (th
 "App access"): it states
 that the app requires a Klipper/Moonraker printer reachable on the local network, that no account
 or credential exists, and that the setup wizard appearing with no printers found is correct
-behaviour rather than a broken build.
+behavior rather than a broken build.
 
 ### Play Console declarations
 
@@ -156,17 +156,24 @@ hostnames, SSIDs, serial numbers, location, contacts, files, or credentials.
 | COVID-19 contact tracing / status | No |
 | News app | No |
 | Advertising ID | No. The app links no ads or Google Play services library |
-| Sign in details (was "App access") | "Yes, restricted", with one instructions-only entry: no accounts or passwords exist, a Klipper/Moonraker printer on the local network is required, and the wizard reporting no printer is expected behaviour |
+| Sign in details (was "App access") | "Yes, restricted", with one instructions-only entry: no accounts or passwords exist, a Klipper/Moonraker printer on the local network is required, and the wizard reporting no printer is expected behavior |
 | Store listing AI declaration | Don't label: the screenshots are app captures, the icon and feature graphic are not AI-made |
 
 **No sensitive-permission declaration is required.** `android/app/src/main/AndroidManifest.xml`
-declares only `INTERNET`, `ACCESS_NETWORK_STATE`, and `WAKE_LOCK`. None is in Play's
+declares only `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK` and
+`RECEIVE_BOOT_COMPLETED`. None is in Play's
 restricted set, so none of the extra permission-declaration forms (all-files access, package
 visibility, location, SMS/call log, camera/mic, accessibility, exact alarms) applies. Re-check
 this if a permission is ever added — those forms are a review delay, not a checkbox.
 
-The activity is `android:screenOrientation="sensorLandscape"`, so the app is landscape-only and
-the store screenshots are landscape to match.
+The activity is `android:screenOrientation="fullUser"`, so the app follows the device's rotation
+unless the user locks it. The store screenshots are landscape.
+
+**Android TV and kiosk mode are in the manifest.** `android.hardware.touchscreen` and
+`android.software.leanback` are not required, the activity has a `LEANBACK_LAUNCHER` filter and
+the application an `android:banner`, so the same AAB installs on TV. Kiosk mode is a `HOME`
+activity alias that ships disabled, switched by an adb-only activity, plus a `BOOT_COMPLETED`
+receiver that does nothing until the alias is enabled.
 
 ## Overview
 

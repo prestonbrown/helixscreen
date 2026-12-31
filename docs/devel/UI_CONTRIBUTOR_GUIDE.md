@@ -118,9 +118,9 @@ A separate scale factor fixes the physical size without touching tier selection.
 - **Author px values exactly as you do now**, against the 160 DPI reference. Every `<px>` token is multiplied by the scale at registration - responsive and non-suffixed alike - so you never write a scaled number by hand.
 - **A non-suffixed token is not exempt.** `icon_badge_size`, `chip_height`, `swatch_size` and friends are fixed-size boxes holding scaled text, so they scale too. The only exemption is a name ending `_opacity`, which holds an 0-255 alpha rather than a length.
 
-Every shipping printer measures at or below the deadband (221 DPI at the top), so the scale is exactly 1.0 on all of them and this changes nothing you can see on real hardware. Reach for `--dpi <n>` to exercise it: `./build/bin/helix-screen --test -s 1080x2400 --dpi 405`.
+Every shipping printer measures at or below the deadband (221 DPI at the top), so the scale is exactly 1.0 on all of them and this changes nothing you can see on real hardware. Users can also choose the scale in **Settings > Display > UI Scale**, which applies after a restart. Reach for `--dpi <n>` to exercise it: `./build/bin/helix-screen --test -s 1080x2400 --dpi 405`.
 
-One consequence worth knowing when you size a widget: the scale shrinks the **track count**, because tracks get bigger while the panel does not. At 1080x2400 the home grid goes from 12x24 tracks to 6x14. A widget pinned to a fixed span (`min == max` in the registry) can therefore be handed far less absolute room than you assumed when you authored it, so prefer a scalable span where the content allows.
+One consequence worth knowing when you size a widget: the scale shrinks the **track count**, because tracks get bigger while the panel does not. At 1080x2400 and its automatic 180% the home grid goes from 14x32 tracks to 10x20. A widget pinned to a fixed span (`min == max` in the registry) can therefore be handed far less absolute room than you assumed when you authored it, so prefer a scalable span where the content allows.
 
 Mechanism, the DPI trust rules, and why the kernel is never believed: [THEME_SYSTEM.md § The high-DPI UI scale factor](THEME_SYSTEM.md#the-high-dpi-ui-scale-factor).
 
@@ -168,7 +168,7 @@ The `responsive-token-scope` rule of `scripts/check_xml_rules.py` fails the buil
 
 Not every font tier is present on every target, and not every present tier is registered at any given moment. Three separate layers decide whether `#font_heading` resolves to anything:
 
-**1. Build time.** `FONT_TIERS` (set per platform in `mk/cross.mk`, defaulting to `all` in `mk/fonts.mk`) decides which faces are linked into the binary at all. CC1 gets `micro tiny`; AD5M and K1 get `medium large`; pi32 gets `small medium`; desktop gets `all`. From that, `HELIX_MAX_FONT_TIER` is derived, and `theme_manager` uses it to tell an expected-missing font (pruned by tier) from an unexpected-missing one (a build bug). A `<string name="foo_xxlarge">` naming a face outside the target's tiers is dead on that target -- this is why the hero icon tokens are capped at `mdi_icons_64`.
+**1. Build time.** `FONT_TIERS` (set per platform in `mk/cross.mk`, defaulting to `all` in `mk/fonts.mk`) decides which faces are linked into the binary at all. The `yocto` target (CC1 on COSMOS) gets `micro tiny`; the static `ad5m`/`cc1` build gets `micro tiny medium large`; `ad5m-br` gets `medium large`; K1 and AD5X get `small medium large`; the Pi targets and desktop get `all`. From that, `HELIX_MAX_FONT_TIER` is derived, and `theme_manager` uses it to tell an expected-missing font (pruned by tier) from an unexpected-missing one (a build bug). A `<string name="foo_xxlarge">` naming a face outside the target's tiers is dead on that target -- this is why the hero icon tokens are capped at `mdi_icons_64`.
 
 **2. Startup.** `AssetManager::register_fonts()` registers the faces for the current breakpoint and everything below it, deliberately skipping larger tiers to avoid ~500-800KB of `.rodata`.
 
@@ -234,7 +234,7 @@ You almost never need to reference font tokens directly. Use the semantic `<text
 | `#badge_size` | neutral | 16px | 18px | 20px | Status badge diameter |
 | `#nav_width` | horizontal | 76px | 104px | 132px | Nav bar width - see note below |
 | `#icon_size` | neutral | md | lg | lg | Responsive icon size string |
-| `#spinner_lg` | neutral | 48px | 56px | 64px | Large spinner |
+| `#spinner_lg` | vertical | 48px | 56px | 64px | Large spinner |
 | `#spinner_md` | neutral | 24px | 28px | 32px | Standard spinner |
 | `#spinner_sm` | neutral | 16px | 18px | 20px | Small spinner |
 | `#spinner_xs` | neutral | 12px | 14px | 16px | Compact spinner |
@@ -254,7 +254,7 @@ Two tokens in that list do not follow the ordinary rules:
 |------|----------------|----------|
 | **vertical** | Heights, top/bottom padding, vertical maxima - anything sized by how much room there is to stack | `button_height`, `header_height`, `dialog_content_max` |
 | **horizontal** | Widths, left/right extents, column counts | `nav_width`, `field_w_num` |
-| **axis-neutral** | Applies to both axes, or to neither (square things, opacity-like scalars) | `space_*`, `icon_size`, `badge_size`, the spinner sizes |
+| **axis-neutral** | Applies to both axes, or to neither (square things, opacity-like scalars) | `space_*`, `icon_size`, `badge_size`, `spinner_md` and smaller |
 
 **If in doubt, neutral.** Neutral is the default and needs no code change at all.
 
@@ -413,7 +413,7 @@ All of these support `bind_text="subject_name"` for dynamic content and `text="s
 
 With `long_mode="dots"` and no explicit height, a `text_*` label holds exactly one line and ellipsizes; it still needs a width bound (`width="100%"`, or `flex_grow` in a row). A px/% height or `style_max_height` opts out. Text meant to wrap must not use `dots`. See `LVGL9_XML_GUIDE.md`, "One-line labels: `long_mode="dots"`".
 
-Button labels grow in translation, so size buttons by their text rather than cutting it. A lone button takes `width="content"` with its width token as `style_min_width`. Buttons sharing a row with `flex_grow="1"` add `style_min_width="content"`: the row splits evenly while every label fits, and a longer label takes its room from shorter neighbours. A smaller `style_pad_hor` keeps that minimum under the even share where English already fits. A row that cannot hold its labels even then needs a layout decision (wrapping, stacking icon over label with `stacked_if_bp_lte` or a measured `stacked_subject`, as the print-status action rows do), not an ellipsis. On a button laid out as a column (`icon_position="top"`, `layout="column"`, or stacked), `ui_button` holds a measured minimum in place of `style_min_width="content"`: the wider of its icon and label plus its padding. LVGL measures a column's content from where its centered items sit, so a raw content minimum there feeds back into the width and can loop the layout.
+Button labels grow in translation, so size buttons by their text rather than cutting it. A lone button takes `width="content"` with its width token as `style_min_width`. Buttons sharing a row with `flex_grow="1"` add `style_min_width="content"`: the row splits evenly while every label fits, and a longer label takes its room from shorter neighbors. A smaller `style_pad_hor` keeps that minimum under the even share where English already fits. A row that cannot hold its labels even then needs a layout decision (wrapping, stacking icon over label with `stacked_if_bp_lte` or a measured `stacked_subject`, as the print-status action rows do), not an ellipsis. On a button laid out as a column (`icon_position="top"`, `layout="column"`, or stacked), `ui_button` holds a measured minimum in place of `style_min_width="content"`: the wider of its icon and label plus its padding. LVGL measures a column's content from where its centered items sit, so a raw content minimum there feeds back into the width and can loop the layout.
 
 ```xml
 <text_heading text="Temperature"/>
@@ -584,9 +584,9 @@ wherever a humidity reading sits beside a drop, never `<icon src="water">`:
   without moving the layout. The box follows the widget's text font, so
   `<bind_tile_rung ladder="icon">` re-faces it exactly as it does an icon. An explicit
   `width`/`height` overrides the font and the drop fits that box.
-- Every colour derives from ONE theme colour, the `info` token as the water, plus the
+- Every color derives from ONE theme color, the `info` token as the water, plus the
   screen background (`humidity_drop::water_colors()`): the front and back tones keep the
-  theme's hue, a washed-out colour is lifted to read as water (a true grey stays grey),
+  theme's hue, a washed-out color is lifted to read as water (a true gray stays gray),
   the outline is the light tone on a dark background and a dark tone on a light one, and
   the highlight is the front tone toward white. They are read at every draw, so a theme,
   preview or dark/light change re-tints live. No variant attribute.
@@ -800,7 +800,7 @@ helix-xml's suite (`tests/cases/test_responsive_grid.c`); where children land
 on this app's display config, in `tests/unit/test_ui_layout_helpers.cpp`.
 
 Users: `macro_param_fields.xml` (fields, as many columns as fit),
-`timelapse_videos_overlay.xml` (video cards, 140-230px), `belt_names_overlay.xml`
+`timelapse_videos_overlay.xml` (video cards, sized per breakpoint by `#timelapse_card_min_w` and `#timelapse_card_max_w`), `belt_names_overlay.xml`
 (the four layout choices, two to a row).
 
 Use `fit_tile_grid()` below instead when the tiles must fit a fixed box
@@ -1060,10 +1060,10 @@ Every panel is one XML file that serves every screen shape. Where a shape needs 
 | `standard` | Normal landscape (4:3 to 16:9) | 800x480, 1024x600, 1280x720 |
 | `ultrawide` | Aspect ratio > 2.5:1 | 1920x480, 1920x400 |
 | `portrait` | Aspect ratio < 0.8:1 | 480x800, 600x1024 |
-| `micro` | Max dimension <= 480 and min <= 272, landscape | 480x272 |
-| `micro_portrait` | Max dimension <= 480 and min <= 272, portrait | 272x480 |
-| `tiny` | Max dimension <= 480, landscape | 480x320, 320x240 |
-| `tiny_portrait` | Max dimension <= 480, portrait | 320x480, 240x320 |
+| `micro` | Max dimension <= 480 and min <= 272, landscape | 480x272, 320x240 |
+| `micro_portrait` | Max dimension <= 480 and min <= 272, portrait | 272x480, 240x320 |
+| `tiny` | Max dimension <= 480, min > 272, landscape | 480x320, 480x400 |
+| `tiny_portrait` | Max dimension <= 480, min > 272, portrait | 320x480 |
 
 Detection lives in `detect_layout_type()` (`src/layout/layout_manager.cpp`), which `LayoutManager::detect()` calls. Every portrait class
 sets `ui_is_portrait`, and `ui_is_ultrawide` marks the ultrawide one; the breakpoint tiers
@@ -1138,9 +1138,9 @@ chrome and nav position to `ui_is_portrait` in place.
 
 ### Responsive Setting Rows (no micro/ overrides)
 
-The setting row components (`setting_toggle_row`, `setting_slider_row`, `setting_dropdown_row`, `setting_action_row`, `setting_section_header`, `setting_value_field`) handle the Micro breakpoint responsively within a single XML file. There are no `micro/` directory overrides for settings -- do not create them.
+The setting row components handle the Micro breakpoint responsively within a single XML file. `setting_toggle_row`, `setting_dropdown_row` and `setting_text_row` extend `ui_xml/setting_row.xml`, which holds the pattern below; `setting_slider_row`, `setting_action_row` and `setting_section_header` carry their own. There are no `micro/` directory overrides for settings -- do not create them.
 
-The pattern used by all setting rows:
+The pattern:
 
 1. **Two `bind_style_if_*` for padding** -- compact padding on Micro (breakpoint 0), standard padding on Tiny and above (breakpoint >= 1):
 
@@ -1175,7 +1175,7 @@ The pattern used by all setting rows:
 </lv_obj>
 ```
 
-Tapping the info icon toggles the description label's visibility inline.
+Tapping the info icon toggles the description label's visibility inline. A row given `info_callback` gets an (i) at every breakpoint instead, which calls that callback.
 
 This same responsive pattern should be used for any new setting row components. The convention is: **make the component responsive internally rather than creating a `micro/` override file**.
 
@@ -1223,54 +1223,18 @@ The Settings root (`ui_xml/settings_panel.xml`) is one grouped list: SCREEN (Dis
 
 ## 8. What Needs Work
 
-This is where to start if you want to contribute. Issues are organized by severity and area. All observations below are primarily at 480x320 unless noted otherwise.
+This is where to start if you want to contribute.
 
-### Global Issues (affect multiple panels)
+### 480x320 (small landscape)
 
-These cut across many screens and are high-value fixes:
+Home, Controls, the temperature view and its number pad, Print Select (cards and list), the
+file details, Print Status, Calibration, Heater Calibration, Z-Offset Calibration, Filament
+Management, Print History (dashboard and list) and the Display settings all fit at 480x320 in
+1.2.0-beta.8, in English. Rough edges and gaps:
 
-- **Numeric keypad overlay** doesn't fit vertically at 480x320 -- bottom rows are cut off. This affects every panel that uses the keypad for numeric input.
-- **Many modals** don't respect viewport height -- content clips at top and bottom on small screens.
-- **Navbar icons** are clipped at 480x320, outlines overlap, and click targets may overlap each other.
-- **Temperature labels** collide with values on the controls panel.
-- **Settings dropdown menus** are hardcoded too wide for small screens.
-
-### Broken / Needs Major Rework (at 480x320)
-
-These are the most impactful fixes:
-
-- **Print Select list view** -- The most broken screen. Padding is wrong, row sizing is off, horizontal overflow everywhere.
-- **Print Status overlay** -- Action buttons, temperature cards, and metadata are all fighting for space. Nothing fits.
-
-### Needs Moderate Fixes (at 480x320)
-
-Usable but clearly broken in places:
-
-- **Controls panel** -- Position card labels overlap the header, Z-offset value wraps, cooling section overflows, quick actions are clipped.
-- **Print Select card view** -- Metadata area is too tall, squeezing the file thumbnails.
-- **PID Calibration** -- Chips are clipped, text doesn't wrap, slider padding is off, values wrap awkwardly.
-
-### Minor / Cosmetic
-
-Things that work but could look better:
-
-- **Home panel** -- Tip text is borderline too large, status icon temperature padding is slightly off.
-- **Print File Detail** -- Pre-print options are cramped when toggles are present.
-- **Z-Offset Calibration** -- Slightly too tall for the viewport, could use scroll.
-- **Spoolman** -- Too much padding, wasted space.
-- **Print History list** -- Filter fields are too wide.
-
-### Looking Good Already (at 480x320)
-
-These panels work well and can serve as reference for how to do things right:
-
-- Motion overlay
-- Filament panel (landscape and portrait; `ui_xml/filament_panel.xml#filament_panel` branches in
-  place on `ui_is_portrait`)
-- Advanced settings
-- Settings panel (except dropdown widths)
-- Theme view and edit
-- Print History dashboard
+- **Heater Calibration** shortens the "ABS/ASA" preset to "ABS/...".
+- **Other languages** run longer than English. Walk the same screens in German or Russian.
+- **Dialogs** were not walked one by one. Open the ones on the screen you are changing.
 
 ### Ultrawide Status
 

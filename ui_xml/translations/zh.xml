@@ -93,7 +93,6 @@
   <translation tag=", also {}" zh="，另有 {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" zh="- 检查 printer.cfg 中的 [resonance_tester]"/>
   <translation tag="- Ensure ADXL345 is connected" zh="- 确保 ADXL345 已连接"/>
-  <translation tag="- Try Measure Noise first" zh="- 先尝试测量噪声"/>
   <translation tag="-- A" zh="-- A"/>
   <translation tag="-- V" zh="-- V"/>
   <translation tag="-- W" zh="-- W"/>
@@ -741,7 +740,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." zh="用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"/>
   <translation tag="Big steps: keep a finger on Back up one step." zh="步进较大：请把手指放在“后退一步”上。"/>
   <translation tag="Black" zh="黑色"/>
-  <translation tag="Blade change and parking" zh="刀片更换与停放"/>
   <translation tag="Blob" zh="熔块"/>
   <translation tag="Block top to heatsink top" zh="加热块顶部到散热器顶部"/>
   <translation tag="Blocked" zh="已阻塞"/>
@@ -2739,6 +2737,7 @@
   <translation tag="Hub &amp; Cutter" zh="集线器与切刀"/>
   <translation tag="Hub Bowden Length" zh="集线器波顿管长度"/>
   <translation tag="Hub Cutter" zh="集线器切刀"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" zh="集线器切刀、波顿管长度和回抽"/>
   <translation tag="Hub output" zh="集线器出口"/>
   <translation tag="Hub: clear" zh="集线器: 空闲"/>
   <translation tag="Hub: filament" zh="集线器: 有耗材"/>
@@ -3049,7 +3048,7 @@
   <translation tag="Lane" zh="耗材通道"/>
   <translation tag="Lane Settings" zh="耗材通道设置"/>
   <translation tag="Lane name contains invalid characters" zh="耗材通道名称包含无效字符"/>
-  <translation tag="Lane tests and motor resets" zh="耗材通道测试与电机重置"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" zh="通道测试、更换刀片、停放和清洁刷子"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." zh="耗材通道 {1} 的电机在转动，但运动传感器检测不到移动：料盘缠绕、PTFE 管弯折，或驱动轮打滑。"/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." zh="耗材通道 {1} 的传感器在送料时失去了耗材：料盘已空、耗材断裂，或耗材从未越过传感器。"/>
   <translation tag="Lane {}" zh="耗材通道 {}"/>
@@ -4277,8 +4276,8 @@
   <translation tag="Preset ID: {}" zh="预设 ID: {}"/>
   <translation tag="Presets" zh="预设"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." zh="预设来自 WLED 设备。请在 WLED 应用中编辑。"/>
-  <translation tag="Press Abort to stop" zh="按“中止”停止"/>
   <translation tag="Press Scan to search" zh="按扫描搜索"/>
+  <translation tag="Press Stop to end the test" zh="按“停止”结束测试"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." zh="按下{}的拨杆，然后拉出耗材。"/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." zh="按下{}上{}的拨杆，然后拉出耗材。"/>
   <translation tag="Pressed" zh="按下"/>
@@ -5029,13 +5028,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." zh="“保存到配置”和“丢弃”都会重启 Klipper。"/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." zh="“保存到配置”不会中断 Klipper。“丢弃”会重启它。"/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." zh="保存到配置会将其写入挤出机配置段；重启后 Klipper 仍会保留。"/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." zh="保存到配置会将其写入挤出机配置段并重启 Klipper。"/>
   <translation tag="Save to Spool" zh="保存到料盘"/>
   <translation tag="Save to Spoolman" zh="保存到 Spoolman"/>
   <translation tag="Save to the printer config?" zh="保存到打印机配置？"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" zh="保存会写入本次打印的材料；关闭时为所有打印保存同一个偏移"/>
   <translation tag="Save writes the shaper to your printer." zh="点按“保存”将整形器写入打印机。"/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." zh="保存会将这些值写入挤出机配置段并重启 Klipper。保留则使用这些值直到下次重启。"/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." zh="保存会将这些值写入挤出机配置段。保留则使用这些值直到下次重启。"/>
   <translation tag="Save {}" zh="保存 {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." zh="保存 {} mm 到 {}？其他材料保持各自的偏移。"/>
   <translation tag="Saved" zh="已保存"/>
@@ -5260,7 +5258,7 @@
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." zh="设置此挤出机上所有耗材的默认值，并重启Klipper。"/>
+  <translation tag="Sets the default for every filament on this extruder." zh="设置此挤出机上所有耗材的默认值。"/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." zh="设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。"/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." zh="为手动作业准备打印机。&#10;&#10;- 腔体灯打开并保持常亮。&#10;- 加热器关闭，电机释放。&#10;- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。&#10;- 再次点按检修模式即可退出。"/>
   <translation tag="Setting the nozzle height" zh="正在设置喷嘴高度"/>
@@ -6540,6 +6538,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." zh="这将把所有设置重置为默认值。此操作无法撤销。"/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." zh="将重启Klipper固件。所有正在进行的操作将被中断。"/>
   <translation tag="This will restart Klipper." zh="这将重启 Klipper。"/>
+  <translation tag="This will restart Klipper. The running print will be lost." zh="这将重启 Klipper。正在进行的打印将会丢失。"/>
   <translation tag="This will restore the default jog step distances for all three modes." zh="这将把全部三种模式的移动步进距离恢复为默认值。"/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." zh="这将保存 Z 偏移并重启 Klipper 以写入配置。打印机将短暂断开连接。"/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." zh="这会将工具偏移写入打印机配置并重启 Klipper，需要几秒钟。在此之前，它们仅在本次会话中生效。"/>

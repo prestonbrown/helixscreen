@@ -72,10 +72,11 @@ The [easy installer](https://helixscreen.org/installer/) handles a Centauri Carb
 HelixScreen starts as soon as the installer finishes. The Centauri Carbon release already knows this printer's heaters, fans, probe and screen colors, so the setup wizard is short:
 
 1. **Language**, if none is set yet.
-2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
-3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step when it can. On COSMOS, Moonraker listens on port `80`, not the usual `7125`. If the step appears, tap **Test Connection**: with the port field still on its default it tries port `80` as well. If you typed a port yourself, enter `80`.
-4. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-5. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
+2. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+3. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
+4. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step when it can. On COSMOS, Moonraker listens on port `80`, not the usual `7125`. If the step appears, tap **Test Connection**: with the port field still on its default it tries port `80` as well. If you typed a port yourself, enter `80`.
+5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 
@@ -90,7 +91,7 @@ Then the Home screen appears. Worth doing first:
 ```bash
 /etc/init.d/helixscreen restart
 tail -100 /user-resource/helixscreen-state/logs/helix.log    # the app's log
-tail -100 /user-resource/helixscreen/logs/launcher.log       # startup and crash output
+tail -100 /user-resource/helixscreen-state/logs/launcher.log  # startup and crash output
 ```
 
 ## Updating

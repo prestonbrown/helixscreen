@@ -99,7 +99,7 @@ describes itself as a Debian 13 local display and maintenance system for the
 dashboard. Klipper and Moonraker run on an **external Raspberry Pi**, reached
 over a LAN or USB tunnel. Its README lists as prerequisites
 [Rinkhals](https://github.com/rinkhals-community/Rinkhals) (SSH access to the
-original system and the return/start app) and the Kobra-S1 organisation's
+original system and the return/start app) and the Kobra-S1 organization's
 [klipper-kobra-s1](https://github.com/Kobra-S1/klipper-kobra-s1) and
 [ACEPRO](https://github.com/Kobra-S1/ACEPRO), and says it installs neither of
 those nor flashes MCU firmware.

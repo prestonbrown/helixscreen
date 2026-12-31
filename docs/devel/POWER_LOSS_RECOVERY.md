@@ -6,7 +6,9 @@ different ways: two are **passive** (a status field tells us a snapshot exists),
 one is **active** (we have to ask, and asking has side effects). A fourth backend,
 **GENERIC**, is the HelixPrint plugin's own recovery for any Klipper printer listed
 for it: the plugin keeps the snapshot and renders the resume, and the app walks
-the user through a guided wizard.
+the user through a guided wizard. Z-Mod is the one firmware that raises its own
+prompt at boot, so for it HelixScreen offers nothing and only keeps the plugin out
+("Firmware prompt" below).
 
 Code map:
 
@@ -15,7 +17,7 @@ Code map:
 | `include/plr_backend.h`, `src/printer/plr_backend.cpp` | The one module that knows which firmware carries which mechanism: a provider table (status fields to subscribe, selection markers, availability and recovery-file rules) with the capability questions as free functions (`plr_required_status_fields`, `plr_parse_*`, `plr_offer_availability`, `plr_build_plan`). No LVGL, no network. |
 | `include/plr_offer.h`, `src/printer/plr_offer.cpp` | Pure offer decision (`plr_should_offer`) and latch re-arm rule (`plr_should_rearm`). |
 | `include/plr_offer_controller.h`, `src/ui/print/ui_plr_offer_controller.cpp` | App-lifetime controller. Observers, one-shot latches, firing the recovery probe; asks `plr_offer_availability` for the one "recovery available" signal and never names a firmware. |
-| `src/ui/ui_plr_prompt.{h,cpp}` | The modal and its two button actions. Backend-agnostic — it executes a `PlrRecoveryPlan`. |
+| `src/ui/print/ui_plr_prompt.{h,cpp}` | The modal and its two button actions. Backend-agnostic: it executes a `PlrRecoveryPlan`. |
 | `src/printer/printer_print_state.cpp` | Feeds the status payload through the `plr_parse_*` readers into the capability subjects. |
 | `include/plr_wizard.h`, `src/printer/plr_wizard.cpp` | GENERIC: readers for the plugin's `server.helix.plr.*` replies and the wizard's pure decisions (bed state, confirmations, commit gate, step machine). |
 | `include/plr_plugin_rpc.h`, `src/printer/plr_plugin_rpc.cpp` | The endpoints as calls: the plugin's (GENERIC), and the firmware's recovery probe (`request_recovery_probe`) and RPC discard (`discard_with_rpc`). |
@@ -23,10 +25,10 @@ Code map:
 | `include/plr_profile.h`, `src/printer/plr_profile.cpp` | GENERIC: the printer database `plr` block, its resolution with the user's overrides, and the `plr_profile` / `plr_user` records. |
 | `src/mock/moonraker_client_mock_plr.cpp` | The mock plugin's endpoints (`HELIX_MOCK_PLR*`, `MOCK_ENVIRONMENT_VARIABLES.md`). |
 
-Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_state.cpp`,
-`test_plr_state.cpp`, and for GENERIC
-`test_plr_wizard.cpp`, `test_plr_wizard_overlay.cpp` and the
-plugin cases in `test_plr_offer_preparing.cpp` (tag `[plr]`).
+Tests: `tests/unit/test_plr_backend.cpp`, `test_plr_state.cpp`, and for GENERIC
+`test_plr_wizard.cpp`, `test_plr_wizard_overlay.cpp`, `test_plr_profile.cpp`,
+`test_plr_settings_row.cpp` and the plugin cases in `test_plr_offer_preparing.cpp`
+(tag `[plr]`).
 
 Backend precedence in `plr_select_backend()`: SNAPMAKER first, then GENERIC for
 the plugin's QIDI `print_state` adapter, then QIDI, then CREALITY, then
@@ -39,7 +41,7 @@ they sit where they do.
 
 ---
 
-## The three backends
+## The backends
 
 ### Snapmaker U1 — passive
 
@@ -263,7 +265,7 @@ in the `helix-screen` namespace, so it has them with the screen off:
   saving switch. Settings > Printing > Extras > **Power-loss recovery** writes it.
   The row is a `plugin_feature_toggle_row` in its own-switch form: its mode
   (`plugin_feature_mode_plr`, from `plugin_switch_mode()`) makes it a switch while
-  the feature is Ready or Disabled, greyed with Install without a plugin, greyed
+  the feature is Ready or Disabled, grayed with Install without a plugin, grayed
   asking for an update when the plugin reports no `plr`, and hidden when the
   plugin reports it `available: false` (`python_too_old`, `no_virtual_sdcard`,
   `store_unwritable`, `not_listed`, `gantry_drops`, `delta_kinematics`,
@@ -288,7 +290,8 @@ plugin reports:
 | FLSUN V400, Super Racer, Delta, S1, T1 Pro; Doron Velta; Venture Delta | `delta_kinematics` | `G28 X Y` cannot home a delta without Z; the plugin's XY homing check refuses it too |
 | Creality K1, K1C, K1 Max, K1 SE (and CFS variants), K2, K2 Plus (stock, k2-improvements, Jacobean), K2 Pro (stock, k2-improvements, Jacobean), Hi, Ender-3 V3, Ender-3 V3 KE; Snapmaker U1; every QIDI but the Q2 | `firmware_recovery` (`backend: vendor`) | The firmware runs its own recovery, which the Creality, Snapmaker and legacy QIDI backends serve; the plugin saves and offers nothing |
 
-Every other printer takes the tier 1 default.
+WonderMaker ZR Ultra and ZR Ultra-S are listed at tier 0 with no `reason`, so the
+plugin reports `not_listed`. Every other printer takes the tier 1 default.
 
 **The layer index.** The plugin's follower (`moonraker-plugin/helix_plr.py#LayerFollower`) builds the
 printing file's layer index while the print runs, so a resume scan starts at a layer
@@ -376,7 +379,7 @@ of re-rendering QIDI's sequence.
 `moonraker-plugin/helix_plr.py#build_record` builds one record from Klipper's status, which the plugin
 subscribes to on Klippy ready (`snapshot_objects`: `print_stats`, `virtual_sdcard`,
 `toolhead`, `motion_report`, `gcode_move`, `heater_bed`, `fan`, `firmware_retraction`,
-`exclude_object`, `bed_mesh`, every extruder, `heater_generic`, `temperature_fan`,
+`exclude_object`, `bed_mesh`, `skew_correction`, every extruder, `heater_generic`, `temperature_fan`,
 `fan_generic` and `gcode_macro` object). Schema 1:
 
 | Fields | From |
@@ -384,6 +387,7 @@ subscribes to on Klippy ready (`snapshot_objects`: `print_stats`, `virtual_sdcar
 | `file_position` | `virtual_sdcard.file_position`, the dispatch head |
 | `toolhead_pos`, `live_pos`, `gcode_pos` | `toolhead.position` (end of the queue), `motion_report.live_position` (executing), `gcode_move.gcode_position` |
 | `prev_live` | `live_pos` of the save before this one in the same job, for the walk by X share |
+| `skew` | `skew_correction.current_profile_name` |
 | `layer`, `total_layers`, `print_duration`, `filament_used` | `print_stats` and its `info` |
 | `gcode_offset`, `abs_coord`, `abs_extrude`, `speed`, `speed_factor`, `extrude_factor` | `gcode_move` |
 | `heaters` (`{name: {target, temp}}`), `fans`, `pa`, `retraction`, `limits`, `active_extruder` | the heater, fan, extruder, `firmware_retraction` and `toolhead` objects |
@@ -545,7 +549,7 @@ is wrong for, and reports the code as the feature's reason:
 | Evidence | Code |
 |---|---|
 | A `[quad_gantry_level]` section | `gantry_drops`: a belted flying gantry drops and racks unpowered, and levelling probes over the part |
-| Two or more of `[stepper_z]`, `[stepper_z1]`, ... with any `rotation_distance` over 4 mm, or none readable (`z_can_tilt`) | `gantry_drops`: the motors can settle unevenly. An even drop cancels out when the user jogs to the part; a tilt does not |
+| Two or more of `[stepper_z]`, `[stepper_z1]`, ... with any `rotation_distance` over 4 mm or unreadable (`z_can_tilt`) | `gantry_drops`: the motors can settle unevenly. An even drop cancels out when the user jogs to the part; a tilt does not |
 | `print_stats.power_loss` or `virtual_sdcard.pl_env_valid` in the status, a `[gcode_macro DETECT_INTERRUPTION]` or `[gcode_macro RESUME_INTERRUPTED]` section (QIDI's stock recovery, the same macros `plr_resume_macro_present` looks for), or the QIDI print_state adapter selected | `firmware_recovery`: the firmware runs its own recovery |
 | No configfile read on this Klippy connection yet: before the first ready, after Klippy goes away, or when the object list, the configfile query, the subscription or the QIDI detection fails | `klipper_config_unread`: the veto fails closed, so an unlisted printer is withheld until Klipper is read |
 
@@ -555,7 +559,8 @@ limit. `gear_ratio` is not divided out, because a belt at 40 mm and 80:12 would 
 read as a 6 mm screw. 8 mm screws can turn under the bed's weight; between 4 and 8 mm
 nothing is measured, so those are refused too. It cannot see a 4 mm ball screw, which
 turns easily and passes. One Z motor, CoreXZ included, never counts: there is nothing
-to tilt against. A firmware with its own recovery reports `firmware_recovery` first.
+to tilt against. A firmware with its own recovery reports `firmware_recovery` ahead of
+`z_can_tilt`; a `[quad_gantry_level]` section reports `gantry_drops` ahead of both.
 
 The guard starts as `klipper_config_unread` and goes back to it in `on_klippy_gone`;
 only a ready whose configfile read succeeded replaces it. A guard that changes clears
@@ -581,6 +586,8 @@ each that fails:
 | The effective tier is 1 or more | `not_supported` |
 | At least 2 mm (`MIN_LIFT_MM`) between the snapshot Z and the top of travel, less 1 mm of sag allowance (generic backend) | `no_lift_room` |
 | Klipper is ready | `klippy_not_ready` |
+| The firmware offers no recovery of its own (the Z-Mod marker above) | `firmware_recovery` |
+| Klipper's config has been read, so that marker is known | `klipper_config_unread` |
 
 The app adds its idle, one-prompt and wizard rules on top (`plr_should_offer()`).
 
@@ -762,7 +769,9 @@ start macro and first layer included, with the part on the bed.
    the air left a string that was dragged onto the part.
 5. `move_to_resume`: lifted travel to the resume line's XY, down to its Z, a small
    prime (after no purge at tier 1, the standby retract, which prepare
-   does once however often it runs, plus `START_PRIME_E_MM`), then the coordinate and extrude modes, `G92 E`, F, fans and retract state.
+   does once however often it runs, plus `START_PRIME_E_MM`; also plus the firmware
+   retract length when the measured resume line is inside a `G10`, which the `G10`
+   at the end of this step takes back), then the coordinate and extrude modes, `G92 E`, F, fans and retract state.
 6. `start`: one command, `M23 <file>`, `M26 S<offset>`, the state selecting a file
    clears, `M24` (`render_start`). `M23` resets `exclude_object` and `print_stats`'
    layer info, so between `M26` and `M24` go the scan's `EXCLUDE_OBJECT_DEFINE` lines,
@@ -781,7 +790,7 @@ start macro and first layer included, with the part on the bed.
 `M23` finds files at the gcodes root only, so a file in a subfolder (or one whose name
 `M23` would cut) starts through the root-level link `helix_plr_resume.gcode`; the
 finished history entry is renamed back to the file (`_patch_history_entry`) and the link
-removed when the job completes or is cancelled.
+removed when the job completes or is canceled.
 
 Heat waits are the plugin's own polls (every 2 s; 20 min bed, 10 min nozzle, 45 min
 chamber), never `M190` or `TEMPERATURE_WAIT`: those hold Klipper's G-code lock, and an
@@ -792,7 +801,8 @@ adaptive or unsaved mesh is written once layer 1 is done to `<config>/helix-plr/
 `[bed_mesh helix_plr]` section in Klipper's autosave format, which Klipper loads after
 the reboot if `printer.cfg` has `[include helix-plr/*.cfg]` (a wildcard include with no
 match is legal). The Settings > Printing row "Resume reloads the saved bed mesh" adds
-that line through `server.helix.plr.mesh_include`, behind a confirmation, with a single
+that line through `server.helix.plr.mesh_include`, behind a confirmation (the row is
+hidden on firmware that supervises `printer.cfg`), with a single
 rolling `printer.cfg.helixscreen-bak` beside the file; the same endpoint removes it, and
 the plugin's uninstaller strips it. Without the line the plan carries `mesh_unavailable`
 and the resume needs `accept_no_mesh`. A resumed job keeps the mesh file it resumed
@@ -818,7 +828,7 @@ for an unlisted printer, the XY homing check's code (`delta_kinematics`,
 | `server.helix.plr.commit` / `POST .../commit` | `{"plan_id", "confirmations": {name: true}, "z_reference": "part_top"\|"trusted"}` | `{"ok": true, "job_started": true}` |
 | `server.helix.plr.abort` / `POST .../abort` | `{"plan_id"}` | `{"ok": true}`: stops the run, turns off the bed, extruder, every `heater_generic` and the part fan, keeps the snapshot |
 | `server.helix.plr.discard` / `POST .../discard` | none | `{"ok": true}`: deletes the snapshot, job record and mesh file |
-| `server.helix.plr.mesh_include` / `GET .../mesh_include` (status) or `POST` (`{"action": "add"\|"remove"}`) | see Params | status: `{"present"}`; an action: `{"present", "changed"}`, idempotent both ways. `add` puts the marker comment and the include above Klipper's SAVE_CONFIG block (end of file without one); `remove` strips exactly those two lines (whitespace-tolerant, a user's own include of the directory in any other spelling stays). Both back the file up to `printer.cfg.helixscreen-bak` beside it first and write atomically, and Klipper reads the change at its next restart, which the app offers. `present` is false while our lines sit below the header or the block is split in two (Klipper discards it either way); `add` then repairs it with `helix_config.repair_autosave`: split blocks merge into one, later values winning, as SAVE_CONFIG would write it, and any other line below the header moves above it. That repair keeps a timestamped backup in `.helix_backups/`, waits while printing or paused (`plr_busy`), and adds `repaired` (`{"blocks", "moved", "overridden"}`), `message` and `restart_required` to the reply: Klipper must restart before any SAVE_CONFIG, and the screen offers it. The file is re-read just before the write. Refuses with `plr_config_read` / `plr_config_write` / `plr_bad_action` / `plr_busy` / `plr_autosave_unreadable` (409, a block that cannot be read) / `plr_config_moved` (409, printer.cfg changed mid-edit) |
+| `server.helix.plr.mesh_include` / `GET .../mesh_include` (status) or `POST` (`{"action": "add"\|"remove"}`) | see Params | status: `{"present"}`; an action: `{"present", "changed"}`, idempotent both ways. `add` puts the marker comment and the include above Klipper's SAVE_CONFIG block (end of file without one); `remove` strips exactly those two lines (whitespace-tolerant, a user's own include of the directory in any other spelling stays). Both back the file up to `printer.cfg.helixscreen-bak` beside it first and write atomically, and Klipper reads the change at its next restart, which the app offers. `present` is false while our lines sit below the header or the block is split in two (Klipper discards it either way); `add` then repairs it with `helix_config.repair_autosave`: split blocks merge into one, later values winning, as SAVE_CONFIG would write it, and any other line below the header moves above it. That repair keeps a timestamped backup in `.helix_backups/`, waits while printing or paused (`plr_busy`), and adds `repaired` (`{"blocks", "moved", "overridden"}`), `message` and `restart_required` to the reply: Klipper must restart before any SAVE_CONFIG, and the screen offers it. The file is re-read just before the write. Refuses with `plr_config_read` / `plr_config_write` / `plr_bad_action` / `plr_busy` / `plr_firmware_managed` (403, an action on a printer whose firmware owns `printer.cfg`) / `plr_autosave_unreadable` (409, a block that cannot be read) / `plr_config_moved` (409, printer.cfg changed mid-edit) |
 
 - `status` answers from what Klippy ready decided (objects, homing, the QIDI check).
   Asked while Klippy is up or starting and that has not finished, it waits for the
@@ -1081,7 +1091,7 @@ Therefore the probe is issued:
 
 ## Normalization and reuse
 
-All four backends collapse into one internal signal so the existing latch /
+Every backend that makes an offer collapses into one internal signal so the existing latch /
 re-arm / wizard logic is reused unchanged:
 
 ```
@@ -1121,6 +1131,10 @@ tap. The modal itself stays backend-agnostic: primary button runs
 `plan.resume_gcode`, or opens the wizard when the plan carries a
 `plan.resume_rpc` (GENERIC); secondary asks once more, then runs
 `plan.discard_gcode` **or** `plan.discard_rpc_method`.
+
+Showing the prompt closes an open update notice (`hide_update_notification()`),
+and `plr_resume_on_screen()` keeps the update notice from opening over the offer
+or the resume wizard.
 
 ### Filename safety
 

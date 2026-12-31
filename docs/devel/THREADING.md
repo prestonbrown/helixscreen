@@ -28,7 +28,7 @@ printer rather than your desk.
 | 6 | Never `ObserverGuard::release()` in normal cleanup - use `reset()` | Leaks `LambdaObserverContext`, corrupts rendering | #579 |
 | 7 | Never delete container children inside an input event handler | Child-list iteration corrupted → SIGSEGV | - |
 | 8 | Every `init_subjects()` self-registers its `deinit_subjects()` | Crash in `lv_observer_delete` at shutdown | - |
-| 9 | A raw `lv_timer_t*` cancelled in `cleanup()` must also be cancelled in the destructor | Armed timer firing on a freed `this` | #1173, #750, #751 |
+| 9 | A raw `lv_timer_t*` canceled in `cleanup()` must also be canceled in the destructor | Armed timer firing on a freed `this` | #1173, #750, #751 |
 
 Invariants 2 and 9 have automated gates (`scripts/check_l081_anti_pattern.py`,
 `scripts/check_timer_destructor_cancel.py`), run by `scripts/quality-checks.sh` on every
@@ -547,7 +547,7 @@ the `Subject`. Cached getters, the XML subject registry, `SubjectDebugRegistry`,
 `ObserverGuard` teardown-exempt set and every guard's subject pointer all key on that address
 across a printer switch's teardown and re-init.
 
-| Event | Behaviour |
+| Event | Behavior |
 |---|---|
 | Construction | Creates the node only when LVGL is up and on the main thread: an INT placeholder, `deinitialized` set, not live. `&member` taken in a constructor is already the final address. Constructed before `lv_init()` (namespace-scope statics), the handle stays null and the first `init_*()` creates it, so `&member` before that is `nullptr` (LVGL's null guards report `observer_null_subject`). |
 | `init_*()` | Reuses the node whatever its previous type: type, value, previous value and range are written in place as LVGL's init leaves them, nothing is notified or clamped. Refused (`subject_init_before_lvgl`) before `lv_init()`; off the main thread with no node yet it reports `subject_init_off_main_thread` and creates nothing. |
@@ -742,12 +742,12 @@ Real usage: `ThermistorWidget::update_display()` in
 Moonraker sends **delta** status updates - changed fields only. A subject fed by a
 delta-only field keeps its last value indefinitely across a Klipper restart, because the
 field is simply absent from later payloads until it next changes. When a stale value like
-that *gates behaviour*, it is a live bug rather than a cosmetic one.
+that *gates behavior*, it is a live bug rather than a cosmetic one.
 
 That is #1129: a cached `idle_timeout.state == "Printing"`, captured mid-`G28`, survived a
 Klipper restart. `is_blocking_operation_active()` therefore treated a freshly-restarted,
 idle printer as busy, routed LED/fan/temp commands down the fire-and-forget queue path, and
-left the LED in-flight counter pinned - both light buttons greyed out for the rest of the
+left the LED in-flight counter pinned - both light buttons grayed out for the rest of the
 session.
 
 Declare such a subject with `INIT_SUBJECT_INT_VOLATILE` instead of `INIT_SUBJECT_INT`
@@ -772,7 +772,7 @@ survived past the return to READY. `READY → dead` means nothing Klipper was do
 
 **Membership is deliberately narrow.** Two rules:
 
-- Only include a subject if its field is delta-only *and* a stale value gates behaviour.
+- Only include a subject if its field is delta-only *and* a stale value gates behavior.
   Continuously-streamed state (temperatures, positions) self-heals within a tick - resetting
   it just causes visible flicker.
 - Only include it if the reset value is *more* correct than the stale one. `motors_enabled`
@@ -852,7 +852,8 @@ Two self-registration registries enforce the order:
 | `StaticPanelRegistry` | UI panels/overlays with widgets | EmergencyStopOverlay, StatusBar, Keypad, Wizard subjects |
 | `StaticSubjectRegistry` | Core state singletons with subjects | PrinterState, AmsState, SettingsManager, FilamentSensorManager |
 
-Order, in `Application::shutdown()`:
+Order at process exit, in `Application::shutdown()` (steps 1 and 2 run inside
+`PrinterSession::teardown_printer_scope()`, step 3 when the display is destroyed):
 
 ```
 1. StaticPanelRegistry::destroy_all()     ← panels destroy their own subjects
@@ -1054,13 +1055,13 @@ behind an `lv_is_initialized()` guard.
 LvglTimerGuard update_timer_;   // cancelled on destruction
 ```
 
-### A raw `lv_timer_t*` must also be cancelled in the destructor
+### A raw `lv_timer_t*` must also be canceled in the destructor
 
 `StaticPanelRegistry::destroy_all()` runs **before** `lv_deinit()` in `Application::shutdown()`
 (§7), so any teardown path that destroys the owner without the explicit stop leaves the timer
 armed in LVGL's timer list holding a freed `this` - the callback then fires on freed memory
 (#1173, twice: the wizard auto-probe timer and the PID-calibration ETA timer). The rule: **a
-raw `lv_timer_t*` cancelled in `cleanup()` must also be cancelled in the destructor.**
+raw `lv_timer_t*` canceled in `cleanup()` must also be canceled in the destructor.**
 
 Share one `cancel_*_timer()` helper between both paths, and cancel with
 `lv_timer_cancel_safe()` (`include/core/timer_guard.h`) - it self-guards on
@@ -1084,7 +1085,7 @@ A `LifetimeToken`-guarded timer callback is the other valid answer - annotate th
 | Fixture | Base | Provides |
 |---------|------|----------|
 | `HelixTestFixture` (`tests/helix_test_fixture.h`) | - | Drains UpdateQueue, resets `SystemSettingsManager` language, clears `ModalStack` |
-| `LVGLTestFixture` (`tests/lvgl_test_fixture.h`) | `HelixTestFixture` | Headless DRM display + test screen |
+| `LVGLTestFixture` (`tests/lvgl_test_fixture.h`) | `HelixTestFixture` | Headless display + test screen |
 | `XMLTestFixture` (`tests/test_fixtures.h`) | `LVGLTestFixture` | Per-instance `PrinterState` / `MoonrakerClient` / `MoonrakerAPI`, XML subject registration |
 
 `HelixTestFixture`'s ctor and dtor both call `reset_all()`, which drains the update queue so
@@ -1168,7 +1169,7 @@ Relevant tags: `[state]` (subjects/observers), `[connection]` (WebSocket lifecyc
 | App hangs, stops answering pings | `lv_subject_set_*()` from a background thread during render | `queue_update()` (§1) |
 | Crash on shutdown in `lv_observer_delete` | `init_subjects()` never self-registered its cleanup | Register inside `init_subjects()` (§7) |
 | Crash deleting a widget during a button click | Sync deletion during `indev` dispatch | Null the pointer, let the rebuild clean (§9) |
-| Timer callback fires after its owner was destroyed | Raw `lv_timer_t*` cancelled in `cleanup()` but not the destructor | Share a `cancel_*_timer()` + `lv_timer_cancel_safe()` between both paths (§10) |
+| Timer callback fires after its owner was destroyed | Raw `lv_timer_t*` canceled in `cleanup()` but not the destructor | Share a `cancel_*_timer()` + `lv_timer_cancel_safe()` between both paths (§10) |
 | Rendering corrupted / observer context leaked | `ObserverGuard::release()` used for normal cleanup (#579) | `reset()` (§6) |
 | `lv_obj_delete_async()` double-free | Parent's `lv_obj_clean()` ran before the async fired | Only async-delete when no parent cleanup follows (§9) |
 | `[UpdateQueue] DROPPED (shutdown): <tag>` in a device log | Background thread enqueueing after `update_queue_shutdown()` | Real bug - find the thread that outlived shutdown (§4) |

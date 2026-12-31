@@ -54,7 +54,7 @@ Runs on the printer's built-in 4.3" screen, with the four-color **IFS (Intellige
 - **Infinite Spool** reporting: when a slot runs out, the IFS switches to another slot loaded with the same filament type and color, if there is one. HelixScreen says so on the runout screen and in the filament system panel
 - **Firmware-managed Z-offset**: ZMOD stores the offset, so there is no Save step. HelixScreen shows the stored value while idle and adjusts from it. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
-**Requirements:** ZMOD firmware 1.7.0 or newer (a community firmware mod). See [Installing on the Adventurer 5X](install-ad5x.md).
+**Requirements:** one of two community firmwares: ZMOD 1.7.0 or newer, or [Kiln OS](https://github.com/kilnos-labs/kiln-os), which comes with its own build of HelixScreen. See [Installing on the Adventurer 5X](install-ad5x.md).
 
 **Status:** Tested.
 
@@ -73,9 +73,15 @@ FlashForge's four-head tool changer. Both models are recognized separately (the 
 - **Load** on a head (on Z-Mod) feeds that head and heats only that head
 - The firmware's own filament-system faults, in their own wording
 
-**Requirements:** one of the two firmwares that replace the stock software: [Z-Mod](https://wiki.zmod.link/C5PRO/), which installs and updates HelixScreen itself, or [Reforge](https://github.com/Klipper4FlashForge/firmware), which ships with HelixScreen. See the [Installation Guide](../INSTALL.md).
+**Requirements:** one of these community firmwares:
 
-**Status:** Tested on a Creator 5 Pro.
+- [Z-Mod](https://wiki.zmod.link/C5PRO/), which installs and updates HelixScreen itself
+- [Reforge](https://github.com/Klipper4FlashForge/firmware), which ships with HelixScreen
+- [OpenCreator](https://opencreatorcfw.github.io/), which offers HelixScreen as one of its touchscreen choices. Some Creator 5 printers have only 256 MB of memory; OpenCreator advises against HelixScreen on those when Klipper runs on the printer itself
+
+See the [Installation Guide](../INSTALL.md).
+
+**Status:** Tested on a Creator 5 Pro. HelixScreen recognizes OpenCreator and has its own settings for it, but the team has not tested it.
 
 ---
 
@@ -113,11 +119,11 @@ Runs on the K2's built-in screen and, unlike the K1, **works with stock firmware
 - **Hotend fan** shown in Fan Control without a dial: it runs with the heater and is never set from the screen
 - **Spaghetti detection**: during a print, HelixScreen runs the K2's own AI model on camera snapshots and can pause the print (see [Print Monitoring](print-monitoring.md#print-failure-detection)). Filament runout is detected and handled by the printer's firmware, which pauses the job; HelixScreen shows what the CFS decided and offers the recovery buttons
 
-**Requirements:** stock firmware. See [Installing on the K2 series](install-k2.md).
+**Requirements:** stock firmware, or [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) on a K2 Plus or K2 Pro. See [Installing on the K2 series](install-k2.md).
 
 **Status:** Tested, with CFS support.
 
-> **Community firmware:** the list above describes stock Creality firmware. Community firmware that brings its own rewritten CFS module is recognized and supported too, including load, unload and filament changes; see [Filament: CFS](filament.md#creality-filament-system-cfs). On the K2 Plus and K2 Pro, the Kalico-based community port (including Jacobean's firmware, which is recognized as itself) adds more with recent module versions:
+> **Community firmware:** the list above describes stock Creality firmware. Community firmware that brings its own rewritten CFS module is recognized and supported too, including load, unload and filament changes; see [Filament: CFS](filament.md#creality-filament-system-cfs). On the K2 Plus and K2 Pro, the Kalico-based community port (including [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/), which is recognized as itself) adds more with recent module versions:
 > - **Per-unit readings**: each CFS unit shows its own temperature and humidity
 > - **Filament Mapping**: the tool-to-slot choices you make when starting a print are sent to the CFS just before the print starts, and apply to that print only. If a mapping points at a slot the CFS cannot feed from, or at a unit that has stopped answering, the print does not start and HelixScreen tells you why. Older module versions have no Filament Mapping
 > - **Disconnected units**: a CFS unit that stops answering is marked **Disconnected** on its card until it comes back
@@ -168,6 +174,8 @@ A true four-toolhead changer, running on the U1's built-in 3.5" screen. Each hea
 - **Screws-tilt calibration** run through the firmware, with a check first that asks you to take the PEI sheet off the bed, because probing through it gives wrong results
 - **Motor vibration compensation** (firmware 2.2.0 and newer): runs from the **Vertical Artifact Compensation** tile under **Advanced > Calibration**, and once calibrated the same tile turns it on or off. See [Calibration](calibration.md)
 - **Calibrations started elsewhere**: when Fluidd or the Snapmaker app starts a calibration, a banner at the top of the screen names it, and the move and home controls are grayed out while the printer moves itself
+- **SpoolLink** (PAXX firmware): a spool you link to a head in HelixScreen reaches SpoolLink, and one the firmware names appears in HelixScreen
+- **Failure detection** settings under [Safety & Alerts](settings/safety.md#spaghetti-detection): spaghetti detection and the bed clear check, each with the High or Low level the printer reports
 - **Print-start tracking** and near-certain recognition. Z-offset baby steps are temporary: the firmware re-applies each head's own stored offset at every tool change. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
 **Requirements:** SSH access, through either stock firmware 1.2 or newer (its **Root access** option) or PAXX Extended Firmware (SSH on by default). Reinstall after any firmware update. See [Installing on the Snapmaker U1](install-u1.md).
@@ -202,7 +210,7 @@ An enclosed four-head tool changer with a chamber heater. HelixScreen runs on th
 **What works:**
 - **Four toolheads**: pick up and park a head from the screen, and see which head is mounted, which are docked and which have filament
 - **Load and Unload per head**, also for a docked head, if the printer has the macros from [wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes). The stock macros don't pick up the head first, so without the fixes **Pick up...** and **Park** take the place of these buttons. With the fixes, HelixScreen refuses to change heads, load or unload while a print is paused, because each of these can swap the head in the middle of the job
-- **Tool offsets** from the printer's own calibration are shown. HelixScreen doesn't change them
+- **Tool offsets** are shown. With the fixes' calibration macro, the **Tool offsets** tile opens the printer's own calibration, which asks before it saves (see [Calibration](calibration.md#wondermaker-zr-ultra-and-zr-ultra-s))
 - **Bed mesh** runs the printer's own leveling, and the **Z offset calibration** asks for the first head, which carries the bed probe
 - **Print start steps** by name: heating, cleaning, homing, bed mesh
 
@@ -230,9 +238,9 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 | Printer | What is special | Status |
 |---|---|---|
 | **Creality Sonic Pad** | Its own 32-bit ARM build for the Sonic Pad's screen. Needs [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), the only firmware tested; stock Creality OpenWrt is untested | Supported |
-| **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a factory white-balance setting for the camera | Tested |
+| **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a white-balance correction for its screen | Tested |
 | **Elegoo Centauri Carbon 2 / 2 Combo** | Recognized on [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/), with the Combo's [CANVAS](filament.md#elegoo-canvas) four-color unit. A user confirmed it on the printer's own screen; see [Installing on the Centauri Carbon 2](install-cc2.md) | Community |
-| **Sovol M1D Essential and Advanced** | Recognized automatically with its fixed head and six swappable nozzles, each with its own temperature. The Advanced also has its chamber heater. Its screen, touch and tool changes work on a real one; the rest is tested in simulation only so far. Its panel is mounted sideways: if the picture is, set `HELIX_DISPLAY_ROTATION=90` in `helixscreen.env`. HelixScreen turns the backlight on when it starts; screen sleep blacks the picture but leaves the light on. Pressure advance can't be tuned for the six nozzles that share one extruder motor | Preliminary |
+| **Sovol M1D Essential and Advanced** | Recognized automatically with its fixed head and six swappable nozzles, each with its own temperature. The Advanced also has its chamber heater. Its screen, touch and tool changes work on a real one; the rest is tested in simulation only so far. Its panel is mounted sideways: if the picture is, set `HELIX_DISPLAY_ROTATION=90` in `helixscreen.env`. HelixScreen turns the backlight on when it starts and off during screen sleep (not yet tried on the printer). Pressure advance can't be tuned for the six nozzles that share one extruder motor | Preliminary |
 | **Creality Hi** | Recognized automatically as a bed-slinger with optional CFS | Preliminary |
 
 ---
@@ -248,6 +256,7 @@ These filament systems are not tied to one printer model. HelixScreen detects th
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger
 - **Bondtech INDX** (one Smart Head with passive tools in a dock; HelixScreen shows up to 64, the lanes scrolling sideways when they do not all fit), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
 - **Anycubic ACE Pro** through Anycubic's native firmware, or the ValgACE, BunnyACE, DuckACE or ACEPRO driver
+- **Bambu AMS, BMCU, ACE Pro and Creality CFS units run by AFC**, each drawn as the real unit. Bambu AMS on AFC has not been tried on real hardware yet
 
 Details on each are in [Filament Management](filament.md#ams--multi-material-systems).
 
@@ -285,6 +294,8 @@ If your printer is not listed above, it still works, using generic detection ins
 - [Screen sharing and remote control](screen-sharing.md) from a browser, and as a webcam in Mainsail and Fluidd
 
 The printer database (more than 100 models, including Voron, RatRig, Prusa MK4, VzBot, Elegoo Neptune, Sovol, Anycubic, Artillery, FLSUN, Kingroon, Zero G and more) adds the finishing touches: your printer's name, picture, bed size and preset options. Printers added in 1.1 include the VzBot 330 and 235, the FLSUN S1, S1 Pro and T1 Pro, and the base Creality K2. A printer missing from the database loses only those details; every control above still works.
+
+**Printers with a serial stock screen.** Some printers ship with a DWIN, TJC or Nextion display, such as the Creality Ender 5 Plus and the Ender 3 V2. That kind of screen has its own processor and runs its UI from firmware stored in the panel, and the mainboard sends it commands over a serial line. HelixScreen needs a Linux display it can draw on, so it cannot run on those screens. Run it as a [remote screen](../INSTALL.md#remote-screen-setup-run-on-a-separate-device) on a touchscreen attached to the Klipper host (a Raspberry Pi with a DSI or HDMI touchscreen works) or on a separate device, and point it at the printer's Moonraker. Replacing the stock panel with that touchscreen gives the same result in the original mounting spot.
 
 ---
 

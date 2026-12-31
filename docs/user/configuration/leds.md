@@ -6,17 +6,17 @@ How HelixScreen remembers your light setup. Every key on this page is **per prin
 
 ---
 
-## Startup and remembered colour
+## Startup and remembered color
 
 | Key | Default | Range | What it does |
 |-----|---------|-------|--------------|
 | `leds.led_on_at_start` | `false` | `true` or `false` | Turns your lights on when Klipper becomes ready: every light your Home screen Light buttons control, or the chamber light when you have not placed one. A WLED strip gets up to 5 seconds to answer before HelixScreen falls back to the chamber light. **LED on at Start**. |
 | `leds.startup_brightness` | `80` | `0` to `100` | The brightness the lights come on at when `led_on_at_start` turns them on. It is independent of `last_brightness`, so lights can start at a fixed level wherever you left the slider. **Startup Brightness**, shown only while LED on at Start is on. |
 | `leds.keep_light_after_failure` | `false` | `true` or `false` | When a print pauses, fails or is canceled, turns the chamber light on and keeps it on until the next print starts or you switch it off. Printer firmware that switches the light off when idle (`led_idle_manager` on the K2 community firmware) is paused meanwhile. **Keep light on after a failed print**. |
-| `leds.last_color` | `"#FFFFFF"` | `"#RRGGBB"` | The last colour you used, remembered between sessions. A plain whole number such as `16777215` is also accepted. |
+| `leds.last_color` | `"#FFFFFF"` | `"#RRGGBB"` | The last color you used, remembered between sessions. A plain whole number such as `16777215` is also accepted. |
 | `leds.last_brightness` | `100` | `0` to `100` | The last brightness you used, remembered between sessions. |
 | `leds.last_white` | `0.0` | `0.0` to `1.0` | The last white-channel level for strips that have one. |
-| `leds.color_presets` | red, orange, green, cyan, blue, purple, pink | list of `"#RRGGBB"` | The preset colours in the colour picker. Whole numbers are also accepted. |
+| `leds.color_presets` | red, orange, green, cyan, blue, purple, pink | list of `"#RRGGBB"` | The preset colors in the color picker. Whole numbers are also accepted. |
 
 ---
 

@@ -26,7 +26,7 @@ moonraker-timelapse is a Moonraker component (`moonraker.conf`), not a Klipper o
 
 This flows through:
 1. `PrinterCapabilitiesState::set_hardware()` -- ORs `PrinterDiscovery::has_timelapse()` (a Klipper `[timelapse]` object, if one ever exists) with the component-detected value, so the hardware batch never clears a detected plugin, and sets the `printer_has_timelapse` subject
-2. XML bindings react: timelapse settings row shown (plugin installed) or setup row shown (plugin missing + webcam present)
+2. XML bindings react through `timelapse_recorder`: the settings row shows when something records, the setup row when nothing does and there is a webcam
 
 The advanced panel uses dual visibility binding for the setup row:
 ```xml
@@ -53,7 +53,7 @@ The firmware recorder outranks the plugin: that firmware can serve a stub `timel
 - `timelapse_capture_settings`: the settings overlay's mode, framerate and auto-render rows and the macro card.
 - `timelapse_mid_print`: the Print Status button.
 
-The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_timelapse`.
+The Timelapse Videos row (which also needs `platform_timelapse_viewer_supported`) and `has_any_preprint_options` still read `printer_has_timelapse`.
 
 **Writing.** Every switch calls `timelapse::set_recording()`, and a print start hands its toggle to `timelapse::note_start_choice()`. The plugin recorder posts the plugin's `enabled`. The firmware recorder keeps the choice per printer (`SettingsManager` `timelapse/choice`) and sends the database option's pre-start line when no print holds the machine; mid-print the choice waits for the next start, whose pre-start line carries it.
 
@@ -67,17 +67,24 @@ The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_
 
 | Step | Action |
 |------|--------|
-| 1. Check webcam | `api->get_webcam_list()` -- abort if none found |
-| 2. Check plugin | `api->get_timelapse_settings()` -- skip to done if already responding |
-| 3. SSH instructions | Show git clone + make install commands; user taps "Check Again" |
-| 4. Configure Moonraker | Download `moonraker.conf`, check/append `[timelapse]` + `[update_manager timelapse]` sections, upload. `[timelapse]` pins `snapshoturl` when the webcam's snapshot URL is relative and only a frontend port serves it (below) |
-| 5. Restart Moonraker | `api->restart_moonraker()` with 20 s disconnect suppression |
-| 6. Verify | Re-query `get_timelapse_settings()` after 8s delay, update capability state on success |
+| 1. Check webcam | `get_webcam_list()`; stops with Check Again if there is none |
+| 2. Check plugin | `get_timelapse_settings()`; if it answers, the wizard is done |
+| 3. Install plugin | `decide_timelapse_setup_path()` (`include/timelapse_local_installer.h`): with Moonraker on this host, HelixScreen clones and installs the plugin itself; otherwise it shows the SSH commands and a Check Again button |
+| 4. Configure Moonraker | Unless `moonraker.conf` already has `[timelapse]`: add `[timelapse]` and `[update_manager timelapse]` to `helixscreen.conf`, and the include line to `moonraker.conf`. `[timelapse]` pins `snapshoturl` when needed (below) |
+| 5. Restart Moonraker | `restart_moonraker()` with a `recovery_suppression::LONG` (20 s) suppression of the recovery dialog |
+| 6. Verify | Re-query the settings 8 s later and set the capability on success. Says so if `ffmpeg` is missing, with the command to install it |
+
+A local install, the config edit and the restart all wait while a print job holds the machine.
+
+**Klipper macros.** The plugin captures frames only once Klipper has loaded its `timelapse.cfg`. The
+wizard and the settings overlay share one card for that (`include/ui_timelapse_macro_card.h`):
+it includes the checkout's macro file from `helix_macros.cfg` and offers a Klipper restart, or,
+where it cannot, shows the `[include timelapse.cfg]` line to add.
 
 **Snapshot URL.** The plugin fetches frames on the Moonraker host with wget and turns a relative `snapshot_url` into `http://localhost<path>`, port 80. A browser resolves the same path against the frontend's origin, so on a printer whose Fluidd or Mainsail sits on another port (4408, 4409) the camera shows in the browser while every frame fails. When Moonraker runs on this host, `helix::timelapse_snapshot_pin()` (`include/timelapse_local_installer.h`) probes the first webcam's relative URL on port 80 and then on `kTimelapseFrontendPorts`, and the wizard writes the first that serves an image as `snapshoturl`. The webcam entry stays relative, which keeps it right for browsers and for other hosts. The K2 installer pins the same URL into an existing `[timelapse]` section that has none (`_pin_timelapse_snapshot_url` in `scripts/lib/installer/camera.sh`), and uninstall takes it out.
 
 Key patterns:
-- **Alive guard**: `std::shared_ptr<bool>` captures prevent callbacks from touching destroyed overlay
+- **Lifetime tokens**: `lifetime_.bg_cb()` drops replies for a closed overlay, and `is_current()` drops replies from an earlier run of the wizard
 - **Config modification**: `has_timelapse_section()` is a pure static function, public for testability (`tests/unit/test_timelapse_install.cpp`)
 - **Disconnect suppression**: `EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::LONG)` prevents the disconnect modal during intentional Moonraker restart
 
@@ -85,7 +92,9 @@ Key patterns:
 
 ## Settings UI
 
-`TimelapseSettingsOverlay` provides configuration when the plugin is installed. Opened from the "Timelapse" row in Advanced panel (visible when `printer_has_timelapse == 1`).
+`TimelapseSettingsOverlay` is opened from **Settings > Printing > Timelapse**, a row shown when
+`timelapse_recorder` is not 0. A firmware recorder shows only the enable switch; the other rows
+and the macro card need `timelapse_capture_settings`.
 
 | Setting | Options | API |
 |---------|---------|-----|
@@ -133,7 +142,7 @@ Every plugin read and write from `TimelapseState` goes through one queue (`queue
 - Shows a video/video-off icon via the `timelapse_button_icon` string subject, from `timelapse_enabled`
 - Calls `timelapse::set_recording()` on click
 - Is hidden unless `timelapse_mid_print` is 1, since a recorder that takes a change only at the next start cannot honor it during this print
-- Uses `helix::ui::queue_update()` to marshal UI updates from API callback thread to LVGL thread
+- Follows the recorder's subjects, so the icon changes when the state does
 
 This class also manages the light button (LED toggle) -- they share the same helper since both appear as action buttons on the print status panel.
 
@@ -151,9 +160,9 @@ The timelapse methods are on the `ITimelapseAPI` sub-API (`api->timelapse()`, de
 | `set_timelapse_values()` | POST | `/machine/timelapse/settings?mode=...&parkhead=...` |
 | `get_webcam_list()` | GET | `/server/webcams/list` |
 | `restart_moonraker()` | POST | `/server/restart` |
-| `render_timelapse()` | POST | `/machine/timelapse/render` |
-| `save_timelapse_frames()` | POST | `/machine/timelapse/saveframes` |
-| `get_last_frame_info()` | GET | `/machine/timelapse/lastframeinfo` |
+| `render_timelapse()` | POST | `/machine/timelapse/render` (sent as JSON-RPC `machine.timelapse.render`) |
+| `save_timelapse_frames()` | POST | `/machine/timelapse/saveframes` (JSON-RPC) |
+| `get_last_frame_info()` | GET | `/machine/timelapse/lastframeinfo` (JSON-RPC) |
 | `list_files("timelapse")` | GET | `/server/files/list?root=timelapse` |
 | `delete_file("timelapse/...")` | DELETE | `/server/files/timelapse/...` |
 
@@ -181,7 +190,7 @@ The moonraker-timelapse plugin emits `notify_timelapse_event` WebSocket notifica
 `TimelapseState::handle_timelapse_event()` dispatches based on the `action` field:
 
 - **`"newframe"`** -- increments `timelapse_frame_count` subject
-- **`"render"`** -- updates `timelapse_render_status` and `timelapse_render_progress`; triggers toast notifications at 25% progress boundaries to avoid UI spam
+- **`"render"`** -- updates `timelapse_render_status` and `timelapse_render_progress`; raises one toast when rendering starts and one when it ends
 
 ### Render Progress Notifications
 
@@ -218,7 +227,7 @@ The timelapse settings overlay manages videos:
 - **Render controls** - frame count with capture info (filename + date), progress bar with inline status text, Render Now button
 - **Video playback** - the in-app player (below) when this host has a decoder backend and the board can decode, else a QR code a phone scans to watch
 - **Delete with confirmation** - long-press card for delete option, confirmation dialog before removal
-- **Generation-based stale rejection** - `nav_generation_` and `thumb_generation_` counters prevent stale async callbacks from modifying UI after navigation changes
+- **Stale rejection** - `lifetime_` and `thumb_lifetime_` tokens drop replies that arrive after the view or the grid has gone
 
 **What a tap does** is one pure rule, `helix::timelapse::choose_video_open_action()`
 (`include/timelapse_playback.h`), which the card tap and History's open both follow:
@@ -357,9 +366,8 @@ The phone URL points at this screen, not at Moonraker: a phone Moonraker does no
 With no LAN address, or a share that cannot bind, the URL falls back to Moonraker's own from `phone_video_url()` (`src/print/timelapse_thumbnailer.cpp#phone_video_url`): `<http base>/server/files/timelapse/<file>`, percent-encoded, a loopback base swapped for the screen's LAN IPv4. With neither, the tap falls to the toast.
 
 **Thread safety:**
-- All subject updates via `helix::ui::queue_update()`
-- `alive_` shared_ptr pattern prevents callbacks after overlay destruction
-- `ScopedFreeze` on UpdateQueue during `clear_video_grid()` drain+destroy sequence
+- `TimelapseState` updates subjects on the main thread through its `AsyncLifetimeGuard`
+- The overlays' replies go through lifetime tokens
 
 ### Timelapse Thumbnailer
 
@@ -385,6 +393,8 @@ not by a hostname check in the thumbnailer.
 | `include/ui_overlay_timelapse_install.h` | Install wizard overlay class |
 | `src/ui/print/ui_overlay_timelapse_install.cpp` | Wizard step implementation |
 | `ui_xml/timelapse_install_overlay.xml` | Install wizard layout (step progress, SSH instructions, action button) |
+| `include/timelapse_local_installer.h` | Local install decision and recipe, snapshot pin, macro setup decision |
+| `include/ui_timelapse_macro_card.h`, `ui_xml/components/timelapse_macro_card.xml` | The card that gets the plugin's Klipper macros loaded |
 | `include/ui_overlay_timelapse_settings.h` | Settings overlay class |
 | `src/ui/print/ui_overlay_timelapse_settings.cpp` | Settings fetch/save, event handlers |
 | `ui_xml/timelapse_settings_overlay.xml` | Settings layout (toggles, dropdowns) |
@@ -427,8 +437,7 @@ not by a hostname check in the thumbnailer.
 | `include/ui_overlay_timelapse_player.h` | The in-app player overlay |
 | `ui_xml/timelapse_player_overlay.xml` | Player layout (frame, bars, scrub, E-stop) |
 | `tests/unit/test_timelapse_playback.cpp` | Tests for the pure player rules |
-| `tests/unit/test_timelapse_player_decoder.cpp` | Worker lifetime over a fake source: stop, seek, pause, end |
-| `tests/unit/test_timelapse_player_decoder.cpp` | The ffmpeg child: frames, end, timeout, reaping |
+| `tests/unit/test_timelapse_player_decoder.cpp` | Worker lifetime over a fake source (stop, seek, pause, end), and the ffmpeg child |
 | `tests/unit/test_timelapse_yuv.cpp` | YUV crop, matrix, layouts and byte order |
 | `include/display_format.h` | `format_short_date()` for smart date display |
 | `src/settings/locale_formats.cpp` | `format_localized_short_date()` with 4 locale patterns |

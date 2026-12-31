@@ -72,7 +72,7 @@ lv_subject_set_int(&connection_ready, 1);
 
 ```
 helixscreen/
-├── ui_xml/                    # ~280 top-level XML files, loaded at runtime
+├── ui_xml/                    # ~350 top-level XML files, loaded at runtime
 │   ├── globals.xml            # Theme constants, responsive tokens
 │   ├── styles.xml             # Shared cross-file styles
 │   ├── app_layout.xml         # Root: navbar + content area
@@ -81,7 +81,7 @@ helixscreen/
 │   ├── *_overlay.xml          # Overlays
 │   ├── *_modal.xml            # Dialog modals
 │   ├── icon.xml               # Icon component
-│   └── components/            # ~200 reusable components (panel_widget_*, rows, ...)
+│   └── components/            # ~340 reusable components (panel_widget_*, rows, ...)
 │                              # (text_heading/text_body/text_small/spinner are
 │                              #  C++-registered widgets, not XML files)
 ├── src/
@@ -232,8 +232,8 @@ A page per data item still goes through `ui_carousel_add_item`.
 `header_bar` does this with its `header_content` strip (between the title
 region and the actions slot). A slot widget should be `width="content"` and
 not clickable, so an unfilled slot costs its container no layout and steals no
-taps. The slot centres its flex track, so a child shorter than the header sits
-on the title's centre line.
+taps. The slot centers its flex track, so a child shorter than the header sits
+on the title's center line.
 
 A screen's own header buttons go in the `actions` slot at the bar's right end:
 `<header_bar-actions>`, or `<overlay_panel-actions>` in a view extending
@@ -255,7 +255,7 @@ its whole slot below the small tier).
 
 Subjects are observable data containers that automatically update bound widgets.
 Declaring them in XML - the `<subjects>` block, the `int`/`string`/`float`/`color`
-types, and component vs. global scope - is engine behaviour:
+types, and component vs. global scope - is engine behavior:
 [`BINDINGS.md` § *Subjects*](../../lib/helix-xml/docs/BINDINGS.md#subjects). What
 follows is the C++ side: how HelixScreen creates and registers them.
 
@@ -356,7 +356,7 @@ The `@` prefix on `ui_button`'s `text` attribute marks a value as a subject refe
 <lv_label bind_text="temp_value" bind_text-fmt="%.1f°C"/>
 
 <!-- Bind slider value to integer subject -->
-<lv_slider bind_value="volume" range="0 100"/>
+<lv_slider bind_value="volume" min_value="0" max_value="100"/>
 ```
 
 > **Reactive color:** there is no `bind_style_<prop>` attribute handler. To make a
@@ -411,8 +411,8 @@ Rules:
     <!-- Hide when current_step == 1 -->
     <bind_flag_if_eq subject="current_step" flag="hidden" ref_value="1"/>
 
-    <!-- Disable when level >= 100 -->
-    <bind_flag_if_ge subject="level" flag="disabled" ref_value="100"/>
+    <!-- Take taps only while level < 100 -->
+    <bind_flag_if_lt subject="level" flag="clickable" ref_value="100"/>
 </lv_obj>
 ```
 
@@ -422,12 +422,12 @@ they do, and the two-way rule that makes a *non*-matching bind actively remove t
 flag rather than abstain, are in
 [`BINDINGS.md` § *Binding elements*](../../lib/helix-xml/docs/BINDINGS.md#binding-elements).
 
-**Supported Flags:** `hidden`, `clickable`, `checkable`, `scrollable`, `disabled`, `ignore_layout`, `floating`
+**Common flags:** `hidden`, `clickable`, `checkable`, `scrollable`, `ignore_layout`, `floating`, `event_bubble`, `overflow_visible`. `disabled` is a state, not a flag: use `bind_state_if_*`.
 
 #### Conditional State Bindings
 
 `bind_state_if_eq` and its five comparison siblings (plus the `cond=` form) toggle an
-`lv_state_t` instead of a flag - same shape, same two-way behaviour, see
+`lv_state_t` instead of a flag - same shape, same two-way behavior, see
 [`BINDINGS.md` § *Binding elements*](../../lib/helix-xml/docs/BINDINGS.md#binding-elements).
 
 ```xml
@@ -505,7 +505,7 @@ stacked on the container's origin, same x, same y. Nothing warns.
 <style name="list_wide"  layout="flex" flex_flow="column"/>
 ```
 
-Symptom to recognise: `helix-screen ctl geom <container> 3` reports every child at identical
+Symptom to recognize: `helix-screen ctl geom <container> 3` reports every child at identical
 `x`/`y`, and the container's height collapses to one row. See
 `ui_xml/ams_environment_overlay.xml` for a worked example (#1192).
 
@@ -878,7 +878,7 @@ box where they get clipped away and look like they were never created.
 </lv_obj>
 ```
 
-Symptom to recognise: `ctl geom` reports the row at a few px (its padding alone)
+Symptom to recognize: `ctl geom` reports the row at a few px (its padding alone)
 and the children at `h=0`. Real example: prestonbrown/helixscreen#1208.
 
 #### Text never wraps inside a `flex_grow` column
@@ -920,6 +920,8 @@ A label that is a direct child of a container with a real width (a `width="100%"
 column view, say) needs only its own `width="100%" long_mode="wrap"` - there is
 no grow column in between to neutralise. `ui_xml/setting_slider_row.xml` is that
 shape; the other `setting_*_row.xml` components are the three-attribute shape.
+`tests/unit/test_settings_rows.cpp` asserts that a wrapped row label is taller than
+one line and never wider than the row.
 
 Reach for `long_mode="dots"` instead when the row must stay exactly one line
 (filenames, spool names) - then a determinate width is still required, and the
@@ -990,9 +992,6 @@ with one, sets `wrap_at_spaces="true"`:
   sized to the text fits the lines shown.
 
 Regression cover: `tests/unit/test_label_text_layout.cpp`.
-
-Regression cover: `tests/unit/test_settings_rows.cpp` asserts the
-wrapped label is taller than one line and never wider than the row.
 
 #### Flex Alignment (Three Properties - You Need ALL THREE to Center!)
 
@@ -1222,7 +1221,7 @@ Semantic button with variant-based styling and auto-contrast text.
 
 **Built-in defaults:** Responsive `button_height` (48/52/72px), `border_radius`, auto-contrast text color
 
-**XML children:** A `ui_button` with no `icon`, no `text` and no layout of its own takes its children from XML and centres them on every axis, so a `flex_flow` row of icon plus caption lines up with a text button beside it. `style_flex_*` attributes on the button override the centring.
+**XML children:** A `ui_button` with no `icon`, no `text` and no layout of its own takes its children from XML and centers them on every axis, so a `flex_flow` row of icon plus caption lines up with a text button beside it. `style_flex_*` attributes on the button override the centering.
 
 **Reactive text with subject binding:**
 
@@ -1252,9 +1251,8 @@ button outgrows a small panel. Both need the button to carry an icon and a label
 
 ```xml
 <!-- Icon over label on tiny and micro panels (ui_breakpoint <= 1), row layout above.
-     From ui_xml/print_status_panel.xml: a stacked button fills its growable row. -->
-<ui_button name="btn_tune" flex_grow="1" icon="tune" text="Tune"
-           translation_tag="Tune" stacked_if_bp_lte="1"/>
+     A stacked button fills its growable row. -->
+<ui_button name="btn_tune" flex_grow="1" icon="tune" text="Tune" stacked_if_bp_lte="1"/>
 
 <!-- Icon-only while ui_breakpoint == 1 -->
 <ui_button icon="stop" text="Stop" label_hidden_if_bp_eq="1"/>
@@ -1263,7 +1261,7 @@ button outgrows a small panel. Both need the button to carry an icon and a label
 | Attr | Effect |
 |------|--------|
 | `stacked_if_bp_lte="N"` | While `ui_breakpoint <= N`, restacks the button icon-over-label - the create-time `icon_position="top"` recipe - and sets its height to 100% of its parent, so a stacked button fills the growable row it lives in. Above `N` the button returns to the row layout and fixed `button_height` it declared at create time. |
-| `stacked_subject="S"` + `stacked_if_eq="N"` | Stacks the button as above while int subject `S` equals `N`, and returns it to the row layout otherwise, following `S` live. The subject spelling of `stacked_if_bp_lte`, for a condition the breakpoint alone does not express: point it at a `<subject_expr>`. An empty `S` installs no binding. From ui_xml/components/ams_sidebar.xml, whose `ams_actions_stacked` stacks the action buttons in landscape and in narrow portrait cells and lays them icon-beside-label in a portrait 2x2 cell. |
+| `stacked_subject="S"` + `stacked_if_eq="N"` | Stacks the button as above while int subject `S` equals `N`, and returns it to the row layout otherwise, following `S` live. The subject spelling of `stacked_if_bp_lte`, for a condition the breakpoint alone does not express: point it at a `<subject_expr>`. An empty `S` installs no binding. From ui_xml/components/ams_sidebar.xml, whose `ams_actions_stacked` stacks the action buttons below the medium breakpoint. |
 | `icon_fit="auto"` | Shows the icon beside the label only while the button's width holds both, and the label alone otherwise; the op-state check and spinner follow. Measured, so it holds at any size, unlike a breakpoint. Give the button `width="0"` and `flex_grow` so its share does not depend on the icon; its minimum is the label's width. While a `label_hidden_*` binding collapses the label the icon always shows. |
 | `icon_fit="icon"` | The reverse call: the icon always shows (op-state check and spinner stay in its slot), and the label shows beside it only while the button's width holds both. Its minimum is the icon slot plus padding, so the button gives up width first. Same `width="0"` + `flex_grow` advice. A `label_hidden_*` binding still hides the label. |
 | `label_hidden_if_bp_eq="N"` | Hides the button's label while `ui_breakpoint == N`, collapsing it to icon-only; every other rung shows the label. The `ui_breakpoint` spelling of the pair below. |
@@ -1287,6 +1285,7 @@ and a callback, never a width, height, radius or color (the gate refuses them).
 | `collapse` | `auto` (default): icon and text where the header has room, the icon alone on micro and tiny and in portrait below the large breakpoint. A text-only action keeps its text. `narrow`: the icon alone only in portrait below the medium breakpoint. `never` keeps the text everywhere |
 | `callback` | the clicked callback; an `event_cb` child instead also works, exactly one of the two: the gate fails an action with neither and warns on both |
 | `hidden` | the initial hidden flag, for a button its own binding reveals |
+| `click_sound` | `false` for an action that makes its own sound |
 
 Bindings written as its children act on the button: `bind_flag_if*` hides it,
 `bind_state_if*` disables it.
@@ -1318,7 +1317,7 @@ it never reaches the circle's edge. The per-breakpoint values of `#header_button
 |---------|-------|
 | An element in `<header_bar-actions>` / `<overlay_panel-actions>` other than `<header_action>` or a `bind_*` acting on the slot | error |
 | A `header_action` child other than `bind_*` and `event_cb` | error |
-| An attribute outside `name`, `icon`, `text`, `text_tag`, `role`, `collapse`, `callback`, `hidden` | error |
+| An attribute outside `name`, `icon`, `text`, `text_tag`, `role`, `collapse`, `callback`, `hidden`, `click_sound` | error |
 | A `role` other than `primary` / `neutral` / `danger`, a `collapse` other than `auto` / `never` / `narrow` | error |
 | Neither `icon` nor `text` | error |
 | Neither `callback=` nor an `event_cb` child (a button that does nothing) | error |
@@ -1363,7 +1362,7 @@ Markdown viewer widget that renders markdown content as native LVGL widgets. Wra
 <ui_markdown bind_text="update_release_notes" width="100%"/>
 
 <!-- Static content -->
-<ui_markdown text="# Hello\nSome **bold** text" width="100%"/>
+<ui_markdown text="# Hello&#10;Some **bold** text" width="100%"/>
 ```
 
 **Attributes:**
@@ -1395,9 +1394,10 @@ The widget automatically picks up colors, fonts, and spacing from the active the
 | Element | Font Token | Color Token |
 |---------|-----------|-------------|
 | Body text | `font_body` | `text` |
-| H1 | `font_heading` | `primary` |
+| H1 | `font_xl` | `primary` |
 | H2 | `font_heading` | `secondary` |
-| H3-H4 | `font_body` | `text` |
+| H3 | `font_body_bold` | `secondary` |
+| H4 | `font_body_bold` | `text_subtle` |
 | H5-H6 | `font_small` | `text_muted` |
 | Inline code | `font_small` | `text` on `elevated_bg` |
 | Code blocks | `font_small` | `text` on `elevated_bg` |
@@ -1406,7 +1406,7 @@ The widget automatically picks up colors, fonts, and spacing from the active the
 
 Spacing uses `space_sm` (paragraph), `space_xxs` (line), and `space_lg` (list indent).
 
-Bold and italic use faux rendering (letter spacing for bold, underline for italic) since separate bold/italic font files are not shipped.
+Bold uses the `font_body_bold` face. No italic font is shipped, so italic renders as underline.
 
 **Usage Pattern -- Scrollable Container:**
 
@@ -1449,7 +1449,7 @@ The widget is registered via `ui_markdown_init()` in `xml_registration.cpp`. Thi
 - No image/link support -- markdown images and hyperlinks are not rendered
 - LVGL spangroups do not support per-span background styles, so inline code background color (`code_bg_color`) has no visible effect
 - Theme changes at runtime do not automatically re-style existing markdown widgets (the style is applied at creation time)
-- The `text` attribute in XML does not support literal newlines; use `\n` for line breaks in static content
+- A newline in the static `text` attribute must be written `&#10;`; a literal `\n` is not converted
 - When using `bind_text`, the observer does not use `ObserverGuard` -- the observer is cleaned up automatically when the widget is deleted via LVGL's built-in observer-object tracking
 
 #### moves_machine
@@ -1458,7 +1458,7 @@ The widget is registered via `ui_markdown_init()` in `xml_registration.cpp`. Thi
 
 **Jogs.** A move the user steers by hand (a jog, a typed coordinate) stays live on a paused print, so it binds `user_jog_blocked` instead: a print Preparing or Printing, the spools latch, or a firmware routine. The send side asks `helix::user_jog_allowed()` (`include/bed_plate_context.h`).
 
-**Derived guards.** A control whose toolhead risk depends on what a tap would do *now* cannot carry `moves_machine`, which always applies. It binds a C++-published guard subject instead, `<bind_state_if_eq subject="<name>" state="disabled" ref_value="1"/>`, where the subject reads 1 only while `machine_motion_blocked` does and the tap would command the machine. The census counts such a binding as a guard only when `DERIVED` in `scripts/check_toolhead_census.py` lists it, verbatim, with the exact controls (file and widget name) allowed to carry it, so a jog or home button cannot borrow it. The one entry today is `z_offset_save_motion_blocked` on the Save Z-Offset buttons ([MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md#which-material-a-save-writes)). The C++ action must still refuse the blocked case itself.
+**Derived guards.** A control whose toolhead risk depends on what a tap would do *now* cannot carry `moves_machine`, which always applies. It binds a C++-published guard subject instead, `<bind_state_if_eq subject="<name>" state="disabled" ref_value="1"/>`, where the subject reads 1 only while `machine_motion_blocked` does and the tap would command the machine. The census counts such a binding as a guard only when `DERIVED` in `scripts/check_toolhead_census.py` lists it, verbatim, with the exact controls (file and widget name) allowed to carry it, so a jog or home button cannot borrow it. The entries are `z_offset_save_motion_blocked` on the Save Z-Offset buttons ([MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md#which-material-a-save-writes)) and `guided_load_motion_blocked` on the guided load dialog's buttons. The C++ action must still refuse the blocked case itself.
 
 #### Why a control is locked
 
@@ -1479,12 +1479,13 @@ The mark is an event callback the engine never fires, so unmarked widgets carry 
 
 #### home_action_tile
 
-One centred icon over one label, filling its cell (`ui_xml/components/home_action_tile.xml`). The home action tiles and every cell of the Controls panel's Calibration & Tools card (through `calib_tile.xml`, which sizes the cell), plus Motors Off on its Position card, are built from it, so a row of them aligns by construction. Extend its props rather than hand-building a look-alike cell.
+One centered icon over one label, filling its cell (`ui_xml/components/home_action_tile.xml`). The home action tiles and every cell of the Controls panel's Calibration & Tools card (through `calib_tile.xml`, which sizes the cell), plus Motors Off on its Position card, are built from it, so a row of them aligns by construction. Extend its props rather than hand-building a look-alike cell.
 
 | Prop | Default | Purpose |
 |------|---------|---------|
 | `icon`, `icon_variant`, `icon_size` | `power`, `secondary`, `#icon_size` | The glyph |
 | `label`, `label_tag` | empty | The label and its translation tag |
+| `label_width` | `content` | `content` keeps the label on one line; `100%` wraps a long one inside the tile |
 | `callback` | empty | Clicked callback on the inner button |
 | `disabled_cond` | `0 eq 1` | Whole expression; the default can never be true |
 | `label_hidden_cond` | `show_widget_labels eq 0` | Whole expression; a cell outside the home grid can follow the breakpoint instead |
@@ -1613,16 +1614,19 @@ beat the bound style (see Rule 6). Examples:
 
 ### Part Selectors
 
-Many widgets have styleable parts:
+Many widgets have styleable parts. Inline, append the part or state to the
+property with `-` (`style_bg_color-knob`, `style_bg_color-knob-pressed`). A `:` is
+ignored with a warning. In a `selector="..."` attribute, join them with `|`
+(`selector="indicator|pressed"`).
 
 ```xml
 <!-- Style slider knob separately -->
-<lv_slider style_bg_color="#333333"
-           style_bg_color:indicator="#primary_color"
-           style_bg_color:knob="#ffffff"/>
+<lv_slider style_bg_color="0x333333"
+           style_bg_color-indicator="#primary"
+           style_bg_color-knob="0xffffff"/>
 
 <!-- Hide spinner background track -->
-<lv_spinner style_arc_opa:main="0"/>
+<lv_spinner style_arc_opa-main="0"/>
 ```
 
 | Part | Widgets |
@@ -1679,7 +1683,7 @@ first:
 <style name="t" transition="opa 200ms ease_out" transition_duration="55"/>
 ```
 
-**A bad value warns by name and is refused - it never guesses.** An unrecognised
+**A bad value warns by name and is refused - it never guesses.** An unrecognized
 `transition_easing`, longhand or shorthand, warns and falls back to `linear`, exactly
 like an omitted easing. A duration or delay that is not a plain non-negative integer
 (optionally `ms`-suffixed) warns and is refused the same way; a value ending in a
@@ -1776,7 +1780,7 @@ extending this feature rather than working around it:
   bits arithmetically blended and the result handed to the draw pass as a pointer -
   a crash. Nothing in LVGL itself validates this when a transition is built, so the
   XML parser is the only place a bad property is ever caught, which is why an
-  unrecognised or non-interpolatable property in `transition_props` refuses the
+  unrecognized or non-interpolatable property in `transition_props` refuses the
   whole transition rather than warning and continuing.
 - **The style owns its transition descriptor and its property array.**
   `lv_xml_style_t` (`lib/helix-xml/src/xml/lv_xml_style.h`) frees the previous
@@ -1863,13 +1867,14 @@ A row in a data list is a component created per item with
 tapped from the event's user data, declared in the component:
 
 ```xml
-<!-- ui_xml/hardware_issue_row.xml -->
+<!-- ui_xml/hardware_issue_row.xml (trimmed) -->
 <api>
     <prop name="index" type="int" default="0"/>
+    <prop name="primary" type="string" default=""/>
 </api>
-<view extends="lv_obj">
-    <ui_button name="btn_ignore" text="Ignore">
-        <event_cb trigger="clicked" callback="on_hardware_issue_ignore" user_data="$index"/>
+<view extends="severity_card">
+    <ui_button name="primary_btn" text="$primary">
+        <event_cb trigger="clicked" callback="on_hardware_row_primary" user_data="$index"/>
     </ui_button>
 </view>
 ```
@@ -1880,15 +1885,15 @@ reads the index back with `helix::ui::event_user_int(e)`
 for a binding with no number:
 
 ```cpp
-const std::string index = std::to_string(issue_names_.size());
-const char* attrs[] = {"severity", sev, "message", msg, "index", index.c_str(), nullptr};
+const std::string index = std::to_string(rows_.size());
+const char* attrs[] = {"severity", severity, "message", message, "index", index.c_str(), nullptr};
 lv_obj_t* row = static_cast<lv_obj_t*>(lv_xml_create(list, "hardware_issue_row", attrs));
-helix::ui::set_row_label_text(row, "hardware_name", issue.hardware_name.c_str());
-issue_names_.push_back(issue.hardware_name);
+helix::ui::set_row_label_text(row, "hardware_name", item.name.c_str());
+rows_.push_back(item);
 
 // The callback, registered once for every row:
 const auto index = helix::ui::event_user_int(e);
-if (!index || *index < 0 || static_cast<size_t>(*index) >= self.issue_names_.size()) {
+if (!index || *index < 0 || static_cast<size_t>(*index) >= self.rows_.size()) {
     return;
 }
 ```

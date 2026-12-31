@@ -18,12 +18,12 @@ reference you return to; each topic lives in exactly one place:
 ## Quick Start
 
 ```bash
-make -j
+make
 ./build/bin/helix-screen --test  # Mock printer, INFO logs (-vv for DEBUG)
 ```
 
 Environment setup and dependencies per OS: → [ONBOARDING.md](ONBOARDING.md).
-Build targets beyond `make -j` (`make build`, `make dev`, `make V=1`, clean
+Build targets beyond `make` (`make build`, `make dev`, `make V=1`, clean
 targets, cross-compilation): → [BUILD_SYSTEM.md](BUILD_SYSTEM.md).
 
 ## Running the Application
@@ -135,8 +135,8 @@ For cross-compilation, patches, and advanced options, see **[BUILD_SYSTEM.md](BU
 
 | Level | Flag | Use For |
 |-------|------|---------|
-| WARN | (default) | Errors and warnings only |
-| INFO | `-v` | User-visible milestones |
+| WARN | (always) | Errors and warnings |
+| INFO | (default), `-v` | User-visible milestones |
 | DEBUG | `-vv` | Troubleshooting, summaries |
 | TRACE | `-vvv` | Per-item loops, wire protocol |
 
@@ -153,7 +153,7 @@ When to use each level in your own code, and the spdlog-only rule (never
 
 **Viewing logs on Linux:**
 ```bash
-journalctl -t helix -f              # systemd
+journalctl -t helix-screen -f       # systemd
 tail -f /var/log/helix-screen.log   # file
 ```
 
@@ -268,7 +268,7 @@ make compile_commands  # Generates compile_commands.json (requires bear)
 
 1. **Edit code** in `src/` or `include/`
 2. **Edit XML** in `ui_xml/` — **no rebuild, no restart needed** (hot reload is ON by default; see below)
-3. **Build** with `make -j` (only when C++ changes)
+3. **Build** with `make` (only when C++ changes)
 4. **Test** with `./build/bin/helix-screen --test -vv`
 5. **Screenshot** with S key or `./scripts/screenshot.sh`
 6. **Commit** working incremental changes
@@ -278,7 +278,7 @@ make compile_commands  # Generates compile_commands.json (requires bear)
 | Change Type | Location | Rebuild? | Hot Reload? |
 |-------------|----------|----------|-------------|
 | Layout, styling, colors | `ui_xml/*.xml` | **No** | **Yes** — ON by default for native builds |
-| Logic, bindings, handlers | `src/*.cpp`, `include/*.h` | Yes (`make -j`) | No |
+| Logic, bindings, handlers | `src/*.cpp`, `include/*.h` | Yes (`make`) | No |
 | Theme colors | `assets/config/themes/defaults/*.json` | No — just restart | No |
 | Translations | `translations/*.yml` (e.g. `translations/en.yml`) | Yes (code generation step) | No |
 
@@ -389,10 +389,11 @@ The pre-commit hook auto-formats code (clang-format) and runs quality checks.
 
 ```cpp
 // ✅ CORRECT: Class-based panel
-class MotionPanel : public PanelBase {
+class MotionPanel : public OverlayBase {
 public:
-    explicit MotionPanel(lv_obj_t* parent);
-    void show() override;
+    MotionPanel();
+    void init_subjects() override;
+    lv_obj_t* create(lv_obj_t* parent) override;
 };
 
 // ❌ AVOID: Function-based (legacy)

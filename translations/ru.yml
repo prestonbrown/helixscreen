@@ -169,7 +169,6 @@ translations:
   ', also {}': ', также {}'
   '- Check [resonance_tester] in printer.cfg': '- Проверьте блок [resonance_tester] в printer.cfg'
   '- Ensure ADXL345 is connected': '- Убедитесь, что ADXL345 подключен'
-  '- Try Measure Noise first': '- Сначала попробуйте измерить шум акселерометра'
   -- A: -- А
   -- V: -- В
   -- W: -- Вт
@@ -825,7 +824,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Крупный шаг, пока бумага впервые не начнёт цепляться, затем 0.01. Никогда не вдавливайте сопло в стол."
   'Big steps: keep a finger on Back up one step.': 'Крупные шаги: держите палец на кнопке «На шаг выше».'
   Black: Чёрный
-  Blade change and parking: 'Замена лезвия и парковка'
   Blob: 'Капля'
   Block top to heatsink top: 'От верха блока до верха радиатора'
   Blocked: Заблокирован
@@ -2895,6 +2893,7 @@ translations:
   Hub & Cutter: 'Хаб и резак'
   Hub Bowden Length: 'Длина боудена хаба'
   Hub Cutter: 'Резак хаба'
+  Hub cutter, Bowden distances and retraction: Резак хаба, длины боудена и ретракция
   'Hub output': 'Выход хаба'
   'Hub: clear': 'Хаб: свободен'
   'Hub: filament': 'Хаб: филамент'
@@ -3213,7 +3212,7 @@ translations:
   Lane: Канал
   Lane Settings: Настройки канала
   Lane name contains invalid characters: 'Имя канала содержит недопустимые символы'
-  Lane tests and motor resets: 'Тесты каналов и сброс моторов'
+  Lane tests, blade change, parking and brush cleaning: Тесты каналов, замена лезвия, парковка и очистка щётки
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'Мотор канала {1} вращается, но его датчик движения не видит движения: филамент запутался на катушке, трубка PTFE пережата или проскальзывает приводной ролик.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
@@ -4454,7 +4453,6 @@ translations:
   'Preset ID: {}': 'ID пресета: {}'
   Presets: Пресеты
   Presets come from the WLED device. Edit them in the WLED app.: Пресеты берутся с устройства WLED. Изменяйте их в приложении WLED.
-  Press Abort to stop: Нажмите «Прервать», чтобы остановить
   Press Scan to search: Нажмите «Поиск» для сканирования
   Pressure Advance Tuning: Настройка Pressure Advance
   Pressure advance: Pressure Advance
@@ -4466,6 +4464,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} записывается в раздел {}."
   Pressure on the bed: Давление на стол
   'Pressure:': 'Давление:'
+  Press Stop to end the test: Нажмите «Стоп», чтобы завершить тест
   Press {}'s lever and pull the filament out.: 'Нажмите рычаг канала {} и вытяните филамент.'
   Press {}'s lever on {} and pull the filament out.: 'Нажмите рычаг канала {} на {} и вытяните филамент.'
   Pressed: Нажата
@@ -5200,7 +5199,6 @@ translations:
   Save tip forming: 'Сохранить формирование кончика'
   Save to Config: "Сохранить в конфигурацию"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "Сохранить в конфигурацию записывает значение в секцию экструдера; Klipper сохранит его после перезапуска."
-  Save to Config writes them to the extruder section and restarts Klipper.: "Сохранить в конфигурацию записывает их в секцию экструдера и перезапускает Klipper."
   "Save to Config and Discard both restart Klipper.": "«Сохранить в конфигурацию» и «Отменить» перезапускают Klipper."
   "Save to Config keeps Klipper running. Discard restarts it.": "«Сохранить в конфигурацию» не останавливает Klipper. «Отменить» перезапускает его."
   Save to Spool: Сохранить на катушку
@@ -5208,7 +5206,7 @@ translations:
   Save to the printer config?: "Сохранить в конфигурацию принтера?"
   Save writes the print's material; off, it saves one offset for every print: "Сохранение пишет материал печати; выкл. — одно смещение для всех печатей"
   Save writes the shaper to your printer.: '«Сохранить» записывает шейпер в принтер.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Сохранить записывает эти значения в секцию экструдера конфигурации и перезапускает Klipper. Оставить применяет их до следующего перезапуска."
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Сохранить записывает эти значения в секцию экструдера конфигурации. Оставить применяет их до следующего перезапуска.
   Save {}: 'Сохранить {}'
   Save {} mm for {}? Other materials keep their own offsets.: "Сохранить {} мм для {}? Другие материалы сохранят свои смещения."
   Saved: 'Сохранено'
@@ -5434,7 +5432,7 @@ translations:
   Set up: Настроить
   Set up your label printer in Settings: Настройте принтер этикеток в Настройках
   Set what is really selected and loaded. Nothing moves.: 'Укажите, что на самом деле выбрано и загружено. Ничего не двигается.'
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Задаёт значение по умолчанию для всех филаментов этого экструдера и перезапускает Klipper.'
+  Sets the default for every filament on this extruder.: Задаёт значение по умолчанию для всех филаментов этого экструдера.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Задаёт значение по умолчанию для всех филаментов этого экструдера. Значение, сохранённое для катушки или канала, заменяет его, пока эта катушка загружена.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
@@ -6776,6 +6774,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Это сбросит все настройки к значениям по умолчанию. Это действие нельзя отменить.
   This will restart Klipper firmware. Any active operations will be interrupted.: Прошивка Klipper будет перезапущена. Активные операции будут прерваны.
   This will restart Klipper.: Это перезапустит Klipper.
+  This will restart Klipper. The running print will be lost.: Это перезапустит Klipper. Текущая печать будет потеряна.
   This will restore the default jog step distances for all three modes.: Это восстановит шаги перемещения по умолчанию для всех трёх режимов.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Смещение по Z будет сохранено, и Klipper перезапустится для записи конфигурации. Принтер ненадолго отключится.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

@@ -57,7 +57,7 @@ To add an icon:
 2. Change the **Name** if you like: 1 to 32 lowercase letters, digits, `-` or `_`.
 3. Press **Upload icon**.
 
-The printer reads the whole picture before it keeps it, and an upload never replaces an icon already on the printer. Then pick it from a tile's **Configure** on the printer, under **Your icons** (see [Your own icons](../home-edit-mode.md#your-own-icons)).
+The printer reads the whole picture before it keeps it, and an upload never replaces an icon already on the printer. The printer holds up to 64 icons. Then pick it from a tile's **Configure** on the printer, under **Your icons** (see [Your own icons](../home-edit-mode.md#your-own-icons)).
 
 **Download** saves an icon's file to your computer, and **Delete** removes it from the printer. An icon a tile shows can't be deleted: pick another icon for that tile first. **Revert** undoes the last upload or delete made from this page.
 
@@ -65,7 +65,8 @@ The printer reads the whole picture before it keeps it, and an upload never repl
 
 ## Debug bundle
 
-The **Debug bundle** card makes the same bundle **Settings > Help & About** makes on the printer: HelixScreen's log, the Klipper and Moonraker logs, settings and system details, with secrets removed. 
+The **Debug bundle** card makes the same bundle **Settings > Help & About** makes on the printer: HelixScreen's log, the Klipper and Moonraker logs, settings and system details, with secrets removed.
+
 **To send it to the developers:**
 
 1. Press **Send bundle** and wait up to two minutes.

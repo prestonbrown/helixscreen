@@ -10,7 +10,7 @@ The **Layout** tab arranges HelixScreen's home screen from your computer, with a
 
 The middle of the page shows the home screen at its real shape, with the navigation bar where your printer has it.
 
-- **Add a widget:** click it in the **Widgets** list on the left. Widgets your printer can't use right now (for example a chamber temperature without a chamber sensor) are greyed out; hover over one to see why.
+- **Add a widget:** click it in the **Widgets** list on the left. Widgets your printer can't use right now (for example a chamber temperature without a chamber sensor) are grayed out; hover over one to see why.
 - **Move a widget:** drag it.
 - **Resize a widget:** drag its bottom-right corner. Each widget only grows and shrinks to sizes it can draw.
 - **Remove a widget:** select it and press the Delete or Backspace key, or click **Remove** in the panel under **On the screen now**.

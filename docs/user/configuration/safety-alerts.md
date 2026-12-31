@@ -1,6 +1,6 @@
 # Safety, Alerts and Screen Lock
 
-Confirmation dialogs, cancel behaviour, print-failure detection, notifications and the optional PIN lock. All of these are **per screen** unless a row says otherwise. See [Settings: Safety & Alerts](../guide/settings/safety.md) and [Security](../guide/security.md) for the walkthroughs.
+Confirmation dialogs, cancel behavior, print-failure detection, notifications and the optional PIN lock. All of these are **per screen** unless a row says otherwise. See [Settings: Safety & Alerts](../guide/settings/safety.md) and [Security](../guide/security.md) for the walkthroughs.
 
 [Back to the Configuration Reference](../CONFIGURATION.md)
 

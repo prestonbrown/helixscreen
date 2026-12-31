@@ -181,7 +181,7 @@ rather than "flat", because most shipped themes leave it at 0 and reading
 it literally would flatten the keyboard for nearly everyone. There is no way for a
 theme to ask for flat keys; that decision belongs to the hardware, which drops to a
 cheaper treatment on constrained devices (`docs/devel/ENVIRONMENT_VARIABLES.md`
-§ `HELIX_KEY_DEPTH`). The key colours themselves derive from `elevated_bg`, not
+§ `HELIX_KEY_DEPTH`). The key colors themselves derive from `elevated_bg`, not
 from any shadow property.
 
 ---

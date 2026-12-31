@@ -169,7 +169,6 @@ translations:
   ', also {}': ', även {}'
   '- Check [resonance_tester] in printer.cfg': '- Kontrollera [resonance_tester] i printer.cfg'
   '- Ensure ADXL345 is connected': '- Kontrollera att ADXL345 är ansluten'
-  '- Try Measure Noise first': '- Mät bruset först'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -834,7 +833,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Ta stora steg tills papperet precis börjar ge motstånd, sedan 0,01. Tvinga aldrig munstycket mot byggplattan.
   'Big steps: keep a finger on Back up one step.': 'Stora steg: håll ett finger på Gå tillbaka ett steg.'
   Black: Svart
-  Blade change and parking: Byte och parkering av blad
   Blob: Klump
   Block top to heatsink top: Blockets ovansida till kylflänsens ovansida
   Blocked: Blockerad
@@ -2918,6 +2916,7 @@ translations:
   Hub & Cutter: Nav och skärare
   Hub Bowden Length: Bowden-längd till navet
   Hub Cutter: Navets skärare
+  Hub cutter, Bowden distances and retraction: Navets skärare, Bowden-längder och indragning
   Hub output: Navets utgång
   'Hub: clear': 'Nav: fritt'
   'Hub: filament': 'Nav: filament'
@@ -3237,7 +3236,7 @@ translations:
   Lane: Kanal
   Lane Settings: Kanalinställningar
   Lane name contains invalid characters: Kanalnamnet innehåller ogiltiga tecken
-  Lane tests and motor resets: Kanaltester och motoråterställningar
+  Lane tests, blade change, parking and brush cleaning: Kanaltester, bladbyte, parkering och borstrengöring
   ? 'Lane {1}''s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller.'
   : Motorn i kanal {1} går men rörelsesensorn registrerar ingen rörelse. Filamentet kan ha trasslat sig på spolen, PTFE-röret vara vikt eller drivvalsen slira.
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'
@@ -4551,7 +4550,6 @@ translations:
   'Preset ID: {}': 'Förinställnings-ID: {}'
   Presets: Förinställningar
   Presets come from the WLED device. Edit them in the WLED app.: Förinställningarna kommer från WLED-enheten. Redigera dem i WLED-appen.
-  Press Abort to stop: Tryck på Avbryt för att stoppa
   Press Scan to search: Tryck på Skanna för att söka
   Pressure Advance Tuning: Justering av tryckkompensation
   Pressure advance: Tryckkompensation
@@ -4563,6 +4561,7 @@ translations:
   Pressure advance {} is written to the {} section.: Tryckkompensation {} skrivs till avsnittet {}.
   Pressure on the bed: Tryck på byggplattan
   'Pressure:': 'Tryck:'
+  Press Stop to end the test: Tryck på Stoppa för att avsluta testet
   Press {}'s lever and pull the filament out.: Tryck på spaken för {} och dra ut filamentet.
   Press {}'s lever on {} and pull the filament out.: Tryck på spaken för {} på {} och dra ut filamentet.
   Pressed: Intryckt
@@ -5306,7 +5305,6 @@ translations:
   Save tip forming: Spara spetsformning
   Save to Config: Spara i konfigurationen
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: Spara i konfigurationen skriver värdet till extruderavsnittet. Klipper behåller det efter omstart.
-  Save to Config writes them to the extruder section and restarts Klipper.: Spara i konfigurationen skriver värdena till extruderavsnittet och startar om Klipper.
   Save to Config and Discard both restart Klipper.: Både Spara i konfigurationen och Kasta startar om Klipper.
   Save to Config keeps Klipper running. Discard restarts it.: Spara i konfigurationen låter Klipper fortsätta köra. Kasta startar om det.
   Save to Spool: Spara till spolen
@@ -5314,7 +5312,7 @@ translations:
   Save to the printer config?: Spara i skrivarens konfiguration?
   Save writes the print's material; off, it saves one offset for every print: Med Spara skrivs materialet för utskriften. Med Av sparas en förskjutning för alla utskrifter.
   Save writes the shaper to your printer.: '”Spara” skriver shapern till skrivaren.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Spara skriver värdena till extruderns konfigurationsavsnitt och startar om Klipper. Behåll använder dem till nästa omstart.
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Spara skriver värdena till extruderns konfigurationsavsnitt. Behåll använder dem till nästa omstart.
   Save {}: 'Spara {}'
   Save {} mm for {}? Other materials keep their own offsets.: Spara {} mm för {}? Andra material behåller sina egna förskjutningar.
   Saved: Sparad
@@ -5539,7 +5537,7 @@ translations:
   Set up: Konfigurera
   Set up your label printer in Settings: Konfigurera etikettskrivaren i Inställningar
   Set what is really selected and loaded. Nothing moves.: Ange vad som faktiskt är valt och inmatat. Ingenting rör sig.
-  Sets the default for every filament on this extruder, and restarts Klipper.: Anger standardvärdet för alla filament på den här extrudern och startar om Klipper.
+  Sets the default for every filament on this extruder.: Anger standardvärdet för alla filament på den här extrudern.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : Anger standardvärdet för alla filament på den här extrudern. Spolens eller kanalens sparade värde ersätter det medan spolen är inmatad.
   ? 'Sets the printer up for work by hand.
@@ -6925,6 +6923,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Detta återställer alla inställningar till standardvärdena. Åtgärden kan inte ångras.
   This will restart Klipper firmware. Any active operations will be interrupted.: Detta startar om Klippers fasta programvara. Pågående åtgärder avbryts.
   This will restart Klipper.: Detta startar om Klipper.
+  This will restart Klipper. The running print will be lost.: Detta startar om Klipper. Den pågående utskriften går förlorad.
   This will restore the default jog step distances for all three modes.: Detta återställer standardavstånden för stegförflyttning i alla tre lägen.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Detta sparar Z-förskjutningen och startar om Klipper för att skriva konfigurationen. Kontakten med skrivaren bryts kort.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

@@ -8,7 +8,7 @@ it there.
 
 - Upstream: https://github.com/yugr/Implib.so
 - Pinned commit: `a3e167cf978a5b8a38ec0f710d8c4331e8dcdd9a` (2026-08-01)
-- Licence: MIT, `LICENSE.txt` beside this file
+- License: MIT, `LICENSE.txt` beside this file
 - Vendored: `implib-gen.py`, `arch/common/` and the three architectures we build
   for (`arch/aarch64`, `arch/arm`, `arch/x86_64`), byte-identical to upstream.
   Nothing else from the repository is used.

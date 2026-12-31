@@ -83,11 +83,13 @@ The command above works on every supported printer, but each family has its own 
 |---------|---------------|
 | Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal, or the [easy installer](guide/install-generic.md#with-the-easy-installer) on ARM boards |
 | FLSUN T1 | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH |
+| Artillery M1 Pro | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH. It stops the printer's own screen program |
+| Sovol M1D Essential / Advanced | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH, HelixScreen 1.2 or newer. Read [what has been tried](guide/supported-printers.md#other-dedicated-builds) first |
 | Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): root access, then Simple AF or the Guilouz helper script |
-| Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
+| Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware. [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) for the K2 Plus and K2 Pro installs HelixScreen itself |
 | Flashforge Adventurer 5M / 5M Pro | [Adventurer 5M Install](guide/install-ad5m.md): needs the Forge-X (recommended), ZMOD or Klipper Mod firmware mod first |
-| Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): needs the ZMOD firmware mod, then the easy installer or ZMOD's plugin list |
-| Flashforge Creator 5 / Creator 5 Pro | The [Z-Mod wiki](https://wiki.zmod.link/C5PRO/): Z-Mod installs and updates HelixScreen itself. On [Reforge](https://github.com/Klipper4FlashForge/firmware), HelixScreen ships with the firmware |
+| Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): needs the ZMOD firmware mod, then the easy installer or ZMOD's plugin list. [Kiln OS](https://github.com/kilnos-labs/kiln-os) comes with HelixScreen |
+| Flashforge Creator 5 / Creator 5 Pro | The [Z-Mod wiki](https://wiki.zmod.link/C5PRO/): Z-Mod installs and updates HelixScreen itself. On [Reforge](https://github.com/Klipper4FlashForge/firmware), HelixScreen ships with the firmware. On [OpenCreator](https://opencreatorcfw.github.io/), choose HelixScreen as the touchscreen in its installer |
 | Elegoo Centauri Carbon | [Centauri Carbon Install](guide/install-cc1.md): needs the OpenCentauri COSMOS firmware, 26.07.0 or newer |
 | Elegoo Centauri Carbon 2 | [Centauri Carbon 2 Install](guide/install-cc2.md): needs OpenCentauri COSMOS with CC2 support |
 | Creality Sonic Pad | [Sonic Pad Install](guide/install-sonicpad.md): needs the SonicPad-Debian firmware |

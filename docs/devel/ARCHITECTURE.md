@@ -41,7 +41,7 @@ graph TB
             XMLW["ui_xml/*.xml<br/>registered on first use"]
         end
         subgraph State["State Layer"]
-            PS["PrinterState<br/>get_printer_state()<br/>13 domain components"]
+            PS["PrinterState<br/>get_printer_state()<br/>16 domain components"]
             AS["AmsState<br/>AmsBackendRegistry +<br/>per-system backends"]
             TS["ToolState<br/>multi-tool tracking"]
             SM["SettingsManager"]
@@ -57,6 +57,7 @@ graph TB
             BT["libhelix-bluetooth.so<br/>dlopen, BlueZ via BusThread"]
             CAM["CameraStream<br/>decode thread"]
             RCS["RemoteControlServer<br/>helix-screen ctl socket"]
+            RSS["RemoteScreenService<br/>Screen Sharing + Web Setup"]
             NET["WiFiManager +<br/>EthernetManager"]
             LBL["Label printers<br/>QL/Phomemo/Niimbot/MakeID"]
         end
@@ -99,6 +100,7 @@ graph TB
     NAV --> PANELS
     NAV --> OVERLAYS
     RCS -->|"drives"| NAV
+    RSS -->|"frames, touch, settings"| NAV
     MC -->|"queue_update()"| UQ
     UQ -->|"main thread"| PS
     DM --> TM & LM
@@ -170,12 +172,17 @@ explains it.
 | add or read a printer sensor (temperature, humidity, width, probe, load cell) | [ch. 06 - Discovery & capabilities](architecture/06-discovery-capabilities.md) |
 | support a filament system | [ch. 07 - Filament & AMS](architecture/07-filament-ams.md) |
 | add a screen, overlay, or modal | [ch. 08 - Panels, overlays & modals](architecture/08-panels-navigation.md) |
+| work on the Calibration screen or how calibration results are saved | [ch. 08 - Panels, overlays & modals](architecture/08-panels-navigation.md#calibration-a-catalog-one-screen-and-a-run-that-outlives-its-view), then [CALIBRATION](CALIBRATION.md) |
+| work on multiple printers or the Printers dashboard | [MULTI_PRINTER](MULTI_PRINTER.md#printers-dashboard) |
 | add a home-screen widget | [ch. 09 - Home panel widgets](architecture/09-home-widgets.md) |
 | change colors, spacing, or theming | [ch. 10 - Theme, tokens & layout](architecture/10-theme-tokens-layout.md) |
 | change boot or shutdown ordering, or what a printer switch rebuilds | [ch. 11 - Startup & shutdown](architecture/11-startup-shutdown.md) |
 | work on updates, sound, LED, telemetry, plugins | [ch. 12 - System services](architecture/12-system-services.md) |
 | add a peripheral or remote-control the UI | [ch. 13 - Peripherals & remote](architecture/13-peripherals.md) |
+| work on Screen Sharing (the built-in screen server) | [REMOTE_SCREEN](REMOTE_SCREEN.md) |
+| work on Web Setup, the browser setup page | [WEB_SETUP](WEB_SETUP.md) |
 | make HelixScreen run on a new board | [ch. 14 - Build & platforms](architecture/14-build-platforms.md) |
+| work on the iPhone and iPad app | [IOS](IOS.md) |
 | pay down tech debt | [ch. 15 - Known debt](architecture/15-known-debt.md) |
 | work on the G-code viewer, the print-status preview, or object picking | [ch. 16 - G-code pipeline](architecture/16-gcode-pipeline.md) |
 | work on the ESP32 (BTT K-Touch) firmware | [ch. 17 - ESP32 firmware](architecture/17-esp32-firmware.md) |
@@ -239,7 +246,7 @@ their sanctioned exceptions live in
 [`.claude/rules/vendor-abstraction.md`](../../.claude/rules/vendor-abstraction.md),
 summarized in the root [`CLAUDE.md`](../../CLAUDE.md); chapter 01
 explains why the engine makes these rules cheap to follow, and chapter 15 maps
-the remaining imperative-UI debt and the ratchet gate that keeps it shrinking.
+the remaining imperative-UI debt and the ratchet that names new sites.
 
 ## Deep dives that are not chapters
 

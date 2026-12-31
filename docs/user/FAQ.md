@@ -1,6 +1,6 @@
 # Frequently Asked Questions
 
-Quick answers to common questions about HelixScreen 1.1.
+Quick answers to common questions about HelixScreen 1.2.
 
 ---
 
@@ -17,7 +17,8 @@ Highlights:
 - Multi-filament support for AFC, Happy Hare, OpenAMS, Anycubic ACE, the FlashForge AD5X IFS, Creality CFS, the Snapmaker U1, QIDI Box, Bondtech INDX (early support), any system that publishes Lane Status, and tool changers, with Spoolman integration
 - A first-run wizard that recognizes more than 100 printer models
 - Color themes with dark and light modes, and a translated interface
-- Sound, timelapse, label printing, exclude objects and input shaper calibration
+- Guided calibration, including input shaper, pressure advance, skew and max volumetric flow
+- Sound, timelapse, label printing and exclude objects
 - A layout that adapts to screens from 480x320 up to ultrawide and portrait panels
 - A small memory footprint: about 15MB of RAM once it is running on printers like the Creality K1, FlashForge AD5M and Elegoo Centauri Carbon, so the hardware you already own is enough
 
@@ -30,10 +31,10 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 | Voron 0.1, 2.4, Trident | **Tested** | Primary development platforms |
 | Doron Velta / RatRig V-Core | **Tested** | |
 | FlashForge Adventurer 5M / 5M Pro | **Tested** | Needs the Forge-X, ZMOD or Klipper Mod firmware |
-| FlashForge Adventurer 5X | **Tested** | IFS filament system integrated. Needs ZMOD 1.7.0 or newer |
-| FlashForge Creator 5 / Creator 5 Pro | **Tested** | Four-head tool changer. Needs [Z-Mod](https://wiki.zmod.link/C5PRO/) or [Reforge](https://github.com/Klipper4FlashForge/firmware) firmware. On Z-Mod 1.7.4 and newer, each head's material and color are read from the printer itself |
+| FlashForge Adventurer 5X | **Tested** | IFS filament system integrated. Needs ZMOD 1.7.0 or newer, or [Kiln OS](https://github.com/kilnos-labs/kiln-os), which comes with its own build of HelixScreen |
+| FlashForge Creator 5 / Creator 5 Pro | **Tested** | Four-head tool changer. Needs [Z-Mod](https://wiki.zmod.link/C5PRO/) or [Reforge](https://github.com/Klipper4FlashForge/firmware) firmware. [OpenCreator](https://opencreatorcfw.github.io/) is recognized too, but the team has not tested it. On Z-Mod 1.7.4 and newer, each head's material and color are read from the printer itself |
 | Creality K1 / K1C / K1 Max / K1 SE | **Supported** | Needs community firmware with Moonraker (Guilouz, Simple AF or Guppy Mod) and root access |
-| Creality K2 / K2 Plus / K2 Pro | **Tested** | Works on stock firmware, with full CFS support. Community firmware with its own CFS module is recognized too |
+| Creality K2 / K2 Plus / K2 Pro | **Tested** | Works on stock firmware, with full CFS support. [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) for the K2 Plus and K2 Pro is supported too and installs HelixScreen itself |
 | Creality Sonic Pad | **Supported** | Dedicated 32-bit build. Tested only on [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian); stock Creality firmware is untested |
 | Creality Hi | **Preliminary** | Recognized automatically as a bed-slinger with an optional CFS. Not yet checked on hardware |
 | Elegoo Centauri Carbon | **Tested** | Needs [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware 26.07.0 or newer |
@@ -64,7 +65,7 @@ Point it at Moonraker (port `7125`), not at the Mainsail or Fluidd web page. The
 
 ### Can I use HelixScreen on my phone or tablet?
 
-Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 9.0 or newer and runs in landscape. It is a remote screen: it controls a printer over your network and installs nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](guide/install-android.md).
+Yes. The Android app is on [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), and you can also install the APK from the [releases page](https://github.com/prestonbrown/helixscreen/releases/latest). It needs Android 7.0 or newer, runs in landscape or portrait, and also works on Android TV. On an iPhone or iPad, a beta is available through TestFlight ([iPhone and iPad App](guide/install-ios.md)). Both apps are remote screens: they control a printer over your network and install nothing on the printer. An install from Google Play is signed differently from the APKs on the releases page, so moving from one to the other means uninstalling first and setting the app up again. See [Android App](guide/install-android.md).
 
 ### Can I use HelixScreen on a Klipper machine that isn't a printer?
 
@@ -75,16 +76,12 @@ Yes. If your `[printer]` section sets `kinematics: none`, HelixScreen knows the 
 **Tested and confirmed working:**
 
 - BTT 5" and 7" HDMI/DSI touchscreens
-- The FlashForge AD5M's built-in 4.3" display (800x480)
-
-**Active testing underway:**
-
-- The FlashForge AD5X's built-in 4.3" display (800x480)
+- The FlashForge AD5M and AD5X built-in 4.3" displays (800x480)
+- The Creality K2's built-in 4.3" display (480x800). The panel is rotated to landscape in software, which is the supported setup. Running it in portrait works too, but landscape is more polished.
 
 **Should work but not yet tested:**
 
 - The official Raspberry Pi 7" DSI touchscreen
-- The Creality K2's built-in 4.3" display (480x800). The panel is rotated to landscape in software, which is the supported setup. Running it in portrait works too, but landscape is more polished.
 - Other HDMI displays, and SPI displays that are set up correctly
 
 **Screen sizes.** HelixScreen picks the best layout for your display on its own. 800x480 and 1024x600 are fully supported. 480x320 runs, but a few screens are tight there.
@@ -94,6 +91,14 @@ Yes. If your `[printer]` section sets `kinematics: none`, HelixScreen knows the 
 **Rotation.** If your display is upside down or sideways, go to **Settings > Display > Screen Rotation**, pick Normal, 90° Clockwise, 180° Upside Down or 270° Clockwise, then restart HelixScreen. Touch follows the rotation by itself.
 
 If you test on hardware not listed here, please tell us how it went.
+
+### Why is a button grayed out?
+
+Tap it. A message says why, for example that a print is running, an axis is not homed or the nozzle is cold.
+
+### My printer lost power during a print. Can I resume it?
+
+Often, yes. Some printers keep their own recovery point, and on others the HelixPrint plugin can. When HelixScreen reconnects it asks **Resume interrupted print?**. Some machines can't be resumed safely, such as a printer whose bed or gantry can tilt when the power is cut. See [Recovering After a Power Loss](guide/printing.md#recovering-after-a-power-loss).
 
 ### Which slicer should I use?
 
@@ -125,7 +130,7 @@ The HelixScreen and GrumpyScreen memory figures were measured on the same Elegoo
 
 GrumpyScreen is an actively developed fork of GuppyScreen, built specifically for Simple AF and OpenCentauri COSMOS. Like its parent it uses LVGL 8, and it supports Spoolman and the AFC and Happy Hare multi-material systems. It uses about half the memory HelixScreen does and has fewer features.
 
-HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and an interface translated into German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Ukrainian, Swedish, Chinese, Japanese and Korean, with English in both US and UK spelling.
+HelixScreen's layouts are XML files, so the look of the interface can change without recompiling. It also has a home screen you design yourself, a database of more than 100 printers for automatic setup, support for the filament systems listed above, and an interface translated into German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Swedish, Chinese, Japanese and Korean, with English in both US and UK spelling.
 
 ---
 
@@ -174,7 +179,7 @@ Yes. It works with any Klipper setup that includes Moonraker: MainsailOS, Fluidd
 <a id="what-gets-preserved-during-upgrades"></a>
 ### What is kept when I update?
 
-The installer keeps your settings, your `helixscreen.env` overrides, your custom printer images and your custom themes. Your Klipper configuration is never touched. The first start of 1.1 also saves your 1.0 settings beside the new ones as `settings.json.pre-migration`. See the [Upgrade Guide](UPGRADING.md).
+The installer keeps your settings, your `helixscreen.env` overrides, your custom printer images and your custom themes. Your Klipper configuration is never touched. When a new version changes the settings format, its first start also saves your old settings beside the new ones as `settings.json.pre-migration`. See the [Upgrade Guide](UPGRADING.md).
 
 ---
 
@@ -205,7 +210,7 @@ Yes. Open **Advanced > Filament Management** to browse your spool inventory, and
 
 ### Where are my lanes' spool details stored?
 
-On the printer, not on the screen. Your filament system keeps what it can (color and material at least), and the rest goes into a lane record on the printer that OrcaSlicer, Mainsail and any other screen read too, so every screen shows the same thing. When you save an edit, HelixScreen writes it there and waits for the printer to take it. If the printer does not take it, the editor stays open and says why. A detail that lived only on a 1.0 screen and was never sent to the printer does not carry over to 1.1, so set it again. See [Where a lane's details come from](guide/filament-tracking.md#where-a-lanes-details-come-from).
+On the printer, not on the screen. Your filament system keeps what it can (color and material at least), and the rest goes into a lane record on the printer that OrcaSlicer, Mainsail and any other screen read too, so every screen shows the same thing. When you save an edit, HelixScreen writes it there and waits for the printer to take it. If the printer does not take it, the editor stays open and says why. A detail that lived only on a 1.0 screen and was never sent to the printer does not carry over to 1.1 or later, so set it again. See [Where a lane's details come from](guide/filament-tracking.md#where-a-lanes-details-come-from).
 
 ### Why didn't Spoolman deduct my print from the spool?
 
@@ -259,7 +264,7 @@ How many widgets fit depends on your screen. The grid is sized from it, so a big
 
 ### Is there a quicker way to shut down the printer?
 
-Yes. Besides the Advanced screen's **Shutdown** and **Reboot** rows, you can put a **Shutdown/Reboot** widget on your home screen. Enter Edit Mode, add the widget from the Widget Catalog, and tap it any time. A confirmation appears first, so you cannot shut down by accident. If you would rather switch a power supply or smart plug, use the **Power** widget. On Android the Shutdown and Reboot controls do not appear. See the [Home Panel guide](guide/home-panel.md).
+Yes. Besides the Advanced screen's **Shutdown** and **Reboot** rows, you can put a **Shutdown/Reboot** widget on your home screen. Enter Edit Mode, add the widget from the Widget Catalog, and tap it any time. A confirmation appears first, so you cannot shut down by accident. If you would rather switch a power supply or smart plug, use the **Power** widget. In the Android and iOS apps they shut down or reboot the printer only, not your phone or tablet. See the [Home Panel guide](guide/home-panel.md).
 
 ### Can I customize the colors or layout?
 
@@ -309,7 +314,7 @@ Yes, if an accelerometer is configured in Klipper. **Advanced > Calibration > In
 
 ### Does it support pressure advance tuning?
 
-Yes. **Advanced > Calibration > Pressure advance** prints a small test tower that raises pressure advance with height (on a printer that measures it, tap **Print a test tower instead** on that screen). You pick the height band that looked best, and HelixScreen applies the result. See [Calibration & Tuning](guide/calibration.md#pressure-advance-tuning-test-tower).
+Yes. **Advanced > Calibration > Pressure advance** measures it where your printer can. Everywhere else (or if you tap **Print a test tower instead**) it prints a small test tower that raises pressure advance with height, and you pick the height band that looked best. HelixScreen applies the result. See [Calibration & Tuning](guide/calibration.md#pressure-advance-tuning-test-tower).
 
 ### Does it support exclude objects?
 
@@ -347,11 +352,11 @@ Yes. Tap the printer picture on the Home screen to open the Printer Manager, the
 
 ### What languages are supported?
 
-English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Swedish, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Ukrainian can be chosen too, and reads in English until its translation arrives. Change it in **Settings > Language & Time > Language**. The BTT K-Touch has no room for Chinese, Japanese, Korean or Turkish.
+English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Swedish, Chinese, Japanese and Korean. English comes in US and UK (British) spelling. Ukrainian can be chosen too, and reads in English until its translation arrives. Change it in **Settings > Language & Time > Language**. The BTT K-Touch leaves out Chinese, Japanese and Korean.
 
 ### Does HelixScreen collect any data?
 
-Only if you opt in. **Share Usage Data** is off until you turn it on at **Settings > System > Share Usage Data**. When it is on, HelixScreen sends anonymous usage data such as screen resolution, platform and print outcomes. It never collects file names, G-code, IP addresses or personal information. **View Telemetry Data**, on the same page, shows exactly what would be sent. See [Telemetry & Privacy](TELEMETRY.md).
+Only if you opt in. **Share Usage Data** is off until you turn it on at **Settings > System > Share Usage Data**. When it is on, HelixScreen sends anonymous usage data such as screen resolution, platform and print outcomes. It never collects file names, G-code, IP addresses or personal information. One exception to the opt-in: if you choose to send a crash report, a short crash event goes with it. **View Telemetry Data**, on the same page, shows exactly what would be sent. See [Telemetry & Privacy](TELEMETRY.md).
 
 ---
 
@@ -375,7 +380,7 @@ Go to **Settings > Appearance > Theme Colors**, browse the presets with a live p
 Tap **Tune** on the print status screen. It has:
 
 - **Z-Offset**, with baby-step buttons for the first layer
-- **Speed**, from 50 to 200%
+- **Speed**, from 10 to 200%
 - **Flow**, from 75 to 125%
 - **Pressure advance**: tap it to change it
 
@@ -449,7 +454,7 @@ See the [Development Guide](../devel/DEVELOPMENT.md).
 <a id="where-can-i-report-bugs"></a>
 ### How do I report a bug?
 
-Open a [GitHub issue](https://github.com/prestonbrown/helixscreen/issues) with your HelixScreen version, your hardware (printer, Pi model, display), the steps to reproduce it, and a debug bundle. To make a bundle, set **Settings > System > Log Level** to **Debug**, reproduce the problem, then tap **Settings > Help & About > Upload Debug Bundle**. It gives you a short share code to paste into the issue. Set the log level back to **Info** afterwards. See [Help & About](guide/settings/help-about.md#upload-debug-bundle).
+Open a [GitHub issue](https://github.com/prestonbrown/helixscreen/issues) with your HelixScreen version, your hardware (printer, Pi model, display), the steps to reproduce it, and a debug bundle. To make a bundle, set **Settings > System > Log Level** to **Debug**, reproduce the problem, then tap **Settings > Help & About > Upload Debug Bundle**. It gives you a short share code to paste into the issue. If the screen is frozen or HelixScreen will not start, there are [other ways to send one](troubleshooting/diagnostics.md#sending-a-debug-bundle). Set the log level back to **Info** afterwards. See [Help & About](guide/settings/help-about.md#upload-debug-bundle).
 
 <a id="where-can-i-request-features"></a>
 ### How do I request a feature?

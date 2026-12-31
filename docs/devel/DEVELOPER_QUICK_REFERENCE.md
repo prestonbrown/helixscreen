@@ -80,7 +80,7 @@ See `docs/devel/MODAL_SYSTEM.md`; a plain component modal needs no subclass (`he
 
 **Canonical example:** `include/printer_temperature_state.h` + `src/printer/printer_temperature_state.cpp`
 
-PrinterState is composed of 13 focused domain classes. Each owns its LVGL subjects:
+PrinterState is composed of 16 focused domain classes. Each owns its LVGL subjects:
 
 ```cpp
 class PrinterTemperatureState {
@@ -97,7 +97,7 @@ private:
 };
 ```
 
-**Domain classes:** `printer_*_state.h` — Temperature, Motion, Fan, Print, Calibration, Capabilities, ExcludedObjects, Network, Versions, Profile, HardwareValidation, PluginStatus, CompositeVisibility
+**Domain classes:** `printer_*_state.h` — Temperature, Motion, Fan, Print, Calibration, Capabilities, ExcludedObjects, Network, Versions, Profile, HardwareValidation, PluginStatus, CompositeVisibility, Timelapse, LightIdle, plus `ChamberAirState` (`include/chamber_air_state.h`)
 
 **For architectural rationale, see [chapter 05 — Printer state & singletons](architecture/05-printer-state.md).**
 
@@ -323,10 +323,10 @@ lv_obj_t* progress = ui_step_progress_create(parent, steps, 3, false);  // false
 ui_step_progress_set_current(progress, 2);  // Advance to step 3
 ```
 
-A horizontal row centres each step's dot in its share of the width, so the dots and their
-connectors stand centred in the row for any step count, and puts a label under every step. Where the row is too narrow for that,
+A horizontal row centers each step's dot in its share of the width, so the dots and their
+connectors stand centered in the row for any step count, and puts a label under every step. Where the row is too narrow for that,
 `ui_step_progress_set_current_label_only(progress, true)` hides the per-step labels and
-shows one caption centred under the row, naming the step `ui_step_progress_caption_step()`
+shows one caption centered under the row, naming the step `ui_step_progress_caption_step()`
 picks: the active one, else the last completed, else the first. The caption follows
 `set_current()`, `set_completed()` and `set_label()`. The AMS operation sidebar turns it on
 for its horizontal stepper (a narrow portrait screen).
@@ -559,6 +559,8 @@ bool portrait = helix::is_portrait_layout(lm.type());  // what ui_is_portrait pu
 | `standard` | 4:3 to ~16:9 | 800x480, 1024x600 |
 | `ultrawide` | ratio > 2.5:1 | 1920x480 |
 | `portrait` | ratio < 0.8:1 | 480x800 |
+| `micro` | max dim <= 480, min dim <= 272, landscape | 480x272 |
+| `micro_portrait` | max dim <= 480, min dim <= 272, portrait | 272x480 |
 | `tiny` | max dim <= 480, landscape | 480x320 |
 | `tiny_portrait` | max dim <= 480, portrait | 320x480 |
 

@@ -70,7 +70,7 @@ Every `setup/api/*` request, in this order:
 
 1. **Size at the headers.** A body over 32 KB (`kMaxRequestBodyBytes`), a chunked body, or a
    POST without a length is refused before libhv stores it. Only the upload paths
-   (`is_setup_upload_path`) take a larger ceiling, 1 MB.
+   (`is_setup_upload_route`) take a larger ceiling, 1 MB.
 2. **A paired browser** (`X-Helix-Pair` token), reads included, in both modes, whatever
    Screen Sharing's "pairing required" says. Behind nginx a DNS-rebound host name passes the
    Origin check, and a request reaching the localhost bind through nginx counts as
@@ -92,7 +92,7 @@ apart behind nginx anyway.
 
 ### The lock PIN
 
-A paired browser keeps its token for a year, and pairing proves only that someone once read
+A paired browser's token does not expire, and pairing proves only that someone once read
 the code. When the device has a screen-lock PIN (`LockManager::has_pin()`), every route but the
 unlock also needs a live unlock (`PinGate::check`); without one it answers 401
 `{"reason":"pin_required"}` and the page asks for the PIN. A test walks every `SetupRoute` to
@@ -324,13 +324,13 @@ land in proxy logs.
 |---|---|
 | `GET log?lines=N` | The newest N lines (1..2000, default 500), redacted, `text/plain` |
 | `GET log/download` | The log file (`logging::effective_log_file_path()`), redacted line by line, read up to its size when the download began; the in-memory ring where the device logs to the journal |
-| `POST bundle` | Starts a debug bundle: 202 `working`; 409 while one is being made |
+| `POST bundle` | Starts a debug bundle: 202 `working`; 409 while one is being made; a ready one under 5 minutes old is answered as ready; 429 with `retry_after` within a minute of the last start |
 | `GET bundle` | `{"state":"idle"|"working"|"ready"|"failed","size","created","error"}`, plus `"send":{"state":"sending"|"sent"|"failed","share_code","text"}` once one was sent |
-| `POST bundle/send` | Makes a bundle and uploads it: 202 `sending`; 409 while one is being sent, 429 with `retry_after` within 3 minutes of the last, 403 where uploads are off, each with `text` |
+| `POST bundle/send` | Makes a bundle and uploads it: 202 `sending`; 409 while one is being sent, 429 with `retry_after` within 3 minutes of the last sent (20 s after a failed one), 403 where uploads are off, each with `text` |
 | `GET bundle/download` | The last bundle, `application/gzip`; 404 when there is none |
 
 - Log lines go through `DebugBundleCollector::sanitize_value`, the redaction a bundle's
-  `log_tail` gets. The bundle is made by the code Settings > Help's upload uses
+  `log_tail` gets. The bundle is made by the code Settings > Help & About > Upload Debug Bundle uses
   (`prepare_options`, `build_compressed`), redacted the same way; pairing secrets never reach
   either.
 - One bundle at a time, written only after `statvfs` shows its size plus 1 MB free, into

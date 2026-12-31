@@ -19,7 +19,7 @@ Four subsystems share the word and almost nothing else:
 |-----------|--------------|---------------------|--------|
 | Removable drives | Lists G-code on a mounted stick as a print source, imports printer images | Mount table (`/proc/self/mountinfo` poll) | `UsbBackendLinux` monitor thread |
 | Fallback automounter | Mounts sticks read-only on boards with no mounter of their own | sysfs `/sys/block/sd*` | Same monitor thread |
-| USB label printers | Phomemo M110 over the kernel `usblp` driver | libusb bus enumeration | `HttpExecutor::fast()` scan driven by an LVGL timer + detached print thread |
+| USB label printers | Phomemo M110 and Polono PM240 over the kernel `usblp` driver | libusb bus enumeration | `HttpExecutor::fast()` scan driven by an LVGL timer + detached print thread |
 | HID barcode scanners | Reads keyboard-wedge scanners for Spoolman spool IDs | evdev `/dev/input` | `UsbScannerMonitor` thread |
 
 USB mice, keyboards and touchscreens go through `input_device_scanner` and the display backends; see [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for their overrides.
@@ -43,7 +43,7 @@ USB mice, keyboards and touchscreens go through `input_device_scanner` and the d
 | `include/single_flight_walk.h` | `SingleFlightWalk`: one stick walk at a time on `HttpExecutor::fast()`, newest request wins |
 | `src/print/print_file_data.cpp` | `PrintFileData::from_usb_file` (keeps the stick path in `local_path`) |
 | `include/usb_printer_detector.h` / `src/label_printer/usb_printer_detector.cpp` | libusb scan for known label printer VID:PIDs |
-| `src/label_printer/phomemo_printer.cpp` | Phomemo USB transport (`/dev/usb/lpN` write) |
+| `src/label_printer/phomemo_printer.cpp` | USB transport for both printers (`/dev/usb/lpN` write; TSPL2 job for the PM240) |
 | `src/label_printer/label_printer_utils.cpp` | Transport dispatch for spool labels, including the USB fallback |
 | `src/ui/settings/ui_settings_label_printer.cpp` | USB printer dropdown and polling in label printer settings |
 | `include/usb_scanner_monitor.h` / `src/camera/usb_scanner_monitor.cpp` | evdev reader for HID barcode scanners |
@@ -177,7 +177,7 @@ Policy, as implemented:
 - Naming never replaces a different file. The candidates are `<name>`, then `<stem> (2).<ext>`, `<stem> (3).<ext>`, and so on. The first candidate that is absent is uploaded to; the first that holds a file of the stick file's size is reused with no upload. Size is the identity test.
 - The folder is read with a listing rather than per-file metadata: one request answers every candidate, and listing sizes come from the filesystem. Entries outside `usb_prints/` are ignored, because some Moonraker versions answer a missing folder with the root listing. A 404 means the folder does not exist yet and the copy goes ahead as `<name>`; any other listing error stops the copy with a toast.
 - Copies are left in place after the print, so history, reprint and the Printer tab keep working. Nothing prunes the folder, so editing and re-slicing one file leaves a numbered copy per version.
-- The copy happens after the panel's own preflight checks, before `PrintStartController`'s gates, so a print cancelled at a gate leaves its copy behind.
+- The copy happens after the panel's own preflight checks, before `PrintStartController`'s gates, so a print canceled at a gate leaves its copy behind.
 
 ### The detail view for a USB file
 
@@ -266,7 +266,7 @@ The successful mount logs at info with the filesystem and options, which is the 
 
 ---
 
-## Per-Platform Behaviour
+## Per-Platform Behavior
 
 | Platform | Drive backend | Automount | libusb (label printer detection) | Label printer transport |
 |----------|---------------|-----------|----------------------------------|-------------------------|
@@ -380,4 +380,4 @@ Implement `UsbBackend`, return it unstarted from `UsbBackend::create()` under th
 
 ### A new USB label printer
 
-Add the VID:PID to `s_known_printers`. If it speaks something other than Phomemo raster over `usblp`, `print_spool_label()` and `get_sizes_for_current_printer()` in `src/ui/settings/ui_settings_label_printer.cpp` both need a branch, since USB currently means Phomemo in both places.
+Add the VID:PID to `s_known_printers`. Set its `is_tspl` flag if it speaks TSPL2: `PhomemoPrinter::print` then builds a TSPL2 job instead of Phomemo raster. Any other protocol needs a branch there, and in `label_sizes_for()` (`src/label_printer/label_printer_utils.cpp`) if its label sizes differ, since every USB printer gets the Phomemo sizes.

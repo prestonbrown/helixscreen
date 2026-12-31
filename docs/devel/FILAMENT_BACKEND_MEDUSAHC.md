@@ -272,7 +272,7 @@ edge comes; a second `cancel()` succeeds quietly) until the swap settles, then
 turns the heaters off without a restore and toasts, as a warning, "Load stopped. The tool
 change under way finished, and Tool 1 was not put back on the carriage." A swap that never
 settles stops on the sensors' fault as usual. Without dock sensors the cleanup queues behind
-the swap in Klipper and restores as before. Settings > AMS > Abort says "Aborting..." before it
+the swap in Klipper and restores as before. The Abort button in **Multi-Filament System Management** says "Aborting..." before it
 calls `cancel()`, so a backend's own stop toast lands after it. Every sentence of a stop toast ends in a
 period: "Load all stopped. Completed: Tool 1, Tool 3." (`toast_partial_run()`).
 
@@ -367,7 +367,7 @@ sidebar re-attaches those per-heater observers when the extruder set changes
 (`extruder_version`), since a rediscovery re-creates the subjects. While
 the run is cancelable (`can_cancel_operation()`: a run not already unwinding or waiting out a
 swap, the same predicate `cancel()` acts on), the sidebar shows Cancel at the end of its status line in place of its action
-buttons; it is the same abort as Settings > AMS > Abort. A backend whose `cancel()` can never
+buttons; it is the same abort as the Abort button in **Multi-Filament System Management**. A backend whose `cancel()` can never
 act (QIDI Box, Snapmaker U1, Multi-ACE) answers `can_cancel_operation()` false, so neither
 surface offers one. The backend claims
 `filament_ops_self_home`, so a load or unload is refused while a print is running or
@@ -471,7 +471,7 @@ filament action. Distinct from `ams_action_is_busy()`, the broader
 
 ## Detection
 
-`toolchanger_addon::present(hw)` is
+The MedusaHC row's detector (`src/printer/toolchanger_addon.cpp#medusa_detect`) is
 `has_pin_watch() && (has_tool_changer() || has_medusahc())`.
 
 `pin_watch` is required, and alone it is just the extra; `[toolchanger]` alone is any of the
@@ -572,7 +572,9 @@ alone, with no temperature claim and no gate.
 ## Adding another hotend changer
 
 Add one `Provider` row to the table in `toolchanger_addon.cpp`: a detection predicate,
-which status objects to subscribe, and the feeder gcode. No call site changes.
+which status objects to subscribe, its swap commands and, where it has one, the feeder gcode.
+No call site changes. The table also holds the other add-ons (Z-Mod Creator 5, Reforge,
+WonderMaker ZR, Sovol M1D).
 
 ## Printer database
 

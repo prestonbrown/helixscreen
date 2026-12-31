@@ -169,7 +169,6 @@ translations:
   ", also {}": ", ayrıca {}"
   "- Check [resonance_tester] in printer.cfg": "- printer.cfg içindeki [resonance_tester] bölümünü kontrol edin"
   "- Ensure ADXL345 is connected": "- ADXL345'in bağlı olduğundan emin olun"
-  "- Try Measure Noise first": "- Önce Gürültüyü Ölç işlemini deneyin"
   "-- A": "-- A"
   "-- V": "-- V"
   "-- W": "-- W"
@@ -819,7 +818,6 @@ translations:
   "Big steps first, then 0.01. Never force the nozzle into the bed.": "Önce büyük adımlar, sonra 0,01. Nozulu tablaya zorlamayın."
   "Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.": "Kâğıt hafifçe sürtünene kadar büyük adımlar kullanın, ardından 0,01’e geçin. Nozulu tablaya zorlamayın."
   "Black": "Siyah"
-  "Blade change and parking": "Bıçak değişimi ve park etme"
   "Blob": "Plastik yığını"
   "Block top to heatsink top": "Isıtıcı bloğunun üstünden soğutucunun üstüne"
   "Blocked": "Engellendi"
@@ -2859,6 +2857,7 @@ translations:
   "Hub & Cutter": "Dağıtıcı ve Kesici"
   "Hub Bowden Length": "Dağıtıcı Bowden Uzunluğu"
   "Hub Cutter": "Dağıtıcı Kesici"
+  Hub cutter, Bowden distances and retraction: Dağıtıcı kesici, Bowden mesafeleri ve geri çekme
   'Hub output': 'Hub çıkışı'
   "Hub: clear": "Birleştirme noktası: boş"
   "Hub: filament": "Birleştirme noktası: filament var"
@@ -3171,7 +3170,7 @@ translations:
   "Lane": "Kanal"
   "Lane Settings": "Kanal Ayarları"
   "Lane name contains invalid characters": "Kanal adında geçersiz karakterler var"
-  "Lane tests and motor resets": "Kanal testleri ve motor sıfırlamaları"
+  Lane tests, blade change, parking and brush cleaning: Kanal testleri, bıçak değişimi, park etme ve fırça temizliği
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : "{1} kanalının motoru dönüyor ancak hareket sensörü ilerleme algılamıyor: makara dolaşmış, PTFE tüp kıvrılmış veya sürücü tekeri kayıyor olabilir."
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
@@ -4390,7 +4389,6 @@ translations:
   "Preset ID: {}": "Ön Ayar Kimliği: {}"
   "Presets": "Ön Ayarlar"
   "Presets come from the WLED device. Edit them in the WLED app.": "Ön ayarlar WLED cihazından alınır. WLED uygulamasında düzenleyin."
-  "Press Abort to stop": "Durdurmak için İptal'e basın"
   "Press Scan to search": "Aramak için Tara'ya basın"
   "Pressure Advance Tuning": "Basınç İlerlemesi Ayarı"
   "Pressure advance": "Basınç ilerlemesi"
@@ -4402,6 +4400,7 @@ translations:
   "Pressure advance {} is written to the {} section.": "Pressure Advance {} değeri {} bölümüne yazıldı."
   "Pressure on the bed": "Tabla üzerindeki basınç"
   "Pressure:": "Basınç:"
+  Press Stop to end the test: 'Testi bitirmek için Durdur''a basın'
   "Press {}'s lever and pull the filament out.": "{} ünitesinin mandalına basıp filamenti çekerek çıkarın."
   "Press {}'s lever on {} and pull the filament out.": "{} mandalına {} üzerinde basıp filamenti çekerek çıkarın."
   "Pressed": "Basıldı"
@@ -5135,7 +5134,6 @@ translations:
   "Save tip forming": "Uç şekillendirmeyi kaydet"
   "Save to Config": "Yapılandırmaya Kaydet"
   "Save to Config writes it to the extruder section; Klipper keeps it after a restart.": "Yapılandırmaya Kaydet, değeri ekstrüder bölümüne yazar; Klipper yeniden başladıktan sonra da korur."
-  "Save to Config writes them to the extruder section and restarts Klipper.": "Yapılandırmaya Kaydet, değerleri ekstrüder bölümüne yazar ve Klipper'ı yeniden başlatır."
   "Save to Config and Discard both restart Klipper.": "Yapılandırmaya Kaydet ve Vazgeç işlemlerinin ikisi de Klipper’ı yeniden başlatır."
   "Save to Config keeps Klipper running. Discard restarts it.": "Yapılandırmaya Kaydet, Klipper’ı çalışır durumda tutar. Vazgeç, Klipper’ı yeniden başlatır."
   "Save to Spool": "Makaraya Kaydet"
@@ -5143,7 +5141,7 @@ translations:
   "Save to the printer config?": "Yazıcı yapılandırmasına kaydedilsin mi?"
   "Save writes the print's material; off, it saves one offset for every print": "Kaydet seçeneği baskının malzeme ofsetini yazar; kapalıyken tüm baskılar için tek bir ofset kaydeder"
   Save writes the shaper to your printer.: '“Kaydet” shaper''ı yazıcıya yazar.'
-  "Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.": "Kaydet, değerleri ekstrüder yapılandırmasına yazar ve Klipper'ı yeniden başlatır. Koru ise sonraki yeniden başlatmaya kadar uygular."
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Kaydet, değerleri ekstrüder yapılandırmasına yazar. Koru ise sonraki yeniden başlatmaya kadar uygular.
   Save {}: '{} kaydet'
   "Save {} mm for {}? Other materials keep their own offsets.": "{} için {} mm kaydedilsin mi? Diğer malzemelerin ofsetleri korunur."
   "Saved": "Kaydedildi"
@@ -5365,7 +5363,7 @@ translations:
   "Set up": "Kur"
   "Set up your label printer in Settings": "Etiket yazıcınızı Ayarlar'dan kurun"
   "Set what is really selected and loaded. Nothing moves.": "Gerçekte seçili ve yüklü olanı belirtin. Herhangi bir hareket gerçekleşmez."
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar ve Klipper''ı yeniden başlatır.'
+  Sets the default for every filament on this extruder.: Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Bu ekstrüderdeki tüm filamentler için varsayılanı ayarlar. Bir makara veya kanal için kaydedilen değer, o makara yüklü olduğu sürece bunun yerine geçer.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
@@ -6658,6 +6656,7 @@ translations:
   "This will reset all settings to defaults. This action cannot be undone.": "Tüm ayarlar varsayılanlara sıfırlanacak. Bu işlem geri alınamaz."
   "This will restart Klipper firmware. Any active operations will be interrupted.": "Klipper firmware'i yeniden başlatılacak. Etkin işlemler kesintiye uğrayacak."
   "This will restart Klipper.": "Klipper yeniden başlatılacak."
+  This will restart Klipper. The running print will be lost.: 'Bu işlem Klipper''ı yeniden başlatır. Devam eden baskı kaybedilir.'
   "This will restore the default jog step distances for all three modes.": "Üç modun tamamında elle hareket adımı mesafeleri varsayılana döndürülecek."
   "This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.": "Z ofseti kaydedilecek ve yapılandırmayı yazmak için Klipper yeniden başlatılacak. Yazıcı bağlantısı kısa süreliğine kesilecek."
   ? "This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session."

@@ -79,7 +79,7 @@ the orientation-dependent properties are `bind_style_if_eq` pairs keyed on
 `ui_is_portrait`, so none of them may also be set inline.
 
 The model row is clickable because detection can decline to guess or land on a wrong
-near-neighbour; picking a model in `PrinterTypeOverlay` goes through
+near-neighbor; picking a model in `PrinterTypeOverlay` goes through
 `PrinterDetector::apply_type_choice()`, the same call the wizard's identify step makes.
 
 ![Identity card -- the click-to-correct printer model row with its pencil](../images/screenshot-model-row.png)

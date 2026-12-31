@@ -23,7 +23,7 @@ HELIX_MOCK_AUTO_PRINT=1 ./build/bin/helix-screen --test --sim-speed 6
 #   ACTIVE PRINT: 4-10x reaches Printing in ~15s; 50x+ also finishes it in ~8s (completion only).
 make t F='[tag]'                     # Build, then run ONE tag or case (the inner loop)
 make land-gate                       # THE pre-landing gate: ONCE per batch (procedure: helix-ops skill)
-scripts/syntax_check.py <file>...    # "does this compile?" in seconds; proves nothing about behaviour
+scripts/syntax_check.py <file>...    # "does this compile?" in seconds; proves nothing about behavior
 scripts/setup-worktree.sh feature/my-branch  # MAJOR work: .worktrees/, never EnterWorktree
 ```
 

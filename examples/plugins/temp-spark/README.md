@@ -4,7 +4,7 @@ The reference HelixScreen Lua plugin: one heater's temperature as a home tile
 with a 30-sample sparkline. Copy this directory to start your own plugin; every
 HelixScreen plugin API it uses appears once, in the shortest honest form.
 
-The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../docs/devel/PLUGIN_DEVELOPMENT.md).
+The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../../docs/devel/PLUGIN_DEVELOPMENT.md).
 
 ## What it demonstrates
 
@@ -41,7 +41,7 @@ The 2x1 tile needs room: remove or shrink a stock widget first, then add it from
 - `main.lua` subjects, backfill, sampling timer, heater switching.
 - `ui/temp-spark__tile.xml` heater glyph and label, current value with the
   target muted beside it, above a canvas sparkline.
-- `ui/temp-spark__detail.xml` overlay with a larger canvas carrying labelled
+- `ui/temp-spark__detail.xml` overlay with a larger canvas carrying labeled
   gridlines and the dashed target line, plus min/max/avg/target stats.
 
 The plot autoscales to the window's own span, widened to at least 10 degrees

@@ -17,15 +17,16 @@ whose overview matrix lists every printer's target and status. Build targets are
 | [QIDI_SUPPORT.md](QIDI_SUPPORT.md) | QIDI Q2, Max 4 and Plus 5 on-device; Plus 4 and 3-series as remote targets | `pi` |
 | [SNAPMAKER_U1_SUPPORT.md](SNAPMAKER_U1_SUPPORT.md) | Snapmaker U1 (stock 1.2+ and PAXX) | `snapmaker-u1` |
 | [SOVOL_M1D_SUPPORT.md](SOVOL_M1D_SUPPORT.md) | Sovol M1D Essential and Advanced (stock firmware) | `pi` |
-| [ELEGOO_CENTAURI_CARBON_YOCTO.md](ELEGOO_CENTAURI_CARBON_YOCTO.md) | Elegoo Centauri Carbon 1 on OpenCentauri COSMOS: the two targets and the Yocto dev loop | `cc1`, `yocto` |
+| [ELEGOO_CENTAURI_CARBON_YOCTO.md](ELEGOO_CENTAURI_CARBON_YOCTO.md) | Elegoo Centauri Carbon 1 and 2 on OpenCentauri COSMOS: the two targets, the Yocto dev loop, what differs on the CC2 | `cc1`, `yocto` |
 
 Filament systems that come with a printer have their own backend docs one level up
 (`../FILAMENT_BACKEND_*.md`), and firmware-specific z-offset handling is in
 [`../Z_OFFSET_PERSISTENCE.md`](../Z_OFFSET_PERSISTENCE.md).
 
 Printers with a build target or install guide but no page here yet: the Creality Sonic Pad
-(`pi32`, [`install-sonicpad.md`](../../user/guide/install-sonicpad.md)) and the BigTreeTech
+(`pi32`, [`install-sonicpad.md`](../../user/guide/install-sonicpad.md)), the WonderMaker ZR Ultra-S
+([`install-zr-ultra-s.md`](../../user/guide/install-zr-ultra-s.md)) and the BigTreeTech
 K-Touch ESP32 firmware (`firmware/helixscreen-esp32/`,
 [`install-esp32.md`](../../user/guide/install-esp32.md)). The Centauri Carbon page covers the
-Yocto loop but not yet the `cc1` platform's quirks, which live in
+Yocto loop and the CC2 but not yet the `cc1` platform's quirks, which live in
 [`install-cc1.md`](../../user/guide/install-cc1.md).

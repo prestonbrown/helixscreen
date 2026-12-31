@@ -26,6 +26,10 @@ HelixScreen uses GitHub Actions for continuous integration across multiple platf
 | `server-tests.yml` | `server/**` changes | Cloudflare Worker suites and the analytics dashboard build |
 | `lint-xml.yml` | changes under `ui_xml/`, `src/ui/` | XML lint |
 | `esp32-build.yml` | PRs, `main`, `release/**` (not `release/1.0`); `workflow_call` from `release.yml` | K-Touch firmware build and image-size check |
+| `package-size.yml` | push to `main`, `train/**`; manual | Package sizes against the ceilings in `scripts/package_size_limits.tsv` |
+| `docker-image.yml` | changes to the home-server Dockerfile, entrypoint or compose file | Builds that image and starts it once; publishes nothing |
+| `ratchet-report.yml` | weekly, manual | Reports ratchet counts and new design-ratchet sites; never fails on a trend |
+| `backfill-pqsig.yml` | manual | Adds `manifest.json.pqsig` to channel manifests R2 already serves |
 | `release.yml` | `v*` tags; `workflow_dispatch` (always a dry run) | Release builds, R2 publish, the home-server image |
 | `nightly.yml` | nightly schedule, manual | Full test suite |
 | `ccache-warm.yml`, `cache-prune.yml` | schedule, manual | Fill the release ccaches when started by hand before a release; delete superseded ones |
@@ -47,8 +51,10 @@ The build workflow runs parallel compile/test/build jobs on Ubuntu and Android, 
 
 | Job | Name |
 |-----|------|
+| `changes` | Decides which jobs the diff needs |
 | `compile-ubuntu` | Compile (Ubuntu 22.04) |
 | `test-ubuntu` | Test (Ubuntu 22.04), a matrix of legs |
+| `program-size`, `program-size-keep` | Program Size: the linked binary against its growth limits |
 | `build-android` | Build (Android) |
 | `link-aux-binaries` | Link splash + watchdog (non-LTO) |
 | `test-shell` | Shell Tests (BATS) |
@@ -148,7 +154,7 @@ A red `main` gets handled without anyone noticing it first. When Build, esp32-bu
 | Failed otherwise: a real failure, or infrastructure again on attempt 2+ | Opens the one open `ci-red` issue, or comments on it. The report names the workflow, the commit, the run, the failing jobs, each failure it can parse (Catch2 `FAILED:` with the case name and file:line, bats `not ok`, pytest `FAILED`, a sanitizer report's kind and first frame in `tests/`, `src/` or `include/`, a compiler error's location and message), and per job an excerpt of the lines that explain it, about 40 lines in all |
 | Succeeded | Closes the open `ci-red` issue, naming the green SHA, once the latest completed `main` run of every watched workflow is green. Nightly counts only when the issue reports a Nightly failure, because its latest run judges a commit hours old |
 
-A job is infrastructure when its log or its annotations (a lost runner often leaves no log) match a signature and no failure was parsed in it; a run is infrastructure when every failing job is. The aggregator jobs (`Build Status`, `Nightly Status`) only repeat the others and decide nothing. Cancelled jobs decide only when nothing else failed, since a job-level timeout reports as cancelled.
+A job is infrastructure when its log or its annotations (a lost runner often leaves no log) match a signature and no failure was parsed in it; a run is infrastructure when every failing job is. The aggregator jobs (`Build Status`, `Nightly Status`) only repeat the others and decide nothing. Cancelled jobs decide only when nothing else failed, since a job-level timeout reports as canceled.
 
 **Signatures** (`SIGNATURES` in `scripts/ci/ci_watch.py`; patterns match per line after the timestamp and colors are stripped):
 
@@ -201,46 +207,13 @@ MDI icon fonts and Noto Sans text fonts are committed to the repository and only
 
 ## Dependency Build Order
 
-HelixScreen depends on several libraries that must be built in order:
+`make` builds the vendored libraries itself (`mk/deps.mk`, `mk/rules.mk`): libhv
+(`lib/libhv`), and on Linux the wpa_supplicant client library
+(`lib/wpa_supplicant`), before the application. There is no separate step.
 
-### Build Order
-
-1. **libhv** - HTTP/WebSocket client library
-   ```bash
-   cd libhv
-   ./configure --with-http-client
-   make -j$(nproc)
-   ```
-
-2. **wpa_supplicant** (Linux only) - WiFi management library
-   ```bash
-   make -C wpa_supplicant/wpa_supplicant -j$(nproc) libwpa_client.a
-   ```
-
-3. **HelixScreen** - Main application
-   ```bash
-   make -j$(nproc)
-   ```
-
-### CI Workflow Pattern
-
-```yaml
-- name: Build libhv
-  run: |
-    cd libhv
-    ./configure --with-http-client
-    make -j$(nproc) libhv
-    echo "✓ libhv built successfully"
-
-- name: Build wpa_supplicant client library
-  run: |
-    make -C wpa_supplicant/wpa_supplicant -j$(nproc) libwpa_client.a
-    echo "✓ wpa_supplicant client library built successfully"
-
-- name: Build HelixScreen
-  run: |
-    make -j$(nproc)
-    echo "✓ HelixScreen built successfully"
+```bash
+git submodule update --init --recursive
+make
 ```
 
 ## Quality Checks
@@ -259,47 +232,14 @@ XML files are validated by the `lint-xml` workflow and the XML gates under `scri
 
 Test CI-like builds locally before pushing to catch issues early.
 
-### Simulate Ubuntu Build
+### Simulate the Ubuntu or macOS Build
 
 ```bash
-# Clean state
 make clean
-
-# Build dependencies
-cd libhv
-./configure --with-http-client
-make -j$(nproc)
-cd ..
-
-make -C wpa_supplicant/wpa_supplicant -j$(nproc) libwpa_client.a
-
-# Build project
 npm install
-./scripts/regen_mdi_fonts.sh
-make -j$(nproc)
+./scripts/regen_mdi_fonts.sh  # MDI icon fonts
+make
 
-# Verify binary
-./build/bin/helix-screen --help
-```
-
-### Simulate macOS Build
-
-```bash
-# Clean state
-make clean
-
-# Build dependencies
-cd libhv
-./configure --with-http-client
-make -j$(sysctl -n hw.ncpu)
-cd ..
-
-# Build project
-npm install
-./scripts/regen_mdi_fonts.sh  # Generate MDI icon fonts
-make -j$(sysctl -n hw.ncpu)
-
-# Verify binary
 ./build/bin/helix-screen --help
 ```
 
@@ -329,7 +269,7 @@ apt install -y \
 # Run build steps
 npm install
 ./scripts/regen_mdi_fonts.sh
-make -j$(nproc)
+make
 ```
 
 ## R2 Release Pipeline
@@ -340,22 +280,28 @@ The release workflow (`.github/workflows/release.yml`) uploads build artifacts t
 
 ```
 s3://helixscreen-releases/
-  stable/manifest.json         ← Stable releases (no prerelease suffix)
-  beta/manifest.json           ← Beta/RC releases (v1.0.0-beta, v1.0.0-rc.1)
-  dev/manifest.json            ← All releases (bleeding edge)
-  releases/v<version>/helixscreen-<platform>.zip  ← The release archives every manifest points at
+  stable/manifest.json{,.minisig,.pqsig}   ← channel manifests and their signatures
+  beta/manifest.json{,.minisig,.pqsig}
+  dev/manifest.json{,.minisig,.pqsig}
+  releases/v<version>/                     ← release .zip files, install.sh, plugin tarball, K-Touch images
+  verify/<platform>/<sha256>/helix-verify  ← install.sh's signature checker
+  symbols/v<version>/<platform>.sym.zst    ← symbol maps (and .debug.zst)
+  install.sh                               ← stable releases
+  plugin/remote-install.sh
 ```
 
-> Releases ship one `.zip` per platform and no tarball. The manifest references the zips, so the upload step puts them up **before** the manifest goes live (clients never 404 mid-download); `install.sh` and symbol maps upload *after* the manifest. The release job also refuses to publish unless the alphabetically first asset is `helixscreen-ad5m.zip`: a Moonraker that predates `asset_name` (Forge-X ships one) installs `assets[0]` of the release, whatever it is (helixscreen#993, #2147).
+> Releases ship one `.zip` per platform and no tarball. The manifest references the zips, so the upload step puts them up **before** the manifest goes live (clients never 404 mid-download). The release job also refuses to publish unless the alphabetically first asset is `helixscreen-ad5m.zip`: a Moonraker that predates `asset_name` (Forge-X ships one) installs `assets[0]` of the release, whatever it is (helixscreen#993, #2147).
 
 ### Channel Upload Routing
 
-| Tag Format | Channels | Example |
-|------------|----------|---------|
-| `v1.0.0` (no `-`) | `stable` + `dev` | Stable release |
-| `v1.0.0-beta.1` (has `-`) | `beta` + `dev` | Prerelease |
+The `RELEASE_CHANNEL` file on the tagged branch routes a release, not the tag string
+(`scripts/release-channel.sh`):
 
-Dev always receives every release, making it the bleeding-edge channel.
+| `RELEASE_CHANNEL` | Channels | GitHub release |
+|-------------------|----------|----------------|
+| `stable` | `stable`, and `beta` when that moves it forward | full |
+| `beta` | `beta`, `dev` | prerelease |
+| `dev` | `dev` | prerelease |
 
 ### Required GitHub Configuration
 
@@ -370,9 +316,17 @@ Dev always receives every release, making it the bleeding-edge channel.
 | Secret (repo) | `R2_SCRATCH_SECRET_ACCESS_KEY` | R2 secret for the dry-run scratch bucket |
 | Variable | `R2_SCRATCH_BUCKET_NAME` | Scratch bucket (default: `helixscreen-ci-scratch`) |
 
-### Non-Fatal Upload
+The rest of the release's secrets are documented where they are used: signing keys in
+[RELEASE_SIGNING.md](RELEASE_SIGNING.md), Android in
+[ANDROID_PLAY_STORE.md](ANDROID_PLAY_STORE.md), iOS in [IOS.md](IOS.md). Two belong to the
+announcement steps: `DISCORD_WEBHOOK_URL` (`publish-release`) and `WEBSITE_DISPATCH_TOKEN`
+(`notify-website`).
 
-R2 upload uses `continue-on-error: true`, so GitHub releases are always created even if R2 upload fails. The HelixScreen client falls back to GitHub API automatically when R2 is unavailable.
+### A failed upload fails the release
+
+`upload-r2` is not `continue-on-error`. A stale channel manifest is invisible to the
+in-app updater, so the run goes red, and the GitHub release stays a draft
+(`publish-release` needs `upload-r2`).
 
 ### Manual Recovery
 

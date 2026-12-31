@@ -35,6 +35,9 @@
 - `jp` - Japan
 - `cn` - China
 - `kr` - South Korea
+- `se` - Sweden
+- `tr` - Turkey
+- `ua` - Ukraine
 - ... (all countries available)
 
 ### Example Usage

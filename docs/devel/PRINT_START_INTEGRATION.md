@@ -6,7 +6,7 @@ HelixScreen detects when your print's preparation phase (heating, homing, leveli
 
 ## How It Works
 
-When a print starts, HelixScreen shows a "Preparing Print" overlay on the home panel with a progress bar showing the current phase (homing, heating, leveling, etc.). Once the preparation is complete, the UI transitions to show normal print status.
+When a print starts, HelixScreen shows "Preparing Print" on the print status screen and the home print status widget, with a progress bar and the current phase (homing, heating, leveling, etc.). Once the preparation is complete, both show normal print status.
 
 ### When detection starts: two arming paths
 
@@ -35,15 +35,17 @@ never averaged together. See [PREPRINT_PREDICTION.md](PREPRINT_PREDICTION.md).
 
 HelixScreen uses a modular profile system with printer-specific signal matching. Known printers (like the FlashForge AD5M) get accurate, per-phase progress tracking. Unknown printers use generic pattern matching that works with standard G-code commands.
 
-Detection uses a multi-signal system with these fallbacks for completion:
+Any of these ends the preparation:
 
-| Priority | Signal | How It Works |
-|----------|--------|--------------|
-| 1 | **Macro Variables** | Watches `gcode_macro _HELIX_STATE.print_started` or `gcode_macro _START_PRINT.print_started` |
-| 2 | **G-code Console** | Parses console output for `HELIX:READY`, `LAYER: 1`, `;LAYER:1`, `First layer`, or `SET_PRINT_STATS_INFO CURRENT_LAYER=` |
-| 3 | **Layer Count** | Monitors `print_stats.info.current_layer` becoming ≥1 |
-| 4 | **Progress + Temps** | Print progress ≥2% AND temps within 5°C of target |
-| 5 | **Timeout** | Adaptive; see Troubleshooting below. Never a flat 45s. |
+| Signal | How It Works |
+|--------|--------------|
+| **Macro variables** | `_HELIX_STATE.print_started`, `_START_PRINT.print_started` or `START_PRINT.preparation_done` turns true |
+| **Console message** | `HELIX:PHASE:COMPLETE`, `HELIX:READY`, a layer 1 marker, a `RESPOND` message that puts "print" next to "start", "started" or "starting", or a line the printer's profile declares |
+| **Layer number** | On a printer that reports layers, the current layer moves to 1 or more |
+| **First extrusion** | On a printer that never reports layers, `print_duration` goes above 0 |
+| **Timeout** | The last resort; see Troubleshooting below |
+
+The exact order, gates and limits are in [PRINT_START_PROFILES.md](PRINT_START_PROFILES.md#fallback-completion-detection).
 
 ## Making Your Setup HelixScreen-Friendly
 
@@ -58,7 +60,7 @@ The HelixScreen macro file provides:
 **Installation via the UI:**
 
 1. Open the **Advanced** panel from the navbar and find the **Helper Macros** section
-2. Tap **Install Helper Macros** (the row reads **Update Helper Macros** when an update is available, and **Helper Macros - Installed** when current)
+2. Tap **Install Helper Macros** (the row reads **Update Helper Macros** when an update is available, and **Helper Macros** with the value **Installed** when current; **Restart pending** shows until Klipper restarts)
 3. Restart Klipper when prompted
 
 **Manual Installation:**
@@ -142,7 +144,7 @@ gcode:
     _HELIX_READY
 ```
 
-- `_HELIX_PLAN NAME=SECONDS ...` takes any phase name from the table above, without the
+- `_HELIX_PLAN NAME=SECONDS ...` takes any phase name from [Phase Tracking](#phase-tracking-optional), without the
   `_HELIX_PHASE_` prefix, or its alias (`SOAK`, `HEAT_CHAMBER`, `QUAD_GANTRY_LEVEL`). Durations are
   per phase; there is no total, because the sum of the phases you declare is the total you know.
 - A value of 0 means the phase will not run. A phase you leave out keeps its usual estimate.
@@ -171,15 +173,7 @@ gcode:
 
 ### Option 3: Use SET_PRINT_STATS_INFO (Slicer-Based)
 
-If your slicer supports it, enable layer info in your G-code:
-
-**PrusaSlicer/SuperSlicer:**
-- Enable "Verbose G-code" in Printer Settings → General → Advanced
-- The slicer will insert `SET_PRINT_STATS_INFO CURRENT_LAYER=N` commands
-
-**Cura:**
-- Use a post-processing script to add layer comments
-- HelixScreen looks for `LAYER:N` or `LAYER: N` patterns
+Have the slicer report layers with `SET_PRINT_STATS_INFO`. HelixScreen then ends the preparation at the first layer. The snippet for each slicer is in [the layer count section of Troubleshooting](../user/troubleshooting/printing.md#the-layer-count-is-wrong-stuck-at-0-or-the-total-is-missing).
 
 ## Available Macros
 
@@ -370,7 +364,7 @@ Where the rewrite runs is one pure decision, `gcode::choose_edit_transport`
 
 | HelixPrint `server_edits` feature | Route |
 |---|---|
-| Ready (`plugin_feature("server_edits", 1)`), the list can travel, not a `.3mf` plate | `server.helix.print_edited`: the app sends the edit list (`gcode::to_server_edits`) and the plugin rewrites beside the original, then starts the copy as `print_modified` does. Nothing is downloaded or uploaded. The plugin refuses with 507 when the copy would leave less than 100 MB free (`helix_storage.py`), as `print_modified` does |
+| Ready (`plugin_feature("server_edits", 2)`), the list can travel, not a `.3mf` plate | `server.helix.print_edited`: the app sends the edit list (`gcode::to_server_edits`) and the plugin rewrites beside the original, then starts the copy as `print_modified` does. Nothing is downloaded or uploaded. The plugin refuses with 507 when the copy would leave less than 100 MB free (`helix_storage.py`), as `print_modified` does |
 | Anything else | `rewrite_and_print`: download, `GCodeFileModifier::apply_streaming` (or `GcodeToolRemapper::apply_to_file`) file to file, upload, then `print_modified` (or a plain start without the plugin). The upload waits for `storage::check_upload_space`: a copy that would leave less than 100 MB free on the gcodes volume is not uploaded and the start is abandoned with a toast |
 
 A list cannot travel when it holds text that is not UTF-8, both edits and a tool remap,
@@ -436,10 +430,10 @@ HelixScreen detects these parameter patterns in your `PRINT_START` macro:
 
 | Operation | Opt-IN Patterns | Opt-OUT Patterns |
 |-----------|-----------------|------------------|
-| Bed Mesh | `PERFORM_BED_MESH`, `DO_BED_MESH`, `FORCE_BED_MESH`, `FORCE_LEVELING` | `SKIP_BED_MESH`, `SKIP_MESH`, `NO_MESH` |
-| QGL | `PERFORM_QGL`, `DO_QGL`, `FORCE_QGL` | `SKIP_QGL`, `NO_QGL` |
-| Z-Tilt | `PERFORM_Z_TILT`, `DO_Z_TILT`, `FORCE_Z_TILT` | `SKIP_Z_TILT`, `NO_Z_TILT` |
-| Nozzle Clean | `PERFORM_NOZZLE_CLEAN`, `DO_NOZZLE_CLEAN` | `SKIP_NOZZLE_CLEAN`, `SKIP_CLEAN` |
+| Bed Mesh | `PERFORM_BED_MESH`, `DO_BED_MESH`, `ENABLE_BED_MESH`, `FORCE_BED_MESH`, `FORCE_LEVELING` | `SKIP_BED_MESH`, `SKIP_MESH`, `SKIP_BED_LEVELING`, `NO_BED_MESH`, `SKIP_LEVEL` |
+| QGL | `PERFORM_QGL`, `DO_QGL`, `ENABLE_QGL`, `FORCE_QGL` | `SKIP_QGL`, `SKIP_GANTRY`, `NO_QGL`, `SKIP_QUAD_GANTRY_LEVEL` |
+| Z-Tilt | `PERFORM_Z_TILT`, `DO_Z_TILT`, `ENABLE_Z_TILT`, `FORCE_Z_TILT` | `SKIP_Z_TILT`, `SKIP_TILT`, `NO_Z_TILT`, `SKIP_Z_TILT_ADJUST` |
+| Nozzle Clean | `PERFORM_NOZZLE_CLEAN`, `DO_NOZZLE_CLEAN`, `ENABLE_NOZZLE_CLEAN`, `FORCE_NOZZLE_CLEAN` | `SKIP_NOZZLE_CLEAN`, `SKIP_CLEAN`, `NO_CLEAN` |
 
 ### Making Your Macro Controllable
 
@@ -498,14 +492,15 @@ Available parameters:
 - `PERFORM_Z_TILT` - Run Z-tilt adjust (0 or 1)
 - `PERFORM_BED_MESH` - Run bed mesh calibrate (0 or 1)
 - `PERFORM_NOZZLE_CLEAN` - Run nozzle cleaning (0 or 1)
+- `ADAPTIVE` - Probe only the area under the print objects (0 or 1; needs `[exclude_object]`)
 
 ## Troubleshooting
 
 ### "Preparing" Stuck Forever
 
-If the home panel stays on "Preparing Print" indefinitely:
+If the screen stays on "Preparing Print" indefinitely:
 
-1. **Check console output**: Run your print and look at the Klipper console. Do you see any layer markers?
+1. **Check console output**: Run your print and look at the Klipper console. Does your completion message appear?
 2. **Verify macro variables**: Query `gcode_macro _HELIX_STATE` via Moonraker to see if `print_started` is being set
 3. **Check whether the printer is still talking.** The deadline timeouts wait for 90
    seconds without pre-print activity: a matched line, a probe line, a status-signal

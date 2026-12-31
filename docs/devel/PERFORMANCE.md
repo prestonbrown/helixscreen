@@ -413,9 +413,9 @@ moves per second, while the box still has a free core, and the MCU then shuts do
 600 mm/s row), the times to failure overlap. The seeded runs died on the same move block
 in every mode, so the failure point follows the gcode.
 
-### A 4-colour print with a tool change per quadrant
+### A 4-color print with a tool change per quadrant
 
-The reports that started this were 4-colour prints with tool changes and no prime tower, at
+The reports that started this were 4-color prints with tool changes and no prime tower, at
 maximum speed. Test print: a 60 mm disc, 6 layers, each layer split into four quadrants
 printed by the four heads (24 tool changes), perimeters as 0.4 mm arc segments, no prime
 tower, Z-Mod's own `START_PRINT`/`END_PRINT`, FlashForge's PLA settings (0.42 mm lines,

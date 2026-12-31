@@ -42,7 +42,7 @@ All developer documentation lives here. When working on features, look up the re
 | `LVGL9_XML_GUIDE.md` | XML syntax, all widgets (ui_card, ui_button, ui_markdown, etc.), bindings |
 | `DEVELOPER_QUICK_REFERENCE.md` | Quick code patterns: modals, CSV parser, layout, migration |
 | `MODAL_SYSTEM.md` | ui_dialog, modal_button_row, Modal subclass pattern |
-| `COLOR_SWATCHES.md` | Any colour swatch or dot: the one painter (`ui_swatch.h`), grids, finishes, the hand-rolled-swatch gate |
+| `COLOR_SWATCHES.md` | Any color swatch or dot: the one painter (`ui_swatch.h`), grids, finishes, the hand-rolled-swatch gate |
 | `THEME_SYSTEM.md` | Theme internals: ThemeManager style architecture, StyleRole roles, adding themed widgets, Glass appearance (families, `glass_mark`, the hardware gate) |
 | `THEME_CONTRIBUTOR_GUIDE.md` | For people **creating themes** — JSON schema, palette design, testing. No C++ needed. |
 | `LAYOUT_SYSTEM.md` | LayoutManager and the home widget grid: sizing, `default_layout.json` anchors, widget spans |

@@ -7,6 +7,18 @@
 
 Paths in this review name the tree as it stood on 2025-11-30.
 
+The **Status in 1.2** lines were checked against 1.2.0-beta.8 on 2026-12-30; they cite current paths, and the rest of each finding, including its code and test counts, is the original record.
+
+| Still open | Finding | Status |
+|------------|---------|--------|
+| #5 (Critical) | Two download paths skip path validation | Partly fixed |
+| #7 (High) | No validation of outgoing JSON-RPC | Open |
+| #8 (High) | Method callbacks are removed by hand | Partly fixed |
+| #14 (Medium) | Repeated parse errors are not tracked | Open |
+| #12 (Medium) | Payloads are logged without redaction | Partly fixed |
+| #18 (Low) | Redundant connection state | Open |
+| #19 (Low) | Function-local size constant | Partly fixed |
+
 **Reviewed Files:**
 - `include/moonraker_client.h` - Abstract base class and main client interface
 - src/moonraker_client.cpp - Client implementation
@@ -23,12 +35,12 @@ Paths in this review name the tree as it stood on 2025-11-30.
 
 **Overall Assessment:** The Moonraker client implementation has undergone significant security hardening since the original review. All CRITICAL issues from the original audit have been resolved. The codebase demonstrates mature security practices including comprehensive input validation, proper concurrency patterns, and robust lifecycle management.
 
-| Category | Original (2025-11-03) | Current (2025-11-30) | Change |
-|----------|----------------------|---------------------|--------|
-| Critical Issues | 5 | 0 | **RESOLVED** |
-| High Priority Issues | 5 | 2 | -3 |
-| Medium Priority Issues | 6 | 4 | -2 |
-| Low Priority Issues | 4 | 3 | -1 |
+| Category | Original (2025-11-03) | Current (2025-11-30) | Change | Open or partly fixed in 1.2 |
+|----------|----------------------|---------------------|--------|-----------------------------|
+| Critical Issues | 5 | 0 | **RESOLVED** | 1 |
+| High Priority Issues | 5 | 2 | -3 | 2 |
+| Medium Priority Issues | 6 | 4 | -2 | 2 |
+| Low Priority Issues | 4 | 3 | -1 | 2 |
 
 **Risk Level:** **LOW-MEDIUM** - Suitable for production use with noted caveats.
 
@@ -39,6 +51,8 @@ Paths in this review name the tree as it stood on 2025-11-30.
 ## Completed Issues (Resolved Since Last Audit)
 
 ### [FIXED] Issue #1: G-code Command Injection Vulnerability
+
+**Status in 1.2:** Fixed. Names are checked before they reach a G-code line (`include/moonraker_validation.h#is_safe_identifier`).
 
 **Original Severity:** CRITICAL
 **Status:** COMPLETE (2025-11-03)
@@ -89,6 +103,8 @@ bool is_valid_axis(char axis) {
 
 ### [FIXED] Issue #2: Race Condition in Callback Invocation
 
+**Status in 1.2:** Fixed. A received frame is shared read-only with the callbacks and not written after they run (`src/api/moonraker_client.cpp#on_ws_message`).
+
 **Original Severity:** CRITICAL
 **Status:** COMPLETE
 **Evidence:** `include/moonraker_client.h:146,218,233`, `src/moonraker_client.cpp:310,351-352`
@@ -120,6 +136,8 @@ std::function<void(json)> success_cb;  // Pass by value
 
 ### [FIXED] Issue #3: Integer Overflow in Request ID
 
+**Status in 1.2:** Fixed. Request IDs come from an atomic 64-bit counter (`include/moonraker_request_tracker.h#"std::atomic_uint64_t request_id_"`).
+
 **Original Severity:** CRITICAL
 **Status:** COMPLETE
 **Evidence:** `include/moonraker_client.h:560,568`, src/moonraker_client.cpp:718
@@ -146,6 +164,8 @@ RequestId id = request_id_.fetch_add(1) + 1;  // Atomic increment, no race
 ---
 
 ### [FIXED] Issue #4: Callback Invoked After Object Destruction (Use-After-Free)
+
+**Status in 1.2:** Fixed. The destructor blocks new callbacks, waits for running ones and drops pending requests (`src/api/moonraker_client.cpp#~MoonrakerClient`).
 
 **Original Severity:** CRITICAL
 **Status:** COMPLETE
@@ -198,6 +218,8 @@ if (is_destroying_.load()) {
 
 ### [FIXED] Issue #5: Unvalidated File Path in File Operations (Path Traversal)
 
+**Status in 1.2:** Partly fixed. Listing, editing, upload and ranged downloads validate the remote path, but `download_thumbnail` and `download_file_to_path` do not (`src/api/moonraker_file_transfer_api.cpp#download_thumbnail`).
+
 **Original Severity:** CRITICAL
 **Status:** COMPLETE (2025-11-03)
 **Evidence:** `src/moonraker_api.cpp:77-116,198-430`
@@ -232,6 +254,8 @@ if (!is_safe_path(filename)) {
 ---
 
 ### [FIXED] Issue #6: Mutex Held During Callback Invocation (Deadlock Risk)
+
+**Status in 1.2:** Fixed. Timeout and disconnect callbacks run after the lock is released (`src/api/moonraker_request_tracker.cpp#check_timeouts`, `src/api/moonraker_request_tracker.cpp#cleanup_all`).
 
 **Original Severity:** HIGH
 **Status:** COMPLETE
@@ -268,6 +292,8 @@ void MoonrakerClient::check_request_timeouts() {
 ---
 
 ### [FIXED] Issue #9: State Change Callback Invoked Without Validation
+
+**Status in 1.2:** Fixed. The callback is copied under a lock and run outside it with exceptions contained (`src/api/moonraker_client.cpp#set_connection_state`).
 
 **Original Severity:** HIGH
 **Status:** COMPLETE
@@ -310,6 +336,8 @@ if (callback_copy && !is_destroying_.load()) {
 ### HIGH PRIORITY ISSUES
 
 #### Issue #7: No Input Validation on JSON-RPC Parameters
+
+**Status in 1.2:** Open. Incoming messages are limited to 5 MB, but outgoing method names, parameter types and payload sizes are not checked (`src/api/moonraker_request_tracker.cpp#send_fire_and_forget`).
 
 **Severity:** HIGH
 **Type:** Input Validation
@@ -388,6 +416,8 @@ int MoonrakerClient::send_jsonrpc(const std::string& method, const json& params)
 
 #### Issue #8: Callbacks Not Cleared on Reconnection
 
+**Status in 1.2:** Partly fixed. `SubscriptionGuard` unsubscribes a notification subscription automatically (`include/subscription_guard.h#SubscriptionGuard`); method callbacks are still removed by hand.
+
 **Severity:** HIGH
 **Type:** Resource Leak
 **Location:** src/moonraker_client.cpp:566-648
@@ -453,6 +483,8 @@ public:
 
 #### Issue #10: Buffer Overflow Risk in PrinterState String Buffers
 
+**Status in 1.2:** Fixed. The text buffers are written through LVGL's bounded string setter; the only direct copies are fixed literals (`src/printer/printer_network_state.cpp#"lv_subject_set_string(&printer_connection_message_"`).
+
 **Severity:** MEDIUM
 **Type:** Memory Safety - Buffer Overflow
 **Location:** `include/printer_state.h` (string buffers)
@@ -470,6 +502,8 @@ The `PrinterState` class uses fixed-size character buffers. Without access to `p
 ---
 
 #### Issue #11: No Rate Limiting on Requests
+
+**Status in 1.2:** Fixed. At most 500 requests that expect a reply can be pending (`include/moonraker_request_tracker.h#kMaxPendingRequests`).
 
 **Severity:** MEDIUM
 **Type:** Resource Exhaustion
@@ -504,6 +538,8 @@ RequestId MoonrakerClient::send_jsonrpc(...) {
 
 #### Issue #12: Logging Sensitive Data
 
+**Status in 1.2:** Partly fixed. Outgoing payloads are logged only at trace level, still without redaction (`src/api/moonraker_request_tracker.cpp#send_fire_and_forget`).
+
 **Severity:** MEDIUM
 **Type:** Information Disclosure
 **Location:** `src/moonraker_client.cpp:685,701,754`
@@ -527,6 +563,8 @@ Add sensitive field redaction before logging, or truncate/summarize large payloa
 ---
 
 #### Issue #14: Exception Safety in JSON Parsing
+
+**Status in 1.2:** Open. A bad frame is logged, counted in telemetry and dropped; consecutive failures are not tracked (`src/api/moonraker_client.cpp#on_ws_message`).
 
 **Severity:** MEDIUM
 **Type:** Error Handling
@@ -555,6 +593,8 @@ try {
 
 #### Issue #17: Const Correctness
 
+**Status in 1.2:** Fixed. The client's state accessors are `const` (`include/moonraker_client.h#get_connection_state`).
+
 **Severity:** LOW
 **Type:** Code Quality
 **Status:** NOT ADDRESSED
@@ -565,6 +605,8 @@ Many accessor methods are not marked `const`. No functional impact but reduces A
 
 #### Issue #18: Redundant State Tracking
 
+**Status in 1.2:** Open. `was_connected_` and `connection_state_` both exist (`include/moonraker_client.h#was_connected_`).
+
 **Severity:** LOW
 **Type:** Code Duplication
 **Status:** NOT ADDRESSED
@@ -574,6 +616,8 @@ Both `was_connected_` and `connection_state_` track connection status. Could sim
 ---
 
 #### Issue #19: Magic Numbers
+
+**Status in 1.2:** Partly fixed. The message size limit is a named constant, still local to the function that uses it (`src/api/moonraker_client.cpp#"static constexpr size_t kMaxMessageSize"`).
 
 **Severity:** LOW
 **Type:** Code Maintainability
@@ -601,7 +645,7 @@ The security fixes are backed by comprehensive test coverage:
 | Property | Status | Evidence |
 |----------|--------|----------|
 | G-code command injection prevented | PASS | `is_safe_identifier()` validation |
-| Path traversal prevented | PASS | `is_safe_path()` validation |
+| Path traversal prevented | PASS (partly in 1.2, see #5) | `is_safe_path()` validation |
 | Race conditions prevented | PASS | Pass-by-value callbacks |
 | Integer overflow prevented | PASS | `uint64_t` request IDs |
 | Use-after-free prevented | PASS | `is_destroying_` flag guards |

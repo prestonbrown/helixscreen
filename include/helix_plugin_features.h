@@ -181,6 +181,7 @@ inline constexpr const char* kIfsAbsentReasons[] = {"no_adventurer_json", nullpt
 inline constexpr const char* kAceAbsentReasons[] = {"no_ace_bridge", "ace_objects_carry_slots",
                                                     nullptr};
 inline constexpr const char* kForceSensorAbsentReasons[] = {"no_force_sensor", nullptr};
+inline constexpr const char* kLaneBackendAbsentReasons[] = {"no_lane_backend", nullptr};
 inline constexpr const char* kStartToolsAbsentReasons[] = {"start_print_takes_no_tools", nullptr};
 inline constexpr const char* kSpoolmanAbsentReasons[] = {"no_spoolman", nullptr};
 
@@ -210,6 +211,8 @@ inline constexpr KnownPluginFeature kKnownPluginFeatures[] = {
     {"klipper_companions", TR_NOOP("Klipper modules"), "puzzle_outline", PluginFeatureHome::None},
     {"pa_gauge", TR_NOOP("Pressure advance from the nozzle sensor"), "gauge",
      PluginFeatureHome::Printing, kForceSensorAbsentReasons},
+    {"lane_pa", TR_NOOP("Pressure advance per lane"), "gauge", PluginFeatureHome::Printing,
+     kLaneBackendAbsentReasons},
     {"signal_macro_migration", TR_NOOP("Signal macro renaming"), "eye_off",
      PluginFeatureHome::None},
     {"companion_status", TR_NOOP("Status for companion displays"), "television_classic",

@@ -13,9 +13,9 @@ For multi-tool prints, you can control which slot feeds each tool the slicer exp
 **Reading a chip.** Each chip is split in two:
 
 - **The top band** is what the file asks for: it is filled with the file's color for that tool and labeled with the file's material (or the tool's name, such as **T2**, when the file names no material). On 800x480 screens and larger the material is in bold.
-- **The bottom** is what the printer will feed: a spool dot in the color of the slot the tool is mapped to, the slot's number and a small arrow. On a filament system with one unit the number is the slot itself ("3"). With several units it reads unit, then slot: "2·1" is the first slot of the second unit. A tool with no slot shows an empty dashed spool and the arrow; an empty slot shows a red ring instead of the spool dot.
+- **The bottom** is what the printer will feed: it is filled with the color of the slot the tool is mapped to, with the slot's number and a small arrow on it. On a filament system with one unit the number is the slot itself ("3"). With several units it reads unit, then slot: "2·1" is the first slot of the second unit. A tool with no slot shows an empty spool icon and the arrow; an empty slot shows a red ring beside its number. The external spool shows a two-way arrow instead of a number.
 - **The outline** tells you whether the pairing is a problem:
-  - **Grey**: the slot holds what the file asks for.
+  - **Gray**: the slot holds what the file asks for.
   - **Amber**: the material matches but the color is different. The chip only turns amber when the file says which color it wants.
   - **Red**: the tool has no slot, its slot is empty, or the slot holds a different material.
 
@@ -36,13 +36,13 @@ Tapping the card's header opens the full **Filament Mapping** page, with one row
 - **Manual assignment**: With the toggle off, tap a tool's row to pick which slot feeds it. The list is the same one a chip opens.
 - **Mismatch warnings**: A warning icon appears on any row mapped to an empty slot or a slot whose material doesn't match what the tool needs.
 
-Tap **Done** (or **Print**, when this applies the mapping and starts the print) to keep your mapping, or go **Back** to discard it.
+Tap **Done** (or **Print**, when this applies the mapping and starts the print) to keep your mapping, or tap **Cancel** or **Back** to discard it.
 
-**Printers with no filament system.** On a single-extruder printer without a filament system, the card still shows when the file names its material, so you can check it against what is loaded. There is one chip per tool the print uses. The first chip's bottom is a spool dot in the color of the filament loaded in the extruder, and its outline compares the file with that filament, judged by the same outline colors. Later chips show a swap icon (two arrows), because a file that changes filament mid-print (with `M600`) asks you to swap spools; they stay grey. When HelixScreen doesn't know what is loaded, the first chip shows a question mark with a grey outline. These chips have no arrow and open nothing: there is nothing to map.
+**Printers with no filament system.** On a single-extruder printer without a filament system, the card still shows when the file names its material, so you can check it against what is loaded. There is one chip per tool the print uses. The first chip's bottom is filled with the color of the filament loaded in the extruder, and its outline compares the file with that filament, judged by the same outline colors. Later chips show a swap icon (two arrows), because a file that changes filament mid-print (with `M600`) asks you to swap spools; they stay gray. When HelixScreen doesn't know what is loaded, the first chip shows a question mark with a gray outline. These chips have no arrow and open nothing: there is nothing to map.
 
 > **Tip:** When you actually start the print, HelixScreen re-checks these mappings and stops with a **Check filament** dialog if any required tool points at an empty slot: unless bypass is engaged, in which case the mappings aren't feeding the print and the check is skipped. See [Print Monitoring & Failure Detection](print-monitoring.md#before-a-print-starts).
 
-> **Note:** On a filament system, the card only appears when the system supports Filament Mapping. On the Anycubic ACE each tool always prints from its matching slot, so there's nothing to assign.
+> **Note:** On the Anycubic ACE each tool always prints from its matching slot, so there is nothing to assign. The card still shows which slot each tool prints from, but its chips have no arrows and tapping the card does nothing.
 
 > **Note:** The card also hides itself while **bypass is engaged on a single-tool file**, because the print takes its filament from the external spool and the mapping decides nothing: showing it would offer an assignment the print ignores. The **Bypass active** note on the file detail screen appears in its place. A *multi-tool* file with bypass engaged still shows the card: those prints do use the lanes.
 

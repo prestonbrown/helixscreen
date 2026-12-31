@@ -260,8 +260,10 @@ So DPI is resolved from trusted sources only, most trusted first:
 |--------|-------|
 | `--dpi <n>` / stored override | Always wins; ignored if outside the 60-700 plausibility band |
 | Platform measurement | Android only (`SDL_GetDisplayDPI`), converted to the DPI of the surface LVGL draws (`DisplayMetrics::logical_dpi`; native on Android, so unchanged), still plausibility-checked |
-| Known-panel table | Integrated panels keyed on platform: `ad5m`, `cc1`, `k1`, `k2`. Platforms driving a user-chosen display (`pi`, `pi32`, `x86`) deliberately have no entry |
+| Known-panel table | Integrated panels keyed on board: AD5M, CC1, CC2, K1, K2, Creator 5 and Creator 5 Pro (`src/application/display_metrics.cpp#known_panel`). Boards driving a user-chosen display deliberately have no entry |
 | Fallback | The 160 DPI authoring reference, i.e. scale 1.0 |
+
+**Settings > Display > UI Scale** (`/display/ui_scale_percent`, also in the wizard) overrides the scale: Automatic follows the DPI, a percentage is relative to the platform's layout factor, and the change applies after a restart (`DisplayMetrics::scale_for_setting()`).
 
 Startup logs which source won: `[Application] Display metrics: dpi=... (source=...) -> ui_scale=..., lvgl_dpi=...`.
 
@@ -755,8 +757,12 @@ file-static pattern in `theme_lvgl_apply.cpp` instead - add an `lv_style_t`, con
 
 ### Adding a New Color Token
 
-A theme JSON carries only the 16 palette colors (`ModePalette::color_names()` in
-`include/theme_loader.h`); any other key is ignored. So:
+A theme JSON palette carries the 16 palette colors (`ModePalette::color_names()` in
+`include/theme_loader.h`) and, optionally, the four heater colors
+(`ModePalette::temp_color_names()`); any other palette key is ignored. The keys beside the
+palettes that change how cards, buttons, progress bars and the background are drawn
+(`card_style`, `button_style`, `progress_style`, `background_style` and the rest) are listed in
+[THEME_CONTRIBUTOR_GUIDE.md](THEME_CONTRIBUTOR_GUIDE.md). So:
 
 1. **A color that is not part of the palette** (a diagram's path colors, a stepper's states):
    declare a `_light` / `_dark` pair in `ui_xml/globals.xml`:
@@ -804,7 +810,7 @@ A theme JSON carries only the 16 palette colors (`ModePalette::color_names()` in
 | `src/ui/theme/theme_responsive.cpp` | Breakpoint classification, responsive px tokens, overlay width constants, resize refresh |
 | `src/ui/theme/theme_fonts.cpp` | Responsive font tokens, `is_icon_font()`, `theme_manager_get_font()` |
 | `src/ui/theme/theme_lvgl_apply.cpp` | `helix_theme_apply()`, shared widget-part styles, palette conversions |
-| `src/ui/theme/theme_live_recolor.cpp` | Palette walk over a live widget tree and the colour-swap maps (`set_swap_maps()`) |
+| `src/ui/theme/theme_live_recolor.cpp` | Palette walk over a live widget tree and the color-swap maps (`set_swap_maps()`) |
 | `src/ui/theme/theme_color_math.cpp` | Hex parsing, brightness, saturation, WCAG contrast helpers |
 | `include/glass_shading.h`, `include/glass_painter.h`, `include/glass_gate.h` | Glass appearance: the derived stops, the draw-task painter and families, the gate and live switching |
 | `src/ui/overlay_geometry.cpp` | Nav width ladder, overlay widths and heights, `ui_set_overlay_geometry()` |

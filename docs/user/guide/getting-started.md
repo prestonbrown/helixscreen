@@ -32,6 +32,7 @@ This page covers the first start: the setup wizard, finding your way around, and
 - **Home button**: brings you back to the Home panel, on the page you last viewed. Tap it again while you are on Home to jump to the first page.
 - **Back arrow**: closes a sub-screen and returns to the one it opened from.
 - **Controls and Filament** are grayed out until HelixScreen is connected and Klipper is ready.
+- **Not sure why something is grayed out?** Tap it. Many grayed-out controls show a short message with the reason, such as **Home the printer first**.
 - **More buttons can appear in the bar**: an emergency stop while a print is running, a bed-drying button while spools are drying on the bed, and a printer switcher if you turn it on (see [Adding Another Printer](#adding-another-printer)).
 
 To pick a file to print, tap the print area on the Home panel. There is no separate print button in the navigation bar.
@@ -177,6 +178,8 @@ If HelixScreen already recognized your printer, the step opens on it, inside its
 ### Preset Setup
 
 Some install packages bring a ready-made profile for their printer: the Creality K2 series, the FlashForge Adventurer 5M, the Snapmaker U1 and the Elegoo Centauri Carbon. On those, HelixScreen already knows the heaters, fans and other hardware, so the wizard is shorter: it skips the Identity, Heaters, Fans, filament system, LEDs and Filament Sensor steps, and shows **Updates & Data** instead of the Review step.
+
+Some other models have a ready-made profile too. If the printer you pick or confirm on the Identity step has one, the rest of the wizard is shortened the same way.
 
 ![The Updates & Data step, with its Update Channel and Share Usage Data rows](../../images/user/wizard-telemetry.png)
 

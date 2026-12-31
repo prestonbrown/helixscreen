@@ -337,7 +337,6 @@ Saved by each group from stock, added in this order (the order shifts the split,
 
 - `orca.host.preset.process.begin_update()`, `.set(key, value)`, `.commit()` edit the active preset in
   the window and leave it unsaved. Filament and printer presets have the same calls.
-  `docs/devel/PRESSURE_ADVANCE_TUNING.md` § OrcaSlicer still says preset access is read-only.
 - **A plugin can add new profiles** (run in 2.5.5). It writes preset files to
   `<data dir>/user/<folder>/_local/<bundle id>/process/` and calls `orca.host.preset.bundles.reload_local(bundle_id)`.
   They appear under "Bundle presets > HelixScreen", survive a restart with the plugin off, and a second run updates them.

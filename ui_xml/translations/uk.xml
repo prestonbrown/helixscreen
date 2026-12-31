@@ -93,7 +93,6 @@
   <translation tag=", also {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected"/>
-  <translation tag="- Try Measure Noise first"/>
   <translation tag="-- A"/>
   <translation tag="-- V"/>
   <translation tag="-- W"/>
@@ -741,7 +740,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed."/>
   <translation tag="Big steps: keep a finger on Back up one step."/>
   <translation tag="Black"/>
-  <translation tag="Blade change and parking"/>
   <translation tag="Blob"/>
   <translation tag="Block top to heatsink top"/>
   <translation tag="Blocked"/>
@@ -2739,6 +2737,7 @@
   <translation tag="Hub &amp; Cutter"/>
   <translation tag="Hub Bowden Length"/>
   <translation tag="Hub Cutter"/>
+  <translation tag="Hub cutter, Bowden distances and retraction"/>
   <translation tag="Hub output"/>
   <translation tag="Hub: clear"/>
   <translation tag="Hub: filament"/>
@@ -3049,7 +3048,7 @@
   <translation tag="Lane"/>
   <translation tag="Lane Settings"/>
   <translation tag="Lane name contains invalid characters"/>
-  <translation tag="Lane tests and motor resets"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."/>
   <translation tag="Lane {}"/>
@@ -4277,8 +4276,8 @@
   <translation tag="Preset ID: {}"/>
   <translation tag="Presets"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app."/>
-  <translation tag="Press Abort to stop"/>
   <translation tag="Press Scan to search"/>
+  <translation tag="Press Stop to end the test"/>
   <translation tag="Press {}&apos;s lever and pull the filament out."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out."/>
   <translation tag="Pressed"/>
@@ -5029,13 +5028,12 @@
   <translation tag="Save to Config and Discard both restart Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper."/>
   <translation tag="Save to Spool"/>
   <translation tag="Save to Spoolman"/>
   <translation tag="Save to the printer config?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print"/>
   <translation tag="Save writes the shaper to your printer."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart."/>
   <translation tag="Save {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets."/>
   <translation tag="Saved"/>
@@ -5260,7 +5258,7 @@
   <translation tag="Set up"/>
   <translation tag="Set up your label printer in Settings"/>
   <translation tag="Set what is really selected and loaded. Nothing moves."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave."/>
   <translation tag="Setting the nozzle height"/>
@@ -6540,6 +6538,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted."/>
   <translation tag="This will restart Klipper."/>
+  <translation tag="This will restart Klipper. The running print will be lost." uk="Це перезапустить Klipper. Поточний друк буде втрачено."/>
   <translation tag="This will restore the default jog step distances for all three modes."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session."/>

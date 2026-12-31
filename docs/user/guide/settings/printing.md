@@ -2,9 +2,9 @@
 
 **Settings > Printing** holds the settings that change how your printer moves, heats and handles filament, and the buttons and macros HelixScreen runs for you. The page has three sections:
 
-- **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings, Enclosure and Bed plate
+- **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings, Enclosure, Bed plate and Warn about another printer's files
 - **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Ask if it's the same spool, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
-- **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
+- **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, Pressure advance from the nozzle sensor, Pressure advance per lane, and Macro Buttons
 
 Rows for things your printer doesn't have are hidden, so your list may be shorter than the one pictured.
 
@@ -155,6 +155,12 @@ If something goes wrong after you choose the new temperature, the print does not
 
 ---
 
+## Warn about another printer's files
+
+**On** by default. When a file was sliced for a different printer model, its details say so. The note never stops a print. The setting is kept for each printer. See [Does the file fit this printer?](../printing.md#does-the-file-fit-this-printer)
+
+---
+
 ## Multi-Filament System Management
 
 > Only shown when HelixScreen finds a multi-filament system.
@@ -206,6 +212,15 @@ Turn this on to keep spool weights up to date. HelixScreen asks Spoolman for new
 ### Refresh Interval
 
 Shown while **Sync with Spoolman** is on. How often HelixScreen asks Spoolman for new weights: **30s**, **1 min**, **2 min** or **5 min**. Shorter is more up to date but uses more network traffic.
+
+### Spool Tags
+
+These rows appear only when your printer has a spool tag reader, such as one run by LaneTag for Klipper.
+
+- **Spool Tag Reader** shows the reader HelixScreen found.
+- **Pick the Lane Here** (on by default): a tag read opens the lane picker on this screen. Turn it off if another screen or a web page does the picking. It is not shown for readers built into each slot.
+
+To copy spools kept without Spoolman into it, use **Copy local spools to Spoolman** on the same page. See [Filament Tracking](../filament-tracking.md).
 
 ### Spool switching at each tool change
 
@@ -328,7 +343,7 @@ If another tool has already stored a cost for the file, HelixScreen shows that f
 
 ![The Print Cost page](../../../images/user/settings-print-cost.png)
 
-*Screenshot wanted: the file details with a cost.*
+![File details with the cost beside the weight](../../../images/user/print-detail-cost.png)
 
 ---
 
@@ -419,7 +434,7 @@ This covers every material preset: the PLA, PETG, ABS/ASA and TPU buttons and th
 ![The Filament section on a multi-tool printer](../../../images/user/printing-filament-rows.png)
 
 1. Edit filament on insert opens the editor when a spool is detected.
-2. Number slots from 0 changes how slots are labelled.
+2. Number slots from 0 changes how slots are labeled.
 3. Confirm tool changes asks before a tool change, on multi-tool printers only.
 
 Only the display changes. Tool names such as T0 and T1 stay as they are. See [the filament system panel](../filament-ams-panel.md) for where the numbers appear.
@@ -479,16 +494,29 @@ These settings come from the **HelixPrint plugin** on your printer. See [HelixPr
 
 | Setting | What it does |
 |---------|--------------|
-| **Power-loss recovery** | Saves the print position about once a second so a print can resume after a power cut. Shown only on a printer HelixScreen supports for it (today, the QIDI Q2). On by default on a supported printer that stores its data on eMMC; off on an SD card, where it adds wear. Resuming is described in [Recovering After a Power Loss](../printing.md#resuming-with-the-helixprint-plugin) |
+| **Power-loss recovery** | Saves the print position about once a second so a print can resume after a power cut. Shown only on a printer the plugin can resume safely; [some can't be, and some have their own recovery](../printing.md#recovering-after-a-power-loss). On by default when the printer stores its data on eMMC; off on an SD card, where it adds wear. Resuming is described in [Recovering After a Power Loss](../printing.md#resuming-with-the-helixprint-plugin) |
 | **Apply start options to prints from other apps** | When a print starts from Mainsail, Fluidd, your slicer or the job queue, sends your standing print options too, such as which toolheads unload at the end. Off until you turn it on |
 | **Resume reloads the saved bed mesh** | Adds `[include helix-plr/*.cfg]` to printer.cfg, so a power-loss resume reloads the mesh the print started with instead of the printer's default mesh profile. HelixScreen keeps a backup of printer.cfg beside it, asks before changing anything, and offers the firmware restart that applies the change. Tap the row again to remove the lines |
 
 Without the plugin on the printer:
 
-- **Power-loss recovery** is greyed out with **Requires the HelixPrint plugin** and an **Install** button (or asks for a newer plugin when yours is too old). If your printer cannot use it at all, the switch is not shown.
+- **Power-loss recovery** is grayed out with **Requires the HelixPrint plugin** and an **Install** button (or asks for a newer plugin when yours is too old). If your printer cannot use it at all, the switch is not shown.
 - **Apply start options to prints from other apps** still works: HelixScreen sends the options itself when it sees a print start, as long as the HelixScreen app is running and connected to the printer. A screen attached to the printer covers almost every print (only a print that starts while the printer is booting or HelixScreen is restarting is missed), so it shows no note. A phone, tablet or other remote screen covers prints only while it is connected, so there the switch says **Only while this app is connected** and offers **Install**: with the plugin, the printer applies the options to every print itself.
 
 If several HelixScreens are connected to one printer, only one of them sends the options: the one attached to the printer, or a remote one when none is attached.
+
+---
+
+## Pressure advance switches
+
+Both switches install a small add-on into Klipper through the [HelixPrint plugin](../helixprint-plugin.md). Without the plugin they are grayed out with **Requires the HelixPrint plugin** and an **Install** button. A switch is hidden when the plugin reports it cannot run on your printer.
+
+| Switch | What it does | What it needs |
+|--------|--------------|---------------|
+| **Pressure advance from the nozzle sensor** | Measures pressure advance from the force the nozzle feels. It appears under Calibration after the next Klipper restart | A printer with a nozzle force sensor (load cell or PRTouch). The row is hidden without one |
+| **Pressure advance per lane** | Applies each lane's saved pressure advance when a print changes lanes. It works after the next Klipper restart | A filament system or tool changer |
+
+A lane's own value comes from **Save to Spool** after tuning, or from **Edit Spool > Lane Settings**. It wins over the values from its Spoolman filament, its material and the printer. A value your slicer writes into the file wins over all of them. See [Pressure Advance](../calibration.md#pressure-advance).
 
 ---
 

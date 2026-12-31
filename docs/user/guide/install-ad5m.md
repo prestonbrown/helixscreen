@@ -117,10 +117,11 @@ The [easy installer](https://helixscreen.org/installer/) handles an Adventurer 5
 After the reboot, HelixScreen appears on the touchscreen. The AD5M release already knows this printer's heaters, fans and touchscreen, so the setup wizard is short:
 
 1. **Language**, if none is set yet.
-2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
-3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
-4. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-5. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
+2. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+3. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
+4. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
+5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 
@@ -205,7 +206,7 @@ On Forge-X this puts back the display mode you had before (Stock, Feather or Gup
 
 ## Notes
 
-- **Memory.** The AD5M has little RAM (about 108 MB). HelixScreen is built for that, and on Klipper Mod, replacing KlipperScreen and Xorg frees memory for Klipper. If you run short, keep fewer G-code files on the printer, keep less print history in Moonraker, and turn off the camera stream if you don't use it.
+- **Memory.** The AD5M has little RAM (about 108 MB). HelixScreen is built for that, and on Klipper Mod, replacing KlipperScreen and Xorg frees memory for Klipper. If you run short, keep fewer G-code files on the printer and turn off the camera stream if you don't use it.
 - **The screen dims a few seconds after boot.** Forge-X's backlight handling was not switched off. Run the installer again with `--update`; see [Troubleshooting: screen dims after a few seconds](../TROUBLESHOOTING.md#screen-dims-after-a-few-seconds).
 - **The installer stops with "ForgeX display state disagrees".** Forge-X's two display settings don't match yet, usually because a display change is waiting for a reboot. Reboot the printer and run the installer again.
 

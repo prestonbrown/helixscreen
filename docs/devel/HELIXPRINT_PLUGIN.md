@@ -260,6 +260,10 @@ Callers gate on a feature and the minimum contract they need, never on the plugi
 string. A mismatched plugin keeps serving whatever it reports, so an older plugin degrades
 feature by feature; the version string still drives `PluginSelfHeal`.
 
+`pa_gauge` and `lane_pa` edit `printer.cfg`, so on a platform that defaults to external updates
+(`helix::platform_defaults_to_external_updates()`) `plugin_feature()` answers `Absent` for both
+whatever the map says.
+
 **When the map is read.** Discovery reads it once per connection. A feature whose availability
 can change while Moonraker runs (photos losing its camera) would otherwise leave every screen
 deciding from a stale answer, so the map is also read again by `PluginStatusRefresh`: at every
@@ -329,7 +333,7 @@ decides how the row shows, and the XML renders that mode (one place to change):
 | Plugin fine, entry present, `available: false`, plugin-only feature | `Hidden` | not shown: Install cannot help an unsupported printer. The reason shows on the overview only |
 | No plugin, no map, no entry, or below `min_version` (or the entry unavailable); feature has a fallback; screen on the printer's host | `Switch` | a working switch, no hint |
 | The same on a remote screen | `FallbackInstallHint` / `FallbackUpdateHint` | a working switch, "Only while this app is connected. Install (or Update) the HelixPrint plugin to cover every print.", with Install for a missing plugin |
-| No plugin, no map, no entry, or below `min_version`; plugin-only feature | `NeedsPlugin` / `NeedsUpdate` | greyed, "Requires the HelixPrint plugin" with Install, or "Requires a newer HelixPrint plugin" |
+| No plugin, no map, no entry, or below `min_version`; plugin-only feature | `NeedsPlugin` / `NeedsUpdate` | grayed, "Requires the HelixPrint plugin" with Install, or "Requires a newer HelixPrint plugin" |
 
 Before the plugin probe answers, the row is hidden. An outdated plugin gets no button: the
 install flow refuses a plugin that is already installed, and version mismatch is
@@ -354,6 +358,8 @@ push) get no switch anywhere. Homes, each a `PluginFeatureHome`:
 | `fit_check_blocks_autostart` | Settings > Safety & Alerts | `Safety` | no |
 | `photos` | Settings > Devices, under Camera | `Devices` | yes |
 | `storage_auto_cleanup` | Settings > System > Storage | `Storage` | no |
+| `pa_gauge` | Settings > Printing (only with a nozzle force sensor) | `Printing` | no |
+| `lane_pa` | Settings > Printing | none: no `kKnownPluginFeatures` row | no |
 
 The event journal has a view but no switch: Printer Events, opened from the notification
 history header. An entry keeps the text the printer gave, a firmware's JSON envelope
@@ -376,13 +382,13 @@ A feature that serves one kind of hardware lists, in its `kKnownPluginFeatures` 
 `hidden_reasons`, the reasons that mean that hardware is absent. While it is unavailable for one
 of them it gets no line (`hidden_on_overview`), so a printer lists only the vendor transport it
 could use. Any other reason (a load failure, `plugin_disabled`) still shows as Unavailable with
-its reason, like every other feature. Only `vendor_ad5x`, `vendor_ace` and `print_start_tools` carry such a list. The Advanced panel shows Install while the plugin
+its reason, like every other feature. Only `vendor_ad5x`, `vendor_ace`, `print_start_tools`, `filament_accounting` and `pa_gauge` carry such a list. The Advanced panel shows Install while the plugin
 is known absent, and the overview and Uninstall while it is installed.
 
 The reason is shown in words, not as the plugin's code: `plugin_reason_text()`
 (`include/helix_plugin_features.h`) looks the code up in `kPluginReasonTexts`, reading it up to
 any `": detail"` suffix (`snapshot_unreachable: <url>` maps on `snapshot_unreachable`), and
-shows any reason not in the table as the plugin wrote it. A module that adds a reason code adds
+shows any reason not in the table as the plugin wrote it (`no_lane_backend` from `lane_pa` is one). A module that adds a reason code adds
 its row there.
 
 | Code | Reported by | Text |
@@ -414,6 +420,10 @@ its row there.
 | `no_ace_bridge` | `vendor_ace` (hidden) | No ACE unit was found. |
 | `ace_objects_carry_slots` | `vendor_ace` (hidden) | Klipper already reports the ACE slots. |
 | `bridge_unreadable` | `vendor_ace` | The ACE state can't be read. |
+| `no_force_sensor` | `pa_gauge` (hidden) | This printer has no nozzle force sensor. |
+| `klipper_path_unknown` | `pa_gauge`, `lane_pa` | Moonraker doesn't say where Klipper is installed. |
+| `install_failed` | `pa_gauge`, `lane_pa` | The plugin couldn't install its Klipper module. |
+| `remove_failed` | `pa_gauge`, `lane_pa` | The plugin couldn't remove its Klipper module. |
 
 `storage` and `storage_auto_cleanup` report `root_problem()`'s code with the offending name or
 path after the colon (`helix_storage.py`).
@@ -444,7 +454,8 @@ Lua plugins reach Moonraker through `helix.moonraker.call`, which runs every req
 `reject_plugin_rpc`. For `server.helix.*`:
 
 - **Reads** pass without `moonraker_write`: `server.helix.status`, `plr.status`,
-  `3mf_conversions`, `analysis`, `journal`, `config`, `filament_usage`, `storage`. They are in
+  `3mf_conversions`, `analysis`, `journal`, `config`, `filament_usage`, `storage`,
+  `signal_migration`. They are in
   the one read-only list, `is_readonly_moonraker_method`, which the permission check and the
   guard both read.
 - **`print_modified` and `print_edited`** (with `moonraker_write`) start a print the way
@@ -589,18 +600,22 @@ the config's diameter and gives a flow type; a printer that reports neither is j
 
 **Rules.** The file side checks travel bounds when the record has both ends, else print
 bounds; exactly at a limit passes (epsilon 1e-4), one step over fails; a delta fails only when
-a box edge (not a corner) is past the radius. A tool past a confirmed count blocks; past a
-count only `T` macros raised, it warns (Start Anyway). Nozzle sizes (0.005 mm) and flow types
+a box edge (not a corner) is past the radius. Needing more tools than a confirmed count
+blocks. A tool number past the last without needing more tools, a count only `T` macros raised, or
+a `.3mf` whose lines cannot be read, warns (Start Anyway). A one-tool file on a one-tool printer
+passes. Nozzle sizes (0.005 mm) and flow types
 compare only for the tools the file uses (every tool when it names none), file tool i with
 extruder i, or with the extruder its lane feeds where tool numbers name lanes; a tool with no
 known extruder, and a flow type unknown on either side, check nothing. All size findings come
-before all flow findings. A printer's own filament remapping at print start is not followed. Models compare by ASCII letters and digits, lowercased, and mismatch
-only when neither contains the other. The file's model is `printer_model`, else Cura's
+before all flow findings. A printer's own filament remapping at print start is not followed. Models compare by ASCII letters and digits, lowercased, with each point
+revision (".1", ".2") dropped, so a Voron V0.1 file fits a V0.2; they mismatch only when neither
+contains the other. The file's model is `printer_model`, else Cura's
 `TARGET_MACHINE.NAME`, else `MACHINE_NAME`, in that order on both sides
 (`helix_analysis.header_from_config`, `fit_head_facts`); never a preset name such as
 `printer_settings_id`, which is the user's label for a profile. No model, no finding. The
 printer's model is the profile's `printer_type`, used only when the printer database lists it
-with a manufacturer (`src/printer/print_start_inputs.cpp#known_printer_model`); the plugin has
+with a manufacturer (`src/printer/print_start_inputs.cpp#known_printer_model`). It is left out when
+**Warn about another printer's files** (Settings > Printing) is off, so no model finding appears. The plugin has
 none, so it never reports `printer_model_mismatch`. The gate asks only for a warn
 (`fit_warns`) and stops only for a block (`fit_blocks`); a note shows on the detail card only.
 
@@ -611,8 +626,8 @@ else the 200 KB head scan (`ScanResult::fit_head`), metadata `first_layer_*_temp
 `nozzle_diameter`) and `filament_volume_type` (filament i is taken to print on extruder i), and `helix::ui::gcode_viewer_get_model_bounds()` (the full parse box or
 `LayerIndexStats`). A queued start (`fill_file_context`) has the record and metadata only. The
 detail view asks for the record once per open (`request_fit_record`, from `on_activate`); a
-`pending` reply is ignored and the fallback facts stand until the view is opened again, since
-nothing listens for `notify_analysis_ready` there.
+`pending` reply leaves the fallback facts standing. With a build plate set the view asks again
+every 5 s; otherwise it asks when the view is next opened.
 
 **Tool count.** The screen nulls the tool count whenever any filament backend exists (the
 unresolved-tools gate covers lanes); the plugin always nulls it, since it cannot see a filament
@@ -648,10 +663,11 @@ apart from any other start.
   reported as failed. A .3mf hold that reaches the deadline answers `print_started: false` and
   marks the request abandoned, so the conversion finishes but nothing starts it; a re-send that
   joins it gets its own chance.
-- **No wait while busy.** With `print_stats` printing or paused (unknown counts as busy), or the
-  analysis queue held, the check reads only a record already there (`record_for(path, 0)`): a
-  blocked file is neither started nor queued, a file with no record is started or queued
-  unchecked at once, as Moonraker would.
+- **No wait while busy.** With `print_stats` printing or paused (unknown counts as busy), the
+  check reads only a record already there (`record_for(path, 0)`): a blocked file is neither
+  started nor queued, and a file with no record is started or queued unchecked at once, as
+  Moonraker would. While the analysis queue is held (a print running on a one-core or
+  low-memory host) no record is read at all, so the file is started or queued unchecked.
 - **One start.** `start_or_queue` does nothing when `already_started` (`print_stats` printing or
   paused on that file, or the job queue holds it; a finished file's leftover `print_stats`
   filename does not count) or when a start of the same path is already in flight in this
@@ -736,8 +752,10 @@ from history `added`, and sends only if `job_still_running()` holds when it is a
   Absent sends from the app when opted in and `fallback_sender_role` says Sender.
 
 **Foreign-start detection (fallback).** `MoonrakerJobAPI::start_print` notes the filename in
-`screen_start_ledger()`; `start_modified_print` and the PLR commit note "any job" (the commit
-with its 30-minute window). A history `added` the ledger cannot claim is foreign.
+`screen_start_ledger()`. A start whose history name the screen cannot know notes "any job":
+`start_modified_print`, `start_edited_print` (as long as its call may take), starting the job
+queue, the firmware resume prompt and the PLR commit (90 minutes). A history `added` the ledger
+cannot claim is foreign.
 
 **Fallback coverage.** A screen on the printer's host covers every start except one during
 boot or an app restart. A remote screen covers starts only while connected, which is what its
@@ -749,14 +767,15 @@ row's hint says.
 
 ---
 
-## Server-Side G-code Edits (`server_edits` v1)
+## Server-Side G-code Edits (`server_edits` v2)
 
 A print the user starts from the screen sometimes prints a rewritten copy: a pre-print toggle
 comments out a step the file runs itself, a skip parameter is appended to `PRINT_START`, or
 Filament Mapping renumbers tools on firmware with no mapping table. With `server_edits` the app
 sends the plugin the list of edits instead of the copy; the plugin rewrites beside the original
 and starts the result through the same linked-print path as `print_modified`. Transport:
-`always_on`, no switch.
+`always_on`, no switch. A version 2 plugin takes `edits` as a list of objects; version 1 accepts only
+strings.
 
 | File | Role |
 |------|------|
@@ -786,7 +805,7 @@ whole copy and a 409. The job is marked `print_edited` immediately before `SDCAR
 Edit grammar (`comment_out`, `delete`, `inject_before`, `inject_after`, `replace`, `tool_remap`)
 and line rules: README § Start Edited Print.
 
-**Decision.** `choose_edit_transport(plugin_feature("server_edits", 1), archive_plate,
+**Decision.** `choose_edit_transport(plugin_feature("server_edits", 2), archive_plate,
 expressible)` returns Plugin only for Ready, not a `.3mf` plate, and a list `to_server_edits`
 could write. A list cannot travel when it is empty, mixes edits and a remap, puts a range on a
 kind without one, has a line 0 or negative tool, or holds text that is not UTF-8 (one validator for the app,
@@ -858,8 +877,8 @@ template switches the spool (`MacroParamCache::sets_active_spool`). Only the
 installed. The plugin keeps namespace `helix_filament`: `job_<job id>` = `{"schema": 1,
 "job_id", "filename", "start_time", "status", "end_time", "continues", "spools": [{"tool",
 "lane", "spool_id", "mm", "grams"}]}` (`grams` null when the screen could not resolve the
-material's density), `active` (the open ledger, written every 30 s while filament moves, and at
-switches and job start), `last` (the last ledger closed) and `last_added` (the id of the job
+material's density), `active` (the open ledger, written at job start and when Klipper disconnects,
+and at most every 30 s while it changes), `last` (the last ledger closed) and `last_added` (the id of the job
 history added last, counted or not). Newest 500 job records kept. Where history has `get_job` /
 `save_job`, the `spools` list is also the job's `filament_spools` aux entry, written when
 history finishes the job ([History rows](#history-rows)); on API 1.4.0 the namespace record is
@@ -884,7 +903,7 @@ stored record, the live ledger (`status: "in_progress"`) of the job printing, or
   mid-print counts at the next change. Switches run one at a time (`asyncio.Lock`) and decide
   from the newest status after their last await, so a quick T0 -> T1 -> T0 ends on T0's spool.
 - **Ledger.** A job is counted when it starts with the feature on; the ledger charges the spool
-  Moonraker actually has active, labelled with the feeding tool and lane, so the record is right
+  Moonraker actually has active, labeled with the feeding tool and lane, so the record is right
   on AFC and Happy Hare printers too, where the plugin switches nothing. A job closed by the next
   job's `added` with no finish has `status: null`.
 - **Resume.** `plr_resume` continues the interrupted job's ledger (`continues`), and only that
@@ -997,9 +1016,10 @@ it, and the view falls back to the screen journal on a plugin RPC error.
 
 **Fallback.** `EventJournalRecorder` records only while the plugin's journal is not Ready, into
 `<config dir>/event_journal.json` (200 entries, 30 days). On every (re)connect it backfills
-since its newest entry from `server.gcode_store`, `server.history.list` and, after a shutdown, a
-klippy.log tail. Backfilled entries carry `recovered` and are de-duplicated by time and text.
-The screen cannot recover firmware restarts, the "command" pause cause, runout trips, a shutdown
+since its newest entry from `server.gcode_store`, `server.history.list` and, when Klipper is shut
+down now or a job in the gap ended in a Klippy shutdown, a klippy.log tail. Backfilled entries carry `recovered` and are de-duplicated by time and text.
+The screen cannot recover pauses, Klippy ready or disconnect events, a shutdown while idle that was
+restarted before the screen reconnected, firmware restarts, the "command" pause cause, runout trips, a shutdown
 with no wall-clock reference in the log window, or anything that scrolled out of those sources
 (such as MCU disconnects during a long outage).
 
@@ -1059,7 +1079,7 @@ history `added` (plugin: subscribed `print_stats.info`; app: the print-layer sub
 
 **Camera.** `pick_snapshot_url` / `webcam::photo_pick`, one rule in two languages: of the
 enabled webcams with a snapshot URL that is not an HTML page, the HelixScreen screen-server
-entry excluded, the first MJPEG one, else the first. No webcam: nothing happens. The app
+entry excluded, the first MJPEG one that has a stream URL, else the first. No webcam: nothing happens. The app
 resolves the URL through `resolve_webcam_url`. A relative snapshot URL is served by the web
 frontend, whose port the plugin cannot know, so it tries `snapshot_candidates`: the origin of
 the camera's absolute stream URL, then `http://127.0.0.1` on ports 80, 4408 and 4409, and
@@ -1220,13 +1240,13 @@ database.
 
 ---
 
-## Config Read and Edit (`config_edit` v1)
+## Config Read and Edit (`config_edit` v2)
 
 The plugin reads the Klipper config the way Klipper does, with each option's file and line,
 and writes edits atomically into the line that defines each option. `KlipperConfigEditor` uses
 it for input shaper saves, PID/MPC migration and probe config rows when it is Ready. Transport:
 own switch `always_on` (it writes only when the user saves on the screen); no `plugin_features`
-key.
+key. The app requires version 2, which takes `edits` as a list of objects.
 
 | File | Role |
 |------|------|
@@ -1243,11 +1263,13 @@ read last and supplies only options the regular config leaves undefined.
 `outside_root`, `invalid`). `invalid` includes a section or option name Klipper could not read
 back (a newline, `[`, `]`, `#`, `;`; and `=`, `:` or whitespace in an option). Include globs
 expand as Klipper's `glob.glob` does, without `recursive=True`, so `**` is one directory.
-Files are written through `atomic_write_bytes` with their own mode. Backups go to `.helix_backups/<file>.helixbak-<stamp>` under the
+When an edited option also has a copy in the
+`SAVE_CONFIG` block, that copy is removed, so the edit holds. Files are written atomically,
+keeping their mode. Backups go to `.helix_backups/<file>.helixbak-<stamp>` under the
 config root, newest five per file. The plugin never restarts Klipper. Full shapes: README
 § Read and Edit the Klipper Config.
 
-**Decisions.** `config_edit_route(plugin_feature("config_edit", 1))`: Ready goes to the plugin,
+**Decisions.** `config_edit_route(plugin_feature("config_edit", 2))`: Ready goes to the plugin,
 anything else to the file API. `plan_plugin_config_edits(section, edits, read)`: Edits, FileApi
 (an option lives only in `SAVE_CONFIG`, or the list is empty) or Error.
 `config_edit_target_file()`: an added key for a `SAVE_CONFIG`-only option goes to `printer.cfg`.
@@ -1404,7 +1426,12 @@ started, and `helix_pa_gauge` runs only on its commands.
 - **Module not in this plugin folder** (Moonraker still runs the old code after a downgrade):
   installed copies stay; a section whose module is gone is removed.
 - **Recovery.** Klippy in `error` on one of our modules, absent (`not a valid config section`)
-  or not importable (`No module named`): the module is copied again and Klipper restarted.
+  or not importable (`No module named`): the module is copied again (its section is removed if
+  this plugin folder does not ship it) and Klipper restarted, never during a job.
+- **`printer.cfg`.** The include goes above the `SAVE_CONFIG` block. An add that also has to
+  rewrite a broken block waits for a running job to end, and the status reports
+  `restart_required` until Klipper has restarted
+  (`moonraker-plugin/helix_companions.py#ensure_include`).
 - **Uninstall.** `install.sh --uninstall` and `--uninstall-auto` remove the include, the
   `helix_companions` directory and every path in `<config>/helix_companions/.links.json`. A HelixScreen 1.1 uninstall
   does not know the companions and leaves the working copies behind.

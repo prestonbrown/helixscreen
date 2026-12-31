@@ -169,7 +169,6 @@ translations:
   ', also {}': '，另有 {}'
   '- Check [resonance_tester] in printer.cfg': '- 检查 printer.cfg 中的 [resonance_tester]'
   '- Ensure ADXL345 is connected': '- 确保 ADXL345 已连接'
-  '- Try Measure Noise first': '- 先尝试测量噪声'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -825,7 +824,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"
   'Big steps: keep a finger on Back up one step.': 步进较大：请把手指放在“后退一步”上。
   Black: 黑色
-  Blade change and parking: '刀片更换与停放'
   Blob: '熔块'
   Block top to heatsink top: '加热块顶部到散热器顶部'
   Blocked: 已阻塞
@@ -2895,6 +2893,7 @@ translations:
   Hub & Cutter: '集线器与切刀'
   Hub Bowden Length: '集线器波顿管长度'
   Hub Cutter: '集线器切刀'
+  Hub cutter, Bowden distances and retraction: 集线器切刀、波顿管长度和回抽
   'Hub output': '集线器出口'
   'Hub: clear': '集线器: 空闲'
   'Hub: filament': '集线器: 有耗材'
@@ -3213,7 +3212,7 @@ translations:
   Lane: 耗材通道
   Lane Settings: 耗材通道设置
   Lane name contains invalid characters: '耗材通道名称包含无效字符'
-  Lane tests and motor resets: '耗材通道测试与电机重置'
+  Lane tests, blade change, parking and brush cleaning: 通道测试、更换刀片、停放和清洁刷子
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 耗材通道 {1} 的电机在转动，但运动传感器检测不到移动：料盘缠绕、PTFE 管弯折，或驱动轮打滑。
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
@@ -4454,7 +4453,6 @@ translations:
   'Preset ID: {}': '预设 ID: {}'
   Presets: 预设
   Presets come from the WLED device. Edit them in the WLED app.: 预设来自 WLED 设备。请在 WLED 应用中编辑。
-  Press Abort to stop: 按“中止”停止
   Press Scan to search: 按扫描搜索
   Pressure Advance Tuning: 压力提前调校
   Pressure advance: 压力提前
@@ -4466,6 +4464,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {} 将写入 {} 部分。"
   Pressure on the bed: 热床受压
   'Pressure:': '压力:'
+  Press Stop to end the test: 按“停止”结束测试
   Press {}'s lever and pull the filament out.: '按下{}的拨杆，然后拉出耗材。'
   Press {}'s lever on {} and pull the filament out.: '按下{}上{}的拨杆，然后拉出耗材。'
   Pressed: 按下
@@ -5200,7 +5199,6 @@ translations:
   Save tip forming: '保存尖端成型'
   Save to Config: "保存到配置"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "保存到配置会将其写入挤出机配置段；重启后 Klipper 仍会保留。"
-  Save to Config writes them to the extruder section and restarts Klipper.: "保存到配置会将其写入挤出机配置段并重启 Klipper。"
   "Save to Config and Discard both restart Klipper.": "“保存到配置”和“丢弃”都会重启 Klipper。"
   "Save to Config keeps Klipper running. Discard restarts it.": "“保存到配置”不会中断 Klipper。“丢弃”会重启它。"
   Save to Spool: 保存到料盘
@@ -5208,7 +5206,7 @@ translations:
   Save to the printer config?: "保存到打印机配置？"
   Save writes the print's material; off, it saves one offset for every print: "保存会写入本次打印的材料；关闭时为所有打印保存同一个偏移"
   Save writes the shaper to your printer.: '点按“保存”将整形器写入打印机。'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "保存会将这些值写入挤出机配置段并重启 Klipper。保留则使用这些值直到下次重启。"
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: 保存会将这些值写入挤出机配置段。保留则使用这些值直到下次重启。
   Save {}: '保存 {}'
   Save {} mm for {}? Other materials keep their own offsets.: "保存 {} mm 到 {}？其他材料保持各自的偏移。"
   Saved: '已保存'
@@ -5434,7 +5432,7 @@ translations:
   Set up: 设置
   Set up your label printer in Settings: 在设置中配置标签打印机
   Set what is really selected and loaded. Nothing moves.: '设置实际选择和加载的状态。不会移动任何部件。'
-  Sets the default for every filament on this extruder, and restarts Klipper.: '设置此挤出机上所有耗材的默认值，并重启Klipper。'
+  Sets the default for every filament on this extruder.: 设置此挤出机上所有耗材的默认值。
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : '设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
@@ -6776,6 +6774,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: 这将把所有设置重置为默认值。此操作无法撤销。
   This will restart Klipper firmware. Any active operations will be interrupted.: 将重启Klipper固件。所有正在进行的操作将被中断。
   This will restart Klipper.: 这将重启 Klipper。
+  This will restart Klipper. The running print will be lost.: '这将重启 Klipper。正在进行的打印将会丢失。'
   This will restore the default jog step distances for all three modes.: 这将把全部三种模式的移动步进距离恢复为默认值。
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: 这将保存 Z 偏移并重启 Klipper 以写入配置。打印机将短暂断开连接。
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.
