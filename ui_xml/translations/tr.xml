@@ -529,6 +529,8 @@
   <translation tag="App Background" tr="Uygulama Arka Planı"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." tr="Uygulama açılırken hata oluştu. Bazı özellikler kullanılamayabilir."/>
   <translation tag="Appearance" tr="Görünüm"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." tr="Şimdilik uygulandı. Kaydedin, yoksa sonraki baskı eski yüksekliğe döner."/>
+  <translation tag="Applied for now. The next print goes back to the old height." tr="Şimdilik uygulandı. Sonraki baskı eski yüksekliğe döner."/>
   <translation tag="Applied for this session only: {}" tr="Yalnızca bu oturum için uygulandı: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." tr="{} için doğrusal olmayan modelin yüksek hız eğimi linear_advance olarak uygulandı. Klipper yeniden başlatılınca bu ayarı unutur; ekstrüder yapılandırmasına linear_advance = {} ekleyin."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." tr="{} için uygulandı. Klipper yeniden başlatıldığında ayarı unutur; dilimleyicinizin filament profilinde Pressure Advance değerini {} yapın veya makaraya kaydedin."/>
@@ -2646,7 +2648,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." tr="Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."/>
   <translation tag="Holding {}: the rest print at this height" tr="{} korunuyor: kalan şeritler bu yükseklikte basılır"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" tr="Fan değişimlerinde sıcaklığı daha kararlı tutar · +3 dk"/>
-  <translation tag="Home" tr="Ana Ekran"/>
+  <translation tag="Home" tr="Referansla"/>
   <translation tag="Home &amp; Continue" tr="Referansla ve Devam Et"/>
   <translation tag="Home All" tr="Tüm Eksenleri Referansla"/>
   <translation tag="Home Selector" tr="Referanslama Seçimi"/>

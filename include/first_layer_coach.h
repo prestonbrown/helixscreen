@@ -243,6 +243,7 @@ enum class Refusal {
     OffsetUnknown, ///< the current Z offset cannot be read
     NoRespond,     ///< the printer has no [respond]: the strip markers would never arrive
     NoRoom,        ///< the printable area cannot hold the strips
+    StoresSteps,   ///< the firmware saves every step for the mounted head, the last strip's too
 };
 Refusal start_refusal(std::optional<int> current_offset_microns, bool has_respond, bool strips_fit);
 

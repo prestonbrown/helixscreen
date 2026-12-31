@@ -104,6 +104,15 @@ TEST_CASE_METHOD(CoachFixture, "the coach refuses to start until the printer rep
               {"axis_maximum", {220.0, 220.0, 250.0, 0.0}}}}});
     overlay.refresh_setup_for_test();
     CHECK(shown_int("flc_can_start") == 1);
+
+    // This firmware would keep the last strip's step for the mounted head.
+    helix::PrinterDiscovery c5;
+    c5.parse_objects(json{"gcode_move", "zmod_color", "gcode_button extruder_grab1",
+                          "gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"});
+    get_printer_state().set_hardware(c5);
+    overlay.refresh_setup_for_test();
+    get_printer_state().set_hardware(helix::PrinterDiscovery{});
+    CHECK(shown_int("flc_can_start") == 0);
 }
 
 TEST_CASE_METHOD(CoachFixture,

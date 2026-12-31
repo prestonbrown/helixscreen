@@ -118,7 +118,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `tool_offsets` | Tool offsets | Recommended | `HasToolOffsetCal` |
 | `vertical_artifact` | Vertical artifact compensation | OnRequest | `HasStepperResonanceCal` |
 | `pa_tuning` | Pressure advance tuning | OnRequest | always |
-| `first_layer_coach` | First-layer coach | OnRequest | always; the screen refuses to start without a reported Z offset or `[respond]` |
+| `first_layer_coach` | First-layer coach | OnRequest | always; the screen refuses to start without a reported Z offset or `[respond]`, and where the firmware stores each step per head |
 | `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` (never where `firmware_measures_shapers()`: its carriages change with the tool) |
 | `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 | `rotation_distance` | Rotation distance | OnRequest | the config gives the active extruder a `rotation_distance` |
@@ -1068,7 +1068,9 @@ keeps printing, so every strip would print at the start height. Discovery record
 `PrinterDiscovery::has_respond()` from `configfile.settings`; the setup refuses a printer
 without it and names the line to add. A printer whose settings have not arrived is not
 refused. The setup also refuses until the printer has reported `gcode_move.homing_origin`
-(`PrinterMotionState::z_offset_reported()`).
+(`PrinterMotionState::z_offset_reported()`), and always on firmware that stores every relative step
+for the mounted head (`zoffset::firmware_applies_z_offset_per_head()`, a Creator 5 on Z-Mod): the
+file's own restore is absolute, so the last strip's height would stay stored for that head.
 
 **Sending the offset.** The session sends relative deltas from the offset it last *asked*
 for, so a marker that arrives before the previous change's report still lands right, and

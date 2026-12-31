@@ -281,6 +281,9 @@ std::string FirstLayerCoachOverlay::refusal_text(Refusal r) {
                      "Add this line to printer.cfg, restart Klipper, and try again: [respond]");
     case Refusal::NoRoom:
         return lv_tr("The bed is too small for the test strips, or its size is unknown.");
+    case Refusal::StoresSteps:
+        return lv_tr("Each head keeps its own Z offset on this printer. Use its tool offset "
+                     "calibration instead.");
     case Refusal::None:
         break;
     }
@@ -302,6 +305,9 @@ void FirstLayerCoachOverlay::select_answer(int answer) {
 
 Refusal FirstLayerCoachOverlay::current_refusal() const {
     auto& state = get_printer_state();
+    if (helix::zoffset::firmware_applies_z_offset_per_head(state.get_discovery())) {
+        return Refusal::StoresSteps;
+    }
     std::optional<int> offset;
     if (state.motion_state().z_offset_reported()) {
         offset = helix::zoffset::displayed_z_offset_microns(state);
