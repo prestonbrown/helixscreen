@@ -294,8 +294,8 @@ SpoolForm::product(const printer::FilamentCatalog* catalog) const {
     return catalog ? catalog->resolve_id(sel.product_id) : nullptr;
 }
 
-void SpoolForm::remember_record(const std::string& name, float density) {
-    picked_record = PickedRecord{name, density, draft_colors(), product_key(sel)};
+void SpoolForm::remember_record(const std::string& name, float density, bool any_color) {
+    picked_record = PickedRecord{name, density, draft_colors(), product_key(sel), any_color};
 }
 
 void SpoolForm::stage_pending_color() {
@@ -332,7 +332,7 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
     change.wanted = working;
     change.op = op;
     if (picked_record && picked_record->product_key == product_key(sel) &&
-        picked_record->colors == draft_colors()) {
+        (picked_record->any_color || picked_record->colors == draft_colors())) {
         change.record_name = picked_record->name;
         change.record_density = picked_record->density;
     }

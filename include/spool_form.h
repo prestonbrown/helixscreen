@@ -152,9 +152,10 @@ class SpoolForm {
         float density = 0;
         std::vector<uint32_t> colors;
         std::string product_key;
+        bool any_color = false; ///< a typed name stands whatever color goes on it
     };
     std::optional<PickedRecord> picked_record;
-    void remember_record(const std::string& name, float density);
+    void remember_record(const std::string& name, float density, bool any_color = false);
 
     // Editing the draft
 
