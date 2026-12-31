@@ -1150,7 +1150,7 @@ possibly-mid-repaint frame if the screen never settles in that window, naming
 the likely fix:
 
 ```
-Screen never stabilized: no 3 identical consecutive frames within 3s. Try `freeze` first.
+Screen never stabilized: no 3 identical consecutive frames in 180 samples. Try `freeze` first.
 ```
 
 `--stable` measures pixels, not timers — it complements `freeze` (which stops

@@ -746,7 +746,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." fr="De grands pas jusqu&apos;à ce que le papier frotte une première fois, puis 0.01. Ne force jamais la buse contre le plateau."/>
   <translation tag="Big steps: keep a finger on Back up one step." fr="Grands pas : gardez un doigt sur « Remonter d&apos;un cran »."/>
   <translation tag="Black" fr="Noir"/>
-  <translation tag="Blade change and parking" fr="Changement de lame et parking"/>
   <translation tag="Blob" fr="Goutte"/>
   <translation tag="Block top to heatsink top" fr="Haut du bloc au haut du dissipateur"/>
   <translation tag="Blocked" fr="Bloqué"/>
@@ -2745,6 +2744,7 @@
   <translation tag="Hub &amp; Cutter" fr="Hub et coupeur"/>
   <translation tag="Hub Bowden Length" fr="Longueur du bowden du hub"/>
   <translation tag="Hub Cutter" fr="Coupeur du hub"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" fr="Coupeur du hub, longueurs de bowden et rétraction"/>
   <translation tag="Hub output" fr="Sortie du hub"/>
   <translation tag="Hub: clear" fr="Hub : libre"/>
   <translation tag="Hub: filament" fr="Hub : filament"/>
@@ -3054,7 +3054,7 @@
   <translation tag="Lane" fr="Voie"/>
   <translation tag="Lane Settings" fr="Paramètres de la voie"/>
   <translation tag="Lane name contains invalid characters" fr="Le nom de la voie contient des caractères non valides"/>
-  <translation tag="Lane tests and motor resets" fr="Tests de voie et réinitialisations moteur"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" fr="Tests de voie, changement de lame, parking et nettoyage de la brosse"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." fr="Le moteur de la voie {1} tourne mais son capteur de mouvement ne détecte aucun mouvement : un nœud sur la bobine, un tube PTFE plié, ou un galet d&apos;entraînement qui patine."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." fr="Le capteur de la voie {1} a perdu le filament pendant l&apos;alimentation : la bobine est vide, le filament s&apos;est cassé, ou il n&apos;a jamais dépassé le capteur."/>
   <translation tag="Lane {}" fr="Voie {}"/>
@@ -4280,8 +4280,8 @@
   <translation tag="Preset ID: {}" fr="ID du préréglage : {}"/>
   <translation tag="Presets" fr="Préréglages"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." fr="Les préréglages viennent de l&apos;appareil WLED. Modifiez-les dans l&apos;app WLED."/>
-  <translation tag="Press Abort to stop" fr="Appuyez sur Abandonner pour arrêter"/>
   <translation tag="Press Scan to search" fr="Appuyez sur Scanner pour rechercher"/>
+  <translation tag="Press Stop to end the test" fr="Appuyez sur Arrêter pour terminer le test"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." fr="Appuyez sur le levier de {} et retirez le filament."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." fr="Appuyez sur le levier de {} sur {} et retirez le filament."/>
   <translation tag="Pressed" fr="Appuyé"/>
@@ -5032,13 +5032,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." fr="Enregistrer dans la config et Abandonner redémarrent tous deux Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." fr="Enregistrer dans la config laisse Klipper tourner. Abandonner le redémarre."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." fr="Enregistrer dans la config l&apos;écrit dans la section de l&apos;extrudeur ; Klipper le conserve après un redémarrage."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." fr="Enregistrer dans la config les écrit dans la section de l&apos;extrudeur et redémarre Klipper."/>
   <translation tag="Save to Spool" fr="Enregistrer sur la bobine"/>
   <translation tag="Save to Spoolman" fr="Enregistrer dans Spoolman"/>
   <translation tag="Save to the printer config?" fr="Enregistrer dans la config de l&apos;imprimante ?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" fr="Enregistrer écrit le matériau de l&apos;impression ; désactivé, un seul décalage pour toutes les impressions"/>
   <translation tag="Save writes the shaper to your printer." fr="« Enregistrer » écrit le shaper dans l&apos;imprimante."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." fr="Enregistrer écrit ces valeurs dans la section de l&apos;extrudeur de la configuration et redémarre Klipper. Conserver les applique jusqu&apos;au prochain redémarrage."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." fr="Enregistrer écrit ces valeurs dans la section de l&apos;extrudeur de la configuration. Conserver les applique jusqu&apos;au prochain redémarrage."/>
   <translation tag="Save {}" fr="Enregistrer {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." fr="Enregistrer {} mm pour {} ? Les autres matériaux gardent leurs propres décalages."/>
   <translation tag="Saved" fr="Enregistré"/>
@@ -5263,7 +5262,7 @@
   <translation tag="Set up" fr="Configurer"/>
   <translation tag="Set up your label printer in Settings" fr="Configurez votre imprimante d&apos;étiquettes dans les Paramètres"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." fr="Indiquez ce qui est réellement sélectionné et chargé. Rien ne bouge."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." fr="Définit la valeur par défaut de tous les filaments de cet extrudeur et redémarre Klipper."/>
+  <translation tag="Sets the default for every filament on this extruder." fr="Définit la valeur par défaut de tous les filaments de cet extrudeur."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." fr="Définit la valeur par défaut de tous les filaments de cet extrudeur. La valeur enregistrée d&apos;une bobine ou d&apos;une voie la remplace tant que cette bobine est chargée."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." fr="Prépare l&apos;imprimante pour une intervention manuelle.&#10;&#10;- L&apos;éclairage de chambre s&apos;allume et reste allumé.&#10;- Les chauffages s&apos;éteignent et les moteurs sont relâchés.&#10;- La tête d&apos;outil reste alimentée : éteignez l&apos;imprimante avant de débrancher quoi que ce soit.&#10;- Touchez Mode service à nouveau pour le quitter."/>
   <translation tag="Setting the nozzle height" fr="Réglage de la hauteur de la buse"/>

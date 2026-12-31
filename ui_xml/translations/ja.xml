@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ja="紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"/>
   <translation tag="Big steps: keep a finger on Back up one step." ja="ステップが大きいため、「1段戻す」に指を添えておいてください。"/>
   <translation tag="Black" ja="ブラック"/>
-  <translation tag="Blade change and parking" ja="ブレード交換とパーキング"/>
   <translation tag="Blob" ja="かたまり"/>
   <translation tag="Block top to heatsink top" ja="ヒーターブロック上面からヒートシンク上面まで"/>
   <translation tag="Blocked" ja="ブロック中"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" ja="ハブとカッター"/>
   <translation tag="Hub Bowden Length" ja="ハブのボーデン長"/>
   <translation tag="Hub Cutter" ja="ハブカッター"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" ja="ハブカッター、ボーデン長、引き戻し"/>
   <translation tag="Hub output" ja="ハブ出口"/>
   <translation tag="Hub: clear" ja="ハブ: 空き"/>
   <translation tag="Hub: filament" ja="ハブ: フィラメントあり"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" ja="レーン"/>
   <translation tag="Lane Settings" ja="レーン設定"/>
   <translation tag="Lane name contains invalid characters" ja="レーン名に無効な文字が含まれています"/>
-  <translation tag="Lane tests and motor resets" ja="レーンテストとモーターリセット"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" ja="レーンテスト、ブレード交換、パーキング、ブラシ清掃"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." ja="レーン {1} のモーターは回っていますが、モーションセンサーが動きを検出しません: スプールの絡まり、PTFE チューブの折れ、または駆動ローラーの滑りです。"/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." ja="送り中にレーン {1} のセンサーがフィラメントを見失いました: スプールが空、フィラメントが切れた、またはセンサーの先まで入っていません。"/>
   <translation tag="Lane {}" ja="レーン {}"/>
@@ -4272,8 +4272,8 @@
   <translation tag="Preset ID: {}" ja="プリセット ID: {}"/>
   <translation tag="Presets" ja="プリセット"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." ja="プリセットはWLEDデバイスから取得されます。WLEDアプリで編集してください。"/>
-  <translation tag="Press Abort to stop" ja="停止するには中止を押してください"/>
   <translation tag="Press Scan to search" ja="スキャンを押して検索"/>
+  <translation tag="Press Stop to end the test" ja="テストを終了するには「停止」を押してください"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." ja="{}のレバーを押してフィラメントを引き抜いてください。"/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." ja="{}の{}にあるレバーを押してフィラメントを引き抜いてください。"/>
   <translation tag="Pressed" ja="押下"/>
@@ -5024,13 +5024,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." ja="「設定に保存」と「破棄」はどちらも Klipper を再起動します。"/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." ja="「設定に保存」は Klipper を止めません。「破棄」は再起動します。"/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." ja="設定に保存すると extruder セクションに書き込まれ、再起動後も Klipper が保持します。"/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." ja="設定に保存すると extruder セクションに書き込まれ、Klipper が再起動します。"/>
   <translation tag="Save to Spool" ja="スプールに保存"/>
   <translation tag="Save to Spoolman" ja="Spoolman に保存"/>
   <translation tag="Save to the printer config?" ja="プリンターの設定に保存しますか？"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" ja="保存は印刷中の素材に書き込みます。オフにすると全印刷で1つのオフセットを保存します"/>
   <translation tag="Save writes the shaper to your printer." ja="「保存」でシェーパーをプリンターに書き込みます。"/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." ja="保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれ、Klipper が再起動します。保持すると、次の再起動までこれらの値を使用します。"/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." ja="保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれます。保持すると、次の再起動までこれらの値を使用します。"/>
   <translation tag="Save {}" ja="{} を保存"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." ja="{} mm を {} に保存しますか？他の素材のオフセットは変わりません。"/>
   <translation tag="Saved" ja="保存しました"/>
@@ -5255,7 +5254,7 @@
   <translation tag="Set up" ja="セットアップ"/>
   <translation tag="Set up your label printer in Settings" ja="設定でラベルプリンターをセットアップしてください"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." ja="実際に選択・装填されている状態を設定します。何も動きません。"/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." ja="このエクストルーダーのすべてのフィラメントの既定値を設定し、Klipperを再起動します。"/>
+  <translation tag="Sets the default for every filament on this extruder." ja="このエクストルーダーのすべてのフィラメントの既定値を設定します。"/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." ja="このエクストルーダーのすべてのフィラメントの既定値を設定します。スプールまたはレーンに保存された値は、そのスプールが装填されている間、この値より優先されます。"/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." ja="手作業で整備できるようプリンターを準備します。&#10;&#10;- チャンバーライトが点灯し、点灯したままになります。&#10;- ヒーターがオフになり、モーターが解放されます。&#10;- ツールヘッドには電源が入ったままです。何かを抜く前にプリンターの電源を切ってください。&#10;- もう一度サービスモードをタップすると終了します。"/>
   <translation tag="Setting the nozzle height" ja="ノズルの高さを設定中"/>

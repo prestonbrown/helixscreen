@@ -859,9 +859,9 @@ nlohmann::json RemoteControlServer::handle_screenshot(const nlohmann::json& para
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
         }
         if (stable_frames < REQUIRED) {
-            throw std::runtime_error(
-                "Screen never stabilized: no " + std::to_string(REQUIRED) +
-                " identical consecutive frames within 3s. Try `freeze` first.");
+            throw std::runtime_error("Screen never stabilized: no " + std::to_string(REQUIRED) +
+                                     " identical consecutive frames in " +
+                                     std::to_string(kMaxSamples) + " samples. Try `freeze` first.");
         }
     }
 

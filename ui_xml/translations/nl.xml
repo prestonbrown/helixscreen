@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." nl="Grote stappen tot het papier begint te slepen, dan 0.01. Druk de nozzle nooit in het bed."/>
   <translation tag="Big steps: keep a finger on Back up one step." nl="Grote stappen: houd een vinger op Eén stap terug."/>
   <translation tag="Black" nl="Zwart"/>
-  <translation tag="Blade change and parking" nl="Mes wisselen en parkeren"/>
   <translation tag="Blob" nl="Klodder"/>
   <translation tag="Block top to heatsink top" nl="Bovenkant blok tot bovenkant koellichaam"/>
   <translation tag="Blocked" nl="Geblokkeerd"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" nl="Hub &amp; snijder"/>
   <translation tag="Hub Bowden Length" nl="Bowdenlengte hub"/>
   <translation tag="Hub Cutter" nl="Hub-snijder"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" nl="Hub-snijder, bowdenafstanden en retractie"/>
   <translation tag="Hub output" nl="Hub-uitgang"/>
   <translation tag="Hub: clear" nl="Hub: vrij"/>
   <translation tag="Hub: filament" nl="Hub: filament"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" nl="Baan"/>
   <translation tag="Lane Settings" nl="Baaninstellingen"/>
   <translation tag="Lane name contains invalid characters" nl="Baannaam bevat ongeldige tekens"/>
-  <translation tag="Lane tests and motor resets" nl="Baantests en motorresets"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" nl="Baantests, mes wisselen, parkeren en borstel schoonmaken"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." nl="De motor van baan {1} draait, maar de bewegingssensor ziet geen beweging: een knoop op de spoel, een geknikte PTFE-buis of een slippende aandrijfrol."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." nl="De sensor van baan {1} verloor het filament tijdens het invoeren: de spoel is leeg, het filament is gebroken, of het is nooit voorbij de sensor gekomen."/>
   <translation tag="Lane {}" nl="Baan {}"/>
@@ -4272,8 +4272,8 @@
   <translation tag="Preset ID: {}" nl="Preset-ID: {}"/>
   <translation tag="Presets" nl="Presets"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." nl="Presets komen van het WLED-apparaat. Bewerk ze in de WLED-app."/>
-  <translation tag="Press Abort to stop" nl="Druk op Afbreken om te stoppen"/>
   <translation tag="Press Scan to search" nl="Druk op Scannen om te zoeken"/>
+  <translation tag="Press Stop to end the test" nl="Druk op Stoppen om de test te beëindigen"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." nl="Druk de hendel van {} in en trek het filament eruit."/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." nl="Druk de hendel van {} op {} in en trek het filament eruit."/>
   <translation tag="Pressed" nl="Ingedrukt"/>
@@ -5024,13 +5024,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." nl="Opslaan in config en Verwerpen herstarten allebei Klipper."/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." nl="Opslaan in config laat Klipper draaien. Verwerpen herstart het."/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." nl="Opslaan in config schrijft het naar de extrudersectie; Klipper behoudt het na een herstart."/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." nl="Opslaan in config schrijft ze naar de extrudersectie en herstart Klipper."/>
   <translation tag="Save to Spool" nl="Opslaan op spoel"/>
   <translation tag="Save to Spoolman" nl="Opslaan in Spoolman"/>
   <translation tag="Save to the printer config?" nl="Opslaan in de printerconfiguratie?"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" nl="Opslaan schrijft het materiaal van de print; uit, slaat het één offset op voor elke print"/>
   <translation tag="Save writes the shaper to your printer." nl="&apos;Opslaan&apos; schrijft de shaper naar de printer."/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." nl="Opslaan schrijft deze waarden naar de extrudersectie van de config en herstart Klipper. Behouden gebruikt ze tot de volgende herstart."/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." nl="Opslaan schrijft deze waarden naar de extrudersectie van de config. Behouden gebruikt ze tot de volgende herstart."/>
   <translation tag="Save {}" nl="{} opslaan"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." nl="{} mm opslaan voor {}? Andere materialen behouden hun eigen offsets."/>
   <translation tag="Saved" nl="Opgeslagen"/>
@@ -5255,7 +5254,7 @@
   <translation tag="Set up" nl="Instellen"/>
   <translation tag="Set up your label printer in Settings" nl="Stel je labelprinter in via Instellingen"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." nl="Stel in wat echt geselecteerd en geladen is. Er beweegt niets."/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." nl="Stelt de standaardwaarde in voor elk filament op deze extruder en start Klipper opnieuw."/>
+  <translation tag="Sets the default for every filament on this extruder." nl="Stelt de standaardwaarde in voor elk filament op deze extruder."/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." nl="Stelt de standaardwaarde in voor elk filament op deze extruder. De opgeslagen waarde van een spoel of baan vervangt die zolang die spoel geladen is."/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." nl="Maakt de printer klaar voor handwerk.&#10;&#10;- De kamerverlichting gaat aan en blijft aan.&#10;- De verwarming gaat uit en de motoren worden vrijgegeven.&#10;- De printkop blijft onder stroom: zet de printer uit voordat je iets loskoppelt.&#10;- Tik opnieuw op Servicemodus om af te sluiten."/>
   <translation tag="Setting the nozzle height" nl="Nozzlehoogte instellen"/>

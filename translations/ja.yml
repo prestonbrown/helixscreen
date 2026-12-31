@@ -817,7 +817,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
   'Big steps: keep a finger on Back up one step.': ステップが大きいため、「1段戻す」に指を添えておいてください。
   Black: ブラック
-  Blade change and parking: 'ブレード交換とパーキング'
   Blob: 'かたまり'
   Block top to heatsink top: 'ヒーターブロック上面からヒートシンク上面まで'
   Blocked: ブロック中
@@ -2889,6 +2888,7 @@ translations:
   Hub & Cutter: 'ハブとカッター'
   Hub Bowden Length: 'ハブのボーデン長'
   Hub Cutter: 'ハブカッター'
+  Hub cutter, Bowden distances and retraction: ハブカッター、ボーデン長、引き戻し
   'Hub output': 'ハブ出口'
   'Hub: clear': 'ハブ: 空き'
   'Hub: filament': 'ハブ: フィラメントあり'
@@ -3207,7 +3207,7 @@ translations:
   Lane: レーン
   Lane Settings: レーン設定
   Lane name contains invalid characters: 'レーン名に無効な文字が含まれています'
-  Lane tests and motor resets: 'レーンテストとモーターリセット'
+  Lane tests, blade change, parking and brush cleaning: レーンテスト、ブレード交換、パーキング、ブラシ清掃
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'レーン {1} のモーターは回っていますが、モーションセンサーが動きを検出しません: スプールの絡まり、PTFE チューブの折れ、または駆動ローラーの滑りです。'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
@@ -4448,7 +4448,6 @@ translations:
   'Preset ID: {}': 'プリセット ID: {}'
   Presets: プリセット
   Presets come from the WLED device. Edit them in the WLED app.: プリセットはWLEDデバイスから取得されます。WLEDアプリで編集してください。
-  Press Abort to stop: 停止するには中止を押してください
   Press Scan to search: スキャンを押して検索
   Pressure Advance Tuning: Pressure Advance調整
   Pressure advance: Pressure Advance
@@ -4460,6 +4459,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {}を{}セクションに書き込みます。"
   Pressure on the bed: ベッドに圧力がかかっています
   'Pressure:': '圧力:'
+  Press Stop to end the test: テストを終了するには「停止」を押してください
   Press {}'s lever and pull the filament out.: '{}のレバーを押してフィラメントを引き抜いてください。'
   Press {}'s lever on {} and pull the filament out.: '{}の{}にあるレバーを押してフィラメントを引き抜いてください。'
   Pressed: 押下
@@ -5194,7 +5194,6 @@ translations:
   Save tip forming: '先端成形を保存'
   Save to Config: "設定に保存"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "設定に保存すると extruder セクションに書き込まれ、再起動後も Klipper が保持します。"
-  Save to Config writes them to the extruder section and restarts Klipper.: "設定に保存すると extruder セクションに書き込まれ、Klipper が再起動します。"
   "Save to Config and Discard both restart Klipper.": "「設定に保存」と「破棄」はどちらも Klipper を再起動します。"
   "Save to Config keeps Klipper running. Discard restarts it.": "「設定に保存」は Klipper を止めません。「破棄」は再起動します。"
   Save to Spool: スプールに保存
@@ -5202,7 +5201,7 @@ translations:
   Save to the printer config?: "プリンターの設定に保存しますか？"
   Save writes the print's material; off, it saves one offset for every print: "保存は印刷中の素材に書き込みます。オフにすると全印刷で1つのオフセットを保存します"
   Save writes the shaper to your printer.: '「保存」でシェーパーをプリンターに書き込みます。'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれ、Klipper が再起動します。保持すると、次の再起動までこれらの値を使用します。"
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: 保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれます。保持すると、次の再起動までこれらの値を使用します。
   Save {}: '{} を保存'
   Save {} mm for {}? Other materials keep their own offsets.: "{} mm を {} に保存しますか？他の素材のオフセットは変わりません。"
   Saved: '保存しました'
@@ -5428,7 +5427,7 @@ translations:
   Set up: セットアップ
   Set up your label printer in Settings: 設定でラベルプリンターをセットアップしてください
   Set what is really selected and loaded. Nothing moves.: '実際に選択・装填されている状態を設定します。何も動きません。'
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'このエクストルーダーのすべてのフィラメントの既定値を設定し、Klipperを再起動します。'
+  Sets the default for every filament on this extruder.: このエクストルーダーのすべてのフィラメントの既定値を設定します。
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'このエクストルーダーのすべてのフィラメントの既定値を設定します。スプールまたはレーンに保存された値は、そのスプールが装填されている間、この値より優先されます。'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."

@@ -817,7 +817,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Große Schritte, bis das Papier zum ersten Mal schleift, dann 0.01. Drücke die Düse nie ins Heizbett."
   'Big steps: keep a finger on Back up one step.': 'Große Schritte: Halte einen Finger auf „Eine Stufe zurück“.'
   Black: Schwarz
-  Blade change and parking: 'Klingenwechsel und Parken'
   Blob: 'Klumpen'
   Block top to heatsink top: 'Heizblock oben bis Kühlkörper oben'
   Blocked: Blockiert
@@ -2889,6 +2888,7 @@ translations:
   Hub & Cutter: 'Hub & Schneider'
   Hub Bowden Length: 'Hub-Bowden-Länge'
   Hub Cutter: 'Hub-Schneider'
+  Hub cutter, Bowden distances and retraction: Hub-Schneider, Bowden-Längen und Einzug
   'Hub output': 'Hub-Ausgang'
   'Hub: clear': 'Hub: frei'
   'Hub: filament': 'Hub: Filament'
@@ -3207,7 +3207,7 @@ translations:
   Lane: Spur
   Lane Settings: Spur-Einstellungen
   Lane name contains invalid characters: 'Der Spurname enthält ungültige Zeichen'
-  Lane tests and motor resets: 'Spurtests und Motor-Rücksetzungen'
+  Lane tests, blade change, parking and brush cleaning: Spurtests, Klingenwechsel, Parken und Bürstenreinigung
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'Der Motor von Spur {1} dreht sich, aber ihr Bewegungssensor erkennt keine Bewegung: Verheddern auf der Spule, ein geknickter PTFE-Schlauch oder eine durchrutschende Antriebsrolle.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
@@ -4448,7 +4448,6 @@ translations:
   'Preset ID: {}': 'Voreinstellungs-ID: {}'
   Presets: Voreinstellungen
   Presets come from the WLED device. Edit them in the WLED app.: Voreinstellungen kommen vom WLED-Gerät. Bearbeiten Sie sie in der WLED-App.
-  Press Abort to stop: Zum Stoppen Abbrechen drücken
   Press Scan to search: Zum Starten Suchen drücken
   Pressure Advance Tuning: Pressure-Advance-Tuning
   Pressure advance: Pressure Advance
@@ -4460,6 +4459,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure Advance {} wird in den Abschnitt {} geschrieben."
   Pressure on the bed: Druck auf dem Bett
   'Pressure:': 'Druck:'
+  Press Stop to end the test: Zum Beenden des Tests Stoppen drücken
   Press {}'s lever and pull the filament out.: 'Drücke den Hebel von {} und ziehe das Filament heraus.'
   Press {}'s lever on {} and pull the filament out.: 'Drücke den Hebel von {} an {} und ziehe das Filament heraus.'
   Pressed: Gedrückt
@@ -5194,7 +5194,6 @@ translations:
   Save tip forming: 'Spitzenformung speichern'
   Save to Config: "In Konfiguration speichern"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "In Konfiguration speichern schreibt ihn in den Extruder-Abschnitt; Klipper behält ihn nach einem Neustart."
-  Save to Config writes them to the extruder section and restarts Klipper.: "In Konfiguration speichern schreibt sie in den Extruder-Abschnitt und startet Klipper neu."
   "Save to Config and Discard both restart Klipper.": "In Konfiguration speichern und Verwerfen starten beide Klipper neu."
   "Save to Config keeps Klipper running. Discard restarts it.": "In Konfiguration speichern lässt Klipper laufen. Verwerfen startet es neu."
   Save to Spool: Auf Spule speichern
@@ -5202,7 +5201,7 @@ translations:
   Save to the printer config?: "In der Druckerkonfiguration speichern?"
   Save writes the print's material; off, it saves one offset for every print: "Speichern schreibt das Material des Drucks; aus, speichert es einen Offset für jeden Druck"
   Save writes the shaper to your printer.: '„Speichern“ schreibt den Shaper in den Drucker.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "Speichern schreibt diese Werte in den Extruder-Abschnitt der Konfiguration und startet Klipper neu. Behalten wendet sie bis zum nächsten Neustart an."
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Speichern schreibt diese Werte in den Extruder-Abschnitt der Konfiguration. Behalten wendet sie bis zum nächsten Neustart an.
   Save {}: '{} speichern'
   Save {} mm for {}? Other materials keep their own offsets.: "{} mm für {} speichern? Andere Materialien behalten ihre eigenen Offsets."
   Saved: 'Gespeichert'
@@ -5428,7 +5427,7 @@ translations:
   Set up: Einrichten
   Set up your label printer in Settings: Etikettendrucker in Einstellungen einrichten
   Set what is really selected and loaded. Nothing moves.: 'Festlegen, was wirklich ausgewählt und geladen ist. Nichts bewegt sich.'
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'Legt den Standard für jedes Filament dieses Extruders fest und startet Klipper neu.'
+  Sets the default for every filament on this extruder.: Legt den Standard für jedes Filament dieses Extruders fest.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'Legt den Standard für jedes Filament dieses Extruders fest. Der gespeicherte Wert einer Spule oder Spur ersetzt ihn, solange diese Spule geladen ist.'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
