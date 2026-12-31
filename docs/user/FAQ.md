@@ -30,10 +30,10 @@ HelixScreen works with any Klipper printer that runs Moonraker. This table gives
 | Voron 0.1, 2.4, Trident | **Tested** | Primary development platforms |
 | Doron Velta / RatRig V-Core | **Tested** | |
 | FlashForge Adventurer 5M / 5M Pro | **Tested** | Needs the Forge-X, ZMOD or Klipper Mod firmware |
-| FlashForge Adventurer 5X | **Tested** | IFS filament system integrated. Needs ZMOD 1.7.0 or newer |
-| FlashForge Creator 5 / Creator 5 Pro | **Tested** | Four-head tool changer. Needs [Z-Mod](https://wiki.zmod.link/C5PRO/) or [Reforge](https://github.com/Klipper4FlashForge/firmware) firmware. On Z-Mod 1.7.4 and newer, each head's material and color are read from the printer itself |
+| FlashForge Adventurer 5X | **Tested** | IFS filament system integrated. Needs ZMOD 1.7.0 or newer, or [Kiln OS](https://github.com/kilnos-labs/kiln-os), which comes with its own build of HelixScreen |
+| FlashForge Creator 5 / Creator 5 Pro | **Tested** | Four-head tool changer. Needs [Z-Mod](https://wiki.zmod.link/C5PRO/) or [Reforge](https://github.com/Klipper4FlashForge/firmware) firmware. [OpenCreator](https://opencreatorcfw.github.io/) is recognized too, but the team has not tested it. On Z-Mod 1.7.4 and newer, each head's material and color are read from the printer itself |
 | Creality K1 / K1C / K1 Max / K1 SE | **Supported** | Needs community firmware with Moonraker (Guilouz, Simple AF or Guppy Mod) and root access |
-| Creality K2 / K2 Plus / K2 Pro | **Tested** | Works on stock firmware, with full CFS support. Community firmware with its own CFS module is recognized too |
+| Creality K2 / K2 Plus / K2 Pro | **Tested** | Works on stock firmware, with full CFS support. [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) for the K2 Plus and K2 Pro is supported too and installs HelixScreen itself |
 | Creality Sonic Pad | **Supported** | Dedicated 32-bit build. Tested only on [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian); stock Creality firmware is untested |
 | Creality Hi | **Preliminary** | Recognized automatically as a bed-slinger with an optional CFS. Not yet checked on hardware |
 | Elegoo Centauri Carbon | **Tested** | Needs [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware 26.07.0 or newer |

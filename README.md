@@ -134,10 +134,11 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Raspberry Pi 3/4 (32-bit) | armhf | Tested |
 | BTT Pad / CB1 / CB2 / Manta | aarch64 | Tested |
 | Creality K1 / K1C / K1 Max | MIPS32 | Tested |
-| Creality K2 Pro / K2 Plus / K2 SE | ARM (musl) | Tested |
+| Creality K2 Pro / K2 Plus / K2 SE | ARM (musl) | Tested⁵ |
 | Creality Sonic Pad | armhf | Tested |
 | Flashforge AD5M / AD5M Pro | armv7-a | Tested |
-| Flashforge AD5X | MIPS32 | Tested |
+| Flashforge AD5X | MIPS32 | Tested⁶ |
+| Flashforge Creator 5 / Creator 5 Pro (four-head tool changer) | MIPS32 | Tested⁷ |
 | QIDI Q2, Max 4, Plus 5 | aarch64 | Supported¹ |
 | Snapmaker U1 (SnapSwap toolchanger) | aarch64 | Tested³ |
 | WonderMaker ZR Ultra-S (four-head tool changer, [guide](docs/user/guide/install-zr-ultra-s.md)) | aarch64 | Community, from 1.2 |
@@ -157,6 +158,12 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 ³ Snapmaker U1 needs SSH access. Stock firmware (1.2+) provides it via the **Root access** option in printer settings; the community [PAXX Extended Firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) enables SSH by default and is the easiest path. Tested on PAXX 1.3.x/1.4.x; the stock-firmware path is unverified on a real stock device. Reinstall HelixScreen after any firmware update — it resets system files and the stock screen returns until you reinstall.
 
 ⁴ Android is a **remote** client only. It monitors and controls a printer over your network and does not replace a printer's own panel. Needs Android 7.0 or newer. Install it from [Google Play](https://play.google.com/store/apps/details?id=org.helixscreen.app), or install the APK yourself from a [GitHub release](https://github.com/prestonbrown/helixscreen/releases/latest). See [Android app](docs/user/guide/install-android.md).
+
+⁵ The K2 series works on stock firmware. [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) for the K2 Plus and K2 Pro is supported too and installs HelixScreen itself. See the [K2 guide](docs/user/guide/install-k2.md).
+
+⁶ The AD5X needs community firmware: [ZMOD](https://github.com/ghzserg/zmod) 1.7.0 or newer, or [Kiln OS](https://github.com/kilnos-labs/kiln-os), which comes with its own build of HelixScreen. See the [AD5X guide](docs/user/guide/install-ad5x.md).
+
+⁷ The Creator 5 needs community firmware: [Z-Mod](https://wiki.zmod.link/C5PRO/) or [Reforge](https://github.com/Klipper4FlashForge/firmware). [OpenCreator](https://opencreatorcfw.github.io/) offers HelixScreen too; HelixScreen recognizes it, but the team has not tested it.
 
 ## Installation
 
