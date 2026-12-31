@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." ja="上限を保存できませんでした。"/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" ja="メッシュを &apos;{}&apos; として保存できませんでした: {}"/>
   <translation tag="Could not save the printer image tags" ja="プリンター画像のタグの保存に失敗しました"/>
+  <translation tag="Could not save the request. Nothing was deleted." ja="リクエストを保存できませんでした。何も削除されていません。"/>
   <translation tag="Could not save the result." ja="結果を保存できませんでした。"/>
   <translation tag="Could not set the WiFi country" ja="WiFi の地域を設定できませんでした"/>
   <translation tag="Could not set the material: {}" ja="材料を設定できませんでした: {}"/>
@@ -1609,6 +1610,8 @@
   <translation tag="Degraded" ja="劣化"/>
   <translation tag="Delete" ja="削除"/>
   <translation tag="Delete File?" ja="ファイルを削除しますか？"/>
+  <translation tag="Delete My Data" ja="自分のデータを削除"/>
+  <translation tag="Delete My Data?" ja="自分のデータを削除しますか？"/>
   <translation tag="Delete Print Record" ja="印刷記録を削除"/>
   <translation tag="Delete Profile?" ja="プロファイルを削除しますか？"/>
   <translation tag="Delete Spool?" ja="スプールを削除しますか？"/>
@@ -1620,6 +1623,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." ja="レイヤーインデックスを削除しますか？再解析されるまで、プレビューは各ファイルを読み直します。"/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." ja="古いログを削除しますか？使用中のログは残り、デバッグバンドルは引き続き使えます。"/>
   <translation tag="Delete {}?" ja="{} を削除しますか?"/>
+  <translation tag="Deletion requested on {}" ja="{}に削除をリクエストしました"/>
+  <translation tag="Deletion requested, waiting for a connection" ja="削除をリクエスト済み、接続を待っています"/>
   <translation tag="Delta:" ja="差分:"/>
   <translation tag="Density" ja="密度"/>
   <translation tag="Deny" ja="拒否"/>
@@ -6395,6 +6400,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." ja="このチェックはKlipperの共振テストを各ベルトパスに沿って実行し、2つの応答を比較します。バランスの取れたベルトは同じ形の曲線になり、ピークが同じ周波数に現れます。&#10;&#10;各スイープには数分かかり、ツールヘッドが動きます。実行中はプリンターから離れてください。"/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." ja="エンドレススプールの予備をすべて消去します。エンドレススプールを再設定するまで、フィラメント切れで印刷が停止します。"/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." ja="このコールドプルでは、このツールヘッドにロードされているフィラメントを使います。エクストルーダーとフィラメント経路の上部を手で操作できる必要があります。"/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can&apos;t be undone." ja="このデバイスが送信したテレメトリーとデバッグバンドルを削除し、共有をオフにします。デバイスIDのない集計は残ります。元に戻せません。"/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." ja="このデバイスには有線ネットワーク接続がありません。WiFiをオフにすると、この画面からのみオンに戻せます。"/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" ja="このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが &quot;Timer Too Close&quot; エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" ja="このデバイスの RAM は非常に少ないです。共振キャリブレーションはメモリを大量に消費し、&quot;Timer Too Close&quot; エラーを引き起こす可能性があります。それでも続行しますか？"/>

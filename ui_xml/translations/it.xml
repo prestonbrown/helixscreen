@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." it="Impossibile salvare il limite."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" it="Impossibile salvare la mesh come &apos;{}&apos;: {}"/>
   <translation tag="Could not save the printer image tags" it="Impossibile salvare i contrassegni dell&apos;immagine"/>
+  <translation tag="Could not save the request. Nothing was deleted." it="Impossibile salvare la richiesta. Non è stato eliminato nulla."/>
   <translation tag="Could not save the result." it="Impossibile salvare il risultato."/>
   <translation tag="Could not set the WiFi country" it="Impossibile impostare il paese del WiFi"/>
   <translation tag="Could not set the material: {}" it="Impossibile impostare il materiale: {}"/>
@@ -1609,6 +1610,8 @@
   <translation tag="Degraded" it="Degradato"/>
   <translation tag="Delete" it="Elimina"/>
   <translation tag="Delete File?" it="Eliminare file?"/>
+  <translation tag="Delete My Data" it="Elimina i miei dati"/>
+  <translation tag="Delete My Data?" it="Eliminare i miei dati?"/>
   <translation tag="Delete Print Record" it="Elimina record di stampa"/>
   <translation tag="Delete Profile?" it="Eliminare profilo?"/>
   <translation tag="Delete Spool?" it="Eliminare bobina?"/>
@@ -1620,6 +1623,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." it="Eliminare gli indici dei layer? Le anteprime rileggono ogni file finché non viene analizzato di nuovo."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." it="Eliminare i log archiviati? I log in uso vengono mantenuti e i bundle di debug continuano a funzionare."/>
   <translation tag="Delete {}?" it="Eliminare {}?"/>
+  <translation tag="Deletion requested on {}" it="Eliminazione richiesta il {}"/>
+  <translation tag="Deletion requested, waiting for a connection" it="Eliminazione richiesta, in attesa di connessione"/>
   <translation tag="Delta:" it="Delta:"/>
   <translation tag="Density" it="Densità"/>
   <translation tag="Deny" it="Rifiuta"/>
@@ -6395,6 +6400,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." it="Questo controllo esegue il test di risonanza di Klipper lungo ogni percorso della cinghia e confronta le due risposte. Cinghie bilanciate danno curve della stessa forma, con picchi alle stesse frequenze.&#10;&#10;Ogni scansione richiede qualche minuto e muove la testina; stai lontano dalla stampante mentre è in corso."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." it="Questo cancella tutte le riserve della bobina infinita. La stampa si fermerà all&apos;esaurimento finché non riconfiguri la bobina infinita."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." it="Questo cold pull usa il filamento caricato in questa testina. L&apos;estrusore e la parte superiore del percorso del filamento devono essere raggiungibili a mano."/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can&apos;t be undone." it="Elimina la telemetria e i pacchetti di debug inviati da questo dispositivo e disattiva la condivisione. I totali senza ID dispositivo restano. Non si può annullare."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." it="Questo dispositivo non dispone di una connessione di rete cablata. Se disattivi il WiFi, potrà essere riattivato solo da questa schermata."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" it="Questo dispositivo ha solo {} MB di RAM. La calibrazione della risonanza usa molta memoria e può causare un errore &quot;Timer Too Close&quot; nel firmware della stampante o un riavvio a metà test. Continuare comunque?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" it="Questo dispositivo ha pochissima RAM. La calibrazione della risonanza usa molta memoria e può causare un errore &quot;Timer Too Close&quot;. Continuare comunque?"/>

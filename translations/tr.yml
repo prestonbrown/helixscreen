@@ -1626,6 +1626,7 @@ translations:
   Could not save the limit.: 'Sınır kaydedilemedi.'
   "Could not save the mesh as '{}': {}": "Yüzey haritası '{}' adıyla kaydedilemedi: {}"
   "Could not save the printer image tags": "Yazıcı görsel etiketleri kaydedilemedi"
+  Could not save the request. Nothing was deleted.: 'İstek kaydedilemedi. Hiçbir şey silinmedi.'
   Could not save the result.: 'Sonuç kaydedilemedi.'
   "Could not set the WiFi country": "Wi-Fi ülke ayarı yapılamadı"
   "Could not set the material: {}": "Malzeme ayarlanamadı: {}"
@@ -1739,6 +1740,8 @@ translations:
   Degraded: 'Bozulmuş'
   "Delete": "Sil"
   "Delete File?": "Dosya silinsin mi?"
+  Delete My Data: 'Verilerimi Sil'
+  Delete My Data?: 'Verilerim silinsin mi?'
   "Delete Print Record": "Baskı Kaydını Sil"
   "Delete Profile?": "Profil silinsin mi?"
   "Delete Spool?": "Makara silinsin mi?"
@@ -1750,6 +1753,8 @@ translations:
   "Delete the layer indexes? Previews read each file again until it is analyzed again.": "Katman dizinleri silinsin mi? Dosyalar yeniden analiz edilene kadar önizlemeler bunları tekrar okur."
   "Delete the rotated logs? The logs in use are kept, and debug bundles still work.": "Döndürülmüş eski günlükler silinsin mi? Kullanılan günlükler korunur; hata ayıklama paketleri çalışmaya devam eder."
   "Delete {}?": "{} silinsin mi?"
+  Deletion requested on {}: 'Silme istenme tarihi: {}'
+  Deletion requested, waiting for a connection: 'Silme istendi, bağlantı bekleniyor'
   "Delta:": "Fark:"
   "Density": "Yoğunluk"
   "Deny": "Reddet"
@@ -6503,6 +6508,8 @@ translations:
   "This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.": "Bu işlem tüm Endless Spool yedeklerini temizler. Endless Spool yeniden ayarlanana kadar filament bittiğinde baskı durur."
   ? "This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand."
   : "Bu soğuk çekme işleminde bu baskı kafasına yüklü filament kullanılır. Ekstrüdere ve filament yolunun üst kısmına elle erişilebilmelidir."
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
+  : 'Bu cihazın gönderdiği telemetri ve hata ayıklama paketleri silinir, paylaşım kapatılır. Cihaz kimliği olmayan toplamlar kalır. Geri alınamaz.'
   "This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.": "Bu cihazın kablolu ağ bağlantısı yok. Wi-Fi'yi kapatırsanız yalnızca bu ekrandan yeniden açabilirsiniz."
   ? "This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a \"Timer Too Close\" error or restart mid-test. Continue anyway?"
   : "Bu cihazda yalnızca {} MB RAM var. Rezonans kalibrasyonu yoğun bellek kullanır ve yazıcı ürün yazılımının \"Timer Too Close\" hatası vermesine veya test sırasında yeniden başlamasına neden olabilir. Yine de devam edilsin mi?"

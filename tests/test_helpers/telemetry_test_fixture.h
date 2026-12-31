@@ -66,6 +66,11 @@ class TelemetryTestFixture {
         TelemetryManagerTestAccess::freeze_clock(tm);
         TelemetryManagerTestAccess::set_today(tm, kFixtureDay);
         tm.init(temp_dir_.string());
+        // No test reaches the real server: every POST fails unless a case answers it.
+        TelemetryManagerTestAccess::set_transport(tm,
+                                                  [](const std::string&, const std::string&, int) {
+                                                      return std::pair<int, std::string>{0, ""};
+                                                  });
         tm.set_enabled(false);
         tm.clear_queue();
     }

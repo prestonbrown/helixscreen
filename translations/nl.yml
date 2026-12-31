@@ -1636,6 +1636,7 @@ translations:
   Could not save the limit.: 'Kon de limiet niet opslaan.'
   'Could not save the mesh as ''{}'': {}': 'Kon de mesh niet opslaan als ''{}'': {}'
   Could not save the printer image tags: Kon de printerafbeeldingstags niet opslaan
+  Could not save the request. Nothing was deleted.: 'Kon het verzoek niet opslaan. Er is niets gewist.'
   Could not save the result.: 'Kon het resultaat niet opslaan.'
   Could not set the WiFi country: Kon het WiFi-land niet instellen
   'Could not set the material: {}': 'Kon het materiaal niet instellen: {}'
@@ -1749,6 +1750,8 @@ translations:
   Degraded: 'Verslechterd'
   Delete: Verwijderen
   Delete File?: Bestand verwijderen?
+  Delete My Data: 'Mijn gegevens wissen'
+  Delete My Data?: 'Mijn gegevens wissen?'
   Delete Print Record: Printrecord verwijderen
   Delete Profile?: Profiel verwijderen?
   Delete Spool?: Spoel verwijderen?
@@ -1760,6 +1763,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Laagindexen verwijderen? Voorbeelden lezen elk bestand opnieuw tot het weer geanalyseerd is.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: Geroteerde logs verwijderen? De logs in gebruik blijven bewaard en debugbundels werken nog.
   Delete {}?: '{} verwijderen?'
+  Deletion requested on {}: 'Wissen aangevraagd op {}'
+  Deletion requested, waiting for a connection: 'Wissen aangevraagd, wacht op verbinding'
   'Delta:': 'Delta:'
   Density: Dichtheid
   Deny: Weigeren
@@ -6710,6 +6715,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Dit wist alle reserves voor Eindeloze spoel. De print stopt bij runout tot je Eindeloze spoel opnieuw instelt.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : Deze cold pull gebruikt het filament dat in deze printkop geladen is. De extruder en de bovenkant van het filamentpad moeten met de hand bereikbaar zijn.
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
+  : 'Dit wist de telemetrie en debugbundels die dit apparaat heeft verzonden en zet delen uit. Totalen zonder apparaat-ID blijven. Kan niet ongedaan worden gemaakt.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Dit apparaat heeft geen bekabelde netwerkverbinding. Als je WiFi uitzet, kan het alleen vanaf dit scherm weer worden aangezet.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Dit apparaat heeft maar {} MB RAM. Resonantiekalibratie vraagt veel geheugen en kan de printerfirmware een "Timer Too Close"-fout laten melden of midden in de test laten herstarten. Toch doorgaan?

@@ -1637,6 +1637,7 @@ translations:
   Could not save the limit.: '上限を保存できませんでした。'
   "Could not save the mesh as '{}': {}": "メッシュを '{}' として保存できませんでした: {}"
   Could not save the printer image tags: プリンター画像のタグの保存に失敗しました
+  Could not save the request. Nothing was deleted.: 'リクエストを保存できませんでした。何も削除されていません。'
   Could not save the result.: '結果を保存できませんでした。'
   Could not set the WiFi country: WiFi の地域を設定できませんでした
   'Could not set the material: {}': '材料を設定できませんでした: {}'
@@ -1750,6 +1751,8 @@ translations:
   Degraded: '劣化'
   Delete: 削除
   Delete File?: ファイルを削除しますか？
+  Delete My Data: '自分のデータを削除'
+  Delete My Data?: '自分のデータを削除しますか？'
   Delete Print Record: '印刷記録を削除'
   Delete Profile?: プロファイルを削除しますか？
   Delete Spool?: スプールを削除しますか？
@@ -1761,6 +1764,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'レイヤーインデックスを削除しますか？再解析されるまで、プレビューは各ファイルを読み直します。'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '古いログを削除しますか？使用中のログは残り、デバッグバンドルは引き続き使えます。'
   Delete {}?: '{} を削除しますか?'
+  Deletion requested on {}: '{}に削除をリクエストしました'
+  Deletion requested, waiting for a connection: '削除をリクエスト済み、接続を待っています'
   'Delta:': '差分:'
   Density: 密度
   Deny: '拒否'
@@ -6610,6 +6615,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: エンドレススプールの予備をすべて消去します。エンドレススプールを再設定するまで、フィラメント切れで印刷が停止します。
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "このコールドプルでは、このツールヘッドにロードされているフィラメントを使います。エクストルーダーとフィラメント経路の上部を手で操作できる必要があります。"
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
+  : 'このデバイスが送信したテレメトリーとデバッグバンドルを削除し、共有をオフにします。デバイスIDのない集計は残ります。元に戻せません。'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: このデバイスには有線ネットワーク接続がありません。WiFiをオフにすると、この画面からのみオンに戻せます。
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが "Timer Too Close" エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？

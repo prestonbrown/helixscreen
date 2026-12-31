@@ -1637,6 +1637,7 @@ translations:
   Could not save the limit.: 'Impossibile salvare il limite.'
   "Could not save the mesh as '{}': {}": "Impossibile salvare la mesh come '{}': {}"
   Could not save the printer image tags: 'Impossibile salvare i contrassegni dell''immagine'
+  Could not save the request. Nothing was deleted.: 'Impossibile salvare la richiesta. Non è stato eliminato nulla.'
   Could not save the result.: 'Impossibile salvare il risultato.'
   Could not set the WiFi country: Impossibile impostare il paese del WiFi
   'Could not set the material: {}': 'Impossibile impostare il materiale: {}'
@@ -1750,6 +1751,8 @@ translations:
   Degraded: 'Degradato'
   Delete: Elimina
   Delete File?: Eliminare file?
+  Delete My Data: 'Elimina i miei dati'
+  Delete My Data?: 'Eliminare i miei dati?'
   Delete Print Record: 'Elimina record di stampa'
   Delete Profile?: Eliminare profilo?
   Delete Spool?: Eliminare bobina?
@@ -1761,6 +1764,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'Eliminare gli indici dei layer? Le anteprime rileggono ogni file finché non viene analizzato di nuovo.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: 'Eliminare i log archiviati? I log in uso vengono mantenuti e i bundle di debug continuano a funzionare.'
   Delete {}?: Eliminare {}?
+  Deletion requested on {}: 'Eliminazione richiesta il {}'
+  Deletion requested, waiting for a connection: 'Eliminazione richiesta, in attesa di connessione'
   'Delta:': 'Delta:'
   Density: Densità
   Deny: 'Rifiuta'
@@ -6610,6 +6615,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Questo cancella tutte le riserve della bobina infinita. La stampa si fermerà all'esaurimento finché non riconfiguri la bobina infinita.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Questo cold pull usa il filamento caricato in questa testina. L'estrusore e la parte superiore del percorso del filamento devono essere raggiungibili a mano."
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
+  : 'Elimina la telemetria e i pacchetti di debug inviati da questo dispositivo e disattiva la condivisione. I totali senza ID dispositivo restano. Non si può annullare.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Questo dispositivo non dispone di una connessione di rete cablata. Se disattivi il WiFi, potrà essere riattivato solo da questa schermata.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Questo dispositivo ha solo {} MB di RAM. La calibrazione della risonanza usa molta memoria e può causare un errore "Timer Too Close" nel firmware della stampante o un riavvio a metà test. Continuare comunque?

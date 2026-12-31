@@ -1637,6 +1637,7 @@ translations:
   Could not save the limit.: 'Не удалось сохранить предел.'
   "Could not save the mesh as '{}': {}": "Не удалось сохранить сетку как '{}': {}"
   Could not save the printer image tags: Не удалось сохранить отметки изображения
+  Could not save the request. Nothing was deleted.: 'Не удалось сохранить запрос. Ничего не удалено.'
   Could not save the result.: 'Не удалось сохранить результат.'
   Could not set the WiFi country: Не удалось задать страну WiFi
   'Could not set the material: {}': 'Не удалось задать материал: {}'
@@ -1750,6 +1751,8 @@ translations:
   Degraded: 'Ухудшилось'
   Delete: Удалить
   Delete File?: Удалить файл?
+  Delete My Data: 'Удалить мои данные'
+  Delete My Data?: 'Удалить мои данные?'
   Delete Print Record: 'Удалить запись печати'
   Delete Profile?: Удалить профиль?
   Delete Spool?: Удалить катушку?
@@ -1761,6 +1764,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'Удалить индексы слоёв? Предпросмотр будет заново читать каждый файл, пока он не будет проанализирован снова.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: 'Удалить старые журналы? Используемые журналы сохранятся, пакеты диагностики продолжат работать.'
   Delete {}?: Удалить {}?
+  Deletion requested on {}: 'Удаление запрошено: {}'
+  Deletion requested, waiting for a connection: 'Удаление запрошено, ожидание подключения'
   'Delta:': 'Дельта:'
   Density: Плотность
   Deny: 'Отклонить'
@@ -6610,6 +6615,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Это очистит все резервы бесконечной катушки. Печать будет останавливаться при окончании филамента, пока вы снова не настроите бесконечную катушку.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Для этой холодной протяжки используется филамент, загруженный в эту головку. Экструдер и верх пути филамента должны быть доступны рукой."
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
+  : 'Удаляет телеметрию и отладочные пакеты, отправленные этим устройством, и отключает передачу данных. Итоги без ID устройства остаются. Отменить нельзя.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: У этого устройства нет проводного подключения к сети. Если выключить WiFi, включить его обратно можно будет только с этого экрана.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : На этом устройстве всего {} МБ ОЗУ. Калибровка резонансов требует много памяти и может привести к тому, что прошивка принтера сообщит об ошибке «Timer Too Close» или перезапустится во время теста. Всё равно продолжить?

@@ -12,6 +12,7 @@
  * Users can:
  * - See all queued events and their contents
  * - Clear the queue to purge all pending data
+ * - Ask for the data already sent to be deleted, and see where that stands
  *
  * @pattern Overlay (lazy init, dynamic row creation)
  * @threading Main thread only
@@ -82,8 +83,14 @@ class TelemetryDataOverlay : public OverlayBase {
     /// Populates the status card and event list on each open.
     void on_activate() override;
 
+    void on_deactivating(DeactivateReason reason) override;
+
     /// Purge the queued events and refresh the display.
     void handle_clear_queue();
+
+    /// Ask before deleting; confirm_delete_data() runs on the Delete button.
+    void handle_delete_data();
+    void confirm_delete_data();
 
   private:
     /**
@@ -96,6 +103,9 @@ class TelemetryDataOverlay : public OverlayBase {
      */
     void update_status();
 
+    /// The line above Delete My Data: nothing, waiting, or the date asked.
+    void update_deletion_status();
+
     /// RAII manager for automatic subject cleanup
     SubjectManager subjects_;
 
@@ -103,9 +113,12 @@ class TelemetryDataOverlay : public OverlayBase {
     helix::Subject status_subject_{};
     helix::Subject detail_subject_{};
     helix::Subject count_subject_{};
+    helix::Subject deletion_subject_{};
+    helix::Subject deletion_shown_subject_{};
 
     char status_buf_[64];
     char detail_buf_[128];
+    char deletion_buf_[192];
 };
 
 inline TelemetryDataOverlay& get_telemetry_data_overlay() {

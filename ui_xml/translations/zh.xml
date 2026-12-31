@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." zh="无法保存上限。"/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" zh="无法将网格保存为 &apos;{}&apos;：{}"/>
   <translation tag="Could not save the printer image tags" zh="保存打印机图片标记失败"/>
+  <translation tag="Could not save the request. Nothing was deleted." zh="无法保存请求。未删除任何内容。"/>
   <translation tag="Could not save the result." zh="无法保存结果。"/>
   <translation tag="Could not set the WiFi country" zh="无法设置 WiFi 地区"/>
   <translation tag="Could not set the material: {}" zh="无法设置材料：{}"/>
@@ -1609,6 +1610,8 @@
   <translation tag="Degraded" zh="退化"/>
   <translation tag="Delete" zh="删除"/>
   <translation tag="Delete File?" zh="删除文件？"/>
+  <translation tag="Delete My Data" zh="删除我的数据"/>
+  <translation tag="Delete My Data?" zh="删除我的数据？"/>
   <translation tag="Delete Print Record" zh="删除打印记录"/>
   <translation tag="Delete Profile?" zh="删除配置？"/>
   <translation tag="Delete Spool?" zh="删除料盘？"/>
@@ -1620,6 +1623,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." zh="删除图层索引？在文件重新分析之前，预览会重新读取每个文件。"/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." zh="删除已轮转的旧日志？正在使用的日志会保留，调试捆绑包仍可使用。"/>
   <translation tag="Delete {}?" zh="删除 {}?"/>
+  <translation tag="Deletion requested on {}" zh="已于 {} 请求删除"/>
+  <translation tag="Deletion requested, waiting for a connection" zh="已请求删除，正在等待连接"/>
   <translation tag="Delta:" zh="差值："/>
   <translation tag="Density" zh="密度"/>
   <translation tag="Deny" zh="拒绝"/>
@@ -6395,6 +6400,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." zh="此检查会沿每条皮带路径运行 Klipper 的共振测试，并比较两个响应。平衡的皮带会给出形状相同、峰值位于相同频率的曲线。&#10;&#10;每次扫频需要几分钟并会移动工具头；运行期间请远离打印机。"/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." zh="这会清除所有无限料盘备用设置。在重新设置无限料盘之前，耗材用尽时打印将停止。"/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." zh="本次冷拉清理使用此工具头中已装载的耗材。挤出机及耗材路径顶部必须能用手够到。"/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can&apos;t be undone." zh="这会删除本设备发送过的遥测数据和调试包，并关闭共享。不含设备 ID 的统计数据会保留。此操作无法撤销。"/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." zh="此设备没有有线网络连接。关闭 WiFi 后，只能在此界面重新开启。"/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" zh="此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 &quot;Timer Too Close&quot; 错误或在测试中途重启。仍要继续吗？"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" zh="此设备内存极少。共振校准会占用大量内存，可能导致 &quot;Timer Too Close&quot; 错误。仍要继续吗？"/>

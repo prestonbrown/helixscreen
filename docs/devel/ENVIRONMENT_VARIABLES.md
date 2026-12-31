@@ -1789,6 +1789,18 @@ the crash path would auto-file a live GitHub issue).
 | **Default** | unset (the compiled-in `crash.helixscreen.org` endpoints) |
 | **File** | `src/diagnostics/debug_bundle_collector.cpp`, `src/diagnostics/crash_reporter.cpp` |
 
+### `HELIX_DELETION_URL`
+
+Repoint the Delete My Data request. For tests and for a run against a local worker
+(`wrangler dev`). Without it a mock-printer run (`--test`) sends no deletion request at
+all, and its requests are kept in a file of their own that a real run never reads.
+
+| Property | Value |
+|----------|-------|
+| **Values** | a URL |
+| **Default** | unset (`https://telemetry.helixscreen.org/v1/deletions`) |
+| **File** | `src/diagnostics/telemetry_manager_deletion.cpp` |
+
 ### `HELIX_HOT_RELOAD`
 
 Enable XML hot reload for live UI editing. When enabled, a background thread polls `ui_xml/` (recursively — includes breakpoint variants and `components/`) every 500ms for file changes. Modified XML components are pre-validated, then unregistered and re-registered with LVGL, and the active panel/overlay/modal widget tree is torn down and rebuilt in place — no restart, no navigation needed.

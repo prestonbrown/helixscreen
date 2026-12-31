@@ -1668,6 +1668,7 @@ translations:
   Could not save the limit.: 'Impossible d''enregistrer la limite.'
   "Could not save the mesh as '{}': {}": "Impossible d'enregistrer le maillage sous '{}' : {}"
   Could not save the printer image tags: 'Échec de l''enregistrement des repères de l''image'
+  Could not save the request. Nothing was deleted.: 'Impossible d''enregistrer la demande. Rien n''a été supprimé.'
   Could not save the result.: 'Impossible d''enregistrer le résultat.'
   Could not set the WiFi country: Impossible de définir le pays du WiFi
   'Could not set the material: {}': 'Impossible de définir le matériau : {}'
@@ -1781,6 +1782,8 @@ translations:
   Degraded: 'Dégradé'
   Delete: Supprimer
   Delete File?: Supprimer le fichier ?
+  Delete My Data: 'Supprimer mes données'
+  Delete My Data?: 'Supprimer mes données ?'
   Delete Print Record: 'Supprimer l''entrée d''impression'
   Delete Profile?: Supprimer le profil ?
   Delete Spool?: Supprimer la bobine ?
@@ -1792,6 +1795,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'Supprimer les index de couches ? Les aperçus relisent chaque fichier jusqu''à sa prochaine analyse.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: 'Supprimer les anciens journaux ? Les journaux en cours sont conservés et les bundles de débogage fonctionnent toujours.'
   Delete {}?: Supprimer {} ?
+  Deletion requested on {}: 'Suppression demandée le {}'
+  Deletion requested, waiting for a connection: 'Suppression demandée, en attente d''une connexion'
   'Delta:': 'Delta :'
   Density: Densité
   Deny: 'Refuser'
@@ -6613,6 +6618,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Cela efface toutes les réserves de la bobine infinie. L'impression s'arrêtera en fin de filament jusqu'à ce que vous reconfiguriez la bobine infinie.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Ce cold pull utilise le filament chargé dans cette tête. L'extrudeur et le haut du trajet du filament doivent être accessibles à la main."
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can't be undone.
+  : 'Supprime la télémétrie et les paquets de débogage envoyés par cet appareil et désactive le partage. Les totaux sans identifiant d''appareil restent. Action irréversible.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Cet appareil n'a pas de connexion réseau filaire. Si vous désactivez le WiFi, il ne pourra être réactivé que depuis cet écran.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Cet appareil ne dispose que de {} Mo de RAM. La calibration de résonance est gourmande en mémoire et peut amener le firmware de l'imprimante à signaler une erreur "Timer Too Close" ou à redémarrer en cours de test. Continuer quand même ?

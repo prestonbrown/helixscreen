@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." tr="Sınır kaydedilemedi."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" tr="Yüzey haritası &apos;{}&apos; adıyla kaydedilemedi: {}"/>
   <translation tag="Could not save the printer image tags" tr="Yazıcı görsel etiketleri kaydedilemedi"/>
+  <translation tag="Could not save the request. Nothing was deleted." tr="İstek kaydedilemedi. Hiçbir şey silinmedi."/>
   <translation tag="Could not save the result." tr="Sonuç kaydedilemedi."/>
   <translation tag="Could not set the WiFi country" tr="Wi-Fi ülke ayarı yapılamadı"/>
   <translation tag="Could not set the material: {}" tr="Malzeme ayarlanamadı: {}"/>
@@ -1609,6 +1610,8 @@
   <translation tag="Degraded" tr="Bozulmuş"/>
   <translation tag="Delete" tr="Sil"/>
   <translation tag="Delete File?" tr="Dosya silinsin mi?"/>
+  <translation tag="Delete My Data" tr="Verilerimi Sil"/>
+  <translation tag="Delete My Data?" tr="Verilerim silinsin mi?"/>
   <translation tag="Delete Print Record" tr="Baskı Kaydını Sil"/>
   <translation tag="Delete Profile?" tr="Profil silinsin mi?"/>
   <translation tag="Delete Spool?" tr="Makara silinsin mi?"/>
@@ -1620,6 +1623,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." tr="Katman dizinleri silinsin mi? Dosyalar yeniden analiz edilene kadar önizlemeler bunları tekrar okur."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." tr="Döndürülmüş eski günlükler silinsin mi? Kullanılan günlükler korunur; hata ayıklama paketleri çalışmaya devam eder."/>
   <translation tag="Delete {}?" tr="{} silinsin mi?"/>
+  <translation tag="Deletion requested on {}" tr="Silme istenme tarihi: {}"/>
+  <translation tag="Deletion requested, waiting for a connection" tr="Silme istendi, bağlantı bekleniyor"/>
   <translation tag="Delta:" tr="Fark:"/>
   <translation tag="Density" tr="Yoğunluk"/>
   <translation tag="Deny" tr="Reddet"/>
@@ -6395,6 +6400,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." tr="Bu kontrol, Klipper&apos;ın rezonans testini her kayış boyunca çalıştırır ve iki yanıtı karşılaştırır. Dengeli kayışların eğrileri aynı şekildedir ve tepe noktaları aynı frekanslardadır.&#10;&#10;Her tarama birkaç dakika sürer ve baskı kafası hareket eder; işlem sırasında yazıcıdan uzak durun."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." tr="Bu işlem tüm Endless Spool yedeklerini temizler. Endless Spool yeniden ayarlanana kadar filament bittiğinde baskı durur."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." tr="Bu soğuk çekme işleminde bu baskı kafasına yüklü filament kullanılır. Ekstrüdere ve filament yolunun üst kısmına elle erişilebilmelidir."/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can&apos;t be undone." tr="Bu cihazın gönderdiği telemetri ve hata ayıklama paketleri silinir, paylaşım kapatılır. Cihaz kimliği olmayan toplamlar kalır. Geri alınamaz."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." tr="Bu cihazın kablolu ağ bağlantısı yok. Wi-Fi&apos;yi kapatırsanız yalnızca bu ekrandan yeniden açabilirsiniz."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" tr="Bu cihazda yalnızca {} MB RAM var. Rezonans kalibrasyonu yoğun bellek kullanır ve yazıcı ürün yazılımının &quot;Timer Too Close&quot; hatası vermesine veya test sırasında yeniden başlamasına neden olabilir. Yine de devam edilsin mi?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" tr="Bu cihazda çok az RAM var. Rezonans kalibrasyonu yoğun bellek kullanır ve &quot;Timer Too Close&quot; hatasına yol açabilir. Yine de devam edilsin mi?"/>

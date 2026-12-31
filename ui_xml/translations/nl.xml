@@ -1491,6 +1491,7 @@
   <translation tag="Could not save the limit." nl="Kon de limiet niet opslaan."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" nl="Kon de mesh niet opslaan als &apos;{}&apos;: {}"/>
   <translation tag="Could not save the printer image tags" nl="Kon de printerafbeeldingstags niet opslaan"/>
+  <translation tag="Could not save the request. Nothing was deleted." nl="Kon het verzoek niet opslaan. Er is niets gewist."/>
   <translation tag="Could not save the result." nl="Kon het resultaat niet opslaan."/>
   <translation tag="Could not set the WiFi country" nl="Kon het WiFi-land niet instellen"/>
   <translation tag="Could not set the material: {}" nl="Kon het materiaal niet instellen: {}"/>
@@ -1609,6 +1610,8 @@
   <translation tag="Degraded" nl="Verslechterd"/>
   <translation tag="Delete" nl="Verwijderen"/>
   <translation tag="Delete File?" nl="Bestand verwijderen?"/>
+  <translation tag="Delete My Data" nl="Mijn gegevens wissen"/>
+  <translation tag="Delete My Data?" nl="Mijn gegevens wissen?"/>
   <translation tag="Delete Print Record" nl="Printrecord verwijderen"/>
   <translation tag="Delete Profile?" nl="Profiel verwijderen?"/>
   <translation tag="Delete Spool?" nl="Spoel verwijderen?"/>
@@ -1620,6 +1623,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." nl="Laagindexen verwijderen? Voorbeelden lezen elk bestand opnieuw tot het weer geanalyseerd is."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." nl="Geroteerde logs verwijderen? De logs in gebruik blijven bewaard en debugbundels werken nog."/>
   <translation tag="Delete {}?" nl="{} verwijderen?"/>
+  <translation tag="Deletion requested on {}" nl="Wissen aangevraagd op {}"/>
+  <translation tag="Deletion requested, waiting for a connection" nl="Wissen aangevraagd, wacht op verbinding"/>
   <translation tag="Delta:" nl="Delta:"/>
   <translation tag="Density" nl="Dichtheid"/>
   <translation tag="Deny" nl="Weigeren"/>
@@ -6395,6 +6400,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." nl="Deze controle voert de resonantietest van Klipper uit langs elk riempad en vergelijkt de twee responsen. Gebalanceerde riemen geven curves met dezelfde vorm, met pieken op dezelfde frequenties.&#10;&#10;Elke sweep duurt een paar minuten en beweegt de printkop; blijf uit de buurt van de printer zolang hij loopt."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." nl="Dit wist alle reserves voor Eindeloze spoel. De print stopt bij runout tot je Eindeloze spoel opnieuw instelt."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." nl="Deze cold pull gebruikt het filament dat in deze printkop geladen is. De extruder en de bovenkant van het filamentpad moeten met de hand bereikbaar zijn."/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Totals with no device ID stay. This can&apos;t be undone." nl="Dit wist de telemetrie en debugbundels die dit apparaat heeft verzonden en zet delen uit. Totalen zonder apparaat-ID blijven. Kan niet ongedaan worden gemaakt."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." nl="Dit apparaat heeft geen bekabelde netwerkverbinding. Als je WiFi uitzet, kan het alleen vanaf dit scherm weer worden aangezet."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" nl="Dit apparaat heeft maar {} MB RAM. Resonantiekalibratie vraagt veel geheugen en kan de printerfirmware een &quot;Timer Too Close&quot;-fout laten melden of midden in de test laten herstarten. Toch doorgaan?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" nl="Dit apparaat heeft heel weinig RAM. Resonantiekalibratie vraagt veel geheugen en kan een &quot;Timer Too Close&quot;-fout veroorzaken. Toch doorgaan?"/>
