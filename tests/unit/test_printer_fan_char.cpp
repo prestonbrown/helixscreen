@@ -1176,6 +1176,15 @@ TEST_CASE("Fan role config: display name overrides from configured roles",
         // "controller_fan driver_fan" not in any role config -> auto-generated
         REQUIRE(fans[4].display_name == "Driver Fan");
     }
+
+    // The QIDI Q2: its exhaust fan is found first, and runs with the aux fan while the part
+    // fan is idle.
+    roles.aux_fan = "fan_generic side_fan";
+    state.fan_state().init_fans({roles.exhaust_fan, roles.part_fan, roles.aux_fan}, roles);
+    state.update_from_status(
+        {{roles.exhaust_fan, {{"speed", 0.5}}}, {roles.aux_fan, {{"speed", 0.5}}}});
+    CHECK(state.fan_state().classify_primary_fans().part == roles.part_fan);
+    CHECK(state.fan_state().classify_primary_fans().aux == roles.aux_fan);
 }
 
 TEST_CASE(
