@@ -276,8 +276,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
     REQUIRE(data->topology == static_cast<int>(PathTopology::PARALLEL));
     const fp::BaseGeometry g = fp::compute_base_geometry(canvas, data);
     const fp::ParallelRows rows = fp::parallel_rows(*data, g);
-    // Odd lanes stand behind, higher than the even ones; every lane a pitch after the last
-    // with its head under it, spread where the heads are wider than the pitch.
+    // Odd lanes stand higher; lanes step by a pitch, heads under them, spread where wider.
     const int32_t pitch = g.slot_x[1] - g.slot_x[0];
     REQUIRE(pitch > 0);
     CHECK(spool_area(slot(1)).y1 < spool_area(slot(0)).y1);
@@ -294,9 +293,7 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         if (size.first == 800)
             CHECK(std::abs(head - g.slot_x[i]) <= 1);
     }
-
-    // Every spool takes a tap where it is drawn, and a back lane's tube where it passes the
-    // front row reaches its own lane.
+    // Each spool, its name and a back lane's tube past the front row take their lane's taps.
     const auto reaches = [&](lv_point_t p, int lane) {
         for (lv_obj_t* o = lv_indev_search_obj(test_screen(), &p); o; o = lv_obj_get_parent(o))
             if (o == slot(lane))
@@ -308,6 +305,9 @@ TEST_CASE_METHOD(AmsTrayPanelFixture,
         CAPTURE(i);
         const lv_area_t a = spool_area(slot(i));
         CHECK(reaches({(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2}, i));
+        lv_area_t t;
+        lv_obj_get_coords(ui_ams_slot_get_material_label(slot(i)), &t);
+        CHECK(reaches({(t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2}, i));
         if (i % 2)
             CHECK(reaches({g.slot_x[i], (front.y1 + front.y2) / 2}, i));
     }
