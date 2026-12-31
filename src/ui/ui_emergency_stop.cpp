@@ -21,6 +21,7 @@
 #include "firmware_fault_codes.h"
 #include "gcode_error_router.h"
 #include "helix_psram_attr.h"
+#include "led/led_auto_state.h"
 #include "lvgl.h"
 #include "notice.h"
 #include "power_device_state.h"
@@ -134,6 +135,8 @@ EmergencyStopOverlay& EmergencyStopOverlay::instance() {
 void EmergencyStopOverlay::init(PrinterState& printer_state, IMoonrakerAPI* api) {
     printer_state_ = &printer_state;
     api_ = api;
+    helix::led::LedAutoState::instance().set_expected_restart_probe(
+        [] { return EmergencyStopOverlay::instance().is_expected_restart(); });
     spdlog::debug("[EmergencyStop] Initialized with dependencies");
 }
 

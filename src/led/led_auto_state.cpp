@@ -2,8 +2,6 @@
 
 #include "led/led_auto_state.h"
 
-#include "ui_emergency_stop.h"
-
 #include "color_utils.h"
 #include "config.h"
 #include "core/observer_factory.h"
@@ -131,7 +129,7 @@ std::string LedAutoState::compute_state_key() const {
         // where Klipper passes through during a restart the app asked for.
         const bool shut_down = klippy == KlippyState::SHUTDOWN &&
                                printer_state_->network_state().klippy_state_reported() &&
-                               !EmergencyStopOverlay::instance().is_expected_restart();
+                               !(expected_restart_probe_ && expected_restart_probe_());
         if (klippy == KlippyState::ERROR || shut_down) {
             return "error";
         }
