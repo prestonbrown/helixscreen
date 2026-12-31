@@ -32,6 +32,7 @@
 #include "lane_source_store.h"
 #include "logging_init.h"
 #include "lvgl_log_handler.h"
+#include "moonraker_liveness.h"
 #include "panel_widget_manager.h"
 #include "pending_startup_warnings.h"
 #include "rpc_error_correlation.h"
@@ -323,6 +324,8 @@ void HelixTestFixture::reset_printer_state() {
 void HelixTestFixture::reset_all() {
     // A board override a test set must not leak into the next case in the shard.
     helix::board::set_current_override(std::nullopt);
+    // A restart one case requested would quiet the next case's lost-connection notice.
+    helix::moonraker_liveness::clear_restart_request();
 
     // LVGL + UpdateQueue must be up before we touch any subject-backed state.
     // lv_init_safe() is idempotent and also re-arms the UpdateQueue if a prior
