@@ -60,6 +60,8 @@ This beta adds a wall speed test, a new pressure advance test, one spool list, a
 - **Text fields and dropdowns** have an outline again in Bamboo and Cupertino, where they were invisible in a dialog.
 - **Progress bars** show their full length, not only the finished part.
 - **Switch and slider handles** use the theme's own color. In about half of the themes they could be another one, such as blue in Bamboo.
+- **Toasts** have an outline that shows against the cards behind them.
+- **"Connection to printer lost"** no longer appears when HelixScreen itself restarts Moonraker, for example after connecting to Spoolman.
 
 **Fans**
 
