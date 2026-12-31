@@ -2,6 +2,7 @@ locale: ru
 translations:
   'Now tap every other band you would accept': 'Теперь нажмите на все остальные приемлемые полосы'
   'Only one band is marked': 'Отмечена только одна полоса'
+  'Other {}: which material?': 'Другой {}: какой материал?'
   Reset to Tag: 'Вернуть из метки'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Остальные скорости будут сохранены как нежелательные. Отметьте все приемлемые полосы.'
   'Tap the highest number whose lines are still joined': 'Нажмите наибольшее число, линии которого ещё соединены'

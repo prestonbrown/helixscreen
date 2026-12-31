@@ -2,6 +2,7 @@ locale: zh
 translations:
   'Now tap every other band you would accept': '再点选其他可以接受的各段'
   'Only one band is marked': '只标记了一段'
+  'Other {}: which material?': '其他 {}：哪种材料？'
   Reset to Tag: '恢复为标签值'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '其他速度将保存为应避免的速度。请标记所有可以接受的段。'
   'Tap the highest number whose lines are still joined': '点选线条仍然连在一起的方块中最大的数字'

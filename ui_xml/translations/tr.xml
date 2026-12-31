@@ -4027,6 +4027,7 @@
   <translation tag="Orrery" tr="Orrery"/>
   <translation tag="Oscillating... cycle %d/%d" tr="Salınım sürüyor... döngü %d/%d"/>
   <translation tag="Other" tr="Diğer"/>
+  <translation tag="Other {}: which material?" tr="Diğer {}: hangi malzeme?"/>
   <translation tag="Other…" tr="Diğer…"/>
   <translation tag="Outcome" tr="Sonuç"/>
   <translation tag="Outline" tr="Çerçeve"/>

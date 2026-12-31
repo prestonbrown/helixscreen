@@ -90,6 +90,9 @@ class AmsEditOverlay : public OverlayBase {
     static constexpr int kPageDetails = 5;
     /// The Filament panel went away (Confirm, Back, hot reload): a pick not confirmed is dropped.
     void handle_brand_panel_closed();
+    /// The panel's Back while "Other" asks for the material: the products come back.
+    /// False when it is not asking, and Back closes the panel.
+    bool leave_material_question();
     [[nodiscard]] bool brand_panel_open() const {
         return brand_panel_open_;
     }
@@ -654,10 +657,15 @@ class AmsEditOverlay : public OverlayBase {
     void open_brand_panel();
     void handle_brand_chip(int index);
     void handle_product_chip(int index);
+    /// "Other" under @p panel_brand_: the plain materials, to say which one it is.
+    void ask_other_material();
     /// A product row's star: the product joins or leaves the favorites.
     void handle_pick_star(int index);
     /// The starred products the search, the material chip and the printer let show.
     [[nodiscard]] std::vector<const printer::EffectiveFilament*> favorite_products();
+    /// The product column goes back to listing products.
+    void stop_material_question();
+    [[nodiscard]] bool asking_material() const;
     /// Confirm puts the pick on the draft and returns to the summary.
     void confirm_brand_panel();
     void drop_brand_panel_pick();
@@ -695,6 +703,11 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject pick_no_detail_subject_{}; ///< always empty: a pick row with no detail
     char pick_no_detail_buf_[4] = {0};
     helix::Subject pick_no_star_subject_{}; ///< always 0: a pick row with no star
+    helix::Subject pick_asking_subject_{};  ///< 1 while the product column lists materials
+    helix::Subject pick_prompt_subject_{};  ///< "Other <brand>: which material?"
+    char pick_prompt_buf_[128] = {0};
+    /// The materials "Other" offers, as {family, variant}.
+    std::vector<std::pair<std::string, std::string>> panel_material_picks_;
     std::vector<std::string> panel_brands_; ///< "" is the Favorites row
     std::vector<const printer::EffectiveFilament*> panel_products_;
     /// A brand, product or material was picked: show it.

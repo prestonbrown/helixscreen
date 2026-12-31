@@ -44,6 +44,13 @@
         <lv_obj name="product_side"
                 width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
                 scrollable="false">
+          <!-- What "Other" asks, above the materials it offers. -->
+          <lv_obj name="pick_prompt_row"
+                  width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+                  scrollable="false" hidden="true">
+            <bind_flag_if_eq subject="ams_edit_pick_asking" flag="hidden" ref_value="0"/>
+            <text_body name="pick_prompt" width="100%" bind_text="ams_edit_pick_prompt" long_mode="dots"/>
+          </lv_obj>
           <lv_obj name="product_column"
                   width="100%" height="1" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                   style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">

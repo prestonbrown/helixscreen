@@ -4,6 +4,7 @@ locale: uk
 translations:
   'Now tap every other band you would accept': ''
   'Only one band is marked': ''
+  'Other {}: which material?': 'Інший {}: який матеріал?'
   Reset to Tag: 'Повернути з мітки'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': ''
   'Tap the highest number whose lines are still joined': ''

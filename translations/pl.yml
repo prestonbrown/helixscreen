@@ -2,6 +2,7 @@ locale: pl
 translations:
   'Now tap every other band you would accept': 'Teraz dotknij pozostałych pasów, które są do przyjęcia'
   'Only one band is marked': 'Zaznaczono tylko jeden pas'
+  'Other {}: which material?': 'Inny {}: jaki materiał?'
   Reset to Tag: 'Przywróć z tagu'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Pozostałe prędkości zostaną zapisane jako te, których należy unikać. Zaznacz wszystkie pasy, które są do przyjęcia.'
   'Tap the highest number whose lines are still joined': 'Dotknij najwyższej liczby, której linie są nadal złączone'

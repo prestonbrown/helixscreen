@@ -2,6 +2,7 @@ locale: sv
 translations:
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
+  'Other {}: which material?': 'Annat {}: vilket material?'
   Reset to Tag: 'Återställ till tagg'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger.'
   'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'

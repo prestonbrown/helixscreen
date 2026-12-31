@@ -2,6 +2,7 @@ locale: ja
 translations:
   'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
   'Only one band is marked': '1つの帯だけが選択されています'
+  'Other {}: which material?': '{} のその他: 材料は？'
   Reset to Tag: 'タグに戻す'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '他の速度は避ける速度として保存されます。許容できる帯をすべて選択してください。'
   'Tap the highest number whose lines are still joined': '線がまだつながっているパッチのうち最も大きい数値をタップ'

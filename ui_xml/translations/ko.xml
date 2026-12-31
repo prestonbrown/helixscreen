@@ -4027,6 +4027,7 @@
   <translation tag="Orrery" ko="태양계 모형 (Orrery)"/>
   <translation tag="Oscillating... cycle %d/%d" ko="진동 측정 중... 주기 %d/%d"/>
   <translation tag="Other" ko="기타"/>
+  <translation tag="Other {}: which material?" ko="기타 {}: 어떤 소재입니까?"/>
   <translation tag="Other…" ko="기타…"/>
   <translation tag="Outcome" ko="결과"/>
   <translation tag="Outline" ko="윤곽선"/>
