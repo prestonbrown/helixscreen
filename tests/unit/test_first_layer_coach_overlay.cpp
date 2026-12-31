@@ -137,7 +137,7 @@ TEST_CASE_METHOD(CoachFixture,
 
     status({{"print_stats", {{"state", "complete"}}}});
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
-    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.050", 0) == 0);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z=0.000", 0) == 0);
     CHECK(overlay.judged_for_test() == 0);
     CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::BackedOff);
     CHECK(shown_int("flc_strip_state_3") == FirstLayerCoachOverlay::Held);
@@ -154,7 +154,7 @@ TEST_CASE_METHOD(CoachFixture,
     CHECK(shown_int("flc_judge_candidate") == 1);
     overlay.pick_for_test();
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
-    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+    CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z=-0.050", 0) == 0);
     CHECK(shown("flc_result_offset") == "-0.050mm");
     // A coarse pass with an inner strip picked offers the fine pass.
     CHECK(shown_int("flc_can_refine") == 1);
@@ -248,6 +248,12 @@ TEST_CASE_METHOD(CoachFixture,
         CHECK(overlay.session_for_test().asked_microns() == 50);
         report_offset(0.050);
         CHECK(overlay.session_for_test().asked_microns() == 50);
+    }
+    SECTION("a return to the start the printer refused is made after the print") {
+        report_offset(-0.050);
+        overlay.back_off_for_test(true); // shown at once, never reported
+        status({{"print_stats", {{"state", "cancelled"}}}});
+        CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z=0.000", 0) == 0);
     }
     SECTION("a send the printer never reports is not recorded as printed") {
         marker_line(overlay, "print", 2);

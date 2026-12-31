@@ -625,6 +625,8 @@ translations:
   : "已应用到 {}。Klipper 重启后会丢失该值：请将 {} 保存到配置中，或在切片软件的耗材配置中填写为 Pressure advance，或保存到料盘。"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '已应用到 {}。Klipper 重启后会丢失该值：请将 {} 保存到配置中，或在切片软件的耗材配置中填写为 Pressure advance。'
+  'Applied for now. Save it, or the next print goes back to the old height.': '已暂时应用。请保存，否则下次打印会恢复到原来的高度。'
+  'Applied for now. The next print goes back to the old height.': '已暂时应用。下次打印会恢复到原来的高度。'
   'Applied: the next print uses it. Save it to keep it after a restart.': 已应用：下次打印会使用它。保存后重启也会保留。
   Applies after the next Klipper restart: "将在下次重启 Klipper 后生效"
   Applies to: 适用于

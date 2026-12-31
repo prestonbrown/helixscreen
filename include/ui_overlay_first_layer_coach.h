@@ -314,7 +314,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject before_offset_{};
     char before_offset_buf_[24] = {};
     helix::Subject result_note_{};
-    char result_note_buf_[192] = {};
+    char result_note_buf_[320] = {};
     helix::Subject refine_text_{};
     char refine_text_buf_[48] = {};
     helix::Subject save_note_{};

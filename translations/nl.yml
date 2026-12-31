@@ -625,6 +625,8 @@ translations:
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config, vul het in als pressure advance in het filamentprofiel van je slicer, of sla het op bij de spoel.'
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Toegepast op {}. Klipper vergeet dit na een herstart: sla {} op in de config of vul het in als pressure advance in het filamentprofiel van je slicer.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Voorlopig toegepast. Sla het op, anders gaat de volgende print terug naar de oude hoogte.'
+  'Applied for now. The next print goes back to the old height.': 'Voorlopig toegepast. De volgende print gaat terug naar de oude hoogte.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Toegepast: de volgende print gebruikt het. Sla het op om het na een herstart te behouden.'
   Applies after the next Klipper restart: Geldt na de volgende Klipper-herstart
   Applies to: Geldt voor

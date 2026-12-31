@@ -625,6 +625,8 @@ translations:
   : "{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力してください。'
+  'Applied for now. Save it, or the next print goes back to the old height.': '一時的に適用しました。保存しないと、次の印刷で以前の高さに戻ります。'
+  'Applied for now. The next print goes back to the old height.': '一時的に適用しました。次の印刷で以前の高さに戻ります。'
   'Applied: the next print uses it. Save it to keep it after a restart.': '適用しました: 次の印刷で使われます。再起動後も残すには保存してください。'
   Applies after the next Klipper restart: "次回のKlipper再起動後に適用されます"
   Applies to: 適用対象

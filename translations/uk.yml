@@ -631,6 +631,8 @@ translations:
   : ''
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : ''
+  'Applied for now. Save it, or the next print goes back to the old height.': ''
+  'Applied for now. The next print goes back to the old height.': ''
   'Applied: the next print uses it. Save it to keep it after a restart.': ''
   Applies after the next Klipper restart: ''
   Applies to: ''
