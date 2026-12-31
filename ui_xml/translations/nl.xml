@@ -4345,8 +4345,8 @@
   <translation tag="Print Tuning" nl="Print finetunen"/>
   <translation tag="Print Was Terminated" nl="Print is afgebroken"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." nl="Print een vlakke ring en meet hem met een schuifmaat. Zo zie je de scheefstand van je printer en de krimp van je filament."/>
+  <translation tag="Print a test instead" nl="Print in plaats daarvan een test"/>
   <translation tag="Print a test tower and tune K by eye" nl="Print een testtoren en stel K op het oog af"/>
-  <translation tag="Print a test tower instead" nl="Print in plaats daarvan een testtoren"/>
   <translation tag="Print again" nl="Opnieuw printen"/>
   <translation tag="Print canceled" nl="Print geannuleerd"/>
   <translation tag="Print complete" nl="Print voltooid"/>

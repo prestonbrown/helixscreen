@@ -4405,8 +4405,8 @@
   <translation tag="Print Tuning" pl="Dostrajanie druku"/>
   <translation tag="Print Was Terminated" pl="Druk został przerwany"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." pl="Wydrukuj płaski pierścień i zmierz go suwmiarką. Pokaże przekos drukarki i skurcz filamentu."/>
+  <translation tag="Print a test instead" pl="Zamiast tego wydrukuj test"/>
   <translation tag="Print a test tower and tune K by eye" pl="Wydrukuj wieżę testową i dostrój K na oko"/>
-  <translation tag="Print a test tower instead" pl="Zamiast tego wydrukuj wieżę testową"/>
   <translation tag="Print again" pl="Drukuj ponownie"/>
   <translation tag="Print canceled" pl="Druk anulowany"/>
   <translation tag="Print complete" pl="Druk zakończony"/>

@@ -265,7 +265,7 @@ See [Per-Material Preheat Macros](#per-material-preheat-macros) for when the mac
 
 ### Max flow
 
-A hotend melts filament at a limited rate. Past it the extruder skips or the line comes out thin, and a pressure advance test tower printed that fast judges wrong. The **Flow (mm³/s)** field holds that limit for the material. Leave it empty and HelixScreen uses the first of these that states one:
+A hotend melts filament at a limited rate. Past it the extruder skips or the line comes out thin, and a pressure advance test printed that fast judges wrong. The **Flow (mm³/s)** field holds that limit for the material. Leave it empty and HelixScreen uses the first of these that states one:
 
 1. The branded filament you picked for the material, when its profile carries its own limit.
 2. The material type's default, taken from OrcaSlicer's generic profile for that type (for example 12 for PLA and 10 for PETG).
@@ -273,7 +273,7 @@ A hotend melts filament at a limited rate. Past it the extruder skips or the lin
 
 The empty field shows the default it falls back to. A value you type replaces all of them, and typing the default itself stores nothing. A few materials, such as PEEK and PEI, have no default, so tower speeds stay as they are until you enter one. The head's cap from [Toolhead](#toolhead) lowers any of these when it is lower.
 
-The pressure advance tuner is the only place that uses the limit today. See [Pressure Advance Tuning](../calibration.md#pressure-advance-tuning-test-tower).
+The calibration test prints stay under the limit. See [Pressure Advance Test Print](../calibration.md#pressure-advance-test-print) and [Wall Speed](../calibration.md#wall-speed).
 
 ### Editing materials and brands by hand
 

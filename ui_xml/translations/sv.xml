@@ -4365,8 +4365,8 @@
   <translation tag="Print Tuning" sv="Utskriftsjustering"/>
   <translation tag="Print Was Terminated" sv="Utskriften avslutades i förtid"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." sv="Skriv ut en plan ring och mät den med ett skjutmått. Den visar skrivarens skevhet och filamentets krympning."/>
+  <translation tag="Print a test instead" sv="Skriv ut ett test i stället"/>
   <translation tag="Print a test tower and tune K by eye" sv="Skriv ut ett testtorn och justera K med ögonmått"/>
-  <translation tag="Print a test tower instead" sv="Skriv ut ett testtorn i stället"/>
   <translation tag="Print again" sv="Skriv ut igen"/>
   <translation tag="Print canceled" sv="Utskriften avbröts"/>
   <translation tag="Print complete" sv="Utskriften är klar"/>

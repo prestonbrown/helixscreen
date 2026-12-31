@@ -4476,7 +4476,7 @@ translations:
   "Print Was Terminated": "Baskı Sonlandırıldı"
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: "Düz bir halka basıp kumpasla ölçün. Yazıcınızın eğikliğini ve filamentinizin büzülmesini gösterir."
   "Print a test tower and tune K by eye": "Test kulesi yazdırıp K değerini gözle ayarlayın"
-  "Print a test tower instead": "Bunun yerine test kulesi yazdır"
+  Print a test instead: 'Bunun yerine test yazdır'
   Print again: 'Tekrar bas'
   "Print canceled": "Baskı iptal edildi"
   "Print complete": "Baskı tamamlandı"

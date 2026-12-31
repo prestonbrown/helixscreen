@@ -4512,7 +4512,7 @@ translations:
   Print Was Terminated: '출력이 강제 종료됨'
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: '평평한 링을 출력해 캘리퍼스로 측정합니다. 프린터의 틀어짐과 필라멘트의 수축률을 알 수 있습니다.'
   Print a test tower and tune K by eye: '테스트 타워를 출력하여 육안으로 K 값 조정'
-  Print a test tower instead: '대신 테스트 타워 출력'
+  Print a test instead: '대신 테스트 출력'
   Print again: '다시 출력'
   Print canceled: '출력 취소됨'
   'Print complete': '출력 완료'

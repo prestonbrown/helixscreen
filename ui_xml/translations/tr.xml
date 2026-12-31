@@ -4345,8 +4345,8 @@
   <translation tag="Print Tuning" tr="Baskı Ayarı"/>
   <translation tag="Print Was Terminated" tr="Baskı Sonlandırıldı"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." tr="Düz bir halka basıp kumpasla ölçün. Yazıcınızın eğikliğini ve filamentinizin büzülmesini gösterir."/>
+  <translation tag="Print a test instead" tr="Bunun yerine test yazdır"/>
   <translation tag="Print a test tower and tune K by eye" tr="Test kulesi yazdırıp K değerini gözle ayarlayın"/>
-  <translation tag="Print a test tower instead" tr="Bunun yerine test kulesi yazdır"/>
   <translation tag="Print again" tr="Tekrar bas"/>
   <translation tag="Print canceled" tr="Baskı iptal edildi"/>
   <translation tag="Print complete" tr="Baskı tamamlandı"/>

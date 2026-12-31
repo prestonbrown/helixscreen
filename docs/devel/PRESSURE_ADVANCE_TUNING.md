@@ -9,13 +9,48 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
 
 No new measuring method, and no new place a value is stored or read from, without Preston's yes.
 
-- **Methods:** the printed tower judged by eye (linear; guided nonlinear on Kalico
-  `bleeding-edge-v2`), the firmware's own measurement (`include/pa_calibration.h`, the
+- **Methods:** the printed row of Vs judged by eye, the guided nonlinear towers on Kalico
+  `bleeding-edge-v2`, the firmware's own measurement (`include/pa_calibration.h`, the
   FlashForge sweep included), the HelixPrint nozzle force gauge (`pa_gauge`).
 - **Read from** ([order](#which-value-applies)): print file, lane record, Spoolman filament
   extra, material default in `[save_variables]`, printer.cfg.
 - **Also written to:** Moonraker `helix-screen/pressure_advance` (for other clients) and
   calibration history.
+
+## The V pattern
+
+Calibration > Pressure advance opens this test on a printer that does not measure pressure advance
+itself. One flat sheet of up to 21 Vs, each at its own K, on `LabeledTestOverlay`, the base it
+shares with the max flow and wall speed tests ([WALL_SPEED_TEST.md](WALL_SPEED_TEST.md)).
+
+| File | Role |
+|---|---|
+| `include/pa_pattern_test.h`, `src/calibration/pa_pattern_test.cpp` | The values, the layout, the print file. Pure |
+| `include/ui_pa_pattern_overlay.h`, `src/ui/calibration/ui_pa_pattern_overlay.cpp`, `ui_xml/pa_pattern_overlay.xml` | The screen; publishes `pa_test_*` |
+| `include/ui_pa_pattern.h`, `src/ui/calibration/ui_pa_pattern.cpp`, `ui_xml/components/pa_tip_samples.xml` | `<pa_pattern>`, the row to tap, and `<pa_tip>`, the close-ups of a tip |
+
+Tests: `tests/unit/test_pa_pattern_test.cpp` (`[pa_pattern]`).
+
+- **The layout** is the one OrcaSlicer and Andrew Ellis's generator use: 90 degree corners, three
+  walls, four layers, a frame around them. The code is our own: Orca's is AGPL, which the app store
+  permission in `LICENSE-EXCEPTIONS.md` does not cover.
+- **The range** starts at 0 to 0.05 in steps of 0.0025, or 0 to 1.0 when the printer's own K is a
+  Bowden tube's. Every fourth V carries a number on a post.
+- **Speed and acceleration** come from the outer walls of the newest sliced file in the job history
+  (`src/ui/calibration/ui_pa_pattern_overlay.cpp#find_walls` reads the end of the file), since the
+  best K depends on speed. The filament's max flow caps the speed.
+- **The file sets each V's K** and puts the printer's own back at its end. A canceled print never
+  gets there, so the run stores the K and its extruder, and `LabeledTestOverlay` sends it, only while
+  the live K is still one of the test's.
+- **What to look for:** K too high opens thin slits beside the tip. The pick is the last V filled to
+  its tip.
+- **Where Save goes:** the lane and the spool's Spoolman filament when they hold the printed
+  material, else that material (`material_pa`), else `printer.cfg`. See
+  [Which value applies](#which-value-applies).
+- **Refused** on an extruder running a nonlinear model, whose offset a plain `ADVANCE=` would keep.
+
+The tower below is reached through the **Nonlinear model** button, shown when the extruder can run
+one (`ExtruderPaModel::selectable()`); the nonlinear tuner starts from its setup.
 
 ## Key files
 
@@ -35,7 +70,7 @@ No new measuring method, and no new place a value is stored or read from, withou
 
 ## How a run works
 
-1. Advanced > Calibration > Pressure advance, on a printer that cannot measure it. Pick tool (multi-tool printers), material
+1. Calibration > Pressure advance > Nonlinear model. Pick tool (multi-tool printers), material
    preset (nozzle and bed temperature come from `presets::slot_temps()`, or from the loaded
    spool when the chip names its material), extruder kind
    (direct drive sweeps 0 to 0.1, bowden 0 to 1.0) and edit the start and end K.

@@ -4624,7 +4624,7 @@ translations:
   Print Was Terminated: Druk został przerwany
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: Wydrukuj płaski pierścień i zmierz go suwmiarką. Pokaże przekos drukarki i skurcz filamentu.
   Print a test tower and tune K by eye: Wydrukuj wieżę testową i dostrój K na oko
-  Print a test tower instead: Zamiast tego wydrukuj wieżę testową
+  Print a test instead: 'Zamiast tego wydrukuj test'
   Print again: 'Drukuj ponownie'
   Print canceled: Druk anulowany
   Print complete: Druk zakończony

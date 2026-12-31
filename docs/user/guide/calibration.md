@@ -12,7 +12,7 @@ HelixScreen provides built-in tools for the most common Klipper calibration task
 | First layer good in one spot, bad in another | [Bed screws](#screws-tilt-adjust), then a [Bed mesh](#bed-mesh) |
 | Ringing (ripples after sharp corners) | [Input shaper](#input-shaper) |
 | Fine, even vertical lines on walls | [Vertical artifact check](#vertical-artifact-check) or [Wall speed](#wall-speed); on some printers [Vertical artifact compensation](#vertical-artifact-compensation) |
-| Bulging or thin corners | [Pressure advance](#pressure-advance), or the [test tower](#pressure-advance-tuning-test-tower) |
+| Bulging or thin corners | [Pressure advance](#pressure-advance), or the [test print](#pressure-advance-test-print) |
 | Too much or too little plastic with every filament | [Rotation distance](#rotation-distance) |
 | Gaps or thin lines only when printing fast | [Max flow](#max-flow) |
 | Squares come out as diamonds, or parts are the wrong size | [Skew and shrinkage](#skew-and-shrinkage) |
@@ -768,7 +768,6 @@ Finds how fast your hotend can melt a filament, in mm³/s. HelixScreen prints pa
 - The pick can wait, even across a restart of HelixScreen.
 - If you change the speed or flow factor while the patches print, the result is not offered.
 - Pressure advance is not changed.
-- It has been printed on a Voron V0. Printing from a filament system lane has not been tried.
 - Canceling very early in the print can replace your last stored result.
 
 ---
@@ -946,9 +945,9 @@ Pluck each belt at the same spot every time, and pluck firmly enough that it rin
 
 > Added in 1.1.
 
-Some printers can measure pressure advance themselves instead of printing a tuning tower you judge by eye: the **Snapmaker U1**, the **FlashForge Creator 5 Pro**, and a printer with a nozzle force sensor once you turn on [Pressure advance from the nozzle sensor](helixprint-plugin.md#pressure-advance-from-the-nozzle-sensor). On those, a **Pressure Adv.** button appears in the Controls panel's **Calibration & Tools** card.
+Some printers can measure pressure advance themselves instead of printing a test you judge by eye: the **Snapmaker U1**, the **FlashForge Creator 5 Pro**, and a printer with a nozzle force sensor once you turn on [Pressure advance from the nozzle sensor](helixprint-plugin.md#pressure-advance-from-the-nozzle-sensor). On those, a **Pressure Adv.** button appears in the Controls panel's **Calibration & Tools** card.
 
-The **Pressure advance** tile under **Advanced > Calibration** appears on every printer. Where the printer can measure, it opens the screen below; elsewhere it opens the [test tower](#pressure-advance-tuning-test-tower).
+The **Pressure advance** tile under **Advanced > Calibration** appears on every printer. Where the printer can measure, it opens the screen below; elsewhere it opens the [test print](#pressure-advance-test-print).
 
 1. Tap the button or the tile and pick the tool to measure. Picking a tool mounts it.
 2. Set the nozzle temperature for the filament that's loaded, or tap a material preset.
@@ -965,51 +964,35 @@ Leaving the screen while it is still heating stops the run. Once measuring has s
 
 ---
 
-## Pressure Advance Tuning (test tower)
+## Pressure Advance Test Print
 
-> Added in 1.1. Rebuilt around the tower picture in 1.2.
+> Added in 1.1. In 1.2 a flat row of Vs replaces the tower.
 
-Works on any Klipper printer. HelixScreen prints a small test tower, raises pressure advance as the tower grows, and lets you take over while you watch the corners. You pick the height that looked best, and that value is applied.
+Works on any Klipper printer. HelixScreen prints a row of Vs on one flat sheet, each at its own pressure advance, and you tap the one with the best tip. A number hangs on every fourth V.
 
-A picture of the tower stays on the left of every stage, so you always see where you are in the print:
+**What you need:** filament loaded, a clear bed and no print running.
 
-| Stage | What the tower shows |
-|-------|----------------------|
-| Setup | The plan: the tower dimmed, divided into bands, each labeled with the pressure advance it will print at |
-| Starting | An outline only, because nothing has printed. The printer homes and heats, and the right side shows its temperatures |
-| Printing | The tower fills in from the bottom as layers print, with the value at the nozzle beside the layer line |
-| Picking | The finished tower, with the bands you can pick |
+1. Open **Advanced > Calibration > Pressure advance**. On a printer that measures pressure advance, tap **Print a test instead** on the screen that opens.
 
-1. Open **Advanced > Calibration > Pressure advance**. On a printer that measures pressure advance, tap **Print a test tower instead** on the screen that opens.
+   ![Pressure advance setup: the filament, the lowest and highest value, the estimated time and Print the test](../../images/user/calibration-pa-tuning.png)
+2. Pick the filament (or a lane, on a filament system).
+3. Set **Lowest** and **Highest** if you want a different range. It starts at 0 to 0.05, the usual range for direct drive, or at a wider one when your printer's current value belongs to a Bowden tube.
+4. Tap **Print the test**, then confirm and clear the bed.
+5. When the print ends, look at the tips of the Vs from the lowest number up. Tap the last V that is filled to its tip; on the ones after it, thin slits open beside the tip. **-** and **+** move the pick one V at a time.
+6. Tap **Save**. The screen says where the value goes first:
+   - the filament lane, the spool's Spoolman filament, or both, when they hold the filament you printed. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament)
+   - otherwise that material, when [pressure advance by material](#saving-pressure-advance-for-a-material) is set up
+   - otherwise the extruder's section of `printer.cfg` (with a backup), for every filament
 
-   ![Pressure Advance Tuning: the planned tower on the left, material presets, Direct drive or Bowden, the Start K and End K range, and Print Tower](../../images/user/calibration-pa-tuning.png)
-2. On a printer with more than one extruder (a tool changer or IDEX), pick which one to tune; filament lanes feeding one nozzle count as one. Tap the material preset that matches what's loaded; it sets the nozzle and bed temperature, shown beside the **Material** heading. The preset also sets the tower's speed limit: the material's **Flow** limit from [Material Temperatures](settings/printing.md#max-flow), lowered by the head's cap from [Toolhead](settings/printing.md#toolhead).
-3. Choose **Direct drive** or **Bowden**. That sets a sensible range (0 to 0.1 for direct drive, 0 to 1.0 for Bowden); adjust **Start K** and **End K** with **-** and **+** if you want a different range. A line under the choices says how many bands the tower has, how far apart their values are, and the size of the tower, a 40 mm square about 31 mm tall. It also says whether the tower starts with your printer's own start macro (PRINT_START or similar, with the bed and nozzle temperatures, so homing, leveling and purging happen the way they do for a sliced file) or homes and heats on its own because no start macro was found. The footer says how long the print runs without you. Where the limit is known, the tower fits it: the fast sections run at the speed that flow allows, and the classic tower's walls slow down to fit. A line under the choices warns when your printer's own speeds are over the limit, for example that the tower needs more flow than the material allows, and says what speed it prints at instead.
-4. Clear the plate, tap **Print Tower** and confirm **Print the test tower?**. If the toolhead has no filament, HelixScreen refuses first and offers the Filament panel. HelixScreen uploads the tower and starts it. It ends with your end macro.
-5. While the printer homes and heats, the tower shows its outline, the status reads **Heating and homing**, and the temperatures and progress of the start sit beside it. No pressure advance is sent until the first layer starts.
-6. When layers print, the tower fills in. The status line reads **Layer 12 of 155 · 2.40 mm**, and a pill reads **Ramp: band 3 of 10**. The pressure advance in effect is large, with a line under it such as **Next 0.0400 in 1.5 mm**. The value steps up every 3 mm. Print progress and time left sit under it.
-7. Watch the corners. Tap **-** or **+** at any time (pick the step size under **Step**: 0.001, 0.005, 0.01 or 0.05). The automatic steps stop, the pill turns to **Manual: the ramp has stopped at your value**, the number changes color, and your value holds to the top of the tower. Each tap sets a new value from the current layer up, so you can judge it.
-8. When the print finishes, or you tap **End Test** (and confirm **End the test print?**), the tower gets a short flourish: a light wash over it that fades, with a bright line across its top. A test ended early leaves you the bands that printed so far.
-9. Pick a height. Measure up from the plate to find where the corners are sharpest (no bulge, no gap). Then either **tap** the tower at that height or **press and drag** along it. A drag keeps picking as your finger moves, and it stays on the face where the press started, so a vertical drag that drifts sideways keeps its place. The right side shows the picked band, its height range and its pressure advance next to the value the printer had **Before the test**. Reference pictures show what sharp, too little and too much look like (they are left out on the smallest screens).
-10. Tap **Use <value>** to apply it. **Keep <value>** keeps the value the test ended on instead, without picking a band. **Discard** (top right) puts back the value you started with. A tower that is stopped any other way never leaves a test value behind: the end of the tower's own G-code puts the original value back.
-
-The values come from what the printer reported while each band printed, so if you changed the value from the console or a macro during the test, the bands show that too.
-
-**The result screen** shows the value you chose, with the value from before. A warning card reminds you to clear pressure advance in your slicer's filament profile, because a slicer that sets it overwrites this value at every print. The buttons are:
-
-- **Save to Config** writes **Pressure advance** into the extruder's section of `printer.cfg` (with a backup) and applies it at once. Klipper does not restart.
-- **Save for <material>** stores it for that material only (see below).
-- **Save to Spool** appears when a filament system lane feeds the tool, or Spoolman has an active spool. The screen says where it saves. See [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament). It is not offered where a tag reader sets pressure advance.
-- **Keep for Now** leaves the value live until Klipper restarts. Klipper forgets an applied value at the next restart unless you save it or enter it as **Pressure advance** in your slicer's filament profile.
-- **Discard** puts back the value you started with.
-
-You can leave the tuner during the print; the steps keep going. Open it again from **Tuner** in the print's **Tune** overlay.
+- The Vs print at the outer wall speed and acceleration of your last sliced print, because the best value depends on speed. The setup screen shows the speed. The filament's [max flow](#max-flow) can lower it.
+- The printer's own pressure advance comes back when the print ends, also when you cancel it.
+- Only a finished print can be judged. The pick can wait, even across a restart of HelixScreen.
 
 ### Saving pressure advance for a material
 
-Both tuners' result screens have **Save for <material>**, named after the material you picked at setup. It stores the result for that material only, and from then on every print of that material starts with it, the same way [Z Offset by Material](z-offset-by-material.md) applies a first-layer offset. A material you have not saved anything for prints with the values in your printer's config. Saving does not restart Klipper.
+The test print saves for the material you picked at setup when no lane or spool holds it, and the nonlinear tuner's result screen has **Save for <material>**. Either stores the result for that material only, and from then on every print of that material starts with it, the same way [Z Offset by Material](z-offset-by-material.md) applies a first-layer offset. A material you have not saved anything for prints with the values in your printer's config. Saving does not restart Klipper.
 
-It needs HelixScreen's helper macros, version 2.4.0 or later, with `HELIX_MATERIAL_OFFSET` in your `PRINT_START` and your slicer passing `MATERIAL=`. The setup is the same as for [Z Offset by Material](z-offset-by-material.md#any-other-printer-helixscreens-macro); the two features share that one macro line, and each has its own switch. The button stays grayed out until the macros are installed and up to date.
+It needs HelixScreen's helper macros, version 2.4.0 or later, with `HELIX_MATERIAL_OFFSET` in your `PRINT_START` and your slicer passing `MATERIAL=`. The setup is the same as for [Z Offset by Material](z-offset-by-material.md#any-other-printer-helixscreens-macro); the two features share that one macro line, and each has its own switch. Until the macros are installed and up to date, the button stays grayed out and the test print saves to the printer's config instead.
 
 **Turn pressure advance off in your slicer's filament profile** (in OrcaSlicer, untick **Enable pressure advance** in the filament settings). A slicer that sets it sends its own value after your start macro has run, and that value wins for the whole print. Under a nonlinear model it is worse: the slicer's value replaces only the linear advance and keeps the tuned offset, so the print runs a mix nobody tuned.
 
@@ -1021,7 +1004,7 @@ Saving for a material turns the feature on. To turn it off, switch off **Pressur
 
 ### Nonlinear pressure advance (Kalico)
 
-Kalico builds with the nonlinear model can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the tuner's setup shows **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither. On a printer already running the nonlinear model, the classic tower is refused: it would overwrite part of the model, so the setup points you to the Nonlinear tuner.
+Kalico builds with the nonlinear model can run a nonlinear pressure advance model instead of a single K: the advance rises steeply at slow speeds and settles into a linear slope at fast ones. When your printer runs that firmware, the setup screen shows a **Nonlinear model** button, which opens a tuner with **Linear K** and **Nonlinear**. Other firmware, including Kalico's main branch and mainline Klipper, shows neither. On a printer already running the nonlinear model, the row of Vs is refused, because it would overwrite part of the model.
 
 Choose **Nonlinear** and tap **Start Tuning**. HelixScreen follows Kalico's own procedure, using the firmware's test tower, which prints slow and fast segments on every layer. The setup shows a card for each tower, with a small picture, what you will judge on it and how long it prints. The towers print at your printer's `max_accel`, so the setup reminds you to set it to the highest acceleration you print with. If the printer's config has no `[pa_test]` section, the firmware has no test tower yet: **Add Tower to Config** adds one and restarts Klipper first (you confirm **Add the test tower to the config?**).
 

@@ -4637,7 +4637,7 @@ translations:
   Print Was Terminated: Utskriften avslutades i förtid
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: Skriv ut en plan ring och mät den med ett skjutmått. Den visar skrivarens skevhet och filamentets krympning.
   Print a test tower and tune K by eye: Skriv ut ett testtorn och justera K med ögonmått
-  Print a test tower instead: Skriv ut ett testtorn i stället
+  Print a test instead: 'Skriv ut ett test i stället'
   Print again: 'Skriv ut igen'
   Print canceled: Utskriften avbröts
   Print complete: Utskriften är klar

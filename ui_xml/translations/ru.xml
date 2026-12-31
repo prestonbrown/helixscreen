@@ -4405,8 +4405,8 @@
   <translation tag="Print Tuning" ru="Настройка печати"/>
   <translation tag="Print Was Terminated" ru="Печать была прекращена"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." ru="Напечатайте плоское кольцо и измерьте его штангенциркулем. Оно покажет перекос принтера и усадку филамента."/>
+  <translation tag="Print a test instead" ru="Напечатать тест"/>
   <translation tag="Print a test tower and tune K by eye" ru="Напечатать тестовую башню и подобрать K на глаз"/>
-  <translation tag="Print a test tower instead" ru="Напечатать тестовую башню"/>
   <translation tag="Print again" ru="Печатать снова"/>
   <translation tag="Print canceled" ru="Печать отменена"/>
   <translation tag="Print complete" ru="Печать завершена"/>

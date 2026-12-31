@@ -4345,8 +4345,8 @@
   <translation tag="Print Tuning" zh="打印调优"/>
   <translation tag="Print Was Terminated" zh="打印已终止"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." zh="打印一个平整圆环并用卡尺测量。可得出打印机的偏斜和耗材的收缩率。"/>
+  <translation tag="Print a test instead" zh="改为打印测试"/>
   <translation tag="Print a test tower and tune K by eye" zh="打印测试塔并目测调整K值"/>
-  <translation tag="Print a test tower instead" zh="改为打印测试塔"/>
   <translation tag="Print again" zh="再次打印"/>
   <translation tag="Print canceled" zh="打印已取消"/>
   <translation tag="Print complete" zh="打印完成"/>

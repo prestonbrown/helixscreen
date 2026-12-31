@@ -4345,8 +4345,8 @@
   <translation tag="Print Tuning" ja="印刷チューニング"/>
   <translation tag="Print Was Terminated" ja="印刷が中止されました"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." ja="平らなリングを印刷してノギスで測ります。プリンターのスキューとフィラメントの収縮率がわかります。"/>
+  <translation tag="Print a test instead" ja="代わりにテストを印刷"/>
   <translation tag="Print a test tower and tune K by eye" ja="テストタワーを印刷して目視でKを調整"/>
-  <translation tag="Print a test tower instead" ja="代わりにテストタワーを印刷"/>
   <translation tag="Print again" ja="もう一度印刷"/>
   <translation tag="Print canceled" ja="印刷がキャンセルされました"/>
   <translation tag="Print complete" ja="印刷完了"/>

@@ -4353,8 +4353,8 @@
   <translation tag="Print Tuning" fr="Réglage de l&apos;impression"/>
   <translation tag="Print Was Terminated" fr="L&apos;impression a été interrompue"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." fr="Imprimez un anneau plat et mesurez-le avec un pied à coulisse. Il révèle l&apos;équerrage de l&apos;imprimante et le retrait du filament."/>
+  <translation tag="Print a test instead" fr="Imprimer plutôt un test"/>
   <translation tag="Print a test tower and tune K by eye" fr="Imprimer une tour de test et régler K à l&apos;œil"/>
-  <translation tag="Print a test tower instead" fr="Imprimer plutôt une tour de test"/>
   <translation tag="Print again" fr="Imprimer à nouveau"/>
   <translation tag="Print canceled" fr="Impression annulée"/>
   <translation tag="Print complete" fr="Impression terminée"/>
