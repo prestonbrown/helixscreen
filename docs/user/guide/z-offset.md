@@ -53,7 +53,7 @@ Next to the offset, the Print Tune overlay can show a line such as "Saved 0.150 
 
 Use calibration when you first set up a printer, after changing a nozzle, probe or build plate, or whenever the first layer is far off and baby steps are not enough. The panel opens at **Advanced > Calibration > Z offset**.
 
-It also opens by itself when a manual probe starts elsewhere (for example `PROBE_CALIBRATE` from Mainsail). The status does not name the command, so a manual bed mesh opens it too. Leaving the page does not stop that probe; **Abort** does. Once you leave, the page stays closed until that routine is over. On a firmware-managed printer it does not open.
+It also opens by itself when a Z offset calibration is started elsewhere (for example `PROBE_CALIBRATE` from Mainsail). A manual bed mesh or `MANUAL_PROBE` does not open it, and neither does a macro, even one that runs `PROBE_CALIBRATE`: open the page by hand for that. Leaving the page does not stop the calibration; **Abort** does. On a firmware-managed printer it does not open.
 
 1. Make sure nothing is on the bed and the nozzle is clean. HelixScreen asks **Is the bed clear?** first if your last print may still be on the plate.
 2. Optionally turn on **Warm Bed**. The bed heats to 45 degrees C before calibrating, which accounts for thermal expansion. Leave it off if you only ever print with a cold bed.
