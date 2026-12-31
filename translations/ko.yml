@@ -159,7 +159,6 @@ translations:
   ', also {}': ', 및 {}'
   '- Check [resonance_tester] in printer.cfg': '- printer.cfg의 [resonance_tester] 확인'
   '- Ensure ADXL345 is connected': '- ADXL345 연결 상태 확인'
-  '- Try Measure Noise first': '- 먼저 노이즈 측정을 실행해 보세요'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -6734,6 +6733,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: '모든 설정이 기본값으로 초기화됩니다. 이 작업은 되돌릴 수 없습니다.'
   This will restart Klipper firmware. Any active operations will be interrupted.: 'Klipper 펌웨어가 재시작됩니다. 진행 중인 모든 작업이 중단됩니다.'
   This will restart Klipper.: 'Klipper가 재시작됩니다.'
+  This will restart Klipper. The running print will be lost.: 'Klipper가 재시작됩니다. 진행 중인 출력물이 손실됩니다.'
   This will restore the default jog step distances for all three modes.: '세 가지 모드 모두의 기본 조그 이동 단위 거리를 복원합니다.'
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: 'Z 오프셋을 저장하고 구성에 기록하기 위해 Klipper를 재시작합니다. 프린터 연결이 잠시 끊어집니다.'
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

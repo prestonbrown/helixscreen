@@ -279,6 +279,47 @@ TEST_CASE_METHOD(RestartInFlightFixture,
     CHECK(counting_api.firmware_restarts == 0);
 }
 
+TEST_CASE_METHOD(RestartInFlightFixture,
+                 "A restart button asks before ending a job and not once Klipper has halted",
+                 "[recovery][restart_confirm]") {
+    const std::string button =
+        GENERATE(as<std::string>{}, "advanced_restart_klipper_clicked",
+                 "advanced_firmware_restart_clicked", "firmware_restart_clicked");
+    INFO(button);
+    const auto tap = [&] {
+        lv_xml_get_event_cb(nullptr, button.c_str())(nullptr);
+        settle();
+    };
+    const auto sent = [&] {
+        return counting_api.klipper_restarts + counting_api.firmware_restarts;
+    };
+
+    SECTION("with a job running, nothing is sent until the dialog is confirmed") {
+        state().set_klippy_state_sync(KlippyState::READY);
+        helix::test::set_wire_state(state(), helix::PrintJobState::PRINTING);
+        settle();
+
+        tap();
+        CHECK(sent() == 0);
+        CHECK(helix::test::top_modal_text().find("print will be lost") != std::string::npos);
+
+        helix::test::answer_top_modal("btn_primary");
+        settle();
+        CHECK(sent() == 1);
+        helix::test::set_wire_state(state(), helix::PrintJobState::STANDBY);
+        settle();
+    }
+    SECTION("in SHUTDOWN it restarts at once") {
+        // Suppressed, so no recovery dialog stands over the button.
+        EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::LONG);
+        state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+        settle();
+        tap();
+        CHECK(sent() == 1);
+        CHECK(helix::test::top_modal_text().empty());
+    }
+}
+
 TEST_CASE_METHOD(RestartInFlightFixture, "Restart Moonraker asks first and then sends the restart",
                  "[recovery][restart_moonraker]") {
     REQUIRE(lv_xml_get_event_cb(nullptr, "advanced_restart_moonraker_clicked") != nullptr);

@@ -163,7 +163,6 @@ translations:
   ', also {}': ', также {}'
   '- Check [resonance_tester] in printer.cfg': '- Проверьте блок [resonance_tester] в printer.cfg'
   '- Ensure ADXL345 is connected': '- Убедитесь, что ADXL345 подключен'
-  '- Try Measure Noise first': '- Сначала попробуйте измерить шум акселерометра'
   -- A: -- А
   -- V: -- В
   -- W: -- Вт
@@ -6770,6 +6769,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Это сбросит все настройки к значениям по умолчанию. Это действие нельзя отменить.
   This will restart Klipper firmware. Any active operations will be interrupted.: Прошивка Klipper будет перезапущена. Активные операции будут прерваны.
   This will restart Klipper.: Это перезапустит Klipper.
+  This will restart Klipper. The running print will be lost.: Это перезапустит Klipper. Текущая печать будет потеряна.
   This will restore the default jog step distances for all three modes.: Это восстановит шаги перемещения по умолчанию для всех трёх режимов.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Смещение по Z будет сохранено, и Klipper перезапустится для записи конфигурации. Принтер ненадолго отключится.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

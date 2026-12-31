@@ -205,7 +205,6 @@ translations:
   ', also {}': ', aussi {}'
   '- Check [resonance_tester] in printer.cfg': '- Vérifiez [resonance_tester] dans printer.cfg'
   '- Ensure ADXL345 is connected': '- Assurez-vous que l''ADXL345 est connecté'
-  '- Try Measure Noise first': '- Essayez d''abord Mesurer le bruit'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -6773,6 +6772,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Cela réinitialisera tous les paramètres par défaut. Cette action ne peut pas être annulée.
   This will restart Klipper firmware. Any active operations will be interrupted.: Le firmware Klipper sera redémarré. Les opérations actives seront interrompues.
   This will restart Klipper.: Cela redémarrera Klipper.
+  This will restart Klipper. The running print will be lost.: 'Cela redémarrera Klipper. L''impression en cours sera perdue.'
   This will restore the default jog step distances for all three modes.: Cela restaurera les distances de pas par défaut pour les trois modes.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Cela enregistrera le Z-offset et redémarrera Klipper pour enregistrer la configuration. L'imprimante se déconnectera brièvement.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

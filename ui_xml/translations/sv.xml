@@ -108,7 +108,6 @@
   <translation tag=", also {}" sv=", även {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" sv="- Kontrollera [resonance_tester] i printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected" sv="- Kontrollera att ADXL345 är ansluten"/>
-  <translation tag="- Try Measure Noise first" sv="- Mät bruset först"/>
   <translation tag="-- A" sv="-- A"/>
   <translation tag="-- V" sv="-- V"/>
   <translation tag="-- W" sv="-- W"/>
@@ -6557,6 +6556,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." sv="Detta återställer alla inställningar till standardvärdena. Åtgärden kan inte ångras."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." sv="Detta startar om Klippers fasta programvara. Pågående åtgärder avbryts."/>
   <translation tag="This will restart Klipper." sv="Detta startar om Klipper."/>
+  <translation tag="This will restart Klipper. The running print will be lost." sv="Detta startar om Klipper. Den pågående utskriften går förlorad."/>
   <translation tag="This will restore the default jog step distances for all three modes." sv="Detta återställer standardavstånden för stegförflyttning i alla tre lägen."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." sv="Detta sparar Z-förskjutningen och startar om Klipper för att skriva konfigurationen. Kontakten med skrivaren bryts kort."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." sv="Detta skriver verktygsförskjutningarna till skrivarens konfiguration och startar om Klipper, vilket tar några sekunder. Fram till dess gäller de bara under denna session."/>

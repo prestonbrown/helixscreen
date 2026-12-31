@@ -100,7 +100,6 @@
   <translation tag=", also {}" fr=", aussi {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" fr="- Vérifiez [resonance_tester] dans printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected" fr="- Assurez-vous que l&apos;ADXL345 est connecté"/>
-  <translation tag="- Try Measure Noise first" fr="- Essayez d&apos;abord Mesurer le bruit"/>
   <translation tag="-- A" fr="-- A"/>
   <translation tag="-- V" fr="-- V"/>
   <translation tag="-- W" fr="-- W"/>
@@ -6541,6 +6540,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." fr="Cela réinitialisera tous les paramètres par défaut. Cette action ne peut pas être annulée."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." fr="Le firmware Klipper sera redémarré. Les opérations actives seront interrompues."/>
   <translation tag="This will restart Klipper." fr="Cela redémarrera Klipper."/>
+  <translation tag="This will restart Klipper. The running print will be lost." fr="Cela redémarrera Klipper. L&apos;impression en cours sera perdue."/>
   <translation tag="This will restore the default jog step distances for all three modes." fr="Cela restaurera les distances de pas par défaut pour les trois modes."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." fr="Cela enregistrera le Z-offset et redémarrera Klipper pour enregistrer la configuration. L&apos;imprimante se déconnectera brièvement."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." fr="Ceci écrit les offsets d&apos;outil dans la configuration de l&apos;imprimante et redémarre Klipper, ce qui prend quelques secondes. D&apos;ici là, ils ne s&apos;appliquent qu&apos;à cette session."/>

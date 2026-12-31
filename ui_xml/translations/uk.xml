@@ -93,7 +93,6 @@
   <translation tag=", also {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg"/>
   <translation tag="- Ensure ADXL345 is connected"/>
-  <translation tag="- Try Measure Noise first"/>
   <translation tag="-- A"/>
   <translation tag="-- V"/>
   <translation tag="-- W"/>
@@ -6533,6 +6532,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted."/>
   <translation tag="This will restart Klipper."/>
+  <translation tag="This will restart Klipper. The running print will be lost." uk="Це перезапустить Klipper. Поточний друк буде втрачено."/>
   <translation tag="This will restore the default jog step distances for all three modes."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session."/>

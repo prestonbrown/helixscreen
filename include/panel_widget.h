@@ -9,6 +9,7 @@
 #include "json_fwd.h"
 #include "lvgl/lvgl.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -203,6 +204,13 @@ class PanelWidget {
         return false;
     }
 
+    /// Edit mode installs this as Configure is pressed: it re-creates the tile from its
+    /// saved config, on a later tick. For a tile whose choice is made in its own picker,
+    /// after on_edit_configure() has returned.
+    void set_rebuild_request(std::function<void()> request) {
+        rebuild_request_ = std::move(request);
+    }
+
     /// This tile's settings panel, ready to edit this copy, or nullptr for a tile
     /// configured by on_edit_configure() instead. GridEditMode shows it and keeps
     /// the edit session and its selection until the panel closes, however that
@@ -360,10 +368,18 @@ class PanelWidget {
     /// detach the tree before its deferred deletion runs.
     lv_obj_t* delete_hook_root_ = nullptr;
 
+  protected:
+    void request_rebuild() {
+        if (rebuild_request_) {
+            rebuild_request_();
+        }
+    }
+
   private:
     std::string instance_id_;
     std::string type_id_;
     InstanceSubjects instance_subjects_;
+    std::function<void()> rebuild_request_;
     std::string panel_id_;
     bool has_granted_size_ = false;
     int granted_colspan_ = 0;

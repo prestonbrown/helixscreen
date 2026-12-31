@@ -490,6 +490,12 @@ class EmergencyStopOverlay {
     bool refuse_moonraker_restart();
     void restart_moonraker();
 
+    enum class RestartKind { Klipper, Firmware };
+    /// A restart button's tap. Sends at once when Klipper is already halted
+    /// (SHUTDOWN or ERROR), else asks first, saying so when a job would be lost.
+    /// Main thread only.
+    void request_restart(RestartKind kind);
+
   public:
     /// Restart Klipper (printer.restart): the host reloads its config and the MCUs
     /// keep running. Escalates to the recovery chain when Klippy's host is not
@@ -501,8 +507,7 @@ class EmergencyStopOverlay {
     /// printer.firmware_restart where that is right), guarded against a
     /// restart already in flight, with the recovery dialogs suppressed for
     /// the restart window. The restart is machine-moving, so a caller offers
-    /// it behind its own confirmation - the home panel's Firmware Restart
-    /// row is the shape to follow.
+    /// it behind a confirmation.
     void firmware_restart();
 
   private:

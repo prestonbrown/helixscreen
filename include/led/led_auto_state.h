@@ -35,6 +35,12 @@ class LedAutoState {
     void init(PrinterState& printer_state);
     void deinit();
 
+    /// Answers whether a SHUTDOWN now belongs to a restart the app asked for. The UI,
+    /// which starts those restarts, installs it.
+    void set_expected_restart_probe(bool (*probe)()) {
+        expected_restart_probe_ = probe;
+    }
+
     [[nodiscard]] bool is_initialized() const {
         return initialized_;
     }
@@ -93,6 +99,7 @@ class LedAutoState {
     bool initialized_ = false;
     bool enabled_ = false;
     PrinterState* printer_state_ = nullptr;
+    bool (*expected_restart_probe_)() = nullptr;
 
     std::string last_applied_key_;
     std::unordered_map<std::string, LedStateAction> mappings_;
