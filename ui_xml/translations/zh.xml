@@ -2355,6 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." zh="已为不允许流量校准的耗材与喷嘴组合开启了流量校准。"/>
   <translation tag="Flow calibration not allowed for {}" zh="{} 不允许流量校准"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." zh="切片软件中的流量比是按旧值调整的，请重新检查。"/>
+  <translation tag="Flow too high" zh="流量过大"/>
   <translation tag="Flow type" zh="流量类型"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." zh="流量：挤出机吸入的量占齿轮送料量的比例。"/>
   <translation tag="FlowGuard" zh="FlowGuard"/>
@@ -2466,7 +2467,6 @@
   <translation tag="Good evening" zh="晚上好"/>
   <translation tag="Good match" zh="匹配良好"/>
   <translation tag="Good morning" zh="早上好"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." zh="好的方块平整，线条相互接触。流量过大会留下缝隙或细而粗糙的线条。请忽略左侧最初的几条线。数字单位为 mm³/s。"/>
   <translation tag="Got it" zh="知道了"/>
   <translation tag="Gradient" zh="渐变"/>
   <translation tag="Gray" zh="灰色"/>
@@ -2785,6 +2785,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." zh="如果距离无误，配置中的齿轮比可能属于其他挤出机。"/>
   <translation tag="Ignore" zh="忽略"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" zh="忽略滚动后抬起手指时触发的点击"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." zh="请忽略左侧最初的几条线。不确定？取下一块：好的线条会连在一起。"/>
   <translation tag="Ignored: never warns" zh="已忽略：从不警告"/>
   <translation tag="Immediately" zh="立即"/>
   <translation tag="Import failed: {}" zh="导入失败: {}"/>
@@ -3158,6 +3159,7 @@
   <translation tag="Linear rails interval" zh="直线导轨间隔"/>
   <translation tag="Lines from other apps mix with tips" zh="其他应用的文字与提示交替显示"/>
   <translation tag="Lines from other apps replace tips" zh="其他应用的文字替换提示"/>
+  <translation tag="Lines joined" zh="线条相连"/>
   <translation tag="Link Spools from Tags" zh="通过标签关联料盘"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" zh="将槽位关联到其标签指定的 Spoolman 料盘"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." zh="将 {} 上的标签关联到 Spoolman 料盘 #{}？之后打印机读取标签时即可识别该料盘。"/>
@@ -4168,6 +4170,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" zh="装上后的步骤已取消；未发送任何指令"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." zh="检查停靠位置时，装上或停放工具头失败。"/>
   <translation tag="Picking up tool" zh="正在取用工具"/>
+  <translation tag="Pieces missing" zh="有缺失"/>
   <translation tag="Pill" zh="胶囊"/>
   <translation tag="Pin conflict in the configuration" zh="配置中存在引脚冲突"/>
   <translation tag="Pin name not valid for this board" zh="引脚名称对此主板无效"/>
@@ -5715,7 +5718,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" zh="点击热床的左前角"/>
   <translation tag="Tap the bed&apos;s front-right corner" zh="点击热床的右前角"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" zh="点击十字准星（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" zh="点选没有缝隙的方块中最大的数字"/>
+  <translation tag="Tap the highest number whose lines are still joined" zh="点选线条仍然连在一起的方块中最大的数字"/>
   <translation tag="Tap the light" zh="点击灯"/>
   <translation tag="Tap the nozzle tip" zh="点击喷嘴尖端"/>
   <translation tag="Tap the part cooling fan" zh="点击零件冷却风扇"/>
@@ -6374,6 +6377,7 @@
   <translation tag="These tools have no filament loaded:" zh="以下工具未加载耗材:"/>
   <translation tag="These tools have no matching filament loaded:" zh="以下工具未加载匹配的耗材："/>
   <translation tag="These would explain the result. Saving restarts Klipper." zh="这些可以解释该结果。保存会重启 Klipper。"/>
+  <translation tag="Thin lines, dark slits" zh="线条变细，有黑色缝隙"/>
   <translation tag="Third" zh="第三次"/>
   <translation tag="This .3mf has no sliced plate to print." zh="此 .3mf 中没有可打印的已切片板。"/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." zh="此 .3mf 需要先转换为 G-code 才能加入队列。请直接从这里打印。"/>

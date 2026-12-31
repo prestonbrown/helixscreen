@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- One patch of the max flow test, where it lies on the bed: ridges like the print's own
-     lines, and its flow on the tab in front. A tap picks it. MaxFlowTestOverlay publishes
+     lines, and its flow on the tag in front. A tap picks it. MaxFlowTestOverlay publishes
      flow_test_patch_<index>, flow_test_count and flow_test_picked. -->
 <component>
   <api>
@@ -14,8 +14,8 @@
   </styles>
   <view extends="lv_obj"
         width="0" height="100%" flex_grow="1" style_radius="#border_radius_small" style_border_width="2"
-        style_bg_opa="0" style_pad_all="#space_xxs" style_pad_gap="0" flex_flow="column" scrollable="false"
-        clickable="true">
+        style_bg_opa="0" style_pad_all="#space_xxs" style_pad_gap="0" flex_flow="column" style_flex_cross_place="center"
+        scrollable="false" clickable="true">
     <style name="patch_plain"/>
     <style name="styles.press_wash" selector="pressed"/>
     <bind_style_if_eq name="patch_picked" subject="flow_test_picked" ref_value="$index"/>
@@ -32,7 +32,7 @@
       </repeat>
     </lv_obj>
     <text_body name="flow_test_patch_label"
-               width="100%" bind_text="flow_test_patch_${index}" style_text_font="#cal_font_name_bold"
-               style_text_align="center"/>
+               width="40%" bind_text="flow_test_patch_${index}" style_text_font="#cal_font_name_bold"
+               style_text_align="center" style_bg_color="#text_muted" style_bg_opa="60"/>
   </view>
 </component>

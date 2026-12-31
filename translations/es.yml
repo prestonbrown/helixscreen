@@ -1,5 +1,11 @@
 locale: es
 translations:
+  'Tap the highest number whose lines are still joined': 'Toca el número más alto cuyas líneas sigan unidas'
+  'Lines joined': 'Líneas unidas'
+  'Flow too high': 'Demasiado flujo'
+  'Thin lines, dark slits': 'Líneas finas, rendijas oscuras'
+  'Pieces missing': 'Faltan trozos'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Ignora las primeras líneas de la izquierda. ¿Dudas? Despega un parche: las líneas buenas siguen unidas.'
   Always show E-Stop: Mostrar siempre la Parada de Emergencia
   Keep the button up when nothing is printing: Mantener el botón visible cuando no se imprime
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Muestra abajo una shell de esta máquina. Cualquiera frente a la pantalla podrá ejecutar comandos en ella.'
@@ -2617,8 +2623,6 @@ translations:
   Good evening: "Buenas noches"
   Good match: "Buena coincidencia"
   Good morning: "Buenos días"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Los parches buenos son uniformes, con líneas que se tocan. Demasiado flujo deja huecos o líneas finas y ásperas. Ignora las primeras líneas de la izquierda. Los números son mm³/s.'
   Got it: Entendido
   Gradient: Degradado
   Gray: Gris
@@ -5885,7 +5889,6 @@ translations:
   Tap the bed's front-left corner: Toque la esquina delantera izquierda de la cama
   Tap the bed's front-right corner: Toque la esquina delantera derecha de la cama
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Toca la cruz (punto %1$d de 3) — toque %2$d de %3$d
-  Tap the highest number whose patch has no gaps: 'Toca el número más alto cuyo parche no tenga huecos'
   Tap the light: Toque la luz
   Tap the nozzle tip: Toque la punta de la boquilla
   Tap the part cooling fan: Toque el ventilador de enfriamiento de pieza

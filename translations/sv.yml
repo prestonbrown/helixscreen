@@ -1,5 +1,11 @@
 locale: sv
 translations:
+  'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'
+  'Lines joined': 'Linjerna sitter ihop'
+  'Flow too high': 'För högt flöde'
+  'Thin lines, dark slits': 'Tunna linjer, mörka springor'
+  'Pieces missing': 'Bitar saknas'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Bortse från de första linjerna till vänster. Osäker? Dra loss en yta: bra linjer sitter ihop.'
   Always show E-Stop: Visa alltid nödstopp
   Keep the button up when nothing is printing: Behåll knappen framme när inget skrivs ut
   Show a shell on this machine below. Anyone at the screen can then run commands on it.: Visa ett skal för den här maskinen nedan. Alla vid skärmen kan då köra kommandon i det.
@@ -2641,8 +2647,6 @@ translations:
   Good evening: God kväll
   Good match: Bra matchning
   Good morning: God morgon
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Bra ytor är jämna, med linjer som möts. För högt flöde ger glipor eller tunna, grova linjer. Bortse från de första linjerna till vänster. Siffrorna är mm³/s.'
   Got it: Uppfattat
   Gradient: Toning
   Gray: Grå
@@ -6023,7 +6027,6 @@ translations:
   Tap the bed's front-left corner: Tryck på bäddens främre vänstra hörn
   Tap the bed's front-right corner: Tryck på bäddens främre högra hörn
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tryck på siktet (punkt %1$d av 3) – beröring %2$d av %3$d
-  Tap the highest number whose patch has no gaps: 'Tryck på den högsta siffran vars yta saknar glipor'
   Tap the light: Tryck på lampan
   Tap the nozzle tip: Tryck på munstycksspetsen
   Tap the part cooling fan: Tryck på detaljkylningsfläkten

@@ -150,13 +150,13 @@ slow push (`filament_load_fallback_gcode()`, 5 mm/s into the melt zone, not a pu
 ## Measuring it: the max flow test
 
 Calibration > Max flow prints up to eight labeled patches, each at one steady flow, and the user
-taps the highest one without gaps. Saving writes the material's limit, the first source in the
+taps the highest one whose lines are still joined. Saving writes the material's limit, the first source in the
 table above.
 
 | File | Role |
 |---|---|
 | `include/max_flow_test.h`, `src/calibration/max_flow_test.cpp` | The flows, the layout and the print file. Pure |
-| `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml` | The screen; publishes `flow_test_*` |
+| `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml`, `ui_xml/components/flow_test_samples.xml` | The screen; publishes `flow_test_*` |
 | `include/generated_test_print.h`, `include/ui_labeled_test_overlay.h`, `ui_xml/components/labeled_test_setup.xml` | What it shares with the wall speed test: the file's opening, numbers and closing; choosing, printing, following and keeping the print; the setup page. `WALL_SPEED_TEST.md` |
 | `ToolpathPrinter::Request::generate` | Uploads, starts and follows the generated file like any test print |
 
@@ -184,6 +184,11 @@ table above.
   patches where they lie on the bed, lowest at the back left.
 - **A patch's first lines, on the left, do not count.** They come from what melted during the rest,
   so they look full at any flow; the lines after them show what the hotend keeps up with.
+- **Too much flow looks one of two ways**, and the pick screen shows both beside a good patch
+  (`flow_test_samples`). An extruder that skips leaves pieces missing (the V0). One that keeps
+  gripping lays thinner lines with dark slits between them that pull apart when peeled: a K2 Plus
+  with a 0.6 nozzle held together at 33 mm³/s of PLA, came apart at 36, and looked clean from
+  straight above even at 45.
 - **Pressure advance is left alone.** A print cut short would leave a changed value behind.
   Acceleration is changed, and `ToolpathAccelLimit` puts it back after a cancel too.
 - **No more than the printer can show**: the range stops at the flow its `max_velocity`, its

@@ -2355,6 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." ko="유량 보정이 허용되지 않는 필라멘트 및 노즐 조합에 대해 유량 보정이 켜져 있습니다."/>
   <translation tag="Flow calibration not allowed for {}" ko="{}에는 유량 보정이 허용되지 않습니다"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." ko="슬라이서에서 조정한 유량 비율은 이전 값 기준입니다. 다시 확인하세요."/>
+  <translation tag="Flow too high" ko="유량이 너무 많음"/>
   <translation tag="Flow type" ko="유량 유형"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." ko="유량: 기어가 공급하는 양 중 익스트루더가 가져가는 비율."/>
   <translation tag="FlowGuard" ko="FlowGuard"/>
@@ -2466,7 +2467,6 @@
   <translation tag="Good evening" ko="좋은 저녁입니다"/>
   <translation tag="Good match" ko="양호한 일치"/>
   <translation tag="Good morning" ko="좋은 아침입니다"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." ko="좋은 패치는 고르고 선이 서로 닿아 있습니다. 유량이 너무 많으면 틈이나 얇고 거친 선이 생깁니다. 왼쪽 처음 몇 줄은 무시하세요. 숫자 단위는 mm³/s입니다."/>
   <translation tag="Got it" ko="확인"/>
   <translation tag="Gradient" ko="그라데이션"/>
   <translation tag="Gray" ko="회색"/>
@@ -2785,6 +2785,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." ko="거리가 맞다면 설정의 기어비가 다른 익스트루더의 값인 것 같습니다."/>
   <translation tag="Ignore" ko="무시"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" ko="스크롤 후 손을 뗄 때 발생하는 클릭 입력 무시"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." ko="왼쪽 처음 몇 줄은 무시하세요. 잘 모르겠으면 하나를 떼어 보세요. 좋은 선은 붙어 있습니다."/>
   <translation tag="Ignored: never warns" ko="무시됨: 경고 표시 안 함"/>
   <translation tag="Immediately" ko="즉시"/>
   <translation tag="Import failed: {}" ko="가져오기 실패: {}"/>
@@ -3158,6 +3159,7 @@
   <translation tag="Linear rails interval" ko="리니어 레일 정비 주기"/>
   <translation tag="Lines from other apps mix with tips" ko="다른 앱의 라인과 팁이 혼합됨"/>
   <translation tag="Lines from other apps replace tips" ko="다른 앱의 라인이 팁을 대체함"/>
+  <translation tag="Lines joined" ko="선이 붙어 있음"/>
   <translation tag="Link Spools from Tags" ko="태그로 스풀 연결"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" ko="태그에 지정된 이름의 Spoolman 스풀에 슬롯 연결"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." ko="{}의 태그를 Spoolman 스풀 #{}에 연결할까요? 그러면 프린터가 태그를 읽을 때 스풀을 인식합니다."/>
@@ -4168,6 +4170,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" ko="픽업 단계가 취소되어 명령이 전송되지 않았습니다"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." ko="도크 위치를 확인하는 동안 헤드 픽업 또는 파킹에 실패했습니다."/>
   <translation tag="Picking up tool" ko="툴 픽업 중"/>
+  <translation tag="Pieces missing" ko="빠진 부분 있음"/>
   <translation tag="Pill" ko="알약형 (Pill)"/>
   <translation tag="Pin conflict in the configuration" ko="구성에 핀 충돌이 있습니다"/>
   <translation tag="Pin name not valid for this board" ko="이 보드에 유효하지 않은 핀 이름입니다"/>
@@ -5715,7 +5718,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" ko="베드의 좌측 전면 모서리를 누르세요"/>
   <translation tag="Tap the bed&apos;s front-right corner" ko="베드의 우측 전면 모서리를 누르세요"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" ko="십자 표시를 누르세요 (지점 %1$d/3) — 터치 %2$d/%3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" ko="틈이 없는 패치 중 가장 큰 숫자를 누르세요"/>
+  <translation tag="Tap the highest number whose lines are still joined" ko="선이 아직 붙어 있는 패치 중 가장 큰 숫자를 누르세요"/>
   <translation tag="Tap the light" ko="조명을 누르세요"/>
   <translation tag="Tap the nozzle tip" ko="노즐 끝을 누르세요"/>
   <translation tag="Tap the part cooling fan" ko="파트 쿨링 팬을 누르세요"/>
@@ -6374,6 +6377,7 @@
   <translation tag="These tools have no filament loaded:" ko="다음 툴에 로드된 필라멘트가 없습니다:"/>
   <translation tag="These tools have no matching filament loaded:" ko="다음 툴에 일치하는 필라멘트가 로드되어 있지 않습니다:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." ko="결과와 맞는 익스트루더입니다. 저장하면 Klipper가 재시작됩니다."/>
+  <translation tag="Thin lines, dark slits" ko="얇은 선, 어두운 틈"/>
   <translation tag="Third" ko="세 번째"/>
   <translation tag="This .3mf has no sliced plate to print." ko="이 .3mf 파일에는 출력할 슬라이싱된 플레이트가 없습니다."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." ko="이 .3mf 파일은 대기열에 추가하기 전에 G-code로 변환해야 합니다. 대신 여기에서 바로 출력하세요."/>
