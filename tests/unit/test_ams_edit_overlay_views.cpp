@@ -2032,6 +2032,27 @@ TEST_CASE_METHOD(SaveAckFixture,
 
     access.click("filament_tile");
     REQUIRE(access.brand_panel_open());
+
+    // A material drops the brands that lack it and opens the first; All keeps the open one.
+    const size_t every_brand = access.panel_brands().size();
+    int tpu = 1;
+    while (access.subject_text(("ams_edit_pick_filter_label_" + std::to_string(tpu)).c_str()) !=
+           "TPU") {
+        REQUIRE(++tpu < AmsEditOverlayViewTestAccess::subject_int("ams_edit_pick_filter_count"));
+    }
+    access.call_pick_filter(tpu);
+    REQUIRE(access.panel_brands().size() > 2); // two brands and + New Brand
+    CHECK(access.panel_brands().size() < every_brand);
+    CHECK(access.brand_selected() == 0);
+    access.call_brand_chip(1);
+    const std::string kept = access.panel_brands()[1];
+    access.call_pick_filter(0);
+    CHECK(access.panel_brands().size() == every_brand);
+    CHECK(access.panel_brands().at(static_cast<size_t>(access.brand_selected())) == kept);
+    access.call_pick_filter(tpu);
+    CHECK(access.brand_selected() == 0);
+    access.call_pick_filter(tpu); // the lit material again is All
+
     const auto& brands = access.panel_brands();
     size_t other = brands.size();
     for (size_t i = 0; i < brands.size(); ++i) {

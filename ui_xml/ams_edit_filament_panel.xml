@@ -2,8 +2,9 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The lane editor's Filament panel, its own overlay over the editor: a search
-     and material chips on top, brands on the left, the chosen brand's products on
-     the right. A tap on a product picks it and returns. The data and callbacks
+     on top, then materials, brands and the chosen brand's products side by side
+     (portrait: materials a row above the other two). A tap on a product picks it
+     and returns. The data and callbacks
      belong to AmsEditOverlay (ams_edit_brand_*, ams_edit_product_*,
      ams_edit_pick_*); Back drops the pick. -->
 <component>
@@ -24,12 +25,31 @@
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
-      <!-- One chip per material, built from C++ (build_material_chips): scrolls sideways. -->
+      <!-- Portrait has no width for three lists: the materials scroll sideways above. -->
       <lv_obj name="material_row"
               width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" scroll_dir="hor"
-              scrollbar_mode="off"/>
+              scrollbar_mode="off">
+        <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
+        <repeat count="ams_edit_pick_filter_count">
+          <ams_edit_pick_row index="${i}"
+                             label_subject="ams_edit_pick_filter_label_${i}" selected_subject="ams_edit_pick_filter"
+                             selected_value="${i}" callback="ams_edit_pick_filter_cb" row_width="content"
+                             name_width="content" name_grow="0"/>
+        </repeat>
+      </lv_obj>
       <lv_obj name="brand_columns"
               width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
+        <lv_obj name="material_column"
+                width="1" height="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
+          <style name="pick_scrollbar_edge" selector="scrollbar"/>
+          <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
+          <repeat count="ams_edit_pick_filter_count">
+            <ams_edit_pick_row index="${i}"
+                               label_subject="ams_edit_pick_filter_label_${i}" selected_subject="ams_edit_pick_filter"
+                               selected_value="${i}" callback="ams_edit_pick_filter_cb"/>
+          </repeat>
+        </lv_obj>
         <lv_obj name="brand_column"
                 width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                 style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">

@@ -165,6 +165,8 @@
            pad_ver="#space_xs"/>
     <style name="links_gap" margin_top="#ams_edit_lane_gap"/>
     <!-- Remaining's share of the field row; more when it names the size too on a tall screen. -->
+    <style name="note_full" width="100%"/>
+    <style name="note_beside" width="1" flex_grow="1"/>
     <style name="remaining_share" flex_grow="2"/>
     <style name="remaining_share_sized" flex_grow="3"/>
     <!-- A summary field holding a change Save has not written. -->
@@ -698,11 +700,14 @@
         <bind_flag_if cond="ams_edit_page ne 0" flag="hidden"/>
         <!-- A new spool is not written yet, why Save is disabled, or that the spool is not loaded. An
              edit that can be saved needs no note: its changed fields and Save say so. -->
+        <!-- The smallest screens have no line to spare under a new spool's color row: the note
+             shares the checkbox's. -->
         <text_small name="draft_note"
-                    width="100%" bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted"
-                    hidden="true">
-          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0) or (ams_edit_adding eq 0 and ams_edit_dirty eq 1 and ams_edit_save_ready eq 1) or (ams_edit_swatch_shown eq 1 and ui_breakpoint eq 0)"
+                    bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted" hidden="true">
+          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0) or (ams_edit_adding eq 0 and ams_edit_dirty eq 1 and ams_edit_save_ready eq 1)"
                         flag="hidden"/>
+          <bind_style_if name="note_full" cond="ams_edit_swatch_shown eq 0 or ui_breakpoint gt 0"/>
+          <bind_style_if name="note_beside" cond="ams_edit_swatch_shown eq 1 and ui_breakpoint eq 0"/>
         </text_small>
         <!-- A new spool goes into Spoolman only when this is ticked. -->
         <lv_checkbox name="add_to_spoolman_check"

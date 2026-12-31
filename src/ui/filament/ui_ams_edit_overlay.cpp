@@ -121,7 +121,7 @@ helix::xml::IndexedSubjectPool s_brand_favorite{"ams_edit_brand_fav",
 /// ams_edit_product_star_<i>: 0 no star, 1 outline, 2 filled.
 helix::xml::IndexedSubjectPool s_product_star{"ams_edit_product_star",
                                               helix::xml::IndexedSubjectPool::Type::Int};
-/// The panel's material chips, ams_edit_pick_filter_label_<i>: the common materials, then
+/// The panel's material list, ams_edit_pick_filter_label_<i>: All, the common materials, then
 /// every other one the catalog has, alphabetically.
 helix::xml::IndexedSubjectPool s_filter_labels{"ams_edit_pick_filter_label",
                                                helix::xml::IndexedSubjectPool::Type::String};
@@ -757,7 +757,9 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(product_count_subject_, 0, "ams_edit_product_count", subjects_);
         UI_MANAGED_SUBJECT_INT(product_selected_subject_, -1, "ams_edit_product_selected",
                                subjects_);
-        UI_MANAGED_SUBJECT_INT(pick_filter_subject_, -1, "ams_edit_pick_filter", subjects_);
+        UI_MANAGED_SUBJECT_INT(pick_filter_subject_, 0, "ams_edit_pick_filter", subjects_);
+        UI_MANAGED_SUBJECT_INT(pick_filter_count_subject_, 0, "ams_edit_pick_filter_count",
+                               subjects_);
         UI_MANAGED_SUBJECT_STRING(pick_no_detail_subject_, pick_no_detail_buf_, "",
                                   "ams_edit_pick_no_detail", subjects_);
         UI_MANAGED_SUBJECT_INT(pick_no_star_subject_, 0, "ams_edit_pick_no_star", subjects_);
@@ -1880,7 +1882,8 @@ void AmsEditOverlay::open_brand_panel() {
     pick_search_debounce_.cancel();
     panel_query_.clear();
     panel_material_.clear();
-    lv_subject_set_int(&pick_filter_subject_, -1);
+    lv_subject_set_int(&pick_filter_subject_, 0);
+    list_materials();
     panel_brand_ = -1;
     panel_product_ = -1;
     panel_products_.clear();
@@ -1935,7 +1938,12 @@ void AmsEditOverlay::open_brand_panel() {
     }
     brand_panel_open_ = true;
     helix::ui::get_ams_edit_filament_panel().open(lv_obj_get_parent(overlay_root_));
-    build_material_chips();
+    lv_obj_t* screen = lv_obj_get_screen(overlay_root_);
+    for (const char* list : {"material_column", "material_row"}) {
+        if (lv_obj_t* materials = screen ? lv_obj_find_by_name(screen, list) : nullptr) {
+            lv_obj_scroll_to(materials, 0, 0, LV_ANIM_OFF);
+        }
+    }
     scroll_brand_panel_to_pick();
 }
 
@@ -1943,10 +1951,14 @@ void AmsEditOverlay::scroll_brand_panel_to_pick() {
     lv_obj_t* screen = lv_obj_get_screen(overlay_root_);
     const auto bring = [&](const char* column, int index) {
         lv_obj_t* col = screen ? lv_obj_find_by_name(screen, column) : nullptr;
-        if (index < 0 || !col) {
+        if (!col) {
             return;
         }
         lv_obj_update_layout(col);
+        if (index < 0) {
+            lv_obj_scroll_to_y(col, 0, LV_ANIM_OFF);
+            return;
+        }
         if (lv_obj_t* row = lv_obj_get_child(col, index)) {
             lv_obj_scroll_to_view(row, LV_ANIM_OFF);
         }
@@ -2068,47 +2080,38 @@ void AmsEditOverlay::handle_pick_search(const std::string& query) {
     apply_panel_filter();
 }
 
-void AmsEditOverlay::build_material_chips() {
+void AmsEditOverlay::list_materials() {
     const auto allowed = firmware_materials();
     std::vector<std::string> families =
         allowed ? catalog_->families_allowing(*allowed) : catalog_->all_families();
     panel_materials_ = quick_materials_first(std::move(families));
-    s_filter_labels.ensure_size(panel_materials_.size());
-    lv_obj_t* screen = overlay_root_ ? lv_obj_get_screen(overlay_root_) : nullptr;
-    lv_obj_t* row = screen ? lv_obj_find_by_name(screen, "material_row") : nullptr;
-    if (!row) {
-        return;
+    const size_t rows = panel_materials_.size() + 1;
+    s_filter_labels.ensure_size(rows);
+    s_filter_labels.set_string(0, lv_tr("All"));
+    for (size_t i = 1; i < rows; ++i) {
+        s_filter_labels.set_string(i, panel_materials_[i - 1]);
     }
-    lv_obj_clean(row);
-    for (size_t i = 0; i < panel_materials_.size(); ++i) {
-        s_filter_labels.set_string(i, panel_materials_[i]);
-        const std::string index = std::to_string(i);
-        const std::string label_subject = "ams_edit_pick_filter_label_" + index;
-        const char* attrs[] = {"index",
-                               index.c_str(),
-                               "label_subject",
-                               label_subject.c_str(),
-                               "selected_subject",
-                               "ams_edit_pick_filter",
-                               "selected_value",
-                               index.c_str(),
-                               "callback",
-                               "ams_edit_pick_filter_cb",
-                               nullptr};
-        lv_xml_create(row, "choice_chip", attrs);
-    }
+    lv_subject_set_int(&pick_filter_count_subject_, static_cast<int>(rows));
 }
 
-void AmsEditOverlay::handle_pick_filter(int chip) {
-    if (!brand_panel_open_ || !catalog_ || chip < 0 ||
-        chip >= static_cast<int>(panel_materials_.size())) {
+void AmsEditOverlay::handle_pick_filter(int row) {
+    if (!brand_panel_open_ || !catalog_ || row < 0 ||
+        row > static_cast<int>(panel_materials_.size())) {
         return;
     }
     panel_touched_ = true;
-    const bool lit = lv_subject_get_int(&pick_filter_subject_) == chip;
-    panel_material_ = lit ? std::string() : panel_materials_[static_cast<size_t>(chip)];
-    lv_subject_set_int(&pick_filter_subject_, lit ? -1 : chip);
+    // Row 0 is All; the lit material tapped again is All too.
+    if (lv_subject_get_int(&pick_filter_subject_) == row) {
+        row = 0;
+    }
+    panel_material_ = row == 0 ? std::string() : panel_materials_[static_cast<size_t>(row - 1)];
+    lv_subject_set_int(&pick_filter_subject_, row);
+    // A material opens its first brand; All leaves the open one open.
+    if (row != 0) {
+        panel_brand_ = -1;
+    }
     apply_panel_filter();
+    scroll_brand_panel_to_pick();
 }
 
 void AmsEditOverlay::handle_brand_chip(int index) {
@@ -2134,11 +2137,12 @@ void AmsEditOverlay::handle_brand_chip(int index) {
             }
         }
     }
-    // The "Other" row after the products is the brand without a catalog product. Generic
-    // lists every plain material, so it has none.
+    // The "+ New Filament" row after the products is the brand without a catalog product,
+    // under any material: the material prefills it. Generic lists every plain material, so it
+    // has none.
     panel_other_shown_ = !favorites && brand != kDbBrand &&
                          !helix::text_io::equals_ignore_case(brand, "Generic") &&
-                         filament_picker::row_visible(panel_query_, panel_material_, brand, "", "");
+                         filament_picker::row_visible(panel_query_, "", brand, "", "");
     const size_t rows = panel_products_.size() + (panel_other_shown_ ? 1 : 0);
     s_product_labels.ensure_size(rows);
     s_product_details.ensure_size(rows);
@@ -2149,7 +2153,10 @@ void AmsEditOverlay::handle_brand_chip(int index) {
         s_product_labels.set_string(i, favorites
                                            ? ef.brand + " " + product_label_under(ef.name, ef.brand)
                                            : product_label_under(ef.name, brand));
-        s_product_details.set_string(i, ef.type);
+        // A row says its material only where that says more than the chosen one.
+        s_product_details.set_string(i, helix::text_io::equals_ignore_case(ef.type, panel_material_)
+                                            ? std::string()
+                                            : ef.type);
         // Favorites are catalog products; the others have no star.
         if (!find_pickable(ef.id)) {
             s_product_star.set_int(i, helix::filament_favorites::is_favorite(ef.id) ? 2 : 1);

@@ -661,12 +661,13 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject brand_selected_subject_{};
     helix::Subject product_count_subject_{};
     helix::Subject product_selected_subject_{};
-    /// The lit material chip (-1 none); "ams_edit_pick_filter".
+    /// The lit material row, 0 = All; "ams_edit_pick_filter".
     helix::Subject pick_filter_subject_{};
+    helix::Subject pick_filter_count_subject_{}; ///< rows in the material list
     std::vector<std::string> panel_brand_order_; ///< every brand, favorites and recents first
     std::string panel_query_;                    ///< the search text
     std::string panel_material_;                 ///< the material filter, empty for none
-    std::vector<std::string> panel_materials_;   ///< the material chips, in order
+    std::vector<std::string> panel_materials_;   ///< the materials listed under All, in order
     bool panel_other_shown_ = false;             ///< the "Other" row follows the products
     helix::ui::SearchDebounce pick_search_debounce_;
     /// Brands matching the search and material, from panel_brand_order_.
@@ -674,9 +675,9 @@ class AmsEditOverlay : public OverlayBase {
     /// Re-list brands and products after the search or material changed.
     void apply_panel_filter();
     void handle_pick_search(const std::string& query);
-    void handle_pick_filter(int chip);
-    /// One chip per material the catalog has: the common ones first, the rest alphabetical.
-    void build_material_chips();
+    void handle_pick_filter(int row);
+    /// All, then every material the catalog has: the common ones first, the rest alphabetical.
+    void list_materials();
     static constexpr size_t kMaxLaneChips = 64;
     helix::Subject lane_count_subject_{};    ///< chips in the strip ("ams_edit_lane_count")
     helix::Subject lane_selected_subject_{}; ///< the lit chip ("ams_edit_lane_selected")
