@@ -255,7 +255,7 @@ void SpoolmanPanel::on_activate() {
     } else {
         // Uncovered (an edit saved, a print ended): the same list again, reloaded where it
         // stands, under the same filters.
-        preserve_scroll_ = true;
+        preserve_scroll_ = !std::exchange(show_top_, false);
         load_spools(/*quiet=*/true);
     }
 

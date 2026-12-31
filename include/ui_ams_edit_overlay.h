@@ -419,6 +419,7 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject last_product_subject_{};    ///< what it last held, product line
     helix::Subject last_material_subject_{};   ///< what it last held, material · color
     helix::Subject add_to_spoolman_subject_{}; ///< the Add to Spoolman checkbox
+    helix::Subject no_place_subject_{};        ///< the form adds a spool for no place
     helix::Subject adding_subject_{};          ///< 1 while the summary holds a new spool going in
     helix::Subject print_label_subject_{};     ///< the Print label checkbox: print after Save
     helix::Subject dirty_subject_{};           ///< 1 = the summary holds a change Save would write
