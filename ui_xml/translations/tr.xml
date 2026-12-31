@@ -2646,7 +2646,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." tr="Önceki filamenti temizlemek için nozul {} sıcaklıkta tutuluyor."/>
   <translation tag="Holding {}: the rest print at this height" tr="{} korunuyor: kalan şeritler bu yükseklikte basılır"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" tr="Fan değişimlerinde sıcaklığı daha kararlı tutar · +3 dk"/>
-  <translation tag="Home" tr="Ana Ekran"/>
+  <translation tag="Home" tr="Referansla"/>
   <translation tag="Home &amp; Continue" tr="Referansla ve Devam Et"/>
   <translation tag="Home All" tr="Tüm Eksenleri Referansla"/>
   <translation tag="Home Selector" tr="Referanslama Seçimi"/>

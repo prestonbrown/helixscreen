@@ -2706,7 +2706,7 @@
   <translation tag="Holding nozzle at {} to purge previous filament." ru="Удержание сопла при {} для очистки от предыдущего филамента."/>
   <translation tag="Holding {}: the rest print at this height" ru="Держим {}: остальное печатается на этой высоте"/>
   <translation tag="Holds temperature better when the fan changes · +3 min" ru="Лучше держит температуру при смене оборотов вентилятора · +3 мин"/>
-  <translation tag="Home" ru="Главная"/>
+  <translation tag="Home" ru="Парковка"/>
   <translation tag="Home &amp; Continue" ru="Запарковать и продолжить"/>
   <translation tag="Home All" ru="Парковка всех осей"/>
   <translation tag="Home Selector" ru="Парковать селектор"/>
