@@ -6176,6 +6176,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." sv="Skrivaren bekräftade inte ändringen, så den kan vara sparad eller osparad. Kontrollera inställningen innan du sparar igen."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." sv="Skrivaren bekräftade inte att utskriften startade ({}). Den kan fortfarande starta. Kontrollera skrivaren innan du startar igen."/>
   <translation tag="The printer did not finish the calibration." sv="Skrivaren slutförde inte kalibreringen."/>
+  <translation tag="The printer did not home every axis. Its console says why." sv="Skrivaren hemkörde inte alla axlar. Konsolen anger varför."/>
   <translation tag="The printer did not reach its temperature in time." sv="Skrivaren nådde inte temperaturen i tid."/>
   <translation tag="The printer did not reply. Check that Klipper is running." sv="Skrivaren svarade inte. Kontrollera att Klipper körs."/>
   <translation tag="The printer did not report its toolhead limits." sv="Skrivaren rapporterade inte skrivhuvudets gränser."/>
@@ -6269,6 +6270,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" sv="Skrivarens fasta programvara väljer vart den växlar när filamentet tar slut"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" sv="Skrivarens fasta programvara tillåter inte justering av den"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" sv="Skrivarens fasta programvara anger denna munstycksstorlek"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." sv="Skrivarens lastcell är inte kalibrerad, så Z kan inte hemköras. Kalibrera den och försök igen."/>
   <translation tag="The printer&apos;s map changed" sv="Skrivarens karta ändrades"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." sv="Skrivarens motorer är kalibrerade. Omkopplaren sparas på skrivaren."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." sv="Skrivarens hastighetsgränser är för låga för testet."/>

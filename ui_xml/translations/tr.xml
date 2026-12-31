@@ -6152,6 +6152,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." tr="Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." tr="Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The printer did not finish the calibration." tr="Yazıcı kalibrasyonu tamamlamadı."/>
+  <translation tag="The printer did not home every axis. Its console says why." tr="Yazıcı tüm eksenleri sıfırlamadı. Nedeni konsolda yazıyor."/>
   <translation tag="The printer did not reach its temperature in time." tr="Yazıcı zamanında istenen sıcaklığa ulaşamadı."/>
   <translation tag="The printer did not reply. Check that Klipper is running." tr="Yazıcı yanıt vermedi. Klipper&apos;ın çalıştığını kontrol edin."/>
   <translation tag="The printer did not report its toolhead limits." tr="Yazıcı, baskı kafası sınırlarını bildirmedi."/>
@@ -6245,6 +6246,7 @@
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" tr="Filament bittiğinde geçişin nerede yapılacağını yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s firmware does not allow tuning it" tr="Yazıcının donanım yazılımı ayarlanmasına izin vermiyor"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" tr="Bu nozul boyutunu yazıcının ürün yazılımı belirler"/>
+  <translation tag="The printer&apos;s load cell is not calibrated, so Z cannot home. Calibrate it, then try again." tr="Yazıcının yük hücresi kalibre edilmemiş, bu yüzden Z sıfırlanamıyor. Kalibre edip yeniden deneyin."/>
   <translation tag="The printer&apos;s map changed" tr="Yazıcının haritası değişti"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." tr="Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir."/>
   <translation tag="The printer&apos;s speed limits are too low for the test." tr="Yazıcının hız sınırları test için çok düşük."/>
