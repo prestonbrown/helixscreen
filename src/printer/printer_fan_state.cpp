@@ -347,7 +347,8 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
     // is briefly idle at first layer / on a bridge). classify re-runs on fan
     // start/stop via primary_fans_version:
     //   1. configured part fan is named, or has run -> keep it
-    //   2. else a commandable named fan that ran    -> promote it (stale-"fan" printers)
+    //   2. else a commandable named fan that ran    -> promote it (stale-"fan" printers),
+    //      unless the config gives it another role
     //   3. else keep the bare [fan]; if there is none, the front-most
     //      commandable fan (the real part fan is a named object).
     auto has_run = [this](const std::string& name) -> bool {
@@ -368,7 +369,10 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
             continue;
         if (first_candidate.empty())
             first_candidate = fan.object_name;
-        if (fan.ever_ran || fan.speed_percent > 0)
+        const bool other_role = fan.object_name == roles_.aux_fan ||
+                                fan.object_name == roles_.chamber_fan ||
+                                fan.object_name == roles_.exhaust_fan;
+        if (!other_role && (fan.ever_ran || fan.speed_percent > 0))
             return fan.object_name; // (2) a commandable named fan that ran is the part fan
     }
 
@@ -379,7 +383,8 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
 
 std::string PrinterFanState::resolve_aux_fan(const std::string& part,
                                              const std::string& hotend) const {
-    // The compact row has one aux slot. Prefer a user-commandable fan (fan_generic /
+    // The compact row has one aux slot. The fan configured as the aux fan takes it. Without
+    // one, prefer a user-commandable fan (fan_generic /
     // output_pin) — the one a user actually toggles and wants to see — over an
     // auto-controlled controller_fan / temperature_fan whose reading rarely changes
     // and looks "stuck". Falls back to the first auto-controlled fan when there is no
@@ -408,6 +413,8 @@ std::string PrinterFanState::resolve_aux_fan(const std::string& part,
         if (fan.object_name == part || fan.object_name == hotend || !is_aux_fan(fan.type) ||
             tool_owns(fan.object_name))
             continue;
+        if (fan.object_name == roles_.aux_fan)
+            return fan.object_name;
         bool user_commandable =
             fan.type == FanType::GENERIC_FAN || fan.type == FanType::OUTPUT_PIN_FAN;
         if (user_commandable) {

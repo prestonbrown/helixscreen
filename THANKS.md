@@ -45,6 +45,11 @@ atomic `.old` swaps, Moonraker extraction. That machinery has been rewritten and
 many times over since, and is now mostly other hands - but somebody had to build the
 first one that worked, and he did.
 
+### Justin Hayes - [@justinh-rahb](https://github.com/justinh-rahb)
+Built the first version of the **480x272 layouts** (compact controls, theme preview and
+overlays) and of small-portrait detection. He also sorted out the K1's static libraries and
+Ender-3 V3 KE detection, and still sends QIDI reports that turn into fixes.
+
 ### RNGIllSkillz — [@RNGIllSkillz](https://github.com/RNGIllSkillz)
 Hardened the **release download path** (timeouts and speed limits), added `enP*`
 network-interface naming support, and tuned SDL display performance (#116).

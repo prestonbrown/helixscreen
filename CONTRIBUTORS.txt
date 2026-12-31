@@ -4,6 +4,7 @@ Camden Winder
 Cart
 catduckgnaf
 cubewhy
+Daniel Nylander
 D. Can Celasun
 DIEHARDave
 djbill99-hue
@@ -16,6 +17,7 @@ J0eB0l
 Jacob10383
 Jeremy Ellison
 JR Lomas
+Justin Hayes
 just-trey
 Markus Reiter
 Nicolás Tinte
@@ -35,6 +37,7 @@ TheLegendTubaGuy
 Thmsdmsk
 Thomas Dixon
 Troy Ihmels
+yeager
 # --- no commit, but this exists because of them ---
 # Hand-maintained. `make update-contributors` preserves everything below this line.
 # Field testing, debug bundles, protocol work, and the firmware HelixScreen runs on.

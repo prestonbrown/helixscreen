@@ -4,6 +4,7 @@
 // Pure colour arithmetic: hex parsing, brightness and saturation, and the WCAG
 // contrast helpers behind the readable-text accessors.
 
+#include "active_theme.h"
 #include "color_utils.h"
 #include "lvgl/lvgl.h"
 #include "theme_manager.h"
@@ -81,20 +82,22 @@ lv_color_t theme_compute_more_saturated(lv_color_t a, lv_color_t b) {
     return theme_compute_saturation(a) >= theme_compute_saturation(b) ? a : b;
 }
 
+lv_color_t helix::handle_color(lv_color_t primary, lv_color_t secondary, lv_color_t tertiary,
+                               lv_color_t text) {
+    const std::string& token = helix::active_theme().properties.handle_color;
+    if (token == "text")
+        return text;
+    if (token == "secondary")
+        return secondary;
+    if (token == "tertiary")
+        return tertiary;
+    return primary;
+}
+
 lv_color_t theme_get_knob_color() {
-    // Knob color: more saturated of primary vs tertiary (for switch/slider handles)
-    const char* primary_str = lv_xml_get_const(nullptr, "primary");
-    const char* tertiary_str = lv_xml_get_const(nullptr, "tertiary");
-
-    if (!primary_str) {
-        spdlog::warn("[Theme] theme_get_knob_color: missing 'primary' constant");
-        return lv_color_hex(0x5e81ac); // Fallback to Nord blue
-    }
-
-    lv_color_t primary = theme_manager_parse_hex_color(primary_str);
-    lv_color_t tertiary = tertiary_str ? theme_manager_parse_hex_color(tertiary_str) : primary;
-
-    return theme_compute_more_saturated(primary, tertiary);
+    return helix::handle_color(
+        theme_manager_get_color("primary"), theme_manager_get_color("secondary"),
+        theme_manager_get_color("tertiary"), theme_manager_get_color("text"));
 }
 
 lv_color_t theme_get_accent_color() {

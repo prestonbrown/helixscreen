@@ -919,12 +919,12 @@ All three live in `ui_xml/runout_guidance_modal.xml` as `<bind_flag_if_eq>` /
 
 ### Modals with Keyboard Input (WiFi Password)
 
-Use `helix::ui::modal_register_keyboard()` to attach a keyboard to a textarea inside a modal:
+Use `helix::ui::modal_open_keyboard()` to focus a modal's text field and raise the keyboard for it:
 
 ```cpp
 void on_show() override {
     lv_obj_t* textarea = find_widget("password_input");
-    helix::ui::modal_register_keyboard(dialog(), textarea);
+    helix::ui::modal_open_keyboard(dialog(), textarea);
 }
 ```
 

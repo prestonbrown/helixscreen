@@ -882,14 +882,7 @@ int theme_compute_saturation(lv_color_t c);
  */
 lv_color_t theme_compute_more_saturated(lv_color_t a, lv_color_t b);
 
-/**
- * @brief Get the computed knob color for switches/sliders
- *
- * Returns the more saturated of primary vs tertiary colors from the current theme.
- * Used for switch and slider handle styling to ensure consistent appearance.
- *
- * @return Knob color (more saturated of primary/tertiary)
- */
+/// Color of switch and slider handles in the current theme and mode (helix::handle_color).
 lv_color_t theme_get_knob_color();
 
 /**
@@ -956,6 +949,11 @@ inline constexpr double kChartCurveContrastThreshold = 3.0;
 /// fill of its own and shows whichever one is behind it.
 lv_color_t field_outline_color(lv_color_t text_subtle, lv_color_t screen_bg, lv_color_t overlay_bg,
                                lv_color_t card_bg, lv_color_t elevated_bg);
+
+/// Color of switch and slider handles: the palette color the active theme's `handle_color`
+/// names, primary when it names none.
+lv_color_t handle_color(lv_color_t primary, lv_color_t secondary, lv_color_t tertiary,
+                        lv_color_t text);
 
 /// A slider's track: the elevated surface leaning toward the border color, so it reads on
 /// a card and in a dialog, yet never as bright as the filled part under a vivid border.
