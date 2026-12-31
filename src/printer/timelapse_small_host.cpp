@@ -2,8 +2,6 @@
 
 #include "timelapse_small_host.h"
 
-#include "ui_toast_manager.h"
-
 #include "app_globals.h"
 #include "config.h"
 #include "core/observer_factory.h"
@@ -13,6 +11,7 @@
 #include "lvgl.h"
 #include "memory_utils.h"
 #include "moonraker_error.h"
+#include "notice.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -113,11 +112,10 @@ void SmallHostAutorender::apply(ITimelapseAPI& api, size_t host_kb, bool job_hol
                         "SmallHostAutorender::off",
                         [path]() {
                             settle(path);
-                            ToastManager::instance().show(
-                                ToastSeverity::INFO,
+                            publish_notification(
+                                NoticeSeverity::INFO,
                                 lv_tr("Auto-render video is now off: this printer is low on "
-                                      "memory."),
-                                8000);
+                                      "memory."));
                         }),
                     [](const MoonrakerError& err) {
                         spdlog::warn("[Timelapse] Auto-render not turned off: {}", err.message);
