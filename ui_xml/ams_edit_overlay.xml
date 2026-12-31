@@ -427,9 +427,10 @@
         <lv_obj name="summary_links"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="start" style_pad_all="0"
                 style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false">
-          <!-- The smallest screens give this gap to the buttons on the line above. -->
+          <!-- The smallest screens give this gap to the buttons on the line above, and 1024x600 to
+               a lane's new spool, whose strip, color row and these rows fill the page. -->
           <bind_style_if name="links_gap"
-                         cond="ui_breakpoint gt 0 or (ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0)"/>
+                         cond="(ui_breakpoint gt 0 or (ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0)) and (ui_breakpoint ne 4 or ams_edit_swatch_shown eq 0 or ams_edit_lane_count lt 2)"/>
           <!-- On the small screens a draft's Print label checkbox takes the foot of the page, and
                these rows give way to it; they return after Save. -->
           <!-- The smallest screens have no room for them under a new spool's color row either. -->
@@ -493,7 +494,10 @@
 
         <lv_obj width="100%"
                 flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                clickable="false"/>
+                clickable="false">
+          <bind_flag_if cond="ui_breakpoint eq 4 and ams_edit_swatch_shown eq 1 and ams_edit_lane_count ge 2"
+                        flag="hidden"/>
+        </lv_obj>
       </lv_obj>
 
       <!-- ============================================================ -->
