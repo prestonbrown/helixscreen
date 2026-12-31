@@ -600,8 +600,10 @@ the config's diameter and gives a flow type; a printer that reports neither is j
 
 **Rules.** The file side checks travel bounds when the record has both ends, else print
 bounds; exactly at a limit passes (epsilon 1e-4), one step over fails; a delta fails only when
-a box edge (not a corner) is past the radius. A tool past a confirmed count blocks; past a
-count only `T` macros raised, it warns (Start Anyway). Nozzle sizes (0.005 mm) and flow types
+a box edge (not a corner) is past the radius. Needing more tools than a confirmed count
+blocks. A tool number past the last without needing more tools, a count only `T` macros raised, or
+a `.3mf` whose lines cannot be read, warns (Start Anyway). A one-tool file on a one-tool printer
+passes. Nozzle sizes (0.005 mm) and flow types
 compare only for the tools the file uses (every tool when it names none), file tool i with
 extruder i, or with the extruder its lane feeds where tool numbers name lanes; a tool with no
 known extruder, and a flow type unknown on either side, check nothing. All size findings come
@@ -612,7 +614,8 @@ contains the other. The file's model is `printer_model`, else Cura's
 (`helix_analysis.header_from_config`, `fit_head_facts`); never a preset name such as
 `printer_settings_id`, which is the user's label for a profile. No model, no finding. The
 printer's model is the profile's `printer_type`, used only when the printer database lists it
-with a manufacturer (`src/printer/print_start_inputs.cpp#known_printer_model`); the plugin has
+with a manufacturer (`src/printer/print_start_inputs.cpp#known_printer_model`). It is left out when
+**Warn about another printer's files** (Settings > Printing) is off, so no model finding appears. The plugin has
 none, so it never reports `printer_model_mismatch`. The gate asks only for a warn
 (`fit_warns`) and stops only for a block (`fit_blocks`); a note shows on the detail card only.
 
@@ -623,8 +626,8 @@ else the 200 KB head scan (`ScanResult::fit_head`), metadata `first_layer_*_temp
 `nozzle_diameter`) and `filament_volume_type` (filament i is taken to print on extruder i), and `helix::ui::gcode_viewer_get_model_bounds()` (the full parse box or
 `LayerIndexStats`). A queued start (`fill_file_context`) has the record and metadata only. The
 detail view asks for the record once per open (`request_fit_record`, from `on_activate`); a
-`pending` reply is ignored and the fallback facts stand until the view is opened again, since
-nothing listens for `notify_analysis_ready` there.
+`pending` reply leaves the fallback facts standing. With a build plate set the view asks again
+every 5 s; otherwise it asks when the view is next opened.
 
 **Tool count.** The screen nulls the tool count whenever any filament backend exists (the
 unresolved-tools gate covers lanes); the plugin always nulls it, since it cannot see a filament
@@ -1013,9 +1016,10 @@ it, and the view falls back to the screen journal on a plugin RPC error.
 
 **Fallback.** `EventJournalRecorder` records only while the plugin's journal is not Ready, into
 `<config dir>/event_journal.json` (200 entries, 30 days). On every (re)connect it backfills
-since its newest entry from `server.gcode_store`, `server.history.list` and, after a shutdown, a
-klippy.log tail. Backfilled entries carry `recovered` and are de-duplicated by time and text.
-The screen cannot recover firmware restarts, the "command" pause cause, runout trips, a shutdown
+since its newest entry from `server.gcode_store`, `server.history.list` and, when Klipper is shut
+down now or a job in the gap ended in a Klippy shutdown, a klippy.log tail. Backfilled entries carry `recovered` and are de-duplicated by time and text.
+The screen cannot recover pauses, Klippy ready or disconnect events, a shutdown while idle that was
+restarted before the screen reconnected, firmware restarts, the "command" pause cause, runout trips, a shutdown
 with no wall-clock reference in the log window, or anything that scrolled out of those sources
 (such as MCU disconnects during a long outage).
 

@@ -169,12 +169,12 @@ Status values observed in production and their mapping to `SlotStatus`:
 | `"Tooled"` | any | Actively loaded in toolhead (OpenAMS) | LOADED |
 | `"Loaded"` | true | Filament loaded to toolhead | LOADED |
 | `"Loaded"` | false | Filament loaded to hub (not toolhead) | AVAILABLE |
-| `"Ready"` | false | Filament present, sensors triggered | AVAILABLE |
+| `"Tool Loaded"` | any | Filament past the pre-extruder sensor | LOADED |
 | `"None"` | false | No filament, no sensors | EMPTY |
-| `"Error"` | any | Lane error | AVAILABLE + SlotError |
+| `"Error"` | false | Lane error, reported separately as a SlotError | AVAILABLE with prep or load set, else EMPTY |
 | `""` (empty) | false | No data yet | EMPTY |
 
-**Critical**: AFC's `"Loaded"` status means hub-loaded, NOT toolhead-loaded. The `tool_loaded` boolean is the authoritative indicator of toolhead presence. Only `tool_loaded: true` or `status: "Tooled"` maps to `SlotStatus::LOADED`. The `"Loaded"` status string alone (with `tool_loaded: false`) maps to `AVAILABLE`.
+**Critical**: AFC's `"Loaded"` status means hub-loaded, NOT toolhead-loaded. The `tool_loaded` boolean is the authoritative indicator of toolhead presence. Only `tool_loaded: true`, `"Tooled"` or `"Tool Loaded"` maps to `SlotStatus::LOADED`. The `"Loaded"` status string alone (with `tool_loaded: false`) maps to `AVAILABLE`.
 
 ### Lane motion outside a load
 
@@ -234,7 +234,7 @@ reader, `afc::read_lane_identity`, and apply it through one step,
 | `load` | bool | Load sensor triggered (AFC calls this `raw_load_state` internally) |
 | `loaded_to_hub` | bool | **DO NOT USE — see "Fields that do not mean what they say"** |
 | `tool_loaded` | bool | Filament loaded to toolhead |
-| `status` | string | "Loaded", "Tooled", "Ready", "None", "Error" |
+| `status` | string | "Loaded", "Tooled", "Tool Loaded", "None", "Error" |
 | `color` | string | Filament color hex (`#RRGGBB`) |
 | `material` | string | Material type from Spoolman |
 | `spool_id` | int | Spoolman spool ID |

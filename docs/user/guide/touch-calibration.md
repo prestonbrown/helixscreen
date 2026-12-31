@@ -148,14 +148,15 @@ Use this for automation, remote management, or as an alternative to the env var.
 
 ### Method 4: Command Line (advanced)
 
-Use this when you want to run calibration interactively from SSH without restarting the service. This conflicts with a running daemon for the framebuffer and touch device — **stop the service first**.
+Use this when you want to run calibration interactively from SSH without restarting the service. **Stop the service first**: two copies of HelixScreen cannot share the screen.
 
 1. SSH into your device
 2. Stop the service (use the matching command for your platform — see Method 3)
 3. Run with the calibration flag:
    ```bash
-   helix-screen --calibrate-touch
+   cd ~/helixscreen && ./bin/helix-screen --calibrate-touch
    ```
+   Use your own install folder in place of `~/helixscreen`; **Settings > Help & About > About** shows it as **Install Root**.
 4. Complete the 3-point flow, then exit
 5. Start the service again normally
 
@@ -272,7 +273,7 @@ Remove the line and restart the service when you're done diagnosing — ripples 
 **One-shot from SSH** (stop the service first so it doesn't fight for the framebuffer and touch device):
 
 ```bash
-helix-screen --debug-touches
+cd ~/helixscreen && ./bin/helix-screen --debug-touches
 ```
 
 ---

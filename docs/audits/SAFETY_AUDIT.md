@@ -101,7 +101,7 @@ Users can keep tapping the Z-offset adjust button during a print with no limit. 
 
 ### H4. Firmware restart has no confirmation dialog
 
-**Status in 1.2:** Fixed. **Firmware Restart** and **Restart Klipper** ask first, and say when a running print would be lost. They act at once only when Klipper is already in SHUTDOWN or ERROR (`src/ui/ui_emergency_stop.cpp#advanced_firmware_restart_clicked`).
+**Status in 1.2:** Fixed. **Firmware Restart** and **Restart Klipper** ask first, and say when a running print would be lost. They act at once only when Klipper is already in SHUTDOWN or ERROR (`src/ui/ui_emergency_stop.cpp#request_restart`).
 
 `FIRMWARE_RESTART` is available from the Advanced panel with a single tap. Accidental activation kills all motors (position lost), turns off heaters, and aborts any active print.
 

@@ -82,7 +82,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/web-setup.md` | Web Setup hub: what it is, opening it, pairing, the screen lock PIN, the three tabs, what stays on the printer, troubleshooting |
 | `guide/web-setup/layout.md` | Layout tab: the home layout editor, applying (mid-print, waiting, refused while the screen editor is open), revert, export/import |
 | `guide/web-setup/settings-tab.md` | Settings tab: what it shows, the cards (materials, Z offset by material, fans and sensors, LEDs, label printer, theme), Apply/Discard/Revert and its messages, during a print, what isn't offered |
-| `guide/web-setup/leds-and-labels.md` | LED Settings card (with the printer-screen confirmation for browser-written G-code, the macro editor lock) and Label Printer card (what stays on the printer, invalid addresses, labels that print on their own) |
+| `guide/web-setup/leds-and-labels.md` | LED Settings card (with the printer-screen confirmation for browser-written G-code, the macro editor lock) and Label Printer card (what stays on the printer, invalid addresses, the **Print label** box when adding a spool) |
 | `guide/web-setup/files.md` | Files tab: HelixScreen log, plugins (enable with consent, output, settings), sound themes (upload, download, delete), debug bundle, troubleshooting |
 | `guide/web-setup/history.md` | Calibration results and hardware health, read only |
 | `guide/camera.md` | Webcam viewing via the home widget and fullscreen viewer, rotation/flip, stream status, performance throttling |

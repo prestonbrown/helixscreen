@@ -88,10 +88,6 @@ Older links and bookmarks land on this page. Each entry below points to where th
 <a id="cfs-shows-no-slots-creality-k2"></a>
 - CFS shows no slots (Creality K2): [filament-systems](troubleshooting/filament-systems.md#the-cfs-shows-no-slots-creality-k2)
 
-## Moved sections
-
-Links to the headings of the old single-page guide land here and point to the page that now holds the content.
-
 <a id="quick-debugging-guide"></a>
 - Quick Debugging Guide: [diagnostics](troubleshooting/diagnostics.md)
 

@@ -46,7 +46,7 @@ chroot /usr/data/.mod/.zmod
 curl -fsSL https://releases.helixscreen.org/install.sh | sh -s -- --update
 ```
 
-The `chroot` step is required; see [Upgrading](../UPGRADING.md) for why.
+The `chroot` step is required: on ZMOD, HelixScreen is installed inside ZMOD's own environment, and the installer has to run there. See [Updating in the Adventurer 5X guide](../guide/install-ad5x.md#updating).
 
 ### The service never starts (GLIBC version not found)
 
@@ -82,13 +82,14 @@ uname -m                         # armv7l = 32-bit, aarch64 = 64-bit
 2. **Install the `cc1` package instead.** It is **statically linked**, it carries its own
    C library and does not care what glibc the host has. This is the practical answer on
    stock printer images that are pinned to Buster and cannot be upgraded. Despite the
-   name it is not Creality-specific; it is a generic static armv7 build and has been run
+   name it is not only for the Centauri Carbon: it is a generic static armv7 build and has been run
    successfully on other armv7 hardware, including Rockchip RV1126 boards.
 
    ```bash
    # replace vX.Y.Z with the current release
    wget https://github.com/prestonbrown/helixscreen/releases/download/vX.Y.Z/helixscreen-cc1.zip
-   ./install.sh --local helixscreen-cc1.zip
+   wget https://github.com/prestonbrown/helixscreen/releases/download/vX.Y.Z/install.sh
+   sh install.sh --local helixscreen-cc1.zip
    ```
 
    Trade-off: a static binary is larger and does not pick up the host's own OpenSSL/system

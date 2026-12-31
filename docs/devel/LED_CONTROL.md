@@ -149,7 +149,8 @@ Controls Klipper `[output_pin]` devices used for chamber lights, enclosure LEDs,
 the object name is the *only* signal we get about what a pin actually does. The
 classifier is `src/printer/hardware_object_table.cpp#output_pin_kind`, a deliberately
 narrow allowlist. Each test is a case-insensitive substring of the name after the
-`output_pin ` prefix, taken in this order:
+`output_pin ` prefix, except that `led` ending an ordinary word such as `enabled` or `cooled` does not
+count. They are taken in this order:
 
 | Pin name contains | Classified as |
 |---|---|

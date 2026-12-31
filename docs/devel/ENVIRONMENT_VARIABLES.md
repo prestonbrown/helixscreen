@@ -25,6 +25,12 @@ Some keys carry a stricter rule, because root acts on the value:
 | `HELIX_LOG_FILE` | the same, and an absolute `*.log` path whose directory resolves to `/tmp` or `/var/log`, or to a directory under those or the install directory that root or the launcher's user owns with no group or world write bit, with no `..` segment and no symlink at the file. The app writes its log there as root and echoes other settings into it, so a log aimed at a script would be code. Platform hooks choose their own firmware log directory when this key is unset |
 | `HELIX_REMOTE_SOCKET` | the same flag rule, and a path under `/tmp/` or `/run/` with no `..` |
 | `HELIX_NICE` | `0` to `19`; a negative nice would let the UI starve Klipper |
+| `HELIX_OOM_SCORE_ADJ` | `0` to `1000` |
+| `HELIX_IMAGE_CACHE_KB` | `0` to `65536` |
+| `HELIX_LOG_RING_LINES` | `1` to `100000` |
+| `HELIX_BOOT_RESPAWN_MAX`, `_WINDOW`, `_DELAY` | `0` to `10`, `0` to `300`, `0` to `60` |
+| `HELIX_TOUCH_CAL_DEBOUNCE` | `0` or `1` |
+| `HELIX_PWM_SOUND` | `<chip>:<channel>` |
 | `HELIX_ALSA_DEVICE` | `default`, `sysdefault`, `sysdefault:...`, `hw:...`, `plughw:...` or `dmix:...`, with no `|`, `file` or `tee`: ALSA's file plugin runs a `|cmd` target. The app applies the same rule to this variable and to the saved output device |
 
 Only these keys are read; any other key is ignored with one logged warning per key:
@@ -1731,32 +1737,9 @@ sudo systemctl daemon-reload && sudo systemctl restart helixscreen
 or, until the next reboot, `sudo systemctl set-environment HELIX_BELT_CAPTURE_DIR=$HOME/belt-captures`
 and a restart (`unset-environment` undoes it).
 
-Each rendered file's header extends the existing `sample_rate_hz=` / `rms_over_noise_floor=` line
-with the verdict fields (`verdict=`, `onset_rise=`, `decay_end_ratio=`, `harmonic_concentration=`,
-`estimate_hz=`, `median_hz=`) rather than inventing a second header line, so an old and a new
-capture still parse identically "by eye". A field never evaluated on that event's path (e.g.
-`harmonic_concentration` on a strike rejected before pitch estimation ran) renders as `n/a`, not a
-misleading `0`.
-
-To see a capture rendered back in the live panel — confirming the spectrum and its peak-frequency
-label actually draw, not just that the file parses — set the `bt_replay_path` subject on a running
-instance:
-
-```bash
-./build/bin/helix-screen ctl set bt_replay_path /tmp/belt-captures/event_0000_ACCEPTED_ringdown.csv
-```
-
-> **Setting the same path twice is a no-op.** The replay runs from a string-subject
-> observer, and LVGL does not notify observers when the value written equals the value
-> already there, so a second `ctl set` with an identical path never reaches
-> `replay_capture()` and the panel simply keeps drawing what it drew before. To replay
-> the same file again, set the subject to `""` first, or alternate between two paths.
-
-The panel's `bt_target_freq` and its estimated-frequency tick are driven by the span the
-panel currently holds, which is `TARGET_SPAN_MM` unless a live session already parked. A
-capture taken at a different span is searched in the wrong harmonic window; that is
-deliberate (this is a diagnostic replay, not a file importer) and shows up immediately as
-an implausible peak label.
+Each file starts with one header line: `# sample_rate_hz= verdict= tone_db= twice_db= estimate_hz=
+median_hz=`. A quiet recording carries `sample_rate_hz=` only. `tone_db` and `twice_db` read `n/a`
+when that event was rejected before they were measured.
 
 ### `HELIX_DIAGNOSTIC_UPLOADS`
 
@@ -1839,7 +1822,7 @@ HELIX_HOT_RELOAD=0 ./build/bin/helix-screen --test -vv
 - **Component re-registration only.** If the XML change requires new subjects, callbacks, or C++ code, a full rebuild + restart is needed.
 - **`globals.xml` never reloads.** Its registered scope is extended from C++ after startup: `globals` owns every XML subject in the app plus the runtime theme constants, and unregistering it frees storage LVGL does not own. Editing it logs a warning and requires a restart.
 - **Breakpoint overrides only reload the copy in effect.** A component with a `micro/` or `portrait/` variant exists as several files that all register under one name. Only the copy the active layout resolves to reloads; editing a shadowed copy logs at debug and takes effect on the next launch at that breakpoint.
-- **A rebuild reproduces the XML, not what C++ put in the tree.** Subject-bound content comes back on its own, and so does anything populated in `create()`/`setup()` or `on_activate()` — the rebuild re-runs both. Content a view populates from a *separate* entry point (a `show_for_*()`, a click handler) is not restored unless that view overrides `IPanelLifecycle::repopulate()`, which `rebuild()` calls once the new tree exists. `HomePanel`, `AmsEditOverlay` and `PrintSelectPanel` (which re-renders the file list it holds, #1616) do; a view that populates dropdown options or list rows from a click handler and does not override it will come back empty. See `include/panel_lifecycle.h`.
+- **A rebuild reproduces the XML, not what C++ put in the tree.** Subject-bound content comes back on its own, and so does anything populated in `create()`/`setup()` or `on_activate()` — the rebuild re-runs both. Content a view populates from a *separate* entry point (a `show_for_*()`, a click handler) is not restored unless that view overrides `IPanelLifecycle::repopulate()`, which `rebuild()` calls once the new tree exists. `git grep -n 'repopulate()' include` lists the views that do; a view that populates dropdown options or list rows from a click handler and does not override it will come back empty. See `include/panel_lifecycle.h`.
 - **Some transient state still resets.** Scroll position, the current carousel page and unsaved text typed into a field are not preserved. `AmsEditOverlay` restores its dropdowns from the working slot, so a vendor/type change made but not yet saved snaps back. Modals rebuild via `Modal::show(component_name)`, which drops any per-invocation attributes the original caller passed.
 
 **Typical workflow:**
@@ -2392,7 +2375,7 @@ The launcher's log line keeps the full repair hint (`chown ... && chmod ...`); t
 
 ### `HELIX_ENV_LINES_SKIPPED`
 
-The individual `helixscreen.env` lines the launcher refused, joined by `|` after the file itself passed the trust gate. Each entry is `label:reason`: the label is the variable name, or `line N` for a line with no parsable key; the reason is the same sentence the log carries (key not on the allowlist, value refused for that key, unterminated quote, malformed line). Capped at 12 entries by the launcher; a longer file simply stops reporting the tail.
+The individual `helixscreen.env` lines the launcher refused, joined by `|` after the file itself passed the trust gate. Each entry is `label:reason`: the label is the variable name, or `line N` for a line with no parsable key; the reason is the same sentence the log carries (key not on the allowlist, value refused for that key, unterminated quote, malformed line). Capped at 12 entries by the launcher; past that, a final `more skipped:not every skipped line is listed` entry lets the app say "at least N".
 
 | Property | Value |
 |----------|-------|
@@ -2516,7 +2499,7 @@ Declare that updates are managed externally, suppressing HelixScreen's in-app up
 | Property | Value |
 |----------|-------|
 | **Values** | Truthy: `1`, `true`, `yes`, `on`. Falsy: `0`, `false`, `no`, `off`. Case-insensitive, surrounding whitespace trimmed. |
-| **Default** | Unset — defers to the platform (see below) |
+| **Default** | Unset — defers to the platform (see below); `HELIX_FIRMWARE_MANAGED=1` also makes external updates the default |
 | **File** | `src/app_globals.cpp` (`updates_externally_managed()`), `src/platform/platform_info.cpp` (the platform default) |
 
 ```bash
@@ -2856,7 +2839,7 @@ Launcher-only knobs for splash handling, scheduling priority, and boot-time resp
 |----------|-------------|---------|
 | `HELIX_NO_SPLASH` | `1` disables the splash entirely — no `--splash-pid`, no `--splash-bin`, no heartbeat write. For debugging. | `0` |
 | `HELIX_NICE` | Nice value applied to the launcher (children inherit it) when co-hosted with Klipper/Moonraker. `0` disables the renice. | `10` |
-| `HELIX_OOM_SCORE_ADJ` | `oom_score_adj` that `helix-screen` applies to itself when co-hosted with Klipper/Moonraker, so the OOM killer takes the UI instead of Klipper. `0` disables. Clamped to the kernel's `[-1000, 1000]`. | `300` below 512 MB of RAM, `100` from 512 MB (`helix_default_oom_score_adj`) |
+| `HELIX_OOM_SCORE_ADJ` | `oom_score_adj` that `helix-screen` applies to itself when co-hosted with Klipper/Moonraker, so the OOM killer takes the UI instead of Klipper. `0` disables. From `helixscreen.env`, `0` to `1000`; the launcher refuses other values. | `300` below 512 MB of RAM, `100` from 512 MB (`helix_default_oom_score_adj`) |
 | `HELIX_BOOT_RESPAWN_MAX` | Max boot-time respawns after an early death, `0`-`10`. `0` disables the self-heal. | `0` (disabled) |
 | `HELIX_BOOT_RESPAWN_WINDOW` | Seconds after launch, `0`-`300`, within which a death counts as "lost the boot race" rather than a deliberate quit. | `25` |
 | `HELIX_BOOT_RESPAWN_DELAY` | Seconds to wait before each respawn, `0`-`60`. | `3` |

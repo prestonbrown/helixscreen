@@ -56,11 +56,7 @@ If HelixScreen says it was closed to free memory, the system stopped it to get m
 free -h
 ```
 
-**Limit print history:**
-```ini
-[history]
-max_job_count: 100
-```
+**Free memory:** turn off the camera stream if you do not need it, and stop other services you do not use.
 
 ---
 

@@ -287,7 +287,7 @@ The **Motors Off** button appears both on the Move tab and on the Controls panel
 
 Tapping it asks for confirmation ("Release all stepper motors. Position will be lost.") before disabling the steppers, unless you turned off **Settings > Safety & Alerts > [Confirm disabling motors](settings/safety.md#confirm-disabling-motors)**. The button is disabled while a print is running or paused. If a print starts while the confirmation is open, confirming only tells you "Motors stay on while a print is active" and leaves the motors alone.
 
-> **Safety note:** Releasing the motors drops all holding torque. On a bed-slinger the bed can drop or the gantry can sag under its own weight, and the printer no longer knows its position, so you must re-home before printing or jogging. To stop a running print, use the E-Stop or cancel the print, not Motors Off.
+> **Safety note:** Releasing the motors drops all holding torque. A bed that moves up and down can drop, and a gantry that moves up and down can sag. The printer no longer knows its position, so home again before printing or jogging. To stop a running print, use the E-Stop or cancel the print, not Motors Off.
 
 ---
 

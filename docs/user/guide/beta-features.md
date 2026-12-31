@@ -129,7 +129,7 @@ What works today:
 - Live printer status and bed mesh over WiFi through Moonraker
 - WiFi setup on first boot: the panel broadcasts its own setup hotspot. Join it from your phone to set up the network
 - Updating over USB that keeps your WiFi and settings. There are no over-the-air updates yet
-- Languages: English, English (UK), German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Ukrainian and Swedish. Chinese, Japanese and Korean are left out: the firmware carries no font for them
+- Languages: English, English (UK), German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Swedish and Ukrainian (reads in English until its translation arrives). Chinese, Japanese and Korean are left out: the firmware carries no font for them
 - Printer pictures for the DIY and Klipper-converted machines an add-on panel usually drives (Voron, RatRig, Sovol SV08, Zero G and others); other printers show a generic picture
 - Notification history: tap the bell to see past alerts
 - Temperature graphs that start from the printer's recent history

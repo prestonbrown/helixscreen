@@ -750,13 +750,14 @@ If taps are landing in the wrong place on screen:
 
    **One-shot from SSH** (stop the service first so it doesn't fight for the touch device):
    ```bash
-   helix-screen --debug-touches
+   cd ~/helixscreen && ./bin/helix-screen --debug-touches
    ```
+   Use your own install folder in place of `~/helixscreen`; **Settings > Help & About > About** shows it as **Install Root**.
 2. **Recalibrate from the UI:** Go to **Settings > Touch & Input > Touch Calibration**.
 3. **If the option isn't visible:** Your screen may not normally need calibration. SSH in, **stop the service**, then run:
    ```bash
    sudo systemctl stop helixscreen
-   helix-screen --calibrate-touch
+   cd ~/helixscreen && ./bin/helix-screen --calibrate-touch
    # When done, start the service again:
    sudo systemctl start helixscreen
    ```
@@ -764,7 +765,7 @@ If taps are landing in the wrong place on screen:
 
 For the full menu of options (env var, config-file `force_calibration`, manual CLI, factory reset) plus exact config-file paths for every platform, see the [Touch Calibration Guide § Forcing Recalibration](../guide/touch-calibration.md#forcing-recalibration).
 
-> **Don't hand-edit `settings.json` while the service is running**, the daemon rewrites the file periodically and your edits can be clobbered. Stop the service first, edit, then start it again.
+> **Stop HelixScreen before you edit `settings.json`.** It rewrites the file while it runs and would undo your edit.
 
 ---
 
@@ -806,9 +807,9 @@ Restart HelixScreen after changing. Touch coordinates rotate automatically to ma
 
 **3. Visualize touch points to diagnose:**
 
-Enable `--debug-touches` to see exactly where touches register, then compare with where you're tapping:
+Stop the service, then run HelixScreen with `--debug-touches` to see exactly where touches register, and compare with where you're tapping:
 ```bash
-helix-screen --debug-touches
+cd ~/helixscreen && ./bin/helix-screen --debug-touches
 ```
 Or set `HELIX_DEBUG_TOUCH=1` in your environment for persistent debugging.
 

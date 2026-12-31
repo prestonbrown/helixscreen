@@ -117,7 +117,7 @@ On **AFC** (Box Turtle, OpenAMS):
 - **Swap to a different slot:** Heat nozzle → Cut tip → Unload filament → Feed filament → Purge to bucket → Brush nozzle → Kick away → Load complete
 - **Unload:** Heat nozzle → Cut tip → Retract filament
 
-If AFC's `auto_home` is enabled in AFC.cfg, HelixScreen skips its home-first prompt: AFC homes the printer itself when needed.
+If the printer is not homed, HelixScreen homes it first without asking, so keep the bed clear. When AFC's `auto_home` is enabled in `AFC.cfg`, AFC does the homing itself.
 
 On **Happy Hare**:
 

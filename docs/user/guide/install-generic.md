@@ -271,8 +271,7 @@ On a Pi 5, `/dev/dri/card1` is usually the DSI touchscreen and `/dev/dri/card2` 
 HelixScreen is built for small boards. If memory is still tight:
 
 1. Turn off the camera stream if you do not need it. It is usually the biggest user of memory on a small Pi
-2. Keep less print history in Moonraker
-3. Turn off other services you do not use
+2. Turn off other services you do not use
 
 ---
 

@@ -206,7 +206,7 @@ On Forge-X this puts back the display mode you had before (Stock, Feather or Gup
 
 ## Notes
 
-- **Memory.** The AD5M has little RAM (about 108 MB). HelixScreen is built for that, and on Klipper Mod, replacing KlipperScreen and Xorg frees memory for Klipper. If you run short, keep fewer G-code files on the printer, keep less print history in Moonraker, and turn off the camera stream if you don't use it.
+- **Memory.** The AD5M has little RAM (about 108 MB). HelixScreen is built for that, and on Klipper Mod, replacing KlipperScreen and Xorg frees memory for Klipper. If you run short, keep fewer G-code files on the printer and turn off the camera stream if you don't use it.
 - **The screen dims a few seconds after boot.** Forge-X's backlight handling was not switched off. Run the installer again with `--update`; see [Troubleshooting: screen dims after a few seconds](../TROUBLESHOOTING.md#screen-dims-after-a-few-seconds).
 - **The installer stops with "ForgeX display state disagrees".** Forge-X's two display settings don't match yet, usually because a display change is waiting for a reboot. Reboot the printer and run the installer again.
 

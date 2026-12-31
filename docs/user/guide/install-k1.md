@@ -1,6 +1,6 @@
 # Installing HelixScreen on the Creality K1 Series
 
-How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: get root access, add community firmware that brings Moonraker, install HelixScreen, then update or remove it later. HelixScreen replaces the printer's screen program only. Creality's backend services keep running, so Creality Print and Creality Cloud still reach the printer.
+How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: get root access, add community firmware that brings Moonraker, install HelixScreen, then update or remove it later. HelixScreen replaces the printer's screen program only. On stock firmware the installer asks whether to keep Creality Print and Creality Cloud working. Simple AF has already removed both.
 
 **Time required:** about 20 minutes, most of it the community firmware install.
 
@@ -87,10 +87,12 @@ The K1's `wget` can't download over HTTPS, so this address uses plain HTTP. The 
 On your computer, open the [latest release page](https://github.com/prestonbrown/helixscreen/releases/latest) and download `helixscreen-k1.zip` and `install.sh` from its Assets. Then copy both to the printer and run the installer:
 
 ```bash
-scp helixscreen-k1.zip install.sh root@<PRINTER_IP>:/usr/data/
+scp -O helixscreen-k1.zip install.sh root@<PRINTER_IP>:/usr/data/
 ssh root@<PRINTER_IP>
 sh /usr/data/install.sh --local /usr/data/helixscreen-k1.zip
 ```
+
+If your `scp` does not know `-O`, leave it out, or use WinSCP with the protocol set to **SCP**.
 
 ### What the installer does
 
