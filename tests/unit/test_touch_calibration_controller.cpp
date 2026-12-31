@@ -130,6 +130,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "controller: every phase drives the injected s
     CHECK(tap(controller.active_target_position()) == 1);
     CHECK(exits == 1);
 
+    // The try after such an exit has no lookup: a wrong calibration cannot end every one.
+    controller.begin();
+    controller.panel()->start();
+    lv_obj_set_pos(view.exit, 12, 420);
+    CHECK(tap({36, 256}) == 1);
+    CHECK(exits == 1);
+
     CHECK(view.progress > 0); // a finger lift tells the view to redraw
 
     controller.end();
