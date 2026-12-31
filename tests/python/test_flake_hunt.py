@@ -105,22 +105,6 @@ def set_mode(monkeypatch, value):
     monkeypatch.setenv("STUB_MODE", value)
 
 
-def case_xml(name, passed, file="tests/unit/test_x.cpp"):
-    ok = "true" if passed else "false"
-    return (f'  <TestCase name="{name}" tags="[t]" filename="{file}">\n'
-            f'    <OverallResult success="{ok}" skips="0"/>\n'
-            '  </TestCase>\n')
-
-
-def write_report(path, body, closed=True):
-    text = ('<?xml version="1.0" encoding="UTF-8"?>\n<Catch2TestRun name="helix-tests">\n'
-            + body)
-    if closed:
-        text += ('  <OverallResults successes="2" failures="0"/>\n'
-                 '  <OverallResultsCases successes="2" failures="0"/>\n</Catch2TestRun>\n')
-    path.write_text(text)
-
-
 def run_hunt(binary, out, runs=3, seed=33, shards=3, at_once=3, timeout=20):
     summary = fh.hunt(binary, "~[.] ~[slow]", runs, seed, shards, at_once, Path(out), timeout)
     return summary, fh.report(summary, Path(out))

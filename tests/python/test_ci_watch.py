@@ -7,6 +7,7 @@ mirror and the retry/ccache pair from run 44477048636, the Catch2 case from
 the three failed jobs of Nightly run 44458613615 (ASAN, the macOS compile, the slow
 pytest UI suite).
 """
+import re
 import sys
 from pathlib import Path
 
@@ -171,3 +172,20 @@ def test_all_green_closes_only_when_every_watched_workflow_allows_it():
 
 
 # --- the workflow file --------------------------------------------------------
+
+
+# --- the workflow file --------------------------------------------------------
+
+
+def test_watched_list_matches_the_workflow_and_the_workflow_names():
+    wf = (ROOT / ".github" / "workflows" / "ci-watch.yml").read_text(encoding="utf-8")
+    m = re.search(r"workflow_run:\n(?:\s*#.*\n)*\s*workflows:\n((?:\s*- .+\n)+)", wf)
+    assert m, "ci-watch.yml has no workflow_run.workflows list"
+    listed = [re.sub(r"^\s*- ", "", l).strip().strip('"') for l in m[1].splitlines() if l.strip()]
+    assert listed == cw.WATCHED
+    names = set()
+    for path in (ROOT / ".github" / "workflows").glob("*.yml"):
+        first = re.search(r"^name:\s*(.+)$", path.read_text(encoding="utf-8"), re.MULTILINE)
+        if first:
+            names.add(first[1].strip().strip('"'))
+    assert set(cw.WATCHED) <= names
