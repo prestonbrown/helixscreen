@@ -356,7 +356,7 @@ English, German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish,
 
 ### Does HelixScreen collect any data?
 
-Only if you opt in. **Share Usage Data** is off until you turn it on at **Settings > System > Share Usage Data**. When it is on, HelixScreen sends anonymous usage data such as screen resolution, platform and print outcomes. It never collects file names, G-code, IP addresses or personal information. One exception to the opt-in: if you choose to send a crash report, a short crash event goes with it. **View Telemetry Data**, on the same page, shows exactly what would be sent. See [Telemetry & Privacy](TELEMETRY.md).
+Only if you opt in. **Share Usage Data** is off until you turn it on at **Settings > System > Share Usage Data**. When it is on, HelixScreen sends anonymous usage data such as screen resolution, platform and print outcomes. It never collects file names, G-code, IP addresses or personal information. One exception to the opt-in: if you choose to send a crash report, a short crash event goes with it. **View Telemetry Data**, on the same page, shows exactly what would be sent, and its **Delete My Data** button deletes what your device has already sent. See [Telemetry & Privacy](TELEMETRY.md).
 
 ---
 
