@@ -6771,6 +6771,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Isso resetará todas as configurações para os padrões. Esta ação não pode ser desfeita.
   This will restart Klipper firmware. Any active operations will be interrupted.: O firmware Klipper será reiniciado. Operações ativas serão interrompidas.
   This will restart Klipper.: Isso reiniciará o Klipper.
+  This will restart Klipper. The running print will be lost.: Isso reiniciará o Klipper. A impressão em andamento será perdida.
   This will restore the default jog step distances for all three modes.: Isso restaurará as distâncias de passo de movimento padrão para todos os três modos.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Isso salvará o Z-offset e reiniciará o Klipper para gravar a configuração. A impressora será brevemente desconectada.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

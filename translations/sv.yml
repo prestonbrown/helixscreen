@@ -6920,6 +6920,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Detta återställer alla inställningar till standardvärdena. Åtgärden kan inte ångras.
   This will restart Klipper firmware. Any active operations will be interrupted.: Detta startar om Klippers fasta programvara. Pågående åtgärder avbryts.
   This will restart Klipper.: Detta startar om Klipper.
+  This will restart Klipper. The running print will be lost.: Detta startar om Klipper. Den pågående utskriften går förlorad.
   This will restore the default jog step distances for all three modes.: Detta återställer standardavstånden för stegförflyttning i alla tre lägen.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Detta sparar Z-förskjutningen och startar om Klipper för att skriva konfigurationen. Kontakten med skrivaren bryts kort.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.

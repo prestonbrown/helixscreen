@@ -6534,6 +6534,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." tr="Tüm ayarlar varsayılanlara sıfırlanacak. Bu işlem geri alınamaz."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." tr="Klipper firmware&apos;i yeniden başlatılacak. Etkin işlemler kesintiye uğrayacak."/>
   <translation tag="This will restart Klipper." tr="Klipper yeniden başlatılacak."/>
+  <translation tag="This will restart Klipper. The running print will be lost." tr="Bu işlem Klipper&apos;ı yeniden başlatır. Devam eden baskı kaybedilir."/>
   <translation tag="This will restore the default jog step distances for all three modes." tr="Üç modun tamamında elle hareket adımı mesafeleri varsayılana döndürülecek."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." tr="Z ofseti kaydedilecek ve yapılandırmayı yazmak için Klipper yeniden başlatılacak. Yazıcı bağlantısı kısa süreliğine kesilecek."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." tr="Baskı kafası ofsetleri yazıcının yapılandırmasına yazılır ve Klipper yeniden başlatılır. Bu işlem birkaç saniye sürer; o zamana kadar ofsetler yalnızca bu oturumda geçerlidir."/>

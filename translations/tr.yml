@@ -6655,6 +6655,7 @@ translations:
   "This will reset all settings to defaults. This action cannot be undone.": "Tüm ayarlar varsayılanlara sıfırlanacak. Bu işlem geri alınamaz."
   "This will restart Klipper firmware. Any active operations will be interrupted.": "Klipper firmware'i yeniden başlatılacak. Etkin işlemler kesintiye uğrayacak."
   "This will restart Klipper.": "Klipper yeniden başlatılacak."
+  This will restart Klipper. The running print will be lost.: 'Bu işlem Klipper''ı yeniden başlatır. Devam eden baskı kaybedilir.'
   "This will restore the default jog step distances for all three modes.": "Üç modun tamamında elle hareket adımı mesafeleri varsayılana döndürülecek."
   "This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.": "Z ofseti kaydedilecek ve yapılandırmayı yazmak için Klipper yeniden başlatılacak. Yazıcı bağlantısı kısa süreliğine kesilecek."
   ? "This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session."

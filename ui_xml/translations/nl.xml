@@ -6534,6 +6534,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." nl="Dit zet alle instellingen terug naar de standaardwaarden. Dit kan niet ongedaan worden gemaakt."/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." nl="Dit herstart de Klipper-firmware. Lopende bewerkingen worden onderbroken."/>
   <translation tag="This will restart Klipper." nl="Dit herstart Klipper."/>
+  <translation tag="This will restart Klipper. The running print will be lost." nl="Dit herstart Klipper. De lopende print gaat verloren."/>
   <translation tag="This will restore the default jog step distances for all three modes." nl="Dit herstelt de standaard verplaatsstappen voor alle drie de modi."/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." nl="Dit slaat de Z-offset op en herstart Klipper om de configuratie weg te schrijven. De printer verliest kort de verbinding."/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." nl="Dit schrijft de tool-offsets naar de printerconfiguratie en herstart Klipper, wat een paar seconden duurt. Tot dan gelden ze alleen voor deze sessie."/>

@@ -6876,6 +6876,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Dit zet alle instellingen terug naar de standaardwaarden. Dit kan niet ongedaan worden gemaakt.
   This will restart Klipper firmware. Any active operations will be interrupted.: Dit herstart de Klipper-firmware. Lopende bewerkingen worden onderbroken.
   This will restart Klipper.: Dit herstart Klipper.
+  This will restart Klipper. The running print will be lost.: Dit herstart Klipper. De lopende print gaat verloren.
   This will restore the default jog step distances for all three modes.: Dit herstelt de standaard verplaatsstappen voor alle drie de modi.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Dit slaat de Z-offset op en herstart Klipper om de configuratie weg te schrijven. De printer verliest kort de verbinding.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.
