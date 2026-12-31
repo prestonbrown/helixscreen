@@ -296,9 +296,9 @@ bool is_estop_control(lv_obj_t* pressed) {
     if (!name) {
         return false;
     }
-    for (const char* estop : {"nav_btn_estop", "estop_tile_button", "advanced_estop_btn",
-                              "player_estop_fab", "abort_estop_btn", "btn_emergency_stop",
-                              "btn_abort", "btn_cal_routine_stop", "tool_cal_stop_btn"}) {
+    for (const char* estop :
+         {"nav_btn_estop", "estop_tile_button", "advanced_estop_btn", "abort_estop_btn",
+          "btn_emergency_stop", "btn_abort", "btn_cal_routine_stop", "tool_cal_stop_btn"}) {
         if (std::strcmp(name, estop) == 0) {
             return true;
         }
