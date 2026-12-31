@@ -16,9 +16,12 @@
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_select_panel_test_access.h"
 #include "../test_helpers/print_start_controller_test_access.h"
+#include "../test_helpers/print_start_grace.h"
 #include "../test_helpers/scoped_cache_dir.h"
 #include "../test_helpers/stored_zip.h"
+#include "app_constants.h"
 #include "app_globals.h"
+#include "connection_state.h"
 #include "core/http_executor.h"
 #include "file_analysis.h"
 #include "fit_check.h"
@@ -1031,6 +1034,89 @@ TEST_CASE_METHOD(FitDetailHeldScanFixture,
 }
 
 namespace {
+
+namespace {
+
+/// A panel showing a file whose metadata alone says it prints too hot, with
+/// that read still unanswered.
+class HeldMetadataFixture : private test::ScopedCacheDir, public FitDetailFixture {
+  public:
+    HeldMetadataFixture() {
+        test::wait_out_print_start_grace();
+        lv_subject_set_int(
+            get_printer_state().network_state().get_printer_connection_state_subject(),
+            static_cast<int>(ConnectionState::CONNECTED));
+        drain();
+        MoonrakerClientMockTestAccess::set_method_handler(
+            mock_client_, "printer.print.start",
+            [this](MoonrakerClientMock*, const json&,
+                   helix::SharedCallback<void(const json&)> success_cb,
+                   helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+                ++print_starts;
+                success_cb(json{{"result", "ok"}});
+                return true;
+            });
+        panel_->refresh_files(/*force=*/true);
+        drain();
+        mock_client_.defer_next("server.files.metadata");
+        REQUIRE(panel_->select_file_by_name(heavy_.name()));
+        REQUIRE(wait_until([this]() {
+            drain();
+            return detail->is_preflight_ready();
+        }));
+        controller = PrintSelectPanelTestAccess::print_controller(*panel_);
+        REQUIRE(controller != nullptr);
+    }
+
+    ~HeldMetadataFixture() override {
+        lv_subject_set_int(
+            get_printer_state().network_state().get_printer_connection_state_subject(),
+            static_cast<int>(ConnectionState::DISCONNECTED));
+    }
+
+    lv_obj_t* gate_dialog() const {
+        return PrintStartControllerTestAccess::print_gate_modal(*controller);
+    }
+
+    /// Only the metadata names the temperature past this printer's limit.
+    PlantedGcode heavy_{"hot_footer.gcode", "", "G28\nG1 X1 E1\n; first_layer_temperature = 320\n"};
+    ui::PrintStartController* controller = nullptr;
+    int print_starts = 0;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(HeldMetadataFixture,
+                 "a Print tap during the file checks starts nothing, then stops at the gate",
+                 "[print_select][print_wait]") {
+    panel_->start_print();
+    drain();
+    CHECK(print_starts == 0);
+    CHECK(gate_dialog() == nullptr);
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "print_select_can_print")) == 0);
+
+    mock_client_.fire_deferred("server.files.metadata");
+    CHECK(wait_until([this]() {
+        drain();
+        return gate_dialog() != nullptr;
+    }));
+    CHECK(print_starts == 0);
+}
+
+TEST_CASE_METHOD(HeldMetadataFixture,
+                 "leaving the file page drops a Print tap waiting on its checks",
+                 "[print_select][print_wait]") {
+    panel_->start_print();
+    panel_->hide_detail_view();
+    drain();
+    mock_client_.fire_deferred("server.files.metadata");
+    // Past the longest the wait may last.
+    process_lvgl(static_cast<int>(app_constants::transfer::STALL_MS) + 1000);
+    drain();
+
+    CHECK(print_starts == 0);
+    CHECK(gate_dialog() == nullptr);
+}
 
 /// Two files that fit by their own G-code, and the plugin's file analysis
 /// answering a record only for the first: one heating past the nozzle limit.

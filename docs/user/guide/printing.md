@@ -161,6 +161,8 @@ The manual commands above come from the U1 firmware and have not been tested end
 2. Review and set pre-print options
 3. Tap **Print**
 
+If the file is still being read when you tap, the button shows **Checking file…** and the print goes on by itself once the checks are in; leaving the page cancels it.
+
 On larger screens, a line above the Print button (for example "~6 min prep time") estimates how long the printer will take to get ready before the first layer. It counts heating from the current temperatures up to the file's first-layer temperatures, plus homing and the other pre-print steps. After your first print it learns how long your own printer takes for everything except heating, and keeps separate timings for a cold bed and an already-warm one. Heating is worked out fresh for each print from the temperatures that print needs, so a hot material such as ASA gets a longer estimate than a quick PLA print, even right after one.
 
 Changing a pre-print option updates the estimate straight away:

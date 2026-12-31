@@ -1132,7 +1132,6 @@
   <translation tag="Checking Spoolman server..." es="Verificando servidor Spoolman..."/>
   <translation tag="Checking accelerometer..." es="Verificando acelerómetro..."/>
   <translation tag="Checking extruders..." es="Comprobando extrusores..."/>
-  <translation tag="Checking filament..." es="Comprobando filamento..."/>
   <translation tag="Checking file…" es="Comprobando archivo…"/>
   <translation tag="Checking for ffmpeg..." es="Buscando ffmpeg..."/>
   <translation tag="Checking for plugin..." es="Buscando plugin..."/>

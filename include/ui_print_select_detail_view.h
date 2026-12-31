@@ -394,12 +394,18 @@ class PrintSelectDetailView : public OverlayBase {
      * Unlike run_when_loaded() this fires when EITHER the viewer parse OR the
      * headless tools_used scan completes, and the file scan has answered — so it
      * never hangs on 2D-only platforms. If already ready, runs @p cb
-     * synchronously. A safety timeout (see kPreflightReadyTimeoutMs) fires
-     * @p cb anyway if the answers do not arrive, so a stuck/failed scan can never
-     * wedge the print: the print proceeds without those checks rather than never
-     * starting.
+     * synchronously. A read that has not answered within
+     * helix::file_facts_stall_ms() of the file no longer holds @p cb back.
      */
     void run_when_preflight_ready(helix::SharedCallback<void()> cb);
+
+    /// True while a run_when_preflight_ready() callback waits on the file.
+    [[nodiscard]] bool is_start_waiting() const {
+        return static_cast<bool>(on_preflight_ready_cb_);
+    }
+
+    /// Forget the waiting callback; it never runs.
+    void cancel_waiting_start();
 
     // Pre-start object picks
 
@@ -417,18 +423,14 @@ class PrintSelectDetailView : public OverlayBase {
     void request_fit_record();
     void retry_fit_record();
 
-    /// Print need not wait on the shown file's build plate: none is set, both
-    /// reads that name it answered, or the wait timed out.
-    [[nodiscard]] bool plate_settled() const;
+    /// Every read the print-start gates take facts from has answered, or the wait
+    /// timed out: metadata, the footer, the plugin's record and what the file sends.
+    [[nodiscard]] bool file_facts_settled() const;
 
     /// Read what the shown file sends (helix::gcode::ToolsSent) when the fit
     /// check's tool verdict waits on it (helix::fit_wants_tools_sent()) and no
     /// plugin record is still to come; once per file version.
     void read_tools_sent_if_wanted();
-
-    /// Print need not wait on what the file sends: read, given up on, timed
-    /// out, or not needed for the fit verdict.
-    [[nodiscard]] bool tools_sent_settled() const;
 
     /// Pick or un-pick a defined object (matched upper-case). A name the
     /// printer cannot be sent is refused with a toast.
@@ -940,11 +942,6 @@ class PrintSelectDetailView : public OverlayBase {
     void tell_deferred_print_dropped();
     lv_timer_t* preflight_ready_timeout_timer_ = nullptr; // safety fallback; never wedge a print
 
-    // Safety fallback: if neither the viewer parse nor the headless scan reports
-    // readiness within this window, fire the deferred print attempt anyway
-    // (graceful degradation — print without Part A's optimization, never hang).
-    static constexpr uint32_t kPreflightReadyTimeoutMs = 8000;
-
     // Pre-print option toggle state lives in `option_rows_renderer_` (one
     // heap-allocated subject per option), never in fixed per-option members.
     helix::Subject filament_mapping_visible_{}; // 1 = filament card visible (AMS+tools)
@@ -980,8 +977,10 @@ class PrintSelectDetailView : public OverlayBase {
     std::optional<helix::build_plate::BedScan> bed_scan_;
     // The plugin was asked for that record and has not finished making it.
     bool record_pending_ = false;
-    // The footer read that can name the plate is in flight.
-    bool plate_read_pending_ = false;
+    // The footer read is in flight.
+    bool footer_read_pending_ = false;
+    // The metadata read is in flight.
+    bool metadata_pending_ = false;
     // Asks again for a record the plugin is still making.
     helix::ui::LvglTimerGuard record_retry_;
     // What the shown file sends, from this view's read or the tools-used
@@ -991,8 +990,8 @@ class PrintSelectDetailView : public OverlayBase {
     std::optional<std::pair<std::string, FileVersion>> tools_sent_attempt_;
     // The read is in flight.
     bool tools_sent_pending_ = false;
-    // The Print readiness timeout gave up waiting on it.
-    bool tools_sent_wait_timed_out_ = false;
+    // The Print readiness timeout gave up waiting on the file's reads.
+    bool facts_wait_timed_out_ = false;
     /// 1 while an enabled plugin declares a print_file menu item: the button row
     /// becomes Delete, more, Print as square icon buttons. Set on every show().
     helix::Subject print_detail_has_plugin_items_{};

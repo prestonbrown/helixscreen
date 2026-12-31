@@ -1132,7 +1132,6 @@
   <translation tag="Checking Spoolman server..." ja="Spoolman サーバーを確認中..."/>
   <translation tag="Checking accelerometer..." ja="加速度センサーを確認中..."/>
   <translation tag="Checking extruders..." ja="エクストルーダーを確認中..."/>
-  <translation tag="Checking filament..." ja="フィラメントを確認中..."/>
   <translation tag="Checking file…" ja="ファイルを確認中…"/>
   <translation tag="Checking for ffmpeg..." ja="ffmpegを確認中..."/>
   <translation tag="Checking for plugin..." ja="プラグインを確認中..."/>

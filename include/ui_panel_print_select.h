@@ -1158,6 +1158,7 @@ class PrintSelectPanel : public PanelBase {
     /// A start that bypasses the Print button (the mapping page's rewrite-and-print) asks the
     /// same question the button does; true when it refused and told the user.
     bool refuse_start_while_printer_busy();
+    [[nodiscard]] bool printer_reachable() const;
     bool refuse_start_with_every_object_picked();
 
     /// post_job @p filename (Moonraker-relative) with the detail view's options.

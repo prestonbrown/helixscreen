@@ -7,7 +7,7 @@ HelixScreen watches a print in three places. Before the print starts it checks t
 <a id="pre-print-filament-check"></a>
 ## Before a Print Starts
 
-When you tap **Print** on a file, HelixScreen runs a series of checks before anything heats up or moves. Most of them only warn: the dialog has a **Cancel** button and a button that starts the print anyway. A few block the print outright. If the file is still being checked when you tap, a **Checking filament...** message appears and the print continues as soon as the check finishes.
+When you tap **Print** on a file, HelixScreen runs a series of checks before anything heats up or moves. Most of them only warn: the dialog has a **Cancel** button and a button that starts the print anyway. A few block the print outright. If the file is still being checked when you tap, the button shows **Checking file…** and the checks above run as soon as the file has been read.
 
 The checks run in this order:
 

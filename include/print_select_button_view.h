@@ -35,6 +35,8 @@ struct PrintSelectButtonInputs {
     /// True while the shown file's operations scan is still reading and an
     /// option as set needs it (a step turned off, a START_PRINT rewrite).
     bool file_check_pending = false;
+    /// True while a tapped Print waits for the shown file's checks.
+    bool start_waiting = false;
     /// True when Moonraker's server.info lists the job_queue component.
     bool job_queue_available = false;
     /// True while an add_job request is on the wire: the button disables for

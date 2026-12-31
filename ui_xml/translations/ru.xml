@@ -1177,7 +1177,6 @@
   <translation tag="Checking Spoolman server..." ru="Проверка сервера Spoolman..."/>
   <translation tag="Checking accelerometer..." ru="Проверка акселерометра..."/>
   <translation tag="Checking extruders..." ru="Проверка экструдеров..."/>
-  <translation tag="Checking filament..." ru="Проверка филамента..."/>
   <translation tag="Checking file…" ru="Проверка файла…"/>
   <translation tag="Checking for ffmpeg..." ru="Поиск ffmpeg..."/>
   <translation tag="Checking for plugin..." ru="Поиск плагина..."/>
