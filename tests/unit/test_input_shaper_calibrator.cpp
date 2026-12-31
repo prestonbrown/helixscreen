@@ -91,14 +91,12 @@ class HomingGateAPI : public MoonrakerAPI {
         return g28_count_;
     }
 
-    /// Answer the held G28 with success, letting the calibrator proceed.
+    /// Home the mock and answer the held G28, letting the calibrator proceed.
     void finish_homing() {
         auto cb = std::move(g28_success_);
         g28_success_ = nullptr;
         g28_error_ = nullptr;
-        if (cb) {
-            cb();
-        }
+        MoonrakerAPI::execute_gcode("G28", std::move(cb), nullptr);
     }
 
     /// Fail the held G28 the way Klipper does when homing aborts.
