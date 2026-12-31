@@ -142,9 +142,7 @@ namespace {
 struct FakeRig {
     bool enabled = true;
     int delay_sec = 300;
-    bool busy = false;
-    bool heating = false;
-    bool held = false;
+    bool busy = false, heating = false, held = false;
     std::string light = "neopixel chamber_light";
     PowerState state = PowerState::On;
     LightLook look{true, 0.6, 0.5, 0.2, 0.1, {"led_effect glow"}};
