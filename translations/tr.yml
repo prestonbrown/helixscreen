@@ -5268,7 +5268,7 @@ translations:
   "Section Detail": "Bölüm Ayrıntısı"
   "Section [{2}] needs the setting '{1}', and the configuration does not have it.": "[{2}] bölümünde '{1}' ayarı gerekli; ancak yapılandırmada yok."
   "Security": "Güvenlik"
-  See or delete your telemetry data: 'Telemetri verilerinizi görün veya silin'
+  "See exactly what data will be sent": "Tam olarak hangi verilerin gönderileceğini görün"
   "See results": "Sonuçları gör"
   "See the log": "Günlüğü görüntüle"
   "See the quick tour of HelixScreen again": "HelixScreen hızlı tanıtımını yeniden izle"

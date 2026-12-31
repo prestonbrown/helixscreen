@@ -958,6 +958,15 @@ class TelemetryManager {
     // whose identity is still the device's own has not finished clearing, and
     // init() finishes it before anything is recorded or sent. All main thread.
 
+    /// Whether the server takes deletion requests. Set together with
+    /// DELETIONS_ENABLED in both workers' wrangler.toml: a refused request
+    /// would look like one waiting for a connection.
+    static constexpr bool kDeletionLive = false;
+
+    /// Whether the app offers Delete My Data: once it is live, or against the
+    /// server HELIX_DELETION_URL names.
+    static bool deletion_offered();
+
     /// What the Telemetry Data screen says about deletion requests.
     struct DeletionStatus {
         bool waiting = false;    ///< a request is still to be accepted by the server

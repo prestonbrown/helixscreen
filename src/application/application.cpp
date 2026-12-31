@@ -754,7 +754,9 @@ int Application::run(int argc, char** argv) {
     // start_auto_send() runs now that discovery has completed.
     TelemetryManager::instance().set_enabled(TelemetryManager::instance().is_enabled());
     // Sends a Delete My Data request still waiting, sharing on or off.
-    TelemetryManager::instance().start_deletion_retries();
+    if (TelemetryManager::deletion_offered()) {
+        TelemetryManager::instance().start_deletion_retries();
+    }
 
     init_sound_services();
 
