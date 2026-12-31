@@ -2,8 +2,7 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
-  <!-- A filament slot picker row that names no slot (Auto, the extra answer,
-       Cancel): the same look as filament_slot_picker_row with only its text.
+  <!-- A filament slot picker row that names no slot (Auto, Cancel): the same look as filament_slot_picker_row with only its text.
        A tap reports $choice through filament_picker_row_cb. A row that can be
        the current answer binds styles.picker_row_selected where it is used. -->
   <api>

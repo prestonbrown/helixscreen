@@ -739,7 +739,7 @@ void pick_toolpath_lane(lv_obj_t* trigger, const std::vector<helix::AvailableSlo
     FilamentSlotPicker::Options options;
     options.highlight_trigger = false;
     if (extra_choice) {
-        options.extra_choice = extra_choice;
+        options.extra_choices = {{extra_choice}};
     }
     options.cancel_choice = lv_tr("Cancel");
     picker->show(

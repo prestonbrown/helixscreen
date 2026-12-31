@@ -81,7 +81,7 @@ bool choose_unload_lane(helix::AmsBackend* backend, lv_obj_t* anchor,
     FilamentSlotPicker::Options options;
     options.title = lv_tr("Which lane is in the toolhead?");
     options.highlight_trigger = false;
-    options.extra_choice = lv_tr("Clear extruder only");
+    options.extra_choices = {{lv_tr("Clear extruder only")}};
     options.cancel_choice = lv_tr("Cancel");
     picker->show(
         lv_screen_active(), anchor, choices, FilamentSlotPicker::Selection{},

@@ -216,6 +216,7 @@
 -   ui_xml/components/heater_preset_strip.xml
 -   ui_xml/components/filament_slot_picker.xml
 -   ui_xml/components/filament_slot_picker_choice.xml
+-   ui_xml/components/filament_slot_picker_extra_row.xml
 -   ui_xml/components/filament_slot_picker_row.xml
 -   ui_xml/components/filament_source_row.xml
 -   ui_xml/components/filament_spool_card.xml
