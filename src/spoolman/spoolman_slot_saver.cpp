@@ -47,15 +47,11 @@ NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo& original, const 
     // A translucent filament carries its alpha in every color, as Spoolman
     // keeps RRGGBBAA: other Spoolman clients see it, and it is the filament's
     // record, so it is what a lane linked to the spool reads back.
-    f.color_hex = color_to_hex(slot.color_rgb, slot.translucent);
-    f.multi_color_hexes = spoolman::normalize_color_list(
-        spoolman::color_list_with_alpha(slot.multi_color_hexes, slot.translucent));
-    if (!f.multi_color_hexes.empty()) {
-        f.multi_color_direction = color_mode::to_spoolman_direction(slot.color_mode);
-        if (f.multi_color_direction.empty()) {
-            f.multi_color_direction = color_mode::to_spoolman_direction(color_mode::kGradient);
-        }
-    }
+    const spoolman::RecordColorFields colors = spoolman::record_color_fields(
+        slot.color_rgb, slot.multi_color_hexes, slot.color_mode, slot.translucent);
+    f.color_hex = colors.color_hex;
+    f.multi_color_hexes = colors.multi_color_hexes;
+    f.multi_color_direction = colors.direction;
 
     // A spool name that is only the material names nothing Spoolman's own
     // material field does not, and one from before a brand, material or
@@ -532,7 +528,9 @@ const SpoolInfo* SpoolmanSlotSaver::find_unheld_spool(const std::vector<SpoolInf
         return wanted_list.empty()
                    ? list.empty() && !wanted_color.empty() &&
                          spoolman::normalize_color_hex(spool.color_hex) == wanted_color
-                   : list == wanted_list;
+                   : list == wanted_list &&
+                         color_mode::to_spoolman_direction(spool.multi_color_direction) ==
+                             color_mode::to_spoolman_direction(filament.multi_color_direction);
     };
     const SpoolInfo* best = nullptr;
     // A spool of unknown weight sorts after every known one.

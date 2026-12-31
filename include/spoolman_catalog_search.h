@@ -77,6 +77,18 @@ std::string color_list_with_alpha(const std::string& csv, bool translucent);
 /// helix::kTranslucentFilamentAlpha appended ("FF000080") for a translucent one.
 std::string color_hex_for(uint32_t rgb, bool translucent);
 
+/// A filament record's color fields in Spoolman's spelling, which the local registry shares.
+struct RecordColorFields {
+    std::string color_hex;         ///< the first color, alpha last when translucent
+    std::string multi_color_hexes; ///< empty for one color
+    std::string direction;         ///< "longitudinal" or "coaxial", empty for one color
+};
+
+/// The fields for @p rgb, or for the two or more colors of @p multi_color_hexes running as
+/// @p mode says (gradient when it says nothing).
+RecordColorFields record_color_fields(uint32_t rgb, const std::string& multi_color_hexes,
+                                      const std::string& mode, bool translucent);
+
 /// @p name trimmed, case-folded and with each whitespace run collapsed to
 /// one space: the form two filament names are compared in.
 std::string normalized_name(const std::string& name);

@@ -114,17 +114,23 @@ int newest_id(const std::vector<SpoolInfo>& spools) {
 /// Whether two adds describe one spool. Its weight does not count: filament is used, and the
 /// size corrected, between two tries.
 bool adds_same_spool(const SlotInfo& a, const SlotInfo& b) {
-    return !spool_change::contents_differ(a, b) || spool_change::only_weight_differs(a, b);
+    return a.color_mode == b.color_mode && a.translucent == b.translucent &&
+           (!spool_change::contents_differ(a, b) || spool_change::only_weight_differs(a, b));
 }
 
 /// Whether @p spool reads as the record @p draft asks for.
 bool made_from(const SpoolInfo& spool, const SpoolInfo& draft) {
+    // Both spellings drop an opaque alpha, so a translucent color stays its own.
     const auto hex = [](const std::string& color) {
-        return helix::spoolman::normalize_color_hex(color).substr(0, 6);
+        return helix::spoolman::normalize_color_hex(color);
     };
     return helix::text_io::equals_ignore_case(spool.material, draft.material) &&
            helix::text_io::equals_ignore_case(spool.vendor, draft.vendor) &&
-           hex(spool.color_hex) == hex(draft.color_hex);
+           hex(spool.color_hex) == hex(draft.color_hex) &&
+           helix::spoolman::normalize_color_list(spool.multi_color_hexes) ==
+               helix::spoolman::normalize_color_list(draft.multi_color_hexes) &&
+           (draft.multi_color_hexes.empty() ||
+            spool.multi_color_direction == draft.multi_color_direction);
 }
 
 /// Whether a lane that held @p was and gave its spool up still reads that way: nothing is

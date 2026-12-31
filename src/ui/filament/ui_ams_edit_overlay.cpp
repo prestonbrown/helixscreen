@@ -396,6 +396,7 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, EditorEvent::Entry ent
     const bool no_place = !place_.commit;
     lv_subject_set_int(&no_place_subject_, no_place ? 1 : 0);
     lv_subject_set_int(&add_to_spoolman_subject_, no_place ? 1 : 0);
+    update_color_row();
     lv_subject_set_int(&print_label_subject_, 0);
     update_empty_page();
     render();
@@ -2831,6 +2832,18 @@ bool AmsEditOverlay::multi_color_capable() const {
         backend && backend->stores_multi_color()) {
         return true;
     }
+    // A new spool also holds what the record Save creates for it holds, as save_new_spool()
+    // picks one.
+    if (editor_.state.is_new) {
+        if (spoolman_set_up() && lv_subject_get_int(add_to_spoolman_subject_.get()) == 1) {
+            return true;
+        }
+#if !defined(HELIX_PLATFORM_ESP32) // the K-Touch image has no spool registry
+        if (!spoolman_set_up() && registry_picker_source() != nullptr) {
+            return true;
+        }
+#endif
+    }
     auto* spoolman = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     return form_.working.spoolman_id > 0 && spoolman && lv_subject_get_int(spoolman) == 1;
 }
@@ -3264,7 +3277,8 @@ void AmsEditOverlay::update_color_row() {
     const bool capable = multi_color_capable();
     // A list the lane cannot store shows read-only (the spool drawing's split)
     // behind one dot, like a single color, and a pick replaces it.
-    const bool multi = colors.size() >= 2;
+    // A new spool shows only what Save keeps: an untracked one on a one-color lane is one.
+    const bool multi = colors.size() >= 2 && (capable || !editor_.state.is_new);
     const bool editable = multi && capable;
     const int dots = editable ? shown_colors() : 1;
     selected_seg_ = std::clamp(selected_seg_, 0, dots - 1);
@@ -4136,6 +4150,8 @@ void AmsEditOverlay::register_callbacks() {
              }
          }},
         {"ams_edit_add_color_cb", [](lv_event_t*) { get_ams_edit_overlay().add_color(); }},
+        {"ams_edit_add_to_spoolman_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().update_color_row(); }},
         {"ams_edit_translucent_cb",
          [](lv_event_t* e) {
              get_ams_edit_overlay().handle_translucent(

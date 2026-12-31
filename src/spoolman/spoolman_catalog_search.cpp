@@ -148,6 +148,21 @@ std::string normalize_color_list(const std::string& csv) {
     return count >= 2 ? out : std::string{};
 }
 
+RecordColorFields record_color_fields(uint32_t rgb, const std::string& multi_color_hexes,
+                                      const std::string& mode, bool translucent) {
+    RecordColorFields f;
+    f.color_hex = color_hex_for(rgb, translucent);
+    f.multi_color_hexes =
+        normalize_color_list(color_list_with_alpha(multi_color_hexes, translucent));
+    if (!f.multi_color_hexes.empty()) {
+        f.direction = helix::color_mode::to_spoolman_direction(mode);
+        if (f.direction.empty()) {
+            f.direction = helix::color_mode::to_spoolman_direction(helix::color_mode::kGradient);
+        }
+    }
+    return f;
+}
+
 const FilamentInfo* find_matching_filament(const std::vector<FilamentInfo>& filaments,
                                            const std::string& material, const std::string& name,
                                            const std::string& color_hex,

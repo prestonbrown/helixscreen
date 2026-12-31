@@ -5,6 +5,7 @@
 
 #include "core/text_io.h"
 #include "lane_translation.h"
+#include "spoolman_catalog_search.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -149,7 +150,11 @@ SpoolInfo spool_drafted_from_lane(const SlotInfo& lane) {
     draft.vendor = helix::text_io::equals_ignore_case(lane.brand, "Generic") ? "" : lane.brand;
     draft.filament_name = lane.spool_name.empty() ? lane.product_name : lane.spool_name;
     if (ams::is_declarable_color(lane.color_rgb)) {
-        draft.color_hex = record_color(lane.color_rgb);
+        const spoolman::RecordColorFields colors = spoolman::record_color_fields(
+            lane.color_rgb, lane.multi_color_hexes, lane.color_mode, lane.translucent);
+        draft.color_hex = colors.color_hex;
+        draft.multi_color_hexes = colors.multi_color_hexes;
+        draft.multi_color_direction = colors.direction;
     }
     draft.initial_weight_g = lane.total_weight_g > 0.0f ? lane.total_weight_g : kDefaultSpoolGrams;
     draft.remaining_weight_g =

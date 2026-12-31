@@ -704,6 +704,24 @@ TEST_CASE_METHOD(QueueFixture, "a new brand and filament are made once over a re
     CHECK(mock.created_filaments.size() == 2);
 }
 
+TEST_CASE_METHOD(QueueFixture, "a new coaxial translucent spool sends every color and how they run",
+                 "[live_save][ams]") {
+    describe_lane(1, "PLA", 1000.0f);
+    SpoolChange add = change_for(1, SpoolOp::CreateSpoolman);
+    add.wanted.brand = "Push Plastic";
+    add.wanted.color_rgb = 0xFF0000;
+    add.wanted.multi_color_hexes = "#FF0000,#0000FF";
+    add.wanted.color_mode = "coaxial";
+    add.wanted.translucent = true;
+    submit_watched(add);
+    settle();
+
+    const auto& made = client.spoolman_mock().created_filaments;
+    REQUIRE(made.size() == 1);
+    CHECK(made[0]["multi_color_hexes"] == "FF000080,0000FF80");
+    CHECK(made[0]["multi_color_direction"] == "coaxial");
+}
+
 TEST_CASE_METHOD(QueueFixture, "a spool Spoolman already has is offered before a new one is made",
                  "[live_save][ams][spool_match]") {
     // The dialog is the app's XML; the theme behind it initializes with no screen up.
