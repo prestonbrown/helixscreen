@@ -322,7 +322,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
     lv_color_t tertiary = theme_manager_parse_hex_color(palette.tertiary.c_str());
 
     // Compute knob color: brighter of primary vs tertiary
-    lv_color_t knob_color = theme_compute_more_saturated(primary, tertiary);
+    lv_color_t knob_color = helix::handle_color(primary, secondary, tertiary, text_primary);
 
     // ==========================================================================
     // LABELS - Use font-based detection instead of name matching
@@ -428,7 +428,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
     // Sliders - track, indicator, knob
     if (lv_obj_check_type(obj, &lv_slider_class)) {
         set_palette_color(obj, LV_STYLE_BG_COLOR, border, LV_PART_MAIN);
-        set_palette_color(obj, LV_STYLE_BG_COLOR, secondary, LV_PART_INDICATOR);
+        set_palette_color(obj, LV_STYLE_BG_COLOR, primary, LV_PART_INDICATOR);
         set_palette_color(obj, LV_STYLE_BG_COLOR, knob_color, LV_PART_KNOB);
         set_palette_color(obj, LV_STYLE_SHADOW_COLOR, screen_bg, LV_PART_KNOB);
         return;

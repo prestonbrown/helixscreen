@@ -115,15 +115,8 @@ static void update_handle_styles(const theme_palette_t* palette, int border_radi
     bool bar_knob = (runtime().active_theme.properties.handle_style == "bar");
     int32_t slider_knob_radius = bar_knob ? 2 : LV_RADIUS_CIRCLE;
 
-    // Resolve handle color token to palette color
-    lv_color_t knob_color = palette->primary;
-    const auto& hc = runtime().active_theme.properties.handle_color;
-    if (hc == "text")
-        knob_color = palette->text;
-    else if (hc == "secondary")
-        knob_color = palette->secondary;
-    else if (hc == "tertiary")
-        knob_color = palette->tertiary;
+    const lv_color_t knob_color =
+        helix::handle_color(palette->primary, palette->secondary, palette->tertiary, palette->text);
 
     // Switch knob: handle_color marks ON; OFF is neutral so position is not the only cue
     // (a light outlined knob in light mode, muted grey in dark). Always round (no bar style).

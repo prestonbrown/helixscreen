@@ -741,14 +741,7 @@ int theme_compute_saturation(lv_color_t c);
  */
 lv_color_t theme_compute_more_saturated(lv_color_t a, lv_color_t b);
 
-/**
- * @brief Get the computed knob color for switches/sliders
- *
- * Returns the more saturated of primary vs tertiary colors from the current theme.
- * Used for switch and slider handle styling to ensure consistent appearance.
- *
- * @return Knob color (more saturated of primary/tertiary)
- */
+/// Color of switch and slider handles in the current theme and mode (helix::handle_color).
 lv_color_t theme_get_knob_color();
 
 /**
@@ -808,6 +801,11 @@ inline constexpr double kFieldOutlineContrastThreshold = 3.0;
 /// Contrast a chart's data curve must reach on its plot: WCAG 1.4.11 non-text
 /// contrast for a graphical object.
 inline constexpr double kChartCurveContrastThreshold = 3.0;
+
+/// Color of switch and slider handles: the palette color the active theme's `handle_color`
+/// names, primary when it names none.
+lv_color_t handle_color(lv_color_t primary, lv_color_t secondary, lv_color_t tertiary,
+                        lv_color_t text);
 
 /// Outline colour for unfilled input fields. Starts from the palette's
 /// text_subtle and shifts it the least amount needed to clear 3:1 against the
