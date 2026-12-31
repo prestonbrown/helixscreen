@@ -467,7 +467,7 @@ struct TwoHeads {
             REQUIRE(harness->apply_user_edit(slot, info).success());
         };
         load(0, "PLA", 205);
-        load(1, "PETG", 240);
+        load(1, "ASA", 260); // the ABS chip stands for it too
         auto& tools = ToolState::instance();
         tools.deinit_subjects();
         tools.init_subjects(false);
@@ -496,15 +496,15 @@ TEST_CASE_METHOD(TunerFixture, "the PA setup takes the tuned head's spool until 
     CHECK(chip_name() == "PLA");
     CHECK(overlay.nozzle_temp_for_test() == 205);
     overlay.select_head_for_test(1); // not the active tool
-    CHECK(chip_name() == "PETG");
-    CHECK(overlay.nozzle_temp_for_test() == 240);
+    CHECK(chip_name() == "ABS");
+    CHECK(overlay.nozzle_temp_for_test() == 260);
     overlay.select_head_for_test(0);
     CHECK(chip_name() == "PLA");
     CHECK(overlay.nozzle_temp_for_test() == 205);
 
     int other = -1;
     for (int i = 0; i < helix::presets::kPresetCount && other < 0; ++i) {
-        if (helix::presets::name(i) != "PLA" && helix::presets::name(i) != "PETG" &&
+        if (helix::presets::name(i) != "PLA" && helix::presets::name(i) != "ABS" &&
             helix::presets::slot_temps(i)) {
             other = i;
         }
@@ -518,7 +518,7 @@ TEST_CASE_METHOD(TunerFixture, "the PA setup takes the tuned head's spool until 
     // Closing the tuner forgets the tap.
     overlay.cleanup();
     overlay.on_activate();
-    CHECK(chip_name() == "PETG");
+    CHECK(chip_name() == "ABS");
     overlay.cleanup();
 }
 
