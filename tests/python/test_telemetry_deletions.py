@@ -167,7 +167,7 @@ def test_dry_run_changes_nothing(fake, tmp_path):
 def test_five_percent_is_filled_by_the_smallest_requests_first(fake, tmp_path):
     fake.pending.add(KEPT)
     fake.files.update({f"events/2026/12/29/17986000000{n}-abcdef.json": [event("c" * 64)] for n in range(10, 70)})
-    assert run(fake, tmp_path, "--apply") == 2
+    assert run(fake, tmp_path, "--apply") == 3
     assert fake.pending == {GONE}  # 5% of 64 takes KEPT's two files or GONE's three, not all four
     assert name(1, GONE_TAG) in fake.files and name(4) not in fake.files
 
@@ -178,7 +178,7 @@ def test_five_percent_is_filled_by_the_smallest_requests_first(fake, tmp_path):
 )
 def test_a_failure_leaves_the_request_pending_and_the_next_run_completes_it(fake, tmp_path, path):
     fake.fail.add(path)
-    assert run(fake, tmp_path, *APPLY) == 1
+    assert run(fake, tmp_path, *APPLY) == 3
     assert fake.pending == {GONE}
     fake.fail.clear()
     assert run(fake, tmp_path, *APPLY) == 0
@@ -198,7 +198,7 @@ def test_a_failure_leaves_the_request_pending_and_the_next_run_completes_it(fake
 )
 def test_it_checks_for_itself_that_nothing_is_left(fake, tmp_path, path):
     fake.ignore.add(path)
-    assert run(fake, tmp_path, *APPLY) == 1
+    assert run(fake, tmp_path, *APPLY) == 3
     assert fake.pending == {GONE}
 
 
@@ -215,7 +215,7 @@ def test_a_damaged_copy_is_downloaded_again_and_else_holds_every_request(fake, t
 def test_an_unreadable_old_bundle_holds_every_request(fake, tmp_path):
     fake.bundles["OLDBAD11"] = ("", None)
     for _ in range(2):  # it is not remembered as nobody's
-        assert run(fake, tmp_path, *APPLY) == 1 and fake.pending == {GONE}
+        assert run(fake, tmp_path, *APPLY) == 3 and fake.pending == {GONE}
 
 
 def test_nothing_outside_the_mirror_is_touched(fake, tmp_path):
@@ -228,6 +228,24 @@ def test_nothing_outside_the_mirror_is_touched(fake, tmp_path):
     (mirror / "events/2026/12/31").symlink_to(outside)
     assert run(fake, mirror, *APPLY) == 1
     assert victim.exists() and len(fake.files) == 4 and fake.pending == {GONE}
+
+
+def test_trim_takes_only_unlisted_files_of_finally_totaled_months(fake, tmp_path):
+    fake.pending.clear()
+    totals = tmp_path / "totals"
+    totals.mkdir()
+    (totals / "2020-01.json").write_text('{"final": true}')
+    (totals / "2020-02.json").write_text('{"final": false}')
+    old = [f"events/2020/{m}/15/1579000000000-abcdef.json" for m in ("01", "02", "03")]
+    listed = "events/2020/01/15/1579000000001-abcdef.json"
+    fake.files[listed] = [event(KEPT)]
+    for key in old:
+        (tmp_path / key).parent.mkdir(parents=True)
+        (tmp_path / key).write_text("[]")
+    flags = ("--trim-totals", str(totals))
+    assert run(fake, tmp_path, *flags) == 0 and all((tmp_path / k).exists() for k in old)
+    assert run(fake, tmp_path, *flags, "--apply") == 0
+    assert [(tmp_path / k).exists() for k in [*old, listed]] == [False, True, True, True]
 
 
 def test_an_old_bundle_is_read_once(fake, tmp_path):

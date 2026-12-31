@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs helix-telemetry-daily.service. 09:30 UTC is well away from the telemetry
+# worker's 02:10 UTC run, which rewrites the same first-seen register.
+[Unit]
+Description=Daily HelixScreen telemetry run
+
+[Timer]
+OnCalendar=*-*-* 09:30:00 UTC
+# A run missed while the machine was off happens at the next start.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

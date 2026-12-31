@@ -9,6 +9,13 @@ A device that fails any step stays pending and is tried again on the next run.
 So does every device while an event file or an old debug bundle cannot be read.
 One run touches at most 5% of all event files, the smallest requests first.
 
+With --trim-totals DIR, event files over 365 days old are then deleted from the
+mirror, for months whose totals in DIR are final and only once the worker no
+longer lists them.
+
+Exit: 0 done; 3 the mirror is whole and some request is left pending; 1 (or any
+other) a failure after which the mirror may be short of files.
+
 The mirror is brought up to date first, in a dry run too: every event file the
 worker lists and the mirror lacks is downloaded. The job proves what each event
 file holds by reading that copy; the worker checks only the file's name and tag.
@@ -49,6 +56,9 @@ MAX_BUNDLE_BYTES = 16 * 1024 * 1024
 # An upload that passed the worker's marker check just before a request may still
 # be on its way to storage; a request this young waits for the next run.
 MIN_AGE_MINUTES = 10
+KEEP_DAYS = 365
+EXIT_INCOMPLETE = 1
+EXIT_PENDING = 3
 
 
 class JobError(Exception):
@@ -344,7 +354,44 @@ def pending_ids(telemetry, min_age):
     return ids
 
 
+def final_totals(totals_dir, month):
+    try:
+        totals = json.loads((Path(totals_dir) / f"{month}.json").read_text(encoding="utf-8"))
+        return totals.get("final") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def trim(mirror, totals_dir, listed, apply):
+    """Deletes the mirror's event files over KEEP_DAYS old. A month without final
+    totals keeps its files: they are all that is left to total it from."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).strftime("events/%Y/%m/%d/")
+    months, still_listed = {}, 0
+    for key in mirror.keys():
+        if key >= cutoff:
+            continue
+        if key in listed:
+            # The next run would only download it again.
+            still_listed += 1
+        else:
+            months.setdefault(f"{key[7:11]}-{key[12:14]}", []).append(key)
+    for month, keys in sorted(months.items()):
+        if not final_totals(totals_dir, month):
+            log(f"trim: {month} has no final totals, {len(keys)} files kept")
+            continue
+        log(f"trim: {month}: {len(keys)} files {'deleted' if apply else 'would be deleted'}")
+        if apply:
+            for key in keys:
+                mirror.delete(key)
+    if still_listed:
+        log(
+            f"trim: {still_listed} files over {KEEP_DAYS} days old are still listed by the"
+            " server, so its age rule is not working; kept"
+        )
+
+
 def run(telemetry, crash, mirror, apply, allow_large, min_age):
+    """(exit code, the event files the server listed last)"""
     ids = pending_ids(telemetry, min_age)
 
     on_server, strange = list_event_keys(telemetry)
@@ -354,7 +401,7 @@ def run(telemetry, crash, mirror, apply, allow_large, min_age):
     if strange:
         raise JobError(f"{strange} files under events/ have names this job does not know")
     if not ids:
-        return 0
+        return 0, on_server
 
     found, unreadable, bad = scan(telemetry, mirror, ids)
     tags, bad_bundles = bundle_tags(crash, mirror.root / BUNDLE_CACHE)
@@ -382,7 +429,7 @@ def run(telemetry, crash, mirror, apply, allow_large, min_age):
         touched |= files.keys()
     if not apply:
         log("dry run: nothing deleted (--apply deletes)")
-        return 0
+        return EXIT_INCOMPLETE if bad else 0, on_server
     held = [] if allow_large else large
     ids = [d for d in ids if d not in held]
 
@@ -437,8 +484,9 @@ def run(telemetry, crash, mirror, apply, allow_large, min_age):
     log(f"finished {len(ids) - len(failed)} of {len(ids)} requests")
     if held:
         log(f"{len(held)} requests left pending by the {MAX_SHARE:.0%} limit")
-        return 2
-    return 1 if failed else 0
+    if bad:
+        return EXIT_INCOMPLETE, after
+    return EXIT_PENDING if held or failed else 0, after
 
 
 def main(argv=None):
@@ -450,13 +498,15 @@ def main(argv=None):
     parser.add_argument("--allow-large", action="store_true", help="allow touching over 5%% of all files")
     parser.add_argument("--min-age-minutes", type=float, default=MIN_AGE_MINUTES, help="skip newer requests")
     parser.add_argument("--mirror", default=root / ".telemetry-data", help="mirror folder (holds events/)")
+    parser.add_argument("--trim-totals", metavar="DIR", help="delete old mirror files of finally totaled months")
     parser.add_argument("--telemetry-url", default="https://telemetry.helixscreen.org")
     parser.add_argument("--crash-url", default="https://crash.helixscreen.org")
     args = parser.parse_args(argv)
 
     key = os.environ.get("HELIX_TELEMETRY_ADMIN_KEY")
     if not key:
-        parser.error("HELIX_TELEMETRY_ADMIN_KEY is not set")
+        log("failed: HELIX_TELEMETRY_ADMIN_KEY is not set")
+        return EXIT_INCOMPLETE
     telemetry = Server(args.telemetry_url, "X-API-Key", key)
     crash = Server(args.crash_url, "X-Admin-Key", os.environ.get("HELIX_ADMIN_KEY") or key)
 
@@ -467,11 +517,16 @@ def main(argv=None):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 log("another run holds the lock")
-                return 1
-            return run(telemetry, crash, mirror, args.apply, args.allow_large, args.min_age_minutes)
+                return EXIT_INCOMPLETE
+            status, listed = run(
+                telemetry, crash, mirror, args.apply, args.allow_large, args.min_age_minutes
+            )
+            if args.trim_totals and status != EXIT_INCOMPLETE:
+                trim(mirror, args.trim_totals, listed, args.apply)
+            return status
     except Exception as e:
         log(f"failed: {safe_message(e)}")
-        return 1
+        return EXIT_INCOMPLETE
 
 
 if __name__ == "__main__":

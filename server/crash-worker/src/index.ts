@@ -1276,12 +1276,15 @@ function extractBundleMetadata(text: string): { metadata: BundleMetadata; device
   const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
   const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
   const rawNote = typeof json.user_note === "string" ? scrubNote(json.user_note) : "";
+  // The uploader chooses every value: only a string is taken.
+  const stringOr = (value: unknown, fallback = "unknown"): string =>
+    typeof value === "string" && value ? value : fallback;
   const metadata = {
-    version: (json.version as string) || "unknown",
-    printer_model: printerInfo?.model || "unknown",
-    klipper_version: printerInfo?.klipper_version || "unknown",
-    platform: systemInfo?.platform || "unknown",
-    timestamp: (json.timestamp as string) || new Date().toISOString(),
+    version: stringOr(json.version),
+    printer_model: stringOr(printerInfo?.model),
+    klipper_version: stringOr(printerInfo?.klipper_version),
+    platform: stringOr(systemInfo?.platform),
+    timestamp: stringOr(json.timestamp, new Date().toISOString()),
     user_note: rawNote.slice(0, 500),
   };
   return { metadata, deviceId: typeof json.device_id === "string" ? json.device_id : "" };
@@ -1313,11 +1316,11 @@ async function sendBundleNotification(
     <h2>New Debug Bundle Uploaded</h2>
     <table style="border-collapse: collapse; font-family: monospace;">
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Share Code</td><td>${shareCode}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Version</td><td>${metadata.version}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Printer</td><td>${metadata.printer_model}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Klipper</td><td>${metadata.klipper_version}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Platform</td><td>${metadata.platform}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Time</td><td>${metadata.timestamp}</td></tr>${metadata.user_note ? `
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Version</td><td>${escapeHtml(metadata.version)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Printer</td><td>${escapeHtml(metadata.printer_model)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Klipper</td><td>${escapeHtml(metadata.klipper_version)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Platform</td><td>${escapeHtml(metadata.platform)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Time</td><td>${escapeHtml(metadata.timestamp)}</td></tr>${metadata.user_note ? `
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">User Note</td><td>${escapeHtml(metadata.user_note)}</td></tr>` : ""}
     </table>
     <p style="margin-top: 16px;">Retrieve with:</p>
