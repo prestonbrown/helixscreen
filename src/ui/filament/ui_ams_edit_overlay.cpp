@@ -354,7 +354,10 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, EditorEvent::Entry ent
     (void)step(editor_, open); // enter_editor() fetches the record, the list loads below
     rest_selection();
     enter_editor();
-    lv_subject_set_int(&add_to_spoolman_subject_, 0);
+    // A new spool for no place exists only in the source it is added to: nothing to untick.
+    const bool no_place = !place_.commit;
+    lv_subject_set_int(&no_place_subject_, no_place ? 1 : 0);
+    lv_subject_set_int(&add_to_spoolman_subject_, no_place ? 1 : 0);
     lv_subject_set_int(&print_label_subject_, 0);
     update_empty_page();
     render();
@@ -683,6 +686,7 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(last_material_subject_, last_material_buf_, "",
                                   "ams_edit_last_material", subjects_);
         UI_MANAGED_SUBJECT_INT(add_to_spoolman_subject_, 0, "ams_edit_add_to_spoolman", subjects_);
+        UI_MANAGED_SUBJECT_INT(no_place_subject_, 0, "ams_edit_no_place", subjects_);
         UI_MANAGED_SUBJECT_INT(adding_subject_, 0, "ams_edit_adding", subjects_);
         UI_MANAGED_SUBJECT_INT(print_label_subject_, 0, "ams_edit_print_label", subjects_);
         UI_MANAGED_SUBJECT_INT(dirty_subject_, 0, "ams_edit_dirty", subjects_);
@@ -1296,8 +1300,10 @@ void AmsEditOverlay::save_new_spool(bool add_to_spoolman) {
     } else if (!spoolman_set_up() && registry_picker_source() != nullptr) {
         handle_add_to_registry();
 #endif
-    } else {
+    } else if (place_.commit) {
         handle_assign_local();
+    } else {
+        show_save_problem(lv_tr("Couldn't add the spool."));
     }
 }
 
@@ -3265,7 +3271,8 @@ void AmsEditOverlay::ask_discard() {
     opts.on_dismiss = [answer] { answer(EditorEvent::Kind::Dismiss); };
     opts.on_cancel = [answer] { answer(EditorEvent::Kind::Dismiss); };
     opts.owner_token = object_lifetime_.token();
-    const std::string place = editor_lane_label(slot_index_);
+    // A spool added for no place has no name to put in the question.
+    const std::string place = place_.commit ? editor_lane_label(slot_index_) : std::string();
     const std::string message =
         place.empty()
             ? std::string(lv_tr("Your changes won't be saved."))

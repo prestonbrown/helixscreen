@@ -575,9 +575,13 @@ void SpoolSaveQueue::offer_existing_or_create(const std::shared_ptr<Run>& run,
                                               const std::vector<SpoolInfo>& spools) {
     const SpoolChange& change = run->change;
     const spool_change::RecordEdit edit = spool_change::record_edit(change);
-    const SpoolInfo* match = SpoolmanSlotSaver::find_unheld_spool(
-        spools, held_spool_ids(), edit.to.brand,
-        SpoolmanSlotSaver::new_filament_for(edit.from, edit.to), change.chosen_filament_id);
+    // With no place to put it in, a new spool is one more spool, not one Spoolman has.
+    const SpoolInfo* match = change.commit
+                                 ? SpoolmanSlotSaver::find_unheld_spool(
+                                       spools, held_spool_ids(), edit.to.brand,
+                                       SpoolmanSlotSaver::new_filament_for(edit.from, edit.to),
+                                       change.chosen_filament_id)
+                                 : nullptr;
     if (!match) {
         save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
         return;

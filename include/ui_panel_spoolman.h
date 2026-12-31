@@ -146,6 +146,7 @@ class SpoolmanPanel : public OverlayBase {
     helix::LinkedSpool external_link_; ///< the external spool the list was last read for
     void watch_places();
     /// Set by before_show(): the next activation is a fresh open, not an uncover.
+    bool show_top_ = false; ///< the next reload starts at the top of the list
     bool fresh_open_ = false;
     /// The spool editor or the scanner is over the list: the list, source and filters stay
     /// as they are.

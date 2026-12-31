@@ -657,7 +657,7 @@
         <lv_checkbox name="add_to_spoolman_check"
                      text="Add to Spoolman" bind_checked="ams_edit_add_to_spoolman" ext_click_area="#ams_edit_check_hit"
                      hidden="true">
-          <bind_flag_if cond="ams_edit_adding eq 0 or printer_has_spoolman eq 0" flag="hidden"/>
+          <bind_flag_if cond="ams_edit_adding eq 0 or printer_has_spoolman eq 0 or ams_edit_no_place eq 1" flag="hidden"/>
         </lv_checkbox>
         <!-- Prints the spool's label once Save has written it. -->
         <lv_checkbox name="print_label_check"
