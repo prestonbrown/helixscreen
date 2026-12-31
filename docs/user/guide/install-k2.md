@@ -2,6 +2,8 @@
 
 How to run HelixScreen on the touchscreen of a Creality K2, K2 Plus or K2 Pro, on Creality's stock firmware: install, update and remove it. No community firmware is needed; the stock firmware already includes Moonraker.
 
+> **On Jacobean's firmware?** It installs HelixScreen for you. See [Jacobean's Firmware](#jacobeans-firmware); the rest of this page is for stock firmware.
+
 > **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) updates HelixScreen on a K2. Install and remove it with this guide. See [With the Easy Installer](#with-the-easy-installer).
 
 ## What You Need
@@ -69,6 +71,18 @@ Then the Home screen appears. Worth doing first:
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 
 The K2's screen is a portrait panel turned to landscape in software, which is the supported setup. On this slower processor, HelixScreen may tone down animations and the 3D bed mesh view.
+
+---
+
+## Jacobean's Firmware
+
+[Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) is a community replacement for Creality's firmware on the K2 Plus and K2 Pro, with its own CFS control, motor control and power-loss recovery. Creality's firmware stays on the printer, and you can switch back to it.
+
+1. Follow [its install guide](https://jacob10383.github.io/k2-plus-custom-firmware/install/). HelixScreen is installed along with it.
+2. HelixScreen recognizes the firmware by itself and names the printer **Creality K2 Plus (Jacobean firmware)** or **Creality K2 Pro (Jacobean firmware)**.
+3. Update HelixScreen from **Settings > Updates**, as on stock firmware.
+
+HelixScreen is tested with it on a K2 Plus. K2 Pro support in the firmware is newer and has had far less testing. What HelixScreen does with its CFS module is under [Supported Printers](supported-printers.md#creality-k2--k2-plus--k2-pro).
 
 ---
 

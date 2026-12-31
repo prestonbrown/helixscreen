@@ -4,6 +4,8 @@ How to run HelixScreen on the built-in 4.3" touchscreen of a FlashForge Adventur
 
 > **Easy installer:** once ZMOD 1.7.5 or newer is on the printer, the [HelixScreen easy installer](https://helixscreen.org/installer/) turns HelixScreen on and updates it for you: see [With the Easy Installer](#with-the-easy-installer). It does not install ZMOD itself.
 
+> **On Kiln OS?** HelixScreen is already there. See [Kiln OS](#kiln-os); the rest of this page is for ZMOD.
+
 ## What You Need
 
 - A FlashForge Adventurer 5X on your network.
@@ -112,6 +114,14 @@ cp /srv/helixscreen/install.sh /tmp/install.sh && sh /tmp/install.sh --uninstall
 To keep the printer's stock screen without uninstalling, `DISPLAY_ON` from the Fluidd or Mainsail console is enough.
 
 ---
+
+## Kiln OS
+
+[Kiln OS](https://github.com/kilnos-labs/kiln-os) is another community firmware for the Adventurer 5X. It replaces the whole system on the printer and comes with HelixScreen, so there is nothing to install from this page. Follow [Kiln's install guide](https://github.com/kilnos-labs/kiln-os/blob/main/docs/install.md).
+
+- **It is Kiln's own build**, with changes made for this printer. Its version can differ from the newest HelixScreen release, and some screens differ from this guide.
+- **Updates come with Kiln OS.** Don't run the HelixScreen installer on it.
+- **Something wrong?** Report it to [Kiln OS](https://github.com/kilnos-labs/kiln-os/issues) first.
 
 ## Notes
 
