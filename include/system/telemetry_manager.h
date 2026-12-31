@@ -1268,6 +1268,11 @@ class TelemetryManager {
     /// The body of build_batch() and claim_batch(). Caller holds mutex_.
     nlohmann::json front_batch_locked() const;
 
+    /// Drop every queued event but the newest crash, on disk too. Consent to a
+    /// crash report covers that crash, not the events queued before usage
+    /// sharing was turned off. Call only while no send is running.
+    void keep_only_newest_crash();
+
     /// Clear the in-flight mark once a send has finished with its batch.
     void release_in_flight();
 

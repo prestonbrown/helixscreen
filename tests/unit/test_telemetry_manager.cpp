@@ -679,6 +679,24 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Bundle consent: events queued before sharing was turned off are never sent",
+                 "[telemetry][crash][consent]") {
+    auto& tm = enabled_telemetry();
+    TelemetryManagerTestAccess::disable_network(tm);
+    tm.record_memory_snapshot("session_start");
+    tm.record_hardware_profile();
+    REQUIRE(tm.queue_size() == 2);
+    tm.set_enabled(false);
+
+    write_file("crash.txt", "signal:11\nname:SIGSEGV\nversion:0.14.0\n");
+    REQUIRE(tm.enqueue_crash_event_unconditional());
+    tm.try_send(/*force=*/true);
+
+    REQUIRE(tm.queue_size() == 1);
+    CHECK(tm.get_queue_snapshot()[0]["event"] == "crash");
+}
+
 // Hardware Profile Event [telemetry][hardware]
 
 // Settings Snapshot Event [telemetry][settings]
