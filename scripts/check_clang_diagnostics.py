@@ -314,21 +314,28 @@ def build_header_map(root: str, dep_root: str | None = None) -> dict[str, set[st
 
 
 
-def library_header_users(header: str, root: str) -> list[str]:
-    """The src/ TUs that name a header under lib/ by its path there.
+def naming_users(header: str, root: str) -> list[str]:
+    """The src/ TUs that name a header, or a header that does.
 
-    lib/ is an -isystem directory, so -MMD leaves its headers out of every .d file and
-    build_header_map() can never resolve one.
+    For the headers build_header_map() cannot resolve: those under lib/, an -isystem
+    directory -MMD leaves out of every .d file, and all of them in a tree without a build.
     """
-    rel = os.path.relpath(header, root)
-    if not rel.startswith("lib/"):
-        return []
-    found = git(root, "grep", "-lF", "-e", rel[len("lib/"):], "--", "src")
-    return sorted(
-        os.path.realpath(os.path.join(root, f))
-        for f in found.splitlines()
-        if f.endswith(TU_EXTENSIONS)
-    )
+    todo, seen, tus = [os.path.relpath(header, root)], set(), set()
+    while todo and not tus:
+        rel = todo.pop(0)
+        if rel in seen:
+            continue
+        seen.add(rel)
+        if rel.startswith("lib/"):  # one may be named by a -D or #define, not an #include
+            pattern = re.escape(rel[len("lib/"):])
+        else:
+            pattern = f'#include ["<](.*/)?{re.escape(os.path.basename(rel))}[">]'
+        for f in git(root, "grep", "-lE", "-e", pattern, "--", "src", "include").splitlines():
+            if f.endswith(TU_EXTENSIONS):
+                tus.add(os.path.realpath(os.path.join(root, f)))
+            elif f.endswith(HEADER_EXTENSIONS):
+                todo.append(f)
+    return sorted(tus)
 
 
 # Command construction
@@ -527,10 +534,10 @@ def select_entries(paths: list[str], args, db: dict[str, dict], root: str) -> Se
         if not hmap:
             sel.notes.append(
                 f"{len(headers)} header(s) changed but no .d files under build/obj -- "
-                "header changes are UNCHECKED in this tree; build first for coverage"
+                "checked through the sources that name them; build first for full coverage"
             )
         for h in headers:
-            deps = sorted(hmap.get(h, ()) or library_header_users(h, root))
+            deps = sorted(hmap.get(h, ()) or naming_users(h, root))
             if not deps:
                 sel.notes.append(f"no known dependents for {os.path.relpath(h, root)}")
                 sel.unresolved_headers.append(h)
