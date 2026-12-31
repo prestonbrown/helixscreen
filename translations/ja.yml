@@ -1844,6 +1844,7 @@ translations:
   Distance moved per jog button tap: ジョグボタン1回あたりの移動距離
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'ジョグボタン1回あたりの移動距離。方向キーレイアウトでは各距離をステップとして選べます。'
   Distance to the mark: '印までの距離'
+  "The tool left the carriage.": "ツールがキャリッジから外れました。"
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "コーティングされたノズルにはコールドプルを行わないでください。コールドプルはアクティブなツールで実行されます。"
   Do not power off your printer.: プリンターの電源を切らないでください。
   Do not touch the filament until this is done.: '完了するまでフィラメントに触れないでください。'

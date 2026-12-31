@@ -6320,6 +6320,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." fr="Le plugin timelapse est installé. Pour créer des vidéos, ffmpeg est aussi nécessaire, et il n&apos;est pas installé sur cette imprimante."/>
   <translation tag="The tool change under way finished, and the tool was not parked" fr="Le changement d&apos;outil en cours s&apos;est terminé et l&apos;outil n&apos;a pas été rangé"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" fr="Le changement d&apos;outil en cours s&apos;est terminé et {} n&apos;a pas été remis sur le chariot"/>
+  <translation tag="The tool left the carriage." fr="L&apos;outil a quitté le chariot."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." fr="La liste des outils est lue quand HelixScreen se connecte. Redémarrez maintenant pour appliquer la modification."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." fr="La table des outils de l&apos;imprimante a changé depuis l&apos;ouverture. Appliquer la remplace par la vôtre. Recharger repart de celle de l&apos;imprimante."/>
   <translation tag="The toolhead drives into the cutter to find its position" fr="La tête d&apos;outil vient buter contre le coupeur pour trouver sa position"/>

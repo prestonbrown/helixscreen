@@ -1844,6 +1844,7 @@ translations:
   Distance moved per jog button tap: 每按一次移动按钮移动的距离
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: '每按一次移动按钮移动的距离。方向键布局将每个距离作为步进提供。'
   Distance to the mark: '到标记的距离'
+  "The tool left the carriage.": "工具已离开滑车。"
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "请勿对涂层喷嘴进行冷拉清理。冷拉清理在当前工具上运行。"
   Do not power off your printer.: 请勿关闭打印机电源。
   Do not touch the filament until this is done.: '完成前请勿触碰耗材。'

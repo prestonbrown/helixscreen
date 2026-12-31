@@ -36,7 +36,8 @@ Any other alert whose fix is the cold pull gets the same action: give its table 
 
 `cold_pull_refusal()` checks, in order: a job holds the machine (`job_holds_machine()`, so
 printing, paused and preparing all refuse), `FilamentOpHeater` has a preheat pending, Klippy is not
-ready or the printer is not connected, the active tool has no heater, a pull is already running.
+ready or the printer is not connected, no tool is mounted (or the active extruder is not the
+mounted tool's), the active tool has no heater, a pull is already running.
 Setup shows the reason in red and `Start` stays refused. A clog reported mid-print therefore opens
 Setup with "A print holds the printer." until the job ends.
 
@@ -83,7 +84,10 @@ idle, 8 min; cooling, 10 min (20 without a part fan); waiting at Pull, 5 min.
    next ready connection, heater off only when the head's target still equals the one we sent.
 6. **No motion on an unhomed machine** unless the user taps "Home and park". Extrusion is the only
    move the flow sends on its own.
-7. **No cold moves.** Nothing is sent below `min_extrude_temp`: no `FORCE_MOVE`, no
+7. **Only a mounted head heats.** On a printer with several heads the pull's head must be the one
+   on the carriage, at Start and again before each step that heats or extrudes; when it leaves,
+   the flow ends Abandoned with the heater off.
+8. **No cold moves.** Nothing is sent below `min_extrude_temp`: no `FORCE_MOVE`, no
    `SET_STEPPER_ENABLE`, no `M18`/`M84`, no `min_extrude_temp` edit, no cold-extrude toggle.
 
 ## Printers that cannot do it

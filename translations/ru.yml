@@ -1844,6 +1844,7 @@ translations:
   Distance moved per jog button tap: Расстояние за одно нажатие кнопки перемещения
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Расстояние за одно нажатие кнопки перемещения. Раскладки со стрелками предлагают каждое расстояние как шаг.'
   Distance to the mark: 'Расстояние до метки'
+  "The tool left the carriage.": "Инструмент снят с каретки."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Не выполняйте холодную протяжку на сопле с покрытием. Протяжка выполняется на активном инструменте."
   Do not power off your printer.: Не выключайте принтер.
   Do not touch the filament until this is done.: 'Не трогайте филамент до завершения.'

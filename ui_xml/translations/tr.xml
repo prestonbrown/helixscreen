@@ -6312,6 +6312,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." tr="Hızlandırılmış video eklentisi yüklü. Video oluşturmak için ayrıca ffmpeg gerekir; bu yazıcıda yüklü değil."/>
   <translation tag="The tool change under way finished, and the tool was not parked" tr="Devam eden kafa değişimi tamamlandı ancak kafa park edilmedi"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" tr="Devam eden kafa değişimi tamamlandı ancak {} taşıyıcıya geri yerleştirilmedi"/>
+  <translation tag="The tool left the carriage." tr="Baskı kafası taşıyıcıdan ayrıldı."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." tr="Baskı kafası listesi HelixScreen bağlandığında okunur. Değişikliği uygulamak için şimdi yeniden başlatın."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." tr="Bunu açtığınızdan beri yazıcıdaki araç haritası değişti. Uygula onu sizinkiyle değiştirir. Yeniden yükle, yazıcınınkinden baştan başlar."/>
   <translation tag="The toolhead drives into the cutter to find its position" tr="Baskı kafası, kesicinin konumunu bulmak için kesiciye doğru hareket eder ve temas eder"/>

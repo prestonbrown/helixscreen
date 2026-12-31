@@ -311,6 +311,13 @@ ColdPullActions ColdPullFlow::disconnected() {
     return end(ColdPullStage::Abandoned, ColdPullEndReason::Disconnected, false);
 }
 
+ColdPullActions ColdPullFlow::tool_unmounted() {
+    if (!live()) {
+        return {};
+    }
+    return end(ColdPullStage::Abandoned, ColdPullEndReason::ToolNotMounted, true);
+}
+
 ColdPullActions ColdPullFlow::temperature(int current_c, int target_c, TimePoint now) {
     if (!live()) {
         return {};

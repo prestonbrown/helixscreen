@@ -1845,6 +1845,7 @@ translations:
   Distance moved per jog button tap: ''
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: ''
   Distance to the mark: ''
+  "The tool left the carriage.": ''
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: ''
   Do not power off your printer.: ''
   Do not touch the filament until this is done.: ''

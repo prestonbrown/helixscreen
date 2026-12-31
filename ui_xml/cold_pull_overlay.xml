@@ -78,14 +78,18 @@
                       width="100%" long_mode="wrap" style_text_color="#danger" text="The printer is not ready.">
             <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="3"/>
           </text_small>
+          <text_small name="cold_pull_refused_no_tool"
+                      width="100%" long_mode="wrap" style_text_color="#danger" text="No tool is mounted">
+            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="4"/>
+          </text_small>
           <text_small name="cold_pull_refused_no_heater"
                       width="100%" long_mode="wrap" style_text_color="#danger"
                       text="The active tool has no nozzle heater.">
-            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="4"/>
+            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="5"/>
           </text_small>
           <text_small name="cold_pull_refused_running"
                       width="100%" long_mode="wrap" style_text_color="#danger" text="A cold pull is already running.">
-            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="5"/>
+            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="6"/>
           </text_small>
         </lv_obj>
         <lv_obj width="100%"
@@ -330,6 +334,9 @@
         </text_body>
         <text_body width="90%" style_text_align="center" long_mode="wrap" text="The nozzle target never arrived.">
           <bind_flag_if cond="cold_pull_stage ne 9 or cold_pull_end_reason ne 6" flag="hidden"/>
+        </text_body>
+        <text_body width="90%" style_text_align="center" long_mode="wrap" text="The tool left the carriage.">
+          <bind_flag_if cond="cold_pull_stage ne 9 or cold_pull_end_reason ne 7" flag="hidden"/>
         </text_body>
         <text_body name="cold_pull_reseat_end"
                    width="90%" style_text_align="center" long_mode="wrap" style_text_color="#warning"

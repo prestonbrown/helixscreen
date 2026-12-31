@@ -1839,6 +1839,7 @@ translations:
   Distance moved per jog button tap: '조그 버튼을 한 번 누를 때 이동하는 거리'
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: '조그 버튼을 한 번 누를 때 이동하는 거리입니다. 화살표 레이아웃에서는 모든 거리를 단계별로 선택할 수 있습니다.'
   Distance to the mark: '표시까지의 거리'
+  "The tool left the carriage.": "툴이 캐리지에서 분리되었습니다."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: '코팅된 노즐에는 콜드 풀을 실행하지 마세요. 콜드 풀은 현재 활성화된 툴에서 실행됩니다.'
   Do not power off your printer.: '프린터 전원을 끄지 마세요.'
   Do not touch the filament until this is done.: '끝날 때까지 필라멘트를 만지지 마세요.'

@@ -1876,6 +1876,7 @@ translations:
   Distance moved per jog button tap: Distance parcourue par appui sur un bouton de déplacement
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Distance parcourue par appui sur un bouton de déplacement. Les dispositions à flèches proposent chaque distance comme pas.'
   Distance to the mark: 'Distance jusqu''au repère'
+  "The tool left the carriage.": "L'outil a quitté le chariot."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Ne faites pas de cold pull sur une buse revêtue. Le cold pull s'exécute sur l'outil actif."
   Do not power off your printer.: N'éteignez pas votre imprimante.
   Do not touch the filament until this is done.: 'Ne touchez pas au filament avant la fin.'

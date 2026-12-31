@@ -42,14 +42,15 @@ enum class ColdPullRefusal : int {
     JobHoldsMachine,
     PreheatPending,
     NotReady,
+    NoTool, ///< No tool mounted, or the active nozzle is not the mounted one's
     NoHeater,
     Running
 };
 
 /// Pure: the refusal for these inputs, checked in the order of the enum.
 [[nodiscard]] ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending,
-                                                bool klippy_ready, bool head_has_heater,
-                                                bool running);
+                                                bool klippy_ready, bool head_mounted,
+                                                bool head_has_heater, bool running);
 
 class ColdPullRunner {
   public:
@@ -124,6 +125,8 @@ class ColdPullRunner {
     void on_lifecycle();
     void on_connection();
     void on_sensor(int value);
+    /// Ends a live pull, heater off, when its head is not the one on the carriage.
+    void drop_if_unmounted();
     /// @param command_id The flow's name for this send; 0 expects no reply.
     void send_gcode(const std::string& gcode, uint32_t command_id);
     /// Tell the SIGTERM handler whether a heater is on that this runner can still turn off.
@@ -165,6 +168,7 @@ class ColdPullRunner {
     ObserverGuard connection_observer_;
     ObserverGuard klippy_observer_;
     ObserverGuard sensor_observer_;
+    ObserverGuard tool_observer_;
     lv_timer_t* tick_timer_ = nullptr;
     AsyncLifetimeGuard lifetime_;
 

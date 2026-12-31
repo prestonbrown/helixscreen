@@ -12,10 +12,12 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "temperature_controller.h"
 #include "test_helpers/mock_client_subclass.h"
+#include "tool_state.h"
 
 #include <memory>
 #include <string>
@@ -164,7 +166,47 @@ class RunnerFixture : public LVGLTestFixture {
     helix::IMoonrakerClient* previous_client_ = nullptr;
 };
 
+/// Two heads with a heater each, T0 on the carriage.
+class TwoHeadFixture : public RunnerFixture {
+  public:
+    TwoHeadFixture() {
+        helix::ToolState::instance().init_subjects(false);
+        state.temperature_state().init_extruders({"extruder", "extruder1"});
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(json::array({"extruder", "extruder1"}));
+        helix::ToolState::instance().init_tools(hw);
+        mount(0);
+    }
+    ~TwoHeadFixture() override {
+        runner.reset();
+        helix::ToolState::instance().deinit_subjects();
+    }
+
+    /// Put @p tool on the carriage; -1 parks, with Klipper still naming the last extruder.
+    void mount(int tool) {
+        if (tool >= 0) {
+            state.update_from_status(
+                {{"toolhead", {{"extruder", tool == 0 ? "extruder" : "extruder1"}}}});
+        }
+        helix::ToolState::instance().set_backend_active_tool(tool);
+        drain();
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(TwoHeadFixture, "cold pull: an unmounted head never heats",
+                 "[cold_pull][multi_extruder]") {
+    mount(-1);
+    CHECK(runner->start(ColdPullMaterial::Pla, {230, 90}, false) == ColdPullRefusal::NoTool);
+
+    mount(0);
+    REQUIRE(runner->start(ColdPullMaterial::Pla, {230, 90}, false) == ColdPullRefusal::Ok);
+    mount(1);
+    runner->toolhead_ready();
+    drain();
+    CHECK_FALSE(sent("SET_HEATER_TEMPERATURE"));
+}
 
 TEST_CASE_METHOD(RunnerFixture, "cold pull: teardown sends the cleanup before the disconnect only",
                  "[cold_pull]") {
@@ -240,31 +282,6 @@ TEST_CASE_METHOD(RunnerFixture, "cold pull: SIGTERM sees the heater held only wh
             CHECK_FALSE(helix::CleanupHold::any_held_signal_safe());
         }
     }
-}
-
-TEST_CASE_METHOD(RunnerFixture,
-                 "cold pull: a tool change mid-pull leaves the pull on its own heater",
-                 "[cold_pull][multi_extruder]") {
-    state.temperature_state().init_extruders({"extruder", "extruder1"});
-    state.update_from_status({{"toolhead", {{"extruder", "extruder1"}}}});
-    drain();
-    REQUIRE(runner->start(ColdPullMaterial::Pla, {230, 90}, false) == ColdPullRefusal::Ok);
-
-    // Another client sends T0.
-    state.update_from_status({{"toolhead", {{"extruder", "extruder"}}}});
-    drain();
-    runner->toolhead_ready();
-    drain();
-    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=230"));
-    CHECK_FALSE(sent("SET_HEATER_TEMPERATURE HEATER=extruder TARGET="));
-
-    feed("extruder1", 228, 230);
-    CHECK(runner->flow()->stage() == ColdPullStage::Feed);
-
-    client.clear_gcode_script_history();
-    runner->cancel();
-    drain();
-    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=0"));
 }
 
 TEST_CASE_METHOD(RunnerFixture, "cold pull: a feed queued behind another operation resolves",

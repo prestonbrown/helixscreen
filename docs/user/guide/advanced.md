@@ -116,7 +116,7 @@ A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, l
 5. **Pull.** When the screen says so, release the extruder tension and pull the filament out in one firm motion.
 6. **Inspect the tip.** A clean pull is a cone with no dark specks. If the tip stretched thin, pull a little colder next time; if it snapped, a little warmer. Tap **Repeat** for another pass or **Done** to finish.
 
-The cold pull runs on the active tool. It will not start while a print is running or paused, while another filament operation is heating the nozzle, or while the printer is not ready; the screen tells you which. **Cancel** works on every step, and any way you leave turns the heater off and puts the fan back where it was.
+The cold pull runs on the active tool. It will not start while a print is running or paused, while another filament operation is heating the nozzle, while no tool is mounted, or while the printer is not ready; the screen tells you which. If the tool leaves the carriage during a cold pull, the pull stops and the heater goes off. **Cancel** works on every step, and any way you leave turns the heater off and puts the fan back where it was.
 
 ---
 

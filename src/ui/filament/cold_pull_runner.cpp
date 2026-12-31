@@ -63,10 +63,18 @@ std::string commandable_part_fan(PrinterState& state) {
     return fan;
 }
 
+/// Whether @p heater's head is on the carriage. A single head always is. Klipper keeps
+/// naming the last extruder active after a park, so its word alone does not say.
+bool head_is_mounted(const std::string& heater) {
+    const ToolState& tools = ToolState::instance();
+    return !tools.has_multiple_toolheads() ||
+           tools.extruder_name_for_tool(tools.active_tool_index()) == heater;
+}
+
 } // namespace
 
 ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending, bool klippy_ready,
-                                  bool head_has_heater, bool running) {
+                                  bool head_mounted, bool head_has_heater, bool running) {
     if (job_holds_machine(lifecycle)) {
         return ColdPullRefusal::JobHoldsMachine;
     }
@@ -75,6 +83,9 @@ ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending, bo
     }
     if (!klippy_ready) {
         return ColdPullRefusal::NotReady;
+    }
+    if (!head_mounted) {
+        return ColdPullRefusal::NoTool;
     }
     if (!head_has_heater) {
         return ColdPullRefusal::NoHeater;
@@ -174,7 +185,8 @@ ColdPullRefusal ColdPullRunner::can_start() const {
     const std::string& extruder = temps.active_extruder_name();
     const bool has_heater = !extruder.empty() && temps.get_extruder_temp_subject(extruder);
     return cold_pull_refusal(state_.print_state().get_print_lifecycle(),
-                             heater && heater->pending(), printer_ready(), has_heater, running());
+                             heater && heater->pending(), printer_ready(),
+                             head_is_mounted(extruder), has_heater, running());
 }
 
 void ColdPullRunner::prepare_setup() {
@@ -249,6 +261,7 @@ void ColdPullRunner::watch(bool on) {
     connection_observer_.reset();
     klippy_observer_.reset();
     sensor_observer_.reset();
+    tool_observer_.reset();
     cancel_tick_timer();
     if (!on) {
         return;
@@ -283,6 +296,17 @@ void ColdPullRunner::watch(bool on) {
         sensor_observer_ = observe<int>(
             toolhead, this, [](ColdPullRunner* self, int v) { self->on_sensor(v); },
             sensors.subjects_lifetime());
+    }
+    if (auto& tools = ToolState::instance(); tools.subjects_initialized()) {
+        tool_observer_ = observe<int>(
+            tools.get_active_tool_subject(), this,
+            [](ColdPullRunner* self, int) {
+                // At Inspect nothing is hot; Repeat asks again.
+                if (self->flow_ && self->flow_->stage() != ColdPullStage::Inspect) {
+                    self->drop_if_unmounted();
+                }
+            },
+            tools.get_subjects_lifetime());
     }
     // TIMER_DTOR_OK: cancelled in the destructor through watch(false).
     tick_timer_ = lv_timer_create(
@@ -567,6 +591,13 @@ void ColdPullRunner::on_sensor(int value) {
     }
 }
 
+void ColdPullRunner::drop_if_unmounted() {
+    if (running() && !head_is_mounted(flow_->params().heater)) {
+        apply(flow_->tool_unmounted());
+        after_event();
+    }
+}
+
 #define COLD_PULL_FORWARD(method)                                                                  \
     void ColdPullRunner::method() {                                                                \
         if (!flow_) {                                                                              \
@@ -576,15 +607,27 @@ void ColdPullRunner::on_sensor(int value) {
         after_event();                                                                             \
     }
 
+/// A step that heats or extrudes: the head is checked first, and an ended flow drops it.
+#define COLD_PULL_FORWARD_MOUNTED(method)                                                          \
+    void ColdPullRunner::method() {                                                                \
+        drop_if_unmounted();                                                                       \
+        if (!flow_) {                                                                              \
+            return;                                                                                \
+        }                                                                                          \
+        apply(flow_->method(now()));                                                               \
+        after_event();                                                                             \
+    }
+
 COLD_PULL_FORWARD(home_and_park)
-COLD_PULL_FORWARD(toolhead_ready)
-COLD_PULL_FORWARD(extrude)
-COLD_PULL_FORWARD(fed)
+COLD_PULL_FORWARD_MOUNTED(toolhead_ready)
+COLD_PULL_FORWARD_MOUNTED(extrude)
+COLD_PULL_FORWARD_MOUNTED(fed)
 COLD_PULL_FORWARD(pulled)
-COLD_PULL_FORWARD(repeat)
+COLD_PULL_FORWARD_MOUNTED(repeat)
 COLD_PULL_FORWARD(done)
 
 #undef COLD_PULL_FORWARD
+#undef COLD_PULL_FORWARD_MOUNTED
 
 void ColdPullRunner::cancel() {
     if (!flow_) {
