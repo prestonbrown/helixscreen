@@ -29,6 +29,7 @@
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "probe_sensor_manager.h"
 #include "standard_macros.h"
 #include "temperature_controller.h"
 #include "thermal_rate_model.h"
@@ -330,6 +331,20 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a bed temperature picked on the intro
     }
 
     SECTION("a cold bed is neither heated nor waited for") {
+        // The nozzle warms only when it may touch the bed, and an unknown probe may.
+        const char* probe = nullptr;
+        bool nozzle_heats = true;
+        SECTION("no known probe") {}
+        SECTION("a probe that never touches the bed with the nozzle") {
+            probe = "bltouch";
+            nozzle_heats = false;
+        }
+        SECTION("a load cell under the nozzle") {
+            probe = "load_cell_probe";
+        }
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(probe ? json::array({probe}) : json::array());
+        helix::sensors::ProbeSensorManager::instance().discover(hw);
         use_printer("");
         ScopedTemperatureController heaters(get_printer_state(), &api);
         set_nozzle(0.0);
@@ -339,9 +354,11 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a bed temperature picked on the intro
         client.force_next_gcode_dropped_response("TEMPERATURE_WAIT");
         calibrate_as(panel, "default");
 
-        REQUIRE(any_sent(sent(), "TEMPERATURE_WAIT SENSOR=extruder"));
+        CHECK(any_sent(sent(), "TEMPERATURE_WAIT SENSOR=extruder") == nozzle_heats);
+        CHECK(any_sent(sent(), "HEATER=extruder TARGET=150") == nozzle_heats);
         CHECK_FALSE(any_sent(sent(), "TEMPERATURE_WAIT SENSOR=heater_bed"));
         CHECK_FALSE(any_sent(sent(), "HEATER=heater_bed TARGET=6"));
+        helix::sensors::ProbeSensorManager::instance().discover(helix::PrinterDiscovery{});
     }
 }
 
