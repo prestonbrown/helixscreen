@@ -35,6 +35,7 @@ PickableProduct product_from_external(const ExternalFilament& filament);
 /// Entries of @p results in the printer's @p diameter_mm; one that states none passes.
 std::vector<ExternalFilament> in_diameter(std::vector<ExternalFilament> results, float diameter_mm);
 
+#if !defined(HELIX_PLATFORM_ESP32) // no Spoolman, no SpoolmanDB
 /**
  * @brief The SpoolmanDB search behind the Filament list. Main thread only.
  *
@@ -77,5 +78,6 @@ class SpoolmanDbSearch {
     bool loading_ = false;
     bool failed_ = false;
 };
+#endif
 
 } // namespace helix
