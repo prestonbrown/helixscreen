@@ -53,7 +53,7 @@ Runs on the printer's built-in 4.3" screen, with the four-color **IFS (Intellige
 - **Infinite Spool** reporting: when a slot runs out, the IFS switches to another slot loaded with the same filament type and color, if there is one. HelixScreen says so on the runout screen and in the filament system panel
 - **Firmware-managed Z-offset**: ZMOD stores the offset, so there is no Save step. HelixScreen shows the stored value while idle and adjusts from it. See [Printing: Z-Offset](printing.md#z-offset--baby-steps)
 
-**Requirements:** ZMOD firmware 1.7.0 or newer (a community firmware mod). See [Installing on the Adventurer 5X](install-ad5x.md).
+**Requirements:** one of two community firmwares: ZMOD 1.7.0 or newer, or [Kiln OS](https://github.com/kilnos-labs/kiln-os), which comes with its own build of HelixScreen. See [Installing on the Adventurer 5X](install-ad5x.md).
 
 **Status:** Tested.
 
@@ -72,9 +72,15 @@ FlashForge's four-head tool changer. Both models are recognized separately (the 
 - **Load** on a head (on Z-Mod) feeds that head and heats only that head
 - The firmware's own filament-system faults, in their own wording
 
-**Requirements:** one of the two firmwares that replace the stock software: [Z-Mod](https://wiki.zmod.link/C5PRO/), which installs and updates HelixScreen itself, or [Reforge](https://github.com/Klipper4FlashForge/firmware), which ships with HelixScreen. See the [Installation Guide](../INSTALL.md).
+**Requirements:** one of these community firmwares:
 
-**Status:** Tested on a Creator 5 Pro.
+- [Z-Mod](https://wiki.zmod.link/C5PRO/), which installs and updates HelixScreen itself
+- [Reforge](https://github.com/Klipper4FlashForge/firmware), which ships with HelixScreen
+- [OpenCreator](https://opencreatorcfw.github.io/), which offers HelixScreen as one of its touchscreen choices. Some Creator 5 printers have only 256 MB of memory; OpenCreator advises against HelixScreen on those when Klipper runs on the printer itself
+
+See the [Installation Guide](../INSTALL.md).
+
+**Status:** Tested on a Creator 5 Pro. HelixScreen recognizes OpenCreator and has its own settings for it, but the team has not tested it.
 
 ---
 
@@ -112,11 +118,11 @@ Runs on the K2's built-in screen and, unlike the K1, **works with stock firmware
 - **Hotend fan** shown in Fan Control without a dial: it runs with the heater and is never set from the screen
 - **Spaghetti detection**: during a print, HelixScreen runs the K2's own AI model on camera snapshots and can pause the print (see [Print Monitoring](print-monitoring.md#print-failure-detection)). Filament runout is detected and handled by the printer's firmware, which pauses the job; HelixScreen shows what the CFS decided and offers the recovery buttons
 
-**Requirements:** stock firmware. See [Installing on the K2 series](install-k2.md).
+**Requirements:** stock firmware, or [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/) on a K2 Plus or K2 Pro. See [Installing on the K2 series](install-k2.md).
 
 **Status:** Tested, with CFS support.
 
-> **Community firmware:** the list above describes stock Creality firmware. Community firmware that brings its own rewritten CFS module is recognized and supported too, including load, unload and filament changes; see [Filament: CFS](filament.md#creality-filament-system-cfs). On the K2 Plus and K2 Pro, the Kalico-based community port (including Jacobean's firmware, which is recognized as itself) adds more with recent module versions:
+> **Community firmware:** the list above describes stock Creality firmware. Community firmware that brings its own rewritten CFS module is recognized and supported too, including load, unload and filament changes; see [Filament: CFS](filament.md#creality-filament-system-cfs). On the K2 Plus and K2 Pro, the Kalico-based community port (including [Jacobean's firmware](https://jacob10383.github.io/k2-plus-custom-firmware/), which is recognized as itself) adds more with recent module versions:
 > - **Per-unit readings**: each CFS unit shows its own temperature and humidity
 > - **Filament Mapping**: the tool-to-slot choices you make when starting a print are sent to the CFS just before the print starts, and apply to that print only. If a mapping points at a slot the CFS cannot feed from, or at a unit that has stopped answering, the print does not start and HelixScreen tells you why. Older module versions have no Filament Mapping
 > - **Disconnected units**: a CFS unit that stops answering is marked **Disconnected** on its card until it comes back
