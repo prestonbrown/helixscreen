@@ -894,6 +894,25 @@ nlohmann::json TelemetryManager::get_queue_snapshot() const {
     return json(queue_);
 }
 
+void TelemetryManager::keep_only_newest_crash() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto crash = std::find_if(queue_.rbegin(), queue_.rend(), [](const json& queued) {
+            return helix::json_util::safe_string(queued, "event") == "crash";
+        });
+        std::remove_reference_t<decltype(queue_)> kept;
+        if (crash != queue_.rend()) {
+            kept.push_back(std::move(*crash));
+        }
+        spdlog::info("[TelemetryManager] Usage sharing is off: {} queued events dropped unsent",
+                     queue_.size() - kept.size());
+        queue_ = std::move(kept);
+        attempted_ = 0;
+        events_dropped_since_send_ = 0;
+    }
+    save_queue();
+}
+
 void TelemetryManager::clear_queue() {
     std::lock_guard<std::mutex> lock(mutex_);
     queue_.clear();
@@ -977,6 +996,12 @@ void TelemetryManager::try_send(bool force) {
     // Join previous send thread if it completed (prevents std::terminate on reassignment)
     if (send_thread_.joinable()) {
         send_thread_.join();
+    }
+
+    // Sharing is off, so this is a consented crash report: nothing else may go.
+    // After the join above, no send holds rows by their position.
+    if (!enabled_.load()) {
+        keep_only_newest_crash();
     }
 
     auto batch = claim_batch();
@@ -1064,6 +1089,11 @@ void TelemetryManager::do_send(const nlohmann::json& batch) {
             remove_sent_events(pending.size());
             save_queue();
             backoff_multiplier_.store(1);
+
+            // Sharing turned off while this ran: the rest stays unsent.
+            if (!enabled_.load()) {
+                return;
+            }
 
             pending = claim_batch();
             if (pending.empty()) {
