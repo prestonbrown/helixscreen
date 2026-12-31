@@ -105,15 +105,6 @@ std::string normalize_color_list(const std::string& csv);
 /// trimmed and joined by one space. Empty only when both are blank.
 std::string new_filament_name(const std::string& product, const std::string& color_name);
 
-/// The filament in @p filaments that is this catalog product: vendor
-/// @p vendor_id, and the same name and material (case-insensitive, trimmed)
-/// and the same set of colours in any order. A multi-colour product never
-/// matches a solid filament. @p colors is color_hex, or multi_color_hexes,
-/// comma-separated either way.
-const FilamentInfo* find_catalog_filament(const std::vector<FilamentInfo>& filaments, int vendor_id,
-                                          const std::string& name, const std::string& material,
-                                          const std::string& colors);
-
 /// One Spoolman filament record of a catalog product, as a chip on the color page.
 struct ColorChoice {
     int filament_id = 0;

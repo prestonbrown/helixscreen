@@ -119,7 +119,7 @@ void SpoolmanPanel::register_callbacks() {
                  return;
              }
 #if !defined(HELIX_PLATFORM_ESP32)
-             panel.add_spool();
+             panel.add_spool_by_hand();
 #endif
          }},
         {"on_spoolman_search_changed",

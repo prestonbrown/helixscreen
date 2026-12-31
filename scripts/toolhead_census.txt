@@ -421,7 +421,6 @@
 -   ui_xml/network_settings_overlay.xml
 -   ui_xml/network_test_modal.xml
 -   ui_xml/new_filament_overlay.xml
--   ui_xml/new_vendor_overlay.xml
 -   ui_xml/notification_history_item.xml
 -   ui_xml/notification_history_panel.xml
 -   ui_xml/numeric_keypad_panel.xml
@@ -498,7 +497,6 @@
 -   ui_xml/shutdown_modal.xml
 -   ui_xml/spool_assign_row.xml
 -   ui_xml/spool_tag_pick_overlay.xml
--   ui_xml/spool_wizard.xml
 -   ui_xml/spoolman_context_menu.xml
 -   ui_xml/spoolman_edit_overlay.xml
 -   ui_xml/spoolman_panel.xml
@@ -533,11 +531,9 @@
 -   ui_xml/wifi_network_item.xml
 -   ui_xml/wifi_password_modal.xml
 -   ui_xml/wizard_appearance.xml
--   ui_xml/wizard_catalog_row.xml
 -   ui_xml/wizard_connection.xml
 -   ui_xml/wizard_container.xml
 -   ui_xml/wizard_fan_select.xml
--   ui_xml/wizard_filament_row.xml
 -   ui_xml/wizard_filament_sensor_select.xml
 -   ui_xml/wizard_heater_select.xml
 -   ui_xml/wizard_led_select.xml
@@ -545,5 +541,4 @@
 -   ui_xml/wizard_printer_identify.xml
 -   ui_xml/wizard_region_units.xml
 -   ui_xml/wizard_touch_calibration.xml
--   ui_xml/wizard_vendor_row.xml
 -   ui_xml/wizard_wifi_setup.xml
