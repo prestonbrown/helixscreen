@@ -8,7 +8,9 @@
 
 Reads the local mirror (--data-dir, default .telemetry-data/events) and writes
 DIR/YYYY-MM.json. A month is the folder date, when the worker received the
-upload, and is final once that month is over in UTC.
+upload, and is final once that month is over in UTC. A file that says it is
+final is kept: raw events age out and get deleted, so a later run would count
+less, and comparing the two would show what was removed. --force replaces it.
 
 What may appear in an output is listed here, field by field. A value is
 published only when it is in a known set (read from the repo file that defines
@@ -320,17 +322,33 @@ def month_totals(data_dir, month, known, final):
     return out
 
 
-def check_month(data_dir, written):
-    """Recount the month's devices and events without month_totals, and return
-    what disagrees with the written file."""
+def is_final(path):
+    """True for an existing totals file that must not be replaced: anything that
+    does not clearly say it is partial."""
+    if not path.exists():
+        return False
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["final"] is not False
+    except (ValueError, KeyError, TypeError):
+        return True
+
+
+def check_month(data_dir, written, kept):
+    """Recount the month's devices and events without month_totals. Returns
+    (whether raw data has left the mirror since a kept file was written, what
+    disagrees with the file)."""
     devices, events = set(), {}
-    for path in month_files(data_dir, written["month"]):
+    files = month_files(data_dir, written["month"])
+    for path in files:
         for event in read_events(path) or []:
             if isinstance(event, dict):
                 device = str(event.get("device_id"))
                 if len(device) == 64 and not set(device) - set("0123456789abcdef"):
                     devices.add(device)
                     events[json.dumps(event, sort_keys=True)] = event.get("event")
+    if kept and (len(files) < written["source"]["files"]
+                 or len(events) < (written["events_total"] or 0)):
+        return True, []
     kinds = list(events.values())
 
     expected = [("devices_total", written["devices_total"], len(devices)),
@@ -349,8 +367,8 @@ def check_month(data_dir, written):
             expected.append((key, written[key]["events"], kinds.count(name)))
     if written["devices_total"] is None:
         expected = []
-    return [f"{key}: file says {said}, recount says {counted}"
-            for key, said, counted in expected if said != counted]
+    return False, [f"{key}: file says {said}, recount says {counted}"
+                   for key, said, counted in expected if said != counted]
 
 
 def months_present(data_dir):
@@ -368,6 +386,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="folder for YYYY-MM.json")
     parser.add_argument("--month", help="one month, YYYY-MM (default: every closed month)")
     parser.add_argument("--check", action="store_true", help="recount the written files")
+    parser.add_argument("--force", action="store_true", help="replace final files too")
     args = parser.parse_args()
 
     current = datetime.now(timezone.utc).strftime("%Y-%m")
@@ -376,38 +395,55 @@ def main():
         months = [args.month] if args.month in present and args.month >= FIRST_MONTH else []
     else:
         months = [m for m in present if FIRST_MONTH <= m < current]
-    if not months:
+    # A final file whose raw month is gone altogether still gets its --check line.
+    gone = []
+    if args.check and present:
+        gone = [p.stem for p in args.out.glob("[0-9]" * 4 + "-[0-9][0-9].json")
+                if p.stem not in present and args.month in (None, p.stem)]
+    if not months and not gone:
         sys.exit(f"telemetry-totals: no events to total in {args.data_dir}")
 
     known = known_values()
     args.out.mkdir(parents=True, exist_ok=True)
     failed = False
-    for month in months:
-        totals = month_totals(args.data_dir, month, known, final=month < current)
+    for month in sorted(months + gone):
         target = args.out / f"{month}.json"
-        partial = target.with_suffix(".json.tmp")
-        partial.write_text(render(totals), encoding="utf-8")
-        os.replace(partial, target)
+        kept = month in gone or (not args.force and is_final(target))
+        if kept:
+            print(f"{month}: already final, left as it is (--force replaces it)",
+                  file=sys.stderr)
+        else:
+            totals = month_totals(args.data_dir, month, known, final=month < current)
+            partial = target.with_suffix(".json.tmp")
+            partial.write_text(render(totals), encoding="utf-8")
+            os.replace(partial, target)
 
-        source = totals["source"]
-        with_files = {p.parent.name for p in month_files(args.data_dir, month)}
-        days = source["days_in_month"]
-        if month == current:
-            days = datetime.now(timezone.utc).day
-        gaps = [f"{d:02d}" for d in range(1, days + 1) if f"{d:02d}" not in with_files]
-        print(f"{month}: {source['files']} files, {source['damaged_files']} damaged, "
-              f"{totals['events_total']} events, {totals['devices_total']} devices; "
-              f"days with no files: {' '.join(gaps) or 'none'}", file=sys.stderr)
+            source = totals["source"]
+            with_files = {p.parent.name for p in month_files(args.data_dir, month)}
+            days = source["days_in_month"]
+            if month == current:
+                days = datetime.now(timezone.utc).day
+            gaps = [f"{d:02d}" for d in range(1, days + 1) if f"{d:02d}" not in with_files]
+            print(f"{month}: {source['files']} files, {source['damaged_files']} damaged, "
+                  f"{totals['events_total']} events, {totals['devices_total']} devices; "
+                  f"days with no files: {' '.join(gaps) or 'none'}", file=sys.stderr)
 
         if args.check:
-            problems = check_month(args.data_dir, json.loads(target.read_text(encoding="utf-8")))
+            try:
+                removed, problems = check_month(
+                    args.data_dir, json.loads(target.read_text(encoding="utf-8")), kept)
+            except (ValueError, KeyError, TypeError):
+                removed, problems = False, ["the file cannot be read as totals"]
+            if removed:
+                print(f"{month}: not rechecked, its raw files are no longer all in the mirror",
+                      file=sys.stderr)
             for problem in problems:
                 print(f"{month}: CHECK FAILED {problem}", file=sys.stderr)
             failed = failed or bool(problems)
     if failed:
         sys.exit(1)
     if args.check:
-        print("check: every recount agrees", file=sys.stderr)
+        print("check: every recount made agrees", file=sys.stderr)
 
 
 if __name__ == "__main__":

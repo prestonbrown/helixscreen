@@ -76,7 +76,7 @@ def test_a_rare_value_cannot_be_read_or_subtracted_out(tmp_path):
     assert "Sovol" not in out and "SIGSEGV" not in out
 
 
-def test_damaged_files_and_resends_are_counted_and_reruns_are_identical(tmp_path):
+def test_resends_and_damage_are_counted_and_a_final_month_is_kept(tmp_path):
     events = [session(n) for n in range(6)]
     day = tmp_path / "events" / "2026" / "02" / "03"
     day.mkdir(parents=True)
@@ -87,7 +87,13 @@ def test_damaged_files_and_resends_are_counted_and_reruns_are_identical(tmp_path
     totals = json.loads(out)
     assert totals["source"]["damaged_files"] == 1
     assert totals["session_events"] == {"events": 6, "devices": 6}
+    (tmp_path / "out" / "2026-02.json").unlink()
     assert run(tmp_path, events)[1] == out
+    # A device's data is deleted: the month keeps its first totals.
+    (day / "1770000000002-resent.json").unlink()
+    later, kept = run(tmp_path, events[:5])
+    assert later.returncode == 0 and kept == out, later.stderr
+    assert "no longer all" in later.stderr
 
 
 def test_an_empty_folder_is_an_error(tmp_path):
