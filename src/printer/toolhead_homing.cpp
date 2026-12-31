@@ -48,6 +48,13 @@ std::string unhomed_reason(const nlohmann::json& response) {
     return lv_tr("The printer did not home every axis. Its console says why.");
 }
 
+MoonrakerError connection_gone() {
+    MoonrakerError err;
+    err.type = MoonrakerErrorType::CONNECTION_LOST;
+    err.message = "IMoonrakerAPI unavailable";
+    return err;
+}
+
 /// Runs @p then once the printer says every axis is homed. A homing macro can refuse with a
 /// console message and still end without an error (Simple AF's does while the load cell is
 /// uncalibrated). An unanswered query counts as homed: the G28 itself did succeed.
@@ -158,10 +165,7 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard, std::funct
         spdlog::error(
             "[ensure_homed_then] Homing needed and no IMoonrakerAPI available — cannot send G28");
         if (on_error) {
-            MoonrakerError err;
-            err.type = MoonrakerErrorType::CONNECTION_LOST;
-            err.message = "IMoonrakerAPI unavailable";
-            on_error(err);
+            on_error(connection_gone());
         }
         return;
     }
@@ -181,22 +185,30 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard, std::funct
     // "Printing" into the continuation. That episode is ours: without this the
     // motion guard refuses the continuation's move as an external operation.
     get_printer_state().app_motion_activity().note_episode_send();
-    api->execute_gcode(gcode,
-                       guard.bg_cb("ensure_homed_then::g28_done",
-                                   [api, &guard, then = std::move(then), on_error]() {
-                                       proceed_if_homed(api, guard, then, on_error);
-                                   }),
-                       guard.bg_cb("ensure_homed_then::g28_error",
-                                   [on_error = std::move(on_error)](const MoonrakerError& err) {
-                                       spdlog::warn("[ensure_homed_then] G28 failed: {}",
-                                                    err.message);
-                                       if (on_error) {
-                                           on_error(err);
-                                       }
-                                   }),
-                       IMoonrakerAPI::kHomingTimeoutMs, /*silent=*/false,
-                       /*on_queued=*/nullptr,
-                       /*caller_surfaces_errors=*/caller_surfaces);
+    api->execute_gcode(
+        gcode,
+        guard.bg_cb("ensure_homed_then::g28_done",
+                    [api, api_alive = api->lifetime_token(), &guard, then, on_error]() {
+                        if (!api_alive.expired()) {
+                            proceed_if_homed(api, guard, then, on_error);
+                            return;
+                        }
+                        spdlog::warn("[ensure_homed_then] The printer connection closed while "
+                                     "homing");
+                        if (on_error) {
+                            on_error(connection_gone());
+                        }
+                    }),
+        guard.bg_cb("ensure_homed_then::g28_error",
+                    [on_error](const MoonrakerError& err) {
+                        spdlog::warn("[ensure_homed_then] G28 failed: {}", err.message);
+                        if (on_error) {
+                            on_error(err);
+                        }
+                    }),
+        IMoonrakerAPI::kHomingTimeoutMs, /*silent=*/false,
+        /*on_queued=*/nullptr,
+        /*caller_surfaces_errors=*/caller_surfaces);
 }
 
 } // namespace helix
