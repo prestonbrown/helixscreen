@@ -7,9 +7,12 @@
 #include "ams_backend.h"
 #include "ams_error.h"
 #include "ams_state.h"
+#include "app_globals.h"
 #include "core/run_after.h"
+#include "core/update_queue.h"
 #include "external_spool_slot.h"
 #include "filament_display_name.h"
+#include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "spool_assign.h"
 #include "spool_change.h"
@@ -23,6 +26,7 @@
 #include <spdlog/spdlog.h>
 
 #include <deque>
+#include <set>
 #include <utility>
 
 namespace helix::ui {
@@ -71,9 +75,33 @@ std::string new_spool_label_note(const helix::LabelOutcomeHold::Outcome& outcome
                        helix::friendly_label_printer_error(outcome.error));
 }
 
+void show_printing_toast() {
+    ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
+                                  2000);
+}
+
 } // namespace
 
-void print_spool_label(const SpoolInfo& spool_info) {
+void fetch_label_record(IMoonrakerAPI& api, const SpoolInfo& lane_spool,
+                        std::function<void(const std::optional<SpoolInfo>&)> done) {
+    auto answer = [done = std::move(done)](std::optional<SpoolInfo> spool) {
+        helix::ui::queue_update("spool_assigned_notice::fetch_label_record",
+                                [done, spool = std::move(spool)]() { done(spool); });
+    };
+    api.spoolman().get_spoolman_spool(
+        lane_spool.id,
+        [answer, lane_spool](const std::optional<SpoolInfo>& record) {
+            answer(record ? *record : lane_spool);
+        },
+        [answer, id = lane_spool.id](const MoonrakerError& err) {
+            spdlog::warn("[SpoolAssigned] No record of spool {} for its label: {}", id,
+                         err.message);
+            answer(std::nullopt);
+        },
+        /*silent=*/true);
+}
+
+void print_spool_label(IMoonrakerAPI* api, const SpoolInfo& spool_info, bool is_record) {
     auto& settings = helix::LabelPrinterSettingsManager::instance();
     if (!settings.is_configured()) {
         ToastManager::instance().show(ToastSeverity::INFO,
@@ -81,11 +109,33 @@ void print_spool_label(const SpoolInfo& spool_info) {
         return;
     }
 
-    if (!helix::maybe_show_ipp_print_modal(spool_info, label_outcome_toasts)) {
-        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
-                                      2000);
-        helix::print_spool_label(spool_info, label_outcome_toasts);
+    if (is_record || spool_info.id <= 0 || !api) {
+        if (!helix::maybe_show_ipp_print_modal(spool_info, label_outcome_toasts)) {
+            show_printing_toast();
+            helix::print_spool_label(spool_info, label_outcome_toasts);
+        }
+        return;
     }
+
+    // The spools whose records are on the way, so a second tap adds no label.
+    static std::set<int> s_waiting;
+    if (!s_waiting.insert(spool_info.id).second) {
+        return;
+    }
+    show_printing_toast();
+    fetch_label_record(
+        *api, spool_info, [id = spool_info.id](const std::optional<SpoolInfo>& record) {
+            s_waiting.erase(id);
+            if (!record) {
+                ToastManager::instance().show(
+                    ToastSeverity::WARNING,
+                    lv_tr("This spool's details haven't loaded from Spoolman yet. "
+                          "Try again."),
+                    4000);
+            } else if (!helix::maybe_show_ipp_print_modal(*record, label_outcome_toasts)) {
+                helix::print_spool_label(*record, label_outcome_toasts);
+            }
+        });
 }
 
 std::shared_ptr<helix::LabelOutcomeHold> print_new_spool_label(const SpoolInfo& spool) {
@@ -160,12 +210,13 @@ void show_assigned_toast(const AssignedSpool& spool,
         helix::ToastAction print_label;
 #if HELIX_HAS_LABEL_PRINTER
         if (offer_label) {
-            print_label = helix::ToastAction{lv_tr("Print Label"),
-                                             [](void* user_data) {
-                                                 print_spool_label(
-                                                     static_cast<Payload*>(user_data)->spool.label);
-                                             },
-                                             payload};
+            print_label = helix::ToastAction{
+                lv_tr("Print Label"),
+                [](void* user_data) {
+                    const AssignedSpool& kept = static_cast<Payload*>(user_data)->spool;
+                    print_spool_label(get_moonraker_api(), kept.label, kept.label_is_record);
+                },
+                payload};
         }
 #else
         (void)offer_label;

@@ -3119,7 +3119,7 @@ void AmsEditOverlay::handle_scan_qr() {
 void AmsEditOverlay::handle_print_label() {
     const bool known =
         form_.working.spoolman_id > 0 && form_.details_spool_id == form_.working.spoolman_id;
-    print_spool_label(known ? form_.detail_original : label_spool(form_.working));
+    print_spool_label(api_, known ? form_.detail_original : label_spool(form_.working), known);
 }
 
 #endif

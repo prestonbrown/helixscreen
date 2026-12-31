@@ -1122,6 +1122,7 @@ void SpoolSaveQueue::announce(const Run& run) {
     in.before = run.before;
     in.after = report.lane;
     in.label = label;
+    in.label_is_record = change.listed.has_value();
     in.created = report.created.spoolman_id > 0;
     // Undo reverts the lane: a save that changed nothing on it, or rewrote a Spoolman record,
     // has nothing it can put back.

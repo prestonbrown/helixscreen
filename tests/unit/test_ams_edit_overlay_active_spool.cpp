@@ -94,13 +94,8 @@ class AmsEditOverlayTestAccess {
     AmsEditOverlay& overlay_;
 };
 
-// OverlayCommitFixture — the backend/API wiring of CommitFixture
-// (test_ams_state_commit_slot.cpp) plus the temp-config isolation of
-// ExternalSpoolCommitFixture (test_external_spool.cpp). The completion
-// consumers commit through AmsState::commit_slot_edit /
-// commit_external_spool_edit now, so an overlay save in these tests must
-// reach a mock backend AND a mock Spoolman API without contaminating the
-// real config.
+// A mock backend AND a mock Spoolman API, over a temp config: an overlay save
+// commits through AmsState, and must not touch the real config.
 
 struct OverlayCommitFixture : LVGLTestFixture {
     MoonrakerClientMock client;
@@ -123,13 +118,11 @@ struct OverlayCommitFixture : LVGLTestFixture {
         auto& ams = AmsState::instance();
         ams.clear_backends();
         ams.deinit_subjects();
-        // AmsState::init_subjects observes PrinterState's print-state subject;
-        // it must exist first or the observer attaches to nothing.
+        // AmsState::init_subjects observes PrinterState's print-state subject: that goes first.
         get_printer_state().init_subjects(false);
         ams.init_subjects(false);
 
-        // A previous test file's SpoolmanManager::deinit_subjects() may have
-        // latched its shutdown flag — unlatch it (see CommitFixture).
+        // An earlier file's SpoolmanManager::deinit_subjects() latches its shutdown flag.
         SpoolmanManager::instance().init_subjects();
         SpoolmanManager::clear_identity_cache();
 
@@ -137,13 +130,11 @@ struct OverlayCommitFixture : LVGLTestFixture {
     }
 
     ~OverlayCommitFixture() override {
-        // Detach the mocks BEFORE members are destroyed and while LVGL still
-        // runs (base-class teardown has not happened yet).
+        // Detach the mocks before members are destroyed, while LVGL still runs.
         auto& ams = AmsState::instance();
         ams.set_moonraker_api(nullptr);
         ams.clear_backends();
-        // Drain while AmsState's subjects are still alive; queued backend-event
-        // syncs from this test must not leak into the next one.
+        // Drain while AmsState's subjects live: queued syncs must not reach the next test.
         UpdateQueue::instance().drain();
         ams.deinit_subjects();
         SpoolmanManager::clear_identity_cache();
@@ -207,13 +198,11 @@ TEST_CASE("unlinking as a different filament drops the link and the weights not 
     }
 }
 
-// Tests: a spool created from the editor becomes active only through the
-// commit's rule (the loaded lane, and only where nothing else switches it)
+// A spool created in the editor becomes active only on the loaded lane (the commit's rule).
 
 namespace {
 
-/// Create a Spoolman spool from the editor for @p slot (unlinked, complete
-/// identity) and commit it the way the AMS panels do; the created id.
+/// Create and commit a Spoolman spool from the editor for @p slot; the created id.
 int add_new_spool_from_editor(OverlayCommitFixture& f, int slot) {
     f.client.spoolman_mock().get_mock_spools().clear();
     f.client.spoolman_mock().add_vendor(7, "Polymaker");
@@ -286,8 +275,7 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
 }
 
-// Tests: the external spool sets or clears the active spool only while it is
-// what feeds (no lane loaded, or the bypass engaged)
+// The external spool sets or clears the active spool only while it is what feeds.
 
 namespace {
 
@@ -351,9 +339,7 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     CHECK(spoolman.get_mock_active_spool_id() == 55);
 }
 
-// A label asked for with a new Spoolman spool: the save's closing toast
-// reports that print, but never waits long on it, and a label whose editor
-// closed without a toast still reports on its own.
+// The save's toast reports a new spool's label without waiting long; else it reports alone.
 
 namespace {
 AssignedSpool new_external_spool() {
@@ -404,6 +390,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a label's answer rides in the save's toast or
     alone->settle(true, "");
     REQUIRE(toasts.shown.size() == 1);
     CHECK_FALSE(toasts.shown[0].message.empty());
+
+    // Tapped before the record arrived: the label says what the record says.
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api(client, get_printer_state());
+    client.spoolman_mock().get_mock_spools().front().comment = "Dried";
+    SpoolInfo lane;
+    lane.id = 1;
+    std::optional<SpoolInfo> said;
+    fetch_label_record(api, lane, [&](const auto& record) { said = record; });
+    UpdateQueue::instance().drain();
+    REQUIRE(said);
+    CHECK_FALSE(said->color_hex.empty());
+    CHECK(said->comment == "Dried");
+    CHECK(said->remaining_length_m > 0);
 }
 
 namespace {
