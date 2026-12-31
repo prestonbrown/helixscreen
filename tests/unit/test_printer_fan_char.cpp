@@ -20,8 +20,7 @@ using helix::FanType;
 
 namespace {
 
-/// The process-wide PrinterState, reset and with its subjects initialised
-/// without XML registration.
+/// The process-wide PrinterState, reset, its subjects initialized without XML registration.
 PrinterState& fresh_state() {
     lv_init_safe();
     PrinterState& state = get_printer_state();
@@ -370,12 +369,13 @@ TEST_CASE("A steady fan keeps its speed and its slot through a role re-apply (#1
     fans.apply_roles(roles);
     check_kept();
 
-    // The QIDI Q2: an idle part fan while the exhaust, found first, runs.
+    // The configured aux fan runs, found after the exhaust, before the part fan ever has.
     roles = FanRoleConfig{};
-    roles.part_fan = "fan_generic cooling_fan";
-    roles.aux_fan = "fan_generic auxiliary_cooling_fan";
-    fans.init_fans({"fan_generic chamber_circulation_fan", roles.part_fan, roles.aux_fan}, roles);
-    state.update_from_status({{"fan_generic chamber_circulation_fan", {{"speed", 0.5}}}});
+    roles.part_fan = "fan";
+    roles.aux_fan = "fan_generic aux_fan";
+    fans.init_fans({"fan", "fan_generic exhaust_fan", roles.aux_fan}, roles);
+    state.update_from_status({{roles.aux_fan, {{"speed", 0.5}}}});
+    CHECK(fans.classify_primary_fans().part == roles.part_fan);
     CHECK(fans.classify_primary_fans().aux == roles.aux_fan);
 }
 
