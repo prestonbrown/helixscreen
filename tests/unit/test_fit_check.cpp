@@ -512,8 +512,10 @@ TEST_CASE("a file's head gives its printer, nozzles, flow types and hottest targ
          Types{"standard", "high_flow", "standard", "standard"}, std::nullopt, std::nullopt},
         {"a list of names nobody knows says nothing", "; nozzle_volume_type = Turbo,Turbo\n", "",
          Sizes{}, Types{}, std::nullopt, std::nullopt},
-        {"an empty first entry keeps its place", "; nozzle_volume_type = ,High Flow\n", "", Sizes{},
-         Types{"", "high_flow"}, std::nullopt, std::nullopt},
+        {"a Standard the profile forces is unstated",
+         "; extruder_variant_list = \"High Flow\";\"x\"\n; nozzle_volume_type = "
+         "Standard,Standard\n",
+         "", Sizes{}, Types{"standard", ""}, std::nullopt, std::nullopt},
         {"the last value of a repeated key wins",
          "; nozzle_volume_type = Standard\n; nozzle_volume_type = High Flow\n", "", Sizes{},
          Types{"high_flow"}, std::nullopt, std::nullopt},

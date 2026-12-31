@@ -146,6 +146,22 @@ std::vector<std::string> volume_types_in(std::string_view text) {
     return fit_known_volume_types(list_items(text));
 }
 
+/// Clears each "standard" the slicer had no other choice than: entry i of
+/// @p variants (`"A,B";"A"`, by extruder) offers no High Flow variant.
+void drop_forced_standard(std::vector<std::string>& types, std::string_view variants) {
+    for (std::string& type : types) {
+        const size_t end = variants.find(';');
+        if (type == kVolumeStandard && !variants.empty() &&
+            model_key(variants.substr(0, end)).find("highflow") == std::string::npos) {
+            type.clear();
+        }
+        variants.remove_prefix(end == std::string_view::npos ? variants.size() : end + 1);
+    }
+    if (std::all_of(types.begin(), types.end(), [](const std::string& t) { return t.empty(); })) {
+        types.clear();
+    }
+}
+
 void raise(std::optional<double>& target, double value) {
     if (!target || value > *target) {
         target = value;
@@ -717,7 +733,7 @@ FitHeadFacts fit_head_facts(std::string_view head) {
             if (const size_t eq = text.find(" = "); eq != std::string_view::npos) {
                 const std::string_view key = text_io::trim(text.substr(0, eq));
                 if (key == "printer_model" || key == "nozzle_diameter" ||
-                    key == "nozzle_volume_type") {
+                    key == "nozzle_volume_type" || key == "extruder_variant_list") {
                     config[std::string(key)] = std::string(text_io::trim(text.substr(eq + 3)));
                 }
             } else if (const size_t colon = text.find(':'); colon != std::string_view::npos) {
@@ -754,6 +770,7 @@ FitHeadFacts fit_head_facts(std::string_view head) {
     }
     if (auto it = config.find("nozzle_volume_type"); it != config.end()) {
         facts.nozzle_volume_types = volume_types_in(it->second);
+        drop_forced_standard(facts.nozzle_volume_types, config["extruder_variant_list"]);
     }
     if (facts.nozzle_diameters.empty()) {
         for (const auto& [key, value] : cura_nozzles) {
