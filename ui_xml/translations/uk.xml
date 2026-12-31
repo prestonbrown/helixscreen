@@ -1494,6 +1494,7 @@
   <translation tag="Could not save the limit."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}"/>
   <translation tag="Could not save the printer image tags"/>
+  <translation tag="Could not save the request. Nothing was deleted."/>
   <translation tag="Could not save the result."/>
   <translation tag="Could not set the WiFi country"/>
   <translation tag="Could not set the material: {}"/>
@@ -1612,6 +1613,8 @@
   <translation tag="Degraded"/>
   <translation tag="Delete"/>
   <translation tag="Delete File?"/>
+  <translation tag="Delete My Data"/>
+  <translation tag="Delete My Data?"/>
   <translation tag="Delete Print Record"/>
   <translation tag="Delete Profile?"/>
   <translation tag="Delete Spool?"/>
@@ -1623,6 +1626,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work."/>
   <translation tag="Delete {}?"/>
+  <translation tag="Deletion requested on {}"/>
+  <translation tag="Deletion requested, waiting for a connection"/>
   <translation tag="Delta:"/>
   <translation tag="Density"/>
   <translation tag="Deny"/>
@@ -5162,7 +5167,7 @@
   <translation tag="Section Detail"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it."/>
   <translation tag="Security"/>
-  <translation tag="See exactly what data will be sent"/>
+  <translation tag="See or delete your telemetry data"/>
   <translation tag="See results"/>
   <translation tag="See the log"/>
   <translation tag="See the quick tour of HelixScreen again"/>
@@ -6408,6 +6413,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand."/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard&apos;s copy expires within 90 days. Public crash reports and totals with no device ID stay. This can&apos;t be undone."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?"/>

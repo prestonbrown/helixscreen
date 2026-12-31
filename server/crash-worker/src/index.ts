@@ -16,6 +16,8 @@
 //       &until=YYYY-MM-DD         Uploaded on or before this date
 //       &match=STRING             Substring match on version/model/platform/code
 //       &cursor=TOKEN             R2 pagination cursor from previous response
+//   POST /v1/debug-bundle/delete - Delete one device's bundles (requires X-Admin-Key
+//                                 and DELETIONS_ENABLED; scripts/telemetry-deletions.py)
 //
 // Secrets (configure via `wrangler secret put`):
 //   INGEST_API_KEY          - API key baked into HelixScreen binaries
@@ -27,6 +29,7 @@ import { getInstallationToken } from "../../shared/github";
 import { escapeHtml, sendEmail } from "../../shared/email";
 import { scrubBundle, scrubNote } from "./bundle-scrub";
 import { scrubStrings } from "./public-scrub";
+import { deviceTag, isDeviceId } from "../../shared/device";
 import {
   crashFingerprint,
   findExistingIssue,
@@ -52,6 +55,8 @@ interface Env {
   GITHUB_APP_ID: string;
   NOTIFICATION_EMAIL: string;
   EMAIL_FROM: string;
+  /** Bundle deletion is refused unless this is exactly "true". */
+  DELETIONS_ENABLED?: string;
 
   // Secrets (wrangler secret put)
   INGEST_API_KEY: string;
@@ -86,6 +91,8 @@ interface BundleListEntry {
   uploaded: string;
   /** "pending" while the bundle may still hold credentials the server has not removed. */
   scrub?: string;
+  /** Tag of the device the bundle came from; absent on bundles stored without one. */
+  device_tag?: string;
   metadata: {
     version: string;
     printer_model: string;
@@ -124,6 +131,10 @@ export default {
     // Debug bundle upload
     if (url.pathname === "/v1/debug-bundle" && request.method === "POST") {
       return handleDebugBundleUpload(request, env, ctx);
+    }
+
+    if (url.pathname === "/v1/debug-bundle/delete" && request.method === "POST") {
+      return handleDebugBundleDelete(request, env);
     }
 
     // Debug bundle listing (must check before retrieval since /v1/debug-bundle matches both)
@@ -909,9 +920,18 @@ async function handleDebugBundleUpload(
   // and show empty fields in listings.
   const shareCode = generateShareCode();
   const text = await gunzipText(body);
-  const { parsed, metadata } = extractBundleMetadata(text);
+  // A deletion request finds a bundle by the device_id inside it, so one that
+  // cannot be read is not stored.
+  const bundle = extractBundleMetadata(text);
+  if (!bundle) {
+    return jsonResponse(400, { error: "Body must be a gzipped JSON object" });
+  }
+  const { metadata, deviceId } = bundle;
 
   const customMetadata = {
+    // What a deletion request finds this bundle by.
+    // Always set: the deletion job opens every bundle that has no tag.
+    device_tag: isDeviceId(deviceId) ? await deviceTag(deviceId) : "none",
     version: metadata.version,
     printer_model: metadata.printer_model,
     platform: metadata.platform,
@@ -929,16 +949,14 @@ async function handleDebugBundleUpload(
 
   // --- Send email notification (best-effort, don't fail the upload) ---
   try {
-    await sendBundleNotification(env, shareCode, clientIP, metadata);
+    await sendBundleNotification(env, shareCode, metadata);
   } catch (err) {
     console.error("Failed to send bundle notification:", (err as Error).message);
   }
 
   // Nothing may be awaited between this and the return: the scrub's timer then
   // cannot fire before the runtime has the response.
-  if (parsed) {
-    ctx.waitUntil(scrubAfterResponse(env, shareCode, body, text, customMetadata));
-  }
+  ctx.waitUntil(scrubAfterResponse(env, shareCode, body, text, customMetadata));
   return jsonResponse(201, { share_code: shareCode });
 }
 
@@ -1034,6 +1052,52 @@ async function handleDebugBundleReplace(request: Request, env: Env, url: URL): P
     return jsonResponse(412, { error: "The stored bundle changed meanwhile" });
   }
   return jsonResponse(200, { share_code: code });
+}
+
+/** Bundles one delete call may name. */
+const MAX_DELETE_CODES = 100;
+
+/**
+ * Delete bundles of one device. A bundle tagged as another device's refuses the whole
+ * call. One stored without a tag is deleted on the caller's word: the deletion job reads
+ * its device_id first.
+ */
+async function handleDebugBundleDelete(request: Request, env: Env): Promise<Response> {
+  if (!(await isAdmin(request, env))) {
+    return jsonResponse(401, { error: "Unauthorized: invalid or missing admin key" });
+  }
+  if (env.DELETIONS_ENABLED !== "true") {
+    return jsonResponse(503, { error: "Deletion is switched off" });
+  }
+
+  let body: { device_tag?: unknown; codes?: unknown } | null;
+  try {
+    body = await request.json();
+  } catch {
+    body = null;
+  }
+  const tag = body?.device_tag;
+  const codes = body?.codes;
+  if (
+    typeof tag !== "string" ||
+    !/^[0-9a-f]{16}$/.test(tag) ||
+    !Array.isArray(codes) ||
+    codes.length === 0 ||
+    codes.length > MAX_DELETE_CODES ||
+    !codes.every((c) => typeof c === "string" && /^[A-Z0-9]{4,32}$/.test(c))
+  ) {
+    return jsonResponse(400, { error: `Body must be device_tag and 1-${MAX_DELETE_CODES} share codes` });
+  }
+
+  for (const code of codes as string[]) {
+    const stored = (await env.DEBUG_BUNDLES.head(code))?.customMetadata?.device_tag;
+    if (stored && stored !== tag) {
+      return jsonResponse(400, { error: "A bundle belongs to another device", code });
+    }
+  }
+  await env.DEBUG_BUNDLES.delete(codes as string[]);
+  console.log(`${new Date().toISOString()} [deletions] deleted ${codes.length} debug bundles for ${tag.slice(0, 8)}`);
+  return jsonResponse(200, { deleted: codes.length });
 }
 
 /**
@@ -1152,6 +1216,7 @@ async function handleDebugBundleList(request: Request, env: Env, url: URL): Prom
       size: obj.size,
       uploaded,
       ...(custom.scrub ? { scrub: custom.scrub } : {}),
+      ...(custom.device_tag ? { device_tag: custom.device_tag } : {}),
       metadata: {
         version: custom.version || "",
         printer_model: custom.printer_model || "",
@@ -1198,34 +1263,32 @@ async function gunzipText(gzippedBody: ArrayBuffer): Promise<string> {
 
 /**
  * Extract version, printer_model, timestamp, etc. from a bundle's JSON.
- * `parsed` is false when the text is not JSON; the metadata is then all "unknown".
+ * Null when the text is not a JSON object.
  */
-function extractBundleMetadata(text: string): { parsed: boolean; metadata: BundleMetadata } {
+function extractBundleMetadata(text: string): { metadata: BundleMetadata; deviceId: string } | null {
+  let parsed: unknown;
   try {
-    const json = JSON.parse(text) as Record<string, unknown>;
-    const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
-    const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
-    const rawNote = typeof json.user_note === "string" ? scrubNote(json.user_note) : "";
-    const metadata = {
-      version: (json.version as string) || "unknown",
-      printer_model: printerInfo?.model || "unknown",
-      klipper_version: printerInfo?.klipper_version || "unknown",
-      platform: systemInfo?.platform || "unknown",
-      timestamp: (json.timestamp as string) || new Date().toISOString(),
-      user_note: rawNote.slice(0, 500),
-    };
-    return { parsed: true, metadata };
+    parsed = JSON.parse(text);
   } catch {
-    const metadata = {
-      version: "unknown",
-      printer_model: "unknown",
-      klipper_version: "unknown",
-      platform: "unknown",
-      timestamp: new Date().toISOString(),
-      user_note: "",
-    };
-    return { parsed: false, metadata };
+    return null;
   }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const json = parsed as Record<string, unknown>;
+  const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
+  const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
+  const rawNote = typeof json.user_note === "string" ? scrubNote(json.user_note) : "";
+  // The uploader chooses every value: only a string is taken.
+  const stringOr = (value: unknown, fallback = "unknown"): string =>
+    typeof value === "string" && value ? value : fallback;
+  const metadata = {
+    version: stringOr(json.version),
+    printer_model: stringOr(printerInfo?.model),
+    klipper_version: stringOr(printerInfo?.klipper_version),
+    platform: stringOr(systemInfo?.platform),
+    timestamp: stringOr(json.timestamp, new Date().toISOString()),
+    user_note: rawNote.slice(0, 500),
+  };
+  return { metadata, deviceId: typeof json.device_id === "string" ? json.device_id : "" };
 }
 
 /**
@@ -1234,7 +1297,6 @@ function extractBundleMetadata(text: string): { parsed: boolean; metadata: Bundl
 async function sendBundleNotification(
   env: Env,
   shareCode: string,
-  clientIP: string,
   metadata: BundleMetadata
 ): Promise<void> {
   if (!env.RESEND_API_KEY) {
@@ -1255,12 +1317,11 @@ async function sendBundleNotification(
     <h2>New Debug Bundle Uploaded</h2>
     <table style="border-collapse: collapse; font-family: monospace;">
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Share Code</td><td>${shareCode}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Version</td><td>${metadata.version}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Printer</td><td>${metadata.printer_model}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Klipper</td><td>${metadata.klipper_version}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Platform</td><td>${metadata.platform}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Client IP</td><td>${clientIP}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Time</td><td>${metadata.timestamp}</td></tr>${metadata.user_note ? `
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Version</td><td>${escapeHtml(metadata.version)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Printer</td><td>${escapeHtml(metadata.printer_model)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Klipper</td><td>${escapeHtml(metadata.klipper_version)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Platform</td><td>${escapeHtml(metadata.platform)}</td></tr>
+      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Time</td><td>${escapeHtml(metadata.timestamp)}</td></tr>${metadata.user_note ? `
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">User Note</td><td>${escapeHtml(metadata.user_note)}</td></tr>` : ""}
     </table>
     <p style="margin-top: 16px;">Retrieve with:</p>
@@ -1272,7 +1333,6 @@ Version: ${metadata.version}
 Printer: ${metadata.printer_model}
 Klipper: ${metadata.klipper_version}
 Platform: ${metadata.platform}
-IP: ${clientIP}
 Time: ${metadata.timestamp}${metadata.user_note ? `\nUser Note: ${metadata.user_note}` : ""}
 
 Retrieve: curl --compressed -H "X-Admin-Key: $HELIX_ADMIN_KEY" https://crash.helixscreen.org/v1/debug-bundle/${shareCode}`;

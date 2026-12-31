@@ -395,6 +395,7 @@ bool migrate_state_identity(const std::string& legacy_root, const std::string& c
     std::error_code ec;
     const std::string from = legacy_root + "/" + telemetry::kDeviceIdentityFile;
     const std::string to = current_root + "/" + telemetry::kDeviceIdentityFile;
+    telemetry::move_deletion_requests(legacy_root, current_root);
     if (!fs::exists(from, ec))
         return false;
     if (!helix::paths::ensure_dir(current_root)) {

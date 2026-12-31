@@ -1656,6 +1656,7 @@ translations:
   Could not save the limit.: 'Nie udało się zapisać limitu.'
   'Could not save the mesh as ''{}'': {}': 'Nie udało się zapisać siatki jako „{}”: {}'
   Could not save the printer image tags: Nie udało się zapisać tagów obrazu drukarki
+  Could not save the request. Nothing was deleted.: 'Nie udało się zapisać prośby. Nic nie usunięto.'
   Could not save the result.: 'Nie udało się zapisać wyniku.'
   Could not set the WiFi country: Nie udało się ustawić kraju Wi-Fi
   'Could not set the material: {}': 'Nie udało się ustawić materiału: {}'
@@ -1769,6 +1770,8 @@ translations:
   Degraded: 'Pogorszony'
   Delete: Usuń
   Delete File?: Usunąć plik?
+  Delete My Data: 'Usuń moje dane'
+  Delete My Data?: 'Usunąć moje dane?'
   Delete Print Record: Usuń wpis wydruku
   Delete Profile?: Usunąć profil?
   Delete Spool?: Usunąć szpulę?
@@ -1780,6 +1783,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Usunąć indeksy warstw? Podglądy będą czytać każdy plik od nowa, aż zostanie ponownie przeanalizowany.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: Usunąć zarchiwizowane logi? Używane logi zostaną, a pakiety diagnostyczne nadal będą działać.
   Delete {}?: Usunąć {}?
+  Deletion requested on {}: 'Poproszono o usunięcie: {}'
+  Deletion requested, waiting for a connection: 'Poproszono o usunięcie, czekanie na połączenie'
   'Delta:': 'Różnica:'
   Density: Gęstość
   Deny: Odmów
@@ -5431,7 +5436,7 @@ translations:
   Section Detail: Szczegóły sekcji
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Sekcja [{2}] wymaga ustawienia „{1}”, a konfiguracja go nie ma.
   Security: Bezpieczeństwo
-  See exactly what data will be sent: Zobacz dokładnie, jakie dane zostaną wysłane
+  See or delete your telemetry data: 'Zobacz lub usuń dane telemetryczne'
   See results: Zobacz wyniki
   See the log: Zobacz log
   See the quick tour of HelixScreen again: Zobacz ponownie krótką wycieczkę po HelixScreen
@@ -6715,6 +6720,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: To usuwa wszystkie zapasy Nieskończonej szpuli. Wydruk zatrzyma się po skończeniu filamentu, dopóki ponownie nie skonfigurujesz Nieskończonej szpuli.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : To zimne wyciąganie używa filamentu załadowanego w tej głowicy. Ekstruder i górna część ścieżki filamentu muszą być dostępne ręką.
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Usuwa telemetrię i pakiety diagnostyczne wysłane przez to urządzenie i wyłącza udostępnianie. Kopia w panelu wygasa w ciągu 90 dni. Publiczne raporty o awariach i sumy bez ID urządzenia zostają. Nie można tego cofnąć.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: To urządzenie nie ma przewodowego połączenia sieciowego. Jeśli wyłączysz WiFi, włączysz je z powrotem tylko z tego ekranu.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : To urządzenie ma tylko {} MB RAM. Kalibracja rezonansu zużywa dużo pamięci i może spowodować błąd firmware „Timer Too Close” lub restart w trakcie testu. Kontynuować mimo to?

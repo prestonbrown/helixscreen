@@ -6,12 +6,8 @@
 import { decodeRow, num, rowsOf, str, type NotApplicable } from "./schema";
 import { compareVersions } from "./versions";
 
-const DEVICE_ID_RE = /^[0-9a-f]{64}$/;
-
-/** A device id is 64 lowercase hex characters; anything else never reaches SQL. */
-export function isDeviceId(id: string): boolean {
-  return DEVICE_ID_RE.test(id);
-}
+// Anything that is not a device id never reaches SQL.
+export { isDeviceId } from "../../shared/device";
 
 export interface DeviceListRow {
   device_id: string;

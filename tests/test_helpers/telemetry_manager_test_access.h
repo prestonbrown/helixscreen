@@ -163,6 +163,28 @@ class TelemetryManagerTestAccess {
         }
     }
 
+    /// Answer every POST (events and deletion requests) from @p post.
+    static void set_transport(
+        TelemetryManager& t,
+        std::function<std::pair<int, std::string>(const std::string&, const std::string&, int)>
+            post) {
+        t.post_ = std::move(post);
+        t.ssl_verified_ = true;
+        t.send_disabled_ = false;
+    }
+
+    /// Wait for a deletion request's POST; its result is then in the update queue.
+    static void join_deletion_thread(TelemetryManager& t) {
+        if (t.deletion_thread_.joinable()) {
+            t.deletion_thread_.join();
+        }
+    }
+
+    /// Run the hourly deletion retry timer's body once.
+    static void fire_deletion_timer(TelemetryManager& t) {
+        t.on_deletion_timer();
+    }
+
     static std::string boot_id(const TelemetryManager& t) {
         return t.boot_id_;
     }

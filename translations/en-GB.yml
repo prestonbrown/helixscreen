@@ -1654,6 +1654,7 @@ translations:
   Could not save the limit.: ''
   "Could not save the mesh as '{}': {}": ""
   Could not save the printer image tags: ''
+  Could not save the request. Nothing was deleted.: ''
   Could not save the result.: ''
   Could not set the WiFi country: ''
   'Could not set the material: {}': ''
@@ -1767,6 +1768,8 @@ translations:
   Degraded: ''
   Delete: ''
   Delete File?: ''
+  Delete My Data: ''
+  Delete My Data?: ''
   Delete Print Record: ''
   Delete Profile?: ''
   Delete Spool?: ''
@@ -1778,6 +1781,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Delete the layer indexes? Previews read each file again until it is analysed again.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: ''
   Delete {}?: ''
+  Deletion requested on {}: ''
+  Deletion requested, waiting for a connection: ''
   'Delta:': ''
   Density: ''
   Deny: ''
@@ -5320,7 +5325,7 @@ translations:
   Section Detail: ''
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: ''
   Security: ''
-  See exactly what data will be sent: ''
+  See or delete your telemetry data: ''
   See results: ''
   See the log: ''
   See the quick tour of HelixScreen again: ''
@@ -6591,6 +6596,8 @@ translations:
   : ""
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: ''
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
+  : ''
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
   : ''
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: ''
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?

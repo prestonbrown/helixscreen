@@ -21,4 +21,8 @@ inline constexpr const char* kDeviceIdentityFile = "telemetry_device.json";
 /// its place. @p to's directory must exist.
 void move_device_identity(const std::string& from, const std::string& to);
 
+/// Move deletion requests waiting in @p from_dir to those in @p to_dir, once.
+/// They follow the identity, which lives beside them.
+void move_deletion_requests(const std::string& from_dir, const std::string& to_dir);
+
 } // namespace helix::telemetry

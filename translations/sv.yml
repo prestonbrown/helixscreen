@@ -1660,6 +1660,7 @@ translations:
   Could not save the limit.: 'Det gick inte att spara gränsen.'
   'Could not save the mesh as ''{}'': {}': 'Kunde inte spara höjdkartan som ''{}'': {}'
   Could not save the printer image tags: Kunde inte spara skrivarbildens taggar
+  Could not save the request. Nothing was deleted.: 'Kunde inte spara begäran. Inget raderades.'
   Could not save the result.: 'Det gick inte att spara resultatet.'
   Could not set the WiFi country: Kunde inte ställa in land för wifi
   'Could not set the material: {}': 'Kunde inte ställa in materialet: {}'
@@ -1773,6 +1774,8 @@ translations:
   Degraded: Försämrad
   Delete: Ta bort
   Delete File?: Ta bort fil?
+  Delete My Data: 'Radera mina data'
+  Delete My Data?: 'Radera mina data?'
   Delete Print Record: Ta bort utskriftspost
   Delete Profile?: Ta bort profil?
   Delete Spool?: Ta bort spolen?
@@ -1784,6 +1787,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Ta bort lagerindexen? Förhandsvisningarna läser varje fil på nytt tills den analyserats igen.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: Ta bort de roterade loggarna? Loggar som används behålls och felsökningspaket fungerar fortfarande.
   Delete {}?: Ta bort {}?
+  Deletion requested on {}: 'Radering begärd {}'
+  Deletion requested, waiting for a connection: 'Radering begärd, väntar på anslutning'
   'Delta:': 'Skillnad:'
   Density: Densitet
   Deny: Neka
@@ -5444,7 +5449,7 @@ translations:
   Section Detail: Avsnittsdetaljer
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Avsnitt [{2}] kräver inställningen '{1}', som saknas i konfigurationen.
   Security: Säkerhet
-  See exactly what data will be sent: Se exakt vilka data som skickas
+  See or delete your telemetry data: 'Visa eller radera dina telemetridata'
   See results: Se resultat
   See the log: Se loggen
   See the quick tour of HelixScreen again: Se HelixScreens snabba rundtur igen
@@ -6767,6 +6772,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Detta rensar alla reserver för automatiskt spolbyte. Utskriften stannar när filamentet tar slut tills du ställer in automatiskt spolbyte igen.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : Detta kalldrag använder filamentet som är inmatat i skrivhuvudet. Extrudern och den övre delen av filamentbanan måste gå att nå för hand.
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Raderar telemetrin och felsökningspaketen som den här enheten har skickat och stänger av delningen. Kopian i instrumentpanelen upphör inom 90 dagar. Offentliga kraschrapporter och summor utan enhets-ID blir kvar. Kan inte ångras.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Enheten saknar kabelansluten nätverksanslutning. Om du stänger av Wi-Fi kan det bara slås på igen från denna skärm.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Enheten har bara {} MB RAM. Resonanskalibrering kräver mycket minne och kan få skrivarens fasta programvara att rapportera felet "Timer Too Close" eller starta om mitt i testet. Fortsätta ändå?

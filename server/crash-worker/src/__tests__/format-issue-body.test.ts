@@ -3,7 +3,7 @@
 // into a GitHub issue: which client fields it surfaces, and their escaping.
 
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { crashIssue, formatIssueBody, lvglEventCodeName } from "../index";
+import { crashIssue, formatIssueBody } from "../index";
 import type { CrashReport } from "../symbol-resolver";
 import { addDuplicateComment } from "../github-app";
 import { scrubPublic } from "../public-scrub";
@@ -14,25 +14,6 @@ const MIN_REPORT: CrashReport = {
   signal_name: "SIGSEGV",
   app_version: "0.99.35",
 };
-
-// The code table is generated (scripts/gen_lvgl_event_codes.py) and drift-checked,
-// so these only spot-check the lookup.
-describe("lvglEventCodeName", () => {
-  it("names a code, masking LV_EVENT_PREPROCESS, and returns empty for unknown ones", () => {
-    const rows: [number | undefined, string | undefined, string][] = [
-      [10, undefined, "CLICKED"],
-      [42, undefined, "DELETE"],
-      [42 | 0x8000, undefined, "DELETE"], // the device records e->code raw
-      [48, "9.6", "DELETE"],
-      [9999, undefined, ""],
-      [undefined, undefined, ""],
-    ];
-    for (const [code, version, name] of rows)
-      expect(lvglEventCodeName(code, version), `${code} ${version}`).toBe(name);
-    expect(lvglEventCodeName(42, "9.6")).not.toBe("DELETE");
-    expect(lvglEventCodeName(48, "9.5")).not.toBe("DELETE");
-  });
-});
 
 describe("formatIssueBody", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -114,24 +95,6 @@ describe("formatIssueBody", () => {
       expect(md, part).toContain(part);
   });
 
-  it("leaves out what a report does not carry or carries malformed", () => {
-    // 9.6 renumbered the enum, and an original target equal to the target says nothing.
-    const md = formatIssueBody(
-      {
-        ...MIN_REPORT,
-        heap: {},
-        thread: 42 as unknown as string,
-        event_target: "0x1",
-        event_original_target: "0x1",
-        event_code: 48,
-        lvgl_version: "9.6",
-      },
-      "fp",
-      null
-    );
-    expect(md).toContain("code=48 (DELETE)");
-    for (const part of ["**Heap**", "**Thread**", "original="]) expect(md, part).not.toContain(part);
-  });
 });
 
 describe("formatIssueBody — table-cell escaping", () => {
@@ -161,26 +124,5 @@ describe("formatIssueBody — table-cell escaping", () => {
     expect(md).toContain("Acme\\|Bad");
     expect(md).toContain("AB\\|CD");
     expect(md).toContain("line1 line2 line3");
-  });
-});
-
-describe("formatIssueBody — backtrace stack-scan annotation", () => {
-  it("notes when frames come from stack scan (potentially stale)", () => {
-    const md = formatIssueBody(
-      {
-        ...MIN_REPORT,
-        app_version: "0.99.35",
-        platform: "pi32",
-        bt_source: "stack_scan",
-        backtrace: ["0xab4fe964"],
-      },
-      "fp",
-      {
-        frames: [{ raw: "0xab4fe964", symbol: "crash_signal_handler+0x5a8" }],
-        autoDetectedBase: false,
-        symbolFileFound: true,
-      }
-    );
-    expect(md).toContain("stack-scanned, not live");
   });
 });

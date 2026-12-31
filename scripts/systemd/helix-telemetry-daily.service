@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# User unit for the machine that holds the telemetry mirror; not shipped to printers.
+# It DELETES: install it only once deletion is meant to run.
+#
+#   echo HELIX_TELEMETRY_TOTALS_DIR=/path/to/totals > ~/.config/helix-telemetry-daily.env
+#   cp scripts/systemd/helix-telemetry-daily.* ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now helix-telemetry-daily.timer
+#
+# Change the checkout path below if yours differs. The admin key stays in the
+# checkout's .env.telemetry.
+[Unit]
+Description=HelixScreen telemetry deletion requests and monthly totals
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/helix-telemetry-daily.env
+ExecStart=%h/Code/Printing/helixscreen/scripts/telemetry-daily.sh --apply

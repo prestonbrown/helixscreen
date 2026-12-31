@@ -9,14 +9,17 @@
 #include "ui_settings_telemetry_data.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_modal.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "display_format.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "i18n_plural.h"
 #include "json_utils.h"
 #include "lvgl.h"
 #include "system/telemetry_manager.h"
+#include "system_settings_manager.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -48,6 +51,11 @@ void TelemetryDataOverlay::init_subjects() {
 
         // Count subject for show/hide empty state vs event list
         UI_MANAGED_SUBJECT_INT(count_subject_, 0, "telemetry_data_count", subjects_);
+
+        UI_MANAGED_SUBJECT_STRING(deletion_subject_, deletion_buf_, "",
+                                  "telemetry_data_deletion_status", subjects_);
+        UI_MANAGED_SUBJECT_INT(deletion_shown_subject_, 0, "telemetry_data_deletion_shown",
+                               subjects_);
     });
 }
 
@@ -55,6 +63,8 @@ void TelemetryDataOverlay::register_callbacks() {
     register_xml_callbacks({
         {"on_telemetry_clear_queue",
          [](lv_event_t*) { get_telemetry_data_overlay().handle_clear_queue(); }},
+        {"on_telemetry_delete_data",
+         [](lv_event_t*) { get_telemetry_data_overlay().handle_delete_data(); }},
     });
 }
 
@@ -63,6 +73,13 @@ void TelemetryDataOverlay::on_activate() {
 
     update_status();
     populate_events();
+    update_deletion_status();
+    TelemetryManager::instance().set_deletion_listener([this]() { update_deletion_status(); });
+}
+
+void TelemetryDataOverlay::on_deactivating(DeactivateReason reason) {
+    (void)reason;
+    TelemetryManager::instance().set_deletion_listener(nullptr);
 }
 
 // INTERNAL METHODS
@@ -89,6 +106,20 @@ void TelemetryDataOverlay::update_status() {
     lv_subject_set_int(&count_subject_, static_cast<int32_t>(count));
 
     spdlog::debug("[{}] Status updated: {} events, enabled={}", get_name(), count, enabled);
+}
+
+void TelemetryDataOverlay::update_deletion_status() {
+    const auto status = TelemetryManager::instance().deletion_status();
+    std::string text;
+    if (status.waiting) {
+        text = lv_tr("Deletion requested, waiting for a connection");
+    } else if (status.accepted_at > 0) {
+        text = fmt::format(
+            fmt::runtime(lv_tr("Deletion requested on {}")),
+            helix::display_format::format_short_date(static_cast<time_t>(status.accepted_at)));
+    }
+    lv_subject_set_string(&deletion_subject_, text.c_str());
+    lv_subject_set_int(&deletion_shown_subject_, text.empty() ? 0 : 1);
 }
 
 std::vector<TelemetryEventLine> describe_telemetry_event(const nlohmann::json& event) {
@@ -634,6 +665,32 @@ void TelemetryDataOverlay::handle_clear_queue() {
     // Refresh display
     update_status();
     populate_events();
+}
+
+void TelemetryDataOverlay::handle_delete_data() {
+    helix::ui::ConfirmOptions options;
+    options.destructive = true;
+    options.owner_token = lifetime_.token();
+    helix::ui::modal_confirm(
+        lv_tr("Delete My Data?"),
+        lv_tr("This deletes the telemetry and debug bundles this device has sent, and turns "
+              "sharing off. Our dashboard's copy expires within 90 days. Public crash reports "
+              "and totals with no device ID stay. This can't be undone."),
+        ModalSeverity::Warning, lv_tr("Delete"), [this]() { confirm_delete_data(); }, options);
+}
+
+void TelemetryDataOverlay::confirm_delete_data() {
+    if (!TelemetryManager::instance().request_data_deletion()) {
+        ToastManager::instance().show(
+            ToastSeverity::ERROR, lv_tr("Could not save the request. Nothing was deleted."), 4000);
+        return;
+    }
+    // The manager has turned sharing off; this moves the setting's switch.
+    SystemSettingsManager::instance().set_telemetry_enabled(false);
+
+    update_status();
+    populate_events();
+    update_deletion_status();
 }
 
 } // namespace helix::settings

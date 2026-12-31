@@ -256,13 +256,13 @@ describe("POST /v1/debug-bundle", () => {
     expect(kept.status).toBe(201);
     expect(textOf(failing.objects.get(kept.code)!)).toBe(DIRTY);
     expect(await pendingCodes(failing.store)).toEqual([kept.code]);
+  });
 
-    for (const body of [gzipSync("{not json"), new TextEncoder().encode("not gzip")]) {
+  it("refuses a body that is not a gzipped JSON object, storing nothing", async () => {
+    for (const body of [gzipSync("{not json"), gzipSync("[1]"), new TextEncoder().encode("not gzip")]) {
       const h = harness();
-      const { status, code } = await h.upload(body);
-      await Promise.all(h.waits);
-      expect(status).toBe(201);
-      expect(h.objects.get(code)!.customMetadata.scrub).toBe("pending");
+      expect((await h.upload(body)).status).toBe(400);
+      expect(h.objects.size).toBe(0);
     }
   });
 });

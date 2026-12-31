@@ -284,6 +284,8 @@ tests/python/test_shard_plan.py	tooling
 tests/python/test_shipped_macros_klipper_reader.py	product
 tests/python/test_source_strip.py	tooling
 tests/python/test_staged_content.py	tooling
+tests/python/test_telemetry_deletions.py	tooling
+tests/python/test_telemetry_totals.py	tooling
 tests/python/test_telemetry_crashes.py	tooling
 tests/python/test_telemetry_printer_issues.py	tooling
 tests/python/test_toolhead_art.py	tooling

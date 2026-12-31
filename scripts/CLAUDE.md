@@ -154,8 +154,11 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 ### Telemetry & Crash Analysis
 | Script | Purpose |
 |--------|---------|
-| `telemetry-pull.sh` | Pull events from telemetry worker API. Needs `HELIX_TELEMETRY_ADMIN_KEY` |
+| `telemetry-pull.sh` | Pull events from telemetry worker API. Needs `HELIX_TELEMETRY_ADMIN_KEY`; shares the deletion job's lock |
 | `telemetry-analyze.py` | Adoption, reliability, crash metrics. Output: terminal/JSON/HTML |
+| `telemetry-totals.py` | Monthly totals from the local mirror, the counts kept after raw events age out; `--check` recounts |
+| `telemetry-daily.sh` | The daily run: deletion job (with the mirror trim), then monthly totals; dry unless `--apply`. Units in `scripts/systemd/` |
+| `telemetry-deletions.py` | Daily job: carry out deletion requests (event files, debug bundles, mirror copies); dry run unless `--apply`. Tests: `tests/python/test_telemetry_deletions.py` |
 | `telemetry-printer-profiles.py` | Printer detection analysis: model distribution, name clustering, candidate heuristics, DB validation |
 | `telemetry-update-printer-db.py` | Interactive `printer_database.json` updater from a profile analysis |
 | `telemetry-printer-issues.py` | Weekly Action: one GitHub issue per undetected hardware cluster of 5+ devices |

@@ -19,6 +19,8 @@ import { isoWeek, previousIsoWeek } from './week'
 import type { UsageDigest } from '../usage'
 import type { FrictionDigest } from '../friction'
 import { loadDailyInputs, saveDailyInputs, type DailyInputs } from './daily_inputs'
+import { fingerprint } from './fingerprint'
+import type { StuckDeletions } from '../deletions'
 
 export interface LoopDeps {
   health(): Promise<HealthPayload>
@@ -41,6 +43,8 @@ export interface LoopDeps {
    * run's inputs were there to reuse: a weekly run that reads them itself has no subrequests left.
    */
   friction?: (() => Promise<FrictionDigest>) | null
+  /** Deletion requests that have waited too long; only the daily run reads it. */
+  stuckDeletions?: (() => Promise<StuckDeletions>) | null
   /** Null when the GitHub App is not configured. */
   tracker: IssueTracker | null
   /** Null when email is not configured. */
@@ -156,6 +160,29 @@ function allCached(deps: LoopDeps, cached: DailyInputs | null): boolean {
   return cached !== null && (!deps.releasedVersions || !!cached.released) && (!deps.releases || !!cached.comparisons)
 }
 
+/** An alert finding when deletion requests are waiting on the job, or none. */
+async function stuckFindings(deps: LoopDeps, skipped: string[]): Promise<Finding[]> {
+  if (!deps.stuckDeletions) return []
+  try {
+    const { count, oldestDays } = await deps.stuckDeletions()
+    if (count === 0) return []
+    return [
+      {
+        kind: 'deletion_stuck',
+        fingerprint: fingerprint('deletion_stuck', []),
+        actions: ['alert', 'report'],
+        title: 'Telemetry deletion requests are not being completed',
+        summary: { waiting: count, oldest_days: oldestDays },
+        dashboardPath: '/',
+      },
+    ]
+  } catch (err) {
+    warn('deletion requests not read', err)
+    skipped.push(`deletions: ${message(err)}`)
+    return []
+  }
+}
+
 /** Why a weekly run that read the daily inputs itself leaves the friction digest out. */
 export const FRICTION_SKIPPED = 'left out: the inputs stored earlier today were missing, so this run read them itself and had no subrequests to spare'
 
@@ -208,7 +235,10 @@ async function runDaily(deps: LoopDeps, dryRun: boolean): Promise<LoopResult> {
   const state = await loadState(deps.store)
   const skipped: string[] = []
   const { inputs, fresh } = await readInputs(deps, skipped, null)
-  const findings = findingsFromHealth(inputs.health, inputs.groups, isoWeek(deps.now), inputs.released, inputs.comparisons)
+  const findings = [
+    ...(await stuckFindings(deps, skipped)),
+    ...findingsFromHealth(inputs.health, inputs.groups, isoWeek(deps.now), inputs.released, inputs.comparisons),
+  ]
   const result: LoopResult = { mode: 'daily', findings, alertsSent: [], issues: [], skipped }
   if (!dryRun) {
     try {

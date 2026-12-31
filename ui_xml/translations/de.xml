@@ -1494,6 +1494,7 @@
   <translation tag="Could not save the limit." de="Der Grenzwert konnte nicht gespeichert werden."/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" de="Netz konnte nicht als &apos;{}&apos; gespeichert werden: {}"/>
   <translation tag="Could not save the printer image tags" de="Bildmarkierungen konnten nicht gespeichert werden"/>
+  <translation tag="Could not save the request. Nothing was deleted." de="Anfrage nicht gespeichert. Nichts wurde gelöscht."/>
   <translation tag="Could not save the result." de="Das Ergebnis konnte nicht gespeichert werden."/>
   <translation tag="Could not set the WiFi country" de="WiFi-Land konnte nicht eingestellt werden"/>
   <translation tag="Could not set the material: {}" de="Material konnte nicht gesetzt werden: {}"/>
@@ -1612,6 +1613,8 @@
   <translation tag="Degraded" de="Verschlechtert"/>
   <translation tag="Delete" de="Löschen"/>
   <translation tag="Delete File?" de="Datei löschen?"/>
+  <translation tag="Delete My Data" de="Meine Daten löschen"/>
+  <translation tag="Delete My Data?" de="Meine Daten löschen?"/>
   <translation tag="Delete Print Record" de="Druckeintrag löschen"/>
   <translation tag="Delete Profile?" de="Profil löschen?"/>
   <translation tag="Delete Spool?" de="Spule löschen?"/>
@@ -1623,6 +1626,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." de="Die Ebenenindizes löschen? Vorschauen lesen jede Datei erneut, bis sie wieder analysiert ist."/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." de="Die archivierten Protokolle löschen? Die verwendeten Protokolle bleiben erhalten, Debug-Pakete funktionieren weiterhin."/>
   <translation tag="Delete {}?" de="{} löschen?"/>
+  <translation tag="Deletion requested on {}" de="Löschung angefordert am {}"/>
+  <translation tag="Deletion requested, waiting for a connection" de="Löschung angefordert, warte auf Verbindung"/>
   <translation tag="Delta:" de="Delta:"/>
   <translation tag="Density" de="Dichte"/>
   <translation tag="Deny" de="Ablehnen"/>
@@ -5162,7 +5167,7 @@
   <translation tag="Section Detail" de="Abschnittdetails"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." de="Abschnitt [{2}] benötigt die Einstellung &apos;{1}&apos;, und die Konfiguration enthält sie nicht."/>
   <translation tag="Security" de="Sicherheit"/>
-  <translation tag="See exactly what data will be sent" de="Genau sehen, welche Daten gesendet werden"/>
+  <translation tag="See or delete your telemetry data" de="Telemetriedaten ansehen oder löschen"/>
   <translation tag="See results" de="Ergebnisse ansehen"/>
   <translation tag="See the log" de="Details im Protokoll"/>
   <translation tag="See the quick tour of HelixScreen again" de="Den Kurzrundgang durch HelixScreen erneut ansehen"/>
@@ -6408,6 +6413,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." de="Diese Prüfung führt Klippers Resonanztest entlang jedes Riemenpfads aus und vergleicht die beiden Antworten. Ausgeglichene Riemen ergeben Kurven gleicher Form mit Spitzen bei denselben Frequenzen.&#10;&#10;Jeder Sweep dauert ein paar Minuten und bewegt den Werkzeugkopf; halten Sie Abstand zum Drucker, während er läuft."/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." de="Dies löscht alle Endlosspulen-Reserven. Der Druck stoppt bei Filamentende, bis du die Endlosspule erneut einrichtest."/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." de="Dieser Cold Pull verwendet das in diesem Werkzeugkopf geladene Filament. Der Extruder und das obere Ende des Filamentwegs müssen von Hand erreichbar sein."/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard&apos;s copy expires within 90 days. Public crash reports and totals with no device ID stay. This can&apos;t be undone." de="Löscht die von diesem Gerät gesendeten Telemetriedaten und Debug-Pakete und schaltet die Freigabe aus. Die Kopie im Dashboard verfällt binnen 90 Tagen. Öffentliche Absturzberichte und Summen ohne Geräte-ID bleiben. Nicht rückgängig zu machen."/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." de="Dieses Gerät hat keine kabelgebundene Netzwerkverbindung. Wenn Sie WiFi ausschalten, kann es nur über diesen Bildschirm wieder eingeschaltet werden."/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" de="Dieses Gerät hat nur {} MB RAM. Die Resonanzkalibrierung ist speicherintensiv und kann dazu führen, dass die Drucker-Firmware einen &quot;Timer Too Close&quot;-Fehler meldet oder mitten im Test neu startet. Trotzdem fortfahren?"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" de="Dieses Gerät hat sehr wenig RAM. Die Resonanzkalibrierung ist speicherintensiv und kann einen &quot;Timer Too Close&quot;-Fehler verursachen. Trotzdem fortfahren?"/>

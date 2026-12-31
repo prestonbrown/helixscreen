@@ -1651,6 +1651,7 @@ translations:
   Could not save the limit.: '无法保存上限。'
   "Could not save the mesh as '{}': {}": "无法将网格保存为 '{}'：{}"
   Could not save the printer image tags: 保存打印机图片标记失败
+  Could not save the request. Nothing was deleted.: '无法保存请求。未删除任何内容。'
   Could not save the result.: '无法保存结果。'
   Could not set the WiFi country: 无法设置 WiFi 地区
   'Could not set the material: {}': '无法设置材料：{}'
@@ -1764,6 +1765,8 @@ translations:
   Degraded: '退化'
   Delete: 删除
   Delete File?: 删除文件？
+  Delete My Data: '删除我的数据'
+  Delete My Data?: '删除我的数据？'
   Delete Print Record: '删除打印记录'
   Delete Profile?: 删除配置？
   Delete Spool?: 删除料盘？
@@ -1775,6 +1778,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: '删除图层索引？在文件重新分析之前，预览会重新读取每个文件。'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '删除已轮转的旧日志？正在使用的日志会保留，调试捆绑包仍可使用。'
   Delete {}?: 删除 {}?
+  Deletion requested on {}: '已于 {} 请求删除'
+  Deletion requested, waiting for a connection: '已请求删除，正在等待连接'
   'Delta:': 差值：
   Density: 密度
   Deny: '拒绝'
@@ -5339,7 +5344,7 @@ translations:
   Section Detail: 区域详情
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: 段 [{2}] 需要设置 '{1}'，但配置中没有。
   Security: 安全
-  See exactly what data will be sent: 查看将发送的确切数据
+  See or delete your telemetry data: '查看或删除遥测数据'
   See results: '查看结果'
   See the log: '请查看日志'
   See the quick tour of HelixScreen again: 再次查看 HelixScreen 的快速漫游
@@ -6623,6 +6628,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: 这会清除所有无限料盘备用设置。在重新设置无限料盘之前，耗材用尽时打印将停止。
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "本次冷拉清理使用此工具头中已装载的耗材。挤出机及耗材路径顶部必须能用手够到。"
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : '这会删除本设备发送过的遥测数据和调试包，并关闭共享。仪表板上的副本会在 90 天内过期。公开的崩溃报告和不含设备 ID 的数据会保留。此操作无法撤销。'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: 此设备没有有线网络连接。关闭 WiFi 后，只能在此界面重新开启。
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : 此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 "Timer Too Close" 错误或在测试中途重启。仍要继续吗？

@@ -287,6 +287,7 @@ src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has 
 src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_manager_context.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_manager_crash.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_deletion.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_manager_events.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_manager_observers.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_manager_snapshots.cpp  # not in the v1 Core+AMS cut

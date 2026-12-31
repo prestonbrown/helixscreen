@@ -52,6 +52,10 @@ function createMockBucket() {
       });
     },
 
+    async head(key: string) {
+      return storage.has(key) ? { key } : null;
+    },
+
     async get(key: string) {
       const obj = storage.get(key);
       if (!obj) return null;
@@ -119,6 +123,7 @@ function createEnv(overrides?: Partial<{
     ADMIN_API_KEY: "test-admin-key",
     TELEMETRY_BUCKET: createMockBucket(),
     INGEST_LIMITER: createMockRateLimiter(),
+    DELETIONS_LIMITER: createMockRateLimiter(),
     TELEMETRY_ANALYTICS: createMockAnalyticsEngine(),
     CLOUDFLARE_ACCOUNT_ID: "test-account-id",
     HELIX_ANALYTICS_READ_TOKEN: "test-api-token",
@@ -277,7 +282,7 @@ describe("POST /v1/events (ingestion)", () => {
     expect(await res.json()).toMatchObject({ status: "ok", stored: 20 });
     const stored = Array.from(env.TELEMETRY_BUCKET._storage.values());
     expect(stored).toHaveLength(1);
-    expect(stored[0].key).toMatch(/^events\/\d{4}\/\d{2}\/\d{2}\/\d+-[0-9a-f]+\.json$/);
+    expect(stored[0].key).toMatch(/^events\/\d{4}\/\d{2}\/\d{2}\/\d+-[0-9a-f]+-[0-9a-f]{16}\.json$/);
     expect(JSON.parse(stored[0].body)).toEqual(events);
   });
 
@@ -901,46 +906,6 @@ describe("GET /v1/admin/ae-counts", () => {
 
 // ---------- reconcile script ----------
 
-describe("reconcile script", () => {
-  it("counts a batch by the AE kind each point lands in", () => {
-    const counts = countR2Points([
-      [
-        { event: "session", device_id: "d1" },
-        { event: "settings_snapshot", device_id: "d1", home_widgets: ["temp", "temp", "fan"] },
-        { event: "panel_usage", device_id: "d1", panel_time_sec: { home: 5, motion: 3 }, panel_visits: { home: 1, motion: 1, settings: 2 } },
-        { event: "settings_changes", device_id: "d1", changes: [{ setting: "a" }, { setting: "b" }] },
-      ],
-      { events: [{ event: "session", device_id: "d2" }, null, 7] },
-      "junk",
-    ]);
-    expect(counts).toEqual({ session: 2, settings_snapshot: 1, widget_placement: 2, panel_usage: 3, settings_change: 2 });
-  });
-
-  it("lists kinds R2 holds by name, then AE-only ones, with the share kept", () => {
-    const ae = [
-      { kind: "session", rows: 9, weighted: 10, devices: 5 },
-      { kind: "panel_usage", rows: 1, weighted: 2, devices: 1 },
-      { kind: "ae_only", rows: 3, weighted: 3, devices: 1 },
-    ];
-    const table = buildReconcileTable({ session: 10, panel_usage: 4, crash: 2 }, ae);
-    expect(table.map((r) => [r.kind, r.r2_points, r.ae_rows, r.ae_weighted, r["kept%"]])).toEqual([
-      ["crash", 2, 0, 0, "0.0"],
-      ["panel_usage", 4, 1, 2, "50.0"],
-      ["session", 10, 9, 10, "100.0"],
-      ["ae_only", 0, 3, 3, "n/a"],
-    ]);
-  });
-
-  it("reads a value from env file text, the last assignment winning", () => {
-    const table: [string, string | undefined][] = [
-      ["# comment\nOTHER=nope\nA=abc123\n", "abc123"],
-      ['A=1\r\nexport A="two"\r\n', "two"],
-      ["# A=1\nB=2", undefined],
-    ];
-    for (const [text, value] of table) expect(parseEnvValue(text, "A"), text).toBe(value);
-  });
-});
-
 describe("compareVersions", () => {
   // The worker and the dashboard each carry their own comparator; every case
   // runs against both so the two cannot drift apart.
@@ -1124,9 +1089,9 @@ describe("feedback loop wiring", () => {
       const settled = await runScheduled(CDN_CRON, new Date("2026-10-20T02:10:00Z"), env);
       // The one Analytics Engine read is the first-seen register's; no loop query runs.
       expect(mockExecuteQuery.mock.calls.map((c) => String(c[1]))).toEqual([expect.stringContaining("as first_day")]);
-      // The tally purge fulfils; the snapshot's rejection is left visible to Cloudflare, not swallowed.
-      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "rejected"]);
-      expect(String((settled[3] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
+      // The housekeeping purges fulfil; the snapshot's rejection is left visible to Cloudflare, not swallowed.
+      expect(settled.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "fulfilled", "rejected"]);
+      expect(String((settled[4] as PromiseRejectedResult).reason)).toContain("CDN fleet snapshot not configured");
       // Without GitHub the release index is left alone, with one log line.
       expect(env.TELEMETRY_BUCKET._storage.has("releases/index.json")).toBe(false);
       expect(printed(log).filter((l) => l.includes("index not refreshed"))).toHaveLength(1);

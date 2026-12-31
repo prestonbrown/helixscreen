@@ -1651,6 +1651,7 @@ translations:
   Could not save the limit.: 'No se pudo guardar el límite.'
   "Could not save the mesh as '{}': {}": "No se pudo guardar la malla como '{}': {}"
   Could not save the printer image tags: Error al guardar las marcas de la imagen
+  Could not save the request. Nothing was deleted.: 'No se pudo guardar la solicitud. No se eliminó nada.'
   Could not save the result.: 'No se pudo guardar el resultado.'
   Could not set the WiFi country: No se pudo establecer el país del WiFi
   'Could not set the material: {}': 'No se pudo asignar el material: {}'
@@ -1764,6 +1765,8 @@ translations:
   Degraded: 'Degradado'
   Delete: Eliminar
   Delete File?: ¿Eliminar Archivo?
+  Delete My Data: 'Eliminar mis datos'
+  Delete My Data?: '¿Eliminar mis datos?'
   Delete Print Record: 'Eliminar registro de impresión'
   Delete Profile?: ¿Eliminar Perfil?
   Delete Spool?: ¿Eliminar bobina?
@@ -1775,6 +1778,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: '¿Eliminar los índices de capas? Las vistas previas vuelven a leer cada archivo hasta que se analice de nuevo.'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '¿Eliminar los registros antiguos? Se conservan los registros en uso y los paquetes de diagnóstico siguen funcionando.'
   Delete {}?: ¿Eliminar {}?
+  Deletion requested on {}: 'Eliminación solicitada el {}'
+  Deletion requested, waiting for a connection: 'Eliminación solicitada, esperando conexión'
   'Delta:': 'Delta:'
   Density: Densidad
   Deny: 'Denegar'
@@ -5339,7 +5344,7 @@ translations:
   Section Detail: Detalle de sección
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: La sección [{2}] necesita el ajuste '{1}', y la configuración no lo tiene.
   Security: Seguridad
-  See exactly what data will be sent: Ver exactamente qué datos se enviarán
+  See or delete your telemetry data: 'Ver o eliminar tus datos de telemetría'
   See results: 'Ver resultados'
   See the log: 'Revise el registro'
   See the quick tour of HelixScreen again: Ver de nuevo el tour rápido de HelixScreen
@@ -6623,6 +6628,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Esto borra todas las reservas de la bobina infinita. La impresión se detendrá al agotarse el filamento hasta que vuelvas a configurar la bobina infinita.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "Este cold pull usa el filamento cargado en este cabezal. El extrusor y la parte superior del recorrido del filamento deben ser accesibles con la mano."
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Se eliminan la telemetría y los paquetes de depuración enviados por este dispositivo y se desactiva el envío. La copia del panel caduca en 90 días. Los informes de fallos públicos y los totales sin ID de dispositivo se conservan. No se puede deshacer.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Este dispositivo no tiene conexión de red por cable. Si desactiva WiFi, solo podrá volver a activarlo desde esta pantalla.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Este dispositivo solo tiene {} MB de RAM. La calibración de resonancia consume mucha memoria y puede hacer que el firmware de la impresora informe un error "Timer Too Close" o se reinicie a mitad de la prueba. ¿Continuar de todos modos?
