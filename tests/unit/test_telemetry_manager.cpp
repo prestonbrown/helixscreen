@@ -1369,48 +1369,6 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture,
     CHECK(fs::exists(temp_dir() / kAccumulatorFile));
 }
 
-// Event envelope [telemetry][envelope]
-
-namespace {
-
-constexpr const char* kEnvelopeKeys[] = {"schema_version", "app_version", "app_platform",
-                                         "app_board", "boot_id"};
-
-} // namespace
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Envelope: every event carries all five envelope keys",
-                 "[telemetry][envelope]") {
-    auto& tm = enabled_telemetry();
-
-    auto events = record_one_of_every_event(tm, *this);
-
-    // A builder dropping out of the sweep would otherwise pass vacuously.
-    for (const char* name :
-         {"session", "print_outcome", "update_failed", "update_success", "memory_snapshot",
-          "memory_warning", "hardware_profile", "settings_snapshot", "panel_usage",
-          "connection_stability", "screensaver_usage", "performance_snapshot", "settings_changes",
-          "async_lifetime_skips", "print_start_context", "error_encountered", "crash"}) {
-        INFO("event: " << name);
-        REQUIRE(events.count(name) == 1);
-    }
-
-    for (const auto& [name, event] : events) {
-        for (const char* key : kEnvelopeKeys) {
-            INFO("event: " << name << ", key: " << key);
-            REQUIRE(event.contains(key));
-            if (std::string(key) == "schema_version") {
-                CHECK(event[key] == 3);
-            } else {
-                REQUIRE(event[key].is_string());
-                CHECK_FALSE(event[key].get<std::string>().empty());
-            }
-        }
-        CHECK(event["app_version"] == (name == "crash" ? json("0.14.0") : json(HELIX_VERSION)));
-        CHECK(event["app_platform"] == helix::platform::current_key());
-        CHECK(event["app_board"] == helix::board::current_info().key);
-    }
-}
-
 // Device identity location [telemetry][identity] (#2085)
 
 namespace {

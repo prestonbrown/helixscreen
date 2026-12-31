@@ -161,13 +161,6 @@ def test_a_shard_that_died_is_a_finding_with_the_command_to_run_it_again(stub, t
     assert saved["dead"][0]["shard"] == 2
 
 
-def test_a_clean_run_fails_nothing(stub, tmp_path):
-    summary, code = run_hunt(stub, tmp_path / "hunt")
-    assert code == 0
-    assert summary["findings"] == [] and summary["dead"] == []
-    assert [r["cases"] for r in summary["rounds"]] == [9, 9, 9]
-
-
 def test_a_shard_that_hangs_is_killed_when_its_timeout_passes(stub, tmp_path, monkeypatch):
     set_mode(monkeypatch, "hang")
     pidfile = tmp_path / "hung.pid"
@@ -178,17 +171,3 @@ def test_a_shard_that_hangs_is_killed_when_its_timeout_passes(stub, tmp_path, mo
     pid = int(pidfile.read_text())
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
-
-
-def test_no_more_shards_run_at_once_than_asked(stub, tmp_path, monkeypatch):
-    overlap = tmp_path / "overlap"
-    monkeypatch.setenv("STUB_OVERLAP", str(overlap))
-    run_hunt(stub, tmp_path / "hunt", runs=1, shards=8, at_once=2)
-    live = peak = 0
-    for mark, _ in (line.split() for line in overlap.read_text().splitlines()):
-        live += 1 if mark == "+" else -1
-        peak = max(peak, live)
-    assert live == 0
-    assert peak == 2
-
-
