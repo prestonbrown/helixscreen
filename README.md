@@ -146,7 +146,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Sovol M1D Essential and Advanced (fixed head plus six swappable nozzles) | Pi build | Preliminary: screen, touch and tool changes work on a real one, the rest is tested in simulation |
 | Elegoo Centauri Carbon | armv7-a | Tested² |
 | x86 Mini PC (Debian) | x86_64 | Tested |
-| Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta, from the next 1.1 release |
+| Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta |
 | macOS / Linux, built from source | x86_64 / ARM64 | Development / CI |
 | Android phone, tablet or TV | arm64 / armv7 / x86_64 | Supported⁴ |
 
