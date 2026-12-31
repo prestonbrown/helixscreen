@@ -1074,8 +1074,9 @@ refused. The setup also refuses until the printer has reported `gcode_move.homin
 for, so a marker that arrives before the previous change's report still lands right, and
 never an absolute Z of its own. The screen sends them through `zoffset::adjust()` (the
 pending delta a save folds in, MOVE=1 when homed); during the print the base is the
-session's, after it the displayed offset, so firmware that clears the live offset at
-END_PRINT gets the absolute form `build_z_adjust_gcode()` picks there. Before the run has
+session's. After it the target goes out as an absolute `Z=`, since a step the printer refused
+leaves the displayed offset wrong as a base; only firmware that stores each head's steps
+(`firmware_applies_z_offset_per_head()`) still gets a relative one. Before the run has
 sent anything, a different reported offset (a start macro or material offset setting it)
 becomes the run's start.
 

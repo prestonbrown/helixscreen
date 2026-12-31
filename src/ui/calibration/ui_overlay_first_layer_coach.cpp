@@ -31,10 +31,12 @@
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "system/usage_actions.h"
 #include "tool_state.h"
+#include "z_offset_persistence.h"
 #include "z_offset_utils.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -719,9 +721,19 @@ void FirstLayerCoachOverlay::send_adjustment(const Session::Adjustment& a) {
     const int base = printing ? a.target_microns - a.delta_microns
                               : helix::zoffset::displayed_z_offset_microns(state);
     const int delta = a.target_microns - base;
-    if (delta != 0) {
+    // The offset shown counts a step the printer refused, so once the print is over
+    // the target itself is sent, and also when only the printer's own report differs.
+    const bool absolute =
+        !printing && !helix::zoffset::firmware_applies_z_offset_per_head(state.get_discovery());
+    const int held = helix::zoffset::displayed_z_offset_microns(
+        lv_subject_get_int(state.motion_state().get_reported_z_offset_subject()),
+        state.get_persisted_z_offset_microns(),
+        lv_subject_get_int(state.print_state().get_print_active_subject()) != 0,
+        state.profile_state().z_offset_reapplied_per_head());
+    if (delta != 0 || (absolute && held != a.target_microns)) {
         spdlog::info("[{}] Z offset {} um -> {} um", get_name(), base, a.target_microns);
-        helix::zoffset::adjust(api_, &state, base / 1000.0, base / 1000.0, delta / 1000.0);
+        helix::zoffset::adjust(api_, &state, base / 1000.0, base / 1000.0, delta / 1000.0,
+                               absolute);
     }
     if (!printing) {
         settle_adjustment();
