@@ -14,6 +14,7 @@
 #include "spoolman_slot_saver.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 #include "hv/json.hpp"
@@ -93,9 +94,22 @@ namespace {
 /// @p name with the color word @p was replaced by the name of @p rgb, where it holds it.
 std::string recolored_name(const std::string& name, const std::string& was, uint32_t rgb,
                            bool translucent) {
-    const size_t at = was.empty()
-                          ? std::string::npos
-                          : helix::text_io::to_lower(name).find(helix::text_io::to_lower(was));
+    if (was.empty()) {
+        return name;
+    }
+    // A byte of a multi-byte letter is part of its word.
+    const auto in_word = [](char c) {
+        const auto u = static_cast<unsigned char>(c);
+        return u >= 0x80 || std::isalnum(u) != 0;
+    };
+    const std::string hay = helix::text_io::to_lower(name);
+    const std::string needle = helix::text_io::to_lower(was);
+    size_t at = hay.find(needle);
+    while (at != std::string::npos &&
+           ((at > 0 && in_word(hay[at - 1])) ||
+            (at + needle.size() < hay.size() && in_word(hay[at + needle.size()])))) {
+        at = hay.find(needle, at + 1);
+    }
     if (at == std::string::npos) {
         return name;
     }

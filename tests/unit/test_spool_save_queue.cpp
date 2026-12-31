@@ -656,21 +656,32 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
         CHECK(it->spool_weight_g == Catch::Approx(180.0));
     }
     SECTION("otherwise a second spool is made") {
-        const int why = GENERATE(0, 1, 2);
+        const int why = GENERATE(0, 1, 2, 3);
         CAPTURE(why);
         if (why == 0) { // it was not made: an older one like it, held elsewhere, is left alone
             client.spoolman_mock().get_mock_spools().back().id = 6;
             put_in_lane(3, 6);
         } else if (why == 1) { // another lane took it meanwhile
             put_in_lane(3, 500);
-        } else { // the form now describes another spool
+        } else if (why == 2) { // the form now describes another spool
             add.wanted.color_rgb = 0xC02020;
+        } else { // it was not made: one like it holding other weights is the user's own
+            client.spoolman_mock().get_mock_spools().back().remaining_weight_g =
+                0.0; // emptied: never offered either
+            add.wanted.remaining_weight_g = 300.0f;
         }
         client.spoolman_mock().next_created_spool_id = 501;
         submit_watched(add);
         settle();
         CHECK(made.size() == 2);
         CHECK(lane(1).spoolman_id == 501);
+        if (why == 3) {
+            const auto& spools = client.spoolman_mock().get_mock_spools();
+            const auto own = std::find_if(spools.begin(), spools.end(),
+                                          [](const SpoolInfo& s) { return s.id == 500; });
+            REQUIRE(own != spools.end());
+            CHECK(own->remaining_weight_g == Catch::Approx(0.0));
+        }
     }
 }
 

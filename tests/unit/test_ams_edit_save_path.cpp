@@ -318,10 +318,33 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a new spool Spoolman took is not made again 
     REQUIRE(spoolman.created_spools.size() == 1);
     CHECK(spoolman.created_spools[0]["lot_nr"] == "L7"); // in the one request
     lanes->refuse = false;
-    access.call_handle_save();
-    settle();
-    CHECK(spoolman.created_spools.size() == 1);
-    CHECK(backend->get_slot_info(0).spoolman_id == 500);
+    const auto spool = [&](int id) {
+        for (const SpoolInfo& s : spoolman.get_mock_spools()) {
+            if (s.id == id) {
+                return s;
+            }
+        }
+        return SpoolInfo{};
+    };
+    SECTION("the same spool, corrected, is the one added") {
+        access.set_detail_field("detail_field_lot_nr", "L9");
+        access.call_apply_weight(300.0f);
+        access.call_handle_save();
+        settle();
+        CHECK(spoolman.created_spools.size() == 1);
+        CHECK(backend->get_slot_info(0).spoolman_id == 500);
+        CHECK(spool(500).remaining_weight_g == Catch::Approx(300.0));
+        CHECK(spool(500).lot_nr == "L9");
+    }
+    SECTION("another filament is another spool") {
+        spoolman.next_created_spool_id = 501;
+        access.pick_filament("PETG");
+        access.call_handle_save();
+        settle();
+        CHECK(spoolman.created_spools.size() == 2);
+        CHECK(backend->get_slot_info(0).spoolman_id == 501);
+        CHECK(spool(500).material == "ABS");
+    }
     leave();
 }
 

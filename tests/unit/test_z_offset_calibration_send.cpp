@@ -343,6 +343,18 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         CHECK(rig.client.call_count("printer.restart") == restarts + 1);
         CHECK(history.entry("z_offset") == nullptr);
     }
+    SECTION("an eddy table taken over from another client is a result too") {
+        PanelRig other;
+        helix::MoonrakerClientMockTestAccess::drop_pending_config(other.client);
+        ManualProbeActive session(true);
+        other.panel.on_activate();
+        settle_queue();
+        helix::MoonrakerClientMockTestAccess::stage_config_change(
+            other.client, "probe_eddy_current btt_eddy", "calibrate", "0.05:3000.0");
+        send_accept_of(other.panel);
+        settle_queue();
+        CHECK(other.panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW);
+    }
     history.clear();
 }
 

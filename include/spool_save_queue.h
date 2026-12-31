@@ -58,8 +58,9 @@ class SpoolSaveQueue {
     /// A spool this lane asked a tracker for, whose making was never confirmed.
     struct LostAdd {
         SlotInfo wanted;
-        int filament_id = 0;   ///< Spoolman's filament for it; 0 in the registry
-        int newest_before = 0; ///< the newest spool the tracker had when it was asked
+        nlohmann::json details; ///< the More fields that try sent
+        int filament_id = 0;    ///< Spoolman's filament for it; 0 in the registry
+        int newest_before = 0;  ///< the newest spool the tracker had when it was asked
     };
     struct Lane {
         std::deque<SpoolChange> waiting;

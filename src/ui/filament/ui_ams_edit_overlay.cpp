@@ -3884,15 +3884,12 @@ void AmsEditOverlay::handle_add_to_registry() {
 #endif
 
 void AmsEditOverlay::add_spool(SpoolOp create) {
-    save_change(saved_change(link_added_spool() ? SpoolOp::Take : create));
-}
-
-bool AmsEditOverlay::link_added_spool() {
-    if (!added_spool_.any()) {
-        return false;
+    SpoolChange change = saved_change(create);
+    add_draft_ = change.wanted;
+    if (added_spool_.any() && spool_change::adds_same_spool(added_draft_, change.wanted)) {
+        change.already_added = added_spool_;
     }
-    set_spool_link(form_.working, added_spool_);
-    return true;
+    save_change(std::move(change));
 }
 
 bool AmsEditOverlay::save_running() const {
@@ -4031,6 +4028,7 @@ bool AmsEditOverlay::settle_change(const SpoolSaveReport& report,
         added_spool_ = {}; // it is in the lane: the next add is another spool
     } else if (report.created.any()) {
         added_spool_ = report.created;
+        added_draft_ = add_draft_;
     }
     if (report.created.spoolman_id > 0) {
         // The new spool's label went out with it; another Save does not print a second.

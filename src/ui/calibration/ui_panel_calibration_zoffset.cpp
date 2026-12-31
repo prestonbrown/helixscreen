@@ -956,6 +956,21 @@ int helix::zoffset_cal::warm_bed_target_c() {
                : kDefaultWarmBedTemp;
 }
 
+namespace {
+/// What of @p pending_items is staged in the Z offset's own sections.
+std::string z_offset_sections(const nlohmann::json& pending_items) {
+    nlohmann::json own = nlohmann::json::object();
+    if (pending_items.is_object()) {
+        for (const auto& [name, body] : pending_items.items()) {
+            if (helix::calibration::is_z_offset_section(name)) {
+                own[name] = body;
+            }
+        }
+    }
+    return own.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+} // namespace
+
 void ZOffsetCalibrationPanel::take_over_session() {
     session_external_ = true;
     staged_before_.reset();
@@ -965,10 +980,12 @@ void ZOffsetCalibrationPanel::take_over_session() {
     api_->advanced().get_save_config_pending_items(
         lifetime_.bg_cb("ZOffsetCal.staged_before",
                         [this](const nlohmann::json& pending) {
-                            staged_before_ = helix::calibration::staged_z_offset(pending);
+                            if (pending.is_object()) {
+                                staged_before_ = z_offset_sections(pending);
+                            }
                         }),
         [](const MoonrakerError& err) {
-            spdlog::debug("[ZOffsetCal] Staged offset unread: {}", err.message);
+            spdlog::debug("[ZOffsetCal] Staged Z offset unread: {}", err.message);
         });
 }
 
@@ -980,7 +997,9 @@ bool ZOffsetCalibrationPanel::accept_staged_nothing(const nlohmann::json& pendin
         get_printer_state().get_discovery(), pending, [](const std::string& section) {
             return helix::calibration::is_z_offset_section(section);
         });
-    if (facts.own_staged && helix::calibration::staged_z_offset(pending) != staged_before_) {
+    // With what was staged before unread, an older result cannot be told from a new one.
+    // An eddy calibration stages a table and no offset, so the sections are compared whole.
+    if (facts.own_staged && staged_before_ && z_offset_sections(pending) != *staged_before_) {
         return false;
     }
     spdlog::info("[ZOffsetCal] Accept staged no new Z offset, back to the probe");

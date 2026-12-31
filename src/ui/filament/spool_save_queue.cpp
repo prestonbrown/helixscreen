@@ -53,6 +53,7 @@ std::optional<SlotInfo> read_place(const SpoolChange& change) {
     return spool_change::read_place(change.slot_index, change.read_target);
 }
 
+using spool_change::adds_same_spool;
 using spool_change::same_filament;
 
 std::string about_lane(const std::string& lane, const std::string& message) {
@@ -112,13 +113,6 @@ int newest_id(const std::vector<SpoolInfo>& spools) {
     return newest;
 }
 
-/// Whether two adds describe one spool. Its weight does not count: filament is used, and the
-/// size corrected, between two tries.
-bool adds_same_spool(const SlotInfo& a, const SlotInfo& b) {
-    return a.color_mode == b.color_mode && a.translucent == b.translucent &&
-           (!spool_change::contents_differ(a, b) || spool_change::only_weight_differs(a, b));
-}
-
 /// Whether @p spool reads as the record @p draft asks for.
 bool made_from(const SpoolInfo& spool, const SpoolInfo& draft) {
     // Both spellings drop an opaque alpha, so a translucent color stays its own.
@@ -132,6 +126,44 @@ bool made_from(const SpoolInfo& spool, const SpoolInfo& draft) {
                helix::spoolman::normalize_color_list(draft.multi_color_hexes) &&
            (draft.multi_color_hexes.empty() ||
             spool.multi_color_direction == draft.multi_color_direction);
+}
+
+/// Whether @p spool holds what the try to add @p sent, with the More fields @p details, sent.
+bool holds_what_was_sent(const SpoolInfo& spool, const SlotInfo& sent,
+                         const nlohmann::json& details, bool spoolman) {
+    const auto differs = [](double a, double b) {
+        return std::abs(a - b) > SpoolmanSlotSaver::kWeightThreshold;
+    };
+    // Spoolman is sent a 1 kg spool when the form states no size.
+    const double size = sent.total_weight_g > 0.0f ? sent.total_weight_g
+                        : spoolman                 ? spool_assign::kDefaultSpoolGrams
+                                                   : 0.0;
+    if ((size > 0.0 && differs(spool.initial_weight_g, size)) ||
+        (sent.remaining_weight_g > 0.0f &&
+         differs(spool.remaining_weight_g, sent.remaining_weight_g))) {
+        return false;
+    }
+    if (const auto lot = json_util::safe_string(details, "lot_nr", "");
+        !lot.empty() && spool.lot_nr != lot) {
+        return false;
+    }
+    const float empty = json_util::safe_float(details, "spool_weight", 0.0f);
+    return empty <= 0.0f || !differs(spool.spool_weight_g, empty);
+}
+
+/// The spool of @p spools an earlier try of @p change added, unless a lane holds it by now.
+std::optional<SpoolInfo> added_already(const SpoolChange& change,
+                                       const std::vector<SpoolInfo>& spools) {
+    if (!change.already_added.any()) {
+        return std::nullopt;
+    }
+    for (const SpoolInfo& spool : spools) {
+        if (spool.link() == change.already_added &&
+            spool_change::lane_holding_spool(spool.link(), change.slot_index) < 0) {
+            return spool;
+        }
+    }
+    return std::nullopt;
 }
 
 /// Whether a lane that held @p was and gave its spool up still reads that way: nothing is
@@ -522,6 +554,7 @@ std::optional<SpoolInfo> SpoolSaveQueue::lost_spool(const std::shared_ptr<Run>& 
         const bool same = lost->filament_id > 0 ? spool.filament_id == lost->filament_id
                                                 : made_from(spool, draft);
         if (spool.id > lost->newest_before && same &&
+            holds_what_was_sent(spool, lost->wanted, lost->details, lost->filament_id > 0) &&
             spool_change::lane_holding_spool(spool.link(), change.slot_index) < 0) {
             spdlog::info("[SpoolSaveQueue] Spool {} was made by the try that got no answer",
                          spool.id);
@@ -532,17 +565,18 @@ std::optional<SpoolInfo> SpoolSaveQueue::lost_spool(const std::shared_ptr<Run>& 
 }
 
 void SpoolSaveQueue::note_lost_add(const Run& run, int filament_id) {
-    std::optional<LostAdd>& lost = lanes_[run.change.slot_index].lost_add;
-    if (!lost || !adds_same_spool(lost->wanted, run.change.wanted)) {
-        lost = LostAdd{run.change.wanted, filament_id, run.newest_before};
-    }
+    lanes_[run.change.slot_index].lost_add =
+        LostAdd{run.change.wanted, run.change.details_patch, filament_id, run.newest_before};
 }
 
 void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
     run->change.api->spoolman().get_spoolman_spools(
         reply("SpoolSaveQueue::spools_before_add",
               [this, run](const std::vector<SpoolInfo>& spools) {
-                  const std::optional<SpoolInfo> made = lost_spool(run, spools);
+                  std::optional<SpoolInfo> made = added_already(run->change, spools);
+                  if (!made) {
+                      made = lost_spool(run, spools);
+                  }
                   if (!made) {
                       offer_existing_or_create(run, spools);
                       return;
@@ -553,12 +587,13 @@ void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
                   found.new_spool_id = made->id;
                   found.new_filament_id = made->filament_id;
                   found.new_vendor_id = made->vendor_id;
-                  // Made by the earlier try, it has that try's weight left, size and empty
-                  // weight: what this try says otherwise is written to it.
+                  // Made by an earlier try, it has that try's weight left, size and More
+                  // fields: what this try says otherwise is written to it.
                   const float left = run->change.wanted.remaining_weight_g;
                   const float size = run->change.wanted.total_weight_g;
-                  const nlohmann::json& typed = run->change.details_patch;
-                  nlohmann::json patch = nlohmann::json::object();
+                  nlohmann::json patch = run->change.details_patch.is_object()
+                                             ? run->change.details_patch
+                                             : nlohmann::json::object();
                   if (left >= 0.0f && std::abs(made->remaining_weight_g - left) > 0.1) {
                       patch["remaining_weight"] = left;
                   }
@@ -567,10 +602,6 @@ void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
                       if (left >= 0.0f) {
                           patch["remaining_weight"] = left;
                       }
-                  }
-                  if (const float empty = json_util::safe_float(typed, "spool_weight", 0.0f);
-                      empty > 0.0f && std::abs(made->spool_weight_g - empty) > 0.1) {
-                      patch["spool_weight"] = empty;
                   }
                   if (patch.empty()) {
                       spoolman_answered(run, found);
@@ -791,28 +822,41 @@ void SpoolSaveQueue::create_registry_record(const std::shared_ptr<Run>& run) {
         fail(run, lv_tr("Couldn't add the spool. Nothing changed on this "
                         "printer."));
     };
-    source->list(reply("SpoolSaveQueue::registry_before_add",
-                       [this, run, source, failed](const helix::SpoolListing& listing) {
-                           if (auto made = lost_spool(run, listing.spools)) {
-                               // Made by the earlier try, it has that try's weight.
-                               if (run->change.wanted.remaining_weight_g >= 0.0f) {
-                                   made->remaining_weight_g = run->change.wanted.remaining_weight_g;
-                               }
-                               registry_created(run, *made);
-                               return;
-                           }
-                           source->create(spool_assign::spool_drafted_from_lane(run->change.wanted),
-                                          reply("SpoolSaveQueue::registry_created",
-                                                [this, run](const SpoolInfo& made) {
-                                                    registry_created(run, made);
-                                                }),
-                                          reply("SpoolSaveQueue::registry_create_failed",
-                                                [this, run, failed](const std::string& message) {
-                                                    note_lost_add(*run, 0);
-                                                    failed(message);
-                                                }));
-                       }),
-                 reply("SpoolSaveQueue::registry_not_listed", failed));
+    source->list(
+        reply("SpoolSaveQueue::registry_before_add",
+              [this, run, source, failed](const helix::SpoolListing& listing) {
+                  if (auto added = added_already(run->change, listing.spools)) {
+                      SpoolInfo edited =
+                          spool_assign::spool_edited_by_lane(*added, run->change.wanted);
+                      const SpoolInfo draft =
+                          spool_assign::spool_drafted_from_lane(run->change.wanted);
+                      edited.initial_weight_g = draft.initial_weight_g;
+                      edited.remaining_weight_g = draft.remaining_weight_g;
+                      source->edit(*added, edited,
+                                   reply("SpoolSaveQueue::added_spool_edited",
+                                         [this, run, edited]() { registry_created(run, edited); }),
+                                   reply("SpoolSaveQueue::added_spool_not_edited", failed));
+                      return;
+                  }
+                  if (auto made = lost_spool(run, listing.spools)) {
+                      // Made by the earlier try, it has that try's weight.
+                      if (run->change.wanted.remaining_weight_g >= 0.0f) {
+                          made->remaining_weight_g = run->change.wanted.remaining_weight_g;
+                      }
+                      registry_created(run, *made);
+                      return;
+                  }
+                  source->create(
+                      spool_assign::spool_drafted_from_lane(run->change.wanted),
+                      reply("SpoolSaveQueue::registry_created",
+                            [this, run](const SpoolInfo& made) { registry_created(run, made); }),
+                      reply("SpoolSaveQueue::registry_create_failed",
+                            [this, run, failed](const std::string& message) {
+                                note_lost_add(*run, 0);
+                                failed(message);
+                            }));
+              }),
+        reply("SpoolSaveQueue::registry_not_listed", failed));
 }
 
 void SpoolSaveQueue::registry_created(const std::shared_ptr<Run>& run, const SpoolInfo& made) {

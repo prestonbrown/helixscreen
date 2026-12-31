@@ -757,8 +757,8 @@ class AmsEditOverlay : public OverlayBase {
     bool details_can_save();
     /// A spool an earlier try added to its tracker without getting it into the lane.
     LinkedSpool added_spool_;
-    /// Link the form to added_spool_, so a retry does not add a second one.
-    bool link_added_spool();
+    SlotInfo added_draft_; ///< the draft added_spool_ was added from
+    SlotInfo add_draft_;   ///< the draft of the latest add
     void add_spool(SpoolOp create);
     void update_save_wait_text();
 #if !defined(HELIX_PLATFORM_ESP32)

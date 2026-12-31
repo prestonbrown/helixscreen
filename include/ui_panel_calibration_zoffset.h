@@ -384,7 +384,7 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// leaving the page is not a request to stop it.
     bool session_external_ = false;
     /// What was already staged for SAVE_CONFIG when the page took that probe over.
-    std::optional<double> staged_before_;
+    std::optional<std::string> staged_before_;
     void take_over_session();
     /// For a probe taken over: whether its ACCEPT staged no new Z offset, as for a
     /// bed mesh point or MANUAL_PROBE. The page then goes back to the probe.

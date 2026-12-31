@@ -75,6 +75,10 @@ struct SpoolChange {
     /// The user answered "Different filament?" with "update the spool".
     bool update_record = false;
 
+    /// For an add: the spool an earlier try added for this same draft without the lane taking
+    /// it. It goes in, corrected, in place of another new one.
+    LinkedSpool already_added;
+
     // The spool record's own fields (price, location, lot, notes)
     nlohmann::json details_patch;
     /// The fields changed but Spoolman is away: they are not written, and the report says so.
@@ -132,6 +136,10 @@ namespace spool_change {
 
 /// Whether @p a and @p b are one spool with, at most, a different amount left on it.
 [[nodiscard]] bool only_weight_differs(const SlotInfo& a, const SlotInfo& b);
+
+/// Whether two adds describe one spool. Its weight does not count: filament is used, and the
+/// size corrected, between two tries.
+[[nodiscard]] bool adds_same_spool(const SlotInfo& a, const SlotInfo& b);
 
 /// Whether @p a and @p b describe the same filament: material, brand and color agree.
 [[nodiscard]] bool same_description(const SlotInfo& a, const SlotInfo& b);

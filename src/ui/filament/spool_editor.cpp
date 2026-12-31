@@ -124,6 +124,9 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now, uint64_t gene
         }
         if (holder_holds(now)) {
             // The same spool, changed elsewhere: untouched fields follow the record.
+            if (form.working.remaining_weight_g == form.original.remaining_weight_g) {
+                form.typed_remaining = -1;
+            }
             form.working = spool_change::rebase_edits(form.original, form.working, now);
             form.original = now;
         }
@@ -137,6 +140,7 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now, uint64_t gene
             info->total_weight_g = now.total_weight_g;
             info->status = now.status;
         }
+        form.typed_remaining = -1;
         return {};
     }
     // Dropping the draft blanks the record's details: they come back from the tracker.
