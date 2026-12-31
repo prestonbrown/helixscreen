@@ -601,7 +601,6 @@
   <translation tag="Ask if it&apos;s the same spool" pl="Pytaj, czy to ta sama szpula"/>
   <translation tag="Asked for" pl="Zadano"/>
   <translation tag="Assign" pl="Przypisz"/>
-  <translation tag="Assign Spool" pl="Przypisz szpulę"/>
   <translation tag="Assign a role to enable sensor monitoring" pl="Przypisz rolę, aby włączyć monitorowanie czujnika"/>
   <translation tag="Assign a slot first" pl="Najpierw przypisz slot"/>
   <translation tag="Assign to next load failed" pl="Nie udało się przypisać do następnego ładowania"/>
@@ -1076,7 +1075,6 @@
   <translation tag="Change LED color based on printer state" pl="Zmieniaj kolor LED zależnie od stanu drukarki"/>
   <translation tag="Change PIN" pl="Zmień PIN"/>
   <translation tag="Change Printer Host" pl="Zmień host drukarki"/>
-  <translation tag="Change Spool" pl="Zmień szpulę"/>
   <translation tag="Change Tool" pl="Zmień narzędzie"/>
   <translation tag="Change Tool While Paused" pl="Zmień narzędzie podczas pauzy"/>
   <translation tag="Change distance" pl="Zmień odległość"/>
@@ -1197,7 +1195,7 @@
   <translation tag="Choose Filament" pl="Wybierz filament"/>
   <translation tag="Choose Layer" pl="Wybierz warstwę"/>
   <translation tag="Choose Model" pl="Wybierz model"/>
-  <translation tag="Choose a Spool" pl="Wybierz szpulę"/>
+  <translation tag="Choose Spool" pl="Wybierz szpulę"/>
   <translation tag="Choose a color to save this." pl="Wybierz kolor, aby to zapisać."/>
   <translation tag="Choose a discovered printer" pl="Wybierz wykrytą drukarkę"/>
   <translation tag="Choose a filament to save this." pl="Wybierz filament, aby to zapisać."/>
@@ -2424,6 +2422,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" pl="Dla materiałów wymagających ciepłej obudowy, jak ABS czy ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." pl="{0}: {1} w 1. warstwie, potem {2}."/>
   <translation tag="For {0}, it is {1}." pl="{0}: {1}."/>
+  <translation tag="For {}" pl="Dla: {}"/>
   <translation tag="For: {}" pl="Dla: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" pl="Wymuś wył./wł. wentylatorów MMU albo kieruj się Sterowaniem wentylatorów"/>
   <translation tag="Force/weight sensors" pl="Czujniki siły/wagi"/>
@@ -3815,7 +3814,6 @@
   <translation tag="No spools match your search" pl="Żadna szpula nie pasuje do wyszukiwania"/>
   <translation tag="No spools match. Add it as a new spool below." pl="Żadna szpula nie pasuje. Dodaj ją poniżej jako nową szpulę."/>
   <translation tag="No spools placed" pl="Nie położono szpul"/>
-  <translation tag="No spools to show. Add it as a new spool below." pl="Brak szpul do pokazania. Dodaj ją poniżej jako nową szpulę."/>
   <translation tag="No start macro was found. Add these lines yourself." pl="Nie znaleziono makra startowego. Dodaj te linie samodzielnie."/>
   <translation tag="No step finished" pl="Żaden krok się nie zakończył"/>
   <translation tag="No tape detected in printer" pl="Nie wykryto taśmy w drukarce"/>
@@ -5244,7 +5242,6 @@
   <translation tag="Select Sensor" pl="Wybierz czujnik"/>
   <translation tag="Select Sensors" pl="Wybierz czujniki"/>
   <translation tag="Select Slot" pl="Wybierz slot"/>
-  <translation tag="Select Spool" pl="Wybierz szpulę"/>
   <translation tag="Select a filament slot to load" pl="Wybierz slot filamentu do załadowania"/>
   <translation tag="Select a valid number" pl="Wybierz prawidłową liczbę"/>
   <translation tag="Select a valid number ({}-{})" pl="Wybierz prawidłową liczbę ({}-{})"/>
@@ -7017,6 +7014,7 @@
   <translation tag="Use as bypass" pl="Użyj jako obejście"/>
   <translation tag="Use first HID scanner found" pl="Użyj pierwszego znalezionego skanera HID"/>
   <translation tag="Use for Next Load" pl="Do następnego ładowania"/>
+  <translation tag="Use for {}" pl="Użyj dla: {}"/>
   <translation tag="Use printer type to select image" pl="Dobierz obraz według typu drukarki"/>
   <translation tag="Use the default" pl="Użyj wartości domyślnej"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" pl="Użyj układu ekranu głównego ustawionego na własnym ekranie drukarki"/>

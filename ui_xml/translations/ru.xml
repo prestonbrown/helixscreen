@@ -601,7 +601,6 @@
   <translation tag="Ask if it&apos;s the same spool" ru="Спрашивать, та же ли это катушка"/>
   <translation tag="Asked for" ru="Запрошено"/>
   <translation tag="Assign" ru="Назначить"/>
-  <translation tag="Assign Spool" ru="Назначить катушку"/>
   <translation tag="Assign a role to enable sensor monitoring" ru="Назначьте роль для мониторинга датчика"/>
   <translation tag="Assign a slot first" ru="Сначала назначьте слот"/>
   <translation tag="Assign to next load failed" ru="Не удалось назначить следующей загрузке"/>
@@ -1076,7 +1075,6 @@
   <translation tag="Change LED color based on printer state" ru="Менять цвет LED в зависимости от состояния принтера"/>
   <translation tag="Change PIN" ru="Изменить PIN"/>
   <translation tag="Change Printer Host" ru="Изменить хост принтера"/>
-  <translation tag="Change Spool" ru="Сменить катушку"/>
   <translation tag="Change Tool" ru="Сменить инструмент"/>
   <translation tag="Change Tool While Paused" ru="Смена инструмента при паузе"/>
   <translation tag="Change distance" ru="Изменить расстояние"/>
@@ -1197,7 +1195,7 @@
   <translation tag="Choose Filament" ru="Выбрать филамент"/>
   <translation tag="Choose Layer" ru="Выбрать слой"/>
   <translation tag="Choose Model" ru="Выберите модель"/>
-  <translation tag="Choose a Spool" ru="Выбрать катушку"/>
+  <translation tag="Choose Spool" ru="Выбрать катушку"/>
   <translation tag="Choose a color to save this." ru="Выберите цвет, чтобы сохранить."/>
   <translation tag="Choose a discovered printer" ru="Выберите найденный принтер"/>
   <translation tag="Choose a filament to save this." ru="Выберите филамент, чтобы сохранить."/>
@@ -2424,6 +2422,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ru="Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ru="{0}: {1} на первом слое, затем {2}."/>
   <translation tag="For {0}, it is {1}." ru="{0}: {1}."/>
+  <translation tag="For {}" ru="Для: {}"/>
   <translation tag="For: {}" ru="Для: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ru="Принудительно выключить или включить вентиляторы MMU, или следовать управлению вентилятором"/>
   <translation tag="Force/weight sensors" ru="Датчики силы/веса"/>
@@ -3815,7 +3814,6 @@
   <translation tag="No spools match your search" ru="По вашему запросу катушки не найдены"/>
   <translation tag="No spools match. Add it as a new spool below." ru="Подходящих катушек нет. Добавьте её как новую катушку ниже."/>
   <translation tag="No spools placed" ru="Катушки не положены"/>
-  <translation tag="No spools to show. Add it as a new spool below." ru="Нет катушек. Добавьте её ниже как новую катушку."/>
   <translation tag="No start macro was found. Add these lines yourself." ru="Стартовый макрос не найден. Добавьте эти строки сами."/>
   <translation tag="No step finished" ru="Ни один шаг не завершён"/>
   <translation tag="No tape detected in printer" ru="В принтере не обнаружена лента"/>
@@ -5244,7 +5242,6 @@
   <translation tag="Select Sensor" ru="Выбрать датчик"/>
   <translation tag="Select Sensors" ru="Выбрать датчики"/>
   <translation tag="Select Slot" ru="Выбрать слот"/>
-  <translation tag="Select Spool" ru="Выбрать катушку"/>
   <translation tag="Select a filament slot to load" ru="Выберите слот филамента для загрузки"/>
   <translation tag="Select a valid number" ru="Выберите корректный номер"/>
   <translation tag="Select a valid number ({}-{})" ru="Выберите корректный номер ({}-{})"/>
@@ -7017,6 +7014,7 @@
   <translation tag="Use as bypass" ru="Использовать как обход"/>
   <translation tag="Use first HID scanner found" ru="Использовать первый найденный HID-сканер"/>
   <translation tag="Use for Next Load" ru="Для следующей загрузки"/>
+  <translation tag="Use for {}" ru="Использовать для: {}"/>
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
   <translation tag="Use the default" ru="Использовать по умолчанию"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ru="Использовать раскладку главного экрана, заданную на экране принтера"/>

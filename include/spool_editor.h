@@ -24,8 +24,8 @@
  *     SHOWING  the holder holds a spool and the draft is what is stored
  *     EMPTY    otherwise
  *
- * The holder's last read is SpoolForm::lane_baseline. A sub-screen (the spool list or a form
- * page) sits over the state. step() is the only writer of
+ * The holder's last read is SpoolForm::lane_baseline. A sub-screen (a form page) sits over the
+ * state. step() is the only writer of
  * EditorState; field edits call SpoolForm directly and the state follows. No widgets, subjects or
  * LVGL: the overlay (AmsEditOverlay) carries out the effects step() returns and renders the
  * screen.
@@ -35,9 +35,8 @@ namespace helix::ui {
 
 enum class EditorScreen { Empty, Showing, Editing, Saving };
 
-/// What sits over the state: nothing (the summary or the empty screen), the spool list, or a page
-/// of the form.
-enum class SubScreen { None, List, Filament, Lane, Details };
+/// What sits over the state: nothing (the summary or the empty screen), or a page of the form.
+enum class SubScreen { None, Filament, Lane, Details };
 
 /// The question the editor has open.
 enum class EditorQuestion { None, Discard, DifferentFilament, Remove };
@@ -73,8 +72,7 @@ struct SpoolEditor {
 struct EditorEvent {
     enum class Kind {
         Open,       ///< read: the holder; entry: where it opens; generation
-        OpenList,   ///< Choose (EMPTY) or Change Spool (SHOWING)
-        New,        ///< New, or the list's New Spool row: a blank new spool
+        New,        ///< New Spool, or My Spools': a blank new spool
         SameAsLast, ///< last: a new spool filled from it, unlinked
         OpenPage,   ///< page: a form page from the summary
         Back,
@@ -85,7 +83,7 @@ struct EditorEvent {
         Unlink,    ///< "Different filament?": unlink it, keep it on this holder
         Save,      ///< op: what a new spool is filed as; asks_identity: it changes a linked spool's
                    ///< filament
-        ListPick,  ///< a spool picked from the list or scanned; tracked: it has a record
+        ListPick,  ///< a spool scanned over the holder; tracked: it has a record
         Fix,       ///< op: a one-tap fix of the spool on the summary
         Problem,   ///< reason: why the form cannot be saved as it is; empty clears it
         Saved,     ///< read: the holder after the change held
@@ -94,7 +92,7 @@ struct EditorEvent {
         Read,      ///< read: the printer reports the holder; generation: from which backend
         Left,      ///< home, a disconnect or a printer switch took the editor away
     };
-    enum class Entry { Holder, List, New };
+    enum class Entry { Holder, New };
 
     Kind kind = Kind::Back;
     SlotInfo read;
@@ -114,8 +112,7 @@ struct EditorEvent {
 struct EditorEffect {
     enum class Kind {
         Close,
-        Ask, ///< question
-        LoadList,
+        Ask,          ///< question
         FetchRecord,  ///< the draft's linked spool
         Submit,       ///< op, update_record
         Toast,        ///< toast; dropped names the draft a different spool replaced

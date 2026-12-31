@@ -664,7 +664,6 @@ translations:
   Ask for parameters: Ask for parameters
   Asked for: Asked for
   Assign: Assign
-  Assign Spool: Assign Spool
   Assign a role to enable sensor monitoring: Assign a role to enable sensor monitoring
   Assign a slot first: Assign a slot first
   Assign to next load failed: Assign to next load failed
@@ -1133,7 +1132,6 @@ translations:
   Change LED color based on printer state: Change LED color based on printer state
   Change PIN: Change PIN
   Change Printer Host: Change Printer Host
-  Change Spool: Change Spool
   Change Tool: Change Tool
   Change Tool While Paused: Change Tool While Paused
   Change distance: Change distance
@@ -1261,7 +1259,7 @@ translations:
   Checking what this printer supports...: Checking what this printer supports...
   Checking...: Checking...
   Checking…: Checking…
-  Choose a Spool: Choose a Spool
+  Choose Spool: 'Choose Spool'
   Choose a lane: Choose a lane
   Choose a discovered printer: Choose a discovered printer
   Choose 12-hour or 24-hour time display: Choose 12-hour or 24-hour time display
@@ -2531,6 +2529,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'For a first Z home: claim the tool you put on the head'
   For materials that need a warm enclosure, like ABS or ASA: For materials that need a warm enclosure, like ABS or ASA
   'For: {}': 'For: {}'
+  'For {}': 'For {}'
   Force the MMU fans off or on, or follow Fan Control: Force the MMU fans off or on, or follow Fan Control
   Force/weight sensors: Force/weight sensors
   Forget: Forget
@@ -3903,7 +3902,6 @@ translations:
   No spools match your search: No spools match your search
   No spools match. Add it as a new spool below.: No spools match. Add it as a new spool below.
   No spools placed: No spools placed
-  No spools to show. Add it as a new spool below.: No spools to show. Add it as a new spool below.
   No start macro was found. Add these lines yourself.: No start macro was found. Add these lines yourself.
   No step finished: No step finished
   No tape detected in printer: No tape detected in printer
@@ -5333,7 +5331,6 @@ translations:
   Select G-Code File: Select G-Code File
   Select Sensor: Select Sensor
   Select Sensors: Select Sensors
-  Select Spool: Select Spool
   Select a filament slot to load: Select a filament slot to load
   Select a valid number: Select a valid number
   Select a valid number ({}-{}): Select a valid number ({}-{})
@@ -7152,6 +7149,7 @@ translations:
   Use an existing spool?: Use an existing spool?
   Use as bypass: Use as bypass
   Use first HID scanner found: Use first HID scanner found
+  'Use for {}': 'Use for {}'
   Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan

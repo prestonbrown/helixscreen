@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" ko="같은 스풀인지 확인"/>
   <translation tag="Asked for" ko="요청량"/>
   <translation tag="Assign" ko="할당"/>
-  <translation tag="Assign Spool" ko="스풀 할당"/>
   <translation tag="Assign a role to enable sensor monitoring" ko="센서 모니터링을 활성화하려면 역할을 할당하세요"/>
   <translation tag="Assign a slot first" ko="먼저 슬롯을 할당하세요"/>
   <translation tag="Assign to next load failed" ko="다음 로드 할당 실패"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" ko="프린터 상태에 따라 LED 색상 변경"/>
   <translation tag="Change PIN" ko="PIN 변경"/>
   <translation tag="Change Printer Host" ko="프린터 호스트 변경"/>
-  <translation tag="Change Spool" ko="스풀 교체"/>
   <translation tag="Change Tool" ko="툴 교체"/>
   <translation tag="Change Tool While Paused" ko="일시정지 중 툴 교체"/>
   <translation tag="Change distance" ko="거리 변경"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" ko="필라멘트 선택"/>
   <translation tag="Choose Layer" ko="레이어 선택"/>
   <translation tag="Choose Model" ko="모델 선택"/>
-  <translation tag="Choose a Spool" ko="스풀 선택"/>
+  <translation tag="Choose Spool" ko="스풀 선택"/>
   <translation tag="Choose a color to save this." ko="저장하려면 색상을 선택하세요."/>
   <translation tag="Choose a discovered printer" ko="검색된 프린터 선택"/>
   <translation tag="Choose a filament to save this." ko="저장하려면 필라멘트를 선택하세요."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ko="ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}: 첫 레이어 {1}, 이후 {2}."/>
   <translation tag="For {0}, it is {1}." ko="{0}: {1}."/>
+  <translation tag="For {}" ko="{}용"/>
   <translation tag="For: {}" ko="대상: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ko="MMU 팬을 강제로 끄거나 켜거나, 팬 제어 설정을 따릅니다"/>
   <translation tag="Force/weight sensors" ko="하중/무게 센서"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" ko="검색 결과와 일치하는 스풀이 없습니다"/>
   <translation tag="No spools match. Add it as a new spool below." ko="일치하는 스풀이 없습니다. 아래에서 새 스풀로 추가하세요."/>
   <translation tag="No spools placed" ko="배치된 스풀 없음"/>
-  <translation tag="No spools to show. Add it as a new spool below." ko="표시할 스풀이 없습니다. 아래에서 새 스풀로 추가하세요."/>
   <translation tag="No start macro was found. Add these lines yourself." ko="시작 매크로를 찾지 못했습니다. 다음 줄을 직접 추가하세요."/>
   <translation tag="No step finished" ko="완료된 단계 없음"/>
   <translation tag="No tape detected in printer" ko="프린터에서 테이프가 감지되지 않음"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" ko="센서 선택"/>
   <translation tag="Select Sensors" ko="센서 선택"/>
   <translation tag="Select Slot" ko="슬롯 선택"/>
-  <translation tag="Select Spool" ko="스풀 선택"/>
   <translation tag="Select a filament slot to load" ko="로드할 필라멘트 슬롯 선택"/>
   <translation tag="Select a valid number" ko="유효한 숫자를 입력하세요"/>
   <translation tag="Select a valid number ({}-{})" ko="유효한 숫자({}~{})를 입력하세요"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" ko="바이패스로 사용"/>
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
   <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
+  <translation tag="Use for {}" ko="{}에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
   <translation tag="Use the default" ko="기본값 사용"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>

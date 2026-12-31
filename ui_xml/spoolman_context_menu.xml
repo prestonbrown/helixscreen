@@ -10,7 +10,7 @@
     <!-- Context menu card - positioned by C++. The header carries the spool's
          name and the list row's detail line sits between it and the rule, so the
          card's own rule is suppressed. -->
-    <context_menu_card width="240"
+    <context_menu_card width="300"
                        title_subject="spoolman_menu_header" title_name="spool_header" title_grow="1"
                        title_long_mode="dots" hide_divider="true">
       <!-- "#18 · 300 g · 30% · Shelf A" -->
@@ -24,6 +24,20 @@
       <!-- Header Divider -->
       <lv_obj width="100%"
               height="1" style_bg_color="#text_muted" style_bg_opa="38" style_pad_all="0" scrollable="false"/>
+      <!-- Use: a list filling a place. 2 is refused now, with the reason under it. -->
+      <ui_button name="btn_use"
+                 width="100%" height="#button_height_sm" icon="check_circle" bind_text="spoolman_menu_use_text"
+                 long_mode="dots" label_align="start" variant="ghost" clickable="true" focusable="false"
+                 style_flex_main_place="start">
+        <bind_flag_if_eq subject="spoolman_menu_use" flag="hidden" ref_value="0"/>
+        <bind_state_if_eq subject="spoolman_menu_use" state="disabled" ref_value="2"/>
+        <event_cb trigger="clicked" callback="spoolman_context_use_cb"/>
+      </ui_button>
+      <text_tiny name="use_reason"
+                 width="100%" bind_text="spoolman_menu_use_reason" long_mode="wrap" style_text_color="#text_muted"
+                 style_pad_left="#space_md">
+        <bind_flag_if_not_eq subject="spoolman_menu_use" flag="hidden" ref_value="2"/>
+      </text_tiny>
       <!-- Set Active Button -->
       <ui_button name="btn_set_active"
                  width="100%" height="#button_height_sm" icon="check_circle" text="Set Active" variant="ghost"

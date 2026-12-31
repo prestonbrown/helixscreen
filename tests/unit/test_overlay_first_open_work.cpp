@@ -144,37 +144,3 @@ TEST_CASE_METHOD(FirstOpenFixture, "first open builds once, within its layout bu
     CHECK(w.widgets_created <= row.max_created);
     led.deinit();
 }
-
-TEST_CASE_METHOD(EditorFixture, "first open: AMS Slot Editor on an empty lane lists spools once",
-                 "[ui_work][first_open][ams_edit_overlay]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    // No lane from an earlier case links a spool, so the list renders once from the fetch.
-    AmsState::instance().clear_backends();
-    set_spoolman_available(true);
-    auto settle = [this] {
-        for (int i = 0; i < 4; ++i) {
-            UpdateQueue::instance().drain();
-            process_lvgl(20);
-        }
-    };
-    settle();
-    lv_display_t* display = lv_display_get_default();
-    const auto before = helix::ui::sample_ui_work(display);
-    auto& overlay = get_ams_edit_overlay();
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, &api));
-    settle();
-    const UiWork w = helix::ui::ui_work_between(before, helix::ui::sample_ui_work(display));
-    // The list loaded: the open reached the list build.
-    REQUIRE_FALSE(AmsEditOverlayViewTestAccess(overlay).listed_ids().empty());
-    INFO("created " << w.widgets_created << ", deleted " << w.widgets_deleted << ", forced layouts "
-                    << w.forced_layouts);
-    // One list build deletes nothing; a second deletes every row of the first (well
-    // over 100 here). Some orders of earlier cases leave 17 more widgets to delete
-    // during this open, so the bound sits between the two.
-    CHECK(w.widgets_deleted <= kOpenScratchWidgets + 30);
-    CHECK(w.forced_layouts <= 1);
-    close_editor_overlay();
-    set_spoolman_available(false);
-}

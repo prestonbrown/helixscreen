@@ -15,7 +15,6 @@
 #include "filament_catalog.h"
 #include "helix/xml/indexed_subject_pool.h"
 #include "label_outcome_hold.h"
-#include "lane_spool_history.h"
 #include "overlay_base.h"
 #include "spool_assign.h"
 #include "spool_change.h"
@@ -50,7 +49,7 @@ namespace helix::ui {
  *
  * One overlay showing one page at a time, picked by the ams_edit_page int
  * subject (kPage*): the lane summary (a lane holding a spool opens here), the
- * empty lane, the New Spool list, the Filament screen, the Lane Settings
+ * empty lane, the Filament screen, the Lane Settings
  * screen and the Spoolman Details screen. Colors open the color page
  * (ColorPickerPage) over it. The page is derived from the editor's state
  * (SpoolEditor, helix::ui::screen()) and the sub-screen over it; render() is
@@ -84,7 +83,6 @@ class AmsEditOverlay : public OverlayBase {
     // The page shown, the ams_edit_page subject.
     static constexpr int kPageSummary = 0;
     static constexpr int kPageEmpty = 1;
-    static constexpr int kPageList = 2;
     static constexpr int kPageFilament = 3;
     static constexpr int kPageLane = 4;
     static constexpr int kPageDetails = 5;
@@ -149,7 +147,7 @@ class AmsEditOverlay : public OverlayBase {
     /**
      * @brief Open the editor on @p place (pushes the overlay); a save commits through it
      * @param api IMoonrakerAPI for Spoolman sync (may be nullptr)
-     * @param entry On the holder, on the spool list over it (#1071), or on a new spool
+     * @param entry On the holder, or on a new spool
      * @param initial The holder as its opener read it; unset: read from the place
      * @return true if the overlay was pushed
      */
@@ -159,7 +157,7 @@ class AmsEditOverlay : public OverlayBase {
 
     /// show_for_place() on lane @p slot_index, or the external spool, as @p initial_info reads.
     bool show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
-                       IMoonrakerAPI* api, bool open_on_picker = false);
+                       IMoonrakerAPI* api);
 
     /// The open place's slot (lane index, kExternalSpoolSlot or kSpoolTargetSlot).
     [[nodiscard]] int place_slot() const {
@@ -264,32 +262,13 @@ class AmsEditOverlay : public OverlayBase {
     /// Spoolman): first-seen order over the recency-sorted spool list.
     std::vector<std::string> recent_families_;
     std::vector<std::string> recent_brands_;
-    /// Assign Spool's list load is in flight.
-    bool picker_pending_ = false;
-    /// A cover dropped that load while it was in flight; the next activation re-arms it.
-    bool picker_dropped_ = false;
-    /// The lane history behind cached_spools_ (without Spoolman), index for index.
-    std::vector<lane_spool_history::Entry> history_entries_;
-    /// What the rendered list was built from, so a form tap that changes
-    /// nothing the list depends on does not rebuild it.
-    struct ListedQuery {
-        spool_assign::SpoolQuery query;
-        std::string filter;
-        size_t spool_count = 0;
-        std::set<int> in_use; ///< spool_assign::spool_key()s other lanes link: no Use on their rows
-        bool operator==(const ListedQuery& o) const;
-    };
-    /// The spools other lanes link, which this lane cannot take.
-    [[nodiscard]] std::set<int> spools_in_other_lanes() const;
-    std::optional<ListedQuery> listed_query_;
     IMoonrakerAPI* api_ = nullptr;
     bool closed_ = false; ///< The session is over: late answers and outcomes act on nothing
     /// Bumped whenever the editor starts on a lane: a save that settles later shows its
     /// outcome here only while the session that confirmed it is still showing.
     uint32_t session_ = 0;
-    /// True once the editor view has been populated this session. A picker-entry
-    /// session reaches the editor first through enter_editor(); later returns
-    /// keep the staged edits.
+    /// True once the editor view has been populated this session; later returns keep the
+    /// staged edits.
     bool editor_entered_ = false;
     /// The linked spool's record fetch: requested and not yet landed (cleared
     /// when a cover drops it), and the spool id whose record did land.
@@ -302,8 +281,8 @@ class AmsEditOverlay : public OverlayBase {
     void populate_detail_fields();
     void read_detail_fields();
     /// Re-seed the form's record fields from its working copy for the
-    /// spool it currently names - on open, and after a picker relink or a QR
-    /// scan swaps the spool underneath the editor. The fields show blank until
+    /// spool it currently names - on open, and after a QR scan swaps the spool
+    /// underneath the editor. The fields show blank until
     /// that spool's record lands.
     void reseed_details_for_spool();
     /// Fetch the linked spool's record once: it feeds both the identity sync
@@ -434,10 +413,7 @@ class AmsEditOverlay : public OverlayBase {
 
     // Subjects for XML binding
     SubjectManager subjects_;
-    helix::Subject title_subject_{}; ///< "Lane 3" / "New Spool"
-    /// The spools list: 0=loading, 1=fetch error (retry), 2=content, 3=nothing
-    /// matches, 4=no spools at all ("edit_picker_state").
-    helix::Subject picker_state_subject_{};
+    helix::Subject title_subject_{};          ///< "Lane 3" / "New Spool"
     helix::Subject is_managed_subject_{};     ///< 1=linked Spoolman spool ("ams_edit_is_managed")
     helix::Subject scan_enabled_subject_{};   ///< 1=QR button may show ("ams_edit_scan_enabled")
     helix::Subject product_hidden_subject_{}; ///< 1 while Generic selected
@@ -563,7 +539,8 @@ class AmsEditOverlay : public OverlayBase {
     void show_clear_confirm();
     void handle_clear_confirm();
     void handle_clear_cancel();
-    void handle_new_spool();
+    /// Change Spool / Choose Spool: My Spools opens over the editor to fill its holder.
+    void handle_choose_spool();
     /// What the lane held before it emptied or was cleared here.
     SlotInfo last_held_;
     /// Reset a session's lane state (the spool, the form, the save) to @p info.
@@ -622,20 +599,6 @@ class AmsEditOverlay : public OverlayBase {
     char spoolman_id_buf_[16] = {0};
     char tool_refusal_buf_[160] = {0};
 
-    // The spools list (Assign Spool's right column)
-    /// The user's spools, recency first: the printer's tracker's (Spoolman or the
-    /// local registry), or without one the lane history's (spools with no id).
-    std::vector<SpoolInfo> cached_spools_;
-    /// What cached_spools_ were read from: true = a spool tracker, false = the lane history.
-    bool spools_from_tracker_ = false;
-    /// The rows the list shows, into cached_spools_; a row's user_data is
-    /// its position here.
-    std::vector<spool_assign::RankedSpool> listed_;
-    /// cached_spools_' searchable text, built once per fetch so a debounced
-    /// re-filter does not rebuild+lowercase every spool's string again.
-    std::vector<std::string> cached_searchables_;
-    /// Debounce for the picker's search input.
-    helix::ui::SearchDebounce picker_search_debounce_;
     /// The "Browse catalog..." sheet (created lazily, reused).
     std::unique_ptr<FilamentCatalogPickerOverlay> catalog_sheet_;
 
@@ -742,23 +705,10 @@ class AmsEditOverlay : public OverlayBase {
 #if !defined(HELIX_PLATFORM_ESP32)
     /// The registry's source while it is the printer's spool tracker, else nullptr.
     [[nodiscard]] static std::shared_ptr<helix::ISpoolSource> registry_picker_source();
-    /// List @p source's spools in the picker.
-    void populate_picker_from(const std::shared_ptr<helix::ISpoolSource>& source);
 #endif
-    /// A running job draws from @p lane, so it keeps its spool.
-    [[nodiscard]] bool lane_feeds_print(int lane) const;
     void update_temp_display();
     lv_obj_t* find_widget(const char* name) const;
 
-    /// Load the user's spools for the list: Spoolman's, else the lane history.
-    void populate_picker();
-    /// Rebuild the list from the cached spools, the form and the search text.
-    void render_spool_list(const std::string& filter);
-    /// Re-rank the list after a form change, keeping the search text.
-    void refresh_spool_list();
-    /// Use on the listed row @p row: link (or, from the lane history, describe)
-    /// the lane with that spool and close.
-    void handle_row_use(size_t row);
     /// A common spool tile: fill the form with its material and color.
     void handle_common_spool(size_t index);
     /// The spool tile at @p slot (spool_tiles_): a favorite fills the form as
@@ -784,7 +734,6 @@ class AmsEditOverlay : public OverlayBase {
     /// Apply the editor view's non-XML content (dropdown options, colour ring,
     /// summary, logistics fields) from state this object already holds.
     void populate_editor_view();
-    void handle_picker_search(const char* text);
     void fetch_recents();
     void refresh_tag_state();
     /// The slot as the form shows it now (staged selection, pending colour,
@@ -797,8 +746,6 @@ class AmsEditOverlay : public OverlayBase {
     void close_editor(); ///< Idempotent: ends the session and pops the overlay
 
     // Confirming a change (SpoolSaveQueue carries it out)
-    /// Spoolman spool @p spoolman_id as the spool list read it, or null.
-    [[nodiscard]] const SpoolInfo* listed_spool(int spoolman_id) const;
     /// A change for the holder the editor is on, with nothing yet of what it does.
     [[nodiscard]] SpoolChange change_here() const;
     /// The form as one change doing @p op to the lane.

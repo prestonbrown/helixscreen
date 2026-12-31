@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" ja="同じスプールかを確認"/>
   <translation tag="Asked for" ja="指定量"/>
   <translation tag="Assign" ja="割り当て"/>
-  <translation tag="Assign Spool" ja="スプールを割り当て"/>
   <translation tag="Assign a role to enable sensor monitoring" ja="センサー監視を有効にするには役割を割り当ててください"/>
   <translation tag="Assign a slot first" ja="先にスロットを割り当ててください"/>
   <translation tag="Assign to next load failed" ja="次の装填への割り当てに失敗しました"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" ja="プリンターの状態に応じて LED の色を変更"/>
   <translation tag="Change PIN" ja="PIN を変更"/>
   <translation tag="Change Printer Host" ja="プリンターホスト変更"/>
-  <translation tag="Change Spool" ja="スプールを交換"/>
   <translation tag="Change Tool" ja="ツール交換"/>
   <translation tag="Change Tool While Paused" ja="一時停止中のツール交換"/>
   <translation tag="Change distance" ja="距離を変更"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" ja="フィラメントを選択"/>
   <translation tag="Choose Layer" ja="レイヤーを選択"/>
   <translation tag="Choose Model" ja="モデルを選択"/>
-  <translation tag="Choose a Spool" ja="スプールを選択"/>
+  <translation tag="Choose Spool" ja="スプールを選択"/>
   <translation tag="Choose a color to save this." ja="保存するには色を選択してください。"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
   <translation tag="Choose a filament to save this." ja="保存するにはフィラメントを選択してください。"/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ja="ABSやASAなど、暖かいエンクロージャーが必要な材料向け"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ja="{0}では最初の層が{1}、その後{2}です。"/>
   <translation tag="For {0}, it is {1}." ja="{0}では{1}です。"/>
+  <translation tag="For {}" ja="{} 用"/>
   <translation tag="For: {}" ja="対象: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ja="MMU ファンを強制オフ／オンにするか、ファン制御に従う"/>
   <translation tag="Force/weight sensors" ja="力/重量センサー"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" ja="検索に一致するスプールがありません"/>
   <translation tag="No spools match. Add it as a new spool below." ja="一致するスプールがありません。下から新しいスプールとして追加してください。"/>
   <translation tag="No spools placed" ja="スプールは置いていません"/>
-  <translation tag="No spools to show. Add it as a new spool below." ja="表示するスプールがありません。下で新規スプールとして追加してください。"/>
   <translation tag="No start macro was found. Add these lines yourself." ja="開始マクロが見つかりません。次の行を自分で追加してください。"/>
   <translation tag="No step finished" ja="完了したステップはありません"/>
   <translation tag="No tape detected in printer" ja="プリンターにテープが検出されません"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" ja="センサーを選択"/>
   <translation tag="Select Sensors" ja="センサーを選択"/>
   <translation tag="Select Slot" ja="スロットを選択"/>
-  <translation tag="Select Spool" ja="スプールを選択"/>
   <translation tag="Select a filament slot to load" ja="装填するフィラメントスロットを選択"/>
   <translation tag="Select a valid number" ja="有効な番号を選択してください"/>
   <translation tag="Select a valid number ({}-{})" ja="有効な番号を選択してください（{}-{}）"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" ja="バイパスとして使用"/>
   <translation tag="Use first HID scanner found" ja="最初に見つかった HID スキャナーを使用"/>
   <translation tag="Use for Next Load" ja="次の装填に使用"/>
+  <translation tag="Use for {}" ja="{} に使う"/>
   <translation tag="Use printer type to select image" ja="プリンタータイプで画像を選択"/>
   <translation tag="Use the default" ja="既定値を使う"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ja="プリンター本体の画面で設定したホームレイアウトを使用"/>

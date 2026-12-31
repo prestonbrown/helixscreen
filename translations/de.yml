@@ -659,7 +659,6 @@ translations:
   Ask for parameters: 'Nach Parametern fragen'
   Asked for: 'Angefordert'
   Assign: Zuweisen
-  Assign Spool: Spule zuweisen
   Assign a role to enable sensor monitoring: Rolle zuweisen, um Sensorüberwachung zu aktivieren
   Assign a slot first: 'Zuerst einen Slot zuweisen'
   Assign to next load failed: 'Zuweisung zur nächsten Ladung fehlgeschlagen'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: LED-Farbe basierend auf Druckerstatus ändern
   Change PIN: PIN ändern
   Change Printer Host: Drucker-Host ändern
-  Change Spool: Spule wechseln
   Change Tool: Werkzeug wechseln
   Change Tool While Paused: Werkzeug während Pause wechseln
   Change distance: 'Abstand ändern'
@@ -1255,7 +1253,7 @@ translations:
   Checking what this printer supports...: "Prüfe, was dieser Drucker unterstützt..."
   Checking...: Prüfe...
   Checking…: Prüfe…
-  Choose a Spool: 'Spule wählen'
+  Choose Spool: 'Spule wählen'
   Choose a lane: 'Spur wählen'
   Choose a discovered printer: "Gefundenen Drucker wählen"
   Choose 12-hour or 24-hour time display: 12-Stunden- oder 24-Stunden-Zeitformat wählen
@@ -2540,6 +2538,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Für die erste Z-Referenzfahrt: das Werkzeug übernehmen, das Sie an den Kopf gesetzt haben'
   For materials that need a warm enclosure, like ABS or ASA: 'Für Materialien, die ein warmes Gehäuse brauchen, wie ABS oder ASA'
   'For: {}': 'Für: {}'
+  'For {}': 'Für {}'
   Force the MMU fans off or on, or follow Fan Control: "MMU-Lüfter erzwungen aus oder an, oder der Lüftersteuerung folgen"
   Force/weight sensors: 'Kraft-/Gewichtssensoren'
   Forget: Vergessen
@@ -3925,7 +3924,6 @@ translations:
   No spools match. Add it as a new spool below.: Keine passenden Spulen. Unten als neue Spule hinzufügen.
   No spools placed: Keine Spulen eingelegt
 
-  No spools to show. Add it as a new spool below.: 'Keine Spulen vorhanden. Unten als neue Spule hinzufügen.'
   No start macro was found. Add these lines yourself.: Kein Start-Makro gefunden. Füge diese Zeilen selbst ein.
   No step finished: "Kein Schritt abgeschlossen"
   No tape detected in printer: Kein Band im Drucker erkannt
@@ -5355,7 +5353,6 @@ translations:
   Select G-Code File: G-Code-Datei auswählen
   Select Sensor: Sensor auswählen
   Select Sensors: Sensoren auswählen
-  Select Spool: Spule auswählen
   Select a filament slot to load: Filament-Slot zum Laden auswählen
   Select a valid number: Wählen Sie eine gültige Nummer
   Select a valid number ({}-{}): Wählen Sie eine gültige Nummer ({}-{})
@@ -7184,6 +7181,7 @@ translations:
   Use an existing spool?: "Vorhandene Spule verwenden?"
   Use as bypass: "Als Bypass nutzen"
   Use first HID scanner found: 'Ersten gefundenen HID-Scanner verwenden'
+  'Use for {}': 'Für {} nutzen'
   Use for Next Load: 'Für nächste Ladung'
   Use printer type to select image: Druckertyp zur Bildauswahl verwenden
   Use Scan: Scan verwenden

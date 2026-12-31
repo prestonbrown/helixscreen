@@ -1,25 +1,13 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- One spool in a list of spools, My Spools and the lane editor's picker alike:
-     the spool drawing (its filament ring shows what is left), the name, a line
-     "#12 · 800 g · 80% · 2 days ago · Shelf A" with a low-stock mark, and on the
-     right where the spool is loaded or the Use button. C++ sets the texts, which
-     are user data and can start with '#', paints the spool and shows the marks.
-     The row carries its spool on its user_data. -->
+<!-- One spool in My Spools: the spool drawing (its filament ring shows what is
+     left), the name, a line "#12 · 800 g · 80% · 2 days ago · Shelf A" with a
+     low-stock mark, and on the right where the spool is loaded, or for a list
+     filling a place, its Use button or "Current". C++ sets the texts, which are
+     user data and can start with '#', paints the spool and shows the parts the
+     row needs. The row carries its spool on its user_data. -->
 <component>
-  <api>
-    <!-- "false" shows the close-match tag. -->
-    <prop name="hide_close" type="string" default="true"/>
-    <!-- "true" for a spool another lane holds: no Use. -->
-    <prop name="use_disabled" type="string" default="false"/>
-    <!-- "true" for a row with no Use button. -->
-    <prop name="hide_use" type="string" default="false"/>
-    <!-- "false" shows "Current", for the spool the lane holds. -->
-    <prop name="hide_current" type="string" default="true"/>
-    <!-- What a tap on the row does. -->
-    <prop name="row_callback" type="string" default="ams_edit_row_use_cb"/>
-  </api>
   <consts>
     <px name="spool_assign_row_spool_micro" value="28"/>
     <px name="spool_assign_row_spool_tiny" value="32"/>
@@ -37,7 +25,7 @@
         style_flex_cross_place="center" style_min_height="#button_height_sm" scrollable="false" clickable="true">
     <style name="active_style" selector="checked"/>
     <style name="styles.press_wash" selector="pressed"/>
-    <event_cb trigger="clicked" callback="$row_callback"/>
+    <event_cb trigger="clicked" callback="on_spoolman_spool_row_clicked"/>
     <spool_canvas name="row_spool" size="#spool_assign_row_spool" color="#text_muted" fill_level="1.0" clickable="false"/>
     <lv_obj height="content"
             flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0" style_border_width="0"
@@ -50,16 +38,12 @@
         <icon name="row_low" src="alert_octagon" size="xs" variant="warning" hidden="true" clickable="false"/>
         <text_small name="row_detail" width="1" flex_grow="1" text="" long_mode="dots" style_text_color="#text_muted"/>
       </lv_obj>
-      <text_small name="row_close"
-                  width="100%" text="" long_mode="dots" style_text_color="#warning" hidden="$hide_close"/>
     </lv_obj>
-    <ui_button name="row_use"
-               width="content" height="#button_height_sm" text="Use" variant="primary" disabled="$use_disabled"
-               hidden="$hide_use">
-      <event_cb trigger="clicked" callback="ams_edit_row_use_cb"/>
+    <ui_button name="row_use" width="content" height="#button_height_sm" text="Use" variant="primary" hidden="true">
+      <event_cb trigger="clicked" callback="on_spoolman_use_clicked"/>
     </ui_button>
     <icon name="row_active" src="check_circle" size="sm" variant="success" hidden="true" clickable="false"/>
     <text_body name="row_place" text="" style_text_color="#text_muted" hidden="true"/>
-    <text_small name="row_current" text="Current" style_text_color="#text_muted" hidden="$hide_current"/>
+    <text_small name="row_current" text="Current" style_text_color="#text_muted" hidden="true"/>
   </view>
 </component>

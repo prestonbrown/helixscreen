@@ -575,7 +575,6 @@
   <translation tag="Ask if it&apos;s the same spool" sv="Fråga om det är samma spole"/>
   <translation tag="Asked for" sv="Begärt"/>
   <translation tag="Assign" sv="Tilldela"/>
-  <translation tag="Assign Spool" sv="Tilldela spole"/>
   <translation tag="Assign a role to enable sensor monitoring" sv="Tilldela en roll för att aktivera sensorövervakning"/>
   <translation tag="Assign a slot first" sv="Tilldela en plats först"/>
   <translation tag="Assign to next load failed" sv="Det gick inte att tilldela nästa inmatning"/>
@@ -1046,7 +1045,6 @@
   <translation tag="Change LED color based on printer state" sv="Ändra LED-färg efter skrivarens tillstånd"/>
   <translation tag="Change PIN" sv="Byt PIN-kod"/>
   <translation tag="Change Printer Host" sv="Byt skrivarens värd"/>
-  <translation tag="Change Spool" sv="Byt spole"/>
   <translation tag="Change Tool" sv="Byt verktyg"/>
   <translation tag="Change Tool While Paused" sv="Byt verktyg under paus"/>
   <translation tag="Change distance" sv="Ändra avstånd"/>
@@ -1167,7 +1165,7 @@
   <translation tag="Choose Filament" sv="Välj filament"/>
   <translation tag="Choose Layer" sv="Välj lager"/>
   <translation tag="Choose Model" sv="Välj modell"/>
-  <translation tag="Choose a Spool" sv="Välj en spole"/>
+  <translation tag="Choose Spool" sv="Välj en spole"/>
   <translation tag="Choose a color to save this." sv="Välj en färg för att spara detta."/>
   <translation tag="Choose a discovered printer" sv="Välj en hittad skrivare"/>
   <translation tag="Choose a filament to save this." sv="Välj ett filament för att spara detta."/>
@@ -2390,6 +2388,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" sv="För material som kräver ett varmt hölje, som ABS eller ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." sv="För {0} är den {1} för första lagret, sedan {2}."/>
   <translation tag="For {0}, it is {1}." sv="För {0} är den {1}."/>
+  <translation tag="For {}" sv="För {}"/>
   <translation tag="For: {}" sv="För: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" sv="Tvinga MMU-fläktarna av eller på, eller följ fläktstyrningen"/>
   <translation tag="Force/weight sensors" sv="Kraft-/viktsensorer"/>
@@ -3779,7 +3778,6 @@
   <translation tag="No spools match your search" sv="Inga spolar matchar sökningen"/>
   <translation tag="No spools match. Add it as a new spool below." sv="Inga spolar matchar. Lägg till den som en ny spole nedan."/>
   <translation tag="No spools placed" sv="Inga spolar placerade"/>
-  <translation tag="No spools to show. Add it as a new spool below." sv="Inga spolar att visa. Lägg till den som en ny spole nedan."/>
   <translation tag="No start macro was found. Add these lines yourself." sv="Inget startmakro hittades. Lägg själv till dessa rader."/>
   <translation tag="No step finished" sv="Inget steg slutfördes"/>
   <translation tag="No tape detected in printer" sv="Ingen tejp upptäckt i skrivaren"/>
@@ -5198,7 +5196,6 @@
   <translation tag="Select Sensor" sv="Välj sensor"/>
   <translation tag="Select Sensors" sv="Välj sensorer"/>
   <translation tag="Select Slot" sv="Välj plats"/>
-  <translation tag="Select Spool" sv="Välj spole"/>
   <translation tag="Select a filament slot to load" sv="Välj en filamentplats att läsa in"/>
   <translation tag="Select a valid number" sv="Välj ett giltigt tal"/>
   <translation tag="Select a valid number ({}-{})" sv="Välj ett giltigt tal ({}–{})"/>
@@ -6971,6 +6968,7 @@
   <translation tag="Use as bypass" sv="Använd som förbikoppling"/>
   <translation tag="Use first HID scanner found" sv="Använd den första HID-skannern som hittas"/>
   <translation tag="Use for Next Load" sv="Använd vid nästa inmatning"/>
+  <translation tag="Use for {}" sv="Använd för {}"/>
   <translation tag="Use printer type to select image" sv="Använd skrivartypen för att välja bild"/>
   <translation tag="Use the default" sv="Använd standardvärdet"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" sv="Använd hemskärmens layout från skrivarens egen skärm"/>

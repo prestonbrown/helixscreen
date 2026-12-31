@@ -659,7 +659,6 @@ translations:
   Ask for parameters: Om parameters vragen
   Asked for: 'Gevraagd'
   Assign: Toewijzen
-  Assign Spool: Spoel toewijzen
   Assign a role to enable sensor monitoring: Wijs een rol toe om sensorbewaking in te schakelen
   Assign a slot first: Wijs eerst een slot toe
   Assign to next load failed: 'Toewijzen aan volgende lading mislukt'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: Ledkleur wijzigen op basis van printerstatus
   Change PIN: PIN wijzigen
   Change Printer Host: Printerhost wijzigen
-  Change Spool: Spoel wisselen
   Change Tool: Tool wisselen
   Change Tool While Paused: Tool wisselen tijdens pauze
   Change distance: 'Afstand wijzigen'
@@ -1256,7 +1254,7 @@ translations:
   Checking what this printer supports...: Controleren wat deze printer ondersteunt...
   Checking...: Controleren...
   Checking…: Controleren…
-  Choose a Spool: 'Spoel kiezen'
+  Choose Spool: 'Spoel kiezen'
   Choose a lane: Kies een baan
   Choose a discovered printer: Kies een gevonden printer
   Choose 12-hour or 24-hour time display: Kies 12- of 24-uursweergave
@@ -2546,6 +2544,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Voor een eerste Z-home: claim de tool die je op de kop hebt gezet'
   For materials that need a warm enclosure, like ABS or ASA: Voor materialen die een warme behuizing nodig hebben, zoals ABS of ASA
   'For: {}': 'Voor: {}'
+  'For {}': 'Voor {}'
   Force the MMU fans off or on, or follow Fan Control: MMU-ventilatoren geforceerd uit of aan, of Fan Control volgen
   Force/weight sensors: Kracht-/gewichtssensoren
   Forget: Vergeten
@@ -4009,7 +4008,6 @@ translations:
   No spools match your search: Geen spoelen komen overeen met je zoekopdracht
   No spools match. Add it as a new spool below.: Geen overeenkomende spoelen. Voeg hem hieronder toe als nieuwe spoel.
   No spools placed: Geen spoelen geplaatst
-  No spools to show. Add it as a new spool below.: Geen spoelen om te tonen. Voeg hem hieronder toe als nieuwe spoel.
   No start macro was found. Add these lines yourself.: Geen startmacro gevonden. Voeg deze regels zelf toe.
   No step finished: Geen stap voltooid
   No tape detected in printer: Geen tape gedetecteerd in printer
@@ -5452,7 +5450,6 @@ translations:
   Select G-Code File: G-code-bestand kiezen
   Select Sensor: Sensor kiezen
   Select Sensors: Sensoren kiezen
-  Select Spool: Spoel kiezen
   Select a filament slot to load: Kies een filamentslot om te laden
   Select a valid number: Kies een geldig getal
   Select a valid number ({}-{}): Kies een geldig getal ({}-{})
@@ -7304,6 +7301,7 @@ translations:
   Use an existing spool?: "Bestaande spoel gebruiken?"
   Use as bypass: Als bypass gebruiken
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
+  'Use for {}': 'Gebruiken voor {}'
   Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken

@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" pt="Perguntar se é o mesmo carretel"/>
   <translation tag="Asked for" pt="Solicitado"/>
   <translation tag="Assign" pt="Atribuir"/>
-  <translation tag="Assign Spool" pt="Atribuir Carretel"/>
   <translation tag="Assign a role to enable sensor monitoring" pt="Atribua uma função para habilitar o monitoramento do sensor"/>
   <translation tag="Assign a slot first" pt="Atribua um slot primeiro"/>
   <translation tag="Assign to next load failed" pt="Falha ao atribuir ao próximo carregamento"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" pt="Alterar cor do LED baseado no estado da impressora"/>
   <translation tag="Change PIN" pt="Alterar PIN"/>
   <translation tag="Change Printer Host" pt="Alterar Host da Impressora"/>
-  <translation tag="Change Spool" pt="Trocar carretel"/>
   <translation tag="Change Tool" pt="Trocar Ferramenta"/>
   <translation tag="Change Tool While Paused" pt="Trocar Ferramenta com Impressão Pausada"/>
   <translation tag="Change distance" pt="Alterar distância"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" pt="Escolher Filamento"/>
   <translation tag="Choose Layer" pt="Escolher camada"/>
   <translation tag="Choose Model" pt="Escolher Modelo"/>
-  <translation tag="Choose a Spool" pt="Escolher carretel"/>
+  <translation tag="Choose Spool" pt="Escolher carretel"/>
   <translation tag="Choose a color to save this." pt="Escolha uma cor para salvar isto."/>
   <translation tag="Choose a discovered printer" pt="Escolha uma impressora encontrada"/>
   <translation tag="Choose a filament to save this." pt="Escolha um filamento para salvar isto."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" pt="Para materiais que precisam de um gabinete quente, como ABS ou ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." pt="Para {0}: {1} na primeira camada, depois {2}."/>
   <translation tag="For {0}, it is {1}." pt="Para {0}: {1}."/>
+  <translation tag="For {}" pt="Para {}"/>
   <translation tag="For: {}" pt="Para: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" pt="Forçar as ventoinhas do MMU desligadas ou ligadas, ou seguir o controle da ventoinha"/>
   <translation tag="Force/weight sensors" pt="Sensores de força/peso"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" pt="Nenhum carretel corresponde à sua busca"/>
   <translation tag="No spools match. Add it as a new spool below." pt="Nenhum carretel corresponde. Adicione-o como um carretel novo abaixo."/>
   <translation tag="No spools placed" pt="Nenhum carretel colocado"/>
-  <translation tag="No spools to show. Add it as a new spool below." pt="Nenhum carretel para mostrar. Adicione-o abaixo como novo carretel."/>
   <translation tag="No start macro was found. Add these lines yourself." pt="Nenhuma macro de início encontrada. Adicione estas linhas você mesmo."/>
   <translation tag="No step finished" pt="Nenhuma etapa terminou"/>
   <translation tag="No tape detected in printer" pt="Nenhuma fita detectada na impressora"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" pt="Selecionar sensor"/>
   <translation tag="Select Sensors" pt="Selecionar Sensores"/>
   <translation tag="Select Slot" pt="Selecionar slot"/>
-  <translation tag="Select Spool" pt="Selecionar bobina"/>
   <translation tag="Select a filament slot to load" pt="Selecione um slot de filamento para carregar"/>
   <translation tag="Select a valid number" pt="Selecione um número válido"/>
   <translation tag="Select a valid number ({}-{})" pt="Selecione um número válido ({}-{})"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" pt="Usar como bypass"/>
   <translation tag="Use first HID scanner found" pt="Usar o primeiro leitor HID encontrado"/>
   <translation tag="Use for Next Load" pt="Para o próximo carregamento"/>
+  <translation tag="Use for {}" pt="Usar em {}"/>
   <translation tag="Use printer type to select image" pt="Usar tipo de impressora para selecionar imagem"/>
   <translation tag="Use the default" pt="Usar o padrão"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" pt="Usar o layout inicial definido na tela da impressora"/>

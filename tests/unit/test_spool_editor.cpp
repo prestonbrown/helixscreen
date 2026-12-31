@@ -41,7 +41,6 @@ enum class Start {
     Empty,
     RanOut,
     Showing,
-    ShowingList,
     ShowingRemove,
     Editing,
     EditingPage,
@@ -79,9 +78,6 @@ SpoolEditor at(Start start, const SlotInfo& held = kHeld) {
         (void)step(editor, e);
     };
     switch (start) {
-    case Start::ShowingList:
-        then(K::OpenList);
-        break;
     case Start::ShowingRemove:
     case Start::SavingRemove:
         then(K::Remove);
@@ -96,7 +92,6 @@ SpoolEditor at(Start start, const SlotInfo& held = kHeld) {
         then(K::New);
         break;
     case Start::SavingPick:
-        then(K::OpenList);
         then(K::ListPick);
         break;
     default:
@@ -138,23 +133,19 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
     const SubScreen none = SubScreen::None;
     const std::optional<FX> nothing;
     const Row rows[] = {
-        {Start::Empty, K::OpenList, S::Empty, SubScreen::List, FX::LoadList},
         {Start::Empty, K::New, S::Editing, none, nothing},
         {Start::Empty, K::Remove, S::Empty, none, nothing},
         {Start::RanOut, K::Remove, S::Showing, none, FX::Ask},
         {Start::Empty, K::Back, S::Empty, none, FX::Close},
         {Start::Showing, K::Back, S::Showing, none, FX::Close},
         {Start::Showing, K::OpenPage, S::Showing, SubScreen::Filament, nothing},
-        {Start::Showing, K::OpenList, S::Showing, SubScreen::List, FX::LoadList},
-        {Start::ShowingList, K::Back, S::Showing, none, nothing},
-        {Start::ShowingList, K::ListPick, S::Saving, none, FX::Submit},
-        {Start::ShowingList, K::New, S::Editing, none, nothing},
+        {Start::Showing, K::New, S::Editing, none, nothing},
         {Start::Showing, K::Remove, S::Showing, none, FX::Ask},
         {Start::ShowingRemove, K::Confirm, S::Saving, none, FX::Submit},
         {Start::ShowingRemove, K::Dismiss, S::Showing, none, nothing},
         {Start::Editing, K::Save, S::Saving, none, FX::Submit},
         {Start::Editing, K::Back, S::Editing, none, FX::Ask},
-        {Start::Editing, K::OpenList, S::Editing, none, nothing},
+        {Start::Editing, K::New, S::Editing, none, nothing},
         {Start::EditingPage, K::Back, S::Editing, none, nothing},
         {Start::EditingNew, K::Save, S::Saving, none, FX::Submit},
         {Start::EditingNewBlank, K::Save, S::Editing, none, nothing},

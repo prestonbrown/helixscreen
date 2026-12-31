@@ -659,7 +659,6 @@ translations:
   Ask for parameters: 'Спрашивать параметры'
   Asked for: 'Запрошено'
   Assign: Назначить
-  Assign Spool: Назначить катушку
   Assign a role to enable sensor monitoring: Назначьте роль для мониторинга датчика
   Assign a slot first: 'Сначала назначьте слот'
   Assign to next load failed: 'Не удалось назначить следующей загрузке'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: Менять цвет LED в зависимости от состояния принтера
   Change PIN: Изменить PIN
   Change Printer Host: Изменить хост принтера
-  Change Spool: Сменить катушку
   Change Tool: Сменить инструмент
   Change Tool While Paused: Смена инструмента при паузе
   Change distance: 'Изменить расстояние'
@@ -1255,7 +1253,7 @@ translations:
   Checking what this printer supports...: "Проверка возможностей принтера..."
   Checking...: Проверка...
   Checking…: Проверка…
-  Choose a Spool: 'Выбрать катушку'
+  Choose Spool: 'Выбрать катушку'
   Choose a lane: 'Выберите канал'
   Choose a discovered printer: "Выберите найденный принтер"
   Choose 12-hour or 24-hour time display: Выберите 12-часовой или 24-часовой формат времени
@@ -2540,6 +2538,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Для первой парковки Z: закрепить инструмент, установленный на головку'
   For materials that need a warm enclosure, like ABS or ASA: 'Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA'
   'For: {}': 'Для: {}'
+  'For {}': 'Для: {}'
   Force the MMU fans off or on, or follow Fan Control: "Принудительно выключить или включить вентиляторы MMU, или следовать управлению вентилятором"
   Force/weight sensors: 'Датчики силы/веса'
   Forget: Забыть
@@ -3925,7 +3924,6 @@ translations:
   No spools match. Add it as a new spool below.: Подходящих катушек нет. Добавьте её как новую катушку ниже.
   No spools placed: Катушки не положены
 
-  No spools to show. Add it as a new spool below.: 'Нет катушек. Добавьте её ниже как новую катушку.'
   No start macro was found. Add these lines yourself.: Стартовый макрос не найден. Добавьте эти строки сами.
   No step finished: "Ни один шаг не завершён"
   No tape detected in printer: В принтере не обнаружена лента
@@ -5355,7 +5353,6 @@ translations:
   Select G-Code File: Выбрать файл G-Code
   Select Sensor: Выбрать датчик
   Select Sensors: Выбрать датчики
-  Select Spool: Выбрать катушку
   Select a filament slot to load: Выберите слот филамента для загрузки
   Select a valid number: Выберите корректный номер
   Select a valid number ({}-{}): Выберите корректный номер ({}-{})
@@ -7184,6 +7181,7 @@ translations:
   Use an existing spool?: "Использовать существующую катушку?"
   Use as bypass: "Использовать как обход"
   Use first HID scanner found: 'Использовать первый найденный HID-сканер'
+  'Use for {}': 'Использовать для: {}'
   Use for Next Load: 'Для следующей загрузки'
   Use printer type to select image: Использовать тип принтера для выбора изображения
   Use Scan: Взять скан

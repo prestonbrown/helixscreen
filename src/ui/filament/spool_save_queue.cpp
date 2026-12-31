@@ -1012,7 +1012,7 @@ void SpoolSaveQueue::announce(const Run& run) {
     if (!report.saved || !change.announce) {
         return;
     }
-    // Every assignment joins the printer's lane history, the list Assign Spool offers
+    // Every assignment joins the printer's lane history, what My Spools offers
     // without Spoolman.
     if (change.api) {
         lane_spool_history::record(*change.api, report.wanted);

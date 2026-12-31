@@ -659,7 +659,6 @@ translations:
   Ask for parameters: 'Chiedi i parametri'
   Asked for: 'Richiesto'
   Assign: Assegna
-  Assign Spool: Assegna bobina
   Assign a role to enable sensor monitoring: Assegna un ruolo per abilitare il monitoraggio del sensore
   Assign a slot first: 'Assegna prima uno slot'
   Assign to next load failed: 'Assegnazione al prossimo caricamento non riuscita'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: Cambia colore LED in base allo stato della stampante
   Change PIN: Cambia PIN
   Change Printer Host: Cambia Host Stampante
-  Change Spool: Cambia bobina
   Change Tool: Cambia utensile
   Change Tool While Paused: Cambia utensile in pausa
   Change distance: 'Cambia distanza'
@@ -1255,7 +1253,7 @@ translations:
   Checking what this printer supports...: "Verifica di ciò che questa stampante supporta..."
   Checking...: Verifica in corso...
   Checking…: Verifica in corso…
-  Choose a Spool: 'Scegli una bobina'
+  Choose Spool: 'Scegli una bobina'
   Choose a lane: 'Scegli una corsia'
   Choose a discovered printer: "Scegli una stampante trovata"
   Choose 12-hour or 24-hour time display: Scegli formato orario 12 ore o 24 ore
@@ -2540,6 +2538,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Per il primo homing Z: registra lo strumento messo sulla testina'
   For materials that need a warm enclosure, like ABS or ASA: 'Per materiali che richiedono un''enclosure calda, come ABS o ASA'
   'For: {}': 'Per: {}'
+  'For {}': 'Per {}'
   Force the MMU fans off or on, or follow Fan Control: "Forza le ventole MMU spente o accese, o segui il controllo ventola"
   Force/weight sensors: 'Sensori di forza/peso'
   Forget: Dimentica
@@ -3925,7 +3924,6 @@ translations:
   No spools match. Add it as a new spool below.: Nessuna bobina corrisponde. Aggiungila come nuova bobina qui sotto.
   No spools placed: Nessuna bobina appoggiata
 
-  No spools to show. Add it as a new spool below.: 'Nessuna bobina da mostrare. Aggiungila qui sotto come nuova bobina.'
   No start macro was found. Add these lines yourself.: Nessuna macro di avvio trovata. Aggiungi tu queste righe.
   No step finished: "Nessun passaggio completato"
   No tape detected in printer: Nessun nastro rilevato nella stampante
@@ -5355,7 +5353,6 @@ translations:
   Select G-Code File: Seleziona file G-Code
   Select Sensor: Seleziona sensore
   Select Sensors: Seleziona sensori
-  Select Spool: Seleziona bobina
   Select a filament slot to load: Seleziona uno slot filamento da caricare
   Select a valid number: Seleziona un numero valido
   Select a valid number ({}-{}): Seleziona un numero valido ({}-{})
@@ -7184,6 +7181,7 @@ translations:
   Use an existing spool?: "Usare una bobina esistente?"
   Use as bypass: "Usa come bypass"
   Use first HID scanner found: 'Usa il primo scanner HID trovato'
+  'Use for {}': 'Usa per {}'
   Use for Next Load: 'Per il prossimo caricamento'
   Use printer type to select image: Usa il tipo di stampante per selezionare l'immagine
   Use Scan: Usa scansione

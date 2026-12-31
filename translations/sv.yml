@@ -669,7 +669,6 @@ translations:
   Ask for parameters: Fråga efter parametrar
   Asked for: Begärt
   Assign: Tilldela
-  Assign Spool: Tilldela spole
   Assign a role to enable sensor monitoring: Tilldela en roll för att aktivera sensorövervakning
   Assign a slot first: Tilldela en plats först
   Assign to next load failed: Det gick inte att tilldela nästa inmatning
@@ -1138,7 +1137,6 @@ translations:
   Change LED color based on printer state: Ändra LED-färg efter skrivarens tillstånd
   Change PIN: Byt PIN-kod
   Change Printer Host: Byt skrivarens värd
-  Change Spool: Byt spole
   Change Tool: Byt verktyg
   Change Tool While Paused: Byt verktyg under paus
   Change distance: Ändra avstånd
@@ -1266,7 +1264,7 @@ translations:
   Checking what this printer supports...: Kontrollerar vad skrivaren stöder...
   Checking...: Kontrollerar...
   Checking…: Kontrollerar…
-  Choose a Spool: Välj en spole
+  Choose Spool: 'Välj en spole'
   Choose a lane: Välj en kanal
   Choose a discovered printer: Välj en hittad skrivare
   Choose 12-hour or 24-hour time display: Välj 12- eller 24-timmarsvisning
@@ -2556,6 +2554,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Vid första referenskörningen av Z: välj verktyget som du satte på skrivhuvudet'
   For materials that need a warm enclosure, like ABS or ASA: För material som kräver ett varmt hölje, som ABS eller ASA
   'For: {}': 'För: {}'
+  'For {}': 'För {}'
   Force the MMU fans off or on, or follow Fan Control: Tvinga MMU-fläktarna av eller på, eller följ fläktstyrningen
   Force/weight sensors: Kraft-/viktsensorer
   Forget: Glöm
@@ -4017,7 +4016,6 @@ translations:
   No spools match your search: Inga spolar matchar sökningen
   No spools match. Add it as a new spool below.: Inga spolar matchar. Lägg till den som en ny spole nedan.
   No spools placed: Inga spolar placerade
-  No spools to show. Add it as a new spool below.: Inga spolar att visa. Lägg till den som en ny spole nedan.
   No start macro was found. Add these lines yourself.: Inget startmakro hittades. Lägg själv till dessa rader.
   No step finished: Inget steg slutfördes
   No tape detected in printer: Ingen tejp upptäckt i skrivaren
@@ -5460,7 +5458,6 @@ translations:
   Select G-Code File: Välj G-kodsfil
   Select Sensor: Välj sensor
   Select Sensors: Välj sensorer
-  Select Spool: Välj spole
   Select a filament slot to load: Välj en filamentplats att läsa in
   Select a valid number: Välj ett giltigt tal
   Select a valid number ({}-{}): Välj ett giltigt tal ({}–{})
@@ -7348,6 +7345,7 @@ translations:
   Use an existing spool?: Använd en befintlig spole?
   Use as bypass: Använd som förbikoppling
   Use first HID scanner found: Använd den första HID-skannern som hittas
+  'Use for {}': 'Använd för {}'
   Use for Next Load: Använd vid nästa inmatning
   Use printer type to select image: Använd skrivartypen för att välja bild
   Use Scan: Använd skanning

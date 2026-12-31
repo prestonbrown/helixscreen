@@ -55,30 +55,6 @@ class AmsEditOverlayViewTestAccess {
     int clear_visible() {
         return lv_subject_get_int(&overlay_.clear_visible_subject_);
     }
-    void set_cached_spools(std::vector<SpoolInfo> spools) {
-        overlay_.cached_spools_ = std::move(spools);
-        overlay_.spools_from_tracker_ = true;
-        // Mirror populate_picker's precompute so direct-drive tests exercise
-        // the same filter path as production.
-        overlay_.cached_searchables_.clear();
-        overlay_.cached_searchables_.reserve(overlay_.cached_spools_.size());
-        for (const auto& spool : overlay_.cached_spools_) {
-            overlay_.cached_searchables_.push_back(build_searchable_text(spool));
-        }
-    }
-    void call_render_spool_list(const std::string& filter) {
-        overlay_.render_spool_list(filter);
-    }
-    int picker_state() {
-        return lv_subject_get_int(&overlay_.picker_state_subject_);
-    }
-    /// What the XML value_changed callback does for each keystroke.
-    void type_picker_search(const std::string& text) {
-        overlay_.picker_search_debounce_.schedule(text);
-    }
-    bool picker_search_pending() {
-        return overlay_.picker_search_debounce_.pending();
-    }
     void call_enter_editor() {
         overlay_.enter_editor();
     }
@@ -128,29 +104,9 @@ class AmsEditOverlayViewTestAccess {
     void call_assign_local() {
         overlay_.handle_assign_local();
     }
-    void call_row_use(size_t row) {
-        overlay_.handle_row_use(row);
-    }
-    /// New Spool, from the list over a holder that holds a spool, as the UI reaches it.
+    /// New Spool, as the spool list over this holder reaches it.
     void call_add_new_spool() {
-        if (helix::ui::screen(overlay_.editor_) != helix::ui::EditorScreen::Empty) {
-            overlay_.handle_new_spool();
-        }
         overlay_.handle_start_new_spool();
-    }
-    /// The lane the spool on picker row @p row sits in, as the row says it.
-    std::string picker_row_detail(size_t row) {
-        lv_obj_t* list = widget("picker_spool_list");
-        lv_obj_t* item = list ? lv_obj_get_child(list, static_cast<int32_t>(row)) : nullptr;
-        lv_obj_t* label = item ? lv_obj_find_by_name(item, "row_detail") : nullptr;
-        return label ? lv_label_get_text(label) : "";
-    }
-    size_t picker_row_count() {
-        lv_obj_t* list = widget("picker_spool_list");
-        return list ? lv_obj_get_child_count(list) : 0;
-    }
-    void call_populate_picker() {
-        overlay_.populate_picker();
     }
     bool is_new() const {
         return overlay_.editor_.state.is_new;
@@ -163,9 +119,6 @@ class AmsEditOverlayViewTestAccess {
     void open_page(int page) {
         using helix::ui::SubScreen;
         switch (page) {
-        case AmsEditOverlay::kPageList:
-            overlay_.handle_new_spool();
-            break;
         case AmsEditOverlay::kPageFilament:
             overlay_.open_sub(SubScreen::Filament);
             break;
@@ -188,21 +141,6 @@ class AmsEditOverlayViewTestAccess {
         REQUIRE(s != nullptr);
         return lv_subject_get_string(s);
     }
-    /// Tap Use on the listed row holding @p spool_id, listing the cached
-    /// spools first when nothing is listed yet.
-    void use_spool(int spool_id) {
-        if (overlay_.listed_.empty()) {
-            overlay_.render_spool_list("");
-        }
-        for (size_t row = 0; row < overlay_.listed_.size(); ++row) {
-            if (overlay_.cached_spools_[overlay_.listed_[row].index].id == spool_id) {
-                overlay_.handle_row_use(row);
-                return;
-            }
-        }
-        FAIL("spool " << spool_id << " is not listed");
-    }
-    /// The spool ids the list shows, in order.
     static constexpr int kSaveIdle = AmsEditOverlay::kSaveIdle;
     static constexpr int kSaveWaiting = AmsEditOverlay::kSaveWaiting;
     static constexpr int kSaveFailed = AmsEditOverlay::kSaveFailed;
@@ -210,13 +148,6 @@ class AmsEditOverlayViewTestAccess {
         overlay_.editor_.state.saving = state == kSaveWaiting;
         overlay_.editor_.state.error = state == kSaveFailed ? error : std::string();
         overlay_.render();
-    }
-    std::vector<int> listed_ids() {
-        std::vector<int> ids;
-        for (const auto& r : overlay_.listed_) {
-            ids.push_back(overlay_.cached_spools_[r.index].id);
-        }
-        return ids;
     }
     /// Pick @p option in the named dropdown the way a touch does: set the
     /// widget's selection and send it value_changed, so the XML-registered

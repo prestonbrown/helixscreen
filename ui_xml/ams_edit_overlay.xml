@@ -4,9 +4,8 @@
 <!-- The lane spool editor: one overlay, one page at a time, picked by the
      ams_edit_page int subject (AmsEditOverlay::kPage*):
        0 = the lane summary (the lane strip, the filament, color and remaining fields,
-           Slot Settings, Clear and My Spools),
+           Slot Settings, Clear and Choose Spool),
        1 = the empty lane (what it last held, Same Filament, New Spool, Choose),
-       2 = the spools list (the user's spools, Use, New Spool),
        3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
        5 = the Spoolman Details screen (price, location, lot, notes).
@@ -67,18 +66,12 @@
     <px name="ams_edit_weight_w_small" value="200"/>
     <px name="ams_edit_weight_w_medium" value="260"/>
     <px name="ams_edit_weight_w_large" value="320"/>
-    <!-- The New Spool list's search field, in the header. -->
+    <!-- The Filament panel's search field, in its header. -->
     <px name="ams_edit_search_w_micro" value="190"/>
     <px name="ams_edit_search_w_tiny" value="200"/>
     <px name="ams_edit_search_w_small" value="220"/>
     <px name="ams_edit_search_w_medium" value="320"/>
     <px name="ams_edit_search_w_large" value="420"/>
-    <!-- Height of the list's loading and fetch-error states. -->
-    <px name="assign_state_h_micro" value="64"/>
-    <px name="assign_state_h_small" value="96"/>
-    <px name="assign_state_h_medium" value="120"/>
-    <px name="assign_state_h_large" value="140"/>
-    <!-- A common spool tile's height: a full touch target. -->
     <px name="assign_tile_h" value="44"/>
     <!-- The summary's spool drawing: as large as the page leaves room for
          once the weight, lane and action rows are in. -->
@@ -224,15 +217,6 @@
   <view name="ams_edit_overlay"
         extends="overlay_panel" z_offset_save_subject="" title="Lane" title_transform="none" title_badge_icon="spoolman"
         title_badge_subject="ams_edit_is_managed" back_button_callback="ams_edit_back_cb">
-    <!-- The New Spool list's search: name, brand, color or #ID. -->
-    <overlay_panel-header_content>
-      <text_input name="picker_search"
-                  width="#ams_edit_search_w" placeholder_text="Search spools..." placeholder_tag="Search spools..."
-                  hidden="true">
-        <bind_flag_if cond="ams_edit_page ne 2 or printer_has_spoolman eq 0" flag="hidden"/>
-        <event_cb trigger="value_changed" callback="ams_edit_picker_search_cb"/>
-      </text_input>
-    </overlay_panel-header_content>
     <overlay_panel-actions>
       <!-- Scan Label, where Spoolman is set up. -->
       <header_action name="btn_hdr_scan_qr"
@@ -537,7 +521,7 @@
                              spool_name="empty_last_spool" title_subject="ams_edit_empty_title"
                              line1_subject="ams_edit_last_product" line2_subject="ams_edit_last_material"
                              hide_badge="true" hide_chevron="true" spool_opa="70"/>
-        <ui_button name="btn_choose_spool" width="100%" height="#button_height" text="Choose a Spool" variant="outline">
+        <ui_button name="btn_choose_spool" width="100%" height="#button_height" text="Choose Spool" variant="outline">
           <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_choose_spool_cb"/>
         </ui_button>
@@ -550,54 +534,6 @@
           <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
         </ui_button>
-      </lv_obj>
-
-      <!-- ============================================================ -->
-      <!-- NEW SPOOL LIST (page 2): the only page that scrolls.          -->
-      <!-- ============================================================ -->
-      <lv_obj name="list_page"
-              width="100%" height="100%" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
-              scrollable="false" hidden="true">
-        <bind_flag_if_not_eq subject="ams_edit_page" flag="hidden" ref_value="2"/>
-        <centered_column name="picker_loading" width="100%" height="#assign_state_h" hidden="true">
-          <bind_flag_if_not_eq subject="edit_picker_state" flag="hidden" ref_value="0"/>
-          <spinner size="md"/>
-          <text_body text="Loading spools..." style_text_align="center"/>
-        </centered_column>
-        <!-- The FETCH failed: tap retries it. -->
-        <lv_obj name="picker_empty"
-                width="100%" height="#assign_state_h" scrollable="false" hidden="true" clickable="true"
-                style_radius="#border_radius">
-          <style name="styles.press_wash" selector="pressed"/>
-          <bind_flag_if_not_eq subject="edit_picker_state" flag="hidden" ref_value="1"/>
-          <event_cb trigger="clicked" callback="ams_edit_picker_retry_cb"/>
-          <empty_state icon="spoolman" text="Couldn't load spools — tap to retry" clickable="false" event_bubble="true"/>
-        </lv_obj>
-        <!-- Nothing matches the search, or there are no spools yet. -->
-        <lv_obj name="picker_no_match" width="100%" height="content" scrollable="false" hidden="true">
-          <bind_flag_if cond="edit_picker_state ne 3 and edit_picker_state ne 4" flag="hidden"/>
-          <text_small width="100%"
-                      text="No spools to show. Add it as a new spool below." long_mode="wrap"
-                      style_text_color="#text_muted"/>
-        </lv_obj>
-        <!-- Rows of spool_assign_row, built from C++. -->
-        <lv_obj name="picker_spool_list"
-                width="100%" flex_grow="1" style_pad_all="#space_xxs" style_radius="#border_radius"
-                style_pad_gap="#space_xxs" flex_flow="column" style_bg_color="#elevated_bg" style_bg_opa="255"
-                scrollable="true" scrollbar_mode="active" hidden="true">
-          <bind_flag_if_not_eq subject="edit_picker_state" flag="hidden" ref_value="2"/>
-        </lv_obj>
-        <lv_obj width="100%"
-                flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                clickable="false">
-          <bind_flag_if_eq subject="edit_picker_state" flag="hidden" ref_value="2"/>
-        </lv_obj>
-        <!-- A picked spool on its way into the lane. Below the list, so no row moves. -->
-        <text_small name="picker_saving"
-                    width="100%" long_mode="dots" bind_text="ams_edit_save_wait_text" style_text_color="#text_muted"
-                    hidden="true">
-          <bind_flag_if cond="ams_edit_save_state ne 1" flag="hidden"/>
-        </text_small>
       </lv_obj>
 
       <!-- ============================================================ -->
@@ -984,8 +920,8 @@
         </text_small>
       </lv_obj>
     </overlay_panel-overlay_footer>
-    <!-- The summary: Change Spool (Save while a draft is open). The empty lane: New Spool or
-         Same Filament. The New Spool list: New Spool. The other pages have no main action. -->
+    <!-- The summary: Choose Spool (Save while a draft is open). The empty lane: New Spool or
+         Same Filament. The other pages have no main action. -->
     <overlay_panel-footer_actions>
       <bind_flag_if cond="ams_edit_page gt 2" flag="hidden"/>
       <page_action name="btn_clear_spool"
@@ -999,7 +935,7 @@
         <bind_flag_if cond="ams_edit_page ne 0 or ams_edit_adding eq 1 or ams_edit_dirty eq 1 or label_printer_configured eq 0"
                       flag="hidden"/>
       </page_action>
-      <page_action name="btn_my_spools" text="Change Spool" callback="ams_edit_new_spool_cb" hidden="true">
+      <page_action name="btn_my_spools" text="Choose Spool" callback="ams_edit_choose_spool_cb" hidden="true">
         <bind_flag_if cond="ams_edit_page ne 0 or ams_edit_adding eq 1 or ams_edit_dirty eq 1" flag="hidden"/>
         <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
       </page_action>
@@ -1017,9 +953,6 @@
                    text="Same Filament, New Spool" callback="ams_edit_same_filament_cb" hidden="true">
         <bind_flag_if cond="ams_edit_page ne 1 or ams_edit_has_last eq 0" flag="hidden"/>
         <bind_state_if cond="ams_edit_save_state eq 1 or ams_lane_records_ready eq 0" state="disabled"/>
-      </page_action>
-      <page_action name="btn_add_new" text="New Spool" callback="ams_edit_start_new_cb" hidden="true">
-        <bind_flag_if cond="ams_edit_page ne 2" flag="hidden"/>
       </page_action>
       <page_action name="btn_save" text="Save" callback="ams_edit_save_cb" hidden="true">
         <bind_flag_if cond="ams_edit_page ne 0 or (ams_edit_dirty eq 0 and ams_edit_adding eq 0)" flag="hidden"/>

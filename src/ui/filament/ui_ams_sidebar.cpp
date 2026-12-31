@@ -2230,10 +2230,14 @@ void AmsOperationSidebar::handle_loaded_card_tap() {
     const SlotInfo slot = backend->get_slot_info(info.current_slot);
     lv_subject_t* spoolman = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     const bool has_spoolman = spoolman && lv_subject_get_int(spoolman) == 1;
-    const bool open_on_picker = has_spoolman && slot.spoolman_id <= 0;
+    const bool choose = has_spoolman && slot.spoolman_id <= 0;
     spdlog::info("[AmsSidebar] Loaded card tapped: slot {} spoolman_id {} -> {}", info.current_slot,
-                 slot.spoolman_id, open_on_picker ? "picker" : "editor");
-    open_slot_editor(lv_screen_active(), get_moonraker_api(), info.current_slot, open_on_picker);
+                 slot.spoolman_id, choose ? "spool list" : "editor");
+    if (choose) {
+        choose_slot_spool(lv_screen_active(), info.current_slot);
+    } else {
+        open_slot_editor(lv_screen_active(), get_moonraker_api(), info.current_slot);
+    }
 }
 
 void AmsOperationSidebar::handle_check_gates() {

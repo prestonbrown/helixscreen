@@ -34,6 +34,10 @@
   <api>
     <!-- Widgets a screen adds to its header: <header_bar-header_content>. -->
     <slot name="header_content"/>
+    <!-- Widgets that read as part of the title, right after it: <header_bar-title_content>.
+         Pass title_grow="0" with it, so the title takes only the width of its text. -->
+    <slot name="title_content" target="title_content" hide_empty="true"/>
+    <prop name="title_grow" type="string" default="1"/>
     <!-- The screen's own header buttons, at the right end: <header_bar-actions>
          (<overlay_panel-actions> in a view extending overlay_panel). Each is a
          <header_action> (ui_xml/header_action.xml); the header-actions rule of
@@ -110,7 +114,11 @@
       <text_heading name="header_title"
                     long_mode="$title_long_mode" max_lines="$title_max_lines" text="$title" translation_tag="$title_tag"
                     bind_text="$title_subject" text_transform="$title_transform" style_text_font="$title_font"
-                    flex_grow="1" style_text_align="left" clickable="false" event_bubble="true" scrollable="false"/>
+                    flex_grow="$title_grow" style_text_align="left" clickable="false" event_bubble="true"
+                    scrollable="false"/>
+      <lv_obj name="title_content"
+              width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+              scrollable="false" clickable="false" event_bubble="true" flex_flow="row"/>
       <!-- Trailing badge (icon + label), see the props above. Sits after the
            title so the two parts read together as one mark. -->
       <lv_obj name="header_title_badge"

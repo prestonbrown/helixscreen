@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" zh="询问是否为同一料盘"/>
   <translation tag="Asked for" zh="要求"/>
   <translation tag="Assign" zh="分配"/>
-  <translation tag="Assign Spool" zh="分配料盘"/>
   <translation tag="Assign a role to enable sensor monitoring" zh="分配角色以启用传感器监控"/>
   <translation tag="Assign a slot first" zh="请先分配槽位"/>
   <translation tag="Assign to next load failed" zh="分配给下次加载失败"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" zh="根据打印机状态更改 LED 颜色"/>
   <translation tag="Change PIN" zh="更改 PIN"/>
   <translation tag="Change Printer Host" zh="更改打印机主机"/>
-  <translation tag="Change Spool" zh="更换料盘"/>
   <translation tag="Change Tool" zh="切换工具"/>
   <translation tag="Change Tool While Paused" zh="暂停时切换工具"/>
   <translation tag="Change distance" zh="更改距离"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" zh="选择耗材"/>
   <translation tag="Choose Layer" zh="选择层"/>
   <translation tag="Choose Model" zh="选择型号"/>
-  <translation tag="Choose a Spool" zh="选择料盘"/>
+  <translation tag="Choose Spool" zh="选择料盘"/>
   <translation tag="Choose a color to save this." zh="选择颜色以保存。"/>
   <translation tag="Choose a discovered printer" zh="选择发现的打印机"/>
   <translation tag="Choose a filament to save this." zh="选择耗材以保存。"/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" zh="适用于需要温暖机箱的材料，如 ABS 或 ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." zh="用于{0}时首层为 {1}，之后为 {2}。"/>
   <translation tag="For {0}, it is {1}." zh="用于{0}时为 {1}。"/>
+  <translation tag="For {}" zh="给 {}"/>
   <translation tag="For: {}" zh="用于：{}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" zh="强制关闭或开启 MMU 风扇，或跟随风扇控制"/>
   <translation tag="Force/weight sensors" zh="力/重量传感器"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" zh="没有符合搜索条件的料盘"/>
   <translation tag="No spools match. Add it as a new spool below." zh="没有匹配的料盘。请在下方添加为新料盘。"/>
   <translation tag="No spools placed" zh="未放置料盘"/>
-  <translation tag="No spools to show. Add it as a new spool below." zh="没有可显示的料盘。请在下方添加为新料盘。"/>
   <translation tag="No start macro was found. Add these lines yourself." zh="未找到开始宏。请自行添加以下行。"/>
   <translation tag="No step finished" zh="没有步骤完成"/>
   <translation tag="No tape detected in printer" zh="打印机中未检测到标签带"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" zh="选择传感器"/>
   <translation tag="Select Sensors" zh="选择传感器"/>
   <translation tag="Select Slot" zh="选择槽位"/>
-  <translation tag="Select Spool" zh="选择料盘"/>
   <translation tag="Select a filament slot to load" zh="选择要加载的耗材槽位"/>
   <translation tag="Select a valid number" zh="请选择有效编号"/>
   <translation tag="Select a valid number ({}-{})" zh="请选择有效编号（{}-{}）"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" zh="用作旁路"/>
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
   <translation tag="Use for Next Load" zh="用于下次加载"/>
+  <translation tag="Use for {}" zh="用于 {}"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
   <translation tag="Use the default" zh="使用默认值"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" zh="使用打印机自身屏幕上设置的主屏幕布局"/>

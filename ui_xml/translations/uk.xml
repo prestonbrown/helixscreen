@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool"/>
   <translation tag="Asked for"/>
   <translation tag="Assign"/>
-  <translation tag="Assign Spool"/>
   <translation tag="Assign a role to enable sensor monitoring"/>
   <translation tag="Assign a slot first"/>
   <translation tag="Assign to next load failed"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state"/>
   <translation tag="Change PIN"/>
   <translation tag="Change Printer Host"/>
-  <translation tag="Change Spool"/>
   <translation tag="Change Tool"/>
   <translation tag="Change Tool While Paused"/>
   <translation tag="Change distance"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament"/>
   <translation tag="Choose Layer"/>
   <translation tag="Choose Model"/>
-  <translation tag="Choose a Spool"/>
+  <translation tag="Choose Spool" uk="Обрати котушку"/>
   <translation tag="Choose a color to save this."/>
   <translation tag="Choose a discovered printer"/>
   <translation tag="Choose a filament to save this."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}."/>
   <translation tag="For {0}, it is {1}."/>
+  <translation tag="For {}" uk="Для: {}"/>
   <translation tag="For: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control"/>
   <translation tag="Force/weight sensors"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search"/>
   <translation tag="No spools match. Add it as a new spool below."/>
   <translation tag="No spools placed"/>
-  <translation tag="No spools to show. Add it as a new spool below."/>
   <translation tag="No start macro was found. Add these lines yourself."/>
   <translation tag="No step finished"/>
   <translation tag="No tape detected in printer"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor"/>
   <translation tag="Select Sensors"/>
   <translation tag="Select Slot"/>
-  <translation tag="Select Spool"/>
   <translation tag="Select a filament slot to load"/>
   <translation tag="Select a valid number"/>
   <translation tag="Select a valid number ({}-{})"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass"/>
   <translation tag="Use first HID scanner found"/>
   <translation tag="Use for Next Load"/>
+  <translation tag="Use for {}" uk="Використати для: {}"/>
   <translation tag="Use printer type to select image"/>
   <translation tag="Use the default"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen"/>

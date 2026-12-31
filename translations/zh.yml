@@ -659,7 +659,6 @@ translations:
   Ask for parameters: '询问参数'
   Asked for: '要求'
   Assign: 分配
-  Assign Spool: 分配料盘
   Assign a role to enable sensor monitoring: 分配角色以启用传感器监控
   Assign a slot first: '请先分配槽位'
   Assign to next load failed: '分配给下次加载失败'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: 根据打印机状态更改 LED 颜色
   Change PIN: 更改 PIN
   Change Printer Host: 更改打印机主机
-  Change Spool: 更换料盘
   Change Tool: 切换工具
   Change Tool While Paused: 暂停时切换工具
   Change distance: '更改距离'
@@ -1255,7 +1253,7 @@ translations:
   Checking what this printer supports...: "正在检查此打印机支持的功能..."
   Checking...: 检查中...
   Checking…: 检查中…
-  Choose a Spool: '选择料盘'
+  Choose Spool: '选择料盘'
   Choose a lane: '选择耗材通道'
   Choose a discovered printer: "选择发现的打印机"
   Choose 12-hour or 24-hour time display: 选择 12 小时制或 24 小时制
@@ -2553,6 +2551,7 @@ translations:
   Forming Tip: 形成尖端
   Forming the tip: '正在成型尖端'
   Forming tip...: 正在成型尖端...
+  'For {}': '给 {}'
   Forward: '前进'
   Forward Multiplier: '正向倍率'
   Found %zu printers: 找到 %zu 台打印机
@@ -3925,7 +3924,6 @@ translations:
   No spools match. Add it as a new spool below.: 没有匹配的料盘。请在下方添加为新料盘。
   No spools placed: 未放置料盘
 
-  No spools to show. Add it as a new spool below.: '没有可显示的料盘。请在下方添加为新料盘。'
   No start macro was found. Add these lines yourself.: '未找到开始宏。请自行添加以下行。'
   No step finished: "没有步骤完成"
   No tape detected in printer: 打印机中未检测到标签带
@@ -5355,7 +5353,6 @@ translations:
   Select G-Code File: 选择 G-Code 文件
   Select Sensor: 选择传感器
   Select Sensors: 选择传感器
-  Select Spool: 选择料盘
   Select a filament slot to load: 选择要加载的耗材槽位
   Select a valid number: 请选择有效编号
   Select a valid number ({}-{}): 请选择有效编号（{}-{}）
@@ -7184,6 +7181,7 @@ translations:
   Use an existing spool?: "使用现有线轴？"
   Use as bypass: "用作旁路"
   Use first HID scanner found: '使用找到的第一个 HID 扫描器'
+  'Use for {}': '用于 {}'
   Use for Next Load: '用于下次加载'
   Use printer type to select image: 使用打印机类型选择图片
   Use Scan: 使用扫描

@@ -250,7 +250,7 @@ void FilamentInsertWatcher::on_sensor_changed() {
 void FilamentInsertWatcher::open_lane(int slot_index) {
     spdlog::info("[FilamentInsertWatcher] Filament inserted in slot {}, opening editor",
                  slot_index);
-    ui::open_slot_editor(lv_screen_active(), api_, slot_index, /*open_on_picker=*/false);
+    ui::open_slot_editor(lv_screen_active(), api_, slot_index);
 }
 
 void FilamentInsertWatcher::open_external() {

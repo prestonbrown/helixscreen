@@ -663,7 +663,6 @@ translations:
   Ask for parameters: Pytaj o parametry
   Asked for: 'Zadano'
   Assign: Przypisz
-  Assign Spool: Przypisz szpulę
   Assign a role to enable sensor monitoring: Przypisz rolę, aby włączyć monitorowanie czujnika
   Assign a slot first: Najpierw przypisz slot
   Assign to next load failed: 'Nie udało się przypisać do następnego ładowania'
@@ -1132,7 +1131,6 @@ translations:
   Change LED color based on printer state: Zmieniaj kolor LED zależnie od stanu drukarki
   Change PIN: Zmień PIN
   Change Printer Host: Zmień host drukarki
-  Change Spool: Zmień szpulę
   Change Tool: Zmień narzędzie
   Change Tool While Paused: Zmień narzędzie podczas pauzy
   Change distance: 'Zmień odległość'
@@ -1260,7 +1258,7 @@ translations:
   Checking what this printer supports...: "Sprawdzanie, co obsługuje ta drukarka..."
   Checking...: Sprawdzanie...
   Checking…: Sprawdzanie…
-  Choose a Spool: 'Wybierz szpulę'
+  Choose Spool: 'Wybierz szpulę'
   Choose a lane: 'Wybierz tor'
   Choose a discovered printer: Wybierz wykrytą drukarkę
   Choose 12-hour or 24-hour time display: Wybierz zegar 12- lub 24-godzinny
@@ -2552,6 +2550,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Przy pierwszym bazowaniu Z: wskaż narzędzie założone na głowicę'
   For materials that need a warm enclosure, like ABS or ASA: Dla materiałów wymagających ciepłej obudowy, jak ABS czy ASA
   'For: {}': 'Dla: {}'
+  'For {}': 'Dla: {}'
   Force the MMU fans off or on, or follow Fan Control: Wymuś wył./wł. wentylatorów MMU albo kieruj się Sterowaniem wentylatorów
   Force/weight sensors: Czujniki siły/wagi
   Forget: Zapomnij
@@ -4004,7 +4003,6 @@ translations:
   No spools match your search: Żadna szpula nie pasuje do wyszukiwania
   No spools match. Add it as a new spool below.: Żadna szpula nie pasuje. Dodaj ją poniżej jako nową szpulę.
   No spools placed: Nie położono szpul
-  No spools to show. Add it as a new spool below.: Brak szpul do pokazania. Dodaj ją poniżej jako nową szpulę.
   No start macro was found. Add these lines yourself.: Nie znaleziono makra startowego. Dodaj te linie samodzielnie.
   No step finished: Żaden krok się nie zakończył
   No tape detected in printer: Nie wykryto taśmy w drukarce
@@ -5447,7 +5445,6 @@ translations:
   Select G-Code File: Wybierz plik G-code
   Select Sensor: Wybierz czujnik
   Select Sensors: Wybierz czujniki
-  Select Spool: Wybierz szpulę
   Select a filament slot to load: Wybierz slot filamentu do załadowania
   Select a valid number: Wybierz prawidłową liczbę
   Select a valid number ({}-{}): Wybierz prawidłową liczbę ({}-{})
@@ -7292,6 +7289,7 @@ translations:
   Use an existing spool?: "Użyć istniejącej szpuli?"
   Use as bypass: Użyj jako obejście
   Use first HID scanner found: Użyj pierwszego znalezionego skanera HID
+  'Use for {}': 'Użyj dla: {}'
   Use for Next Load: 'Do następnego ładowania'
   Use printer type to select image: Dobierz obraz według typu drukarki
   Use Scan: Użyj skanu

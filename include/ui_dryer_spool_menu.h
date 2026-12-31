@@ -111,7 +111,7 @@ class DryerSpoolPlaces {
   private:
     void open_place(lv_obj_t* anchor, int place, const std::string& place_label);
     void open_link_list(lv_obj_t* anchor, int place, const std::string& place_label);
-    void open_editor(int place, const std::string& place_label, bool open_on_picker);
+    void open_editor(int place, const std::string& place_label);
     [[nodiscard]] std::string place_detail(const standalone_dryer::SpoolPosition& p) const;
 
     std::string dryer_id_;

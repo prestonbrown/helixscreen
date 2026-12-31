@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" de="Fragen, ob es dieselbe Spule ist"/>
   <translation tag="Asked for" de="Angefordert"/>
   <translation tag="Assign" de="Zuweisen"/>
-  <translation tag="Assign Spool" de="Spule zuweisen"/>
   <translation tag="Assign a role to enable sensor monitoring" de="Rolle zuweisen, um Sensorüberwachung zu aktivieren"/>
   <translation tag="Assign a slot first" de="Zuerst einen Slot zuweisen"/>
   <translation tag="Assign to next load failed" de="Zuweisung zur nächsten Ladung fehlgeschlagen"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" de="LED-Farbe basierend auf Druckerstatus ändern"/>
   <translation tag="Change PIN" de="PIN ändern"/>
   <translation tag="Change Printer Host" de="Drucker-Host ändern"/>
-  <translation tag="Change Spool" de="Spule wechseln"/>
   <translation tag="Change Tool" de="Werkzeug wechseln"/>
   <translation tag="Change Tool While Paused" de="Werkzeug während Pause wechseln"/>
   <translation tag="Change distance" de="Abstand ändern"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" de="Filament auswählen"/>
   <translation tag="Choose Layer" de="Schicht wählen"/>
   <translation tag="Choose Model" de="Modell auswählen"/>
-  <translation tag="Choose a Spool" de="Spule wählen"/>
+  <translation tag="Choose Spool" de="Spule wählen"/>
   <translation tag="Choose a color to save this." de="Wähle eine Farbe, um dies zu speichern."/>
   <translation tag="Choose a discovered printer" de="Gefundenen Drucker wählen"/>
   <translation tag="Choose a filament to save this." de="Wähle ein Filament, um dies zu speichern."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" de="Für Materialien, die ein warmes Gehäuse brauchen, wie ABS oder ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." de="Für {0} sind es {1} für die erste Schicht, dann {2}."/>
   <translation tag="For {0}, it is {1}." de="Für {0} sind es {1}."/>
+  <translation tag="For {}" de="Für {}"/>
   <translation tag="For: {}" de="Für: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" de="MMU-Lüfter erzwungen aus oder an, oder der Lüftersteuerung folgen"/>
   <translation tag="Force/weight sensors" de="Kraft-/Gewichtssensoren"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" de="Keine Spulen entsprechen Ihrer Suche"/>
   <translation tag="No spools match. Add it as a new spool below." de="Keine passenden Spulen. Unten als neue Spule hinzufügen."/>
   <translation tag="No spools placed" de="Keine Spulen eingelegt"/>
-  <translation tag="No spools to show. Add it as a new spool below." de="Keine Spulen vorhanden. Unten als neue Spule hinzufügen."/>
   <translation tag="No start macro was found. Add these lines yourself." de="Kein Start-Makro gefunden. Füge diese Zeilen selbst ein."/>
   <translation tag="No step finished" de="Kein Schritt abgeschlossen"/>
   <translation tag="No tape detected in printer" de="Kein Band im Drucker erkannt"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" de="Sensor auswählen"/>
   <translation tag="Select Sensors" de="Sensoren auswählen"/>
   <translation tag="Select Slot" de="Slot auswählen"/>
-  <translation tag="Select Spool" de="Spule auswählen"/>
   <translation tag="Select a filament slot to load" de="Filament-Slot zum Laden auswählen"/>
   <translation tag="Select a valid number" de="Wählen Sie eine gültige Nummer"/>
   <translation tag="Select a valid number ({}-{})" de="Wählen Sie eine gültige Nummer ({}-{})"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" de="Als Bypass nutzen"/>
   <translation tag="Use first HID scanner found" de="Ersten gefundenen HID-Scanner verwenden"/>
   <translation tag="Use for Next Load" de="Für nächste Ladung"/>
+  <translation tag="Use for {}" de="Für {} nutzen"/>
   <translation tag="Use printer type to select image" de="Druckertyp zur Bildauswahl verwenden"/>
   <translation tag="Use the default" de="Standard verwenden"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" de="Das Startbildschirm-Layout vom Bildschirm des Druckers verwenden"/>

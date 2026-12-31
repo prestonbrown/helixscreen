@@ -73,7 +73,7 @@ struct SpoolChange {
     /// The fields changed but Spoolman is away: they are not written, and the report says so.
     bool details_held_back = false;
 
-    /// A spool going in from Assign Spool: once it is in, the lane's history takes it and a
+    /// A spool going in from My Spools: once it is in, the lane's history takes it and a
     /// toast names it and offers Undo, whether or not the editor is still open.
     bool announce = false;
     std::optional<SpoolInfo> listed; ///< the picked spool's record, for its label

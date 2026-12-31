@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" tr="Aynı makara olup olmadığını sor"/>
   <translation tag="Asked for" tr="İstenen"/>
   <translation tag="Assign" tr="Ata"/>
-  <translation tag="Assign Spool" tr="Makara Ata"/>
   <translation tag="Assign a role to enable sensor monitoring" tr="Sensör izlemeyi etkinleştirmek için rol ata"/>
   <translation tag="Assign a slot first" tr="Önce bir yuva ata"/>
   <translation tag="Assign to next load failed" tr="Sonraki yüklemeye atama başarısız"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" tr="Yazıcı durumuna göre LED rengini değiştir"/>
   <translation tag="Change PIN" tr="PIN Değiştir"/>
   <translation tag="Change Printer Host" tr="Yazıcı Sunucu Ayarları"/>
-  <translation tag="Change Spool" tr="Makarayı değiştir"/>
   <translation tag="Change Tool" tr="Baskı Kafasını Değiştir"/>
   <translation tag="Change Tool While Paused" tr="Duraklatılmışken Kafayı Değiştir"/>
   <translation tag="Change distance" tr="Mesafeyi değiştir"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" tr="Filament Seç"/>
   <translation tag="Choose Layer" tr="Katman Seç"/>
   <translation tag="Choose Model" tr="Model Seç"/>
-  <translation tag="Choose a Spool" tr="Makara Seç"/>
+  <translation tag="Choose Spool" tr="Makara Seç"/>
   <translation tag="Choose a color to save this." tr="Kaydetmek için bir renk seçin."/>
   <translation tag="Choose a discovered printer" tr="Bulunan yazıcılardan birini seçin"/>
   <translation tag="Choose a filament to save this." tr="Kaydetmek için bir filament seçin."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" tr="ABS veya ASA gibi sıcak kabin gerektiren malzemeler için"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." tr="{0} için ilk katmanda {1}, sonra {2}."/>
   <translation tag="For {0}, it is {1}." tr="{0} için {1}."/>
+  <translation tag="For {}" tr="{} için"/>
   <translation tag="For: {}" tr="Şunun için: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" tr="MMU fanlarını zorla aç/kapat veya Fan Kontrolünü izle"/>
   <translation tag="Force/weight sensors" tr="Kuvvet/Ağırlık Sensörleri"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" tr="Aramanızla eşleşen makara yok"/>
   <translation tag="No spools match. Add it as a new spool below." tr="Eşleşen makara yok. Aşağıdan yeni makara olarak ekleyin."/>
   <translation tag="No spools placed" tr="Yerleştirilmiş makara yok"/>
-  <translation tag="No spools to show. Add it as a new spool below." tr="Gösterilecek makara yok. Aşağıdan yeni makara ekleyin."/>
   <translation tag="No start macro was found. Add these lines yourself." tr="Başlangıç makrosu bulunamadı. Bu satırları kendiniz ekleyin."/>
   <translation tag="No step finished" tr="Tamamlanan adım yok"/>
   <translation tag="No tape detected in printer" tr="Yazıcıda etiket şeridi algılanmadı"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" tr="Sensör Seç"/>
   <translation tag="Select Sensors" tr="Sensörleri Seç"/>
   <translation tag="Select Slot" tr="Yuva seç"/>
-  <translation tag="Select Spool" tr="Makara seç"/>
   <translation tag="Select a filament slot to load" tr="Yüklenecek filament yuvasını seç"/>
   <translation tag="Select a valid number" tr="Geçerli bir sayı seçin"/>
   <translation tag="Select a valid number ({}-{})" tr="Geçerli bir sayı seçin ({}-{})"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" tr="Baypas olarak kullan"/>
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
   <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
+  <translation tag="Use for {}" tr="{} için kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
   <translation tag="Use the default" tr="Varsayılanı kullan"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" tr="Yazıcının kendi ekranındaki ana sayfa düzenini kullan"/>

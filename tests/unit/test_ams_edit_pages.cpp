@@ -58,11 +58,11 @@ struct PagesFixture : OverlayConsumerCommitFixture {
         set_spoolman_available(false);
     }
 
-    void open(int slot, const SlotInfo& info, bool open_on_picker = false) {
+    void open(int slot, const SlotInfo& info) {
         REQUIRE(overlay.show_for_place(
             test_screen(),
             recording_place(slot, [this](const SlotInfo& written) { result = written; }), &api,
-            open_on_picker ? EditorEvent::Entry::List : EditorEvent::Entry::Holder, info));
+            EditorEvent::Entry::Holder, info));
         settle();
     }
 
@@ -270,46 +270,6 @@ namespace {
 /// Spoolman knows spool @p id.
 } // namespace
 
-TEST_CASE_METHOD(PagesFixture, "tapping anywhere on a spool row picks it, as Use does",
-                 "[ams_edit_overlay][pages][picker]") {
-    SpoolInfo held;
-    held.id = 22;
-    held.vendor = "eSUN";
-    held.material = "PETG";
-    held.color_hex = "00FF00";
-    SpoolInfo other;
-    other.id = 11;
-    other.vendor = "Polymaker";
-    other.material = "PLA";
-    other.color_hex = "1A1A2E";
-    SlotInfo lane0 = describe_lane(*backend, 0, "PETG");
-    lane0.spoolman_id = held.id;
-    REQUIRE(helix::test::apply_edit(*backend, 0, lane0).success());
-
-    open(0, backend->get_slot_info(0), /*open_on_picker=*/true);
-    access.set_cached_spools({held, other});
-    access.call_render_spool_list("");
-    settle();
-    lv_obj_t* list = access.widget("picker_spool_list");
-    REQUIRE(lv_obj_get_child_count(list) == 2);
-
-    // The row of the spool the lane holds picks nothing.
-    lv_obj_t* row = lv_obj_get_child(list, 0);
-    REQUIRE(lv_obj_is_hidden(lv_obj_find_by_name(row, "row_use")));
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    settle();
-    CHECK_FALSE(result.has_value());
-
-    // Another row, tapped on its name rather than its button.
-    row = lv_obj_get_child(list, 1);
-    REQUIRE(lv_obj_is_clickable(row));
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    settle();
-    REQUIRE(result.has_value());
-    CHECK(backend->get_slot_info(0).spoolman_id == other.id);
-    close_editor_overlay();
-}
-
 TEST_CASE_METHOD(PagesFixture, "a Filament Confirm writes nothing: the pick waits for Save",
                  "[ams_edit_overlay][pages][filament_panel]") {
     // The lane is linked to a Spoolman spool and Spoolman is offline: the brand cannot be saved.
@@ -464,8 +424,7 @@ TEST_CASE_METHOD(PagesFixture,
     StarredFavorites starred({favs[0]->id, favs[1]->id, favs[2]->id});
 
     open(1, SlotInfo{});
-    access.click("btn_choose_spool");
-    access.click("btn_add_new");
+    access.call_add_new_spool();
     access.open_page(AmsEditOverlay::kPageFilament);
     settle();
     REQUIRE(access.shown("common_spools"));
@@ -592,12 +551,6 @@ TEST_CASE_METHOD(PagesFixture, "a label scanned on the empty page or the list op
     SECTION("from the empty page") {
         open(1, empty);
         REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
-    }
-    SECTION("from the New Spool list") {
-        open(1, empty);
-        access.click("btn_choose_spool");
-        settle();
-        REQUIRE(access.page() == AmsEditOverlay::kPageList);
     }
     access.scan_spool(spool);
     settle();

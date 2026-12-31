@@ -13,6 +13,7 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_obj_flags.h"
+#include "ui_panel_spoolman.h"
 #include "ui_swatch.h"
 
 #include "../../src/ui/filament/ui_spool_canvas_internal.h"
@@ -25,6 +26,7 @@
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_platform_tier.h"
+#include "../test_helpers/spoolman_panel_test_access.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
@@ -146,17 +148,6 @@ std::vector<SpoolInfo> two_spools() {
     b.material = "PETG";
     b.color_hex = "00FF00";
     return {a, b};
-}
-
-std::vector<SpoolInfo> three_spools() {
-    auto spools = two_spools();
-    SpoolInfo c;
-    c.id = 33;
-    c.vendor = "eSUN";
-    c.material = "ABS";
-    c.color_hex = "333333";
-    spools.push_back(c);
-    return spools;
 }
 
 } // namespace
@@ -458,122 +449,6 @@ TEST_CASE_METHOD(BoxWinsFixture, "a note action stopped before it commits leaves
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(ViewFixture, "picker row names a spool by its filament name",
-                 "[ams_edit_overlay][picker][spool_label]") {
-    // Two spools of one vendor and material differ only by Spoolman's filament
-    // name, so the row's primary label (the only text a compact row shows)
-    // has to carry it.
-
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr,
-                                  /*open_on_picker=*/true));
-    pump(*this);
-
-    SpoolInfo clear;
-    clear.id = 12;
-    clear.vendor = "Kingroon";
-    clear.material = "PETG";
-    clear.filament_name = "Kingroon Basic PETG Clear";
-    clear.remaining_weight_g = 750;
-    SpoolInfo white = clear;
-    white.id = 13;
-    white.filament_name = "Kingroon Basic PETG White";
-    SpoolInfo unnamed;
-    unnamed.id = 14;
-    unnamed.vendor = "Polymaker";
-    unnamed.material = "PLA";
-    access.set_cached_spools({clear, white, unnamed});
-
-    // Medium renders compact single-line rows, Large the two-line rich rows.
-    const UiBreakpoint bp = GENERATE(UiBreakpoint::Medium, UiBreakpoint::Large);
-    CAPTURE(to_int(bp));
-    helix::test::ScopedBreakpoint scoped_bp(bp);
-    access.call_render_spool_list("");
-    pump(*this);
-
-    lv_obj_t* list = access.widget("picker_spool_list");
-    REQUIRE(list != nullptr);
-    REQUIRE(lv_obj_get_child_count(list) == 3);
-
-    // Rows follow the list order: 12, 13, 14.
-    REQUIRE(access.listed_ids() == std::vector<int>{12, 13, 14});
-    const auto row_for = [list](int spool_id) -> lv_obj_t* {
-        return lv_obj_get_child(list, static_cast<int32_t>(spool_id - 12));
-    };
-    const auto text_of = [&row_for](int spool_id, const char* name) -> std::string {
-        lv_obj_t* row = row_for(spool_id);
-        REQUIRE(row != nullptr);
-        lv_obj_t* label = lv_obj_find_by_name(row, name);
-        REQUIRE(label != nullptr);
-        return lv_label_get_text(label);
-    };
-
-    // The vendor and material the filament name already contains are not repeated.
-    CHECK(text_of(12, "row_name") == "Kingroon Basic PETG Clear");
-    CHECK(text_of(13, "row_name") == "Kingroon Basic PETG White");
-    CHECK(text_of(14, "row_name") == "Polymaker PLA");
-    // The id and what is left go on the line under it.
-    CHECK(text_of(12, "row_detail") == "#12 · 750 g");
-    CHECK(text_of(14, "row_detail") == "#14");
-
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(ViewFixture, "picker search burst renders once, after the pause",
-                 "[ams_edit_overlay][picker][search]") {
-    // A synchronous list rebuild per value_changed freezes the keyboard for the
-    // length of the rebuild, per keystroke, at a few hundred spools.
-
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr,
-                                  /*open_on_picker=*/true));
-    pump(*this);
-
-    access.set_cached_spools(two_spools());
-    access.call_render_spool_list("");
-    pump(*this);
-
-    lv_obj_t* list = access.widget("picker_spool_list");
-    REQUIRE(list != nullptr);
-    REQUIRE(lv_obj_get_child_count(list) == 2);
-
-    // Type a burst. Nothing may render synchronously or mid-burst: the list
-    // keeps the previous content and the debounce stays armed.
-    access.type_picker_search("e");
-    access.type_picker_search("es");
-    access.type_picker_search("esu");
-    access.type_picker_search("esun");
-    UpdateQueue::instance().drain();
-    process_lvgl(10); // well under the 300ms delay
-    CHECK(access.picker_search_pending());
-    CHECK(lv_obj_get_child_count(list) == 2);
-
-    // After the pause: ONE render with the final query ("esun" -> eSUN only).
-    process_lvgl(320);
-    UpdateQueue::instance().drain();
-    CHECK_FALSE(access.picker_search_pending());
-    CHECK(lv_obj_get_child_count(list) == 1);
-    CHECK(access.picker_state() == 2);
-
-    // Clearing applies immediately - no debounce wait, no timer.
-    access.type_picker_search("");
-    UpdateQueue::instance().drain();
-    CHECK_FALSE(access.picker_search_pending());
-    CHECK(lv_obj_get_child_count(list) == 2);
-
-    // A term matching nothing is state 3, "no match", not the failed fetch's tap to retry.
-    access.call_render_spool_list("zzzz nothing matches this");
-    pump(*this);
-    CHECK(access.picker_state() == 3);
-    lv_obj_t* no_match = access.widget("picker_no_match");
-    REQUIRE(no_match != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(no_match));
-    lv_obj_t* retry = access.widget("picker_empty");
-    REQUIRE(retry != nullptr);
-    CHECK(lv_obj_is_hidden(retry));
-    CHECK(lv_obj_get_child_count(list) == 0);
-
-    close_editor_overlay();
-}
-
 TEST_CASE_METHOD(CommitViewFixture,
                  "active_spool widget completion routes the edit through commit_slot_edit",
                  "[ams_edit_overlay][active_spool][commit]") {
@@ -660,77 +535,6 @@ TEST_CASE_METHOD(ViewFixture, "a linked slot still saves a color while Spoolman 
     CHECK(captured.color_name.empty());
     CHECK(captured.material == tracked_slot().material);
     CHECK(captured.brand == tracked_slot().brand);
-}
-
-TEST_CASE_METHOD(ViewFixture, "Assign Spool lists the lane's linked spool first, as Current",
-                 "[ams_edit_overlay][picker][preselect][2095]") {
-    // An empty lane pins nothing; a lane linked to spool 33 (last in recency) leads with it.
-    const int linked_id = GENERATE(0, 33);
-    CAPTURE(linked_id);
-    SlotInfo lane;
-    if (linked_id) {
-        lane = tracked_slot();
-        lane.spoolman_id = linked_id;
-    }
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, lane, nullptr));
-    pump(*this);
-    access.open_page(AmsEditOverlay::kPageList);
-    pump(*this);
-    REQUIRE(access.page() == AmsEditOverlay::kPageList);
-    access.set_cached_spools(three_spools());
-    lv_obj_t* list = access.widget("picker_spool_list");
-    REQUIRE(list != nullptr);
-    const auto current_rows = [&] {
-        std::vector<int> rows;
-        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
-            lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-            lv_obj_t* current = lv_obj_find_by_name(row, "row_current");
-            lv_obj_t* use = lv_obj_find_by_name(row, "row_use");
-            REQUIRE(current != nullptr);
-            REQUIRE(use != nullptr);
-            // Current stands in for Use: never both, never neither.
-            CHECK(lv_obj_is_hidden(current) != lv_obj_is_hidden(use));
-            if (!lv_obj_is_hidden(current)) {
-                rows.push_back(static_cast<int>(i));
-            }
-        }
-        return rows;
-    };
-
-    access.call_render_spool_list("");
-    process_lvgl(10);
-    CHECK(access.listed_ids() ==
-          (linked_id ? std::vector<int>{33, 11, 22} : std::vector<int>{11, 22, 33}));
-    CHECK(current_rows() == std::vector<int>(linked_id ? 1 : 0, 0));
-
-    // The search still applies to it; filtered out, no row is Current.
-    access.call_render_spool_list("polymaker");
-    process_lvgl(10);
-    CHECK(access.listed_ids() == std::vector<int>{11});
-    CHECK(current_rows().empty());
-
-    // Older than the row budget's most recent spools, it still leads.
-    std::vector<SpoolInfo> many;
-    for (int id = 100; id < 100 + static_cast<int>(spool_assign::kMaxListedSpools) + 5; ++id) {
-        SpoolInfo spool;
-        spool.id = id;
-        spool.vendor = "Generic";
-        spool.material = "PLA";
-        many.push_back(spool);
-    }
-    if (linked_id) {
-        SpoolInfo linked;
-        linked.id = linked_id;
-        linked.material = "ABS";
-        many.push_back(linked);
-    }
-    access.set_cached_spools(many);
-    access.call_render_spool_list("");
-    process_lvgl(10);
-    const auto ids = access.listed_ids();
-    REQUIRE(ids.size() == spool_assign::kMaxListedSpools);
-    CHECK(ids.front() == (linked_id ? linked_id : 100));
-    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(ViewFixture,
@@ -1744,12 +1548,6 @@ TEST_CASE_METHOD(ViewFixture, "the editor's non-swatch targets reach 44px",
     process_lvgl(5);
     check_44({"btn_reset_tag"});
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible"), 0);
-    // The New Spool list's bottom action.
-    access.open_page(AmsEditOverlay::kPageList);
-    access.set_cached_spools(two_spools());
-    access.call_render_spool_list("");
-    process_lvgl(5);
-    check_44({"btn_add_new"});
     close_editor_overlay();
     open_on(SlotInfo{}); // the empty lane
     check_44({"btn_choose_spool"});
@@ -1922,74 +1720,6 @@ TEST_CASE_METHOD(BoxWinsFixture,
         CHECK(access.save_error() == "The lane settings weren't changed.");
         CHECK_FALSE(fired);
     }
-    close_editor_overlay();
-}
-
-namespace {
-void link_spool(AmsBackendMock& backend, int slot, int spool_id) {
-    SlotInfo info = backend.get_slot_info(slot);
-    info.spoolman_id = spool_id;
-    helix::test::apply_edit(backend, slot, info);
-}
-
-/// The lane the row listing @p spool_id says holds it, "" for none. Use stays on every
-/// row: it moves the spool.
-std::string held_in(AmsEditOverlayViewTestAccess& access, lv_obj_t* list, int spool_id) {
-    const std::vector<int> ids = access.listed_ids();
-    for (size_t i = 0; i < ids.size(); ++i) {
-        if (ids[i] == spool_id) {
-            lv_obj_t* row = lv_obj_get_child(list, static_cast<int32_t>(i));
-            CHECK_FALSE(lv_obj_has_state(lv_obj_find_by_name(row, "row_use"), LV_STATE_DISABLED));
-            const std::string detail = lv_label_get_text(lv_obj_find_by_name(row, "row_detail"));
-            const std::string marker = " · in ";
-            const size_t at = detail.find(marker);
-            return at == std::string::npos ? std::string() : detail.substr(at + marker.size());
-        }
-    }
-    FAIL("no row for spool " << spool_id);
-    return std::string();
-}
-} // namespace
-
-TEST_CASE_METHOD(CommitViewFixture,
-                 "the list names the lane holding each spool, never the lane's own",
-                 "[ams_edit_overlay][picker][lane_truth]") {
-    // A spool is in use when a lane links it; a tool holds no spool of its own.
-    link_spool(*backend, 2, 9001);
-    link_spool(*backend, 0, 9002);
-
-    std::vector<SpoolInfo> spools(2);
-    spools[0].id = 9001;
-    spools[0].material = "PLA";
-    spools[1].id = 9002;
-    spools[1].material = "PETG";
-
-    // The external spool feeds through no lane, so every lane's spool is taken.
-    bool external = false;
-    SECTION("the lane's own editor") {
-        SlotInfo lane = backend->get_slot_info(2);
-        lane.spoolman_id = 9001;
-        REQUIRE(overlay.show_for_slot(test_screen(), 2, lane, nullptr,
-                                      /*open_on_picker=*/true));
-    }
-    SECTION("the external spool's editor") {
-        external = true;
-        SlotInfo info;
-        info.slot_index = kExternalSpoolSlot;
-        REQUIRE(overlay.show_for_slot(test_screen(), kExternalSpoolSlot, info, nullptr,
-                                      /*open_on_picker=*/true));
-    }
-    pump(*this);
-
-    access.set_cached_spools(spools);
-    access.call_render_spool_list("");
-    pump(*this);
-
-    lv_obj_t* list = access.widget("picker_spool_list");
-    REQUIRE(list != nullptr);
-    CHECK(held_in(access, list, 9001) == (external ? "Gate 3" : ""));
-    CHECK(held_in(access, list, 9002) == "Gate 1");
-
     close_editor_overlay();
 }
 
@@ -2737,8 +2467,7 @@ TEST_CASE_METHOD(ViewFixture, "a common spool tile fills the form",
     // Offered only while adding a spool.
     access.open_page(AmsEditOverlay::kPageFilament);
     CHECK_FALSE(access.shown("common_spools"));
-    access.click("btn_choose_spool");
-    access.click("btn_add_new");
+    access.call_add_new_spool();
     access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.shown("common_spools"));
 
@@ -2759,12 +2488,10 @@ TEST_CASE_METHOD(CommitViewFixture,
                  "[ams_edit_overlay][spool-assign]") {
     set_spoolman_available(false);
 
-    // A pick-a-spool session on lane 1: nothing in the history yet.
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, backend->get_slot_info(0), &api,
-                                  /*open_on_picker=*/true));
+    // A new spool on lane 1, saved.
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, backend->get_slot_info(0), &api));
     pump(*this);
-    REQUIRE(access.listed_ids().empty());
-    access.click("btn_add_new");
+    access.call_add_new_spool();
     REQUIRE(access.is_new());
     REQUIRE(access.pick_dropdown("dropdown_material", "ASA"));
     access.call_apply_color(0x7F7F7F);
@@ -2772,29 +2499,31 @@ TEST_CASE_METHOD(CommitViewFixture,
     pump(*this);
     UpdateQueue::instance().drain();
     REQUIRE(backend->get_slot_info(0).material == "ASA");
+    close_editor_overlay();
 
-    // The next session lists it, read back from the printer's database.
+    // My Spools for the next lane lists it, read back from the printer's database.
+    set_moonraker_api(&api);
     const float held = backend->get_slot_info(1).remaining_weight_g;
-    REQUIRE(overlay.show_for_slot(test_screen(), 1, backend->get_slot_info(1), &api,
-                                  /*open_on_picker=*/true));
+    SpoolmanPanel& list = get_global_spoolman_panel();
+    REQUIRE(list.show_for_place(test_screen(), helix::ui::lane_place(1)));
     pump(*this);
     UpdateQueue::instance().drain();
-    lv_obj_t* list = access.widget("picker_spool_list");
-    REQUIRE(list != nullptr);
-    REQUIRE(lv_obj_get_child_count(list) == 1);
-    lv_obj_t* row = lv_obj_get_child(list, 0);
+    REQUIRE(SpoolmanPanelTestAccess::listed_ids(list).size() == 1);
+    lv_obj_t* row =
+        SpoolmanPanelTestAccess::row(list, SpoolmanPanelTestAccess::listed_ids(list)[0]);
+    REQUIRE(row != nullptr);
     CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "row_name"))) ==
           "ASA Medium Gray");
 
-    // Use describes the lane with it, linked to nothing.
-    lv_obj_send_event(lv_obj_find_by_name(row, "row_use"), LV_EVENT_CLICKED, nullptr);
+    // These spools have no menu: a tap on the row does what Use does, linked to nothing.
+    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     pump(*this);
     const SlotInfo lane = backend->get_slot_info(1);
     CHECK(lane.material == "ASA");
     CHECK(lane.color_rgb == 0x7F7F7F);
     CHECK(lane.spoolman_id == 0);
     CHECK(lane.remaining_weight_g == Catch::Approx(held));
-    close_editor_overlay();
+    set_moonraker_api(nullptr);
 }
 
 TEST_CASE_METHOD(CommitViewFixture,
@@ -2850,28 +2579,11 @@ TEST_CASE_METHOD(CommitViewFixture,
             access.open_page(AmsEditOverlay::kPageLane);
             CHECK(page_scroll() <= 0);
 
-            // The New Spool list scrolls inside itself, not the page.
-            access.click("btn_my_spools");
-            std::vector<SpoolInfo> many;
-            for (int id = 1; id <= 12; ++id) {
-                SpoolInfo spool;
-                spool.id = id;
-                spool.vendor = "Polymaker";
-                spool.material = "PLA";
-                spool.remaining_weight_g = 500;
-                many.push_back(spool);
-            }
-            access.set_cached_spools(many);
-            access.call_render_spool_list("");
-            process_lvgl(10);
-            REQUIRE(access.page() == AmsEditOverlay::kPageList);
-            REQUIRE(access.listed_ids().size() == 12);
-            CHECK(page_scroll() <= 0);
-
             // Adding: the Filament screen with the checkbox and, where shown,
             // the common spools.
             set_spoolman_available(true);
-            access.click("btn_add_new");
+            access.open_page(AmsEditOverlay::kPageSummary);
+            access.call_add_new_spool();
             REQUIRE(access.is_new());
             CHECK(page_scroll() <= 0);
             set_spoolman_available(false);
@@ -2946,32 +2658,6 @@ TEST_CASE_METHOD(CommitViewFixture, "Undo leaves a lane that changed since the s
     REQUIRE_FALSE(toasts.empty());
     CHECK(toasts.back().find("Not undone") != std::string::npos);
     helix::ui::set_test_toast_hook(nullptr);
-}
-
-TEST_CASE_METHOD(ViewFixture, "a cover that drops Assign Spool's list load re-runs it",
-                 "[ams_edit_overlay][spool-assign][session]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    mock_spool(client, 7).material = "PLA";
-    set_spoolman_available(true);
-
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, &api));
-    pump(*this);
-    // A load in flight (Different Spool, a retry) covered by the Partial
-    // keypad before it answers: the answer dies with the cover.
-    access.call_populate_picker();
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    pump(*this);
-    REQUIRE(access.picker_state() == 0);
-
-    overlay.on_activate();
-    pump(*this);
-    UpdateQueue::instance().drain();
-    CHECK(access.picker_state() == 2);
-    CHECK_FALSE(access.listed_ids().empty());
-    close_editor_overlay();
-    set_spoolman_available(false);
 }
 
 TEST_CASE_METHOD(CommitViewFixture, "two assigns saved back to back both reach the lane history",

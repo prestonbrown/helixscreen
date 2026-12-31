@@ -657,7 +657,6 @@ translations:
   "Ask for parameters": "Parametreleri sor"
   Asked for: 'İstenen'
   "Assign": "Ata"
-  "Assign Spool": "Makara Ata"
   "Assign a role to enable sensor monitoring": "Sensör izlemeyi etkinleştirmek için rol ata"
   "Assign a slot first": "Önce bir yuva ata"
   Assign to next load failed: 'Sonraki yüklemeye atama başarısız'
@@ -1121,7 +1120,6 @@ translations:
   "Change LED color based on printer state": "Yazıcı durumuna göre LED rengini değiştir"
   "Change PIN": "PIN Değiştir"
   "Change Printer Host": "Yazıcı Sunucu Ayarları"
-  Change Spool: Makarayı değiştir
   "Change Tool": "Baskı Kafasını Değiştir"
   "Change Tool While Paused": "Duraklatılmışken Kafayı Değiştir"
   Change distance: 'Mesafeyi değiştir'
@@ -1249,7 +1247,7 @@ translations:
   "Checking what this printer supports...": "Yazıcının desteklediği özellikler kontrol ediliyor..."
   "Checking...": "Kontrol ediliyor..."
   "Checking…": "Kontrol ediliyor…"
-  "Choose a Spool": "Makara Seç"
+  Choose Spool: 'Makara Seç'
   "Choose a lane": "Kanal seçin"
   "Choose a discovered printer": "Bulunan yazıcılardan birini seçin"
   "Choose 12-hour or 24-hour time display": "12 veya 24 saatlik gösterimi seçin"
@@ -2520,6 +2518,7 @@ translations:
   "Forming Tip": "Uç Şekillendirme"
   "Forming the tip": "Uç şekillendiriliyor"
   "Forming tip...": "Filament ucu şekillendiriliyor..."
+  'For {}': '{} için'
   Forward: 'İleri'
   "Forward Multiplier": "İleri Besleme Çarpanı"
   "Found %zu printers": "%zu yazıcı bulundu"
@@ -3867,7 +3866,6 @@ translations:
   "No spools match your search": "Aramanızla eşleşen makara yok"
   "No spools match. Add it as a new spool below.": "Eşleşen makara yok. Aşağıdan yeni makara olarak ekleyin."
   "No spools placed": "Yerleştirilmiş makara yok"
-  "No spools to show. Add it as a new spool below.": "Gösterilecek makara yok. Aşağıdan yeni makara ekleyin."
   No start macro was found. Add these lines yourself.: "Başlangıç makrosu bulunamadı. Bu satırları kendiniz ekleyin."
   "No step finished": "Tamamlanan adım yok"
   "No tape detected in printer": "Yazıcıda etiket şeridi algılanmadı"
@@ -5288,7 +5286,6 @@ translations:
   "Select G-Code File": "G-code dosyası seç"
   "Select Sensor": "Sensör Seç"
   "Select Sensors": "Sensörleri Seç"
-  "Select Spool": "Makara seç"
   "Select a filament slot to load": "Yüklenecek filament yuvasını seç"
   "Select a valid number": "Geçerli bir sayı seçin"
   "Select a valid number ({}-{})": "Geçerli bir sayı seçin ({}-{})"
@@ -7062,6 +7059,7 @@ translations:
   Use an existing spool?: "Mevcut makara kullanılsın mı?"
   "Use as bypass": "Baypas olarak kullan"
   "Use first HID scanner found": "Bulunan ilk HID tarayıcıyı kullan"
+  'Use for {}': '{} için kullan'
   Use for Next Load: 'Sonraki yüklemede kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"

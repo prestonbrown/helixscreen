@@ -84,6 +84,28 @@ class SpoolmanPanelTestAccess {
         s.subs_ll.tail = reinterpret_cast<lv_ll_node_t*>(0x1);
     }
 
+    /// The shown row of spool @p spool_id, nullptr when it is not listed.
+    static lv_obj_t* row(SpoolmanPanel& panel, int spool_id) {
+        lv_obj_t* list = lv_obj_find_by_name(panel.get_panel(), "spool_list");
+        for (uint32_t i = 0; list && i < lv_obj_get_child_count(list); ++i) {
+            lv_obj_t* child = lv_obj_get_child(list, static_cast<int32_t>(i));
+            if (!lv_obj_is_hidden(child) &&
+                reinterpret_cast<intptr_t>(lv_obj_get_user_data(child)) == spool_id) {
+                return child;
+            }
+        }
+        return nullptr;
+    }
+
+    /// The listed spools' ids, in row order.
+    static std::vector<int> listed_ids(const SpoolmanPanel& panel) {
+        std::vector<int> ids;
+        for (const SpoolInfo& spool : panel.filtered_spools_) {
+            ids.push_back(spool.id);
+        }
+        return ids;
+    }
+
     /// The panel-state subject's LVGL node. The panel's Subject frees it, so a
     /// test that poisons it restores the original bytes first.
     static lv_subject_t& state_subject(SpoolmanPanel& panel) {

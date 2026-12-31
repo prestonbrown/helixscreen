@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" nl="Vragen of het dezelfde spoel is"/>
   <translation tag="Asked for" nl="Gevraagd"/>
   <translation tag="Assign" nl="Toewijzen"/>
-  <translation tag="Assign Spool" nl="Spoel toewijzen"/>
   <translation tag="Assign a role to enable sensor monitoring" nl="Wijs een rol toe om sensorbewaking in te schakelen"/>
   <translation tag="Assign a slot first" nl="Wijs eerst een slot toe"/>
   <translation tag="Assign to next load failed" nl="Toewijzen aan volgende lading mislukt"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" nl="Ledkleur wijzigen op basis van printerstatus"/>
   <translation tag="Change PIN" nl="PIN wijzigen"/>
   <translation tag="Change Printer Host" nl="Printerhost wijzigen"/>
-  <translation tag="Change Spool" nl="Spoel wisselen"/>
   <translation tag="Change Tool" nl="Tool wisselen"/>
   <translation tag="Change Tool While Paused" nl="Tool wisselen tijdens pauze"/>
   <translation tag="Change distance" nl="Afstand wijzigen"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" nl="Filament kiezen"/>
   <translation tag="Choose Layer" nl="Laag kiezen"/>
   <translation tag="Choose Model" nl="Model kiezen"/>
-  <translation tag="Choose a Spool" nl="Spoel kiezen"/>
+  <translation tag="Choose Spool" nl="Spoel kiezen"/>
   <translation tag="Choose a color to save this." nl="Kies een kleur om dit op te slaan."/>
   <translation tag="Choose a discovered printer" nl="Kies een gevonden printer"/>
   <translation tag="Choose a filament to save this." nl="Kies een filament om dit op te slaan."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" nl="Voor materialen die een warme behuizing nodig hebben, zoals ABS of ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." nl="Voor {0} is het {1} voor de eerste laag, daarna {2}."/>
   <translation tag="For {0}, it is {1}." nl="Voor {0} is het {1}."/>
+  <translation tag="For {}" nl="Voor {}"/>
   <translation tag="For: {}" nl="Voor: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" nl="MMU-ventilatoren geforceerd uit of aan, of Fan Control volgen"/>
   <translation tag="Force/weight sensors" nl="Kracht-/gewichtssensoren"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" nl="Geen spoelen komen overeen met je zoekopdracht"/>
   <translation tag="No spools match. Add it as a new spool below." nl="Geen overeenkomende spoelen. Voeg hem hieronder toe als nieuwe spoel."/>
   <translation tag="No spools placed" nl="Geen spoelen geplaatst"/>
-  <translation tag="No spools to show. Add it as a new spool below." nl="Geen spoelen om te tonen. Voeg hem hieronder toe als nieuwe spoel."/>
   <translation tag="No start macro was found. Add these lines yourself." nl="Geen startmacro gevonden. Voeg deze regels zelf toe."/>
   <translation tag="No step finished" nl="Geen stap voltooid"/>
   <translation tag="No tape detected in printer" nl="Geen tape gedetecteerd in printer"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" nl="Sensor kiezen"/>
   <translation tag="Select Sensors" nl="Sensoren kiezen"/>
   <translation tag="Select Slot" nl="Slot kiezen"/>
-  <translation tag="Select Spool" nl="Spoel kiezen"/>
   <translation tag="Select a filament slot to load" nl="Kies een filamentslot om te laden"/>
   <translation tag="Select a valid number" nl="Kies een geldig getal"/>
   <translation tag="Select a valid number ({}-{})" nl="Kies een geldig getal ({}-{})"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" nl="Als bypass gebruiken"/>
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
   <translation tag="Use for Next Load" nl="Voor volgende lading"/>
+  <translation tag="Use for {}" nl="Gebruiken voor {}"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
   <translation tag="Use the default" nl="Standaard gebruiken"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" nl="Gebruik de startindeling van het scherm van de printer zelf"/>

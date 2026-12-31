@@ -659,7 +659,6 @@ translations:
   Ask for parameters: 'Perguntar parâmetros'
   Asked for: 'Solicitado'
   Assign: Atribuir
-  Assign Spool: Atribuir Carretel
   Assign a role to enable sensor monitoring: Atribua uma função para habilitar o monitoramento do sensor
   Assign a slot first: 'Atribua um slot primeiro'
   Assign to next load failed: 'Falha ao atribuir ao próximo carregamento'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: Alterar cor do LED baseado no estado da impressora
   Change PIN: Alterar PIN
   Change Printer Host: Alterar Host da Impressora
-  Change Spool: Trocar carretel
   Change Tool: Trocar Ferramenta
   Change Tool While Paused: Trocar Ferramenta com Impressão Pausada
   Change distance: 'Alterar distância'
@@ -1255,7 +1253,7 @@ translations:
   Checking what this printer supports...: "Verificando o que esta impressora suporta..."
   Checking...: Verificando...
   Checking…: Verificando…
-  Choose a Spool: 'Escolher carretel'
+  Choose Spool: 'Escolher carretel'
   Choose a lane: 'Escolha uma lane'
   Choose a discovered printer: "Escolha uma impressora encontrada"
   Choose 12-hour or 24-hour time display: Escolha exibição de hora em 12 ou 24 horas
@@ -2540,6 +2538,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Para a primeira referência de Z: registrar a ferramenta colocada no cabeçote'
   For materials that need a warm enclosure, like ABS or ASA: 'Para materiais que precisam de um gabinete quente, como ABS ou ASA'
   'For: {}': 'Para: {}'
+  'For {}': 'Para {}'
   Force the MMU fans off or on, or follow Fan Control: "Forçar as ventoinhas do MMU desligadas ou ligadas, ou seguir o controle da ventoinha"
   Force/weight sensors: 'Sensores de força/peso'
   Forget: Esquecer
@@ -3925,7 +3924,6 @@ translations:
   No spools match. Add it as a new spool below.: Nenhum carretel corresponde. Adicione-o como um carretel novo abaixo.
   No spools placed: Nenhum carretel colocado
 
-  No spools to show. Add it as a new spool below.: 'Nenhum carretel para mostrar. Adicione-o abaixo como novo carretel.'
   No start macro was found. Add these lines yourself.: Nenhuma macro de início encontrada. Adicione estas linhas você mesmo.
   No step finished: "Nenhuma etapa terminou"
   No tape detected in printer: Nenhuma fita detectada na impressora
@@ -5355,7 +5353,6 @@ translations:
   Select G-Code File: Selecionar Arquivo G-Code
   Select Sensor: Selecionar sensor
   Select Sensors: Selecionar Sensores
-  Select Spool: Selecionar bobina
   Select a filament slot to load: Selecione um slot de filamento para carregar
   Select a valid number: Selecione um número válido
   Select a valid number ({}-{}): Selecione um número válido ({}-{})
@@ -7184,6 +7181,7 @@ translations:
   Use an existing spool?: "Usar um carretel existente?"
   Use as bypass: "Usar como bypass"
   Use first HID scanner found: 'Usar o primeiro leitor HID encontrado'
+  'Use for {}': 'Usar em {}'
   Use for Next Load: 'Para o próximo carregamento'
   Use printer type to select image: Usar tipo de impressora para selecionar imagem
   Use Scan: Usar leitura

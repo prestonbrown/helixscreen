@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" en="Ask if it&apos;s the same spool"/>
   <translation tag="Asked for" en="Asked for"/>
   <translation tag="Assign" en="Assign"/>
-  <translation tag="Assign Spool" en="Assign Spool"/>
   <translation tag="Assign a role to enable sensor monitoring" en="Assign a role to enable sensor monitoring"/>
   <translation tag="Assign a slot first" en="Assign a slot first"/>
   <translation tag="Assign to next load failed" en="Assign to next load failed"/>
@@ -1031,7 +1030,6 @@
   <translation tag="Change LED color based on printer state" en="Change LED color based on printer state"/>
   <translation tag="Change PIN" en="Change PIN"/>
   <translation tag="Change Printer Host" en="Change Printer Host"/>
-  <translation tag="Change Spool" en="Change Spool"/>
   <translation tag="Change Tool" en="Change Tool"/>
   <translation tag="Change Tool While Paused" en="Change Tool While Paused"/>
   <translation tag="Change distance" en="Change distance"/>
@@ -1152,7 +1150,7 @@
   <translation tag="Choose Filament" en="Choose Filament"/>
   <translation tag="Choose Layer" en="Choose Layer"/>
   <translation tag="Choose Model" en="Choose Model"/>
-  <translation tag="Choose a Spool" en="Choose a Spool"/>
+  <translation tag="Choose Spool" en="Choose Spool"/>
   <translation tag="Choose a color to save this." en="Choose a color to save this."/>
   <translation tag="Choose a discovered printer" en="Choose a discovered printer"/>
   <translation tag="Choose a filament to save this." en="Choose a filament to save this."/>
@@ -2373,6 +2371,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" en="For materials that need a warm enclosure, like ABS or ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." en="For {0}, it is {1} for the first layer, then {2}."/>
   <translation tag="For {0}, it is {1}." en="For {0}, it is {1}."/>
+  <translation tag="For {}" en="For {}"/>
   <translation tag="For: {}" en="For: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" en="Force the MMU fans off or on, or follow Fan Control"/>
   <translation tag="Force/weight sensors" en="Force/weight sensors"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" en="No spools match your search"/>
   <translation tag="No spools match. Add it as a new spool below." en="No spools match. Add it as a new spool below."/>
   <translation tag="No spools placed" en="No spools placed"/>
-  <translation tag="No spools to show. Add it as a new spool below." en="No spools to show. Add it as a new spool below."/>
   <translation tag="No start macro was found. Add these lines yourself." en="No start macro was found. Add these lines yourself."/>
   <translation tag="No step finished" en="No step finished"/>
   <translation tag="No tape detected in printer" en="No tape detected in printer"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" en="Select Sensor"/>
   <translation tag="Select Sensors" en="Select Sensors"/>
   <translation tag="Select Slot" en="Select Slot"/>
-  <translation tag="Select Spool" en="Select Spool"/>
   <translation tag="Select a filament slot to load" en="Select a filament slot to load"/>
   <translation tag="Select a valid number" en="Select a valid number"/>
   <translation tag="Select a valid number ({}-{})" en="Select a valid number ({}-{})"/>
@@ -6948,6 +6945,7 @@
   <translation tag="Use as bypass" en="Use as bypass"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
   <translation tag="Use for Next Load" en="Use for Next Load"/>
+  <translation tag="Use for {}" en="Use for {}"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the default" en="Use the default"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>

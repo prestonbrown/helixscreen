@@ -659,7 +659,6 @@ translations:
   Ask for parameters: 'パラメータを確認する'
   Asked for: '指定量'
   Assign: 割り当て
-  Assign Spool: スプールを割り当て
   Assign a role to enable sensor monitoring: センサー監視を有効にするには役割を割り当ててください
   Assign a slot first: '先にスロットを割り当ててください'
   Assign to next load failed: '次の装填への割り当てに失敗しました'
@@ -1128,7 +1127,6 @@ translations:
   Change LED color based on printer state: プリンターの状態に応じて LED の色を変更
   Change PIN: PIN を変更
   Change Printer Host: プリンターホスト変更
-  Change Spool: スプールを交換
   Change Tool: ツール交換
   Change Tool While Paused: 一時停止中のツール交換
   Change distance: '距離を変更'
@@ -1255,7 +1253,7 @@ translations:
   Checking what this printer supports...: "このプリンターの対応機能を確認しています..."
   Checking...: 確認中...
   Checking…: 確認中…
-  Choose a Spool: 'スプールを選択'
+  Choose Spool: 'スプールを選択'
   Choose a lane: 'レーンを選択'
   Choose a discovered printer: "見つかったプリンターを選択"
   Choose 12-hour or 24-hour time display: 12時間表示または24時間表示を選択
@@ -2540,6 +2538,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 初回のZホーミング用：ヘッドに取り付けたツールを登録
   For materials that need a warm enclosure, like ABS or ASA: 'ABSやASAなど、暖かいエンクロージャーが必要な材料向け'
   'For: {}': '対象: {}'
+  'For {}': '{} 用'
   Force the MMU fans off or on, or follow Fan Control: "MMU ファンを強制オフ／オンにするか、ファン制御に従う"
   Force/weight sensors: '力/重量センサー'
   Forget: 登録解除
@@ -3925,7 +3924,6 @@ translations:
   No spools match. Add it as a new spool below.: 一致するスプールがありません。下から新しいスプールとして追加してください。
   No spools placed: スプールは置いていません
 
-  No spools to show. Add it as a new spool below.: '表示するスプールがありません。下で新規スプールとして追加してください。'
   No start macro was found. Add these lines yourself.: '開始マクロが見つかりません。次の行を自分で追加してください。'
   No step finished: "完了したステップはありません"
   No tape detected in printer: プリンターにテープが検出されません
@@ -5355,7 +5353,6 @@ translations:
   Select G-Code File: G-Codeファイルを選択
   Select Sensor: センサーを選択
   Select Sensors: センサーを選択
-  Select Spool: スプールを選択
   Select a filament slot to load: 装填するフィラメントスロットを選択
   Select a valid number: 有効な番号を選択してください
   Select a valid number ({}-{}): 有効な番号を選択してください（{}-{}）
@@ -7184,6 +7181,7 @@ translations:
   Use an existing spool?: "既存のスプールを使用しますか？"
   Use as bypass: "バイパスとして使用"
   Use first HID scanner found: '最初に見つかった HID スキャナーを使用'
+  'Use for {}': '{} に使う'
   Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
