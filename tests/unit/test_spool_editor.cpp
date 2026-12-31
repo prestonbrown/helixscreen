@@ -5,6 +5,7 @@
 // docs/devel/FILAMENT_MANAGEMENT.md § "The lane spool editor (ui_ams_edit_overlay)".
 
 #include "spool_editor.h"
+#include "spool_form.h"
 
 #include <optional>
 
@@ -255,4 +256,24 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
         CHECK((screen(editor) == S::Editing ||
                (editor.state.question == EditorQuestion::None && !editor.state.discard_switch_to)));
     }
+}
+
+TEST_CASE("a spool size and empty weight typed reach Spoolman", "[ams_edit_overlay][spoolman]") {
+    helix::ui::SpoolForm form;
+    form.working.spoolman_id = 7;
+    form.working.total_weight_g = 1000;
+    form.working.remaining_weight_g = 1000;
+    form.original = form.working;
+    form.reseed_details();
+    form.details_spool_id = 7;
+
+    form.working.total_weight_g = form.working.remaining_weight_g = 250;
+    form.detail_working.initial_weight_g = 250;
+    form.detail_working.spool_weight_g = 180;
+
+    SpoolChange change;
+    form.describe_change(change, SpoolOp::Edit, false, true);
+    CHECK(change.details_patch.value("initial_weight", 0.0) == 250.0);
+    CHECK(change.details_patch.value("spool_weight", 0.0) == 180.0);
+    CHECK(change.details_patch.value("remaining_weight", 0.0) == 250.0);
 }

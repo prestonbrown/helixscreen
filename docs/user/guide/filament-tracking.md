@@ -147,13 +147,15 @@ When you add Spoolman to a printer that has local spools, **Settings > Printing 
 
 ### Adding a spool
 
-Tap **+** to start **New Spool**, which has three steps:
+Tap **+** to start **New Spool**. The [Filament page](filament-ams-panel.md#the-filament-page) opens first, so you can say what the spool is:
 
-1. **Vendor.** Search your vendors or tap **+ New**. When your Spoolman server offers it, matches from SpoolmanDB (Spoolman's public catalog) are listed under **From SpoolmanDB**.
-2. **Filament.** Choose an existing filament or tap **+ New** to create one with its material, color, temperature ranges and weight.
-3. **Spool details.** Set **Remaining Weight (g)**, **Price**, an optional lot number and optional notes, then tap **Create Spool**.
+1. Pick a brand and product, or search. A search also looks in SpoolmanDB (Spoolman's public catalog) when your Spoolman server offers it.
+2. For a filament nothing lists, tap **+ New Filament** or **+ New Brand**.
+3. Tap a color on the form. The circle at the end of the color row opens the full color panel.
+4. For a spool that isn't a full 1 kg, tap **Remaining** and pick a size under **Full spool of**.
+5. Tap **Save**.
 
-HelixScreen creates the vendor, filament and spool in Spoolman together, so the new spool is ready to link right away.
+**Spoolman Details** has the spool size, the empty spool's weight, price, location, lot and notes.
 
 ### Adding a slot's spool to Spoolman
 

@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Geri alınamadı: {} son kayıttan sonra değişti.'
   'Now tap every other band you would accept': 'Şimdi kabul edeceğiniz diğer tüm bantlara dokunun'
   'Only one band is marked': 'Yalnızca bir bant işaretli'
-  'Other {}: which material?': 'Diğer {}: hangi malzeme?'
   Reset to Tag: 'Etikete sıfırla'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Diğer hızlar kaçınılacak hızlar olarak kaydedilecek. Kabul edeceğiniz tüm bantları işaretleyin.'
   'Tap the highest number whose lines are still joined': 'Çizgileri hâlâ bitişik olan en yüksek sayıya dokunun'
@@ -177,6 +176,9 @@ translations:
   "+ Add Preset": "+ Ön Ayar Ekle"
   "+ Add Printer": "+ Yazıcı Ekle"
   "+ New": "+ Yeni"
+  + New "{}": '+ Yeni "{}"'
+  + New Brand: '+ Yeni marka'
+  + New Filament: '+ Yeni filament'
   "+1 tool": "+1 baskı kafası"
   "+{} more": "+{} tane daha"
   "+{} tools": "+{} baskı kafası"
@@ -1262,7 +1264,6 @@ translations:
   "Choose Filament": "Filament Seç"
   "Choose Layer": "Katman Seç"
   "Choose Model": "Model Seç"
-  "Choose an existing filament, or tap + New to create one.": "Mevcut bir filament seçin veya oluşturmak için + Yeni'ye dokunun."
   Choose both axes or one, then tap Measure resonances.: 'İki ekseni veya birini seçip “Rezonansları ölç”e dokunun.'
   "Choose display language": "Ekran dilini seçin"
   "Choose head": "Baskı kafası seçin"
@@ -1971,6 +1972,7 @@ translations:
   "Emergency stop pressed": "Acil durdurmaya basıldı"
   "Empty": "Boş"
   "Empty slots disable the associated functionality": "Boş yuvalar ilgili işlevi devre dışı bırakır"
+  Empty spool (g): 'Boş makara (g)'
   'Empty: feed filament to load': "Boş: yüklemek için filamenti besleyin"
   'Empty: insert filament to load': 'Boş: yüklemek için filament takın'
   "Enable": "Etkinleştir"
@@ -2178,9 +2180,6 @@ translations:
   "Failed to connect to WiFi network '{}': {}": " '{}' Wi-Fi ağına bağlanılamadı: {}"
   "Failed to connect: %s": "Bağlanılamadı: %s"
   "Failed to cool down: {}": "Soğutulamadı: {}"
-  "Failed to create filament:": "Filament oluşturulamadı:"
-  "Failed to create spool:": "Makara oluşturulamadı:"
-  "Failed to create vendor:": "Üretici oluşturulamadı:"
   "Failed to delete file": "Dosya silinemedi"
   "Failed to delete profile": "Profil silinemedi"
   "Failed to delete spool": "Makara silinemedi"
@@ -2350,7 +2349,6 @@ translations:
   "Filament Sensors": "Filament Sensörleri"
   "Filament System Error": "Filament Sistemi Hatası"
   "Filament Used": "Kullanılan Filament"
-  "Filament already exists": "Filament zaten mevcut"
   "Filament buffer failure during feed": "Besleme sırasında filament tamponu arızası"
   "Filament buffer position against its target": "Filament tamponunun hedefe göre konumu"
   "Filament buffer stopped moving": "Filament tamponu hareket etmeyi durdurdu"
@@ -2570,6 +2568,7 @@ translations:
   "Front: the edges of the slow middle, the pause and the slow spot.": "Ön: yavaş orta bölümün kenarları, duraklama ve yavaş nokta."
   "Front: where do the marked spots look cleanest?": "Ön: işaretli noktalar en temiz nerede görünüyor?"
   "Full": "Tam"
+  Full spool of: 'Dolu makara'
   "G-code Console": "G-code Konsolu"
   "G-code Preview": "G-code Önizlemesi"
   "G-code commands will appear here": "G-code komutları burada görünecek"
@@ -3729,9 +3728,9 @@ translations:
   "Never run · required": "Hiç çalıştırma · zorunlu"
   "Never sleeps": "Hiç uykuya geçmez"
   "New": "Yeni"
+  New Filament: 'Yeni filament'
   "New Spool": "Yeni Makara"
   "New Spool: Step 1 of 3": "Yeni Makara: 1/3. Adım"
-  "New Spool: Step {} of {}": "Yeni Makara: {}/{}. Adım"
   "New Version Available": "Yeni Sürüm Mevcut"
   "New fan name": "Yeni fan adı"
   "New plugin available: {}. Enable it in Settings > Plugins.": "Yeni eklenti mevcut: {}. Ayarlar > Eklentiler bölümünden etkinleştirin."
@@ -4431,7 +4430,6 @@ translations:
   "Previous IPv4 settings restored": "Önceki IPv4 ayarları geri yüklendi"
   "Price": "Fiyat"
   "Price per kWh": "kWh başına fiyat"
-  "Price, location, lot, notes": "Fiyat, konum, parti, notlar"
   "Price: {}": "Fiyat: {}"
   "Primary": "Birincil"
   "Priming nozzle...": "Nozul hazırlanıyor..."
@@ -5268,6 +5266,7 @@ translations:
   'Search %zu spools...': '%zu makarada ara...'
   "Search vendors...": "Üretici ara..."
   "Search widgets...": "Widget ara..."
+  Searching SpoolmanDB...: 'SpoolmanDB aranıyor...'
   "Searching...": "Aranıyor..."
   "Seat": "Yerleştir"
   "Seat a tool by hand": "Baskı kafasını elle yerine oturtun"
@@ -5460,6 +5459,7 @@ translations:
   "Single object": "Tek nesne"
   "Single toggle macro. State is not tracked.": "Tek bir aç/kapat makrosu. Durum takip edilmez."
   "Size": "Boyut"
+  Size, empty weight, price, location, lot, notes: 'Boyut, boş ağırlık, fiyat, konum, parti, notlar'
   Skew: "Eğiklik"
   Skew and shrinkage: "Eğiklik ve büzülme"
   "Skinny dip": "İnce daldırma (skinny dip)"
@@ -5559,7 +5559,6 @@ translations:
   Spool Tag Reader: "Makara etiketi okuyucusu"
   "Spool Weight (g)": "Makara Ağırlığı (g)"
   "Spool archived": "Makara arşivlendi"
-  "Spool created successfully": "Makara başarıyla oluşturuldu"
   "Spool deleted": "Makara silindi"
   'Spool detected: {}': "Makara algılandı: {}"
   "Spool is empty, archive it": "Makara boş, arşivle"
@@ -5568,6 +5567,7 @@ translations:
   "Spool motor": "Makara motoru"
   "Spool saved": "Makara kaydedildi"
   Spool scanned: 'Makara tarandı'
+  Spool size (g): 'Makara boyutu (g)'
   "Spool switching per tool and lane": "Baskı kafası ve kanala göre makara değiştirme"
   'Spool tag read: {}': "Makara etiketi okundu: {}"
   "Spool wt (g)": "Makara ağırlığı (g)"
@@ -5593,6 +5593,7 @@ translations:
   "Spoolman support is off in Happy Hare": "Happy Hare'de Spoolman desteği kapalı"
   "Spoolman unavailable — filament weights may be stale": "Spoolman kullanılamıyor — filament ağırlıkları güncel olmayabilir"
   "Spoolman was not configured.": "Spoolman yapılandırılmamış."
+  SpoolmanDB did not answer.: 'SpoolmanDB yanıt vermedi.'
   "SpoolmanDB search failed": "SpoolmanDB araması başarısız"
   "Spools": "Makaralar"
   "Spools Used on This Printer": "Bu yazıcıda kullanılan makaralar"
@@ -7056,6 +7057,7 @@ translations:
   "Use Android native keyboard for text input": "Metin girişi için Android'in yerel klavyesini kullan"
   "Use Another Toolhead": "Başka Bir Baskı Kafası Kullan"
   "Use DHCP": "DHCP kullan"
+  Use Filament: 'Filamenti kullan'
   "Use G10/G11 firmware retraction": "G10/G11 firmware geri çekmesini kullan"
   "Use Hyperlapse": "Hyperlapse kullan"
   "Use New Address": "Yeni Adresi Kullan"
@@ -7084,7 +7086,6 @@ translations:
   "Velocity and acceleration limits": "Hız ve ivme sınırları"
   "Vendor": "Üretici"
   "Vendor Name": "Üretici Adı"
-  "Vendor already exists": "Üretici zaten mevcut"
   "Vendor:": "Üretici:"
   "Verify": "Doğrula"
   "Verifying SHA256 checksum...": "SHA256 sağlama toplamı doğrulanıyor..."
@@ -7634,6 +7635,7 @@ translations:
   "{2}": "{2}"
   "{:.0f} g left": "{:.0f} g kaldı"
   "{:.0f} g of {} · {}%": "{:.0f} g / {} · %{}"
+  '{:.0f} of {:.0f} g': '{:.0f} / {:.0f} g'
   "{:.0f}% similar": "{:.0f}% benzer"
   "{:.0f}-{:.0f} Hz sweep": "{:.0f}-{:.0f} Hz taraması"
   "{:.0f}-{:.0f} Hz · about {} min": "{:.0f}-{:.0f} Hz · yaklaşık {} dakika"

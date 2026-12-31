@@ -18,7 +18,6 @@
 #include "subject_managed_panel.h"
 #if !defined(HELIX_PLATFORM_ESP32) // the K-Touch image has no row menu or spool editor
 #include "ui_filament_slot_picker.h"
-#include "ui_spool_wizard.h"
 #include "ui_spoolman_context_menu.h"
 #include "ui_spoolman_edit_overlay.h"
 #endif
@@ -101,7 +100,7 @@ class SpoolmanPanel : public OverlayBase {
     void refresh_spools();
 
     /// Open the lane editor's add form for a spool no lane holds, when the source adds
-    /// spools by hand and has no catalog wizard. False when the wizard is the way to add.
+    /// spools. False when it cannot.
     bool add_spool_by_hand();
 
   private:
@@ -146,6 +145,7 @@ class SpoolmanPanel : public OverlayBase {
     helix::LinkedSpool external_link_; ///< the external spool the list was last read for
     void watch_places();
     /// Set by before_show(): the next activation is a fresh open, not an uncover.
+    bool show_top_ = false; ///< the next reload starts at the top of the list
     bool fresh_open_ = false;
     /// The spool editor or the scanner is over the list: the list, source and filters stay
     /// as they are.
@@ -222,9 +222,6 @@ class SpoolmanPanel : public OverlayBase {
                 uint64_t generation);
     /// The row showing @p spool_id, else the list itself.
     [[nodiscard]] lv_obj_t* row_for(int spool_id) const;
-
-    /// Opens the add wizard, or the add form where the source has no catalog.
-    void add_spool();
 
     helix::ui::SpoolmanContextMenu context_menu_;
     helix::ui::FilamentSlotPicker use_picker_;

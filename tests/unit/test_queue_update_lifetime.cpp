@@ -18,7 +18,6 @@
 
 #include "ui_panel_belt_tension.h"
 #include "ui_panel_input_shaper.h"
-#include "ui_spool_wizard.h"
 
 #include "../lvgl_test_fixture.h"
 #include "ams_state.h"
@@ -33,6 +32,7 @@
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "spool_products.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -71,27 +71,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-// SpoolWizardOverlay — Spoolman responses land after the overlay is dismissed
+// SpoolmanDbSearch: a SpoolmanDB answer lands after the Filament list closed
 
 namespace {
-
-/// Installs a mock API as the process-wide one for the duration of the scope,
-/// restoring whatever was there before. SpoolWizardOverlay reaches the API
-/// through get_moonraker_api() rather than an injected pointer.
-class ScopedGlobalApi {
-  public:
-    explicit ScopedGlobalApi(MoonrakerAPI* api) : previous_(get_moonraker_api()) {
-        set_moonraker_api(api);
-    }
-    ~ScopedGlobalApi() {
-        set_moonraker_api(previous_);
-    }
-    ScopedGlobalApi(const ScopedGlobalApi&) = delete;
-    ScopedGlobalApi& operator=(const ScopedGlobalApi&) = delete;
-
-  private:
-    IMoonrakerAPI* previous_;
-};
 
 struct MockPrinterFixture : LVGLTestFixture {
     PrinterState state;
@@ -101,29 +83,25 @@ struct MockPrinterFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(MockPrinterFixture,
-                 "SpoolWizard vendor load applies only while the overlay is live",
-                 "[spool_wizard][lifetime][queue_update]") {
-    ScopedGlobalApi scoped_api(&api);
+TEST_CASE_METHOD(MockPrinterFixture, "A SpoolmanDB answer applies only while the search stands",
+                 "[spoolman][lifetime][queue_update]") {
     const bool closes = GENERATE(true, false);
     CAPTURE(closes);
+    helix::SpoolmanCatalogSearch::reset_cache();
     UpdateQueue::instance().drain();
 
-    SpoolWizardOverlay wizard;
-    wizard.on_activate();
-
-    // The mock answers both vendor fetches synchronously, so the merge/apply
-    // step is queued by the time load_vendors() returns.
-    wizard.load_vendors();
+    int changes = 0;
+    helix::SpoolmanDbSearch search([&changes] { ++changes; });
+    search.search(&api, "pla", 1.75f);
     REQUIRE(UpdateQueue::instance().pending_count() > 0);
-    REQUIRE(wizard.all_vendors().empty());
+    REQUIRE(search.results().empty());
 
     if (closes) {
-        wizard.on_deactivate(DeactivateReason::NavigateAway);
+        search.reset();
     }
     UpdateQueue::instance().drain();
 
-    CHECK(wizard.all_vendors().empty() == closes);
+    CHECK(search.results().empty() == closes);
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 

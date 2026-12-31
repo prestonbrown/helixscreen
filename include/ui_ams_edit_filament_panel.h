@@ -28,8 +28,6 @@ class AmsEditFilamentPanel : public OverlayBase {
     }
     HELIX_KIND_TAG(AmsEditFilamentPanel)
 
-    bool hold_user_back() override;
-
   protected:
     void on_dismissed() override;
 };

@@ -116,8 +116,7 @@ Multi-material system support in HelixScreen: architecture, backend implementati
   - [5. Add Mock Support](#5-add-mock-support)
   - [6. Update AmsState (if needed)](#6-update-amsstate-if-needed)
   - [7. Add Tests](#7-add-tests)
-- [Spoolman Management & Spool Wizard](#spoolman-management--spool-wizard)
-  - [Spool Wizard Architecture](#spool-wizard-architecture)
+- [Spoolman Management](#spoolman-management)
   - [Key Files](#key-files)
 - [Spool tags and the local spool registry](#spool-tags-and-the-local-spool-registry)
 - [Troubleshooting](#troubleshooting)
@@ -1009,7 +1008,7 @@ vendor/type/product browser; `FilamentCatalogPickerOverlay`
 on a product row is the pick and closes the panel (Back picks nothing),
 which the Filament screen's presets and a load with no filament system open. The lane editor's
 Filament panel reads `all_families()` (or `families_allowing()` under a firmware list) for its
-material chips, `variants_in_family()` for a selection's type, `all_brands()` and
+material list, `variants_in_family()` for a selection's type, `all_brands()` and
 `products_for_brand()`, all keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
 polymer there as the Recycled variant, while `extract_base_material()` keeps it a
 material of its own for compatibility and temperatures. `FilamentProductEditOverlay`
@@ -1943,8 +1942,8 @@ The save rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a chang
 | Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, the lane settings row, the Spoolman Details row on a linked spool | Opening a holder that holds a spool or has a draft; Back from any page |
 | Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose Spool**, **Remove** | Opening a holder with nothing assigned; a Remove that took |
 | Lane Settings | `kPageLane` (4) | **Assigned Tool**, **Runout Backup**, Pressure advance, the runout sentence | The summary's lane settings row |
-| Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked spool |
-| Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left, the chosen brand's products on the right, **Other** last | A tap on the summary's Filament field |
+| Spoolman Details | `kPageDetails` (5) | Spool size, Empty spool, Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked spool or one being added |
+| Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left, the chosen brand's products on the right, **+ New Filament** last | A tap on the summary's Filament field |
 | Color page | `ColorPickerPage` over the overlay (`COLOR_SWATCHES.md` § "The color picker") | The picker, color chips, the multi-color row | A tap on the Color field |
 
 The summary's footer carries **Remove** (outlined, danger color), **Print Label** where a label
@@ -2054,14 +2053,25 @@ scanned spool's menu. A spool tag pick links through `AmsState::link_spool_to_sl
 
 #### The Filament panel
 
-Brands in the left column, the chosen brand's catalog products in the right one, **Other** last
-(the brand with no catalog product, keeping the material). Brands on this lane, then on the
-printer's other lanes, then recent picks, then the favorites lead; the rest follow
-alphabetically. A lane nobody described starts with nothing picked, a described one with its
-brand and product marked. One tap on a product (or Other) puts it on the draft and returns to the
-summary (`confirm_brand_panel()`); a second tap while the panel slides out does nothing. Back
-drops the panel's pick only (`drop_brand_panel_pick()`). Each tap logs the lane, brand, product
-and material at info level.
+Brands in the left column, the chosen brand's catalog products in the right one, **+ New
+Filament** last. Brands on this lane, then on the printer's other lanes, then recent picks, then
+the favorites lead; the rest follow alphabetically. A lane nobody described opens on the first
+brand with nothing picked, a described one with its brand and product marked. One tap on a product
+puts it on the draft and returns to the summary (`confirm_brand_panel()`); a second tap while the
+panel slides out does nothing. Back drops the panel's pick only (`drop_brand_panel_pick()`).
+
+- **Spoolman's brands** (`include/spool_products.h`): a brand the catalog lacks lists the filaments
+  of the user's spools.
+- **SpoolmanDB** (`SpoolmanDbSearch`): a search adds its own brand row. Results in another
+  diameter than the printer's are dropped. Not on ESP32.
+- **+ New Filament** and **+ New Brand** (the brand column's last row) open
+  `NewFilamentOverlay`: brand, name, material, temperature ranges. It writes nothing; Use
+  Filament stages an `EffectiveFilament` in `SpoolForm::custom_product`.
+- A typed name, or a SpoolmanDB entry's name and density, goes into the Spoolman filament Save
+  creates (`SpoolForm::PickedRecord`).
+
+**Spool size.** While adding, the keypad's quick values are full spools ("Full spool of"): they set
+size and remaining together. **Spoolman Details** has the size and the empty spool's weight.
 
 #### Temperatures, tags and accepted materials
 
@@ -2078,8 +2088,7 @@ class: `selection_from_slot()`, `selected_type()`.
 **Materials the firmware accepts.** A backend whose firmware validates the material against its
 own list publishes it through `AmsBackend::get_supported_materials()` (the AD5X IFS whitelist plus
 its user-defined types, the tool changer's `zmod_color.valid_types`). The Filament panel then
-lists only products of those types, and offers only those in its material chips and under
-**Other**:
+lists only products of those types, and offers only those in its material list:
 `helix::printer::type_allowed()` (`include/filament_catalog.h`) is the one rule, a
 case-insensitive match, and `FilamentCatalog::families_allowing()` keeps a family when one of its
 variants is allowed and lists an allowed type no variant carries as its own family. A slot's
@@ -4754,46 +4763,14 @@ See `tests/unit/test_ams_backend_happy_hare.cpp` and its numbered parts, from
 
 ---
 
-## Spoolman Management & Spool Wizard
+## Spoolman Management
 
-Beyond slot assignment, HelixScreen provides full Spoolman spool management:
+Beyond slot assignment, HelixScreen provides Spoolman spool management:
 
-- **SpoolmanPanel overlay**: Browse, search, edit, and delete spools with virtualized list (20-row pool)
-- **New Spool Wizard**: 3-step guided creation: Vendor → Filament → Spool Details
-- **Context menu**: Per-spool actions: Use... (asks where, including Next Load), Edit, Print Label, Duplicate, Archive, Delete
-- **Edit modal**: Update weight, price, lot number, notes via PATCH
-
-### Spool Wizard Architecture
-
-The wizard (`SpoolWizardOverlay`) is a 3-step overlay:
-
-1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one in a slide-in panel (`new_vendor_overlay.xml`, Save adds it to the wizard)
-2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one in a slide-in panel (`new_filament_overlay.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
-3. **Step 2: Spool Details**: Remaining weight, price, lot number, notes, in a compact 2-column layout
-
-Key patterns:
-- **Slide-in panels** for vendor/filament creation (not inline): keeps list scroll area maximized; nothing reaches the wizard until Save
-- **Vendor filtering**: Filament API uses `vendor.id=X` (Spoolman's dot-notation filter syntax)
-- **Color picker**: HSV picker + preset swatches, launched from the filament creation panel
-- **Atomic creation**: Creates vendor → filament → spool in sequence with best-effort rollback on failure
-- **Row selection**: `LV_STATE_CHECKED` with `selected_style` (primary left border + elevated bg)
-
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `include/ui_spool_wizard.h` | Wizard overlay class declaration |
-| `src/ui/filament/ui_spool_wizard.cpp` | Wizard logic, API calls, callbacks |
-| `ui_xml/spool_wizard.xml` | 3-step wizard layout |
-| `ui_xml/new_vendor_overlay.xml` | New vendor panel (name, website, Save) |
-| `src/ui/filament/ui_new_vendor_overlay.cpp` | New vendor panel logic |
-| `ui_xml/new_filament_overlay.xml` | New filament panel (material, color, temperatures, weights, Save) |
-| `src/ui/filament/ui_new_filament_overlay.cpp` | New filament panel logic |
-| `ui_xml/wizard_vendor_row.xml` | Selectable vendor row (lv_button with checked style) |
-| `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
-| `src/ui/components/ui_color_picker_page.cpp` | Color page and `ColorPickerPanel` (used by filament creation) |
-
-The wizard steps above are the reference for the wizard's behavior.
+- **SpoolmanPanel overlay**: browse, search, edit and delete spools with a virtualized list (20-row pool)
+- **New Spool**: the lane editor's add form with no holder (§ "The lane spool editor")
+- **Context menu**: per-spool actions: Use... (asks where, including Next Load), Edit, Print Label, Duplicate, Archive, Delete
+- **Edit modal**: update weight, price, lot number and notes via PATCH
 
 ---
 

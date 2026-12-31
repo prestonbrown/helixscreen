@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" it="+ Aggiungi preset"/>
   <translation tag="+ Add Printer" it="+ Aggiungi stampante"/>
   <translation tag="+ New" it="+ Nuovo"/>
+  <translation tag="+ New &quot;{}&quot;" it="+ Nuovo «{}»"/>
+  <translation tag="+ New Brand" it="+ Nuova marca"/>
+  <translation tag="+ New Filament" it="+ Nuovo filamento"/>
   <translation tag="+1 tool" it="+1 strumento"/>
   <translation tag="+{} more" it="+{} altri"/>
   <translation tag="+{} tools" it="+{} strumenti"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." it="Scegli un filamento per salvare."/>
   <translation tag="Choose a lane" it="Scegli una corsia"/>
   <translation tag="Choose a material to save this." it="Scegli un materiale per salvare."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." it="Scegli un filamento esistente, o tocca + Nuovo per crearne uno."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." it="Scegli entrambi gli assi o uno, poi tocca «Misura risonanze»."/>
   <translation tag="Choose display language" it="Scegli lingua di visualizzazione"/>
   <translation tag="Choose head" it="Scegli testina"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" it="Arresto di emergenza premuto"/>
   <translation tag="Empty" it="Vuoto"/>
   <translation tag="Empty slots disable the associated functionality" it="Gli slot vuoti disabilitano le funzionalità associate"/>
+  <translation tag="Empty spool (g)" it="Bobina vuota (g)"/>
   <translation tag="Empty: feed filament to load" it="Vuoto: avanza il filamento per caricare"/>
   <translation tag="Empty: insert filament to load" it="Vuoto: inserisci il filamento per caricare"/>
   <translation tag="Enable" it="Abilita"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" it="Connessione alla rete WiFi &apos;{}&apos; non riuscita: {}"/>
   <translation tag="Failed to connect: %s" it="Connessione fallita: %s"/>
   <translation tag="Failed to cool down: {}" it="Impossibile raffreddare: {}"/>
-  <translation tag="Failed to create filament:" it="Creazione del filamento non riuscita:"/>
-  <translation tag="Failed to create spool:" it="Creazione della bobina non riuscita:"/>
-  <translation tag="Failed to create vendor:" it="Creazione del produttore non riuscita:"/>
   <translation tag="Failed to delete file" it="Impossibile eliminare il file"/>
   <translation tag="Failed to delete profile" it="Impossibile eliminare il profilo"/>
   <translation tag="Failed to delete spool" it="Eliminazione bobina fallita"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" it="Sensori filamento"/>
   <translation tag="Filament System Error" it="Errore del sistema filamento"/>
   <translation tag="Filament Used" it="Filamento utilizzato"/>
-  <translation tag="Filament already exists" it="Filamento già esistente"/>
   <translation tag="Filament buffer failure during feed" it="Guasto del buffer del filamento durante l&apos;alimentazione"/>
   <translation tag="Filament buffer position against its target" it="Posizione del buffer filamento rispetto al target"/>
   <translation tag="Filament buffer stopped moving" it="Il buffer del filamento si è fermato"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." it="Davanti: i bordi del centro lento, la pausa e il punto lento."/>
   <translation tag="Front: where do the marked spots look cleanest?" it="Davanti: dove i punti segnati risultano più puliti?"/>
   <translation tag="Full" it="Completo"/>
+  <translation tag="Full spool of" it="Bobina piena da"/>
   <translation tag="G-code Console" it="Console G-code"/>
   <translation tag="G-code Preview" it="Anteprima G-code"/>
   <translation tag="G-code commands will appear here" it="I comandi G-code appariranno qui"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" it="Mai eseguito · obbligatorio"/>
   <translation tag="Never sleeps" it="Non va mai in sospensione"/>
   <translation tag="New" it="Nuovo"/>
+  <translation tag="New Filament" it="Nuovo filamento"/>
   <translation tag="New Spool" it="Nuova bobina"/>
   <translation tag="New Spool: Step 1 of 3" it="Nuova bobina: Passo 1 di 3"/>
-  <translation tag="New Spool: Step {} of {}" it="Nuova bobina: passaggio {} di {}"/>
   <translation tag="New Version Available" it="Nuova Versione Disponibile"/>
   <translation tag="New fan name" it="Nome nuova ventola"/>
   <translation tag="New hardware found" it="Nuovo hardware trovato"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" it="Planetario"/>
   <translation tag="Oscillating... cycle %d/%d" it="Oscillazione... ciclo %d/%d"/>
   <translation tag="Other" it="Altro"/>
-  <translation tag="Other {}: which material?" it="Altro {}: quale materiale?"/>
   <translation tag="Outcome" it="Esito"/>
   <translation tag="Outline" it="Contorno"/>
   <translation tag="Output Device" it="Dispositivo di uscita"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" it="Impostazioni IPv4 precedenti ripristinate"/>
   <translation tag="Price" it="Prezzo"/>
   <translation tag="Price per kWh" it="Prezzo per kWh"/>
-  <translation tag="Price, location, lot, notes" it="Prezzo, posizione, lotto, note"/>
   <translation tag="Price: {}" it="Prezzo: {}"/>
   <translation tag="Primary" it="Primario"/>
   <translation tag="Priming nozzle..." it="Preparazione ugello..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." it="Cerca bobine..."/>
   <translation tag="Search vendors..." it="Cerca fornitori..."/>
   <translation tag="Search widgets..." it="Cerca widget..."/>
+  <translation tag="Searching SpoolmanDB..." it="Ricerca in SpoolmanDB..."/>
   <translation tag="Searching..." it="Ricerca..."/>
   <translation tag="Seat" it="Inserisci"/>
   <translation tag="Seat a tool by hand" it="Inserisci uno strumento a mano"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" it="Oggetto singolo"/>
   <translation tag="Single toggle macro. State is not tracked." it="Singola macro toggle. Lo stato non è tracciato."/>
   <translation tag="Size" it="Dimensione"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" it="Formato, peso a vuoto, prezzo, posizione, lotto, note"/>
   <translation tag="Skew" it="Fuorisquadro"/>
   <translation tag="Skew and shrinkage" it="Fuorisquadro e ritiro"/>
   <translation tag="Skew correction may be different" it="La correzione del fuorisquadro può differire"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" it="Lettore tag bobina"/>
   <translation tag="Spool Weight (g)" it="Peso bobina (g)"/>
   <translation tag="Spool archived" it="Bobina archiviata"/>
-  <translation tag="Spool created successfully" it="Bobina creata con successo"/>
   <translation tag="Spool deleted" it="Bobina eliminata"/>
   <translation tag="Spool detected: {}" it="Bobina rilevata: {}"/>
   <translation tag="Spool is empty, archive it" it="La bobina è vuota, archiviala"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" it="Motore bobina"/>
   <translation tag="Spool saved" it="Bobina salvata"/>
   <translation tag="Spool scanned" it="Bobina scansionata"/>
+  <translation tag="Spool size (g)" it="Formato bobina (g)"/>
   <translation tag="Spool switching per tool and lane" it="Cambio bobina per strumento e corsia"/>
   <translation tag="Spool tag read: {}" it="Tag della bobina letto: {}"/>
   <translation tag="Spool wt (g)" it="Peso bobina (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" it="Il supporto Spoolman è disattivato in Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" it="Spoolman non disponibile — i pesi del filamento potrebbero non essere aggiornati"/>
   <translation tag="Spoolman was not configured." it="Spoolman non era configurato."/>
+  <translation tag="SpoolmanDB did not answer." it="SpoolmanDB non ha risposto."/>
   <translation tag="SpoolmanDB search failed" it="Ricerca in SpoolmanDB non riuscita"/>
   <translation tag="Spools" it="Bobine"/>
   <translation tag="Spools Used on This Printer" it="Bobine usate su questa stampante"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" it="Usa la tastiera nativa di Android per l&apos;inserimento testo"/>
   <translation tag="Use Another Toolhead" it="Usa un&apos;altra testina"/>
   <translation tag="Use DHCP" it="Usa DHCP"/>
+  <translation tag="Use Filament" it="Usa filamento"/>
   <translation tag="Use G10/G11 firmware retraction" it="Usa retrazione firmware G10/G11"/>
   <translation tag="Use Hyperlapse" it="Usa Hyperlapse"/>
   <translation tag="Use Measured" it="Usa misurato"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" it="Limiti velocità e accelerazione"/>
   <translation tag="Vendor" it="Produttore"/>
   <translation tag="Vendor Name" it="Nome fornitore"/>
-  <translation tag="Vendor already exists" it="Produttore già esistente"/>
   <translation tag="Vendor:" it="Fornitore:"/>
   <translation tag="Verify" it="Verifica"/>
   <translation tag="Verifying SHA256 checksum..." it="Verifica del checksum SHA256 in corso..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" it="{2}"/>
   <translation tag="{:.0f} g left" it="restano {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" it="{:.0f} g di {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" it="{:.0f} di {:.0f} g"/>
   <translation tag="{:.0f}% similar" it="{:.0f}% di somiglianza"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" it="scansione {:.0f}-{:.0f} Hz"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" it="{:.0f}-{:.0f} Hz · circa {} min"/>

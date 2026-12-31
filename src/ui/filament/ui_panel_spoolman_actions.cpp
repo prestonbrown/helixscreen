@@ -35,26 +35,14 @@
 
 #include <utility>
 
-void SpoolmanPanel::add_spool() {
-    if (add_spool_by_hand()) {
-        return;
-    }
-    spdlog::info("[SpoolmanPanel] Add spool clicked: launching wizard");
-
-    // Set completion callback on the wizard to refresh spool list after creation
-    auto& wizard = get_global_spool_wizard();
-    wizard.set_completion_callback([]() { get_global_spoolman_panel().refresh_spools(); });
-
-    wizard.show(lv_screen_active());
-}
-
 bool SpoolmanPanel::add_spool_by_hand() {
-    if (!source_ || source_->caps().catalog || !source_->caps().create) {
+    if (!source_ || !(source_->caps().catalog || source_->caps().create)) {
         return false;
     }
-    spdlog::info("[SpoolmanPanel] Add spool clicked: opening the add form");
-    // The spool belongs to no lane and no place: the editor saves it with the source's
-    // create, and the source's change notice refreshes the list.
+    spdlog::info("[SpoolmanPanel] Add spool: opening the add form");
+    // The spool belongs to no lane and no place: the editor adds it to the source, and the
+    // uncovered list reloads from the top, where a new spool sorts.
+    show_top_ = true;
     helix::ui::SpoolPlace place;
     place.slot_index = helix::ui::AmsEditOverlay::kSpoolTargetSlot;
     place.label = lv_tr("My Spools");

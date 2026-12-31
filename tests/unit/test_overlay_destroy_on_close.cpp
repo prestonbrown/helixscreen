@@ -64,7 +64,6 @@
 #include "ui_settings_updates.h"
 #include "ui_snapmaker_nozzle_offset_overlay.h"
 #include "ui_sound_preview_overlay.h"
-#include "ui_spool_wizard.h"
 #include "ui_theme_editor_overlay.h"
 #include "ui_touch_calibration_overlay.h"
 
@@ -288,7 +287,6 @@ const OverlayCase kOverlayCases[] = {
 #endif
     {"Spoolman", as_base<&get_global_spoolman_panel>, nullptr,
      [] { get_global_spoolman_panel().refresh_spools(); }},
-    {"Spool Wizard", as_base<&get_global_spool_wizard>},
     {"Probe", as_base<&get_global_probe_overlay>},
     {"History List", as_base<&get_global_history_list_panel>},
     {"AMS Device Operations", as_base<&helix::ui::get_ams_device_operations_overlay>, nullptr,

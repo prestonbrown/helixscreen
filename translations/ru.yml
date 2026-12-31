@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Не отменено: {} изменился после сохранения.'
   'Now tap every other band you would accept': 'Теперь нажмите на все остальные приемлемые полосы'
   'Only one band is marked': 'Отмечена только одна полоса'
-  'Other {}: which material?': 'Другой {}: какой материал?'
   Reset to Tag: 'Вернуть метку'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Остальные скорости будут сохранены как нежелательные. Отметьте все приемлемые полосы.'
   'Tap the highest number whose lines are still joined': 'Нажмите наибольшее число, линии которого ещё соединены'
@@ -177,6 +176,9 @@ translations:
   + Add Preset: + Добавить пресет
   + Add Printer: + Добавить принтер
   + New: + Новый
+  + New "{}": '+ Добавить «{}»'
+  + New Brand: '+ Новый бренд'
+  + New Filament: '+ Новый филамент'
   +1 tool: '+1 инструмент'
   +{} more: '+ещё {}'
   +{} tools: '+{} инструмента'
@@ -1269,7 +1271,6 @@ translations:
   Choose Filament: Выбрать филамент
   Choose Layer: 'Выбрать слой'
   Choose Model: Выберите модель
-  Choose an existing filament, or tap + New to create one.: Выберите существующий филамент или нажмите + Новый, чтобы создать.
   Choose both axes or one, then tap Measure resonances.: 'Выберите обе оси или одну и нажмите «Измерить резонансы».'
   Choose display language: Выберите язык интерфейса
   Choose head: Выберите головку
@@ -1993,6 +1994,7 @@ translations:
   Emergency stop pressed: Нажата аварийная остановка
   Empty: Пусто
   Empty slots disable the associated functionality: Пустые слоты отключают связанный функционал
+  Empty spool (g): 'Пустая катушка (г)'
   'Empty: feed filament to load': "Пусто: подайте филамент для загрузки"
   'Empty: insert filament to load': 'Пусто: вставьте филамент для загрузки'
   Enable: Включить
@@ -2202,9 +2204,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'Не удалось подключиться к сети WiFi ''{}'': {}'
   'Failed to connect: %s': 'Не удалось подключиться: %s'
   'Failed to cool down: {}': 'Не удалось охладить: {}'
-  'Failed to create filament:': 'Не удалось создать филамент:'
-  'Failed to create spool:': 'Не удалось создать катушку:'
-  'Failed to create vendor:': 'Не удалось создать производителя:'
   Failed to delete file: Не удалось удалить файл
   Failed to delete profile: Не удалось удалить профиль
   Failed to delete spool: Не удалось удалить катушку
@@ -2374,7 +2373,6 @@ translations:
   Filament Sensors: 'Датчики филамента'
   Filament System Error: Ошибка системы филамента
   Filament Used: Использовано филамента
-  Filament already exists: Такой филамент уже существует
   Filament buffer failure during feed: Сбой буфера филамента при подаче
   Filament buffer position against its target: 'Положение буфера филамента относительно цели'
   Filament buffer stopped moving: Буфер филамента перестал двигаться
@@ -2604,6 +2602,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': "Спереди: края медленной середины, пауза и медленное место."
   'Front: where do the marked spots look cleanest?': "Спереди: где отмеченные места выглядят чище всего?"
   Full: Полный
+  Full spool of: 'Полная катушка'
   G-code Console: Консоль G-code
   G-code Preview: Просмотр G-code
   G-code commands will appear here: Здесь будут отображаться G-code команды
@@ -3783,9 +3782,9 @@ translations:
   Never run · required: 'Ни разу не выполнялось · обязательно'
   Never sleeps: Никогда не спит
   New: 'Новое'
+  New Filament: 'Новый филамент'
   New Spool: Новая катушка
   'New Spool: Step 1 of 3': 'Новая катушка: Шаг 1 из 3'
-  'New Spool: Step {} of {}': 'Новая катушка: шаг {} из {}'
   New Version Available: Доступна новая версия
   New fan name: Новое имя вентилятора
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Доступен новый плагин: {}. Включите его в разделе Настройки > Плагины.'
@@ -5336,6 +5335,7 @@ translations:
   'Search %zu spools...': 'Поиск катушек (%zu)...'
   Search vendors...: Поиск производителей...
   Search widgets...: Поиск виджетов...
+  Searching SpoolmanDB...: 'Поиск в SpoolmanDB...'
   Searching...: Поиск...
   Seat: Установить
   Seat a tool by hand: Установить инструмент вручную
@@ -5530,6 +5530,7 @@ translations:
   Single object: 'Один объект'
   Single toggle macro. State is not tracked.: Один макрос переключения. Состояние не отслеживается.
   Size: Размер
+  Size, empty weight, price, location, lot, notes: 'Размер, вес пустой, цена, место, партия, заметки'
   Skew: Перекос
   Skew and shrinkage: Перекос и усадка
   Skinny dip: 'Skinny dip'
@@ -5629,7 +5630,6 @@ translations:
   Spool Tag Reader: 'Считыватель меток катушек'
   Spool Weight (g): Вес катушки (г)
   Spool archived: Катушка архивирована
-  Spool created successfully: Катушка успешно создана
   Spool deleted: Катушка удалена
   'Spool detected: {}': 'Обнаружена катушка: {}'
   "Spool is empty, archive it": "Катушка пуста, архивировать"
@@ -5638,6 +5638,7 @@ translations:
   Spool motor: Мотор катушки
   Spool saved: Катушка сохранена
   Spool scanned: 'Катушка отсканирована'
+  Spool size (g): 'Объём катушки (г)'
   Spool switching per tool and lane: 'Переключение катушек по инструменту и каналу'
   'Spool tag read: {}': 'Прочитана метка катушки: {}'
   Spool wt (g): Вес катушки (г)
@@ -5663,6 +5664,7 @@ translations:
   Spoolman support is off in Happy Hare: "Поддержка Spoolman отключена в Happy Hare"
   Spoolman unavailable — filament weights may be stale: Spoolman недоступен — вес филамента может быть устаревшим
   Spoolman was not configured.: Spoolman не был настроен.
+  SpoolmanDB did not answer.: 'SpoolmanDB не ответил.'
   SpoolmanDB search failed: 'Ошибка поиска в SpoolmanDB'
   Spools: 'Катушки'
   Spools Used on This Printer: Катушки, использованные на этом принтере
@@ -7179,6 +7181,7 @@ translations:
   Use Android native keyboard for text input: Использовать нативную клавиатуру Android для ввода текста
   Use Another Toolhead: 'Другая печатающая головка'
   Use DHCP: 'Использовать DHCP'
+  Use Filament: 'Использовать'
   Use G10/G11 firmware retraction: Использовать аппаратный ретракт G10/G11
   Use Hyperlapse: 'Гиперлапс'
   Use New Address: 'Использовать новый адрес'
@@ -7206,7 +7209,6 @@ translations:
   Velocity and acceleration limits: Ограничения скорости и ускорения
   Vendor: Производитель
   Vendor Name: Название производителя
-  Vendor already exists: Такой производитель уже существует
   'Vendor:': 'Производитель:'
   Verify: Проверить
   Verifying SHA256 checksum...: Проверка контрольной суммы SHA256...
@@ -7767,6 +7769,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': осталось {:.0f} г
   '{:.0f} g of {} · {}%': '{:.0f} г из {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} из {:.0f} г'
   '{:.0f}% similar': 'Сходство {:.0f}%'
   '{:.0f}-{:.0f} Hz sweep': развертка {:.0f}-{:.0f} Гц
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Гц · примерно {} мин'
@@ -8020,7 +8023,6 @@ translations:
   'Add to Spoolman + label': 'Добавить в Spoolman + этикетка'
   'More': 'Ещё'
   Price per kWh: "Цена за кВт·ч"
-  'Price, location, lot, notes': 'Цена, место, партия, заметки'
   'Product': 'Продукт'
   Remaining distance: 'Оставшееся расстояние'
   'Remaining weight': 'Остаток веса'

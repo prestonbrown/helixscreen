@@ -781,44 +781,6 @@ TEST_CASE_METHOD(ViewFixture, "a new spool on an unweighed lane saves as 1 kg",
     CHECK(result->total_weight_g == Catch::Approx(1000.0f));
 }
 
-TEST_CASE_METHOD(ViewFixture, "a new spool picked as a brand's Other is the material tapped",
-                 "[ams_edit_overlay][filament_panel]") {
-    set_spoolman_available(false);
-    SlotInfo lane = untracked_slot();
-    lane.material.clear();
-    lane.brand.clear();
-    std::optional<SlotInfo> result;
-    REQUIRE(overlay.show_for_place(test_screen(),
-                                   recording_place(0, [&](const SlotInfo& r) { result = r; }),
-                                   nullptr, EditorEvent::Entry::Holder, lane));
-    pump(*this);
-    access.click("btn_new_spool");
-    access.call_apply_color(0x00FF00);
-    access.click("filament_tile");
-    const auto& brands = access.panel_brands();
-    const auto esun = std::find(brands.begin(), brands.end(), "eSUN");
-    REQUIRE(esun != brands.end());
-    access.call_brand_chip(static_cast<int>(esun - brands.begin()));
-    // "Other" follows the products; it asks before anything is picked.
-    access.call_product_chip(static_cast<int>(access.panel_product_count()));
-    pump(*this);
-    REQUIRE(access.brand_panel_open());
-    REQUIRE(AmsEditOverlayViewTestAccess::subject_int("ams_edit_pick_asking") == 1);
-    int petg = 0;
-    while (access.subject_text(("ams_edit_product_label_" + std::to_string(petg)).c_str()) !=
-           "PETG") {
-        REQUIRE(++petg < AmsEditOverlayViewTestAccess::subject_int("ams_edit_product_count"));
-    }
-    access.call_product_chip(petg);
-    pump(*this);
-    process_lvgl(400);
-    access.call_assign_local();
-    pump(*this);
-    REQUIRE(result.has_value());
-    CHECK(result->brand == "eSUN");
-    CHECK(result->material == "PETG");
-}
-
 TEST_CASE_METHOD(ViewFixture, "Reset to tag restores identity, not just the color",
                  "[ams_edit_overlay][dropdown][tag]") {
     // The slot opens DRIFTED from the tag (the values firmware last showed);
@@ -2070,6 +2032,27 @@ TEST_CASE_METHOD(SaveAckFixture,
 
     access.click("filament_tile");
     REQUIRE(access.brand_panel_open());
+
+    // A material drops the brands that lack it and opens the first; All keeps the open one.
+    const size_t every_brand = access.panel_brands().size();
+    int tpu = 1;
+    while (access.subject_text(("ams_edit_pick_filter_label_" + std::to_string(tpu)).c_str()) !=
+           "TPU") {
+        REQUIRE(++tpu < AmsEditOverlayViewTestAccess::subject_int("ams_edit_pick_filter_count"));
+    }
+    access.call_pick_filter(tpu);
+    REQUIRE(access.panel_brands().size() > 2); // two brands and + New Brand
+    CHECK(access.panel_brands().size() < every_brand);
+    CHECK(access.brand_selected() == 0);
+    access.call_brand_chip(1);
+    const std::string kept = access.panel_brands()[1];
+    access.call_pick_filter(0);
+    CHECK(access.panel_brands().size() == every_brand);
+    CHECK(access.panel_brands().at(static_cast<size_t>(access.brand_selected())) == kept);
+    access.call_pick_filter(tpu);
+    CHECK(access.brand_selected() == 0);
+    access.call_pick_filter(tpu); // the lit material again is All
+
     const auto& brands = access.panel_brands();
     size_t other = brands.size();
     for (size_t i = 0; i < brands.size(); ++i) {
@@ -2358,6 +2341,9 @@ TEST_CASE_METHOD(CommitViewFixture,
             access.open_page(AmsEditOverlay::kPageSummary);
             access.call_add_new_spool();
             REQUIRE(access.is_new());
+            // The Filament list opens over the empty form.
+            helix::nav::go_back();
+            UpdateQueue::instance().drain();
             CHECK(page_scroll() <= 0);
             set_spoolman_available(false);
             close_editor_overlay();

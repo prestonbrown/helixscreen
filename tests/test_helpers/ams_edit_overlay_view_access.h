@@ -92,6 +92,9 @@ class AmsEditOverlayViewTestAccess {
     int brand_selected() const {
         return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.brand_selected_subject_));
     }
+    void call_pick_filter(int row) {
+        overlay_.handle_pick_filter(row);
+    }
     void call_pick_star(int i) {
         overlay_.handle_pick_star(i);
     }

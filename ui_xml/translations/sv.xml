@@ -95,6 +95,9 @@
   <translation tag="+ Add Preset" sv="+ Lägg till förinställning"/>
   <translation tag="+ Add Printer" sv="+ Lägg till skrivare"/>
   <translation tag="+ New" sv="+ Ny"/>
+  <translation tag="+ New &quot;{}&quot;" sv="+ Ny &quot;{}&quot;"/>
+  <translation tag="+ New Brand" sv="+ Nytt märke"/>
+  <translation tag="+ New Filament" sv="+ Nytt filament"/>
   <translation tag="+1 tool" sv="+1 verktyg"/>
   <translation tag="+{} more" sv="+{} till"/>
   <translation tag="+{} tools" sv="+{} verktyg"/>
@@ -1171,7 +1174,6 @@
   <translation tag="Choose a filament to save this." sv="Välj ett filament för att spara detta."/>
   <translation tag="Choose a lane" sv="Välj en kanal"/>
   <translation tag="Choose a material to save this." sv="Välj ett material för att spara detta."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." sv="Välj ett befintligt filament eller tryck på + Ny för att skapa ett."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." sv="Välj båda axlarna eller en och tryck på ”Mät resonanser”."/>
   <translation tag="Choose display language" sv="Välj visningsspråk"/>
   <translation tag="Choose head" sv="Välj skrivhuvud"/>
@@ -1838,6 +1840,7 @@
   <translation tag="Emergency stop pressed" sv="Nödstopp tryckt"/>
   <translation tag="Empty" sv="Tom"/>
   <translation tag="Empty slots disable the associated functionality" sv="Tomma platser inaktiverar den tillhörande funktionen"/>
+  <translation tag="Empty spool (g)" sv="Tom spole (g)"/>
   <translation tag="Empty: feed filament to load" sv="Tom: mata in filament för inmatning"/>
   <translation tag="Empty: insert filament to load" sv="Tom: för in filament för inmatning"/>
   <translation tag="Enable" sv="Aktivera"/>
@@ -2047,9 +2050,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" sv="Kunde inte ansluta till wifi-nätverket &apos;{}&apos;: {}"/>
   <translation tag="Failed to connect: %s" sv="Anslutningen misslyckades: %s"/>
   <translation tag="Failed to cool down: {}" sv="Kunde inte kyla ned: {}"/>
-  <translation tag="Failed to create filament:" sv="Kunde inte skapa filament:"/>
-  <translation tag="Failed to create spool:" sv="Kunde inte skapa spole:"/>
-  <translation tag="Failed to create vendor:" sv="Kunde inte skapa leverantör:"/>
   <translation tag="Failed to delete file" sv="Kunde inte ta bort filen"/>
   <translation tag="Failed to delete profile" sv="Kunde inte ta bort profilen"/>
   <translation tag="Failed to delete spool" sv="Kunde inte ta bort spolen"/>
@@ -2217,7 +2217,6 @@
   <translation tag="Filament Sensors" sv="Filamentsensorer"/>
   <translation tag="Filament System Error" sv="Fel i filamentsystemet"/>
   <translation tag="Filament Used" sv="Förbrukat filament"/>
-  <translation tag="Filament already exists" sv="Filamentet finns redan"/>
   <translation tag="Filament buffer failure during feed" sv="Filamentbufferten fungerade inte under inmatning"/>
   <translation tag="Filament buffer position against its target" sv="Filamentbuffertens läge jämfört med målläget"/>
   <translation tag="Filament buffer stopped moving" sv="Filamentbufferten slutade röra sig"/>
@@ -2447,6 +2446,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." sv="Fram: kanterna på den långsamma mitten, pausen och den långsamma punkten."/>
   <translation tag="Front: where do the marked spots look cleanest?" sv="Fram: var ser de markerade punkterna renast ut?"/>
   <translation tag="Full" sv="Full"/>
+  <translation tag="Full spool of" sv="Full spole på"/>
   <translation tag="G-code Console" sv="G-kodskonsol"/>
   <translation tag="G-code Preview" sv="Förhandsvisning av G-kod"/>
   <translation tag="G-code commands will appear here" sv="G-kodskommandon visas här"/>
@@ -3622,9 +3622,9 @@
   <translation tag="Never run · required" sv="Aldrig körd · krävs"/>
   <translation tag="Never sleeps" sv="Går aldrig i vila"/>
   <translation tag="New" sv="Ny"/>
+  <translation tag="New Filament" sv="Nytt filament"/>
   <translation tag="New Spool" sv="Ny spole"/>
   <translation tag="New Spool: Step 1 of 3" sv="Ny spole: steg 1 av 3"/>
-  <translation tag="New Spool: Step {} of {}" sv="Ny spole: steg {} av {}"/>
   <translation tag="New Version Available" sv="Ny version tillgänglig"/>
   <translation tag="New fan name" sv="Nytt fläktnamn"/>
   <translation tag="New hardware found" sv="Ny maskinvara hittad"/>
@@ -4045,7 +4045,6 @@
   <translation tag="Orrery" sv="Planetarium"/>
   <translation tag="Oscillating... cycle %d/%d" sv="Oscillerar... cykel %d/%d"/>
   <translation tag="Other" sv="Annat"/>
-  <translation tag="Other {}: which material?" sv="Annat {}: vilket material?"/>
   <translation tag="Outcome" sv="Resultat"/>
   <translation tag="Outline" sv="Kontur"/>
   <translation tag="Output Device" sv="Utmatningsenhet"/>
@@ -4324,7 +4323,6 @@
   <translation tag="Previous IPv4 settings restored" sv="Tidigare IPv4-inställningar återställdes"/>
   <translation tag="Price" sv="Pris"/>
   <translation tag="Price per kWh" sv="Pris per kWh"/>
-  <translation tag="Price, location, lot, notes" sv="Pris, plats, parti, anteckningar"/>
   <translation tag="Price: {}" sv="Pris: {}"/>
   <translation tag="Primary" sv="Primär"/>
   <translation tag="Priming nozzle..." sv="Förmatar munstycket..."/>
@@ -5172,6 +5170,7 @@
   <translation tag="Search spools..." sv="Sök efter spolar..."/>
   <translation tag="Search vendors..." sv="Sök efter leverantörer..."/>
   <translation tag="Search widgets..." sv="Sök efter widgetar..."/>
+  <translation tag="Searching SpoolmanDB..." sv="Söker i SpoolmanDB..."/>
   <translation tag="Searching..." sv="Söker..."/>
   <translation tag="Seat" sv="Sätt på plats"/>
   <translation tag="Seat a tool by hand" sv="Sätt ett verktyg på plats för hand"/>
@@ -5364,6 +5363,7 @@
   <translation tag="Single object" sv="Enskilt objekt"/>
   <translation tag="Single toggle macro. State is not tracked." sv="Ett växlingsmakro. Tillståndet spåras inte."/>
   <translation tag="Size" sv="Storlek"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" sv="Storlek, tomvikt, pris, plats, parti, anteckningar"/>
   <translation tag="Skew" sv="Skevhet"/>
   <translation tag="Skew and shrinkage" sv="Skevhet och krympning"/>
   <translation tag="Skew correction may be different" sv="Skevhetskompensationen kan vara annorlunda"/>
@@ -5472,7 +5472,6 @@
   <translation tag="Spool Tag Reader" sv="Spoltaggläsare"/>
   <translation tag="Spool Weight (g)" sv="Spolvikt (g)"/>
   <translation tag="Spool archived" sv="Spolen arkiverades"/>
-  <translation tag="Spool created successfully" sv="Spolen skapades"/>
   <translation tag="Spool deleted" sv="Spolen togs bort"/>
   <translation tag="Spool detected: {}" sv="Spole upptäckt: {}"/>
   <translation tag="Spool is empty, archive it" sv="Spolen är tom. Arkivera den"/>
@@ -5481,6 +5480,7 @@
   <translation tag="Spool motor" sv="Spolmotor"/>
   <translation tag="Spool saved" sv="Spolen sparades"/>
   <translation tag="Spool scanned" sv="Spolen skannades"/>
+  <translation tag="Spool size (g)" sv="Spolstorlek (g)"/>
   <translation tag="Spool switching per tool and lane" sv="Spolbyte per verktyg och kanal"/>
   <translation tag="Spool tag read: {}" sv="Spoltagg avläst: {}"/>
   <translation tag="Spool wt (g)" sv="Spolvikt (g)"/>
@@ -5509,6 +5509,7 @@
   <translation tag="Spoolman support is off in Happy Hare" sv="Stödet för Spoolman är avstängt i Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" sv="Spoolman är inte tillgängligt. Filamentvikterna kan vara inaktuella"/>
   <translation tag="Spoolman was not configured." sv="Spoolman konfigurerades inte."/>
+  <translation tag="SpoolmanDB did not answer." sv="SpoolmanDB svarade inte."/>
   <translation tag="SpoolmanDB search failed" sv="Sökningen i SpoolmanDB misslyckades"/>
   <translation tag="Spools" sv="Spolar"/>
   <translation tag="Spools Used on This Printer" sv="Spolar som används på den här skrivaren"/>
@@ -6958,6 +6959,7 @@
   <translation tag="Use Android native keyboard for text input" sv="Använd Androids inbyggda tangentbord för textinmatning"/>
   <translation tag="Use Another Toolhead" sv="Använd ett annat skrivhuvud"/>
   <translation tag="Use DHCP" sv="Använd DHCP"/>
+  <translation tag="Use Filament" sv="Använd filament"/>
   <translation tag="Use G10/G11 firmware retraction" sv="Använd G10/G11 för indragning i fast programvara"/>
   <translation tag="Use Hyperlapse" sv="Använd hyperlapse"/>
   <translation tag="Use Measured" sv="Använd mätt"/>
@@ -6999,7 +7001,6 @@
   <translation tag="Velocity and acceleration limits" sv="Hastighets- och accelerationsgränser"/>
   <translation tag="Vendor" sv="Leverantör"/>
   <translation tag="Vendor Name" sv="Leverantörsnamn"/>
-  <translation tag="Vendor already exists" sv="Leverantören finns redan"/>
   <translation tag="Vendor:" sv="Leverantör:"/>
   <translation tag="Verify" sv="Verifiera"/>
   <translation tag="Verifying SHA256 checksum..." sv="Verifierar SHA256-kontrollsumma..."/>
@@ -7569,6 +7570,7 @@
   <translation tag="{2}" sv="{2}"/>
   <translation tag="{:.0f} g left" sv="{:.0f} g kvar"/>
   <translation tag="{:.0f} g of {} · {}%" sv="{:.0f} g av {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" sv="{:.0f} av {:.0f} g"/>
   <translation tag="{:.0f}% similar" sv="{:.0f}% likhet"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" sv="{:.0f}–{:.0f} Hz svep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" sv="{:.0f}–{:.0f} Hz · cirka {} min"/>

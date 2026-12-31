@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" ja="+ プリセットを追加"/>
   <translation tag="+ Add Printer" ja="+ プリンターを追加"/>
   <translation tag="+ New" ja="+ 新規"/>
+  <translation tag="+ New &quot;{}&quot;" ja="+ 新規「{}」"/>
+  <translation tag="+ New Brand" ja="+ 新しいブランド"/>
+  <translation tag="+ New Filament" ja="+ 新しいフィラメント"/>
   <translation tag="+1 tool" ja="+1 ツール"/>
   <translation tag="+{} more" ja="他{}件"/>
   <translation tag="+{} tools" ja="+{} ツール"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." ja="保存するにはフィラメントを選択してください。"/>
   <translation tag="Choose a lane" ja="レーンを選択"/>
   <translation tag="Choose a material to save this." ja="保存するには素材を選択してください。"/>
-  <translation tag="Choose an existing filament, or tap + New to create one." ja="既存のフィラメントを選択するか、+ 新規をタップして作成してください。"/>
   <translation tag="Choose both axes or one, then tap Measure resonances." ja="両軸か片軸を選び、「共振を測定」をタップします。"/>
   <translation tag="Choose display language" ja="表示言語を選択"/>
   <translation tag="Choose head" ja="ヘッドを選択"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" ja="緊急停止が押されました"/>
   <translation tag="Empty" ja="空"/>
   <translation tag="Empty slots disable the associated functionality" ja="空のスロットは関連機能を無効にします"/>
+  <translation tag="Empty spool (g)" ja="空スプール (g)"/>
   <translation tag="Empty: feed filament to load" ja="空です: フィラメントを送って装填"/>
   <translation tag="Empty: insert filament to load" ja="空です: フィラメントを挿入して装填"/>
   <translation tag="Enable" ja="有効化"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" ja="WiFi ネットワーク &apos;{}&apos; に接続できませんでした: {}"/>
   <translation tag="Failed to connect: %s" ja="接続に失敗: %s"/>
   <translation tag="Failed to cool down: {}" ja="冷却に失敗しました: {}"/>
-  <translation tag="Failed to create filament:" ja="フィラメントの作成に失敗:"/>
-  <translation tag="Failed to create spool:" ja="スプールの作成に失敗:"/>
-  <translation tag="Failed to create vendor:" ja="ベンダーの作成に失敗:"/>
   <translation tag="Failed to delete file" ja="ファイルの削除に失敗しました"/>
   <translation tag="Failed to delete profile" ja="プロファイルの削除に失敗しました"/>
   <translation tag="Failed to delete spool" ja="スプールの削除に失敗しました"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" ja="フィラメントセンサー"/>
   <translation tag="Filament System Error" ja="フィラメントシステムエラー"/>
   <translation tag="Filament Used" ja="使用済みフィラメント"/>
-  <translation tag="Filament already exists" ja="フィラメントはすでに存在します"/>
   <translation tag="Filament buffer failure during feed" ja="送り出し中にフィラメントバッファーが異常になりました"/>
   <translation tag="Filament buffer position against its target" ja="目標に対するフィラメントバッファーの位置"/>
   <translation tag="Filament buffer stopped moving" ja="フィラメントバッファーが動かなくなりました"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." ja="手前: 遅い中央部の端、一時停止、遅い箇所。"/>
   <translation tag="Front: where do the marked spots look cleanest?" ja="手前: 印のついた箇所が最もきれいに見えるのはどこですか？"/>
   <translation tag="Full" ja="フル"/>
+  <translation tag="Full spool of" ja="満量スプール"/>
   <translation tag="G-code Console" ja="G-code コンソール"/>
   <translation tag="G-code Preview" ja="G-code プレビュー"/>
   <translation tag="G-code commands will appear here" ja="G-code コマンドがここに表示されます"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" ja="未実行 · 必須"/>
   <translation tag="Never sleeps" ja="スリープしない"/>
   <translation tag="New" ja="新規"/>
+  <translation tag="New Filament" ja="新しいフィラメント"/>
   <translation tag="New Spool" ja="新規スプール"/>
   <translation tag="New Spool: Step 1 of 3" ja="新しいスプール: ステップ 1 / 3"/>
-  <translation tag="New Spool: Step {} of {}" ja="新規スプール: ステップ {} / {}"/>
   <translation tag="New Version Available" ja="新バージョンあり"/>
   <translation tag="New fan name" ja="新しいファン名"/>
   <translation tag="New hardware found" ja="新しいハードウェアが見つかりました"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" ja="太陽系儀"/>
   <translation tag="Oscillating... cycle %d/%d" ja="振動中... サイクル %d/%d"/>
   <translation tag="Other" ja="その他"/>
-  <translation tag="Other {}: which material?" ja="{} のその他: 材料は？"/>
   <translation tag="Outcome" ja="結果"/>
   <translation tag="Outline" ja="アウトライン"/>
   <translation tag="Output Device" ja="出力デバイス"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" ja="以前のIPv4設定を復元しました"/>
   <translation tag="Price" ja="価格"/>
   <translation tag="Price per kWh" ja="kWh単価"/>
-  <translation tag="Price, location, lot, notes" ja="価格、場所、ロット、メモ"/>
   <translation tag="Price: {}" ja="価格: {}"/>
   <translation tag="Primary" ja="プライマリ"/>
   <translation tag="Priming nozzle..." ja="ノズルをプライム中..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." ja="スプール検索..."/>
   <translation tag="Search vendors..." ja="ベンダーを検索..."/>
   <translation tag="Search widgets..." ja="ウィジェットを検索..."/>
+  <translation tag="Searching SpoolmanDB..." ja="SpoolmanDB を検索中..."/>
   <translation tag="Searching..." ja="検索中..."/>
   <translation tag="Seat" ja="装着"/>
   <translation tag="Seat a tool by hand" ja="ツールを手で装着"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" ja="オブジェクト1個"/>
   <translation tag="Single toggle macro. State is not tracked." ja="単一のトグルマクロ。状態は追跡されません。"/>
   <translation tag="Size" ja="サイズ"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" ja="サイズ、空重量、価格、場所、ロット、メモ"/>
   <translation tag="Skew" ja="スキュー"/>
   <translation tag="Skew and shrinkage" ja="スキューと収縮"/>
   <translation tag="Skew correction may be different" ja="スキュー補正が異なる可能性があります"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" ja="スプールタグリーダー"/>
   <translation tag="Spool Weight (g)" ja="スプール重量（g）"/>
   <translation tag="Spool archived" ja="スプールをアーカイブしました"/>
-  <translation tag="Spool created successfully" ja="スプールを作成しました"/>
   <translation tag="Spool deleted" ja="スプールを削除しました"/>
   <translation tag="Spool detected: {}" ja="スプールを検出: {}"/>
   <translation tag="Spool is empty, archive it" ja="スプールは空です。アーカイブ"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" ja="スプールモーター"/>
   <translation tag="Spool saved" ja="スプールを保存しました"/>
   <translation tag="Spool scanned" ja="スプールをスキャンしました"/>
+  <translation tag="Spool size (g)" ja="スプール容量 (g)"/>
   <translation tag="Spool switching per tool and lane" ja="ツールとレーンごとのスプール切り替え"/>
   <translation tag="Spool tag read: {}" ja="スプールのタグを読み取りました: {}"/>
   <translation tag="Spool wt (g)" ja="スプール重量 (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" ja="Happy Hare の Spoolman サポートはオフです"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" ja="Spoolmanが利用できません — フィラメント重量が古い可能性があります"/>
   <translation tag="Spoolman was not configured." ja="Spoolman は設定されていませんでした。"/>
+  <translation tag="SpoolmanDB did not answer." ja="SpoolmanDB が応答しませんでした。"/>
   <translation tag="SpoolmanDB search failed" ja="SpoolmanDB の検索に失敗しました"/>
   <translation tag="Spools" ja="スプール"/>
   <translation tag="Spools Used on This Printer" ja="このプリンターで使ったスプール"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" ja="テキスト入力に Android ネイティブキーボードを使用"/>
   <translation tag="Use Another Toolhead" ja="別のツールヘッドを使用"/>
   <translation tag="Use DHCP" ja="DHCPを使用"/>
+  <translation tag="Use Filament" ja="このフィラメントを使う"/>
   <translation tag="Use G10/G11 firmware retraction" ja="G10/G11 ファームウェアリトラクションを使用"/>
   <translation tag="Use Hyperlapse" ja="ハイパーラプスを使う"/>
   <translation tag="Use Measured" ja="測定値を使用"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" ja="速度と加速度の制限"/>
   <translation tag="Vendor" ja="ベンダー"/>
   <translation tag="Vendor Name" ja="ベンダー名"/>
-  <translation tag="Vendor already exists" ja="ベンダーはすでに存在します"/>
   <translation tag="Vendor:" ja="ベンダー："/>
   <translation tag="Verify" ja="確認"/>
   <translation tag="Verifying SHA256 checksum..." ja="SHA256 チェックサムを検証中..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" ja="{2}"/>
   <translation tag="{:.0f} g left" ja="残り {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" ja="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" ja="{:.0f} / {:.0f} g"/>
   <translation tag="{:.0f}% similar" ja="類似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ja="{:.0f}-{:.0f} Hz スイープ"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ja="{:.0f}-{:.0f} Hz · 約{}分"/>

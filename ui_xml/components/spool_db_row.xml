@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One SpoolmanDB result of the lane editor's Filament panel: color swatch, filament name, and
+     brand, material and spool size under it. A tap picks it (ams_edit_db_cb, `index`). -->
+<component>
+  <api>
+    <prop name="index" type="string" default="0"/>
+  </api>
+  <styles>
+    <style name="db_row_bg" bg_color="#elevated_bg" bg_opa="255" border_width="0"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="content" style_min_height="#button_height" style_radius="#border_radius"
+        style_pad_hor="#space_sm" style_pad_ver="#space_xxs" flex_flow="row" style_flex_cross_place="center"
+        style_pad_gap="#space_sm" scrollable="false" clickable="true">
+    <style name="db_row_bg"/>
+    <style name="styles.press_wash" selector="pressed"/>
+    <color_swatch color_subject="ams_edit_db_color_${index}"
+                  colors_subject="ams_edit_db_multi_${index}" size="#swatch_grid_size" hit="0" reach="0"
+                  clickable="false" bubble="true"/>
+    <lv_obj width="1"
+            height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
+            style_border_width="0" scrollable="false" clickable="false" event_bubble="true">
+      <text_body width="100%"
+                 bind_text="ams_edit_db_title_${index}" long_mode="dots" clickable="false" event_bubble="true"/>
+      <text_small width="100%"
+                  bind_text="ams_edit_db_detail_${index}" long_mode="dots" style_text_color="#text_muted"
+                  clickable="false" event_bubble="true"/>
+    </lv_obj>
+    <event_cb trigger="clicked" callback="ams_edit_db_cb" user_data="$index"/>
+  </view>
+</component>

@@ -123,7 +123,6 @@ void SpoolForm::reseed_details() {
     detail_original.filament_name = working.spool_name;
     detail_original.remaining_weight_g = working.remaining_weight_g;
     detail_original.initial_weight_g = working.total_weight_g;
-    detail_original.spool_weight_g = working.total_weight_g;
     detail_working = detail_original;
     details_spool_id = 0;
 }
@@ -221,6 +220,7 @@ bool SpoolForm::spool_dirty() const {
     const bool details_dirty = detail_working.price != detail_original.price ||
                                detail_working.location != detail_original.location ||
                                detail_working.lot_nr != detail_original.lot_nr ||
+                               detail_working.spool_weight_g != detail_original.spool_weight_g ||
                                detail_working.comment != detail_original.comment;
     return identity_dirty || fields.remaining || details_dirty;
 }
@@ -258,21 +258,44 @@ void SpoolForm::stage_selection(const printer::FilamentCatalog* catalog) {
     working.brand = helix::text_io::equals_ignore_case(sel.brand, "Generic")
                         ? std::string("Generic")
                         : sel.brand;
-    if (!sel.product_id.empty()) {
-        if (const auto* ef = catalog->resolve_id(sel.product_id)) {
-            working.nozzle_temp_min = ef->nozzle_min;
-            working.nozzle_temp_max = ef->nozzle_max;
-            working.nozzle_temp_recommended = ef->nozzle_recommended;
-            working.bed_temp = ef->bed_temp;
-            working.catalog_id = ef->id;
-            working.product_name = ef->name;
-            // A Spoolman name describes the spool the old identity named.
-            helix::ams::drop_stale_spool_name(original, working);
-            return;
+    if (const auto* ef = product(catalog)) {
+        const bool custom = custom_product && ef == &*custom_product;
+        // A custom entry may state no temperatures: the material's stand in for those.
+        if (custom) {
+            apply_material_defaults(type);
         }
+        const auto take = [custom](int& into, int value) {
+            if (!custom || value > 0) {
+                into = value;
+            }
+        };
+        take(working.nozzle_temp_min, ef->nozzle_min);
+        take(working.nozzle_temp_max, ef->nozzle_max);
+        take(working.nozzle_temp_recommended, ef->nozzle_recommended);
+        take(working.bed_temp, ef->bed_temp);
+        working.catalog_id = custom ? std::string() : ef->id;
+        working.product_name = ef->name;
+        // A Spoolman name describes the spool the old identity named.
+        helix::ams::drop_stale_spool_name(original, working);
+        return;
     }
     apply_material_defaults(type);
     helix::ams::drop_stale_spool_name(original, working);
+}
+
+const printer::EffectiveFilament*
+SpoolForm::product(const printer::FilamentCatalog* catalog) const {
+    if (sel.product_id.empty()) {
+        return nullptr;
+    }
+    if (custom_product && custom_product->id == sel.product_id) {
+        return &*custom_product;
+    }
+    return catalog ? catalog->resolve_id(sel.product_id) : nullptr;
+}
+
+void SpoolForm::remember_record(const std::string& name, float density, bool any_color) {
+    picked_record = PickedRecord{name, density, draft_colors(), product_key(sel), any_color};
 }
 
 void SpoolForm::stage_pending_color() {
@@ -308,6 +331,11 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
     change.base = original;
     change.wanted = working;
     change.op = op;
+    if (picked_record && picked_record->product_key == product_key(sel) &&
+        (picked_record->any_color || picked_record->colors == draft_colors())) {
+        change.record_name = picked_record->name;
+        change.record_density = picked_record->density;
+    }
     if (contradicts) {
         change.contradicting_record = detail_original;
     }
@@ -320,6 +348,11 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
             nlohmann::json filament_patch;
             SpoolmanSlotSaver::build_spool_patches(detail_original, detail_working,
                                                    change.details_patch, filament_patch);
+            // Spoolman counts what is left down from the size, so a new size states both.
+            if (change.details_patch.contains("initial_weight") &&
+                working.remaining_weight_g >= 0) {
+                change.details_patch["remaining_weight"] = working.remaining_weight_g;
+            }
         } else {
             change.details_held_back = true;
         }

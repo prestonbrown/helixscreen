@@ -119,7 +119,7 @@ void SpoolmanPanel::register_callbacks() {
                  return;
              }
 #if !defined(HELIX_PLATFORM_ESP32)
-             panel.add_spool();
+             panel.add_spool_by_hand();
 #endif
          }},
         {"on_spoolman_search_changed",
@@ -265,7 +265,7 @@ void SpoolmanPanel::on_activate() {
     } else {
         // Uncovered (an edit saved, a print ended): the same list again, reloaded where it
         // stands, under the same filters.
-        preserve_scroll_ = true;
+        preserve_scroll_ = !std::exchange(show_top_, false);
         load_spools(/*quiet=*/true);
     }
 

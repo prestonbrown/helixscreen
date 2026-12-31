@@ -671,6 +671,57 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
     }
 }
 
+TEST_CASE_METHOD(QueueFixture, "a new brand and filament are made once over a retry",
+                 "[live_save][ams]") {
+    describe_lane(1, "PETG", 1000.0f);
+    client.spoolman_mock().next_created_spool_id = 500;
+    SpoolChange add = change_for(1, SpoolOp::CreateSpoolman);
+    add.wanted.brand = "Push Plastic";
+    add.record_name = "Matte Black";
+    const auto& mock = client.spoolman_mock();
+
+    client.lose_new_spools = true;
+    submit_watched(add);
+    settle();
+    client.lose_new_spools = false;
+    submit_watched(add);
+    settle();
+
+    CHECK(mock.created_vendors.size() == 1);
+    REQUIRE(mock.created_filaments.size() == 1);
+    CHECK(mock.created_filaments[0]["name"] == "Matte Black");
+    CHECK(mock.created_spools.size() == 1);
+    CHECK(lane(1).spoolman_id == 500);
+
+    // Another filament of that brand, typed in another case, goes under the same vendor.
+    describe_lane(2, "ABS");
+    client.spoolman_mock().next_created_spool_id = 501;
+    SpoolChange other = change_for(2, SpoolOp::CreateSpoolman);
+    other.wanted.brand = "PUSH plastic";
+    submit_watched(other);
+    settle();
+    CHECK(mock.created_vendors.size() == 1);
+    CHECK(mock.created_filaments.size() == 2);
+}
+
+TEST_CASE_METHOD(QueueFixture, "a new coaxial translucent spool sends every color and how they run",
+                 "[live_save][ams]") {
+    describe_lane(1, "PLA", 1000.0f);
+    SpoolChange add = change_for(1, SpoolOp::CreateSpoolman);
+    add.wanted.brand = "Push Plastic";
+    add.wanted.color_rgb = 0xFF0000;
+    add.wanted.multi_color_hexes = "#FF0000,#0000FF";
+    add.wanted.color_mode = "coaxial";
+    add.wanted.translucent = true;
+    submit_watched(add);
+    settle();
+
+    const auto& made = client.spoolman_mock().created_filaments;
+    REQUIRE(made.size() == 1);
+    CHECK(made[0]["multi_color_hexes"] == "FF000080,0000FF80");
+    CHECK(made[0]["multi_color_direction"] == "coaxial");
+}
+
 TEST_CASE_METHOD(QueueFixture, "a spool Spoolman already has is offered before a new one is made",
                  "[live_save][ams][spool_match]") {
     // The dialog is the app's XML; the theme behind it initializes with no screen up.

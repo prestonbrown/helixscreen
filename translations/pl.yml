@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Nie cofnięto: {} zmienił się od tego zapisu.'
   'Now tap every other band you would accept': 'Teraz dotknij pozostałych pasów, które są do przyjęcia'
   'Only one band is marked': 'Zaznaczono tylko jeden pas'
-  'Other {}: which material?': 'Inny {}: jaki materiał?'
   Reset to Tag: 'Przywróć z tagu'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Pozostałe prędkości zostaną zapisane jako te, których należy unikać. Zaznacz wszystkie pasy, które są do przyjęcia.'
   'Tap the highest number whose lines are still joined': 'Dotknij najwyższej liczby, której linie są nadal złączone'
@@ -177,6 +176,9 @@ translations:
   + Add Preset: + Dodaj preset
   + Add Printer: + Dodaj drukarkę
   + New: + Nowy
+  + New "{}": '+ Nowe „{}”'
+  + New Brand: '+ Nowa marka'
+  + New Filament: '+ Nowy filament'
   +1 tool: +1 narzędzie
   +{} more: +{} więcej
   +{} tools: +{} narzędzia
@@ -1273,7 +1275,6 @@ translations:
   Choose Filament: Wybierz filament
   Choose Layer: Wybierz warstwę
   Choose Model: Wybierz model
-  Choose an existing filament, or tap + New to create one.: Wybierz istniejący filament albo dotknij + Nowy, aby utworzyć nowy.
   Choose both axes or one, then tap Measure resonances.: 'Wybierz obie osie lub jedną, potem „Zmierz rezonanse”.'
   Choose display language: Wybierz język ekranu
   Choose head: Wybierz głowicę
@@ -1992,6 +1993,7 @@ translations:
   Emergency stop pressed: Naciśnięto zatrzymanie awaryjne
   Empty: Pusty
   Empty slots disable the associated functionality: Puste sloty wyłączają powiązaną funkcję
+  Empty spool (g): 'Pusta szpula (g)'
   'Empty: feed filament to load': "Pusto: podaj filament, aby załadować"
   'Empty: insert filament to load': 'Pusto: włóż filament, aby załadować'
   Enable: Włącz
@@ -2199,9 +2201,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'Nie udało się połączyć z siecią Wi-Fi „{}”: {}'
   'Failed to connect: %s': 'Nie udało się połączyć: %s'
   'Failed to cool down: {}': 'Nie udało się ostudzić: {}'
-  'Failed to create filament:': 'Nie udało się utworzyć filamentu:'
-  'Failed to create spool:': 'Nie udało się utworzyć szpuli:'
-  'Failed to create vendor:': 'Nie udało się utworzyć producenta:'
   Failed to delete file: Nie udało się usunąć pliku
   Failed to delete profile: Nie udało się usunąć profilu
   Failed to delete spool: Nie udało się usunąć szpuli
@@ -2387,7 +2386,6 @@ translations:
   Filament Sensors: Czujniki filamentu
   Filament System Error: Błąd systemu filamentu
   Filament Used: Zużyty filament
-  Filament already exists: Filament już istnieje
   Filament buffer failure during feed: Awaria bufora filamentu podczas podawania
   Filament buffer position against its target: Pozycja bufora filamentu względem celu
   Filament buffer stopped moving: Bufor filamentu przestał się ruszać
@@ -2615,6 +2613,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': 'Przód: krawędzie wolnego środka, pauza i wolne miejsce.'
   'Front: where do the marked spots look cleanest?': 'Przód: gdzie oznaczone miejsca wyglądają najczyściej?'
   Full: Pełna
+  Full spool of: 'Pełna szpula'
   G-code Console: Konsola G-code
   G-code Preview: Podgląd G-code
   G-code commands will appear here: Tu pojawią się polecenia G-code
@@ -3862,9 +3861,9 @@ translations:
   Never run · required: Nigdy nie uruchomiono · wymagane
   Never sleeps: Nigdy nie usypia
   New: 'Nowe'
+  New Filament: 'Nowy filament'
   New Spool: Nowa szpula
   'New Spool: Step 1 of 3': 'Nowa szpula: krok 1 z 3'
-  'New Spool: Step {} of {}': 'Nowa szpula: krok {} z {}'
   New Version Available: Dostępna nowa wersja
   New fan name: Nowa nazwa wentylatora
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Dostępna nowa wtyczka: {}. Włącz ją w Ustawienia > Wtyczki.'
@@ -4579,7 +4578,6 @@ translations:
   Previous IPv4 settings restored: Przywrócono poprzednie ustawienia IPv4
   Price: Cena
   Price per kWh: Cena za kWh
-  Price, location, lot, notes: Cena, lokalizacja, partia, notatki
   'Price: {}': 'Cena: {}'
   Primary: Główny
   Priming nozzle...: Napełnianie dyszy...
@@ -5427,6 +5425,7 @@ translations:
   'Search %zu spools...': 'Szukaj wśród szpul (%zu)...'
   Search vendors...: Szukaj producentów...
   Search widgets...: Szukaj widżetów...
+  Searching SpoolmanDB...: 'Przeszukiwanie SpoolmanDB...'
   Searching...: Wyszukiwanie...
   Seat: Osadź
   Seat a tool by hand: Osadź narzędzie ręcznie
@@ -5621,6 +5620,7 @@ translations:
   Single object: Pojedynczy obiekt
   Single toggle macro. State is not tracked.: Jedno makro przełączające. Stan nie jest śledzony.
   Size: Rozmiar
+  Size, empty weight, price, location, lot, notes: 'Rozmiar, waga pustej, cena, miejsce, partia, notatki'
   Skew: Przekos
   Skew and shrinkage: Przekos i skurcz
   Skinny dip: 'Skinny dip'
@@ -5720,7 +5720,6 @@ translations:
   Spool Tag Reader: 'Czytnik tagów szpul'
   Spool Weight (g): Waga szpuli (g)
   Spool archived: Szpula zarchiwizowana
-  Spool created successfully: Szpula utworzona
   Spool deleted: Szpula usunięta
   'Spool detected: {}': 'Wykryto szpulę: {}'
   "Spool is empty, archive it": "Szpula pusta, zarchiwizuj ją"
@@ -5729,6 +5728,7 @@ translations:
   Spool motor: Silnik szpuli
   Spool saved: Szpula zapisana
   Spool scanned: 'Zeskanowano szpulę'
+  Spool size (g): 'Rozmiar szpuli (g)'
   Spool switching per tool and lane: Przełączanie szpul na narzędzie i tor
   'Spool tag read: {}': 'Odczytano tag szpuli: {}'
   Spool wt (g): Waga szp. (g)
@@ -5754,6 +5754,7 @@ translations:
   Spoolman support is off in Happy Hare: Obsługa Spoolman jest wyłączona w Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman niedostępny — wagi filamentu mogą być nieaktualne
   Spoolman was not configured.: Spoolman nie był skonfigurowany.
+  SpoolmanDB did not answer.: 'SpoolmanDB nie odpowiedział.'
   SpoolmanDB search failed: Wyszukiwanie w SpoolmanDB nieudane
   Spools: Szpule
   Spools Used on This Printer: Szpule używane na tej drukarce
@@ -7286,6 +7287,7 @@ translations:
   Use Android native keyboard for text input: Używaj natywnej klawiatury Androida do wpisywania tekstu
   Use Another Toolhead: Użyj innej głowicy
   Use DHCP: Użyj DHCP
+  Use Filament: 'Użyj filamentu'
   Use G10/G11 firmware retraction: Używaj retrakcji firmware G10/G11
   Use Hyperlapse: Użyj Hyperlapse
   Use New Address: Użyj nowego adresu
@@ -7314,7 +7316,6 @@ translations:
   Velocity and acceleration limits: Limity prędkości i przyspieszenia
   Vendor: Producent
   Vendor Name: Nazwa producenta
-  Vendor already exists: Producent już istnieje
   'Vendor:': 'Producent:'
   Verify: Sprawdź
   Verifying SHA256 checksum...: Sprawdzanie sumy SHA256...
@@ -7876,6 +7877,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': Pozostało {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g z {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} z {:.0f} g'
   '{:.0f}% similar': '{:.0f}% podobieństwa'
   '{:.0f}-{:.0f} Hz sweep': Przemiatanie {:.0f}-{:.0f} Hz
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · około {} min'

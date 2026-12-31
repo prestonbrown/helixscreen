@@ -2,8 +2,9 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The lane editor's Filament panel, its own overlay over the editor: a search
-     and material chips on top, brands on the left, the chosen brand's products on
-     the right. A tap on a product picks it and returns. The data and callbacks
+     on top, then materials, brands and the chosen brand's products side by side
+     (portrait: materials a row above the other two). A tap on a product picks it
+     and returns. The data and callbacks
      belong to AmsEditOverlay (ams_edit_brand_*, ams_edit_product_*,
      ams_edit_pick_*); Back drops the pick. -->
 <component>
@@ -24,12 +25,31 @@
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
-      <!-- One chip per material, built from C++ (build_material_chips): scrolls sideways. -->
+      <!-- Portrait has no width for three lists: the materials scroll sideways above. -->
       <lv_obj name="material_row"
               width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" scroll_dir="hor"
-              scrollbar_mode="off"/>
+              scrollbar_mode="off">
+        <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
+        <repeat count="ams_edit_pick_filter_count">
+          <ams_edit_pick_row index="${i}"
+                             label_subject="ams_edit_pick_filter_label_${i}" selected_subject="ams_edit_pick_filter"
+                             selected_value="${i}" callback="ams_edit_pick_filter_cb" row_width="content"
+                             name_width="content" name_grow="0"/>
+        </repeat>
+      </lv_obj>
       <lv_obj name="brand_columns"
               width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
+        <lv_obj name="material_column"
+                width="1" height="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
+          <style name="pick_scrollbar_edge" selector="scrollbar"/>
+          <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
+          <repeat count="ams_edit_pick_filter_count">
+            <ams_edit_pick_row index="${i}"
+                               label_subject="ams_edit_pick_filter_label_${i}" selected_subject="ams_edit_pick_filter"
+                               selected_value="${i}" callback="ams_edit_pick_filter_cb"/>
+          </repeat>
+        </lv_obj>
         <lv_obj name="brand_column"
                 width="1" height="100%" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                 style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
@@ -44,13 +64,12 @@
         <lv_obj name="product_side"
                 width="1" height="100%" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
                 scrollable="false">
-          <!-- What "Other" asks, above the materials it offers. -->
-          <lv_obj name="pick_prompt_row"
-                  width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
-                  style_flex_track_place="center" style_pad_all="0" scrollable="false" hidden="true">
-            <bind_flag_if_eq subject="ams_edit_pick_asking" flag="hidden" ref_value="0"/>
-            <text_body name="pick_prompt" width="100%" bind_text="ams_edit_pick_prompt" long_mode="dots"/>
-          </lv_obj>
+          <!-- What the SpoolmanDB column says while it has no rows. -->
+          <text_small name="db_note"
+                      width="100%" bind_text="ams_edit_db_note" long_mode="wrap" style_text_color="#text_muted"
+                      hidden="true">
+            <bind_flag_if_eq subject="ams_edit_db_note_shown" flag="hidden" ref_value="0"/>
+          </text_small>
           <lv_obj name="product_column"
                   width="100%" height="1" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                   style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
@@ -62,6 +81,9 @@
                                  selected_subject="ams_edit_product_selected" selected_value="${i}"
                                  callback="ams_edit_product_chip_cb" star_subject="ams_edit_product_star_${i}"
                                  star_callback="ams_edit_pick_star_cb"/>
+            </repeat>
+            <repeat count="ams_edit_db_count">
+              <spool_db_row index="${i}"/>
             </repeat>
           </lv_obj>
         </lv_obj>

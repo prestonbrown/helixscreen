@@ -862,7 +862,6 @@ src/ui/ui_work_counter.cpp
 src/ui/printers/ui_nav_printer_badge.cpp
 src/ui/components/ui_navbar_button.cpp
 src/ui/filament/ui_new_filament_overlay.cpp
-src/ui/filament/ui_new_vendor_overlay.cpp
 src/ui/notify/ui_notification.cpp
 src/ui/notify/ui_notification_badge.cpp
 src/ui/notify/ui_notification_history.cpp
@@ -981,7 +980,6 @@ src/ui/filament/spool_vents.cpp
 src/ui/filament/ui_spool_canvas.cpp
 src/ui/filament/ui_spool_drawing.cpp
 src/ui/filament/ui_spool_row.cpp
-src/ui/filament/ui_spool_wizard.cpp
 src/spoolman/spoolman_catalog_search.cpp
 src/spoolman/spool_tag_pairings.cpp
 src/spoolman/spoolman_types.cpp

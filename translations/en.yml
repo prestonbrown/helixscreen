@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Not undone: {} changed since that save.'
   'Now tap every other band you would accept': 'Now tap every other band you would accept'
   'Only one band is marked': 'Only one band is marked'
-  'Other {}: which material?': 'Other {}: which material?'
   Reset to Tag: 'Reset to Tag'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'The other speeds will be saved as ones to avoid. Mark every band you would accept.'
   'Tap the highest number whose lines are still joined': 'Tap the highest number whose lines are still joined'
@@ -177,6 +176,9 @@ translations:
   + Add Preset: + Add Preset
   + Add Printer: + Add Printer
   + New: + New
+  + New "{}": + New "{}"
+  + New Brand: + New Brand
+  + New Filament: + New Filament
   +1 tool: +1 tool
   +{} more: +{} more
   +{} tools: +{} tools
@@ -1274,7 +1276,6 @@ translations:
   Choose Filament: Choose Filament
   Choose Layer: Choose Layer
   Choose Model: Choose Model
-  Choose an existing filament, or tap + New to create one.: Choose an existing filament, or tap + New to create one.
   Choose both axes or one, then tap Measure resonances.: Choose both axes or one, then tap Measure resonances.
   Choose display language: Choose display language
   Choose head: Choose head
@@ -1987,6 +1988,7 @@ translations:
   Emergency stop pressed: Emergency stop pressed
   Empty: Empty
   Empty slots disable the associated functionality: Empty slots disable the associated functionality
+  Empty spool (g): Empty spool (g)
   'Empty: feed filament to load': 'Empty: feed filament to load'
   'Empty: insert filament to load': 'Empty: insert filament to load'
   Enable: Enable
@@ -2194,9 +2196,6 @@ translations:
   "Failed to connect to WiFi network '{}': {}": "Failed to connect to WiFi network '{}': {}"
   'Failed to connect: %s': 'Failed to connect: %s'
   'Failed to cool down: {}': 'Failed to cool down: {}'
-  'Failed to create filament:': 'Failed to create filament:'
-  'Failed to create spool:': 'Failed to create spool:'
-  'Failed to create vendor:': 'Failed to create vendor:'
   Failed to delete file: Failed to delete file
   Failed to delete profile: Failed to delete profile
   Failed to delete spool: Failed to delete spool
@@ -2366,7 +2365,6 @@ translations:
   Filament Sensors: Filament Sensors
   Filament System Error: Filament System Error
   Filament Used: Filament Used
-  Filament already exists: Filament already exists
   Filament buffer failure during feed: Filament buffer failure during feed
   Filament buffer position against its target: 'Filament buffer position against its target'
   Filament buffer stopped moving: Filament buffer stopped moving
@@ -2594,6 +2592,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': 'Front: the edges of the slow middle, the pause and the slow spot.'
   'Front: where do the marked spots look cleanest?': 'Front: where do the marked spots look cleanest?'
   Full: Full
+  Full spool of: Full spool of
   G-code Console: G-code Console
   G-code Preview: G-code Preview
   G-code commands will appear here: G-code commands will appear here
@@ -3761,9 +3760,9 @@ translations:
   Never run · required: Never run · required
   Never sleeps: Never sleeps
   New: New
+  New Filament: New Filament
   New Spool: New Spool
   'New Spool: Step 1 of 3': 'New Spool: Step 1 of 3'
-  'New Spool: Step {} of {}': 'New Spool: Step {} of {}'
   New Version Available: New Version Available
   New fan name: New fan name
   'New plugin available: {}. Enable it in Settings > Plugins.': 'New plugin available: {}. Enable it in Settings > Plugins.'
@@ -4470,7 +4469,6 @@ translations:
   Previous IPv4 settings restored: Previous IPv4 settings restored
   Price: Price
   Price per kWh: Price per kWh
-  Price, location, lot, notes: Price, location, lot, notes
   'Price: {}': 'Price: {}'
   Primary: Primary
   'Priming nozzle...': 'Priming nozzle...'
@@ -5313,6 +5311,7 @@ translations:
   'Search %zu spools...': 'Search %zu spools...'
   Search vendors...: Search vendors...
   Search widgets...: Search widgets...
+  Searching SpoolmanDB...: Searching SpoolmanDB...
   Searching...: Searching...
   Seat: Seat
   Seat a tool by hand: Seat a tool by hand
@@ -5507,6 +5506,7 @@ translations:
   Single object: Single object
   Single toggle macro. State is not tracked.: Single toggle macro. State is not tracked.
   Size: Size
+  Size, empty weight, price, location, lot, notes: Size, empty weight, price, location, lot, notes
   Skew: Skew
   Skew and shrinkage: Skew and shrinkage
   Skinny dip: Skinny dip
@@ -5606,7 +5606,6 @@ translations:
   Spool Tag Reader: Spool Tag Reader
   Spool Weight (g): Spool Weight (g)
   Spool archived: Spool archived
-  Spool created successfully: Spool created successfully
   Spool deleted: Spool deleted
   'Spool detected: {}': 'Spool detected: {}'
   Spool is empty, archive it: Spool is empty, archive it
@@ -5615,6 +5614,7 @@ translations:
   Spool motor: Spool motor
   Spool saved: Spool saved
   Spool scanned: Spool scanned
+  Spool size (g): Spool size (g)
   Spool switching per tool and lane: Spool switching per tool and lane
   'Spool tag read: {}': 'Spool tag read: {}'
   Spool wt (g): Spool wt (g)
@@ -5640,6 +5640,7 @@ translations:
   Spoolman support is off in Happy Hare: Spoolman support is off in Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman unavailable — filament weights may be stale
   Spoolman was not configured.: Spoolman was not configured.
+  SpoolmanDB did not answer.: SpoolmanDB did not answer.
   SpoolmanDB search failed: SpoolmanDB search failed
   Spools: Spools
   Spools Used on This Printer: Spools Used on This Printer
@@ -7146,6 +7147,7 @@ translations:
   Use Android native keyboard for text input: Use Android native keyboard for text input
   Use Another Toolhead: Use Another Toolhead
   Use DHCP: Use DHCP
+  Use Filament: Use Filament
   Use G10/G11 firmware retraction: Use G10/G11 firmware retraction
   Use Hyperlapse: Use Hyperlapse
   Use New Address: Use New Address
@@ -7174,7 +7176,6 @@ translations:
   Velocity and acceleration limits: Velocity and acceleration limits
   Vendor: Vendor
   Vendor Name: Vendor Name
-  Vendor already exists: Vendor already exists
   'Vendor:': 'Vendor:'
   Verify: Verify
   Verifying SHA256 checksum...: Verifying SHA256 checksum...
@@ -7728,6 +7729,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': '{:.0f} g left'
   '{:.0f} g of {} · {}%': '{:.0f} g of {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} of {:.0f} g'
   '{:.0f}% similar': '{:.0f}% similar'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz sweep'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · about {} min'

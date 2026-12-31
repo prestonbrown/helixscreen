@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" zh="+ 添加预设"/>
   <translation tag="+ Add Printer" zh="+ 添加打印机"/>
   <translation tag="+ New" zh="+ 新建"/>
+  <translation tag="+ New &quot;{}&quot;" zh="+ 新建“{}”"/>
+  <translation tag="+ New Brand" zh="+ 新品牌"/>
+  <translation tag="+ New Filament" zh="+ 新耗材"/>
   <translation tag="+1 tool" zh="+1 个工具"/>
   <translation tag="+{} more" zh="还有 {} 个"/>
   <translation tag="+{} tools" zh="+{} 个工具"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." zh="选择耗材以保存。"/>
   <translation tag="Choose a lane" zh="选择耗材通道"/>
   <translation tag="Choose a material to save this." zh="请选择材料以保存。"/>
-  <translation tag="Choose an existing filament, or tap + New to create one." zh="选择已有耗材，或点击 + 新建来创建。"/>
   <translation tag="Choose both axes or one, then tap Measure resonances." zh="选择两个轴或一个轴，然后点按“测量共振”。"/>
   <translation tag="Choose display language" zh="选择显示语言"/>
   <translation tag="Choose head" zh="选择打印头"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" zh="已按下紧急停止"/>
   <translation tag="Empty" zh="空"/>
   <translation tag="Empty slots disable the associated functionality" zh="空槽位将禁用相关功能"/>
+  <translation tag="Empty spool (g)" zh="空料盘 (g)"/>
   <translation tag="Empty: feed filament to load" zh="空：送入耗材以加载"/>
   <translation tag="Empty: insert filament to load" zh="空：插入耗材以加载"/>
   <translation tag="Enable" zh="启用"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" zh="无法连接到 WiFi 网络 &apos;{}&apos;: {}"/>
   <translation tag="Failed to connect: %s" zh="连接失败：%s"/>
   <translation tag="Failed to cool down: {}" zh="冷却失败: {}"/>
-  <translation tag="Failed to create filament:" zh="创建耗材失败:"/>
-  <translation tag="Failed to create spool:" zh="创建线轴失败:"/>
-  <translation tag="Failed to create vendor:" zh="创建供应商失败:"/>
   <translation tag="Failed to delete file" zh="删除文件失败"/>
   <translation tag="Failed to delete profile" zh="删除配置文件失败"/>
   <translation tag="Failed to delete spool" zh="删除料盘失败"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" zh="耗材传感器"/>
   <translation tag="Filament System Error" zh="耗材系统错误"/>
   <translation tag="Filament Used" zh="已用耗材"/>
-  <translation tag="Filament already exists" zh="耗材已存在"/>
   <translation tag="Filament buffer failure during feed" zh="送料时耗材缓冲器故障"/>
   <translation tag="Filament buffer position against its target" zh="耗材缓冲器相对目标的位置"/>
   <translation tag="Filament buffer stopped moving" zh="耗材缓冲器停止移动"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." zh="前面：慢速中段的边缘、暂停和慢速点。"/>
   <translation tag="Front: where do the marked spots look cleanest?" zh="前面：标记的点在哪里看起来最干净？"/>
   <translation tag="Full" zh="完整"/>
+  <translation tag="Full spool of" zh="整盘规格"/>
   <translation tag="G-code Console" zh="G-code 控制台"/>
   <translation tag="G-code Preview" zh="G-code 预览"/>
   <translation tag="G-code commands will appear here" zh="G-code 命令将显示在此处"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" zh="从未运行 · 必需"/>
   <translation tag="Never sleeps" zh="从不休眠"/>
   <translation tag="New" zh="新"/>
+  <translation tag="New Filament" zh="新耗材"/>
   <translation tag="New Spool" zh="新料盘"/>
   <translation tag="New Spool: Step 1 of 3" zh="新料盘：步骤 1 / 3"/>
-  <translation tag="New Spool: Step {} of {}" zh="新线轴: 第 {} 步,共 {} 步"/>
   <translation tag="New Version Available" zh="发现新版本"/>
   <translation tag="New fan name" zh="新风扇名称"/>
   <translation tag="New hardware found" zh="发现新硬件"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" zh="太阳系仪"/>
   <translation tag="Oscillating... cycle %d/%d" zh="振荡中... 循环 %d/%d"/>
   <translation tag="Other" zh="其他"/>
-  <translation tag="Other {}: which material?" zh="其他 {}：哪种材料？"/>
   <translation tag="Outcome" zh="结果"/>
   <translation tag="Outline" zh="线框"/>
   <translation tag="Output Device" zh="输出设备"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" zh="已恢复之前的 IPv4 设置"/>
   <translation tag="Price" zh="价格"/>
   <translation tag="Price per kWh" zh="每千瓦时价格"/>
-  <translation tag="Price, location, lot, notes" zh="价格、位置、批次、备注"/>
   <translation tag="Price: {}" zh="价格：{}"/>
   <translation tag="Primary" zh="主要"/>
   <translation tag="Priming nozzle..." zh="正在预挤喷嘴..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." zh="搜索料盘..."/>
   <translation tag="Search vendors..." zh="搜索供应商…"/>
   <translation tag="Search widgets..." zh="搜索小组件..."/>
+  <translation tag="Searching SpoolmanDB..." zh="正在搜索 SpoolmanDB..."/>
   <translation tag="Searching..." zh="搜索中..."/>
   <translation tag="Seat" zh="装上"/>
   <translation tag="Seat a tool by hand" zh="手动安装工具"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" zh="单个对象"/>
   <translation tag="Single toggle macro. State is not tracked." zh="单个切换宏。不跟踪状态。"/>
   <translation tag="Size" zh="大小"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" zh="规格、空盘重量、价格、位置、批次、备注"/>
   <translation tag="Skew" zh="偏斜"/>
   <translation tag="Skew and shrinkage" zh="偏斜与收缩"/>
   <translation tag="Skew correction may be different" zh="偏斜校正可能不同"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" zh="料盘标签读卡器"/>
   <translation tag="Spool Weight (g)" zh="料盘重量（克）"/>
   <translation tag="Spool archived" zh="料盘已归档"/>
-  <translation tag="Spool created successfully" zh="料盘创建成功"/>
   <translation tag="Spool deleted" zh="料盘已删除"/>
   <translation tag="Spool detected: {}" zh="检测到料盘：{}"/>
   <translation tag="Spool is empty, archive it" zh="料盘已空，归档"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" zh="料盘电机"/>
   <translation tag="Spool saved" zh="料盘已保存"/>
   <translation tag="Spool scanned" zh="已扫描料盘"/>
+  <translation tag="Spool size (g)" zh="料盘规格 (g)"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
   <translation tag="Spool tag read: {}" zh="已读取料盘标签：{}"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" zh="Happy Hare 中的 Spoolman 支持已关闭"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" zh="Spoolman不可用 — 耗材重量可能已过期"/>
   <translation tag="Spoolman was not configured." zh="Spoolman 未配置。"/>
+  <translation tag="SpoolmanDB did not answer." zh="SpoolmanDB 未响应。"/>
   <translation tag="SpoolmanDB search failed" zh="SpoolmanDB 搜索失败"/>
   <translation tag="Spools" zh="料盘"/>
   <translation tag="Spools Used on This Printer" zh="本打印机用过的料盘"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" zh="使用 Android 原生键盘进行文本输入"/>
   <translation tag="Use Another Toolhead" zh="使用另一个工具头"/>
   <translation tag="Use DHCP" zh="使用 DHCP"/>
+  <translation tag="Use Filament" zh="使用此耗材"/>
   <translation tag="Use G10/G11 firmware retraction" zh="使用 G10/G11 固件回抽"/>
   <translation tag="Use Hyperlapse" zh="使用超延时"/>
   <translation tag="Use Measured" zh="使用实测值"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" zh="速度和加速度限制"/>
   <translation tag="Vendor" zh="供应商"/>
   <translation tag="Vendor Name" zh="供应商名称"/>
-  <translation tag="Vendor already exists" zh="供应商已存在"/>
   <translation tag="Vendor:" zh="供应商："/>
   <translation tag="Verify" zh="验证"/>
   <translation tag="Verifying SHA256 checksum..." zh="正在验证 SHA256 校验和..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" zh="{2}"/>
   <translation tag="{:.0f} g left" zh="剩余 {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" zh="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" zh="{:.0f} / {:.0f} g"/>
   <translation tag="{:.0f}% similar" zh="相似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" zh="{:.0f}-{:.0f} Hz 扫频"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" zh="{:.0f}-{:.0f} Hz · 约 {} 分钟"/>

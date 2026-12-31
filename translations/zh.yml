@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': '未撤销：保存后{}已更改。'
   'Now tap every other band you would accept': '再点选其他可以接受的各段'
   'Only one band is marked': '只标记了一段'
-  'Other {}: which material?': '其他 {}：哪种材料？'
   Reset to Tag: '恢复为标签值'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '其他速度将保存为应避免的速度。请标记所有可以接受的段。'
   'Tap the highest number whose lines are still joined': '点选线条仍然连在一起的方块中最大的数字'
@@ -177,6 +176,9 @@ translations:
   + Add Preset: + 添加预设
   + Add Printer: + 添加打印机
   + New: + 新建
+  + New "{}": '+ 新建“{}”'
+  + New Brand: '+ 新品牌'
+  + New Filament: '+ 新耗材'
   +1 tool: '+1 个工具'
   +{} more: '还有 {} 个'
   +{} tools: '+{} 个工具'
@@ -1269,7 +1271,6 @@ translations:
   Choose Filament: 选择耗材
   Choose Layer: '选择层'
   Choose Model: 选择型号
-  Choose an existing filament, or tap + New to create one.: 选择已有耗材，或点击 + 新建来创建。
   Choose both axes or one, then tap Measure resonances.: '选择两个轴或一个轴，然后点按“测量共振”。'
   Choose display language: 选择显示语言
   Choose head: 选择打印头
@@ -1993,6 +1994,7 @@ translations:
   Emergency stop pressed: 已按下紧急停止
   Empty: 空
   Empty slots disable the associated functionality: 空槽位将禁用相关功能
+  Empty spool (g): '空料盘 (g)'
   'Empty: feed filament to load': "空：送入耗材以加载"
   'Empty: insert filament to load': '空：插入耗材以加载'
   Enable: 启用
@@ -2202,9 +2204,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': '无法连接到 WiFi 网络 ''{}'': {}'
   'Failed to connect: %s': 连接失败：%s
   'Failed to cool down: {}': '冷却失败: {}'
-  'Failed to create filament:': '创建耗材失败:'
-  'Failed to create spool:': '创建线轴失败:'
-  'Failed to create vendor:': '创建供应商失败:'
   Failed to delete file: 删除文件失败
   Failed to delete profile: 删除配置文件失败
   Failed to delete spool: 删除料盘失败
@@ -2374,7 +2373,6 @@ translations:
   Filament Sensors: '耗材传感器'
   Filament System Error: 耗材系统错误
   Filament Used: 已用耗材
-  Filament already exists: 耗材已存在
   Filament buffer failure during feed: 送料时耗材缓冲器故障
   Filament buffer position against its target: '耗材缓冲器相对目标的位置'
   Filament buffer stopped moving: 耗材缓冲器停止移动
@@ -2604,6 +2602,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': "前面：慢速中段的边缘、暂停和慢速点。"
   'Front: where do the marked spots look cleanest?': "前面：标记的点在哪里看起来最干净？"
   Full: 完整
+  Full spool of: '整盘规格'
   G-code Console: G-code 控制台
   G-code Preview: G-code 预览
   G-code commands will appear here: G-code 命令将显示在此处
@@ -3783,9 +3782,9 @@ translations:
   Never run · required: '从未运行 · 必需'
   Never sleeps: 从不休眠
   New: '新'
+  New Filament: '新耗材'
   New Spool: 新料盘
   'New Spool: Step 1 of 3': 新料盘：步骤 1 / 3
-  'New Spool: Step {} of {}': '新线轴: 第 {} 步,共 {} 步'
   New Version Available: 发现新版本
   New fan name: 新风扇名称
   'New plugin available: {}. Enable it in Settings > Plugins.': '新插件可用：{}。请在设置 > 插件中启用。'
@@ -5336,6 +5335,7 @@ translations:
   'Search %zu spools...': '搜索 %zu 个料盘...'
   Search vendors...: 搜索供应商…
   Search widgets...: 搜索小组件...
+  Searching SpoolmanDB...: '正在搜索 SpoolmanDB...'
   Searching...: 搜索中...
   Seat: 装上
   Seat a tool by hand: 手动安装工具
@@ -5530,6 +5530,7 @@ translations:
   Single object: '单个对象'
   Single toggle macro. State is not tracked.: 单个切换宏。不跟踪状态。
   Size: 大小
+  Size, empty weight, price, location, lot, notes: '规格、空盘重量、价格、位置、批次、备注'
   Skew: '偏斜'
   Skew and shrinkage: '偏斜与收缩'
   Skinny dip: '浸熔'
@@ -5629,7 +5630,6 @@ translations:
   Spool Tag Reader: '料盘标签读卡器'
   Spool Weight (g): 料盘重量（克）
   Spool archived: 料盘已归档
-  Spool created successfully: 料盘创建成功
   Spool deleted: 料盘已删除
   'Spool detected: {}': '检测到料盘：{}'
   "Spool is empty, archive it": "料盘已空，归档"
@@ -5638,6 +5638,7 @@ translations:
   Spool motor: 料盘电机
   Spool saved: 料盘已保存
   Spool scanned: '已扫描料盘'
+  Spool size (g): '料盘规格 (g)'
   Spool switching per tool and lane: '按工具和耗材通道切换料盘'
   'Spool tag read: {}': '已读取料盘标签：{}'
   Spool wt (g): 料盘重量 (g)
@@ -5663,6 +5664,7 @@ translations:
   Spoolman support is off in Happy Hare: "Happy Hare 中的 Spoolman 支持已关闭"
   Spoolman unavailable — filament weights may be stale: Spoolman不可用 — 耗材重量可能已过期
   Spoolman was not configured.: Spoolman 未配置。
+  SpoolmanDB did not answer.: 'SpoolmanDB 未响应。'
   SpoolmanDB search failed: 'SpoolmanDB 搜索失败'
   Spools: '料盘'
   Spools Used on This Printer: 本打印机用过的料盘
@@ -7179,6 +7181,7 @@ translations:
   Use Android native keyboard for text input: 使用 Android 原生键盘进行文本输入
   Use Another Toolhead: '使用另一个工具头'
   Use DHCP: '使用 DHCP'
+  Use Filament: '使用此耗材'
   Use G10/G11 firmware retraction: 使用 G10/G11 固件回抽
   Use Hyperlapse: '使用超延时'
   Use New Address: '使用新地址'
@@ -7206,7 +7209,6 @@ translations:
   Velocity and acceleration limits: 速度和加速度限制
   Vendor: 供应商
   Vendor Name: 供应商名称
-  Vendor already exists: 供应商已存在
   'Vendor:': 供应商：
   Verify: 验证
   Verifying SHA256 checksum...: 正在验证 SHA256 校验和...
@@ -7767,6 +7769,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': 剩余 {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g / {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} / {:.0f} g'
   '{:.0f}% similar': '相似度 {:.0f}%'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz 扫频'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · 约 {} 分钟'
@@ -8020,7 +8023,6 @@ translations:
   'Add to Spoolman + label': '添加到 Spoolman + 标签'
   'More': '更多'
   Price per kWh: "每千瓦时价格"
-  'Price, location, lot, notes': '价格、位置、批次、备注'
   'Product': '产品'
   Remaining distance: '剩余距离'
   'Remaining weight': '剩余重量'
