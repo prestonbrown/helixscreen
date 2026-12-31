@@ -119,6 +119,7 @@ void LanePaApplier::detach() {
     companion_available_ = false;
     job_.reset();
     job_sets_pa_.reset();
+    reads_out_ = false;
     ++job_generation_;
     seen_.clear();
     config_k_.clear();
@@ -340,6 +341,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
     }
     considered_file_ = filename;
     job_.reset();
+    reads_out_ = false;
     if (!companion_available_ || !script_param(filename)) {
         // No table to wait for; the analysis is still read for what the file sets.
         spdlog::debug("[LanePaApplier] No lane table for {}: {}", filename,
@@ -362,6 +364,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
         return;
     }
     const uint64_t generation = ++job_generation_;
+    reads_out_ = true;
     const LifetimeToken token = lifetime_.token();
     if (start_gate_) {
         run_after_ms(kTableWaitMs, [gate = start_gate_]() { gate->fire(); });
@@ -377,6 +380,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
                 if (generation != job_generation_) {
                     return;
                 }
+                reads_out_ = false;
                 if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
                     spdlog::info("[LanePaApplier] No lane table for {}: no analysis yet", filename);
                     withdraw_table();
@@ -390,6 +394,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
 
 void LanePaApplier::skip_table(const std::string& filename, const char* why) {
     spdlog::info("[LanePaApplier] No lane table for {}: {}", filename, why);
+    reads_out_ = false;
     withdraw_table();
     release_start();
 }
@@ -419,6 +424,10 @@ void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename)
         for (const int tool : summary.tools_used) {
             record.tools.emplace_back().tool = tool;
         }
+        if (lv_tick_elaps(asked) >= kTableWaitMs) {
+            skip_table(filename, "its footer came too late");
+            return;
+        }
         read_start(api, filename, record, asked);
     };
     hooks.on_footer_unanswered = [this, filename, generation](bool) {
@@ -439,7 +448,7 @@ void LanePaApplier::read_start(IMoonrakerAPI* api, const std::string& filename,
     const uint64_t generation = job_generation_;
     const LifetimeToken token = lifetime_.token();
     // The replies arrive off the main thread. @p clear: the first commands were read and
-    // none of them sets pressure advance.
+    // none of them is known to set pressure advance.
     const auto answer = [this, token, api, filename, generation, record, asked](bool clear) {
         token.defer("lane_pa::start", [this, api, filename, generation, record, asked, clear]() {
             if (generation != job_generation_) {
@@ -472,7 +481,8 @@ void LanePaApplier::read_start(IMoonrakerAPI* api, const std::string& filename,
                     "gcodes", filename, window->offset, window->length,
                     [answer](const std::string& head) {
                         answer(!head.empty() &&
-                               !gcode::parse_gcode_footer_summary(head).sets_pressure_advance);
+                               gcode::parse_gcode_footer_summary(head).sets_pressure_advance !=
+                                   true);
                     },
                     failed);
             });
@@ -492,6 +502,7 @@ std::optional<float> LanePaApplier::filament_k(int spool_id) const {
 
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
+    reads_out_ = false;
     // What the file sets is the Tune source line's, with or without the companion.
     job_sets_pa_ = record.sets_pressure_advance;
     if (!companion_available_) {
@@ -534,6 +545,13 @@ void LanePaApplier::on_print_state_changed() {
         }
     }
     if (!job_holds_machine(state)) {
+        // Reads still out belong to a job that is over: their answer must load nothing.
+        if (reads_out_) {
+            reads_out_ = false;
+            ++job_generation_;
+            withdraw_table();
+            drop_start();
+        }
         considered_file_.clear();
         job_sets_pa_.reset();
     }

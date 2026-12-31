@@ -203,6 +203,7 @@ class LanePaApplier {
     /// The file on_job_start last looked at, until its job ends: a resume does not look again.
     std::string considered_file_;
     std::optional<bool> job_sets_pa_;
+    bool reads_out_ = false; ///< what the file sets has been asked and not yet answered
     uint64_t job_generation_ = 0;
     ScriptSender script_sender_;
     std::map<std::string, Feeding> seen_;

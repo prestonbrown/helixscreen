@@ -146,8 +146,9 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
             continue;
         }
         if (body.front() != ';') {
-            // Only S and M words can be a pressure advance command.
-            if (body.front() == 'S' || body.front() == 'M') {
+            // Only S and M words can be a pressure advance command; Klipper takes either case.
+            const char word = body.front();
+            if (word == 'S' || word == 's' || word == 'M' || word == 'm') {
                 pa_command = pa_command || is_pa_command(body.substr(0, body.find(';')));
             }
             continue;
@@ -165,7 +166,10 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
         const std::string key = comment_key(body, eq);
         if (key == "enable_pressure_advance") {
             pa_enabled = any_filament_enables(body.substr(eq + 1));
-        } else if (key.find("gcode") != std::string::npos) {
+        } else if (key.find("gcode") != std::string::npos && key != "machine_start_gcode") {
+            // The machine start template is conditional on the setting in shipped profiles.
+            // A false answer from this parser is always followed by a read of the file's
+            // expanded start G-code, which is where its commands are judged.
             pa_command = pa_command || gcode_setting_sets_pa(body.substr(eq + 1));
         } else if (key == "filament used [g]") {
             // Last occurrence wins: on a windowed read the earliest match may
