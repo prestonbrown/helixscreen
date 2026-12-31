@@ -3911,6 +3911,7 @@
   <translation tag="Notify when print finishes" sv="Avisera när utskriften är klar"/>
   <translation tag="Now" sv="Nu"/>
   <translation tag="Now printing" sv="Skriver ut nu"/>
+  <translation tag="Now tap every other band you would accept" sv="Tryck nu på alla andra band som duger"/>
   <translation tag="Noz max" sv="Munst. max"/>
   <translation tag="Noz min" sv="Munst. min"/>
   <translation tag="Noz rec" sv="Munst. rek."/>
@@ -4001,6 +4002,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." sv="Ett varv på kugghjulet flyttar {:.3f} mm, inte {:.3f}. Med det nya värdet vrider Klipper det lite mer."/>
   <translation tag="One-time setup" sv="Engångskonfiguration"/>
   <translation tag="Only on {0}: {1} Hz" sv="Bara på {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" sv="Bara ett band är markerat"/>
   <translation tag="Only skipped objects are left to print." sv="Bara överhoppade objekt återstår att skriva ut."/>
   <translation tag="Only what the steps you picked need, asked once" sv="Fråga en gång om allt som de valda stegen behöver"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." sv="Bara medan appen är ansluten. Installera HelixPrint-tillägget för att även hantera alla utskrifter."/>
@@ -5737,7 +5739,6 @@
   <translation tag="Tap anywhere if this text is right-side up" sv="Tryck var som helst om texten står rättvänd"/>
   <translation tag="Tap anywhere to begin" sv="Tryck var som helst för att börja"/>
   <translation tag="Tap anywhere to begin calibration" sv="Tryck var som helst för att börja kalibreringen"/>
-  <translation tag="Tap every band that looks clean" sv="Tryck på varje band som ser rent ut"/>
   <translation tag="Tap the band that looks best" sv="Tryck på bandet som ser bäst ut"/>
   <translation tag="Tap the bed&apos;s back-left corner" sv="Tryck på bäddens bakre vänstra hörn"/>
   <translation tag="Tap the bed&apos;s back-right corner" sv="Tryck på bäddens bakre högra hörn"/>
@@ -6100,6 +6101,7 @@
   <translation tag="The nozzle waited too long; start again." sv="Munstycket väntade för länge. Starta igen."/>
   <translation tag="The number on each color is its backup on runout." sv="Numret på varje färg anger dess reserv när filamentet tar slut."/>
   <translation tag="The old filament would not purge" sv="Det gamla filamentet gick inte att rensa ut"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." sv="De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." sv="Delen på bädden är för hög för att passera. Ta bort den och tryck sedan på Fri."/>
   <translation tag="The pass stopped" sv="Passet stoppades"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." sv="Toppen för {0} lämnade zonen. Kontrollera att bara {1}:s spännare vreds. Osäker på vilken som är vilken? Tryck på pennan för att identifiera remmarna."/>

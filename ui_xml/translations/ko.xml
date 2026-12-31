@@ -3891,6 +3891,7 @@
   <translation tag="Notify when print finishes" ko="출력 완료 시 알림"/>
   <translation tag="Now" ko="지금"/>
   <translation tag="Now printing" ko="현재 출력 중"/>
+  <translation tag="Now tap every other band you would accept" ko="이제 받아들일 수 있는 다른 구간을 모두 누르세요"/>
   <translation tag="Noz max" ko="노즐 최대"/>
   <translation tag="Noz min" ko="노즐 최소"/>
   <translation tag="Noz rec" ko="노즐 권장"/>
@@ -3981,6 +3982,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." ko="기어 한 바퀴에 움직이는 거리는 {:.3f} mm이며 {:.3f}이 아닙니다. 새 값을 쓰면 Klipper가 조금 더 돌립니다."/>
   <translation tag="One-time setup" ko="초기 설정"/>
   <translation tag="Only on {0}: {1} Hz" ko="{0}에서만 감지됨: {1} Hz"/>
+  <translation tag="Only one band is marked" ko="구간이 하나만 선택되었습니다"/>
   <translation tag="Only skipped objects are left to print." ko="제외된 오브젝트만 남아 있습니다."/>
   <translation tag="Only what the steps you picked need, asked once" ko="선택한 단계에 필요한 항목만 한 번에 확인합니다"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." ko="이 앱이 연결되어 있을 때만 적용됩니다. 모든 출력에 적용하려면 HelixPrint 플러그인을 설치하세요."/>
@@ -5713,7 +5715,6 @@
   <translation tag="Tap anywhere if this text is right-side up" ko="이 글자가 똑바로 보이면 화면 아무 곳이나 누르세요"/>
   <translation tag="Tap anywhere to begin" ko="시작하려면 아무 곳이나 누르세요"/>
   <translation tag="Tap anywhere to begin calibration" ko="보정을 시작하려면 아무 곳이나 누르세요"/>
-  <translation tag="Tap every band that looks clean" ko="깨끗해 보이는 구간을 모두 누르세요"/>
   <translation tag="Tap the band that looks best" ko="가장 잘 출력된 구간을 누르세요"/>
   <translation tag="Tap the bed&apos;s back-left corner" ko="베드의 좌측 후면 모서리를 누르세요"/>
   <translation tag="Tap the bed&apos;s back-right corner" ko="베드의 우측 후면 모서리를 누르세요"/>
@@ -6076,6 +6077,7 @@
   <translation tag="The nozzle waited too long; start again." ko="노즐 대기 시간이 초과되었습니다. 다시 시작하세요."/>
   <translation tag="The number on each color is its backup on runout." ko="각 색상의 번호는 소진 시의 백업입니다."/>
   <translation tag="The old filament would not purge" ko="기존 필라멘트가 퍼지되지 않았습니다"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." ko="다른 속도는 피해야 할 속도로 저장됩니다. 받아들일 수 있는 구간을 모두 선택하세요."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." ko="베드 위의 출력물이 너무 높아 회피할 수 없습니다. 출력물을 제거한 후 지워짐을 누르세요."/>
   <translation tag="The pass stopped" ko="패스가 중지되었습니다"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." ko="{0}의 피크가 측정 영역을 벗어났습니다. {1}의 텐셔너만 조절했는지 확인하세요. 어느 벨트인지 헷갈리면 연필 아이콘을 눌러 벨트를 식별하세요."/>

@@ -3891,6 +3891,7 @@
   <translation tag="Notify when print finishes" de="Benachrichtigen wenn Druck beendet"/>
   <translation tag="Now" de="Aktuell"/>
   <translation tag="Now printing" de="Wird gedruckt"/>
+  <translation tag="Now tap every other band you would accept" de="Tippe jetzt auf jedes andere Band, das gut genug ist"/>
   <translation tag="Noz max" de="Düse max"/>
   <translation tag="Noz min" de="Düse min"/>
   <translation tag="Noz rec" de="Düse empf."/>
@@ -3981,6 +3982,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." de="Eine Umdrehung des Zahnrads bewegt {:.3f} mm, nicht {:.3f}. Mit dem neuen Wert dreht Klipper es etwas mehr."/>
   <translation tag="One-time setup" de="Einmalige Einrichtung"/>
   <translation tag="Only on {0}: {1} Hz" de="Nur bei {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" de="Nur ein Band ist markiert"/>
   <translation tag="Only skipped objects are left to print." de="Es sind nur noch übersprungene Objekte zu drucken."/>
   <translation tag="Only what the steps you picked need, asked once" de="Nur was die gewählten Schritte brauchen, einmal gefragt"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." de="Nur solange diese App verbunden ist. Installieren Sie das HelixPrint-Plugin, um jeden Druck abzudecken."/>
@@ -5713,7 +5715,6 @@
   <translation tag="Tap anywhere if this text is right-side up" de="Tippen Sie irgendwo, wenn dieser Text richtig herum ist"/>
   <translation tag="Tap anywhere to begin" de="Tippen Sie irgendwo, um zu beginnen"/>
   <translation tag="Tap anywhere to begin calibration" de="Tippen Sie irgendwo, um die Kalibrierung zu starten"/>
-  <translation tag="Tap every band that looks clean" de="Tippe auf jedes Band, das sauber aussieht"/>
   <translation tag="Tap the band that looks best" de="Tippe auf das Band, das am besten aussieht"/>
   <translation tag="Tap the bed&apos;s back-left corner" de="Auf die hintere linke Ecke des Heizbetts tippen"/>
   <translation tag="Tap the bed&apos;s back-right corner" de="Auf die hintere rechte Ecke des Heizbetts tippen"/>
@@ -6076,6 +6077,7 @@
   <translation tag="The nozzle waited too long; start again." de="Die Düse hat zu lange gewartet; bitte neu starten."/>
   <translation tag="The number on each color is its backup on runout." de="Die Zahl auf jeder Farbe ist ihr Ersatz beim Auslauf."/>
   <translation tag="The old filament would not purge" de="Das alte Filament ließ sich nicht spülen"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." de="Die anderen Geschwindigkeiten werden als zu meiden gespeichert. Markiere jedes Band, das gut genug ist."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." de="Das Teil auf dem Bett ist zu hoch, um es zu überfahren. Entferne es und tippe dann auf „Geräumt“."/>
   <translation tag="The pass stopped" de="Der Durchgang wurde angehalten"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." de="Die Spitze von {0} hat die Zone verlassen. Prüfe, dass nur der Spanner von {1} gedreht wurde. Unsicher, welcher welcher ist? Tippe auf den Stift, um die Riemen zu identifizieren."/>

@@ -3,6 +3,9 @@
 # "Regional variants").
 locale: en-GB
 translations:
+  'Now tap every other band you would accept': ''
+  'Only one band is marked': ''
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': ''
   'Tap the highest number whose lines are still joined': ''
   'Lines joined': ''
   'Flow too high': ''
@@ -5861,7 +5864,6 @@ translations:
   Tap anywhere if this text is right-side up: ''
   Tap anywhere to begin: ''
   Tap anywhere to begin calibration: ''
-  Tap every band that looks clean: ''
   Tap the band that looks best: ''
   Tap the bed's back-left corner: ''
   Tap the bed's back-right corner: ''

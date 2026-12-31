@@ -3891,6 +3891,7 @@
   <translation tag="Notify when print finishes" pt="Notificar quando a impressão terminar"/>
   <translation tag="Now" pt="Atual"/>
   <translation tag="Now printing" pt="Imprimindo agora"/>
+  <translation tag="Now tap every other band you would accept" pt="Agora toque em todas as outras faixas que aceitaria"/>
   <translation tag="Noz max" pt="Bico máx"/>
   <translation tag="Noz min" pt="Bico mín"/>
   <translation tag="Noz rec" pt="Bico rec"/>
@@ -3981,6 +3982,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." pt="Uma volta da engrenagem move {:.3f} mm, não {:.3f}. Com o novo valor, o Klipper a gira um pouco mais."/>
   <translation tag="One-time setup" pt="Configuração inicial"/>
   <translation tag="Only on {0}: {1} Hz" pt="Somente em {0}: {1} Hz"/>
+  <translation tag="Only one band is marked" pt="Só há uma faixa marcada"/>
   <translation tag="Only skipped objects are left to print." pt="Só restam objetos pulados para imprimir."/>
   <translation tag="Only what the steps you picked need, asked once" pt="Só o que as etapas escolhidas precisam, perguntado uma vez"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." pt="Somente enquanto este app estiver conectado. Instale o plugin HelixPrint para cobrir todas as impressões."/>
@@ -5713,7 +5715,6 @@
   <translation tag="Tap anywhere if this text is right-side up" pt="Toque em qualquer lugar se este texto estiver correto"/>
   <translation tag="Tap anywhere to begin" pt="Toque em qualquer lugar para começar"/>
   <translation tag="Tap anywhere to begin calibration" pt="Toque em qualquer lugar para iniciar a calibração"/>
-  <translation tag="Tap every band that looks clean" pt="Toque em cada faixa que parecer limpa"/>
   <translation tag="Tap the band that looks best" pt="Toque na faixa que parece melhor"/>
   <translation tag="Tap the bed&apos;s back-left corner" pt="Toque no canto traseiro esquerdo da mesa"/>
   <translation tag="Tap the bed&apos;s back-right corner" pt="Toque no canto traseiro direito da mesa"/>
@@ -6076,6 +6077,7 @@
   <translation tag="The nozzle waited too long; start again." pt="O bico esperou demais; comece novamente."/>
   <translation tag="The number on each color is its backup on runout." pt="O número em cada cor é a sua reserva no fim de filamento."/>
   <translation tag="The old filament would not purge" pt="O filamento antigo não foi purgado"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." pt="As outras velocidades serão guardadas como a evitar. Marque todas as faixas que aceitaria."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." pt="A peça na mesa é alta demais para passar por cima. Remova-a e toque em &quot;Liberado&quot;."/>
   <translation tag="The pass stopped" pt="A passagem parou"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." pt="O pico de {0} saiu da zona. Confira se girou apenas o tensor de {1}. Não sabe qual é qual? Toque no lápis para identificar as correias."/>

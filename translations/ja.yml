@@ -1,5 +1,8 @@
 locale: ja
 translations:
+  'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
+  'Only one band is marked': '1つの帯だけが選択されています'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '他の速度は避ける速度として保存されます。許容できる帯をすべて選択してください。'
   'Tap the highest number whose lines are still joined': '線がまだつながっているパッチのうち最も大きい数値をタップ'
   'Lines joined': '線がつながっている'
   'Flow too high': '流量が多すぎ'
@@ -5885,7 +5888,6 @@ translations:
   Tap anywhere if this text is right-side up: この文字が正しい向きならどこかをタップ
   Tap anywhere to begin: どこかをタップして開始
   Tap anywhere to begin calibration: どこかをタップしてキャリブレーション開始
-  Tap every band that looks clean: 'きれいに見える帯をすべてタップ'
   Tap the band that looks best: "一番よく見える帯をタップ"
   Tap the bed's back-left corner: ベッドの奥左の角をタップ
   Tap the bed's back-right corner: ベッドの奥右の角をタップ

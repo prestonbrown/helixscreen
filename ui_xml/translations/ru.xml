@@ -3951,6 +3951,7 @@
   <translation tag="Notify when print finishes" ru="Уведомить о завершении печати"/>
   <translation tag="Now" ru="Сейчас"/>
   <translation tag="Now printing" ru="Сейчас печатается"/>
+  <translation tag="Now tap every other band you would accept" ru="Теперь нажмите на все остальные приемлемые полосы"/>
   <translation tag="Noz max" ru="Соп макс"/>
   <translation tag="Noz min" ru="Соп мин"/>
   <translation tag="Noz rec" ru="Соп рек"/>
@@ -4041,6 +4042,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." ru="Один оборот шестерни подаёт {:.3f} мм, а не {:.3f}. С новым значением Klipper вращает её чуть больше."/>
   <translation tag="One-time setup" ru="Первоначальная настройка"/>
   <translation tag="Only on {0}: {1} Hz" ru="Только {0}: {1} Гц"/>
+  <translation tag="Only one band is marked" ru="Отмечена только одна полоса"/>
   <translation tag="Only skipped objects are left to print." ru="Остались только пропущенные объекты."/>
   <translation tag="Only what the steps you picked need, asked once" ru="Только то, что нужно выбранным шагам, спрашивается один раз"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." ru="Только пока это приложение подключено. Установите плагин HelixPrint, чтобы охватить всю печать."/>
@@ -5785,7 +5787,6 @@
   <translation tag="Tap anywhere if this text is right-side up" ru="Нажмите в любом месте, если текст расположен правильно"/>
   <translation tag="Tap anywhere to begin" ru="Нажмите в любом месте для начала"/>
   <translation tag="Tap anywhere to begin calibration" ru="Нажмите в любом месте для начала калибровки"/>
-  <translation tag="Tap every band that looks clean" ru="Нажмите каждую полосу, которая выглядит чистой"/>
   <translation tag="Tap the band that looks best" ru="Нажмите на полосу, которая выглядит лучше всего"/>
   <translation tag="Tap the bed&apos;s back-left corner" ru="Нажмите на задний левый угол стола"/>
   <translation tag="Tap the bed&apos;s back-right corner" ru="Нажмите на задний правый угол стола"/>
@@ -6148,6 +6149,7 @@
   <translation tag="The nozzle waited too long; start again." ru="Сопло ждало слишком долго; начните заново."/>
   <translation tag="The number on each color is its backup on runout." ru="Число на каждом цвете — его резерв при окончании."/>
   <translation tag="The old filament would not purge" ru="Не удалось прочистить от старого филамента"/>
+  <translation tag="The other speeds will be saved as ones to avoid. Mark every band you would accept." ru="Остальные скорости будут сохранены как нежелательные. Отметьте все приемлемые полосы."/>
   <translation tag="The part on the bed is too tall to clear. Remove it, then tap Cleared." ru="Деталь на столе слишком высокая, над ней не пройти. Уберите её, затем нажмите «Очищено»."/>
   <translation tag="The pass stopped" ru="Проход остановлен"/>
   <translation tag="The peak of {0} left the zone. Check that only {1}&apos;s tensioner was turned. Not sure which is which? Tap the pencil to identify the belts." ru="Пик ({0}) вышел из зоны. Проверьте, что крутили только натяжитель: {1}. Не знаете, где какой? Коснитесь значка карандаша, чтобы определить ремни."/>

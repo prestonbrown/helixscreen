@@ -1,5 +1,8 @@
 locale: de
 translations:
+  'Now tap every other band you would accept': 'Tippe jetzt auf jedes andere Band, das gut genug ist'
+  'Only one band is marked': 'Nur ein Band ist markiert'
+  'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Die anderen Geschwindigkeiten werden als zu meiden gespeichert. Markiere jedes Band, das gut genug ist.'
   'Tap the highest number whose lines are still joined': 'Tippe auf die höchste Zahl, deren Linien noch verbunden sind'
   'Lines joined': 'Linien verbunden'
   'Flow too high': 'Fluss zu hoch'
@@ -5885,7 +5888,6 @@ translations:
   Tap anywhere if this text is right-side up: Tippen Sie irgendwo, wenn dieser Text richtig herum ist
   Tap anywhere to begin: Tippen Sie irgendwo, um zu beginnen
   Tap anywhere to begin calibration: Tippen Sie irgendwo, um die Kalibrierung zu starten
-  Tap every band that looks clean: 'Tippe auf jedes Band, das sauber aussieht'
   Tap the band that looks best: "Tippe auf das Band, das am besten aussieht"
   Tap the bed's back-left corner: Auf die hintere linke Ecke des Heizbetts tippen
   Tap the bed's back-right corner: Auf die hintere rechte Ecke des Heizbetts tippen

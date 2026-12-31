@@ -77,12 +77,13 @@ history, tell its job from every other one.
 Moonraker database, namespace `helix-screen`, key `wall_speed_test`:
 
 ```json
-{"version": 1, "date": "2026-12-29", "material": "ASA", "best": 200,
+{"version": 1, "date": "2026-12-29", "material": "ASA", "best": 188,
  "avoid": [{"lo": 140, "hi": 164}],
  "speeds": [140, 152, 164, 176, 188, 200], "clean": [176, 188, 200]}
 ```
 
-- `best`: the fastest clean speed, mm/s. Absent when no band was clean.
+- `best`: the clean speed that looked best, mm/s: the first band tapped. Absent when no band was
+  clean. The fastest acceptable one, for a draft, is the highest in `clean`.
 - `avoid`: the speeds that were not clean, neighbors as one range. A single one has `lo` equal to
   `hi`.
 - `speeds` and `clean`: what was printed and what was marked. A value written by hand may leave
