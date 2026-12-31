@@ -59,6 +59,7 @@
 #include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "probe_sensor_manager.h"
 #include "standard_macros.h"
 #include "system/subject_registry.h"
 #include "temperature_controller.h"
@@ -1129,15 +1130,16 @@ void BedMeshPanel::rename_profile(int index) {
     show_rename_modal(name);
 }
 
-void BedMeshPanel::remember_heaters_probing_turns_on(int nozzle_c, int bed_c) {
+void BedMeshPanel::remember_heaters_probing_turns_on(std::optional<int> nozzle_c, int bed_c) {
     auto& temps = get_printer_state().temperature_state();
     const std::string nozzle = temps.active_extruder_name();
     // A target of 0 means the heater is off. Heat an earlier run still owes an off
     // for is this panel's own, whatever target it reports.
     // With no nozzle mounted there is none to heat.
-    if (!nozzle.empty() && (lv_subject_get_int(temps.get_active_extruder_target_subject()) == 0 ||
-                            heat_.owes_off(nozzle))) {
-        heat_.own(nozzle, nozzle_c);
+    if (nozzle_c && !nozzle.empty() &&
+        (lv_subject_get_int(temps.get_active_extruder_target_subject()) == 0 ||
+         heat_.owes_off(nozzle))) {
+        heat_.own(nozzle, *nozzle_c);
     }
     if (lv_subject_get_int(temps.get_bed_target_subject()) == 0 || heat_.owes_off(kBedHeater)) {
         heat_.own(kBedHeater, bed_c);
@@ -1146,9 +1148,14 @@ void BedMeshPanel::remember_heaters_probing_turns_on(int nozzle_c, int bed_c) {
 
 void BedMeshPanel::preheat_for_probing() {
     const int bed_c = chosen_probe_bed_c();
-    remember_heaters_probing_turns_on(static_cast<int>(kProbeNozzleTemp), bed_c);
-
     auto& state = get_printer_state();
+    // With no bed heat the nozzle stays as it is, unless it may touch the bed.
+    const bool warm_nozzle =
+        bed_c > 0 ||
+        helix::sensors::ProbeSensorManager::instance().nozzle_may_touch_bed(state.get_discovery());
+    remember_heaters_probing_turns_on(
+        warm_nozzle ? std::optional<int>(static_cast<int>(kProbeNozzleTemp)) : std::nullopt, bed_c);
+
     const std::string nozzle = state.temperature_state().active_extruder_name();
 
     // Subject values are decidegrees (value * 10)
@@ -1169,7 +1176,7 @@ void BedMeshPanel::preheat_for_probing() {
     if (heat_.owns(nozzle)) {
         spdlog::info("[BedMeshPanel] Preheating nozzle to {}°C for probing", kProbeNozzleTemp);
         set_temp(nozzle, kProbeNozzleTemp, "nozzle");
-    } else {
+    } else if (warm_nozzle) {
         spdlog::info("[BedMeshPanel] Nozzle already heating (target={}°C), skipping",
                      helix::units::from_decidegrees(nozzle_target));
     }
@@ -1266,6 +1273,11 @@ void BedMeshPanel::submit_calibration_name(std::string_view typed) {
         return;
     }
     ask_before_overwrite(OverwriteTarget::Calibrate, check.name, replaced);
+}
+
+bool BedMeshPanel::calibration_running() {
+    return subjects_initialized_ && lv_subject_get_int(&bed_mesh_calibrate_state_) ==
+                                        static_cast<int>(BedMeshCalibrationState::PROBING);
 }
 
 void BedMeshPanel::begin_calibration(const std::string& name) {

@@ -218,7 +218,7 @@ The [Bed Mesh widget](home-panel.md#bed-mesh-widget) shows the active mesh and h
 **Probe a new mesh:**
 
 1. Open the Bed Mesh panel. It starts on a page showing the current mesh.
-2. Pick the bed temperature: **Cold** (no heat), **PLA**, **PETG** or **ABS / ASA**.
+2. Pick the bed temperature: **Cold** (no heat), **PLA**, **PETG** or **ABS / ASA**. HelixScreen also warms the nozzle to 150 °C, except with **Cold** on a printer whose probe never touches the bed with the nozzle, such as one mounted beside it (an X or Y offset). A probe it cannot tell apart counts as touching. A heater already on stays as it is.
 3. Tap **Probe the bed**. HelixScreen asks which profile to store the new mesh in. The name starts as `default`, the profile Klipper loads at startup; type another name to keep the new mesh separate.
 4. Tap **Start** to probe. When probing finishes, HelixScreen asks whether to save the printer configuration so the mesh survives a restart.
 

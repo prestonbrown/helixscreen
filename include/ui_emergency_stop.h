@@ -194,6 +194,10 @@ class EmergencyStopOverlay {
      * it through helix::MachineBusyToken rather than by hand. Main thread only.
      */
     void acquire_machine_busy();
+    /// Whether one of the app's own operations holds it.
+    [[nodiscard]] bool machine_busy() const {
+        return machine_busy_count_ > 0;
+    }
     void release_machine_busy();
 
     /// A full-screen view that hides the navbar is up, so an idle E-Stop stays away.

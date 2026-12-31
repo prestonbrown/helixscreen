@@ -314,36 +314,80 @@ TEST_CASE_METHOD(StepFixture, "each connection's probe offers a pending companio
     CHECK(plugin.take_restart_offer() == "mock: merged the SAVE_CONFIG block");
 }
 
-TEST_CASE_METHOD(
-    StepFixture,
-    "a manual probe at connect does not open Z calibration where its accept would land on a "
-    "head's own offset",
-    "[discovery_steps][per_head]") {
+TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only when it is someone else's",
+                 "[discovery_steps][per_head]") {
     auto& ps = get_printer_state();
+    ps.init_subjects(false);
     auto& panel = get_global_zoffset_cal_panel();
-    panel.set_api(nullptr);
-    lv_subject_set_int(ps.calibration_state().get_manual_probe_active_subject(), 1);
-    // Per-head offsets on a firmware-managed strategy: Accept sends an absolute
-    // SET_GCODE_OFFSET.
-    ps.set_printer_type_sync("FlashForge Adventurer 5X");
-    REQUIRE(ps.profile_state().z_offset_calibration_strategy() ==
-            helix::ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    ps.profile_state().set_z_offset_per_head(true);
-    struct Restore {
-        ~Restore() {
-            get_printer_state().set_printer_type_sync("");
-            get_printer_state().profile_state().set_z_offset_per_head(false);
-            lv_subject_set_int(
-                get_printer_state().calibration_state().get_manual_probe_active_subject(), 0);
+    lv_subject_t* active = ps.calibration_state().get_manual_probe_active_subject();
+    const auto set = [](lv_subject_t* subject, int value) {
+        lv_subject_set_int(subject, value);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const auto print_state = [&ps](const char* state) {
+        ps.update_from_status({{"print_stats", {{"state", state}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    struct Row {
+        const char* name;
+        bool at_connect, ours, printing, refused, opens;
+    };
+    const Row rows[] = {
+        {"already probing at connect", true, false, false, false, true},
+        {"started elsewhere later", false, false, false, false, true},
+        {"the app's own calibration", false, true, false, false, false},
+        {"during a print", false, false, true, false, false},
+        // Per-head offsets on a firmware-managed strategy: Accept sends an absolute
+        // SET_GCODE_OFFSET.
+        {"refused", true, false, false, true, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        set(active, 0);
+        panel.set_api(nullptr);
+        ps.set_printer_type_sync(row.refused ? "FlashForge Adventurer 5X" : "");
+        ps.profile_state().set_z_offset_per_head(row.refused);
+        print_state(row.printing ? "printing" : "standby");
+        helix::MachineBusyToken busy;
+        if (row.ours) {
+            busy.acquire();
         }
-    } restore;
+        if (row.at_connect) {
+            set(active, 1);
+        }
+        auto ctx = context(/*hw_changed=*/true);
+        run_step("manual_probe_autoopen", ctx);
+        helix::ui::UpdateQueue::instance().drain();
+        set(active, 1);
 
+        // Opening it hands the panel the discovery's API first.
+        CHECK((ZOffsetCalibrationTestAccess::api(panel) == &api) == row.opens);
+    }
+    set(active, 0);
+    print_state("standby");
+    ps.set_printer_type_sync("");
+    ps.profile_state().set_z_offset_per_head(false);
+
+    // Left by the user, a routine's next point (moves in between) does not reopen it.
     auto ctx = context(/*hw_changed=*/true);
     run_step("manual_probe_autoopen", ctx);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Opening it hands the panel the discovery's API first.
+    set(active, 1);
+    panel.init_subjects();
+    panel.on_activate();
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.set_api(nullptr);
+    lv_subject_t* busy = ps.calibration_state().get_idle_timeout_printing_subject();
+    set(busy, 1);
+    set(active, 0);
+    set(active, 1);
     CHECK(ZOffsetCalibrationTestAccess::api(panel) == nullptr);
+    set(active, 0);
+    set(busy, 0);
+    set(active, 1);
+    CHECK(ZOffsetCalibrationTestAccess::api(panel) == &api);
+
+    set(active, 0);
+    panel.set_api(nullptr);
 }
 
 // The safety-limits step queues the configfile's travel before the work that reads it,

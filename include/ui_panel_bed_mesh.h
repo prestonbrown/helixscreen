@@ -138,6 +138,9 @@ class BedMeshPanel : public OverlayBase {
         Stopped,   ///< stopped with M112, which already turned every heater off
     };
     void end_run(RunEnd how);
+    /// Whether this panel's own calibration is preparing or probing.
+    [[nodiscard]] bool calibration_running();
+
     /// The calibration's BED_MESH_CALIBRATE has been sent.
     [[nodiscard]] bool calibration_command_sent() const {
         return command_sent_;
@@ -410,8 +413,9 @@ class BedMeshPanel : public OverlayBase {
 
     // Private Methods
     /// Record which heaters are off now, for cooldown_after_probing() to restore.
-    /// @param nozzle_c, bed_c The targets probing sets; 0 when a sequence chooses them
-    void remember_heaters_probing_turns_on(int nozzle_c, int bed_c);
+    /// @param nozzle_c, bed_c The targets probing sets; 0 when a sequence chooses them.
+    ///        No nozzle_c when probing leaves the nozzle alone.
+    void remember_heaters_probing_turns_on(std::optional<int> nozzle_c, int bed_c);
     void preheat_for_probing();
     void cooldown_after_probing();
     void start_home_and_probe();

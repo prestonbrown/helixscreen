@@ -56,6 +56,13 @@ class ProbeSensorManager : public SensorManager {
     /// which sets the nozzle height itself.
     [[nodiscard]] bool z_probe_sets_z_by_touch() const;
 
+    /// Whether the nozzle itself may touch the bed while the printer homes or probes,
+    /// so it wants to be warm: stuck plastic on the tip spoils the reading. True also
+    /// when that cannot be told: no known probe, a generic [probe] with no XY offset
+    /// or an unread one (a Voron Tap reads as one), or Eddy NG, whose tap mode the
+    /// status does not state. A generic [probe] mounted beside the nozzle is not it.
+    [[nodiscard]] bool nozzle_may_touch_bed(const PrinterDiscovery& hw) const;
+
     /// Z offset subject: mm x 1000, -1 when there is no enabled, available active probe.
     [[nodiscard]] lv_subject_t* get_probe_z_offset_subject();
 
