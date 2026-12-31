@@ -149,6 +149,10 @@ class TouchCalibrationController {
 
   private:
     WidgetRef exit_pressed_; ///< clicked when this press lifts
+    /// A wrong stored calibration can map presses on a target onto the exit button, which
+    /// would end every try. So a try that ended that way is followed by one without the lookup.
+    bool exit_lookup_ = true;
+    bool exit_found_ = false; ///< this try's exit came from the lookup
     std::unique_ptr<TouchCalibrationPanel> panel_;
     TouchCalibrationSession session_;
     ITouchCalibrationView* view_ = nullptr;

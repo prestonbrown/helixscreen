@@ -55,6 +55,8 @@ void TouchCalibrationController::begin() {
     panel_->reset();
     clear_pending();
     exit_pressed_.reset();
+    exit_lookup_ = !exit_found_;
+    exit_found_ = false;
 
     if (ICalibrationSink* s = sink()) {
         session_.begin_capture(*s);
@@ -130,7 +132,7 @@ void TouchCalibrationController::press_at(Point point) {
     // however the calibration maps it, so a wrong one can be calibrated away: near in raw
     // terms (a panel that needs none) or in mapped terms (one the calibration fits).
     lv_obj_t* exit = view_ ? view_->exit_button() : nullptr;
-    if (exit && lv_obj_is_visible(exit)) {
+    if (exit_lookup_ && exit && lv_obj_is_visible(exit)) {
         const int short_side = std::min(w, h);
         const bool at_target =
             active_target_index() >= 0 &&
@@ -142,6 +144,7 @@ void TouchCalibrationController::press_at(Point point) {
                              landed.y <= area.y2;
         if (!at_target && on_exit) {
             exit_pressed_ = exit;
+            exit_found_ = true;
             return;
         }
     }
