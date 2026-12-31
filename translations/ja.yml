@@ -4344,6 +4344,7 @@ translations:
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'このスプールの詳細はまだ Spoolman から読み込まれていません。もう一度お試しください。'
   This system does not support bypass mode: 'このシステムはバイパスモードに対応していません'
   This theme: このテーマ
   This tool probes each bed screw and tells you how much to adjust.: このツールは各ベッドネジをプローブし、どのくらい調整が必要かを教えます。

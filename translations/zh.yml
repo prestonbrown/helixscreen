@@ -4335,6 +4335,7 @@ translations:
   This slot feeds no tool: '此槽位不向任何工具供料'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'
+  This spool's details haven't loaded from Spoolman yet. Try again.: '此料盘的详细信息尚未从 Spoolman 加载。请重试。'
   This system does not support bypass mode: '此系统不支持旁通模式'
   This theme: 此主题
   This tool probes each bed screw and tells you how much to adjust.: 此工具探测每个热床螺丝并告诉您需要调整多少。

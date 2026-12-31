@@ -4570,6 +4570,7 @@ translations:
   This slot feeds no tool: 'Esta ranura no alimenta ninguna herramienta'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Los detalles de esta bobina aún no se han cargado desde Spoolman. Vuelve a pulsar Guardar.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Los detalles de esta bobina aún no se han cargado desde Spoolman. Inténtalo de nuevo.'
   This system does not support bypass mode: 'Este sistema no es compatible con el modo bypass'
   This theme: Este tema
   This tool probes each bed screw and tells you how much to adjust.: Esta herramienta

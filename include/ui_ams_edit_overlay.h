@@ -864,9 +864,16 @@ class AmsEditOverlay : public OverlayBase {
     void report_save_problem(bool live, const char* message);
 #if HELIX_HAS_LABEL_PRINTER
     void handle_print_label();
-    /// The spool record a label for the lane's spool prints.
-    [[nodiscard]] SpoolInfo label_spool() const;
-    static void print_label_for(const SpoolInfo& spool_info);
+    /// What a label for the lane's spool prints: its listed Spoolman record, with @p is_record
+    /// true, else the lane's facts.
+    [[nodiscard]] SpoolInfo label_spool(bool& is_record) const;
+    /// Unless @p is_record, a spool with a Spoolman id is fetched before it prints.
+    static void print_label_for(helix::IMoonrakerAPI* api, const SpoolInfo& spool_info,
+                                bool is_record);
+    /// Hand @p done, on the main thread, what a label for @p lane_spool says: Spoolman's record,
+    /// @p lane_spool itself when Spoolman has no such spool, nothing when Spoolman gave no answer.
+    static void fetch_label_record(helix::IMoonrakerAPI& api, const SpoolInfo& lane_spool,
+                                   std::function<void(const std::optional<SpoolInfo>&)> done);
 #endif
     void handle_scan_qr();
 };

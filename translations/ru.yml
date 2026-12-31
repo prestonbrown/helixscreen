@@ -4613,6 +4613,7 @@ translations:
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Данные этой катушки ещё не загружены из Spoolman. Повторите попытку.'
   This system does not support bypass mode: 'Эта система не поддерживает режим обхода'
   This theme: Эта тема
   This tool probes each bed screw and tells you how much to adjust.: Этот инструмент

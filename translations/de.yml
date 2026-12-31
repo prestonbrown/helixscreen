@@ -4576,6 +4576,7 @@ translations:
   This slot feeds no tool: 'Dieser Slot versorgt kein Werkzeug'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Die Details dieser Spule wurden noch nicht von Spoolman geladen. Versuche es erneut.'
   This system does not support bypass mode: 'Dieses System unterstützt den Bypass-Modus nicht'
   This theme: Dieses Thema
   This tool probes each bed screw and tells you how much to adjust.: Dieses Werkzeug

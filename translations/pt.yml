@@ -4574,6 +4574,7 @@ translations:
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'
+  This spool's details haven't loaded from Spoolman yet. Try again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente.'
   This system does not support bypass mode: 'Este sistema não oferece suporte ao modo bypass'
   This theme: Este tema
   This tool probes each bed screw and tells you how much to adjust.: Esta ferramenta

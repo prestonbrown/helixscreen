@@ -1987,6 +1987,7 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
         SlotInfo before;
         SlotInfo after;
         SpoolInfo label; ///< the spool Print Label prints
+        bool label_is_record = false;
         /// AmsState::backend_generation() when the save closed: a backend
         /// change since means the slot index may name another printer's lane.
         uint64_t backend_generation = 0;
@@ -2023,11 +2024,14 @@ void AmsEditOverlay::show_assigned_toast(const SlotInfo& before, const SlotInfo&
     helix::ToastAction print_label;
 #if HELIX_HAS_LABEL_PRINTER
     if (after.spoolman_id > 0 && helix::LabelPrinterSettingsManager::instance().is_configured()) {
-        payload->label = label_spool();
-        print_label = helix::ToastAction{
-            lv_tr("Print Label"),
-            [](void* user_data) { print_label_for(static_cast<Payload*>(user_data)->label); },
-            payload};
+        payload->label = label_spool(payload->label_is_record);
+        print_label = helix::ToastAction{lv_tr("Print Label"),
+                                         [](void* user_data) {
+                                             const auto* kept = static_cast<Payload*>(user_data);
+                                             print_label_for(get_moonraker_api(), kept->label,
+                                                             kept->label_is_record);
+                                         },
+                                         payload};
     }
 #endif
     const char* detail_text = detail.empty() ? nullptr : detail.c_str();
@@ -3182,10 +3186,12 @@ void AmsEditOverlay::handle_scan_qr() {
 
 #if HELIX_HAS_LABEL_PRINTER
 void AmsEditOverlay::handle_print_label() {
-    print_label_for(label_spool());
+    bool is_record = false;
+    const SpoolInfo spool = label_spool(is_record);
+    print_label_for(api_, spool, is_record);
 }
 
-SpoolInfo AmsEditOverlay::label_spool() const {
+SpoolInfo AmsEditOverlay::label_spool(bool& is_record) const {
     SpoolInfo spool_info;
     bool found = false;
     for (const auto& spool : cached_spools_) {
@@ -3196,6 +3202,7 @@ SpoolInfo AmsEditOverlay::label_spool() const {
         }
     }
 
+    is_record = found && spools_from_spoolman_;
     if (!found) {
         spool_info.id = working_info_.spoolman_id;
         spool_info.vendor = working_info_.brand;
@@ -3207,7 +3214,27 @@ SpoolInfo AmsEditOverlay::label_spool() const {
     return spool_info;
 }
 
-void AmsEditOverlay::print_label_for(const SpoolInfo& spool_info) {
+void AmsEditOverlay::fetch_label_record(helix::IMoonrakerAPI& api, const SpoolInfo& lane_spool,
+                                        std::function<void(const std::optional<SpoolInfo>&)> done) {
+    auto answer = [done = std::move(done)](std::optional<SpoolInfo> spool) {
+        helix::ui::queue_update("AmsEditOverlay::fetch_label_record",
+                                [done, spool = std::move(spool)]() { done(spool); });
+    };
+    api.spoolman().get_spoolman_spool(
+        lane_spool.id,
+        [answer, lane_spool](const std::optional<SpoolInfo>& record) {
+            answer(record ? *record : lane_spool);
+        },
+        [answer, id = lane_spool.id](const MoonrakerError& err) {
+            spdlog::warn("[AmsEditOverlay] No record of spool {} for its label: {}", id,
+                         err.message);
+            answer(std::nullopt);
+        },
+        /*silent=*/true);
+}
+
+void AmsEditOverlay::print_label_for(helix::IMoonrakerAPI* api, const SpoolInfo& spool_info,
+                                     bool is_record) {
     auto& settings = helix::LabelPrinterSettingsManager::instance();
     if (!settings.is_configured()) {
         ToastManager::instance().show(ToastSeverity::INFO,
@@ -3215,7 +3242,7 @@ void AmsEditOverlay::print_label_for(const SpoolInfo& spool_info) {
         return;
     }
 
-    auto print_cb = [](bool success, const std::string& error) {
+    static const auto print_cb = [](bool success, const std::string& error) {
         if (success) {
             ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Label printed"), 2000);
         } else {
@@ -3225,10 +3252,35 @@ void AmsEditOverlay::print_label_for(const SpoolInfo& spool_info) {
         }
     };
 
-    if (!helix::maybe_show_ipp_print_modal(spool_info, print_cb)) {
+    const auto show_printing = [] {
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Printing label..."), 2000);
-        helix::print_spool_label(spool_info, print_cb);
+    };
+    if (is_record || spool_info.id <= 0 || !api) {
+        if (!helix::maybe_show_ipp_print_modal(spool_info, print_cb)) {
+            show_printing();
+            helix::print_spool_label(spool_info, print_cb);
+        }
+        return;
     }
+
+    // The spools whose records are on the way, so a second tap adds no label.
+    static std::set<int> s_waiting;
+    if (!s_waiting.insert(spool_info.id).second) {
+        return;
+    }
+    show_printing();
+    fetch_label_record(
+        *api, spool_info, [id = spool_info.id](const std::optional<SpoolInfo>& record) {
+            s_waiting.erase(id);
+            if (!record) {
+                ToastManager::instance().show(
+                    ToastSeverity::WARNING,
+                    lv_tr("This spool's details haven't loaded from Spoolman yet. Try again."),
+                    4000);
+            } else if (!helix::maybe_show_ipp_print_modal(*record, print_cb)) {
+                helix::print_spool_label(*record, print_cb);
+            }
+        });
 }
 #endif
 

@@ -4234,6 +4234,7 @@
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>
+  <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." pl="Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie."/>
   <translation tag="This system does not support bypass mode" pl="Ten system nie obsługuje trybu obejścia"/>
   <translation tag="This theme" pl="Ten motyw"/>
   <translation tag="This tool probes each bed screw and tells you how much to adjust." pl="To narzędzie mierzy każdą śrubę stołu i podaje, o ile ją wyregulować."/>
