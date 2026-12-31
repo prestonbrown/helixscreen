@@ -202,6 +202,8 @@ These calibrations are not part of a guided calibration.
 
 ![Bed Mesh Panel](../../images/user/controls-bed-mesh.png)
 
+The panel opens on your current mesh, the bed temperature choices and **Probe the bed**. **Profiles** shows your saved meshes.
+
 The **Profiles** view of the Bed Mesh panel has two parts: a 3D visualization of your bed surface on the left, and information cards on the right.
 
 The [Bed Mesh widget](home-panel.md#bed-mesh-widget) shows the active mesh and how flat it is on the home screen, and opens this panel when tapped.

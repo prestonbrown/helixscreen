@@ -98,7 +98,10 @@ Once a printer is set up, **Print Label** appears in three places:
 
 - The menu you get when you tap a spool in the My Spools list (reached from **Advanced > My Spools**).
 - The spool editor for a Spoolman spool.
-- The slot editor on the filament system screen, for a slot linked to a Spoolman spool: on its **Spoolman Details** page, and on the message that appears after you save the slot.
+- The slot editor on the filament system screen:
+  - at the bottom of a filled slot's page
+  - on the **Spoolman Details** page of a slot with a Spoolman spool
+  - on the message after you save a Spoolman spool, or put one in with **Choose Spool**
 
 A message confirms **Label printed**, or names what went wrong. Until a printer is configured, **Print Label** in the spool menu says "Set up your label printer in Settings".
 
