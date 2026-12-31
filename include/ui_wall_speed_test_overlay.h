@@ -56,7 +56,7 @@ class WallSpeedTestOverlay : public LabeledTestOverlay {
   private:
     [[nodiscard]] wall_test::Result result() const;
     void load_result();
-    void store();
+    void store(const wall_test::Result& r);
     void saved(const wall_test::Result& stored);
 
     std::vector<bool> clean_ = std::vector<bool>(wall_test::kBands, false);

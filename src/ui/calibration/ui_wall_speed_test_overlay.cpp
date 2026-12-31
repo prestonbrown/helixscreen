@@ -207,7 +207,7 @@ void WallSpeedTestOverlay::save() {
         return;
     }
     if (std::count(clean_.begin(), clean_.end(), true) != 1) {
-        store();
+        store(result());
         return;
     }
     // Every band without a mark is stored as a speed to avoid.
@@ -217,10 +217,11 @@ void WallSpeedTestOverlay::save() {
         lv_tr("Only one band is marked"),
         lv_tr("The other speeds will be saved as ones to avoid. Mark every band you would "
               "accept."),
-        ModalSeverity::Warning, lv_tr("Save anyway"), [this]() { store(); }, options);
+        ModalSeverity::Warning, lv_tr("Save anyway"),
+        [this, marked = result()]() { store(marked); }, options);
 }
 
-void WallSpeedTestOverlay::store() {
+void WallSpeedTestOverlay::store(const wall_test::Result& r) {
     const auto failed = [](const std::string& why) {
         spdlog::warn("[WallSpeedTest] Could not store the result: {}", why);
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not save the result."),
@@ -231,7 +232,6 @@ void WallSpeedTestOverlay::store() {
         failed("no connection");
         return;
     }
-    const auto r = result();
     api->database_post_item(
         kDbNamespace, kResultDbKey, wall_test::to_json(r),
         object_lifetime_.bg_cb("WallSpeedTestOverlay::saved", [this, r]() { saved(r); }),
