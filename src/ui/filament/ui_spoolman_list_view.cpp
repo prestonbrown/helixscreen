@@ -3,6 +3,7 @@
 
 #include "ui_spoolman_list_view.h"
 
+#include "ui_row_text.h"
 #include "ui_spool_row.h"
 
 #include "ui/ui_widget_helpers.h"

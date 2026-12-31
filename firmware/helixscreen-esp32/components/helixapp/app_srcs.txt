@@ -977,6 +977,7 @@ src/ui/components/ui_split_button.cpp
 src/ui/filament/spool_vents.cpp
 src/ui/filament/ui_spool_canvas.cpp
 src/ui/filament/ui_spool_drawing.cpp
+src/ui/filament/ui_spool_row.cpp
 src/ui/filament/ui_spool_wizard.cpp
 src/spoolman/spoolman_catalog_search.cpp
 src/spoolman/spool_tag_pairings.cpp
