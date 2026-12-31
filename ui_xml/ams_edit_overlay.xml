@@ -198,6 +198,13 @@
     <px name="ams_edit_tag_hit_small" value="2"/>
     <px name="ams_edit_tag_hit_medium" value="2"/>
     <px name="ams_edit_tag_hit_large" value="2"/>
+    <!-- Reset to Tag and Use Measured: #button_height_sm, less where the summary is
+         tightest. -->
+    <px name="ams_edit_temps_btn_h_micro" value="21"/>
+    <px name="ams_edit_temps_btn_h_tiny" value="28"/>
+    <px name="ams_edit_temps_btn_h_small" value="40"/>
+    <px name="ams_edit_temps_btn_h_medium" value="40"/>
+    <px name="ams_edit_temps_btn_h_large" value="40"/>
     <!-- The Lane Settings dropdowns. -->
     <px name="ams_edit_lane_dd_w_micro" value="110"/>
     <px name="ams_edit_lane_dd_w_tiny" value="120"/>
@@ -210,6 +217,7 @@
     <style name="nav_row"
            bg_color="#elevated_bg" bg_opa="255" radius="#border_radius" border_width="0" pad_hor="#space_sm"
            pad_ver="#space_xs"/>
+    <style name="links_gap" margin_top="#ams_edit_lane_gap"/>
     <!-- A summary field holding a change Save has not written. -->
     <style name="tile_changed" border_width="2" border_color="#primary"/>
   </styles>
@@ -418,7 +426,7 @@
             <tag_badge subject="ams_edit_tag_temps"/>
           </lv_obj>
           <lv_obj name="btn_summary_reset_tag"
-                  width="content" height="#button_height_sm" ext_click_area="#ams_edit_tag_hit" flex_flow="row"
+                  width="content" height="#ams_edit_temps_btn_h" ext_click_area="#ams_edit_tag_hit" flex_flow="row"
                   style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs"
                   style_pad_ver="0" scrollable="false" clickable="true" hidden="true">
             <style name="nav_row"/>
@@ -427,10 +435,10 @@
             <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_reset_tag_cb"/>
             <icon src="nfc_variant" size="sm" clickable="false" event_bubble="true"/>
-            <text_small text="Reset to Tag" clickable="false" event_bubble="true"/>
+            <text_body text="Reset to Tag" clickable="false" event_bubble="true"/>
           </lv_obj>
           <lv_obj name="btn_summary_use_measured"
-                  width="content" height="#button_height_sm" ext_click_area="#ams_edit_tag_hit" flex_flow="row"
+                  width="content" height="#ams_edit_temps_btn_h" ext_click_area="#ams_edit_tag_hit" flex_flow="row"
                   style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs"
                   style_pad_ver="0" scrollable="false" clickable="true" hidden="true">
             <style name="nav_row"/>
@@ -439,9 +447,13 @@
             <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_use_measured_cb"/>
             <color_dot color_subject="ams_edit_measured_color" size="#space_lg"/>
-            <text_small text="Use Measured" clickable="false" event_bubble="true"/>
+            <text_body text="Use Measured" clickable="false" event_bubble="true"/>
+            <!-- A narrow portrait screen has no room for it beside both buttons. -->
             <text_small bind_text="ams_edit_measured_text"
-                        style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+                        style_text_color="#text_muted" clickable="false" event_bubble="true">
+              <bind_flag_if cond="ui_is_portrait eq 1 and ui_breakpoint le 1 and ams_edit_reset_tag_visible eq 1"
+                            flag="hidden"/>
+            </text_small>
           </lv_obj>
         </lv_obj>
 
@@ -449,9 +461,11 @@
              change, and a tracked spool's Spoolman details. Side by side when
              both show, so the page still fits. -->
         <lv_obj name="summary_links"
-                width="100%" height="content" style_margin_top="#ams_edit_lane_gap" flex_flow="row"
-                style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-                style_border_width="0" scrollable="false" clickable="false">
+                width="100%" height="content" flex_flow="row" style_flex_cross_place="start" style_pad_all="0"
+                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false">
+          <!-- The smallest screens give this gap to the buttons on the line above. -->
+          <bind_style_if name="links_gap"
+                         cond="ui_breakpoint gt 0 or (ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0)"/>
           <!-- On the small screens a draft's Print label checkbox takes the foot of the page, and
                these rows give way to it; they return after Save. -->
           <bind_flag_if cond="((ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and (ams_edit_is_managed eq 0 or ams_edit_adding eq 1)) or (ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1)"

@@ -4792,7 +4792,7 @@
   <translation tag="Reset tags"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part."/>
   <translation tag="Reset to Default"/>
-  <translation tag="Reset to Tag" uk="Повернути з мітки"/>
+  <translation tag="Reset to Tag" uk="Повернути мітку"/>
   <translation tag="Reset to defaults"/>
   <translation tag="Reset to original values"/>
   <translation tag="Reset to tag"/>
@@ -6932,7 +6932,7 @@
   <translation tag="Use DHCP"/>
   <translation tag="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse"/>
-  <translation tag="Use Measured" uk="Взяти виміряний"/>
+  <translation tag="Use Measured" uk="Взяти замір"/>
   <translation tag="Use Measured Color"/>
   <translation tag="Use New Address"/>
   <translation tag="Use Scan"/>

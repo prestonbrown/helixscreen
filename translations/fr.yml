@@ -14,7 +14,7 @@ translations:
   Always show E-Stop: Toujours afficher l'arrêt d'urgence
   Keep the button up when nothing is printing: Garder le bouton affiché hors impression
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Affiche ci-dessous un shell de cette machine. Toute personne devant l''écran pourra alors y exécuter des commandes.'
-  Use Measured: 'Utiliser la mesure'
+  Use Measured: 'Utiliser mesure'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Pour les bobines sans prix dans Spoolman. Choisissez la même devise que Spoolman.'
   'Applies to every price on this page': 'S''applique à tous les prix de cette page'
   Connection Type: 'Type de connexion'
