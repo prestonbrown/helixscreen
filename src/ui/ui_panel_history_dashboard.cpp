@@ -27,6 +27,7 @@
 #include <cmath>
 #include <ctime>
 #include <map>
+#include <numeric>
 
 using namespace helix;
 using helix::ui::find_required;
@@ -733,12 +734,17 @@ void HistoryDashboardPanel::update_filament_chart(const std::vector<PrintHistory
 
         if (types.empty()) {
             filament_by_type["Unknown"] += job.filament_used;
-        } else {
-            // Distribute filament proportionally among all extruders
-            double per_extruder = job.filament_used / static_cast<double>(types.size());
-            for (const auto& type : types) {
-                filament_by_type[type.empty() ? "Unknown" : type] += per_extruder;
-            }
+            continue;
+        }
+
+        // Weighted names have no blanks, so the shares still line up with them.
+        const std::vector<float>& shares = job.filament_shares;
+        const bool weighted = shares.size() == types.size();
+        const double total = weighted ? std::accumulate(shares.begin(), shares.end(), 0.0)
+                                      : static_cast<double>(types.size());
+        for (size_t i = 0; i < types.size(); ++i) {
+            const double share = weighted ? shares[i] : 1.0;
+            filament_by_type[types[i]] += job.filament_used * share / total;
         }
     }
 
