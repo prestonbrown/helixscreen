@@ -16,7 +16,13 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
         style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
         flex_flow="column">
-    <header_bar name="overlay_header" title="Wall speed"/>
+    <header_bar name="overlay_header" title="Wall speed">
+      <header_bar-actions>
+        <header_action name="btn_wall_test_clear" text="Clear" callback="on_wall_test_clear">
+          <bind_flag_if cond="wall_test_stage ne 1 or wall_test_any_clean eq 0" flag="hidden"/>
+        </header_action>
+      </header_bar-actions>
+    </header_bar>
     <labeled_test_setup name="wall_test_setup"
                         test="wall_test" about_text="Finds outer wall speeds that print without fine vertical lines."
                         how_text="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones."
@@ -42,11 +48,11 @@
           <bind_style_if_eq name="beside" subject="ui_is_portrait" ref_value="0"/>
           <bind_style_if_eq name="text_above" subject="ui_is_portrait" ref_value="1"/>
           <text_body name="wall_test_ask" width="100%" long_mode="wrap" text="Tap the band that looks best">
-            <bind_flag_if_eq subject="wall_test_any_clean" flag="hidden" ref_value="1"/>
+            <bind_flag_if_eq subject="wall_test_has_best" flag="hidden" ref_value="1"/>
           </text_body>
           <text_body name="wall_test_ask_more"
                      width="100%" long_mode="wrap" text="Now tap every other band you would accept">
-            <bind_flag_if_eq subject="wall_test_any_clean" flag="hidden" ref_value="0"/>
+            <bind_flag_if_eq subject="wall_test_has_best" flag="hidden" ref_value="0"/>
           </text_body>
           <text_small name="wall_test_look"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
@@ -76,13 +82,15 @@
           <wall_speed_band name="wall_test_band_0" index="0"/>
         </lv_obj>
       </lv_obj>
-      <!-- One answer at a time: "None look clean" until the best band is marked, then Save. -->
+      <!-- One answer at a time: "None look clean" until a band is marked, then Save, which
+           waits for a best band. -->
       <wizard_frame_footer name="wall_test_footer"
                            back_text="Print again" back_callback="on_labeled_test_again" back_name="btn_wall_test_again"
                            skip_text="None look clean" skip_callback="on_wall_test_save" skip_name="btn_wall_test_none"
                            skip_hide_subject="wall_test_any_clean" primary_subject="wall_test_save_text"
                            primary_callback="on_wall_test_save" primary_name="btn_wall_test_save"
-                           primary_hide_subject="wall_test_none_clean" primary_needs_printer="0"/>
+                           primary_disabled_cond="wall_test_has_best eq 0" primary_hide_subject="wall_test_unmarked"
+                           primary_needs_printer="0"/>
     </lv_obj>
   </view>
 </component>
