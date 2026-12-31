@@ -6146,6 +6146,8 @@ translations:
   ? "The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer."
   : "Yük hücresi tablaya uygulanan kuvveti {1} g olarak ölçtü: nozul baskıya çarpmış veya bir parça gevşemiş olabilir. Baskı sırasında güvenlik için yazılım yazıcıyı durdurur."
   "The load cell would not zero": "Yük hücresi sıfırlanamadı"
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'Yazıcının yük hücresi kalibre edilmemiş, bu yüzden Z sıfırlanamıyor. Kalibre edip yeniden deneyin.'
+  'The printer did not home every axis. Its console says why.': 'Yazıcı tüm eksenleri sıfırlamadı. Nedeni konsolda yazıyor.'
   "The load failed without a more specific reason.": "Yükleme, ayrıntılı neden bildirilmeden başarısız oldu."
   The load sensor reads the filament. Load it, or retract to back it out.: "Yükleme sensörü filamenti algıladı. Yükleyin veya çıkarmak için geri çekin."
   "The loaded slot is not known yet": "Yüklü yuva henüz belirlenemedi"

@@ -6325,6 +6325,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'Czujnik nacisku odczytał {1} g na stole: dysza uderzyła w wydruk albo część się oderwała. Podczas druku firmware zatrzymuje drukarkę.'
   The load cell would not zero: Nie udało się wyzerować czujnika nacisku
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'Czujnik nacisku drukarki nie jest skalibrowany, więc oś Z nie może się bazować. Skalibruj go i spróbuj ponownie.'
+  'The printer did not home every axis. Its console says why.': 'Drukarka nie zbazowała wszystkich osi. Powód podaje jej konsola.'
   The load failed without a more specific reason.: Ładowanie nie powiodło się bez bliższej przyczyny.
   The load sensor reads the filament. Load it, or retract to back it out.: "Czujnik ładowania wykrył filament. Załaduj go albo cofnij, aby go wyjąć."
   The loaded slot is not known yet: Załadowany slot nie jest jeszcze znany

@@ -6236,6 +6236,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'A célula de carga leu {1} g na mesa: o bico bateu na impressão ou uma peça se soltou. Durante uma impressão, o firmware para a impressora.'
   The load cell would not zero: A célula de carga não zerou
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'A célula de carga da impressora não está calibrada, por isso o Z não pode ir à origem. Calibre-a e tente novamente.'
+  'The printer did not home every axis. Its console says why.': 'A impressora não levou todos os eixos à origem. O console informa o motivo.'
   The load failed without a more specific reason.: 'O carregamento falhou sem um motivo mais específico.'
   The load sensor reads the filament. Load it, or retract to back it out.: "O sensor de carga detecta o filamento. Carregue-o ou retraia para retirá-lo."
   The loaded slot is not known yet: "O slot carregado ainda não é conhecido"

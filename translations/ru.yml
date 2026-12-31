@@ -6236,6 +6236,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'Тензодатчик показал {1} г на столе: сопло ударилось о модель или деталь отвалилась. Во время печати прошивка останавливает принтер.'
   The load cell would not zero: Тензодатчик не обнуляется
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'Тензодатчик принтера не откалиброван, поэтому Z не может выйти в ноль. Откалибруйте его и повторите попытку.'
+  'The printer did not home every axis. Its console says why.': 'Принтер вывел в ноль не все оси. Причина указана в консоли.'
   The load failed without a more specific reason.: 'Загрузка не удалась без более точной причины.'
   The load sensor reads the filament. Load it, or retract to back it out.: "Датчик загрузки обнаружил филамент. Загрузите его или выполните ретракцию, чтобы извлечь."
   The loaded slot is not known yet: "Загруженный слот пока неизвестен"

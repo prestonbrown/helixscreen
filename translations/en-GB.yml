@@ -6210,6 +6210,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : ''
   The load cell would not zero: ''
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': ''
+  'The printer did not home every axis. Its console says why.': ''
   The load failed without a more specific reason.: ''
   The load sensor reads the filament. Load it, or retract to back it out.: ''
   The loaded slot is not known yet: ''

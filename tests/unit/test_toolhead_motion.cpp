@@ -3,6 +3,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/holding_motion_api.h"
+#include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
@@ -205,6 +206,55 @@ TEST_CASE("a Z home position is declared by safe_z_home or homing_override only"
     CHECK_FALSE(declared({"toolhead", "probe", "bed_mesh"}));
 }
 
+namespace {
+/// A printer whose homing macro may refuse with a console message and no error.
+class RefusingHomeClient : public helix::testing::MockClientSubclass {
+  public:
+    using MockClientSubclass::MockClientSubclass;
+    std::string axes_after_g28;
+
+    helix::RequestId
+    send_jsonrpc(const std::string& method, const nlohmann::json& params,
+                 helix::SharedCallback<void(const nlohmann::json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
+                 bool silent,
+                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
+        if (method == "printer.objects.query") {
+            success_cb({{"result",
+                         {{"status",
+                           {{"toolhead", {{"homed_axes", axes_after_g28}}},
+                            {"load_cell_probe", {{"is_calibrated", false}}}}}}}});
+            return 1;
+        }
+        return MockClientSubclass::send_jsonrpc(method, params, success_cb, error_cb, timeout_ms,
+                                                silent, intent);
+    }
+};
+} // namespace
+
+TEST_CASE("ensure_homed_then stops when a G28 without an error left an axis unhomed",
+          "[homing][toolhead]") {
+    LVGLTestFixture fixture;
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    for (const char* axes : {"xy", "xyz"}) {
+        CAPTURE(axes);
+        lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "");
+        helix::testing::ShutdownFirst<RefusingHomeClient> client{
+            MoonrakerClientMock::PrinterType::VORON_24};
+        client.axes_after_g28 = axes;
+        MoonrakerAPI api{client, state};
+        helix::AsyncLifetimeGuard guard;
+        bool ran = false;
+        bool failed = false;
+        helix::ensure_homed_then(
+            &api, guard, [&] { ran = true; }, [&](const MoonrakerError&) { failed = true; });
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(ran == (std::string(axes) == "xyz"));
+        CHECK(failed == !ran);
+    }
+}
+
 TEST_CASE("ensure_homed_then's continuation is not refused as someone else's busy",
           "[homing][toolhead][busy_guard]") {
     LVGLTestFixture fixture;
@@ -238,7 +288,7 @@ TEST_CASE("ensure_homed_then's continuation is not refused as someone else's bus
     helix::BusyClock::advance_for_test(helix::IdleTimeoutBusy::kSettle +
                                        std::chrono::milliseconds(100));
     REQUIRE(state.is_blocking_operation_active());
-    helix::ui::UpdateQueue::instance().drain();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
 
     REQUIRE(ran);
     CHECK_FALSE(refused_as_external);

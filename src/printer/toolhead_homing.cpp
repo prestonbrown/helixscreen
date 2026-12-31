@@ -4,6 +4,8 @@
 #include "app_globals.h"
 #include "async_lifetime_guard.h"
 #include "i_moonraker_api.h"
+#include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
@@ -15,7 +17,72 @@
 #include <cstring>
 #include <string>
 
+#include "hv/json.hpp"
+
 namespace helix {
+
+namespace {
+
+/// Why the printer is not homed after a G28 it answered without an error, from the
+/// `toolhead` and `load_cell_probe` status in @p response; empty when it is homed or the
+/// answer does not say.
+std::string unhomed_reason(const nlohmann::json& response) {
+    const auto* toolhead = json_util::find_path(response, "result", "status", "toolhead");
+    const auto axes =
+        toolhead ? json_util::read_field<std::string>(*toolhead, "homed_axes") : std::nullopt;
+    if (!axes || (axes->find('x') != std::string::npos && axes->find('y') != std::string::npos &&
+                  axes->find('z') != std::string::npos)) {
+        return {};
+    }
+    const auto* probe = json_util::find_path(response, "result", "status", "load_cell_probe");
+    if (probe && json_util::read_field<bool>(*probe, "is_calibrated") == false) {
+        return lv_tr("The printer's load cell is not calibrated, so Z cannot home. Calibrate it, "
+                     "then try again.");
+    }
+    return lv_tr("The printer did not home every axis. Its console says why.");
+}
+
+/// Runs @p then once the printer says every axis is homed. A homing macro can refuse with a
+/// console message and still end without an error (Simple AF's does while the load cell is
+/// uncalibrated). An unanswered query counts as homed: the G28 itself did succeed.
+void proceed_if_homed(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
+                      const helix::SharedCallback<void()>& then,
+                      const helix::SharedCallback<void(const MoonrakerError&)>& on_error) {
+    const auto proceed = [then] {
+        // Restarts the ownership lapse, which a long homing macro would otherwise run out.
+        get_printer_state().app_motion_activity().note_still_active();
+        if (then) {
+            then();
+        }
+    };
+    api->get_client().send_jsonrpc(
+        "printer.objects.query",
+        nlohmann::json{{"objects",
+                        {{"toolhead", json_util::string_array({"homed_axes"})},
+                         {"load_cell_probe", json_util::string_array({"is_calibrated"})}}}},
+        guard.bg_cb("ensure_homed_then::homed",
+                    [proceed, on_error](const nlohmann::json& response) {
+                        const std::string reason = unhomed_reason(response);
+                        if (reason.empty()) {
+                            spdlog::info("[ensure_homed_then] Homed, proceeding");
+                            proceed();
+                            return;
+                        }
+                        spdlog::warn("[ensure_homed_then] Not homed after G28: {}", reason);
+                        if (on_error) {
+                            MoonrakerError err;
+                            err.type = MoonrakerErrorType::VALIDATION_ERROR;
+                            err.message = reason;
+                            on_error(err);
+                        }
+                    }),
+        guard.bg_cb("ensure_homed_then::homed_unknown", [proceed](const MoonrakerError& err) {
+            spdlog::warn("[ensure_homed_then] Could not read homed axes: {}", err.message);
+            proceed();
+        }));
+}
+
+} // namespace
 
 bool toolhead_is_homed(const PrinterState& ps) {
     // get_homed_axes_subject() is non-const (it mirrors PrinterState's other
@@ -110,28 +177,22 @@ void ensure_homed_then(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
     // "Printing" into the continuation. That episode is ours: without this the
     // motion guard refuses the continuation's move as an external operation.
     get_printer_state().app_motion_activity().note_episode_send();
-    api->execute_gcode(
-        gcode,
-        guard.bg_cb("ensure_homed_then::g28_done",
-                    [then = std::move(then)]() {
-                        spdlog::info("[ensure_homed_then] G28 complete, proceeding");
-                        // Restarts the ownership lapse, which a long
-                        // homing macro would otherwise run out.
-                        get_printer_state().app_motion_activity().note_still_active();
-                        if (then) {
-                            then();
-                        }
-                    }),
-        guard.bg_cb("ensure_homed_then::g28_error",
-                    [on_error = std::move(on_error)](const MoonrakerError& err) {
-                        spdlog::warn("[ensure_homed_then] G28 failed: {}", err.message);
-                        if (on_error) {
-                            on_error(err);
-                        }
-                    }),
-        IMoonrakerAPI::kHomingTimeoutMs, /*silent=*/false,
-        /*on_queued=*/nullptr,
-        /*caller_surfaces_errors=*/caller_surfaces);
+    api->execute_gcode(gcode,
+                       guard.bg_cb("ensure_homed_then::g28_done",
+                                   [api, &guard, then = std::move(then), on_error]() {
+                                       proceed_if_homed(api, guard, then, on_error);
+                                   }),
+                       guard.bg_cb("ensure_homed_then::g28_error",
+                                   [on_error = std::move(on_error)](const MoonrakerError& err) {
+                                       spdlog::warn("[ensure_homed_then] G28 failed: {}",
+                                                    err.message);
+                                       if (on_error) {
+                                           on_error(err);
+                                       }
+                                   }),
+                       IMoonrakerAPI::kHomingTimeoutMs, /*silent=*/false,
+                       /*on_queued=*/nullptr,
+                       /*caller_surfaces_errors=*/caller_surfaces);
 }
 
 } // namespace helix

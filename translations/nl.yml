@@ -6333,6 +6333,8 @@ translations:
   ? 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   : 'De weegcel mat {1} g op het bed: de nozzle raakte de print of een onderdeel is losgekomen. Tijdens een print stopt de firmware de printer.'
   The load cell would not zero: De weegcel kon niet op nul worden gezet
+  'The printer''s load cell is not calibrated, so Z cannot home. Calibrate it, then try again.': 'De weegcel van de printer is niet gekalibreerd, dus Z kan niet homen. Kalibreer hem en probeer het opnieuw.'
+  'The printer did not home every axis. Its console says why.': 'De printer heeft niet alle assen gehomed. De console vermeldt waarom.'
   The load failed without a more specific reason.: Het laden is mislukt zonder nadere oorzaak.
   The load sensor reads the filament. Load it, or retract to back it out.: "De laadsensor detecteert het filament. Laad het of retract het om het eruit te halen."
   The loaded slot is not known yet: Het geladen slot is nog niet bekend

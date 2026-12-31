@@ -351,8 +351,9 @@ class InputShaperPanel : public OverlayBase {
     std::array<ComparisonRow, kMaxShapers> y_cmp_;
 
     // Error message subject (replaces imperative lv_label_set_text)
-    char is_error_message_buf_[128] = {};
+    char is_error_message_buf_[256] = {};
     helix::Subject is_error_message_{};
+    helix::Subject is_error_sensor_tips_{}; ///< 1 when the accelerometer tips fit the error
 
     // Current config display subjects
     helix::Subject is_shaper_configured_{};
