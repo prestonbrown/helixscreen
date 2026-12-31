@@ -453,7 +453,7 @@ light or the firmware gives it nothing to work with.
 |---------|------------------------|------|
 | Keep the light on after a print is paused, fails or is canceled, or Klipper shuts down mid-job, until the next print starts or the user switches it off | Settings > Devices > LED Settings > **Keep light on after a failed print** (`leds/keep_light_after_failure`, per printer, default off) | `include/led/light_hold.h` (`LightHoldController`) |
 | Set the firmware's own idle light timer | Settings > Devices > LED Settings > **Turn off when idle**, shown only where the firmware publishes a timer | `include/led/light_hold.h` (`IdleTimer`), `include/led/idle_timer_picker.h` |
-| Turn the light off after the screen dims, sleeps or shows a screensaver, and back on when it returns | Settings > Display > **Light Off With Screen** and **Light Off Delay** (Immediately to 1 hour, default 5 minutes) | `include/led/chamber_light_sleep.h`, `src/application/chamber_light_sleep_wiring.cpp` |
+| Turn the light off after the screen dims, sleeps or shows a screensaver, and back on when it returns | Settings > Display > **Light Off With Screen** and **Light Off Delay** (Immediately to 1 hour, default 5 minutes). The light it owes is kept in `leds/sleep_owed` until it is given back, so an app restart does not lose it | `include/led/chamber_light_sleep.h`, `src/application/chamber_light_sleep_wiring.cpp` |
 
 **Holds.** Service mode holds the light the same way as a stopped print, with its own reason
 (`Reason::Service`), so the failure setting and service mode release separately. A print reaching

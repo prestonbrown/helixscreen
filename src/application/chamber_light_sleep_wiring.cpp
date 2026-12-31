@@ -4,12 +4,14 @@
 #include "chamber_light_sleep_wiring.h"
 
 #include "app_globals.h"
+#include "config.h"
 #include "connection_state.h"
 #include "core/observer_factory.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "led/chamber_light_sleep.h"
 #include "led/led_controller.h"
 #include "led/light_hold.h"
@@ -26,6 +28,8 @@
 
 #include <algorithm>
 #include <optional>
+
+#include "hv/json.hpp"
 
 namespace helix {
 
@@ -64,6 +68,25 @@ bool chamber_light_off() {
     return !light.empty() && leds.device_state(light).power == led::PowerState::Off;
 }
 
+/// Per printer: the light switched off for sleep and not given back yet, with its look.
+constexpr const char* kOwedLightPath = "leds/sleep_owed";
+
+void save_owed_light(const std::string& light, const led::LightLook& look) {
+    Config* cfg = Config::get_instance();
+    nlohmann::json owed;
+    if (!light.empty()) {
+        json_util::ObjectBuilder builder;
+        builder.add("light", light);
+        if (look.has_color) {
+            builder.add("r", look.r).add("g", look.g).add("b", look.b).add("w", look.w);
+        }
+        builder.add_strings("effects", look.effects);
+        owed = builder.build();
+    }
+    cfg->set(cfg->df() + kOwedLightPath, owed);
+    cfg->save();
+}
+
 /// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
 /// one-shot LVGL timer, which exists only from the screen leaving use until it returns or
 /// the light goes off, so a screen in use wakes the main loop for nothing.
@@ -91,6 +114,12 @@ class ChamberLightSleepWiring {
     void bind(PrinterState& state, const std::string& printer_id) {
         feed_.reset();
         feed_.emplace(reporter_, state, printer_id);
+        auto& leds = led::LedController::instance();
+        light_state_observer_ = ui::observe<int>(
+            leds.get_led_state_version_subject(), this,
+            [](ChamberLightSleepWiring* self, int) { self->follower_.on_light_state(); },
+            leds.get_subjects_lifetime());
+        owe_saved_light();
     }
 
     [[nodiscard]] bool follows(PrinterState& state) const {
@@ -98,6 +127,23 @@ class ChamberLightSleepWiring {
     }
 
   private:
+    void owe_saved_light() {
+        Config* cfg = Config::get_instance();
+        const nlohmann::json* owed = cfg->try_get_json(cfg->df() + kOwedLightPath);
+        std::string light;
+        led::LightLook look;
+        if (owed != nullptr && owed->is_object()) {
+            light = json_util::safe_string(*owed, "light");
+            look.has_color = json_util::find_member(*owed, "w") != nullptr;
+            look.r = json_util::safe_double(*owed, "r");
+            look.g = json_util::safe_double(*owed, "g");
+            look.b = json_util::safe_double(*owed, "b");
+            look.w = json_util::safe_double(*owed, "w");
+            look.effects = cfg->get_string_array(cfg->df() + kOwedLightPath + "/effects");
+        }
+        follower_.owe(light, look);
+    }
+
     static light_hold::SleepReporter::Ports reporter_ports() {
         return {
             [](bool sleeping) -> std::string {
@@ -157,6 +203,7 @@ class ChamberLightSleepWiring {
             [leds](const std::string& id, const led::LightLook& look) {
                 leds().restore_look(id, look, /*silent=*/true, /*fade=*/true);
             },
+            &save_owed_light,
             [this](uint32_t delay_ms) {
                 cancel_timer();
                 timer_ = lv_timer_create(&ChamberLightSleepWiring::on_timer, delay_ms, this);
@@ -184,6 +231,7 @@ class ChamberLightSleepWiring {
     led::ChamberLightSleepFollower follower_;
     lv_timer_t* timer_ = nullptr;
     ObserverGuard setting_observer_;
+    ObserverGuard light_state_observer_;
     std::optional<SleepReportFeed> feed_;
 };
 

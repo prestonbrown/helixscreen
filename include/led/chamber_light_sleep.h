@@ -26,6 +26,8 @@ inline constexpr int kChamberLightSleepDefaultDelayIndex = 2;
 /// then counts the delay from the start. It gives the light back only if it is still off: a
 /// light the user switched in the meantime is left alone, and so is one this never switched off.
 /// What comes back is the look the light had (a strip's color and its effects).
+/// A light it owes is kept through save_owed(), so an app that restarts while the light is
+/// off still gives it back: owe() hands it over again.
 /// Main thread only. The timer is the caller's: schedule() arms a one-shot that
 /// calls fire(), and cancel() drops it.
 class ChamberLightSleepFollower {
@@ -46,6 +48,8 @@ class ChamberLightSleepFollower {
         std::function<LightLook(const std::string&)> capture;
         std::function<void(const std::string&)> switch_off;
         std::function<void(const std::string&, const LightLook&)> restore;
+        /// Keeps the light that is owed and its look; an empty id means none is.
+        std::function<void(const std::string&, const LightLook&)> save_owed;
         std::function<void(uint32_t delay_ms)> schedule;
         std::function<void()> cancel;
     };
@@ -54,6 +58,12 @@ class ChamberLightSleepFollower {
 
     /// The screen came back into use (true) or left it (false). Told once per change.
     void on_screen_in_use(bool in_use);
+
+    /// What save_owed() kept for the printer now connected; empty when nothing is owed.
+    void owe(const std::string& light, const LightLook& look);
+
+    /// The printer reported its lights: gives back one that waited to be known as off.
+    void on_light_state();
 
     /// The setting changed: turning it off drops a pending switch-off.
     void on_setting_changed();
@@ -71,10 +81,13 @@ class ChamberLightSleepFollower {
     /// A job, a heater target or a hold: the light stays on.
     [[nodiscard]] bool blocked() const;
     void start_delay();
+    /// Restores the owed light if it is still off; waits while its state is unknown.
+    void give_back();
     /// Arms the timer for the next look, at most a minute into what is left of the delay.
     void schedule_look();
 
     Ports ports_;
+    bool in_use_ = true;
     bool armed_ = false;
     bool blocked_ = false; ///< the last look found the printer not idle
     int remaining_sec_ = 0;

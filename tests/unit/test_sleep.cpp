@@ -169,6 +169,7 @@ struct FakeRig {
             restored.push_back(l);
             state = PowerState::On;
         },
+        [](const std::string&, const LightLook&) {},
         [this](uint32_t ms) { scheduled.push_back(ms); },
         [] {},
     }};
