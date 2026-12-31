@@ -44,10 +44,8 @@ translations:
     one: 'Skrev ut %d gång'
   'Probing... ({} points)':
     one: 'Mäter... ({} punkt)'
-  '%zu Spools':
-    one: '%zu spole'
-  '%zu/%zu Spools':
-    one: '%zu/%zu spole'
+  'Search %zu spools...':
+    one: 'Sök bland %zu spole...'
   'extruders':
     one: 'extruder'
   '{} configured items not found':

@@ -8,6 +8,7 @@
 #include "ui_spoolman_context_menu.h"
 #include "ui_spoolman_edit_overlay.h"
 #include "ui_spoolman_list_view.h"
+#include "ui_widget_ref.h"
 
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -18,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /**
@@ -26,22 +28,15 @@
 enum class SpoolmanPanelState : int32_t {
     LOADING = 0, ///< Showing loading spinner
     EMPTY = 1,   ///< Showing empty state (no spools)
-    SPOOLS = 2   ///< Showing spool list
+    SPOOLS = 2,  ///< Showing spool list
+    FAILED = 3   ///< The read failed; a tap reads again
 };
 
 /**
- * @brief Filament tracking panel: the printer's spools, from Spoolman or the local registry
+ * @brief My Spools: the printer's spools, from Spoolman or the local registry
  *
- * Displays all spools of the printer's spool source (helix::ISpoolSource) with 3D visualization,
- * weight tracking, and low-stock warnings. Allows setting active spool
- * for filament usage tracking.
- *
- * Features:
- * - Scrollable list of spools with 3D canvas visualization
- * - Material, vendor, and weight display
- * - Low-stock warning (< 100g remaining)
- * - Click to set active spool
- * - Refresh button to reload from server
+ * Lists all spools of the printer's spool source (helix::ISpoolSource), most recently used
+ * first, with search and a location filter. A tap on a spool opens its menu.
  *
  * Capability-gated: Only accessible while spool_source_available=1
  */
@@ -89,7 +84,8 @@ class SpoolmanPanel : public OverlayBase {
 
   private:
     // UI Widget Pointers
-    lv_obj_t* spool_list_ = nullptr;
+    helix::ui::WidgetRef spool_list_;
+    helix::ui::WidgetRef search_box_;
 
     void on_ui_destroyed() override;
 
@@ -109,21 +105,19 @@ class SpoolmanPanel : public OverlayBase {
     helix::ui::SpoolmanListView list_view_;
     /// Set by before_show(): the next activation is a fresh open, not an uncover.
     bool fresh_open_ = false;
-    /// The spool editor is over the list: the list, source and filters stay as they are.
+    /// The spool editor or the scanner is over the list: the list, source and filters stay
+    /// as they are.
     bool covered_by_edit_ = false;
     bool preserve_scroll_ = false; ///< Preserve scroll position on next populate
 
     SubjectManager subjects_;              ///< RAII subject manager
     helix::Subject panel_state_subject_{}; ///< Panel display state (loading/empty/spools)
-    helix::Subject header_title_subject_{};
     /// 1 = the source can create spools (the add wizard), else the Add action is hidden.
     helix::Subject can_add_subject_{};
     /// 1 = the source has a server whose settings the header's cog opens.
     helix::Subject has_server_subject_{};
     /// 1 = the location filter is offered: at least one spool names a location.
     helix::Subject location_filter_shown_subject_{};
-    char header_title_buf_[64];
-
     // Private Methods
     friend class SpoolmanPanelTestAccess;
 
@@ -141,13 +135,16 @@ class SpoolmanPanel : public OverlayBase {
     void apply_filter();
     void update_location_filter_dropdown();
     std::vector<SpoolInfo> filter_by_location(const std::vector<SpoolInfo>& spools) const;
-    void update_active_indicators();
-    void show_loading_state();
-    void show_empty_state();
-    void show_spool_list();
-    void update_spool_count();
+    void set_state(SpoolmanPanelState state);
+    /// The search field's hint counts the spools there are to search.
+    void update_search_hint(size_t spool_count);
+    /// Which lane or external spool holds each cached spool.
+    std::unordered_map<int, std::string> loaded_places() const;
 
     void handle_spool_clicked(lv_obj_t* row);
+    void open_spool_menu(const SpoolInfo& spool, lv_obj_t* anchor);
+    void handle_scan();
+    void handle_scanned(const SpoolInfo& spool);
     void handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action, int spool_id);
     void set_active_spool(int spool_id);
     void duplicate_spool(int spool_id);

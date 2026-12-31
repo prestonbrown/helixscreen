@@ -2345,7 +2345,6 @@ translations:
   Filament In The Toolhead: ''
   Filament is still in {}. Pull it out by hand.: ''
   Filament Jam: ''
-  Filament Management: ''
   Filament Mapping: ''
   Filament Mapping is not available on this device.: ''
   Filament Mapping is unavailable: ''
@@ -3628,7 +3627,7 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : ''
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: ''
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
   : ''
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: ''
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: ''
@@ -5297,6 +5296,8 @@ translations:
   Search filename...: ''
   Search printers...: ''
   Search spools...: ''
+  'Search %zu spool...': 'Пошук котушок (%zu)...'
+  'Search %zu spools...': 'Пошук котушок (%zu)...'
   Search vendors...: ''
   Search widgets...: ''
   Searching...: ''
@@ -5628,10 +5629,6 @@ translations:
   Spoolman support is off in Happy Hare: ''
   Spoolman unavailable — filament weights may be stale: ''
   Spoolman was not configured.: ''
-  '%zu Spool': ''
-  '%zu Spools': ''
-  '%zu/%zu Spool': ''
-  '%zu/%zu Spools': ''
   SpoolmanDB search failed: ''
   Spools: ''
   Spools Used on This Printer: ''

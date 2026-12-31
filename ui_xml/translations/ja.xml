@@ -63,12 +63,8 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." ja="%s は %s を使用しますが、フィラメントはあるのに材料が設定されていません。この印刷のキャリブレーションに必要です。"/>
   <translation tag="%s: %.0fg of %.0fg needed" ja="%s: %.0fg（必要 %.0fg）"/>
   <translation tag="%u layers" ja="%uレイヤー"/>
-  <translation tag="%zu Spool" ja="%zu 個のスプール"/>
-  <translation tag="%zu Spools" ja="%zu 個のスプール"/>
   <translation tag="%zu events queued" ja="%zu 件のイベントを待機中"/>
   <translation tag="%zu plugins failed to load" ja="%zu 個のプラグインの読み込みに失敗しました"/>
-  <translation tag="%zu/%zu Spool" ja="%zu/%zu 個のスプール"/>
-  <translation tag="%zu/%zu Spools" ja="%zu/%zu 個のスプール"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" ja="&apos;{}&apos; は既に存在します。保存されたメッシュを置き換えますか？"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" ja="&apos;{}&apos; と &apos;{}&apos; は既に存在します。保存されたメッシュを置き換えますか？"/>
   <translation tag="(Auto: {})" ja="（自動: {}）"/>
@@ -2188,7 +2184,6 @@
   <translation tag="Filament Humidity" ja="フィラメント湿度"/>
   <translation tag="Filament In The Toolhead" ja="ツールヘッドにフィラメントがあります"/>
   <translation tag="Filament Jam" ja="フィラメントの詰まり"/>
-  <translation tag="Filament Management" ja="フィラメント管理"/>
   <translation tag="Filament Mapping" ja="フィラメントマッピング"/>
   <translation tag="Filament Mapping at print start" ja="印刷開始時のフィラメントマッピング"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." ja="フィラメントのマッピングはこの .3mf を書き換えられません。マッピングせずに印刷してください。"/>
@@ -3485,7 +3480,7 @@
   <translation tag="Moonraker has no G-code folder." ja="MoonrakerにG-codeフォルダーがありません。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ja="このプリンターのMoonrakerが停止しており、HelixScreenはここから再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ja="このプリンターのMoonrakerが停止しているため、HelixScreenはKlipperに接続できません。再起動して再接続してください。"/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." ja="MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。フィラメント管理画面で一覧を確認できます。"/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." ja="MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。マイスプール画面で一覧を確認できます。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ja="{} の Moonraker が応答しません。Moonraker はこのプリンター上で動作しているため、Klipper と Moonraker のサービスが起動しているか確認してください。"/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ja="{} でMoonrakerが動作していません。そのマシンで再起動するか、プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ja="Moonrakerは印刷を順番に実行するキューを保持します。ジョブキューで確認できます。"/>
@@ -5141,6 +5136,8 @@
   <translation tag="Scroll Buttons" ja="スクロールボタン"/>
   <translation tag="Scroll Engage Distance" ja="スクロール開始距離"/>
   <translation tag="Scroll Guard" ja="スクロールガード"/>
+  <translation tag="Search %zu spool..." ja="%zu 個のスプールを検索..."/>
+  <translation tag="Search %zu spools..." ja="%zu 個のスプールを検索..."/>
   <translation tag="Search brand or product..." ja="ブランドまたは製品を検索..."/>
   <translation tag="Search filename..." ja="ファイル名を検索..."/>
   <translation tag="Search printers..." ja="プリンターを検索..."/>

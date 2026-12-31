@@ -63,12 +63,8 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." nl="%s gebruikt %s, waar filament in zit maar geen materiaal voor is ingesteld. Een kalibratie in deze print heeft het nodig."/>
   <translation tag="%s: %.0fg of %.0fg needed" nl="%s: %.0fg van %.0fg nodig"/>
   <translation tag="%u layers" nl="%u lagen"/>
-  <translation tag="%zu Spool" nl="%zu spoel"/>
-  <translation tag="%zu Spools" nl="%zu spoelen"/>
   <translation tag="%zu events queued" nl="%zu gebeurtenissen in wachtrij"/>
   <translation tag="%zu plugins failed to load" nl="%zu plug-ins konden niet laden"/>
-  <translation tag="%zu/%zu Spool" nl="%zu/%zu spoel"/>
-  <translation tag="%zu/%zu Spools" nl="%zu/%zu spoelen"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" nl="&apos;{}&apos; bestaat al. Opgeslagen mesh vervangen?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" nl="&apos;{}&apos; en &apos;{}&apos; bestaan al. Opgeslagen meshes vervangen?"/>
   <translation tag="(Auto: {})" nl="(Auto: {})"/>
@@ -2188,7 +2184,6 @@
   <translation tag="Filament Humidity" nl="Filamentvochtigheid"/>
   <translation tag="Filament In The Toolhead" nl="Filament in de printkop"/>
   <translation tag="Filament Jam" nl="Filamentblokkade"/>
-  <translation tag="Filament Management" nl="Filamentbeheer"/>
   <translation tag="Filament Mapping" nl="Filamenttoewijzing"/>
   <translation tag="Filament Mapping at print start" nl="Filamenttoewijzing bij printstart"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." nl="Filamenttoewijzing kan deze .3mf niet herschrijven. Print hem zonder hertoewijzing."/>
@@ -3485,7 +3480,7 @@
   <translation tag="Moonraker has no G-code folder." nl="Moonraker heeft geen G-code-map."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." nl="Moonraker is gestopt op deze printer en HelixScreen kan het hier niet herstarten. Zet de printer uit en weer aan om het te herstarten."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." nl="Moonraker is gestopt op deze printer, dus HelixScreen kan Klipper niet bereiken. Herstart het om opnieuw te verbinden."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." nl="Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Filamentbeheer."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." nl="Moonraker is verbonden met Spoolman, dat je spoelen bijhoudt en hoeveel filament er nog over is. Bekijk ze op het scherm Mijn spoelen."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." nl="Moonraker reageert niet op {}. Het draait op deze printer, dus controleer of de Klipper- en Moonraker-services zijn gestart."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." nl="Moonraker draait niet op {}. Herstart het op die machine, of zet de printer uit en weer aan."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." nl="Moonraker houdt een wachtrij bij van prints die na elkaar worden uitgevoerd. Bekijk die in de printwachtrij."/>
@@ -5141,6 +5136,8 @@
   <translation tag="Scroll Buttons" nl="Scrollknoppen"/>
   <translation tag="Scroll Engage Distance" nl="Scroll-activeringsafstand"/>
   <translation tag="Scroll Guard" nl="Scrollbeveiliging"/>
+  <translation tag="Search %zu spool..." nl="Zoek in %zu spoel..."/>
+  <translation tag="Search %zu spools..." nl="Zoek in %zu spoelen..."/>
   <translation tag="Search brand or product..." nl="Merk of product zoeken..."/>
   <translation tag="Search filename..." nl="Bestandsnaam zoeken..."/>
   <translation tag="Search printers..." nl="Printers zoeken..."/>

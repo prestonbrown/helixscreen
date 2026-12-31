@@ -63,12 +63,8 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it."/>
   <translation tag="%s: %.0fg of %.0fg needed"/>
   <translation tag="%u layers"/>
-  <translation tag="%zu Spool"/>
-  <translation tag="%zu Spools"/>
   <translation tag="%zu events queued"/>
   <translation tag="%zu plugins failed to load"/>
-  <translation tag="%zu/%zu Spool"/>
-  <translation tag="%zu/%zu Spools"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?"/>
   <translation tag="(Auto: {})"/>
@@ -2188,7 +2184,6 @@
   <translation tag="Filament Humidity"/>
   <translation tag="Filament In The Toolhead"/>
   <translation tag="Filament Jam"/>
-  <translation tag="Filament Management"/>
   <translation tag="Filament Mapping"/>
   <translation tag="Filament Mapping at print start"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping."/>
@@ -3485,7 +3480,7 @@
   <translation tag="Moonraker has no G-code folder."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue."/>
@@ -5141,6 +5136,8 @@
   <translation tag="Scroll Buttons"/>
   <translation tag="Scroll Engage Distance"/>
   <translation tag="Scroll Guard"/>
+  <translation tag="Search %zu spool..." uk="Пошук котушок (%zu)..."/>
+  <translation tag="Search %zu spools..." uk="Пошук котушок (%zu)..."/>
   <translation tag="Search brand or product..."/>
   <translation tag="Search filename..."/>
   <translation tag="Search printers..."/>

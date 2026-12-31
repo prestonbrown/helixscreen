@@ -8,16 +8,14 @@
   <!-- Full-screen backdrop overlay - tap to dismiss -->
   <view name="context_backdrop" extends="context_menu_backdrop">
     <!-- Context menu card - positioned by C++. The header carries the spool's
-         vendor and material (e.g. "Polymaker PLA"); the filament-name subtitle sits
-         between it and the rule, so the card's own rule is suppressed. -->
+         name and the list row's detail line sits between it and the rule, so the
+         card's own rule is suppressed. -->
     <context_menu_card width="240"
                        title_subject="spoolman_menu_header" title_name="spool_header" title_grow="1"
                        title_long_mode="dots" hide_divider="true">
-      <!-- Filament name (e.g., "PLA Matte Charcoal"), hidden when Spoolman has none -->
-      <text_small name="spool_color_label"
-                  width="100%" bind_text="spoolman_menu_filament" long_mode="dots" style_text_color="#text_muted">
-        <bind_flag_if_eq subject="spoolman_menu_filament_shown" flag="hidden" ref_value="0"/>
-      </text_small>
+      <!-- "#18 · 300 g · 30% · Shelf A" -->
+      <text_small name="spool_detail_label"
+                  width="100%" bind_text="spoolman_menu_detail" long_mode="dots" style_text_color="#text_muted"/>
       <!-- Price in Spoolman's currency (e.g., "Price: €24.99"), hidden when there is none -->
       <text_small name="spool_price_label"
                   width="100%" bind_text="spoolman_menu_price" long_mode="dots" style_text_color="#text_muted">

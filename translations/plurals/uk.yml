@@ -86,11 +86,7 @@ translations:
     one: ''
     few: ''
     many: ''
-  '%zu Spools':
-    one: ''
-    few: ''
-    many: ''
-  '%zu/%zu Spools':
+  'Search %zu spools...':
     one: ''
     few: ''
     many: ''

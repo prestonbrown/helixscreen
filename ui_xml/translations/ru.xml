@@ -96,21 +96,11 @@
   <translation tag="%u layers_few" ru="%u слоя"/>
   <translation tag="%u layers_many" ru="%u слоёв"/>
   <translation tag="%u layers_one" ru="%u слой"/>
-  <translation tag="%zu Spool" ru="%zu катушка"/>
-  <translation tag="%zu Spools" ru="%zu катушки"/>
-  <translation tag="%zu Spools_few" ru="%zu катушки"/>
-  <translation tag="%zu Spools_many" ru="%zu катушек"/>
-  <translation tag="%zu Spools_one" ru="%zu катушка"/>
   <translation tag="%zu events queued" ru="%zu события в очереди"/>
   <translation tag="%zu events queued_few" ru="%zu события в очереди"/>
   <translation tag="%zu events queued_many" ru="%zu событий в очереди"/>
   <translation tag="%zu events queued_one" ru="%zu событие в очереди"/>
   <translation tag="%zu plugins failed to load" ru="Не удалось загрузить %zu плагинов"/>
-  <translation tag="%zu/%zu Spool" ru="%zu/%zu катушка"/>
-  <translation tag="%zu/%zu Spools" ru="%zu/%zu катушки"/>
-  <translation tag="%zu/%zu Spools_few" ru="%zu/%zu катушки"/>
-  <translation tag="%zu/%zu Spools_many" ru="%zu/%zu катушек"/>
-  <translation tag="%zu/%zu Spools_one" ru="%zu/%zu катушка"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" ru="&apos;{}&apos; уже существует. Заменить сохранённую сетку?"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" ru="&apos;{}&apos; и &apos;{}&apos; уже существуют. Заменить сохранённые сетки?"/>
   <translation tag="(Auto: {})" ru="(Авто: {})"/>
@@ -2245,7 +2235,6 @@
   <translation tag="Filament Humidity" ru="Влажность филамента"/>
   <translation tag="Filament In The Toolhead" ru="Филамент в печатающей головке"/>
   <translation tag="Filament Jam" ru="Затор филамента"/>
-  <translation tag="Filament Management" ru="Управление филаментом"/>
   <translation tag="Filament Mapping" ru="Сопоставление филамента"/>
   <translation tag="Filament Mapping at print start" ru="Сопоставление филамента при запуске печати"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." ru="Сопоставление филамента не может переписать этот .3mf. Напечатайте его без переназначения."/>
@@ -3545,7 +3534,7 @@
   <translation tag="Moonraker has no G-code folder." ru="У Moonraker нет папки G-code."/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." ru="Moonraker остановился на этом принтере, и HelixScreen не может перезапустить его здесь. Выключите и снова включите принтер, чтобы перезапустить его."/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." ru="Moonraker остановился на этом принтере, поэтому HelixScreen не может связаться с Klipper. Перезапустите его, чтобы переподключиться."/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." ru="Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Управление филаментом."/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." ru="Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Мои катушки."/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." ru="Moonraker не отвечает по адресу {}. Он работает на этом принтере, поэтому проверьте, запущены ли службы Klipper и Moonraker."/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." ru="Moonraker не запущен на {}. Перезапустите его на том компьютере или выключите и снова включите принтер."/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." ru="Moonraker ведёт очередь печатей, которые выполняются одна за другой. Смотрите её в очереди заданий."/>
@@ -5213,6 +5202,11 @@
   <translation tag="Scroll Buttons" ru="Кнопки прокрутки"/>
   <translation tag="Scroll Engage Distance" ru="Расстояние активации прокрутки"/>
   <translation tag="Scroll Guard" ru="Защита прокрутки"/>
+  <translation tag="Search %zu spool..." ru="Поиск катушек (%zu)..."/>
+  <translation tag="Search %zu spools..." ru="Поиск катушек (%zu)..."/>
+  <translation tag="Search %zu spools..._few" ru="Поиск среди %zu катушек..."/>
+  <translation tag="Search %zu spools..._many" ru="Поиск среди %zu катушек..."/>
+  <translation tag="Search %zu spools..._one" ru="Поиск среди %zu катушки..."/>
   <translation tag="Search brand or product..." ru="Поиск по бренду или продукту..."/>
   <translation tag="Search filename..." ru="Поиск файла..."/>
   <translation tag="Search printers..." ru="Поиск принтеров..."/>

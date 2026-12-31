@@ -2351,7 +2351,6 @@ translations:
   Filament In The Toolhead: Филамент в печатающей головке
   Filament is still in {}. Pull it out by hand.: '{}: филамент всё ещё внутри. Вытяните его вручную.'
   Filament Jam: 'Затор филамента'
-  Filament Management: 'Управление филаментом'
   Filament Mapping: Сопоставление филамента
   Filament Mapping is not available on this device.: Сопоставление филамента недоступно на этом устройстве.
   Filament Mapping is unavailable: Сопоставление филамента недоступно
@@ -3649,8 +3648,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'Moonraker остановился на этом принтере, и HelixScreen не может перезапустить его здесь. Выключите и снова включите принтер, чтобы перезапустить его.'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'Moonraker остановился на этом принтере, поэтому HelixScreen не может связаться с Klipper. Перезапустите его, чтобы переподключиться.'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
-  : 'Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Управление филаментом.'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
+  : 'Moonraker подключен к Spoolman, который учитывает ваши катушки и остаток филамента. Просматривайте их на экране Мои катушки.'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker не отвечает по адресу {}. Он работает на этом принтере, поэтому проверьте, запущены ли службы Klipper и Moonraker.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: 'Moonraker не запущен на {}. Перезапустите его на том компьютере или выключите и снова включите принтер.'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker ведёт очередь печатей, которые выполняются одна за другой. Смотрите её в очереди заданий.'
@@ -5321,6 +5320,8 @@ translations:
   Search filename...: Поиск файла...
   Search printers...: Поиск принтеров...
   Search spools...: Поиск катушек...
+  'Search %zu spool...': 'Поиск катушек (%zu)...'
+  'Search %zu spools...': 'Поиск катушек (%zu)...'
   Search vendors...: Поиск производителей...
   Search widgets...: Поиск виджетов...
   Searching...: Поиск...
@@ -5652,10 +5653,6 @@ translations:
   Spoolman support is off in Happy Hare: "Поддержка Spoolman отключена в Happy Hare"
   Spoolman unavailable — filament weights may be stale: Spoolman недоступен — вес филамента может быть устаревшим
   Spoolman was not configured.: Spoolman не был настроен.
-  '%zu Spool': '%zu катушка'
-  '%zu Spools': '%zu катушки'
-  '%zu/%zu Spool': '%zu/%zu катушка'
-  '%zu/%zu Spools': '%zu/%zu катушки'
   SpoolmanDB search failed: 'Ошибка поиска в SpoolmanDB'
   Spools: 'Катушки'
   Spools Used on This Printer: Катушки, использованные на этом принтере

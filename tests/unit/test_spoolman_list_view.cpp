@@ -69,9 +69,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
 /// Find the visible pool row currently showing @p spool_id.
 ///
-/// configure_row() stores the spool id in the row's user_data
-/// (src/ui/filament/ui_spoolman_list_view.cpp:174) — the same handle the XML click
-/// callback reads — so this is the production lookup, not a test-only backdoor.
+/// configure_row() stores the spool id in the row's user_data, the same handle the XML click
+/// callback reads, so this is the production lookup, not a test-only backdoor.
 /// Returns nullptr when the id is outside the virtualized window.
 static lv_obj_t* find_row_for_spool(lv_obj_t* container, int spool_id) {
     lv_obj_t* found = nullptr;
@@ -106,7 +105,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto canvas_of = [&](int id) {
         lv_obj_t* row = find_row_for_spool(container, id);
         REQUIRE(row != nullptr);
-        lv_obj_t* canvas = lv_obj_find_by_name(row, "spool_canvas");
+        lv_obj_t* canvas = lv_obj_find_by_name(row, "row_spool");
         REQUIRE(canvas != nullptr);
         REQUIRE(helix::ui::spool_canvas_data(canvas) != nullptr);
         return canvas;
@@ -118,7 +117,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(ui_spool_canvas_get_fill_level(canvas_of(3)) == Catch::Approx(1.0f)); // unknown: full
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves to the new spool",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "SpoolmanListView - a repopulate in place gives each row its new spool",
                  "[spoolman_list_view][ui_integration]") {
     SpoolmanListView view;
     lv_obj_t* container = make_list(view, test_screen());
@@ -126,61 +126,23 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves t
     auto spools = make_test_spools(10);
     view.populate(spools, 1);
     process_lvgl(50);
-    REQUIRE(view.is_initialized() == true);
-
-    // Spool 1 owns the marker to begin with, so the assertions after the switch
-    // also pin that the OLD row gets cleared rather than just the new one set.
     lv_obj_t* first_row = find_row_for_spool(container, 1);
     REQUIRE(first_row != nullptr);
     REQUIRE(lv_obj_has_state(first_row, LV_STATE_CHECKED));
 
-    view.update_active_indicators(spools, 5);
+    // The list shortens from the front, as a search does, and the active spool changes.
+    spools.erase(spools.begin());
+    view.populate(spools, 5, /*preserve_scroll=*/true);
     process_lvgl(50);
 
+    // The widget that showed spool 1 now shows spool 2, and a tap on it names spool 2.
+    REQUIRE(find_row_for_spool(container, 2) == first_row);
+    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(first_row, "row_name"))) ==
+          spools[0].list_name());
+    CHECK_FALSE(lv_obj_has_state(first_row, LV_STATE_CHECKED));
     lv_obj_t* active_row = find_row_for_spool(container, 5);
     REQUIRE(active_row != nullptr);
-    lv_obj_t* active_marker = lv_obj_find_by_name(active_row, "active_indicator");
-    REQUIRE(active_marker != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(active_marker));
-    REQUIRE(lv_obj_has_state(active_row, LV_STATE_CHECKED));
-
-    for (int id : {1, 2, 3, 4, 6, 7, 8, 9, 10}) {
-        INFO("spool id: " << id);
-        lv_obj_t* row = find_row_for_spool(container, id);
-        if (row == nullptr) {
-            continue; // scrolled outside the virtualized window
-        }
-        lv_obj_t* marker = lv_obj_find_by_name(row, "active_indicator");
-        REQUIRE(marker != nullptr);
-        REQUIRE(lv_obj_is_hidden(marker));
-        REQUIRE_FALSE(lv_obj_has_state(row, LV_STATE_CHECKED));
-    }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "SpoolmanListView - a repopulate in place rewrites the row labels",
-                 "[spoolman_list_view][ui_integration]") {
-    SpoolmanListView view;
-    lv_obj_t* container = make_list(view, test_screen());
-
-    auto spools = make_test_spools(10);
-    view.populate(spools, 1);
-    process_lvgl(50);
-    REQUIRE(view.is_initialized() == true);
-
-    lv_obj_t* row = find_row_for_spool(container, 1);
-    REQUIRE(row != nullptr);
-    lv_obj_t* weight_label = lv_obj_find_by_name(row, "weight_text");
-    REQUIRE(weight_label != nullptr);
-
-    REQUIRE(std::string(lv_label_get_text(weight_label)) == "1000 g");
-
-    spools[0].remaining_weight_g = 42.0;
-    view.populate(spools, 1, /*preserve_scroll=*/true);
-    process_lvgl(50);
-
-    // A row that stays on screen keeps its widget, and so its label.
-    REQUIRE(std::string(lv_label_get_text(weight_label)) == "42 g");
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(active_row, "row_active")));
 }
 
 // Container replacement (hot-reload rebuild) — prestonbrown/helixscreen#1396

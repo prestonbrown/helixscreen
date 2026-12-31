@@ -2328,7 +2328,6 @@ translations:
   "Filament In The Toolhead": "Baskı Kafasında Filament Var"
   "Filament Jam": "Filament Sıkışması"
   Filament is still in {}. Pull it out by hand.: '{} içinde hâlâ filament var. Elle çekip çıkarın.'
-  Filament Management: "Filament yönetimi"
   "Filament Mapping": "Filament Eşleştirmesi"
   "Filament Mapping is not available on this device.": "Bu cihazda filament eşleştirmesi kullanılamıyor."
   "Filament Mapping is unavailable": "Filament eşleştirmesi kullanılamıyor"
@@ -3597,8 +3596,8 @@ translations:
   ? "Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it."
   : "Moonraker bu yazıcıda durdu ve HelixScreen burada onu yeniden başlatamıyor. Yeniden başlatmak için yazıcıyı kapatıp açın."
   "Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.": "Moonraker bu yazıcıda durdu; HelixScreen Klipper'a ulaşamıyor. Yeniden bağlanmak için Moonraker'ı yeniden başlatın."
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
-  : "Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman'a bağlı. Makaraları Filament yönetimi ekranından görüntüleyin."
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
+  : "Moonraker, makaralarınızı ve kalan filament miktarını izleyen Spoolman'a bağlı. Makaraları Makaralarım ekranından görüntüleyin."
   "Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.": "{} adresindeki Moonraker yanıt vermiyor. Klipper ve Moonraker servislerinin başlatıldığını kontrol edin."
   "Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.": "Moonraker {} üzerinde çalışmıyor. O cihazda yeniden başlatın veya yazıcıyı kapatıp açın."
   "Moonraker keeps a queue of prints to run one after another. View it in the job queue.": "Moonraker, baskıları sırayla çalıştırmak için kuyrukta tutar. İş kuyruğundan görüntüleyin."
@@ -5254,6 +5253,8 @@ translations:
   "Search filename...": "Dosya adı ara..."
   "Search printers...": "Yazıcı ara..."
   "Search spools...": "Makara ara..."
+  'Search %zu spool...': '%zu makarada ara...'
+  'Search %zu spools...': '%zu makarada ara...'
   "Search vendors...": "Üretici ara..."
   "Search widgets...": "Widget ara..."
   "Searching...": "Aranıyor..."
@@ -5583,10 +5584,6 @@ translations:
   "Spoolman support is off in Happy Hare": "Happy Hare'de Spoolman desteği kapalı"
   "Spoolman unavailable — filament weights may be stale": "Spoolman kullanılamıyor — filament ağırlıkları güncel olmayabilir"
   "Spoolman was not configured.": "Spoolman yapılandırılmamış."
-  "%zu Spool": "%zu makara"
-  "%zu Spools": "%zu makara"
-  "%zu/%zu Spool": "%zu/%zu makara"
-  "%zu/%zu Spools": "%zu/%zu makara"
   "SpoolmanDB search failed": "SpoolmanDB araması başarısız"
   "Spools": "Makaralar"
   "Spools Used on This Printer": "Bu yazıcıda kullanılan makaralar"
