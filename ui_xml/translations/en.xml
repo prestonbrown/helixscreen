@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." en="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed."/>
   <translation tag="Big steps: keep a finger on Back up one step." en="Big steps: keep a finger on Back up one step."/>
   <translation tag="Black" en="Black"/>
-  <translation tag="Blade change and parking" en="Blade change and parking"/>
   <translation tag="Blob" en="Blob"/>
   <translation tag="Block top to heatsink top" en="Block top to heatsink top"/>
   <translation tag="Blocked" en="Blocked"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" en="Hub &amp; Cutter"/>
   <translation tag="Hub Bowden Length" en="Hub Bowden Length"/>
   <translation tag="Hub Cutter" en="Hub Cutter"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" en="Hub cutter, Bowden distances and retraction"/>
   <translation tag="Hub output" en="Hub output"/>
   <translation tag="Hub: clear" en="Hub: clear"/>
   <translation tag="Hub: filament" en="Hub: filament"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" en="Lane"/>
   <translation tag="Lane Settings" en="Lane Settings"/>
   <translation tag="Lane name contains invalid characters" en="Lane name contains invalid characters"/>
-  <translation tag="Lane tests and motor resets" en="Lane tests and motor resets"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" en="Lane tests, blade change, parking and brush cleaning"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." en="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." en="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."/>
   <translation tag="Lane {}" en="Lane {}"/>

@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." tr="Kâğıt hafifçe sürtünene kadar büyük adımlar kullanın, ardından 0,01’e geçin. Nozulu tablaya zorlamayın."/>
   <translation tag="Big steps: keep a finger on Back up one step." tr="Büyük adımlar: Bir adım geri dön düğmesine basmaya hazır olun."/>
   <translation tag="Black" tr="Siyah"/>
-  <translation tag="Blade change and parking" tr="Bıçak değişimi ve park etme"/>
   <translation tag="Blob" tr="Plastik yığını"/>
   <translation tag="Block top to heatsink top" tr="Isıtıcı bloğunun üstünden soğutucunun üstüne"/>
   <translation tag="Blocked" tr="Engellendi"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" tr="Dağıtıcı ve Kesici"/>
   <translation tag="Hub Bowden Length" tr="Dağıtıcı Bowden Uzunluğu"/>
   <translation tag="Hub Cutter" tr="Dağıtıcı Kesici"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" tr="Dağıtıcı kesici, Bowden mesafeleri ve geri çekme"/>
   <translation tag="Hub output" tr="Hub çıkışı"/>
   <translation tag="Hub: clear" tr="Birleştirme noktası: boş"/>
   <translation tag="Hub: filament" tr="Birleştirme noktası: filament var"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" tr="Kanal"/>
   <translation tag="Lane Settings" tr="Kanal Ayarları"/>
   <translation tag="Lane name contains invalid characters" tr="Kanal adında geçersiz karakterler var"/>
-  <translation tag="Lane tests and motor resets" tr="Kanal testleri ve motor sıfırlamaları"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" tr="Kanal testleri, bıçak değişimi, park etme ve fırça temizliği"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." tr="{1} kanalının motoru dönüyor ancak hareket sensörü ilerleme algılamıyor: makara dolaşmış, PTFE tüp kıvrılmış veya sürücü tekeri kayıyor olabilir."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." tr="{1} kanalının sensörü besleme sırasında filamenti kaybetti: makara boşalmış, filament kopmuş veya sensörü geçememiş olabilir."/>
   <translation tag="Lane {}" tr="Kanal {}"/>

@@ -817,7 +817,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Passi grandi finché la carta non inizia a strisciare, poi 0.01. Non forzare mai l'ugello contro il piano."
   'Big steps: keep a finger on Back up one step.': 'Passi grandi: tieni un dito su «Risali di un passo».'
   Black: Nero
-  Blade change and parking: 'Cambio lama e parcheggio'
   Blob: 'Goccia'
   Block top to heatsink top: 'Cima del blocco alla cima del dissipatore'
   Blocked: Bloccato
@@ -2889,6 +2888,7 @@ translations:
   Hub & Cutter: 'Hub e taglierina'
   Hub Bowden Length: 'Lunghezza del bowden dell''hub'
   Hub Cutter: "Taglierina dell'hub"
+  Hub cutter, Bowden distances and retraction: 'Taglierina dell''hub, lunghezze del bowden e retrazione'
   'Hub output': 'Uscita hub'
   'Hub: clear': 'Hub: libero'
   'Hub: filament': 'Hub: filamento'
@@ -3207,7 +3207,7 @@ translations:
   Lane: Corsia
   Lane Settings: Impostazioni corsia
   Lane name contains invalid characters: 'Il nome della corsia contiene caratteri non validi'
-  Lane tests and motor resets: 'Test delle corsie e ripristini motore'
+  Lane tests, blade change, parking and brush cleaning: Test delle corsie, cambio lama, parcheggio e pulizia della spazzola
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'Il motore della corsia {1} gira ma il suo sensore di movimento non rileva movimento: un groviglio sulla bobina, un tubo PTFE piegato o un rullo di trascinamento che slitta.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."

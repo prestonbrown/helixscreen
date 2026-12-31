@@ -816,7 +816,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Grote stappen tot het papier begint te slepen, dan 0.01. Druk de nozzle nooit in het bed.
   'Big steps: keep a finger on Back up one step.': 'Grote stappen: houd een vinger op Eén stap terug.'
   Black: Zwart
-  Blade change and parking: Mes wisselen en parkeren
   Blob: Klodder
   Block top to heatsink top: Bovenkant blok tot bovenkant koellichaam
   Blocked: Geblokkeerd
@@ -2902,6 +2901,7 @@ translations:
   Hub & Cutter: Hub & snijder
   Hub Bowden Length: Bowdenlengte hub
   Hub Cutter: Hub-snijder
+  Hub cutter, Bowden distances and retraction: Hub-snijder, bowdenafstanden en retractie
   'Hub output': 'Hub-uitgang'
   'Hub: clear': 'Hub: vrij'
   'Hub: filament': 'Hub: filament'
@@ -3221,7 +3221,7 @@ translations:
   Lane: Baan
   Lane Settings: Baaninstellingen
   Lane name contains invalid characters: Baannaam bevat ongeldige tekens
-  Lane tests and motor resets: Baantests en motorresets
+  Lane tests, blade change, parking and brush cleaning: Baantests, mes wisselen, parkeren en borstel schoonmaken
   ? 'Lane {1}''s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller.'
   : 'De motor van baan {1} draait, maar de bewegingssensor ziet geen beweging: een knoop op de spoel, een geknikte PTFE-buis of een slippende aandrijfrol.'
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'

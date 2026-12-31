@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." zh="用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"/>
   <translation tag="Big steps: keep a finger on Back up one step." zh="步进较大：请把手指放在“后退一步”上。"/>
   <translation tag="Black" zh="黑色"/>
-  <translation tag="Blade change and parking" zh="刀片更换与停放"/>
   <translation tag="Blob" zh="熔块"/>
   <translation tag="Block top to heatsink top" zh="加热块顶部到散热器顶部"/>
   <translation tag="Blocked" zh="已阻塞"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" zh="集线器与切刀"/>
   <translation tag="Hub Bowden Length" zh="集线器波顿管长度"/>
   <translation tag="Hub Cutter" zh="集线器切刀"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" zh="集线器切刀、波顿管长度和回抽"/>
   <translation tag="Hub output" zh="集线器出口"/>
   <translation tag="Hub: clear" zh="集线器: 空闲"/>
   <translation tag="Hub: filament" zh="集线器: 有耗材"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" zh="耗材通道"/>
   <translation tag="Lane Settings" zh="耗材通道设置"/>
   <translation tag="Lane name contains invalid characters" zh="耗材通道名称包含无效字符"/>
-  <translation tag="Lane tests and motor resets" zh="耗材通道测试与电机重置"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" zh="通道测试、更换刀片、停放和清洁刷子"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." zh="耗材通道 {1} 的电机在转动，但运动传感器检测不到移动：料盘缠绕、PTFE 管弯折，或驱动轮打滑。"/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." zh="耗材通道 {1} 的传感器在送料时失去了耗材：料盘已空、耗材断裂，或耗材从未越过传感器。"/>
   <translation tag="Lane {}" zh="耗材通道 {}"/>

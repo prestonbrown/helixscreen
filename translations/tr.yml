@@ -813,7 +813,6 @@ translations:
   "Big steps first, then 0.01. Never force the nozzle into the bed.": "Önce büyük adımlar, sonra 0,01. Nozulu tablaya zorlamayın."
   "Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.": "Kâğıt hafifçe sürtünene kadar büyük adımlar kullanın, ardından 0,01’e geçin. Nozulu tablaya zorlamayın."
   "Black": "Siyah"
-  "Blade change and parking": "Bıçak değişimi ve park etme"
   "Blob": "Plastik yığını"
   "Block top to heatsink top": "Isıtıcı bloğunun üstünden soğutucunun üstüne"
   "Blocked": "Engellendi"
@@ -2855,6 +2854,7 @@ translations:
   "Hub & Cutter": "Dağıtıcı ve Kesici"
   "Hub Bowden Length": "Dağıtıcı Bowden Uzunluğu"
   "Hub Cutter": "Dağıtıcı Kesici"
+  Hub cutter, Bowden distances and retraction: Dağıtıcı kesici, Bowden mesafeleri ve geri çekme
   'Hub output': 'Hub çıkışı'
   "Hub: clear": "Birleştirme noktası: boş"
   "Hub: filament": "Birleştirme noktası: filament var"
@@ -3167,7 +3167,7 @@ translations:
   "Lane": "Kanal"
   "Lane Settings": "Kanal Ayarları"
   "Lane name contains invalid characters": "Kanal adında geçersiz karakterler var"
-  "Lane tests and motor resets": "Kanal testleri ve motor sıfırlamaları"
+  Lane tests, blade change, parking and brush cleaning: Kanal testleri, bıçak değişimi, park etme ve fırça temizliği
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : "{1} kanalının motoru dönüyor ancak hareket sensörü ilerleme algılamıyor: makara dolaşmış, PTFE tüp kıvrılmış veya sürücü tekeri kayıyor olabilir."
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."

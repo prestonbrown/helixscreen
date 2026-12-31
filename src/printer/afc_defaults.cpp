@@ -15,8 +15,9 @@ std::vector<DeviceSection> afc_default_sections() {
         device_section("setup", 0, TR_NOOP("Calibration, LED, and system configuration")),
         device_section("speed", 1, TR_NOOP("Move speed multipliers")),
         device_section("toolhead", 2, TR_NOOP("Extruder distances and sensor configuration")),
-        device_section("maintenance", 3, TR_NOOP("Lane tests and motor resets")),
-        device_section("hub", 4, TR_NOOP("Blade change and parking")),
+        device_section("maintenance", 3,
+                       TR_NOOP("Lane tests, blade change, parking and brush cleaning")),
+        device_section("hub", 4, TR_NOOP("Hub cutter, Bowden distances and retraction")),
         device_section("purge", 5, TR_NOOP("Purge tower and brush settings")),
         device_section("print_prefs", 6, TR_NOOP("What happens when a print ends")),
     };

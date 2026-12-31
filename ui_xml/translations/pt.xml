@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." pt="Passos grandes até o papel começar a arrastar, depois 0.01. Nunca force o bico contra a mesa."/>
   <translation tag="Big steps: keep a finger on Back up one step." pt="Passos grandes: mantenha um dedo em &quot;Subir um passo&quot;."/>
   <translation tag="Black" pt="Preto"/>
-  <translation tag="Blade change and parking" pt="Troca de lâmina e estacionamento"/>
   <translation tag="Blob" pt="Gota"/>
   <translation tag="Block top to heatsink top" pt="Topo do bloco ao topo do dissipador"/>
   <translation tag="Blocked" pt="Bloqueado"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" pt="Hub e cortador"/>
   <translation tag="Hub Bowden Length" pt="Comprimento do bowden do hub"/>
   <translation tag="Hub Cutter" pt="Cortador do hub"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" pt="Cortador do hub, distâncias do bowden e retração"/>
   <translation tag="Hub output" pt="Saída do hub"/>
   <translation tag="Hub: clear" pt="Hub: livre"/>
   <translation tag="Hub: filament" pt="Hub: filamento"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" pt="Lane"/>
   <translation tag="Lane Settings" pt="Configurações da Lane"/>
   <translation tag="Lane name contains invalid characters" pt="O nome do lane contém caracteres inválidos"/>
-  <translation tag="Lane tests and motor resets" pt="Testes de lane e reinícios de motor"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" pt="Testes de lane, troca de lâmina, estacionamento e limpeza da escova"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." pt="O motor da lane {1} gira, mas o sensor de movimento não detecta movimento: um embaraço no carretel, um tubo PTFE dobrado ou um rolete de tração patinando."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." pt="O sensor da lane {1} perdeu o filamento durante a alimentação: o carretel está vazio, o filamento quebrou ou nunca passou do sensor."/>
   <translation tag="Lane {}" pt="Lane {}"/>

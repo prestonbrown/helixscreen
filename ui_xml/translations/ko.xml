@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ko="종이가 처음 긁힐 때까지 큰 단위로 이동한 후 0.01 단위로 조절하세요. 노즐이 베드에 강하게 닿지 않도록 주의하세요."/>
   <translation tag="Big steps: keep a finger on Back up one step." ko="큰 단위 이동: 한 단계 뒤로 버튼에 손가락을 대기하세요."/>
   <translation tag="Black" ko="검정"/>
-  <translation tag="Blade change and parking" ko="칼날 교체 및 파킹"/>
   <translation tag="Blob" ko="덩어리"/>
   <translation tag="Block top to heatsink top" ko="히터 블록 상단 ~ 히트싱크 상단"/>
   <translation tag="Blocked" ko="차단됨"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" ko="허브 및 커터"/>
   <translation tag="Hub Bowden Length" ko="허브 보우덴 길이"/>
   <translation tag="Hub Cutter" ko="허브 커터"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" ko="허브 커터, 보우덴 길이, 리트랙션"/>
   <translation tag="Hub output" ko="허브 출구"/>
   <translation tag="Hub: clear" ko="허브: 비어 있음"/>
   <translation tag="Hub: filament" ko="허브: 필라멘트 있음"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" ko="레인"/>
   <translation tag="Lane Settings" ko="레인 설정"/>
   <translation tag="Lane name contains invalid characters" ko="레인 이름에 잘못된 문자가 포함되어 있습니다"/>
-  <translation tag="Lane tests and motor resets" ko="레인 테스트 및 모터 초기화"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" ko="레인 테스트, 칼날 교체, 파킹, 브러시 청소"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." ko="레인 {1}의 모터는 회전하지만 움직임 센서에서 이동이 감지되지 않습니다. 스풀 엉킴, PTFE 튜브 꺾임 또는 구동 롤러 미끄러짐을 확인하세요."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." ko="공급 중 레인 {1}의 센서에서 필라멘트가 감지되지 않게 되었습니다. 스풀이 비었거나, 필라멘트가 끊어졌거나, 센서를 통과하지 못했습니다."/>
   <translation tag="Lane {}" ko="레인 {}"/>

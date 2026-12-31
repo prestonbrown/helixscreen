@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ja="紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"/>
   <translation tag="Big steps: keep a finger on Back up one step." ja="ステップが大きいため、「1段戻す」に指を添えておいてください。"/>
   <translation tag="Black" ja="ブラック"/>
-  <translation tag="Blade change and parking" ja="ブレード交換とパーキング"/>
   <translation tag="Blob" ja="かたまり"/>
   <translation tag="Block top to heatsink top" ja="ヒーターブロック上面からヒートシンク上面まで"/>
   <translation tag="Blocked" ja="ブロック中"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" ja="ハブとカッター"/>
   <translation tag="Hub Bowden Length" ja="ハブのボーデン長"/>
   <translation tag="Hub Cutter" ja="ハブカッター"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" ja="ハブカッター、ボーデン長、引き戻し"/>
   <translation tag="Hub output" ja="ハブ出口"/>
   <translation tag="Hub: clear" ja="ハブ: 空き"/>
   <translation tag="Hub: filament" ja="ハブ: フィラメントあり"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" ja="レーン"/>
   <translation tag="Lane Settings" ja="レーン設定"/>
   <translation tag="Lane name contains invalid characters" ja="レーン名に無効な文字が含まれています"/>
-  <translation tag="Lane tests and motor resets" ja="レーンテストとモーターリセット"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" ja="レーンテスト、ブレード交換、パーキング、ブラシ清掃"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." ja="レーン {1} のモーターは回っていますが、モーションセンサーが動きを検出しません: スプールの絡まり、PTFE チューブの折れ、または駆動ローラーの滑りです。"/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." ja="送り中にレーン {1} のセンサーがフィラメントを見失いました: スプールが空、フィラメントが切れた、またはセンサーの先まで入っていません。"/>
   <translation tag="Lane {}" ja="レーン {}"/>

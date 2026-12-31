@@ -817,7 +817,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"
   'Big steps: keep a finger on Back up one step.': 步进较大：请把手指放在“后退一步”上。
   Black: 黑色
-  Blade change and parking: '刀片更换与停放'
   Blob: '熔块'
   Block top to heatsink top: '加热块顶部到散热器顶部'
   Blocked: 已阻塞
@@ -2889,6 +2888,7 @@ translations:
   Hub & Cutter: '集线器与切刀'
   Hub Bowden Length: '集线器波顿管长度'
   Hub Cutter: '集线器切刀'
+  Hub cutter, Bowden distances and retraction: 集线器切刀、波顿管长度和回抽
   'Hub output': '集线器出口'
   'Hub: clear': '集线器: 空闲'
   'Hub: filament': '集线器: 有耗材'
@@ -3207,7 +3207,7 @@ translations:
   Lane: 耗材通道
   Lane Settings: 耗材通道设置
   Lane name contains invalid characters: '耗材通道名称包含无效字符'
-  Lane tests and motor resets: '耗材通道测试与电机重置'
+  Lane tests, blade change, parking and brush cleaning: 通道测试、更换刀片、停放和清洁刷子
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 耗材通道 {1} 的电机在转动，但运动传感器检测不到移动：料盘缠绕、PTFE 管弯折，或驱动轮打滑。
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."

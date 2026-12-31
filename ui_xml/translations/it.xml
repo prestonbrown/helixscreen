@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." it="Passi grandi finché la carta non inizia a strisciare, poi 0.01. Non forzare mai l&apos;ugello contro il piano."/>
   <translation tag="Big steps: keep a finger on Back up one step." it="Passi grandi: tieni un dito su «Risali di un passo»."/>
   <translation tag="Black" it="Nero"/>
-  <translation tag="Blade change and parking" it="Cambio lama e parcheggio"/>
   <translation tag="Blob" it="Goccia"/>
   <translation tag="Block top to heatsink top" it="Cima del blocco alla cima del dissipatore"/>
   <translation tag="Blocked" it="Bloccato"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" it="Hub e taglierina"/>
   <translation tag="Hub Bowden Length" it="Lunghezza del bowden dell&apos;hub"/>
   <translation tag="Hub Cutter" it="Taglierina dell&apos;hub"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" it="Taglierina dell&apos;hub, lunghezze del bowden e retrazione"/>
   <translation tag="Hub output" it="Uscita hub"/>
   <translation tag="Hub: clear" it="Hub: libero"/>
   <translation tag="Hub: filament" it="Hub: filamento"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" it="Corsia"/>
   <translation tag="Lane Settings" it="Impostazioni corsia"/>
   <translation tag="Lane name contains invalid characters" it="Il nome della corsia contiene caratteri non validi"/>
-  <translation tag="Lane tests and motor resets" it="Test delle corsie e ripristini motore"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" it="Test delle corsie, cambio lama, parcheggio e pulizia della spazzola"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." it="Il motore della corsia {1} gira ma il suo sensore di movimento non rileva movimento: un groviglio sulla bobina, un tubo PTFE piegato o un rullo di trascinamento che slitta."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." it="Il sensore della corsia {1} ha perso il filamento durante l&apos;alimentazione: la bobina è vuota, il filamento si è rotto oppure non è mai entrato oltre il sensore."/>
   <translation tag="Lane {}" it="Corsia {}"/>

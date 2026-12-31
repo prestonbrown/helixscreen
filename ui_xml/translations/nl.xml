@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." nl="Grote stappen tot het papier begint te slepen, dan 0.01. Druk de nozzle nooit in het bed."/>
   <translation tag="Big steps: keep a finger on Back up one step." nl="Grote stappen: houd een vinger op Eén stap terug."/>
   <translation tag="Black" nl="Zwart"/>
-  <translation tag="Blade change and parking" nl="Mes wisselen en parkeren"/>
   <translation tag="Blob" nl="Klodder"/>
   <translation tag="Block top to heatsink top" nl="Bovenkant blok tot bovenkant koellichaam"/>
   <translation tag="Blocked" nl="Geblokkeerd"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" nl="Hub &amp; snijder"/>
   <translation tag="Hub Bowden Length" nl="Bowdenlengte hub"/>
   <translation tag="Hub Cutter" nl="Hub-snijder"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" nl="Hub-snijder, bowdenafstanden en retractie"/>
   <translation tag="Hub output" nl="Hub-uitgang"/>
   <translation tag="Hub: clear" nl="Hub: vrij"/>
   <translation tag="Hub: filament" nl="Hub: filament"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" nl="Baan"/>
   <translation tag="Lane Settings" nl="Baaninstellingen"/>
   <translation tag="Lane name contains invalid characters" nl="Baannaam bevat ongeldige tekens"/>
-  <translation tag="Lane tests and motor resets" nl="Baantests en motorresets"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" nl="Baantests, mes wisselen, parkeren en borstel schoonmaken"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." nl="De motor van baan {1} draait, maar de bewegingssensor ziet geen beweging: een knoop op de spoel, een geknikte PTFE-buis of een slippende aandrijfrol."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." nl="De sensor van baan {1} verloor het filament tijdens het invoeren: de spoel is leeg, het filament is gebroken, of het is nooit voorbij de sensor gekomen."/>
   <translation tag="Lane {}" nl="Baan {}"/>

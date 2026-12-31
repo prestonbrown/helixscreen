@@ -790,7 +790,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." ru="Крупный шаг, пока бумага впервые не начнёт цепляться, затем 0.01. Никогда не вдавливайте сопло в стол."/>
   <translation tag="Big steps: keep a finger on Back up one step." ru="Крупные шаги: держите палец на кнопке «На шаг выше»."/>
   <translation tag="Black" ru="Чёрный"/>
-  <translation tag="Blade change and parking" ru="Замена лезвия и парковка"/>
   <translation tag="Blob" ru="Капля"/>
   <translation tag="Block top to heatsink top" ru="От верха блока до верха радиатора"/>
   <translation tag="Blocked" ru="Заблокирован"/>
@@ -2797,6 +2796,7 @@
   <translation tag="Hub &amp; Cutter" ru="Хаб и резак"/>
   <translation tag="Hub Bowden Length" ru="Длина боудена хаба"/>
   <translation tag="Hub Cutter" ru="Резак хаба"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" ru="Резак хаба, длины боудена и ретракция"/>
   <translation tag="Hub output" ru="Выход хаба"/>
   <translation tag="Hub: clear" ru="Хаб: свободен"/>
   <translation tag="Hub: filament" ru="Хаб: филамент"/>
@@ -3106,7 +3106,7 @@
   <translation tag="Lane" ru="Канал"/>
   <translation tag="Lane Settings" ru="Настройки канала"/>
   <translation tag="Lane name contains invalid characters" ru="Имя канала содержит недопустимые символы"/>
-  <translation tag="Lane tests and motor resets" ru="Тесты каналов и сброс моторов"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" ru="Тесты каналов, замена лезвия, парковка и очистка щётки"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." ru="Мотор канала {1} вращается, но его датчик движения не видит движения: филамент запутался на катушке, трубка PTFE пережата или проскальзывает приводной ролик."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." ru="Датчик канала {1} потерял филамент при подаче: катушка пуста, филамент оборвался или не прошёл дальше датчика."/>
   <translation tag="Lane {}" ru="Канал {}"/>

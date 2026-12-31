@@ -790,7 +790,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." pl="Duże kroki, aż papier zacznie się zahaczać, potem 0,01. Nigdy nie wciskaj dyszy w stół."/>
   <translation tag="Big steps: keep a finger on Back up one step." pl="Duże kroki: trzymaj palec na „Cofnij o jeden krok”."/>
   <translation tag="Black" pl="Czarny"/>
-  <translation tag="Blade change and parking" pl="Wymiana ostrza i parkowanie"/>
   <translation tag="Blob" pl="Kropla"/>
   <translation tag="Block top to heatsink top" pl="Góra bloku do góry radiatora"/>
   <translation tag="Blocked" pl="Zablokowane"/>
@@ -2797,6 +2796,7 @@
   <translation tag="Hub &amp; Cutter" pl="Hub i obcinak"/>
   <translation tag="Hub Bowden Length" pl="Długość Bowdena do huba"/>
   <translation tag="Hub Cutter" pl="Obcinak huba"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" pl="Obcinak huba, długości Bowdena i cofanie"/>
   <translation tag="Hub output" pl="Wyjście huba"/>
   <translation tag="Hub: clear" pl="Hub: wolny"/>
   <translation tag="Hub: filament" pl="Hub: filament"/>
@@ -3106,7 +3106,7 @@
   <translation tag="Lane" pl="Tor"/>
   <translation tag="Lane Settings" pl="Ustawienia toru"/>
   <translation tag="Lane name contains invalid characters" pl="Nazwa toru zawiera niedozwolone znaki"/>
-  <translation tag="Lane tests and motor resets" pl="Testy torów i resety silników"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" pl="Testy torów, wymiana ostrza, parkowanie i czyszczenie szczotki"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." pl="Silnik toru {1} się obraca, ale jego czujnik ruchu nie widzi ruchu: splątanie na szpuli, zagięta rurka PTFE albo ślizgająca się rolka napędowa."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." pl="Czujnik toru {1} zgubił filament podczas podawania: szpula jest pusta, filament pękł albo nie przeszedł za czujnik."/>
   <translation tag="Lane {}" pl="Tor {}"/>

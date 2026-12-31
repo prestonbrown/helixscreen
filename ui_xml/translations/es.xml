@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." es="Pasos grandes hasta que el papel roce por primera vez, luego 0.01. Nunca fuerces la boquilla contra la cama."/>
   <translation tag="Big steps: keep a finger on Back up one step." es="Pasos grandes: ten un dedo en «Subir un paso»."/>
   <translation tag="Black" es="Negro"/>
-  <translation tag="Blade change and parking" es="Cambio de cuchilla y aparcamiento"/>
   <translation tag="Blob" es="Gota"/>
   <translation tag="Block top to heatsink top" es="Parte superior del bloque a la del disipador"/>
   <translation tag="Blocked" es="Bloqueado"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" es="Hub y cortador"/>
   <translation tag="Hub Bowden Length" es="Longitud del bowden del hub"/>
   <translation tag="Hub Cutter" es="Cortador del hub"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" es="Cortador del hub, distancias de bowden y retracción"/>
   <translation tag="Hub output" es="Salida del hub"/>
   <translation tag="Hub: clear" es="Hub: libre"/>
   <translation tag="Hub: filament" es="Hub: filamento"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" es="Carril"/>
   <translation tag="Lane Settings" es="Ajustes del carril"/>
   <translation tag="Lane name contains invalid characters" es="El nombre del carril contiene caracteres no válidos"/>
-  <translation tag="Lane tests and motor resets" es="Pruebas de carril y reinicios de motor"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" es="Pruebas de carril, cambio de cuchilla, aparcamiento y limpieza del cepillo"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." es="El motor del carril {1} gira pero su sensor de movimiento no detecta movimiento: un enredo en la bobina, un tubo PTFE doblado o un rodillo de arrastre que patina."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." es="El sensor del carril {1} perdió el filamento al alimentar: la bobina está vacía, el filamento se rompió o nunca pasó del sensor."/>
   <translation tag="Lane {}" es="Carril {}"/>

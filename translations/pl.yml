@@ -820,7 +820,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Duże kroki, aż papier zacznie się zahaczać, potem 0,01. Nigdy nie wciskaj dyszy w stół.
   'Big steps: keep a finger on Back up one step.': 'Duże kroki: trzymaj palec na „Cofnij o jeden krok”.'
   Black: Czarny
-  Blade change and parking: Wymiana ostrza i parkowanie
   Blob: 'Kropla'
   Block top to heatsink top: 'Góra bloku do góry radiatora'
   Blocked: Zablokowane
@@ -2908,6 +2907,7 @@ translations:
   Hub & Cutter: Hub i obcinak
   Hub Bowden Length: Długość Bowdena do huba
   Hub Cutter: Obcinak huba
+  Hub cutter, Bowden distances and retraction: Obcinak huba, długości Bowdena i cofanie
   'Hub output': 'Wyjście huba'
   'Hub: clear': 'Hub: wolny'
   'Hub: filament': 'Hub: filament'
@@ -3227,7 +3227,7 @@ translations:
   Lane: Tor
   Lane Settings: Ustawienia toru
   Lane name contains invalid characters: Nazwa toru zawiera niedozwolone znaki
-  Lane tests and motor resets: Testy torów i resety silników
+  Lane tests, blade change, parking and brush cleaning: Testy torów, wymiana ostrza, parkowanie i czyszczenie szczotki
   ? 'Lane {1}''s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller.'
   : 'Silnik toru {1} się obraca, ale jego czujnik ruchu nie widzi ruchu: splątanie na szpuli, zagięta rurka PTFE albo ślizgająca się rolka napędowa.'
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'

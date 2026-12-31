@@ -756,7 +756,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." sv="Ta stora steg tills papperet precis börjar ge motstånd, sedan 0,01. Tvinga aldrig munstycket mot byggplattan."/>
   <translation tag="Big steps: keep a finger on Back up one step." sv="Stora steg: håll ett finger på Gå tillbaka ett steg."/>
   <translation tag="Black" sv="Svart"/>
-  <translation tag="Blade change and parking" sv="Byte och parkering av blad"/>
   <translation tag="Blob" sv="Klump"/>
   <translation tag="Block top to heatsink top" sv="Blockets ovansida till kylflänsens ovansida"/>
   <translation tag="Blocked" sv="Blockerad"/>
@@ -2757,6 +2756,7 @@
   <translation tag="Hub &amp; Cutter" sv="Nav och skärare"/>
   <translation tag="Hub Bowden Length" sv="Bowden-längd till navet"/>
   <translation tag="Hub Cutter" sv="Navets skärare"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" sv="Navets skärare, Bowden-längder och indragning"/>
   <translation tag="Hub output" sv="Navets utgång"/>
   <translation tag="Hub: clear" sv="Nav: fritt"/>
   <translation tag="Hub: filament" sv="Nav: filament"/>
@@ -3066,7 +3066,7 @@
   <translation tag="Lane" sv="Kanal"/>
   <translation tag="Lane Settings" sv="Kanalinställningar"/>
   <translation tag="Lane name contains invalid characters" sv="Kanalnamnet innehåller ogiltiga tecken"/>
-  <translation tag="Lane tests and motor resets" sv="Kanaltester och motoråterställningar"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" sv="Kanaltester, bladbyte, parkering och borstrengöring"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." sv="Motorn i kanal {1} går men rörelsesensorn registrerar ingen rörelse. Filamentet kan ha trasslat sig på spolen, PTFE-röret vara vikt eller drivvalsen slira."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." sv="Sensorn i kanal {1} tappade filamentet under inmatning. Spolen kan vara tom, filamentet ha gått av eller aldrig ha passerat sensorn."/>
   <translation tag="Lane {}" sv="Kanal {}"/>

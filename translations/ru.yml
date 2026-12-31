@@ -817,7 +817,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "Крупный шаг, пока бумага впервые не начнёт цепляться, затем 0.01. Никогда не вдавливайте сопло в стол."
   'Big steps: keep a finger on Back up one step.': 'Крупные шаги: держите палец на кнопке «На шаг выше».'
   Black: Чёрный
-  Blade change and parking: 'Замена лезвия и парковка'
   Blob: 'Капля'
   Block top to heatsink top: 'От верха блока до верха радиатора'
   Blocked: Заблокирован
@@ -2889,6 +2888,7 @@ translations:
   Hub & Cutter: 'Хаб и резак'
   Hub Bowden Length: 'Длина боудена хаба'
   Hub Cutter: 'Резак хаба'
+  Hub cutter, Bowden distances and retraction: Резак хаба, длины боудена и ретракция
   'Hub output': 'Выход хаба'
   'Hub: clear': 'Хаб: свободен'
   'Hub: filament': 'Хаб: филамент'
@@ -3207,7 +3207,7 @@ translations:
   Lane: Канал
   Lane Settings: Настройки канала
   Lane name contains invalid characters: 'Имя канала содержит недопустимые символы'
-  Lane tests and motor resets: 'Тесты каналов и сброс моторов'
+  Lane tests, blade change, parking and brush cleaning: Тесты каналов, замена лезвия, парковка и очистка щётки
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'Мотор канала {1} вращается, но его датчик движения не видит движения: филамент запутался на катушке, трубка PTFE пережата или проскальзывает приводной ролик.'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."

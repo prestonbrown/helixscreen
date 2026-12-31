@@ -817,7 +817,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
   'Big steps: keep a finger on Back up one step.': ステップが大きいため、「1段戻す」に指を添えておいてください。
   Black: ブラック
-  Blade change and parking: 'ブレード交換とパーキング'
   Blob: 'かたまり'
   Block top to heatsink top: 'ヒーターブロック上面からヒートシンク上面まで'
   Blocked: ブロック中
@@ -2889,6 +2888,7 @@ translations:
   Hub & Cutter: 'ハブとカッター'
   Hub Bowden Length: 'ハブのボーデン長'
   Hub Cutter: 'ハブカッター'
+  Hub cutter, Bowden distances and retraction: ハブカッター、ボーデン長、引き戻し
   'Hub output': 'ハブ出口'
   'Hub: clear': 'ハブ: 空き'
   'Hub: filament': 'ハブ: フィラメントあり'
@@ -3207,7 +3207,7 @@ translations:
   Lane: レーン
   Lane Settings: レーン設定
   Lane name contains invalid characters: 'レーン名に無効な文字が含まれています'
-  Lane tests and motor resets: 'レーンテストとモーターリセット'
+  Lane tests, blade change, parking and brush cleaning: レーンテスト、ブレード交換、パーキング、ブラシ清掃
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'レーン {1} のモーターは回っていますが、モーションセンサーが動きを検出しません: スプールの絡まり、PTFE チューブの折れ、または駆動ローラーの滑りです。'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."

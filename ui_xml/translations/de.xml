@@ -739,7 +739,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." de="Große Schritte, bis das Papier zum ersten Mal schleift, dann 0.01. Drücke die Düse nie ins Heizbett."/>
   <translation tag="Big steps: keep a finger on Back up one step." de="Große Schritte: Halte einen Finger auf „Eine Stufe zurück“."/>
   <translation tag="Black" de="Schwarz"/>
-  <translation tag="Blade change and parking" de="Klingenwechsel und Parken"/>
   <translation tag="Blob" de="Klumpen"/>
   <translation tag="Block top to heatsink top" de="Heizblock oben bis Kühlkörper oben"/>
   <translation tag="Blocked" de="Blockiert"/>
@@ -2737,6 +2736,7 @@
   <translation tag="Hub &amp; Cutter" de="Hub &amp; Schneider"/>
   <translation tag="Hub Bowden Length" de="Hub-Bowden-Länge"/>
   <translation tag="Hub Cutter" de="Hub-Schneider"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" de="Hub-Schneider, Bowden-Längen und Einzug"/>
   <translation tag="Hub output" de="Hub-Ausgang"/>
   <translation tag="Hub: clear" de="Hub: frei"/>
   <translation tag="Hub: filament" de="Hub: Filament"/>
@@ -3046,7 +3046,7 @@
   <translation tag="Lane" de="Spur"/>
   <translation tag="Lane Settings" de="Spur-Einstellungen"/>
   <translation tag="Lane name contains invalid characters" de="Der Spurname enthält ungültige Zeichen"/>
-  <translation tag="Lane tests and motor resets" de="Spurtests und Motor-Rücksetzungen"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" de="Spurtests, Klingenwechsel, Parken und Bürstenreinigung"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." de="Der Motor von Spur {1} dreht sich, aber ihr Bewegungssensor erkennt keine Bewegung: Verheddern auf der Spule, ein geknickter PTFE-Schlauch oder eine durchrutschende Antriebsrolle."/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." de="Der Sensor von Spur {1} hat beim Zuführen das Filament verloren: Die Spule ist leer, das Filament ist gerissen oder es wurde nie am Sensor vorbei eingeführt."/>
   <translation tag="Lane {}" de="Spur {}"/>
