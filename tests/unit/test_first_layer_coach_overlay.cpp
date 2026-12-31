@@ -162,6 +162,11 @@ TEST_CASE_METHOD(CoachFixture,
     history.clear();
     overlay.judge_step_for_test(-1);
     CHECK(shown_int("flc_judge_candidate") == 1);
+    // Never into someone else's print.
+    status({{"print_stats", {{"state", "printing"}, {"filename", "other.gcode"}}}});
+    overlay.pick_for_test();
+    CHECK(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
+    status({{"print_stats", {{"state", "complete"}}}});
     overlay.pick_for_test();
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::RESULT);
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z=-0.050", 0) == 0);
@@ -175,8 +180,8 @@ TEST_CASE_METHOD(CoachFixture,
 TEST_CASE_METHOD(CoachFixture, "a coach run leaves only the picked change to save",
                  "[first_layer_coach][flc_overlay]") {
     // {offset the start macro sets, strip picked (-1: canceled), left to save}
-    const auto [start_mm, picked, unsaved] = GENERATE(
-        table<double, int, int>({{0.02, 1, -30}, {0.02, 0, 20}, {0.02, -1, 20}, {0.05, 1, -50}}));
+    const auto [start_mm, picked, unsaved] = GENERATE(table<double, int, int>(
+        {{0.02, 1, -30}, {0.02, 0, 20}, {0.02, -1, 20}, {0.05, 1, -50}, {0.05, -1, 0}}));
     auto& state = get_printer_state();
     state.set_printer_type_sync("Snapmaker U1"); // a save folds the pending adjustment
     report_offset(0.02);

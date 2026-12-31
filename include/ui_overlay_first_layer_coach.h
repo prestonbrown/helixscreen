@@ -212,6 +212,9 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void send_adjustment(const helix::coach::Session::Adjustment& a);
     /// Leave unsaved what was unsaved before the run, plus what the pick changed.
     void settle_adjustment();
+    /// Why an offset for the head that printed the strips must not go out now that
+    /// the test print is over, or nullptr.
+    const char* blocked_after_print() const;
     /// Warn once the printer has reported an offset other than the one the run
     /// asked for for longer than kUnconfirmedMs.
     void check_confirmation(uint32_t now_ms);
@@ -253,6 +256,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// The offset and the unsaved adjustment when the print was requested.
     int offset_before_ = 0;
     int pending_before_ = 0;
+    int run_tool_ = -1; ///< the head that printed the strips, -1 when unknown
     int judged_ = 0;
     /// What the printer last reported, which the running screen shows.
     std::optional<int> reported_microns_;

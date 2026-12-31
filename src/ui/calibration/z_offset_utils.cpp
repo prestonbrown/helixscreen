@@ -687,8 +687,10 @@ SaveAvailability current_save_availability() {
 
 bool next_print_drops_adjustment() {
     const SaveAvailability facts = current_save_availability();
-    return folds_adjustment_only(get_printer_state()) && facts.manual_save_supported &&
-           facts.global_dirty;
+    // With Z offset by material on, the start macro applies the stored offset again.
+    const bool replaced = folds_adjustment_only(get_printer_state()) ||
+                          helix::material_zoffset::MaterialZOffsetState::instance().active();
+    return replaced && facts.manual_save_supported && facts.global_dirty;
 }
 
 bool save_available() {

@@ -576,6 +576,7 @@ void FirstLayerCoachOverlay::begin_observing() {
     auto& state = get_printer_state();
     offset_before_ = helix::zoffset::displayed_z_offset_microns(state);
     pending_before_ = state.motion_state().get_pending_z_offset_delta();
+    run_tool_ = -1;
     const auto lifetime = state.get_subjects_lifetime();
     // What the printer reported, never the value zoffset::adjust() publishes
     // ahead of it: a send the printer never applied must not count as printed.
@@ -670,6 +671,9 @@ void FirstLayerCoachOverlay::on_gcode_line(const std::string& line) {
         return;
     }
     if (session_.on_gcode_response(line)) {
+        if (const int tool = helix::ToolState::instance().active_tool_index(); tool >= 0) {
+            run_tool_ = tool;
+        }
         refresh_running();
         refresh_map();
     }
@@ -724,6 +728,9 @@ void FirstLayerCoachOverlay::send_adjustment(const Session::Adjustment& a) {
     // print the target goes through the Z-offset tools' route from what the
     // printer shows, which knows the firmwares that clear the offset at the end.
     const bool printing = stage_ == STARTING || stage_ == RUNNING;
+    if (!printing && blocked_after_print() != nullptr) {
+        return;
+    }
     const int base = printing ? a.target_microns - a.delta_microns
                               : helix::zoffset::displayed_z_offset_microns(state);
     const int delta = a.target_microns - base;
@@ -746,16 +753,27 @@ void FirstLayerCoachOverlay::send_adjustment(const Session::Adjustment& a) {
     }
 }
 
+const char* FirstLayerCoachOverlay::blocked_after_print() const {
+    // RAW_PRINT_STATE_OK: any job on the printer, whoever started it.
+    if (printer_has_job(get_printer_state().print_state().get_print_job_state())) {
+        return lv_tr("A print is running. Apply the result after it ends.");
+    }
+    // A parked head (no active tool) is still the one that printed.
+    const int tool = helix::ToolState::instance().active_tool_index();
+    if (tool >= 0 && run_tool_ >= 0 && tool != run_tool_) {
+        return lv_tr("A different toolhead than the one asked for is on the carriage.");
+    }
+    return nullptr;
+}
+
 void FirstLayerCoachOverlay::settle_adjustment() {
     // The steps sent do not add up to what changed: the file puts the start offset
     // back itself, and a print start can drop the unsaved adjustment.
-    int pending = pending_before_;
-    if (const auto picked = session_.result_microns()) {
-        const int start = session_.start_microns();
-        // A start the printer set itself (a head's or a material's own offset)
-        // replaced the adjustment from before; the strips were judged without it.
-        pending = (start == offset_before_ ? pending_before_ : 0) + *picked - start;
-    }
+    // A start the printer set itself (a head's or a material's own offset) replaced
+    // the adjustment from before; the strips were judged without it.
+    const int start = session_.start_microns();
+    const int pending = (start == offset_before_ ? pending_before_ : 0) +
+                        session_.result_microns().value_or(start) - start;
     helix::zoffset::settle_adjustment(get_printer_state(), pending);
 }
 
@@ -984,7 +1002,14 @@ void FirstLayerCoachOverlay::refresh_judging() {
 }
 
 void FirstLayerCoachOverlay::pick() {
-    if (stage_ != JUDGE || !session_.pick_strip(judged_)) {
+    if (stage_ != JUDGE) {
+        return;
+    }
+    if (const char* blocked = blocked_after_print()) {
+        ToastManager::instance().show(ToastSeverity::WARNING, blocked);
+        return;
+    }
+    if (!session_.pick_strip(judged_)) {
         return;
     }
     refinement_ = session_.refinement();
