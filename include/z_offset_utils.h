@@ -173,6 +173,12 @@ struct AdjustResult {
 AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm,
                     double current_offset_mm, double delta_mm);
 
+/// Set the user's unsaved adjustment to @p microns once a test print that stepped
+/// the offset is over, whatever its steps added up to: the file or the firmware can
+/// put the offset back without a step of ours. Print Tune's Reset forgets the test's
+/// steps with it.
+void settle_adjustment(PrinterState& ps, int microns);
+
 /// Baby-step the Z offset of the head @p tool prints through by @p delta_mm
 /// (ToolState::offset_tool_for()): the absolute per-tool command the firmware
 /// takes, applied locally so Save sees it at once.
