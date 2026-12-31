@@ -240,6 +240,34 @@ const FilamentInfo* find_catalog_filament(const std::vector<FilamentInfo>& filam
     return nullptr;
 }
 
+ColorChoice record_colors(const std::string& color_hex, const std::string& multi_color_hexes,
+                          const std::string& direction) {
+    ColorChoice choice;
+    const std::string list = normalize_color_list(multi_color_hexes);
+    const std::string& colors = list.empty() ? color_hex : list;
+    size_t pos = 0;
+    while (pos <= colors.size()) {
+        const size_t comma = colors.find(',', pos);
+        const std::string hex = normalize_color_hex(std::string(text_io::trim(
+            colors.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos))));
+        if (const auto rgb = hex.empty() ? std::nullopt : parse_hex_color(hex.substr(0, 6))) {
+            choice.colors.push_back(*rgb);
+            choice.translucent = choice.translucent || hex_color_is_translucent(hex);
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        pos = comma + 1;
+    }
+    if (choice.colors.size() >= 2) {
+        choice.mode = helix::color_mode::normalize(direction);
+        if (choice.mode.empty()) {
+            choice.mode = std::string(helix::color_mode::kGradient);
+        }
+    }
+    return choice;
+}
+
 std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filaments,
                                        const std::string& vendor_name, const std::string& product,
                                        const std::string& material) {
@@ -254,32 +282,11 @@ std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filament
         if (folded(f.vendor_name) != wanted_vendor || folded(f.material) != wanted_material) {
             continue;
         }
-        ColorChoice choice;
+        ColorChoice choice =
+            record_colors(f.color_hex, f.multi_color_hexes, f.multi_color_direction);
         choice.filament_id = f.id;
-        const std::string list = normalize_color_list(f.multi_color_hexes);
-        const std::string& colors = list.empty() ? f.color_hex : list;
-        size_t pos = 0;
-        while (pos <= colors.size()) {
-            const size_t comma = colors.find(',', pos);
-            const std::string hex = normalize_color_hex(std::string(text_io::trim(
-                colors.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos))));
-            if (const auto rgb = hex.empty() ? std::nullopt : parse_hex_color(hex.substr(0, 6))) {
-                choice.colors.push_back(*rgb);
-                choice.translucent = choice.translucent || hex_color_is_translucent(hex);
-            }
-            if (comma == std::string::npos) {
-                break;
-            }
-            pos = comma + 1;
-        }
         if (choice.colors.empty()) {
             continue;
-        }
-        if (choice.colors.size() >= 2) {
-            choice.mode = helix::color_mode::normalize(f.multi_color_direction);
-            if (choice.mode.empty()) {
-                choice.mode = std::string(helix::color_mode::kGradient);
-            }
         }
         // The record's name with whitespace runs folded to one space, in its own case: the
         // same length as normalized_name, so the product's length indexes both.

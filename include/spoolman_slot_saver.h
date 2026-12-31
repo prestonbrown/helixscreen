@@ -171,9 +171,17 @@ class SpoolmanSlotSaver {
      * catalog product (or the precise type) followed by the colour name (the
      * slot's own, else describe_color()). Temperatures are the slot's nozzle
      * print temperature (SlotInfo::nozzle_print_temp()) and its bed
-     * temperature.
+     * temperature. A non-empty @p record_name is the name as it stands.
      */
-    static NewFilament new_filament_for(const SlotInfo& original, const SlotInfo& edited);
+    static NewFilament new_filament_for(const SlotInfo& original, const SlotInfo& edited,
+                                        const std::string& record_name = {});
+
+    /// The name and density a new filament of the next save is filed with, in place of the
+    /// derived ones. Empty and 0 keep those.
+    void set_record(const std::string& name, float density) {
+        record_name_ = name;
+        record_density_ = density;
+    }
 
     /// Spool fields (price, location, lot, comment) a new spool is created with.
     void set_new_spool_fields(const nlohmann::json& fields);
@@ -339,6 +347,8 @@ class SpoolmanSlotSaver {
     bool made_filament_ = false;
     /// The filament record the next save files under; 0 looks one up.
     int chosen_filament_id_ = 0;
+    std::string record_name_;
+    float record_density_ = 0;
 
     /// @p filament's vendor and record: the chosen id when one is set, else
     /// find_or_create_vendor() then find_or_create_filament().

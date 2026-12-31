@@ -4,18 +4,16 @@
 #pragma once
 
 #include "ams_types.h"
+#include "filament_catalog.h"
 #include "spool_assign.h"
 #include "spool_change.h"
 #include "spoolman_catalog_search.h"
 #include "spoolman_types.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
-
-namespace helix::printer {
-class FilamentCatalog;
-} // namespace helix::printer
 
 namespace helix::ui {
 
@@ -139,6 +137,24 @@ class SpoolForm {
     [[nodiscard]] bool draft_translucent() const {
         return translucent_set ? translucent_value : working.translucent;
     }
+
+    /// The product the selection names when the catalog does not hold it (a Spoolman
+    /// filament or SpoolmanDB entry), matched by id.
+    std::optional<printer::EffectiveFilament> custom_product;
+    /// The selection's product: the custom one, else the catalog's, else null.
+    [[nodiscard]] const printer::EffectiveFilament*
+    product(const printer::FilamentCatalog* catalog) const;
+
+    /// What a new Spoolman filament record takes from a picked database entry, while the
+    /// selection and colors are still its own.
+    struct PickedRecord {
+        std::string name;
+        float density = 0;
+        std::vector<uint32_t> colors;
+        std::string product_key;
+    };
+    std::optional<PickedRecord> picked_record;
+    void remember_record(const std::string& name, float density);
 
     // Editing the draft
 

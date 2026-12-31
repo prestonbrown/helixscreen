@@ -20,6 +20,7 @@
 #include "spool_editor.h"
 #include "spool_form.h"
 #include "spool_place.h"
+#include "spool_products.h"
 #include "spool_source.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -414,11 +415,21 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject product_line_subject_{};  ///< "Polymaker PolyTerra" ("ams_edit_product_line")
     helix::Subject material_line_subject_{}; ///< "PLA · Charcoal Black" ("ams_edit_material_line")
     helix::Subject lane_line_subject_{}; ///< "Tool T0 · Runout → Lane 3" ("ams_edit_lane_line")
-    helix::Subject empty_title_subject_{};     ///< "Lane 3 is empty" ("ams_edit_empty_title")
-    helix::Subject has_last_subject_{};        ///< 1 = the empty lane records what it last held
-    helix::Subject last_product_subject_{};    ///< what it last held, product line
-    helix::Subject last_material_subject_{};   ///< what it last held, material · color
-    helix::Subject add_to_spoolman_subject_{}; ///< the Add to Spoolman checkbox
+    helix::Subject empty_title_subject_{};        ///< "Lane 3 is empty" ("ams_edit_empty_title")
+    helix::Subject has_last_subject_{};           ///< 1 = the empty lane records what it last held
+    helix::Subject last_product_subject_{};       ///< what it last held, product line
+    helix::Subject last_material_subject_{};      ///< what it last held, material · color
+    helix::Subject add_to_spoolman_subject_{};    ///< the Add to Spoolman checkbox
+    std::vector<PickableProduct> spool_products_; ///< one per filament of the user's spools
+    std::vector<const PickableProduct*> panel_db_rows_;
+#if !defined(HELIX_PLATFORM_ESP32) // no Spoolman, no SpoolmanDB
+    SpoolmanDbSearch db_search_{[this] { on_db_changed(); }};
+    void on_db_changed();
+#endif
+    helix::Subject db_count_subject_{};
+    helix::Subject db_note_shown_subject_{};
+    char db_note_buf_[96] = {};
+    helix::Subject db_note_subject_{};
     std::vector<spoolman::ColorChoice>
         swatches_; ///< the color row's entries, record id 0 unless Spoolman's
     bool filament_fetch_pending_ = false;
@@ -614,6 +625,15 @@ class AmsEditOverlay : public OverlayBase {
     /// A new spool with no filament yet goes straight to the Filament list.
     void open_list_if_unchosen();
     void order_panel_brands();
+    /// The catalog's products of @p brand, else the user's own Spoolman filaments of it.
+    std::vector<const printer::EffectiveFilament*> products_of(const std::string& brand) const;
+    /// The non-catalog product named @p id (a Spoolman filament or a SpoolmanDB result).
+    const PickableProduct* find_pickable(const std::string& id) const;
+    /// SpoolmanDB results the material filter and the firmware allow.
+    std::vector<const PickableProduct*> visible_db_results();
+    void show_db_column();
+    void handle_db_chip(int index);
+    void pick_product(const PickableProduct& product);
     [[nodiscard]] bool lane_described() const {
         return !form_.working.material.empty() || !form_.working.brand.empty();
     }

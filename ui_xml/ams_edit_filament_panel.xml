@@ -51,6 +51,12 @@
             <bind_flag_if_eq subject="ams_edit_pick_asking" flag="hidden" ref_value="0"/>
             <text_body name="pick_prompt" width="100%" bind_text="ams_edit_pick_prompt" long_mode="dots"/>
           </lv_obj>
+          <!-- What the SpoolmanDB column says while it has no rows. -->
+          <text_small name="db_note"
+                      width="100%" bind_text="ams_edit_db_note" long_mode="wrap" style_text_color="#text_muted"
+                      hidden="true">
+            <bind_flag_if_eq subject="ams_edit_db_note_shown" flag="hidden" ref_value="0"/>
+          </text_small>
           <lv_obj name="product_column"
                   width="100%" height="1" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
                   style_pad_gap="#space_xs" scroll_dir="ver" scrollbar_mode="auto">
@@ -62,6 +68,9 @@
                                  selected_subject="ams_edit_product_selected" selected_value="${i}"
                                  callback="ams_edit_product_chip_cb" star_subject="ams_edit_product_star_${i}"
                                  star_callback="ams_edit_pick_star_cb"/>
+            </repeat>
+            <repeat count="ams_edit_db_count">
+              <spool_db_row index="${i}"/>
             </repeat>
           </lv_obj>
         </lv_obj>

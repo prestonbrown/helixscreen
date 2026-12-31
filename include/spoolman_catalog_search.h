@@ -25,7 +25,7 @@ class SpoolmanCatalogSearch {
   public:
     enum class Availability { Unknown, Available, Unavailable };
 
-    /// Also the number of result rows ui_xml/spool_wizard.xml builds.
+    /// The most results a search asks for.
     static constexpr int kResultLimit = 25;
     static constexpr size_t kMinQueryLength = 2;
 
@@ -122,6 +122,10 @@ struct ColorChoice {
     std::string mode;             ///< "gradient" / "coaxial" for several colors, else empty
     bool translucent = false;     ///< the record's color carries a translucent alpha
 };
+
+/// A record's color fields as a chip's colors, mode and translucency; no name or record id.
+ColorChoice record_colors(const std::string& color_hex, const std::string& multi_color_hexes,
+                          const std::string& direction);
 
 /// The records in @p filaments that are colors of the product @p product: the vendor named
 /// @p vendor_name, the same material, and a name that is @p product followed by the color's

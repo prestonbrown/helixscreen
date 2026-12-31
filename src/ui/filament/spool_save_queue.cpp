@@ -576,12 +576,13 @@ void SpoolSaveQueue::offer_existing_or_create(const std::shared_ptr<Run>& run,
     const SpoolChange& change = run->change;
     const spool_change::RecordEdit edit = spool_change::record_edit(change);
     // With no place to put it in, a new spool is one more spool, not one Spoolman has.
-    const SpoolInfo* match = change.commit
-                                 ? SpoolmanSlotSaver::find_unheld_spool(
-                                       spools, held_spool_ids(), edit.to.brand,
-                                       SpoolmanSlotSaver::new_filament_for(edit.from, edit.to),
-                                       change.chosen_filament_id)
-                                 : nullptr;
+    const SpoolInfo* match =
+        change.commit
+            ? SpoolmanSlotSaver::find_unheld_spool(
+                  spools, held_spool_ids(), edit.to.brand,
+                  SpoolmanSlotSaver::new_filament_for(edit.from, edit.to, change.record_name),
+                  change.chosen_filament_id)
+            : nullptr;
     if (!match) {
         save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
         return;
@@ -628,6 +629,7 @@ void SpoolSaveQueue::save_to_spoolman(const std::shared_ptr<Run>& run,
     auto saver = std::make_shared<SpoolmanSlotSaver>(
         change.api, get_printer_state().get_discovery().filament_diameter_mm());
     saver->set_chosen_filament_id(change.chosen_filament_id);
+    saver->set_record(change.record_name, change.record_density);
     if (change.op == SpoolOp::CreateSpoolman && !change.details_patch.empty()) {
         saver->set_new_spool_fields(change.details_patch);
     }
