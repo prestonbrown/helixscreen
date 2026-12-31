@@ -220,6 +220,14 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     void complete_from_external_signal(const char* source);
 
     /**
+     * @brief Follow the job in and out of PAUSED while a run is live
+     *
+     * The timeouts hold during a pause and leave its length out, and a run
+     * that was paused saves no timings. Main thread.
+     */
+    void note_job_paused(bool paused);
+
+    /**
      * @brief Whether this run was armed by the printer announcing a start
      *
      * A line the profile marks `announces_start`, arriving while nothing had
@@ -798,6 +806,9 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     helix::sim::SimulatedClock::time_point hold_until_ =
         helix::sim::SimulatedClock::time_point::min();
     helix::sim::SimulatedClock::duration held_for_{};
+    std::optional<helix::sim::SimulatedClock::time_point> paused_since_;
+    helix::sim::SimulatedClock::duration paused_for_{};
+    bool was_paused_ = false;
 
     // Profile for signal/pattern matching (set via set_profile() or loaded by start())
     std::shared_ptr<PrintStartProfile> profile_;
