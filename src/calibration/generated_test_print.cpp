@@ -116,18 +116,6 @@ void add_text(std::vector<Stroke>& out, std::string_view text, double x, double 
     }
 }
 
-std::vector<Point> stencil_bridges(char c, double x, double y, double height) {
-    const double middle = x + height * kCharWidth / 2.0;
-    std::vector<Point> out;
-    if (c == '0' || c == '6' || c == '8') {
-        out.emplace_back(middle, y);
-    }
-    if (c == '0' || c == '8' || c == '9') {
-        out.emplace_back(middle, y + height);
-    }
-    return out;
-}
-
 double stroke_length(const Stroke& s) {
     double length = 0.0;
     for (size_t i = 1; i < s.size(); ++i) {

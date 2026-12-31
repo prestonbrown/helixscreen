@@ -178,10 +178,11 @@ table above.
 - **Lowest flow first.** A skipping extruder spoils nothing before it, and the user can stop there.
   Lines are as tall as the nozzle and 2.25 times as wide, which keeps the speed moderate at a high
   flow.
-- **Each patch's number prints right before it**, at a safe flow, as a tag on the patch's front edge
-  (`tag_strokes()`): digits left open, so the plate shows through, since strokes of one color on the
-  patch cannot be seen. The tag's lines run into the patch and both peel off as one piece. The
-  insides of 0, 6, 8 and 9 hang on a one-line bridge. A two-second rest follows, so every
+- **Each patch's number prints right before it**, at a safe flow, on the bare plate at the patch's
+  front edge (`label_strokes()`): strokes of one color on the patch cannot be seen. Each digit hangs
+  on the patch by a short leg about three times as wide as its strokes, so both peel off as one
+  piece. Digits left open in a solid tag do not work: ASA strings the openings shut.
+  A two-second rest follows, so every
   patch starts from the same melt and a canceled print keeps its numbers. The pick screen shows the
   patches where they lie on the bed, lowest at the back left.
 - **A patch's first lines, on the left, do not count.** They come from what melted during the rest,

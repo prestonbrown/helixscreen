@@ -20,7 +20,6 @@ constexpr double kMinPatchWidthMm = 20.0;
 constexpr double kMinPatchLengthMm = 25.0;
 constexpr double kMaxPatchWidthMm = 32.0;
 constexpr double kMaxPatchLengthMm = 60.0;
-constexpr double kLabelRoomMm = 16.0;
 constexpr double kEdgeMm = 2.0;
 
 constexpr double kTravelSpeedMmS = 150.0;
@@ -34,19 +33,14 @@ constexpr int kSettleMs = 2000;
 /// A slow material gets shorter patches, so its slowest one ends in about this long.
 constexpr double kSlowestPatchSeconds = 75.0;
 
-constexpr double kTagSpeedMmS = 40.0;
-/// Short: a tag takes only a few millimeters of filament, and more would grind them.
-constexpr double kTagRetractMm = 0.5;
-/// Wider lines leave none between two digits.
-constexpr double kMaxTagLineMm = 0.9;
+constexpr double kLabelSpeedMmS = 20.0;
 constexpr double kFlowTextMm = 10.0;
-/// How wide the open digits of a tag are, and the plastic beside them. Line ends swell into a
-/// gap from both sides: 1.2 mm closes on a 0.4 mm nozzle.
-constexpr double kDigitGapMm = 2.2;
-constexpr double kTagSideMm = 2.0;
-constexpr double kDigitPitchMm = 9.0;
-/// From a digit to a decimal point, which is narrow: a small bed's patch still fits "6.7".
-constexpr double kPointPitchMm = 6.6;
+/// Bare plate between two digits, and on each side of a decimal point.
+constexpr double kDigitGapMm = 1.6;
+constexpr double kPointGapMm = 1.0;
+/// The legs that hold a digit to its patch: short and wide, so the digit peels off with it.
+constexpr double kLegLengthMm = 2.5;
+constexpr double kLegWidthMm = 2.7;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
@@ -56,107 +50,72 @@ constexpr double kAboveTopPatch = 1.5;
 /// About where a hotend that is not built for high flow gives up, whatever the material.
 constexpr double kStandardHotendTopMm3S = 30.0;
 
-/// The tag's own lines: thinner than the patch's, so its digits have clean edges.
-double tag_height_mm(const PrintParams& p) {
-    return std::min(layer_height_mm(p), std::max(0.2, layer_height_mm(p) / 2.0));
+/// In front of each patch: its number, and the legs that join it to the patch.
+double label_room_mm(const PrintParams& p) {
+    return kFlowTextMm + kLegLengthMm + 1.5 * line_width_mm(p);
 }
 
-double tag_line_mm(const PrintParams& p) {
-    return std::min(p.nozzle_diameter_mm * 1.1, kMaxTagLineMm);
-}
-
-double tag_e_per_mm(const PrintParams& p) {
-    return tuning::e_per_mm(tag_line_mm(p), tag_height_mm(p), p.filament_diameter_mm, p.flow_ratio);
-}
-
-double distance(const tuning::Point& at, const tuning::Point& a, const tuning::Point& b) {
-    const double dx = b.first - a.first;
-    const double dy = b.second - a.second;
-    const double t = std::clamp(((at.first - a.first) * dx + (at.second - a.second) * dy) /
-                                    std::max(dx * dx + dy * dy, 1e-9),
-                                0.0, 1.0);
-    return std::hypot(at.first - a.first - t * dx, at.second - a.second - t * dy);
-}
-
-/// The tag on the front edge of a patch, with the patch's flow left open in it: the plate shows
-/// through where plastic of one color would hide a number. Its lines run into the patch, so both
-/// come off the plate as one piece.
-std::vector<Stroke> tag_strokes(const PrintParams& p, const Patch& patch) {
+/// The patch's flow in front of its edge, on the bare plate: on ridges of the same color it could
+/// not be seen. Every digit hangs on the patch by a leg, so both come off the plate as one piece.
+std::vector<Stroke> label_strokes(const PrintParams& p, const Patch& patch) {
     const std::string flow = flow_text(patch.flow);
-    const double line = tag_line_mm(p);
-    const double middle = (patch.x_min + patch.x_max) / 2.0;
-    const double bottom = patch.label_y_min + line / 2.0;
-    const double seen_top = patch.y_min - line_width_mm(p) / 2.0;
-    const double text_y = (patch.label_y_min + seen_top - kFlowTextMm) / 2.0;
-    const double reach = (kDigitGapMm + line) / 2.0;
-    const double char_w = kFlowTextMm * tuning::kCharWidth;
-    // Each digit's middle is on a line, so a wide line still leaves every digit its shape.
-    std::vector<double> centers{0.0};
-    for (size_t i = 1; i < flow.size(); ++i) {
-        const bool point = flow[i] == '.' || flow[i - 1] == '.';
-        const double pitch = point ? kPointPitchMm : kDigitPitchMm;
-        centers.push_back(centers.back() + std::ceil(pitch / line) * line);
-    }
-    const double text_w = centers.back();
-    std::vector<Stroke> digits;
-    std::vector<tuning::Point> bridges;
+    const double w = line_width_mm(p);
+    double plates = 0.0; // bare plate and line widths between the characters
+    int digits = 0;
     for (size_t i = 0; i < flow.size(); ++i) {
-        const double x = middle - text_w / 2.0 + centers[i] - char_w / 2.0;
-        tuning::add_text(digits, {&flow[i], 1}, x, text_y, kFlowTextMm);
-        const auto more = tuning::stencil_bridges(flow[i], x, text_y, kFlowTextMm);
-        bridges.insert(bridges.end(), more.begin(), more.end());
+        digits += flow[i] != '.' ? 1 : 0;
+        if (i > 0) {
+            plates += w + (flow[i] == '.' || flow[i - 1] == '.' ? kPointGapMm : kDigitGapMm);
+        }
     }
+    const double height = std::min(kFlowTextMm, (patch.x_max - patch.x_min - w - plates) /
+                                                    (digits * tuning::kCharWidth));
+    const double char_w = height * tuning::kCharWidth;
+    const double top = patch.y_min - w - kLegLengthMm;
+    const double base = top - height;
 
-    const auto open = [&](const tuning::Point& at) {
-        for (const auto& bridge : bridges) {
-            if (std::abs(at.first - bridge.first) < line / 2.0 &&
-                std::abs(at.second - bridge.second) <= reach) {
-                return false;
-            }
+    std::vector<Stroke> out;
+    const auto leg = [&](double middle) {
+        const int lines = std::max(1, static_cast<int>(std::lround(kLegWidthMm / w)));
+        const double low = top + w / 2.0;
+        const double high = patch.y_min - w / 2.0;
+        Stroke s;
+        for (int k = 0; k < lines; ++k) {
+            const double at = middle + (k - (lines - 1) / 2.0) * w;
+            s.emplace_back(at, k % 2 == 0 ? low : high);
+            s.emplace_back(at, k % 2 == 0 ? high : low);
         }
-        for (const Stroke& s : digits) {
-            for (size_t i = 1; i < s.size(); ++i) {
-                if (distance(at, s[i - 1], s[i]) < reach) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        out.push_back(std::move(s));
     };
 
-    const double beside = std::min((char_w + kDigitGapMm) / 2.0 + kTagSideMm,
-                                   (patch.x_max - patch.x_min - text_w - line) / 2.0);
-    const int columns = static_cast<int>(std::lround(text_w / line)) +
-                        2 * std::max(1, static_cast<int>(std::floor(beside / line + 1e-6))) + 1;
-    const int steps = static_cast<int>(std::lround((patch.y_min - bottom) / 0.1));
-    const double step = (patch.y_min - bottom) / steps;
-    std::vector<Stroke> out;
-    for (int c = 0; c < columns; ++c) {
-        const double x = middle + (c - (columns - 1) / 2.0) * line;
-        const bool up = c % 2 == 0;
-        // The line before ended beside where this one starts: one line with a turn.
-        bool printing =
-            !out.empty() && std::abs(out.back().back().second - (up ? bottom : patch.y_min)) < 1e-6;
-        if (printing) {
-            out.back().emplace_back(x, up ? bottom : patch.y_min);
+    double x = (patch.x_min + patch.x_max - digits * char_w - plates) / 2.0;
+    double foot = x; // where the character before ends on the base line
+    for (size_t i = 0; i < flow.size(); ++i) {
+        const char c = flow[i];
+        if (i > 0) {
+            x += w + (c == '.' || flow[i - 1] == '.' ? kPointGapMm : kDigitGapMm);
         }
-        tuning::Point last;
-        for (int i = 0; i <= steps; ++i) {
-            const tuning::Point at{x, up ? bottom + i * step : patch.y_min - i * step};
-            if (open(at)) {
-                if (printing) {
-                    out.back().push_back(last);
-                }
-                printing = false;
-            } else if (!printing) {
-                out.push_back({at});
-                printing = true;
+        if (c == '.') {
+            // Joined to the digit before it: loose, it would be a crumb to pick off. Close to that
+            // digit's foot, or the line to it turns a 7 into a 2.
+            const double at = foot + w + kPointGapMm;
+            out.push_back({{foot, base}, {at, base}, {at, base + w}});
+            continue;
+        }
+        tuning::add_text(out, {&flow[i], 1}, x, base, height);
+        foot = out.back().back().first;
+        for (const auto& pt : out.back()) {
+            if (std::abs(pt.second - base) < 1e-6) {
+                foot = std::max(foot, pt.first);
             }
-            last = at;
         }
-        if (printing) {
-            out.back().push_back(last);
+        if (c == '4') {
+            leg(x);
+            leg(x + char_w);
+        } else {
+            leg(x + char_w / 2.0);
         }
+        x += char_w;
     }
     return out;
 }
@@ -165,8 +124,8 @@ double travel_z_mm(const PrintParams& p) {
     return std::max(kTravelZMm, layer_height_mm(p) + kTravelClearanceMm);
 }
 
-double tag_speed_mm_s(const PrintParams& p) {
-    return std::min(kTagSpeedMmS, p.safe_flow_mm3_s / (tag_line_mm(p) * tag_height_mm(p)));
+double label_speed_mm_s(const PrintParams& p) {
+    return std::min(kLabelSpeedMmS, speed_for(p, p.safe_flow_mm3_s));
 }
 
 int lines_across(const PrintParams& p, const Patch& patch) {
@@ -265,7 +224,7 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
     const double room_x =
         (p.area.x_max - p.area.x_min - 2.0 * kEdgeMm - (kColumns - 1) * kGapMm) / kColumns;
     const double room_y =
-        (p.area.y_max - kEdgeMm - front - (rows - 1) * kGapMm) / rows - kLabelRoomMm;
+        (p.area.y_max - kEdgeMm - front - (rows - 1) * kGapMm) / rows - label_room_mm(p);
     if (room_x < kMinPatchWidthMm || room_y < kMinPatchLengthMm) {
         return std::nullopt;
     }
@@ -275,7 +234,7 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
                          (width * layer_height_mm(p));
     const double length = std::min({room_y, kMaxPatchLengthMm, std::max(timed, kMinPatchLengthMm)});
     const double block_x = kColumns * width + (kColumns - 1) * kGapMm;
-    const double block_y = rows * (length + kLabelRoomMm) + (rows - 1) * kGapMm;
+    const double block_y = rows * (length + label_room_mm(p)) + (rows - 1) * kGapMm;
     const double x0 = (p.area.x_min + p.area.x_max - block_x) / 2.0;
     const double y0 = (front + p.area.y_max - kEdgeMm - block_y) / 2.0;
 
@@ -286,8 +245,8 @@ std::optional<std::vector<Patch>> layout(const PrintParams& p, const std::vector
         patch.flow = flows[static_cast<size_t>(i)];
         patch.x_min = x0 + (i % kColumns) * (width + kGapMm);
         patch.x_max = patch.x_min + width;
-        patch.label_y_min = y0 + row * (length + kLabelRoomMm + kGapMm);
-        patch.y_min = patch.label_y_min + kLabelRoomMm;
+        patch.label_y_min = y0 + row * (length + label_room_mm(p) + kGapMm);
+        patch.y_min = patch.label_y_min + label_room_mm(p);
         patch.y_max = patch.y_min + length;
         patches.push_back(patch);
     }
@@ -300,8 +259,8 @@ int estimate_print_seconds(const PrintParams& p, const std::vector<Patch>& patch
         seconds += kSettleMs / 1000.0 + 6.0;
         seconds += tuning::move_seconds(fill_length(p, patch, patch.y_min, patch.y_max),
                                         speed_for(p, patch.flow));
-        for (const Stroke& s : tag_strokes(p, patch)) {
-            seconds += tuning::stroke_length(s) / tag_speed_mm_s(p) + 0.1;
+        for (const Stroke& s : label_strokes(p, patch)) {
+            seconds += tuning::stroke_length(s) / label_speed_mm_s(p) + 1.0;
         }
     }
     return static_cast<int>(std::lround(seconds));
@@ -311,8 +270,8 @@ double filament_mm(const PrintParams& p, const std::vector<Patch>& patches) {
     double length = 0.0;
     for (const Patch& patch : patches) {
         length += fill_length(p, patch, patch.y_min, patch.y_max) * e_per_mm(p);
-        for (const Stroke& s : tag_strokes(p, patch)) {
-            length += tuning::stroke_length(s) * tag_e_per_mm(p);
+        for (const Stroke& s : label_strokes(p, patch)) {
+            length += tuning::stroke_length(s) * e_per_mm(p);
         }
     }
     return length;
@@ -330,8 +289,7 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     const double w = line_width_mm(p);
     const double h = layer_height_mm(p);
     const double epm = e_per_mm(p);
-    const double tag_f = tag_speed_mm_s(p) * 60.0;
-    const double tag_epm = tag_e_per_mm(p);
+    const double label_f = label_speed_mm_s(p) * 60.0;
     const double travel_z = travel_z_mm(p);
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int est = estimate_print_seconds(p, patches);
@@ -373,24 +331,14 @@ std::string generate_gcode(const PrintParams& p, const std::vector<Patch>& patch
     };
 
     auto label = [&](const Patch& patch) {
-        bool on_tag = false;
-        for (const Stroke& s : tag_strokes(p, patch)) {
-            if (on_tag) {
-                // Across an open digit: melt drawn over it would close it again.
-                line(fmt::format("G1 E-{} F2100", kTagRetractMm));
-                line(fmt::format("G1 X{:.3f} Y{:.3f} F{:.0f}", s.front().first, s.front().second,
-                                 travel_f));
-                line(fmt::format("G1 E{} F2100", kTagRetractMm));
-            } else {
-                travel(s.front().first, s.front().second);
-                down(tag_height_mm(p));
-                on_tag = true;
-            }
+        for (const Stroke& s : label_strokes(p, patch)) {
+            travel(s.front().first, s.front().second);
+            down(h);
             for (size_t i = 1; i < s.size(); ++i) {
                 const double length =
                     std::hypot(s[i].first - s[i - 1].first, s[i].second - s[i - 1].second);
                 line(fmt::format("G1 X{:.3f} Y{:.3f} E{:.5f} F{:.0f}", s[i].first, s[i].second,
-                                 length * tag_epm, tag_f));
+                                 length * epm, label_f));
             }
         }
     };
