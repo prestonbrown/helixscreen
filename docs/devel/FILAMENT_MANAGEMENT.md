@@ -1008,7 +1008,7 @@ vendor/type/product browser; `FilamentCatalogPickerOverlay`
 on a product row is the pick and closes the panel (Back picks nothing),
 which the Filament screen's presets and a load with no filament system open. The lane editor's
 Filament panel reads `all_families()` (or `families_allowing()` under a firmware list) for its
-material chips, `variants_in_family()` for a selection's type, `all_brands()` and
+material list, `variants_in_family()` for a selection's type, `all_brands()` and
 `products_for_brand()`, all keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
 polymer there as the Recycled variant, while `extract_base_material()` keeps it a
 material of its own for compatibility and temperatures. `FilamentProductEditOverlay`
@@ -2088,7 +2088,7 @@ class: `selection_from_slot()`, `selected_type()`.
 **Materials the firmware accepts.** A backend whose firmware validates the material against its
 own list publishes it through `AmsBackend::get_supported_materials()` (the AD5X IFS whitelist plus
 its user-defined types, the tool changer's `zmod_color.valid_types`). The Filament panel then
-lists only products of those types, and offers only those in its material chips:
+lists only products of those types, and offers only those in its material list:
 `helix::printer::type_allowed()` (`include/filament_catalog.h`) is the one rule, a
 case-insensitive match, and `FilamentCatalog::families_allowing()` keeps a family when one of its
 variants is allowed and lists an allowed type no variant carries as its own family. A slot's

@@ -345,13 +345,17 @@ A list built from lately held filaments has no menu: tapping a row is the same a
 
 Tap **Filament** on the summary to say what the spool is.
 
-1. Narrow the list if you like. Type in **Search brand or product...**, or tap a material chip (tap it again to clear it). A chip keeps its whole family, so **PLA** also keeps PLA-CF and Silk PLA.
-2. Pick the **brand** on the left.
-3. Tap the **product** on the right. Each shows its material. The page closes and the summary takes the product's material and temperatures. The **star** at the right of a product makes it a [favorite](#favorite-filaments) without picking it.
+The page has three lists side by side: material, brand and product. On a portrait screen the materials are a row above the other two, scrolling sideways.
+
+1. Pick the **material** on the left. It opens on **All**. A material keeps its whole family, so **PLA** also keeps PLA-CF and Silk PLA, and shows only the brands that make it. Tap **All**, or the material again, to see everything.
+2. Pick the **brand**.
+3. Tap the **product** on the right. The page closes and the summary takes the product's material and temperatures. The **star** at the right of a product makes it a [favorite](#favorite-filaments) without picking it.
+
+A product names its material at the right, unless it is the one you picked. **Search brand or product...** narrows the lists further.
 
 The brands this slot holds come first, then those on your other slots, then recent picks and [favorites](#favorite-filaments). **Generic** holds the plain material types, such as PLA or PLA-CF. A brand only your Spoolman spools have is listed too, with their filaments.
 
-- **+ New Filament**, last under a brand: type its name, material and temperatures, then tap **Use Filament**.
+- **+ New Filament**, last under a brand: type its name, material and temperatures, then tap **Use Filament**. It starts with the material you picked.
 - **+ New Brand**, last in the brand list: the same, with a new brand. While searching it carries your text over.
 - **SpoolmanDB** appears in the brand list when a search finds filaments there. A pick fills color, temperatures, size and empty weight.
 
