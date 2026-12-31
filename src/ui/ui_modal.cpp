@@ -1349,6 +1349,16 @@ void helix::ui::modal_register_keyboard(lv_obj_t* modal, lv_obj_t* textarea) {
     KeyboardManager::instance().set_position(LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 
+void helix::ui::modal_open_keyboard(lv_obj_t* modal, lv_obj_t* textarea) {
+    modal_register_keyboard(modal, textarea);
+    if (!modal || !textarea) {
+        return;
+    }
+    // Focus alone raises nothing when the field already has it, which a new group member can.
+    lv_group_focus_obj(textarea);
+    KeyboardManager::instance().show(textarea);
+}
+
 // ============================================================================
 // CONFIRMATION DIALOG HELPERS
 // ============================================================================

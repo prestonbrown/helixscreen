@@ -637,6 +637,10 @@ inline lv_obj_t* modal_get_top() {
  */
 void modal_register_keyboard(lv_obj_t* modal, lv_obj_t* textarea);
 
+/// modal_register_keyboard(), then focus the field and raise the keyboard: for a dialog that
+/// opens to be typed into. Call it once the modal is shown.
+void modal_open_keyboard(lv_obj_t* modal, lv_obj_t* textarea);
+
 /**
  * @brief The optional tail of modal_confirm(), gathered into one struct
  *
