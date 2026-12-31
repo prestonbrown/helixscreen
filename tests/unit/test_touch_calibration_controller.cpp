@@ -131,6 +131,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "controller: every phase drives the injected s
     CHECK(exits == 1);
 
     // The try after such an exit has no lookup: a wrong calibration cannot end every one.
+    controller.end();
     controller.begin();
     controller.panel()->start();
     lv_obj_set_pos(view.exit, 12, 420);
@@ -141,7 +142,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "controller: every phase drives the injected s
 
     controller.end();
     REQUIRE(sink.capture_active == false);
-    REQUIRE(sink.capture_active_calls == 2);
+    REQUIRE(sink.capture_active_calls == 4);
 }
 
 TEST_CASE("TouchCalibrationSession: aborting an uncalibrated device does not leave the "
