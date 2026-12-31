@@ -204,8 +204,8 @@ class ChamberLightSleepWiring {
             [leds](const std::string& id) {
                 leds().set_power({id}, false, /*silent=*/true, /*fade=*/true);
             },
-            [leds](const std::string& id, const led::LightLook& look) {
-                leds().restore_look(id, look, /*silent=*/true, /*fade=*/true);
+            [leds](const std::string& id, const led::LightLook& look, bool fade) {
+                leds().restore_look(id, look, /*silent=*/true, fade);
             },
             &save_owed_light,
             [this](uint32_t delay_ms) {

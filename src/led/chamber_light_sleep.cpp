@@ -54,7 +54,7 @@ void ChamberLightSleepFollower::on_screen_in_use(bool in_use) {
         armed_ = false;
         ports_.cancel();
     }
-    give_back();
+    give_back(/*fade=*/true);
 }
 
 void ChamberLightSleepFollower::owe(const std::string& light, const LightLook& look) {
@@ -65,11 +65,11 @@ void ChamberLightSleepFollower::owe(const std::string& light, const LightLook& l
 
 void ChamberLightSleepFollower::on_printer_update() {
     if (in_use_) {
-        give_back();
+        give_back(/*fade=*/false);
     }
 }
 
-void ChamberLightSleepFollower::give_back() {
+void ChamberLightSleepFollower::give_back(bool fade) {
     if (held_light_.empty() || !ports_.can_restore()) {
         return;
     }
@@ -86,7 +86,7 @@ void ChamberLightSleepFollower::give_back() {
         return;
     }
     spdlog::info("[ChamberLightSleep] Screen back in use; restoring {}", light);
-    ports_.restore(light, held_look_);
+    ports_.restore(light, held_look_, fade);
 }
 
 void ChamberLightSleepFollower::on_setting_changed() {

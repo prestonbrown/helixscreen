@@ -164,7 +164,7 @@ struct FakeRig {
             sent.push_back(false);
             state = PowerState::Off;
         },
-        [this](const std::string&, const LightLook& l) {
+        [this](const std::string&, const LightLook& l, bool) {
             restored.push_back(l);
             state = PowerState::On;
         },

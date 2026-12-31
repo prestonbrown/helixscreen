@@ -49,7 +49,7 @@ class ChamberLightSleepFollower {
         std::function<bool()> can_restore;
         std::function<LightLook(const std::string&)> capture;
         std::function<void(const std::string&)> switch_off;
-        std::function<void(const std::string&, const LightLook&)> restore;
+        std::function<void(const std::string&, const LightLook&, bool fade)> restore;
         /// Keeps the light that is owed and its look; an empty id means none is.
         std::function<void(const std::string&, const LightLook&)> save_owed;
         std::function<void(uint32_t delay_ms)> schedule;
@@ -86,7 +86,9 @@ class ChamberLightSleepFollower {
     void start_delay();
     /// Restores the owed light if it is still off; stays owed while its state is unknown or the
     /// printer cannot take the command.
-    void give_back();
+    /// @p fade only on a wake: after a reconnect a status frame from before the command can
+    /// still arrive, and a fade gives way to a light that reports another state.
+    void give_back(bool fade);
     /// Arms the timer for the next look, at most a minute into what is left of the delay.
     void schedule_look();
 
