@@ -53,6 +53,8 @@ struct TemplateTemperatureUse {
     /// The commands run with no `{...}` in their line: whatever they do, this
     /// macro's parameters are not passed to them.
     std::set<std::string> commands_given_no_value;
+    /// The commands a line passes `{rawparams}`: they get every parameter this macro was given.
+    std::set<std::string> commands_given_rawparams;
 };
 
 /// What running a command does to the bed's target.
@@ -98,6 +100,11 @@ class MacroParamCache {
 
     /// Lookup cached info for a macro (case-insensitive).
     [[nodiscard]] CachedMacroInfo get(const std::string& macro_name) const;
+
+    /// The parameters a call of @p macro_name can pass: those its own template reads, then those
+    /// read by the macros it hands `{rawparams}` to (`PRINT_START` that only runs
+    /// `START_PRINT {rawparams}`). One of those that runs under a condition requires nothing.
+    [[nodiscard]] std::vector<MacroParam> call_params(const std::string& macro_name) const;
 
     /// True if the macro is registered with Klipper (case-insensitive). Used to
     /// gate features that require a specific gcode_macro to be defined in the
