@@ -407,6 +407,22 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
         lane.filament_tool = 1;
         CHECK(open_test_print(m, lane).retracted);
     }
+    // A macro that only hands its parameters on is told what the one behind it reads.
+    for (const auto& [body, call] :
+         {std::pair{"START_PRINT {rawparams}", "PRINT_START BED_TEMP=95 EXTRUDER_TEMP=260"},
+          {"START_PRINT", "PRINT_START"}}) {
+        const test::ScopedMacrosRead macros(
+            {{"gcode_macro PRINT_START", {{"gcode", body}}},
+             {"gcode_macro START_PRINT",
+              {{"gcode", "M190 S{params.BED_TEMP|default(60)}\n"
+                         "M109 S{params.EXTRUDER_TEMP|default(190)}"}}}},
+            {});
+        MachineSetup m;
+        m.bed_temp = 95;
+        m.nozzle_temp = 260;
+        helix::ui::add_test_print_commands(m, "");
+        CHECK(start_macro_call(m) == call);
+    }
     // A printer's own start command replaces the macro's, and only that.
     own.macros = choose_print_commands({"GO N={nozzle_temp} T={tool}", "", ""}, kStart, kEnd,
                                        lookup({{"PRINT_START", {"BED"}}, {"PRINT_END", {}}}));
