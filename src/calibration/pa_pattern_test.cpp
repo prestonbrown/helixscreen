@@ -138,7 +138,7 @@ void lay_labels(const PrintParams& p, const Layout& at, const std::vector<double
              tuning::hanging_text(text, left, x + half, bar_y - w / 2.0, kTextMm, w)) {
             lay_stroke(lay, s, w, speed);
         }
-        lay_stroke(lay, {{x - half + w / 2.0, bar_y}, {x + half - w / 2.0, bar_y}}, w, speed);
+        lay_stroke(lay, {{left + w / 2.0, bar_y}, {x + half - w / 2.0, bar_y}}, w, speed);
         const int lines = std::max(1, static_cast<int>(std::ceil(kPostWidthMm / w - 1e-6)));
         Stroke post;
         for (int k = 0; k < lines; ++k) {

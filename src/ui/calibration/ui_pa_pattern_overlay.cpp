@@ -7,6 +7,7 @@
 #include "ui_pa_pattern.h"
 #include "ui_toast_manager.h"
 
+#include "active_material_provider.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "calibration_history_store.h"
@@ -24,6 +25,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "setting_rules.h"
+#include "tool_state.h"
 #include "translation_loader.h"
 #include "tune_controller.h"
 
@@ -31,6 +33,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 #include "hv/json.hpp"
@@ -338,6 +341,35 @@ void PaPatternOverlay::find_target() {
             }));
 }
 
+bool PaPatternOverlay::still_feeds() const {
+    const auto nozzle = pa::nozzle_on(run_.extruder);
+    if (nozzle && run_.nozzle_mm > 0.0 && std::fabs(*nozzle - run_.nozzle_mm) > 0.01) {
+        return false;
+    }
+    const auto& ams = AmsState::instance();
+    const AmsBackend* backend = ams.get_backend();
+    if (run_.slot >= 0) {
+        if (!backend || !lane_) {
+            return false;
+        }
+        if (ToolState::instance().has_multiple_extruders()) {
+            const auto feeding = ams.lane_feeding_tool(run_.head);
+            return feeding && feeding->slot == run_.slot;
+        }
+        return backend->slot_is_actively_loaded(run_.slot);
+    }
+    if (get_printer_state().temperature_state().active_extruder_name() != run_.extruder ||
+        (backend && !backend->is_bypass_active() && backend->is_filament_loaded())) {
+        return false;
+    }
+    if (spool_ && run_.spool_id > 0) {
+        const auto loaded = ams.get_external_spool_info();
+        return loaded && loaded->spoolman_id == run_.spool_id;
+    }
+    const auto loaded = get_active_material();
+    return spool_ || (loaded && same_filament(loaded->material_name));
+}
+
 PaPatternOverlay::Target PaPatternOverlay::target() const {
     if (lane_ || spool_) {
         return Target::Spool;
@@ -432,7 +464,9 @@ void PaPatternOverlay::save() {
         return;
     }
     // Neither of the others is read before the filament is loaded again or a print starts.
-    tune::set_pressure_advance(api, run_.extruder, k);
+    if (still_feeds()) {
+        tune::set_pressure_advance(api, run_.extruder, k);
+    }
     if (to == Target::Material) {
         const auto materials = saved_materials();
         auto left = std::make_shared<size_t>(materials.size());
