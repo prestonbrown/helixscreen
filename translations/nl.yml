@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Niet ongedaan gemaakt: {} is gewijzigd sinds die opslag.'
   'Now tap every other band you would accept': 'Tik nu op elke andere band die goed genoeg is'
   'Only one band is marked': 'Er is maar één band gemarkeerd'
-  'Other {}: which material?': 'Ander {}: welk materiaal?'
   Reset to Tag: 'Terug naar tag'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andere snelheden worden opgeslagen als te vermijden. Markeer elke band die goed genoeg is.'
   'Tap the highest number whose lines are still joined': 'Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten'
@@ -173,6 +172,9 @@ translations:
   + Add Preset: + Preset toevoegen
   + Add Printer: + Printer toevoegen
   + New: + Nieuw
+  + New "{}": '+ Nieuw "{}"'
+  + New Brand: '+ Nieuw merk'
+  + New Filament: '+ Nieuw filament'
   +1 tool: +1 tool
   +{} more: +{} meer
   +{} tools: +{} tools
@@ -1269,7 +1271,6 @@ translations:
   Choose Filament: Filament kiezen
   Choose Layer: Laag kiezen
   Choose Model: Model kiezen
-  Choose an existing filament, or tap + New to create one.: Kies een bestaand filament of tik op + Nieuw om er een te maken.
   Choose both axes or one, then tap Measure resonances.: 'Kies beide assen of één en tik op ''Resonanties meten''.'
   Choose display language: Kies de schermtaal
   Choose head: Kies kop
@@ -1986,6 +1987,7 @@ translations:
   Emergency stop pressed: Noodstop ingedrukt
   Empty: Leeg
   Empty slots disable the associated functionality: Lege slots schakelen de bijbehorende functie uit
+  Empty spool (g): 'Lege spoel (g)'
   'Empty: feed filament to load': "Leeg: voer filament in om te laden"
   'Empty: insert filament to load': 'Leeg: voer filament in om te laden'
   Enable: Inschakelen
@@ -2193,9 +2195,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'Verbinden met WiFi-netwerk ''{}'' mislukt: {}'
   'Failed to connect: %s': 'Verbinden mislukt: %s'
   'Failed to cool down: {}': 'Afkoelen mislukt: {}'
-  'Failed to create filament:': 'Filament aanmaken mislukt:'
-  'Failed to create spool:': 'Spoel aanmaken mislukt:'
-  'Failed to create vendor:': 'Fabrikant aanmaken mislukt:'
   Failed to delete file: Bestand verwijderen mislukt
   Failed to delete profile: Profiel verwijderen mislukt
   Failed to delete spool: Spoel verwijderen mislukt
@@ -2381,7 +2380,6 @@ translations:
   Filament Sensors: Filamentsensoren
   Filament System Error: Fout in filamentsysteem
   Filament Used: Filament gebruikt
-  Filament already exists: Filament bestaat al
   Filament buffer failure during feed: Filamentbufferfout tijdens toevoer
   Filament buffer position against its target: Positie van de filamentbuffer ten opzichte van het doel
   Filament buffer stopped moving: Filamentbuffer beweegt niet meer
@@ -2609,6 +2607,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': 'Voorkant: de randen van het trage midden, de pauze en de trage plek.'
   'Front: where do the marked spots look cleanest?': 'Voorkant: waar zien de gemarkeerde plekken er het schoonst uit?'
   Full: Vol
+  Full spool of: 'Volle spoel van'
   G-code Console: G-code-console
   G-code Preview: G-code-voorbeeld
   G-code commands will appear here: G-code-commando's verschijnen hier
@@ -3867,9 +3866,9 @@ translations:
   Never run · required: Nooit uitgevoerd · vereist
   Never sleeps: Nooit slaapstand
   New: Nieuw
+  New Filament: 'Nieuw filament'
   New Spool: Nieuwe spoel
   'New Spool: Step 1 of 3': 'Nieuwe spoel: stap 1 van 3'
-  'New Spool: Step {} of {}': 'Nieuwe spoel: stap {} van {}'
   New Version Available: Nieuwe versie beschikbaar
   New fan name: Nieuwe ventilatornaam
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Nieuwe plug-in beschikbaar: {}. Schakel hem in via Instellingen > Plug-ins.'
@@ -4584,7 +4583,6 @@ translations:
   Previous IPv4 settings restored: Vorige IPv4-instellingen hersteld
   Price: Prijs
   Price per kWh: Prijs per kWh
-  Price, location, lot, notes: Prijs, locatie, batch, notities
   'Price: {}': 'Prijs: {}'
   Primary: Primair
   Priming nozzle...: Nozzle primen...
@@ -5432,6 +5430,7 @@ translations:
   'Search %zu spools...': 'Zoek in %zu spoelen...'
   Search vendors...: Fabrikanten zoeken...
   Search widgets...: Widgets zoeken...
+  Searching SpoolmanDB...: 'SpoolmanDB doorzoeken...'
   Searching...: Zoeken...
   Seat: Plaatsen
   Seat a tool by hand: Plaats een tool met de hand
@@ -5626,6 +5625,7 @@ translations:
   Single object: Eén object
   Single toggle macro. State is not tracked.: Eén schakelmacro. Status wordt niet bijgehouden.
   Size: Grootte
+  Size, empty weight, price, location, lot, notes: 'Grootte, leeggewicht, prijs, locatie, partij, notities'
   Skew: Scheefstand
   Skew and shrinkage: Scheefstand en krimp
   Skinny dip: Skinny dip
@@ -5725,7 +5725,6 @@ translations:
   Spool Tag Reader: 'Spoeltaglezer'
   Spool Weight (g): Spoelgewicht (g)
   Spool archived: Spoel gearchiveerd
-  Spool created successfully: Spoel aangemaakt
   Spool deleted: Spoel verwijderd
   'Spool detected: {}': 'Spoel gedetecteerd: {}'
   "Spool is empty, archive it": "Spoel is leeg, archiveer hem"
@@ -5734,6 +5733,7 @@ translations:
   Spool motor: Spoelmotor
   Spool saved: Spoel opgeslagen
   Spool scanned: 'Spoel gescand'
+  Spool size (g): 'Spoelgrootte (g)'
   Spool switching per tool and lane: Spoelwissel per tool en baan
   'Spool tag read: {}': 'Spoeltag gelezen: {}'
   Spool wt (g): Spoelgew. (g)
@@ -5760,6 +5760,7 @@ translations:
   Spoolman support is off in Happy Hare: Spoolman-ondersteuning staat uit in Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman niet beschikbaar — filamentgewichten zijn mogelijk verouderd
   Spoolman was not configured.: Spoolman was niet geconfigureerd.
+  SpoolmanDB did not answer.: 'SpoolmanDB gaf geen antwoord.'
   SpoolmanDB search failed: Zoeken in SpoolmanDB mislukt
   Spools: Spoelen
   Spools Used on This Printer: Spoelen gebruikt op deze printer
@@ -7298,6 +7299,7 @@ translations:
   Use Android native keyboard for text input: Android-toetsenbord gebruiken voor tekstinvoer
   Use Another Toolhead: Andere printkop gebruiken
   Use DHCP: DHCP gebruiken
+  Use Filament: 'Filament gebruiken'
   Use G10/G11 firmware retraction: G10/G11-firmwareretractie gebruiken
   Use Hyperlapse: Hyperlapse gebruiken
   Use New Address: Nieuw adres gebruiken
@@ -7326,7 +7328,6 @@ translations:
   Velocity and acceleration limits: Snelheids- en acceleratielimieten
   Vendor: Fabrikant
   Vendor Name: Fabrikantnaam
-  Vendor already exists: Fabrikant bestaat al
   'Vendor:': 'Fabrikant:'
   Verify: Verifiëren
   Verifying SHA256 checksum...: SHA256-checksum verifiëren...
@@ -7888,6 +7889,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': nog {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g van {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} van {:.0f} g'
   '{:.0f}% similar': '{:.0f}% vergelijkbaar'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz-sweep'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · ca. {} min'

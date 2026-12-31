@@ -119,6 +119,9 @@
   <translation tag="+ Add Preset" ru="+ Добавить пресет"/>
   <translation tag="+ Add Printer" ru="+ Добавить принтер"/>
   <translation tag="+ New" ru="+ Новый"/>
+  <translation tag="+ New &quot;{}&quot;" ru="+ Добавить «{}»"/>
+  <translation tag="+ New Brand" ru="+ Новый бренд"/>
+  <translation tag="+ New Filament" ru="+ Новый филамент"/>
   <translation tag="+1 tool" ru="+1 инструмент"/>
   <translation tag="+{} more" ru="+ещё {}"/>
   <translation tag="+{} tools" ru="+{} инструмента"/>
@@ -1201,7 +1204,6 @@
   <translation tag="Choose a filament to save this." ru="Выберите филамент, чтобы сохранить."/>
   <translation tag="Choose a lane" ru="Выберите канал"/>
   <translation tag="Choose a material to save this." ru="Выберите материал, чтобы сохранить."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." ru="Выберите существующий филамент или нажмите + Новый, чтобы создать."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." ru="Выберите обе оси или одну и нажмите «Измерить резонансы»."/>
   <translation tag="Choose display language" ru="Выберите язык интерфейса"/>
   <translation tag="Choose head" ru="Выберите головку"/>
@@ -1872,6 +1874,7 @@
   <translation tag="Emergency stop pressed" ru="Нажата аварийная остановка"/>
   <translation tag="Empty" ru="Пусто"/>
   <translation tag="Empty slots disable the associated functionality" ru="Пустые слоты отключают связанный функционал"/>
+  <translation tag="Empty spool (g)" ru="Пустая катушка (г)"/>
   <translation tag="Empty: feed filament to load" ru="Пусто: подайте филамент для загрузки"/>
   <translation tag="Empty: insert filament to load" ru="Пусто: вставьте филамент для загрузки"/>
   <translation tag="Enable" ru="Включить"/>
@@ -2081,9 +2084,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" ru="Не удалось подключиться к сети WiFi &apos;{}&apos;: {}"/>
   <translation tag="Failed to connect: %s" ru="Не удалось подключиться: %s"/>
   <translation tag="Failed to cool down: {}" ru="Не удалось охладить: {}"/>
-  <translation tag="Failed to create filament:" ru="Не удалось создать филамент:"/>
-  <translation tag="Failed to create spool:" ru="Не удалось создать катушку:"/>
-  <translation tag="Failed to create vendor:" ru="Не удалось создать производителя:"/>
   <translation tag="Failed to delete file" ru="Не удалось удалить файл"/>
   <translation tag="Failed to delete profile" ru="Не удалось удалить профиль"/>
   <translation tag="Failed to delete spool" ru="Не удалось удалить катушку"/>
@@ -2251,7 +2251,6 @@
   <translation tag="Filament Sensors" ru="Датчики филамента"/>
   <translation tag="Filament System Error" ru="Ошибка системы филамента"/>
   <translation tag="Filament Used" ru="Использовано филамента"/>
-  <translation tag="Filament already exists" ru="Такой филамент уже существует"/>
   <translation tag="Filament buffer failure during feed" ru="Сбой буфера филамента при подаче"/>
   <translation tag="Filament buffer position against its target" ru="Положение буфера филамента относительно цели"/>
   <translation tag="Filament buffer stopped moving" ru="Буфер филамента перестал двигаться"/>
@@ -2483,6 +2482,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." ru="Спереди: края медленной середины, пауза и медленное место."/>
   <translation tag="Front: where do the marked spots look cleanest?" ru="Спереди: где отмеченные места выглядят чище всего?"/>
   <translation tag="Full" ru="Полный"/>
+  <translation tag="Full spool of" ru="Полная катушка"/>
   <translation tag="G-code Console" ru="Консоль G-code"/>
   <translation tag="G-code Preview" ru="Просмотр G-code"/>
   <translation tag="G-code commands will appear here" ru="Здесь будут отображаться G-code команды"/>
@@ -3658,9 +3658,9 @@
   <translation tag="Never run · required" ru="Ни разу не выполнялось · обязательно"/>
   <translation tag="Never sleeps" ru="Никогда не спит"/>
   <translation tag="New" ru="Новое"/>
+  <translation tag="New Filament" ru="Новый филамент"/>
   <translation tag="New Spool" ru="Новая катушка"/>
   <translation tag="New Spool: Step 1 of 3" ru="Новая катушка: Шаг 1 из 3"/>
-  <translation tag="New Spool: Step {} of {}" ru="Новая катушка: шаг {} из {}"/>
   <translation tag="New Version Available" ru="Доступна новая версия"/>
   <translation tag="New fan name" ru="Новое имя вентилятора"/>
   <translation tag="New hardware found" ru="Найдено новое оборудование"/>
@@ -4081,7 +4081,6 @@
   <translation tag="Orrery" ru="Планетарий"/>
   <translation tag="Oscillating... cycle %d/%d" ru="Осцилляция... цикл %d/%d"/>
   <translation tag="Other" ru="Другое"/>
-  <translation tag="Other {}: which material?" ru="Другой {}: какой материал?"/>
   <translation tag="Outcome" ru="Результат"/>
   <translation tag="Outline" ru="Контур"/>
   <translation tag="Output Device" ru="Устройство вывода"/>
@@ -4364,7 +4363,6 @@
   <translation tag="Previous IPv4 settings restored" ru="Прежние настройки IPv4 восстановлены"/>
   <translation tag="Price" ru="Цена"/>
   <translation tag="Price per kWh" ru="Цена за кВт·ч"/>
-  <translation tag="Price, location, lot, notes" ru="Цена, место, партия, заметки"/>
   <translation tag="Price: {}" ru="Цена: {}"/>
   <translation tag="Primary" ru="Основной"/>
   <translation tag="Priming nozzle..." ru="Подготовка сопла..."/>
@@ -5218,6 +5216,7 @@
   <translation tag="Search spools..." ru="Поиск катушек..."/>
   <translation tag="Search vendors..." ru="Поиск производителей..."/>
   <translation tag="Search widgets..." ru="Поиск виджетов..."/>
+  <translation tag="Searching SpoolmanDB..." ru="Поиск в SpoolmanDB..."/>
   <translation tag="Searching..." ru="Поиск..."/>
   <translation tag="Seat" ru="Установить"/>
   <translation tag="Seat a tool by hand" ru="Установить инструмент вручную"/>
@@ -5410,6 +5409,7 @@
   <translation tag="Single object" ru="Один объект"/>
   <translation tag="Single toggle macro. State is not tracked." ru="Один макрос переключения. Состояние не отслеживается."/>
   <translation tag="Size" ru="Размер"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" ru="Размер, вес пустой, цена, место, партия, заметки"/>
   <translation tag="Skew" ru="Перекос"/>
   <translation tag="Skew and shrinkage" ru="Перекос и усадка"/>
   <translation tag="Skew correction may be different" ru="Коррекция перекоса может отличаться"/>
@@ -5518,7 +5518,6 @@
   <translation tag="Spool Tag Reader" ru="Считыватель меток катушек"/>
   <translation tag="Spool Weight (g)" ru="Вес катушки (г)"/>
   <translation tag="Spool archived" ru="Катушка архивирована"/>
-  <translation tag="Spool created successfully" ru="Катушка успешно создана"/>
   <translation tag="Spool deleted" ru="Катушка удалена"/>
   <translation tag="Spool detected: {}" ru="Обнаружена катушка: {}"/>
   <translation tag="Spool is empty, archive it" ru="Катушка пуста, архивировать"/>
@@ -5527,6 +5526,7 @@
   <translation tag="Spool motor" ru="Мотор катушки"/>
   <translation tag="Spool saved" ru="Катушка сохранена"/>
   <translation tag="Spool scanned" ru="Катушка отсканирована"/>
+  <translation tag="Spool size (g)" ru="Объём катушки (г)"/>
   <translation tag="Spool switching per tool and lane" ru="Переключение катушек по инструменту и каналу"/>
   <translation tag="Spool tag read: {}" ru="Прочитана метка катушки: {}"/>
   <translation tag="Spool wt (g)" ru="Вес катушки (г)"/>
@@ -5555,6 +5555,7 @@
   <translation tag="Spoolman support is off in Happy Hare" ru="Поддержка Spoolman отключена в Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" ru="Spoolman недоступен — вес филамента может быть устаревшим"/>
   <translation tag="Spoolman was not configured." ru="Spoolman не был настроен."/>
+  <translation tag="SpoolmanDB did not answer." ru="SpoolmanDB не ответил."/>
   <translation tag="SpoolmanDB search failed" ru="Ошибка поиска в SpoolmanDB"/>
   <translation tag="Spools" ru="Катушки"/>
   <translation tag="Spools Used on This Printer" ru="Катушки, использованные на этом принтере"/>
@@ -7004,6 +7005,7 @@
   <translation tag="Use Android native keyboard for text input" ru="Использовать нативную клавиатуру Android для ввода текста"/>
   <translation tag="Use Another Toolhead" ru="Другая печатающая головка"/>
   <translation tag="Use DHCP" ru="Использовать DHCP"/>
+  <translation tag="Use Filament" ru="Использовать"/>
   <translation tag="Use G10/G11 firmware retraction" ru="Использовать аппаратный ретракт G10/G11"/>
   <translation tag="Use Hyperlapse" ru="Гиперлапс"/>
   <translation tag="Use Measured" ru="Взять замер"/>
@@ -7045,7 +7047,6 @@
   <translation tag="Velocity and acceleration limits" ru="Ограничения скорости и ускорения"/>
   <translation tag="Vendor" ru="Производитель"/>
   <translation tag="Vendor Name" ru="Название производителя"/>
-  <translation tag="Vendor already exists" ru="Такой производитель уже существует"/>
   <translation tag="Vendor:" ru="Производитель:"/>
   <translation tag="Verify" ru="Проверить"/>
   <translation tag="Verifying SHA256 checksum..." ru="Проверка контрольной суммы SHA256..."/>
@@ -7617,6 +7618,7 @@
   <translation tag="{2}" ru="{2}"/>
   <translation tag="{:.0f} g left" ru="осталось {:.0f} г"/>
   <translation tag="{:.0f} g of {} · {}%" ru="{:.0f} г из {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" ru="{:.0f} из {:.0f} г"/>
   <translation tag="{:.0f}% similar" ru="Сходство {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ru="развертка {:.0f}-{:.0f} Гц"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ru="{:.0f}-{:.0f} Гц · примерно {} мин"/>

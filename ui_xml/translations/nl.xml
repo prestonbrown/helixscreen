@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" nl="+ Preset toevoegen"/>
   <translation tag="+ Add Printer" nl="+ Printer toevoegen"/>
   <translation tag="+ New" nl="+ Nieuw"/>
+  <translation tag="+ New &quot;{}&quot;" nl="+ Nieuw &quot;{}&quot;"/>
+  <translation tag="+ New Brand" nl="+ Nieuw merk"/>
+  <translation tag="+ New Filament" nl="+ Nieuw filament"/>
   <translation tag="+1 tool" nl="+1 tool"/>
   <translation tag="+{} more" nl="+{} meer"/>
   <translation tag="+{} tools" nl="+{} tools"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." nl="Kies een filament om dit op te slaan."/>
   <translation tag="Choose a lane" nl="Kies een baan"/>
   <translation tag="Choose a material to save this." nl="Kies een materiaal om dit op te slaan."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." nl="Kies een bestaand filament of tik op + Nieuw om er een te maken."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." nl="Kies beide assen of één en tik op &apos;Resonanties meten&apos;."/>
   <translation tag="Choose display language" nl="Kies de schermtaal"/>
   <translation tag="Choose head" nl="Kies kop"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" nl="Noodstop ingedrukt"/>
   <translation tag="Empty" nl="Leeg"/>
   <translation tag="Empty slots disable the associated functionality" nl="Lege slots schakelen de bijbehorende functie uit"/>
+  <translation tag="Empty spool (g)" nl="Lege spoel (g)"/>
   <translation tag="Empty: feed filament to load" nl="Leeg: voer filament in om te laden"/>
   <translation tag="Empty: insert filament to load" nl="Leeg: voer filament in om te laden"/>
   <translation tag="Enable" nl="Inschakelen"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" nl="Verbinden met WiFi-netwerk &apos;{}&apos; mislukt: {}"/>
   <translation tag="Failed to connect: %s" nl="Verbinden mislukt: %s"/>
   <translation tag="Failed to cool down: {}" nl="Afkoelen mislukt: {}"/>
-  <translation tag="Failed to create filament:" nl="Filament aanmaken mislukt:"/>
-  <translation tag="Failed to create spool:" nl="Spoel aanmaken mislukt:"/>
-  <translation tag="Failed to create vendor:" nl="Fabrikant aanmaken mislukt:"/>
   <translation tag="Failed to delete file" nl="Bestand verwijderen mislukt"/>
   <translation tag="Failed to delete profile" nl="Profiel verwijderen mislukt"/>
   <translation tag="Failed to delete spool" nl="Spoel verwijderen mislukt"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" nl="Filamentsensoren"/>
   <translation tag="Filament System Error" nl="Fout in filamentsysteem"/>
   <translation tag="Filament Used" nl="Filament gebruikt"/>
-  <translation tag="Filament already exists" nl="Filament bestaat al"/>
   <translation tag="Filament buffer failure during feed" nl="Filamentbufferfout tijdens toevoer"/>
   <translation tag="Filament buffer position against its target" nl="Positie van de filamentbuffer ten opzichte van het doel"/>
   <translation tag="Filament buffer stopped moving" nl="Filamentbuffer beweegt niet meer"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." nl="Voorkant: de randen van het trage midden, de pauze en de trage plek."/>
   <translation tag="Front: where do the marked spots look cleanest?" nl="Voorkant: waar zien de gemarkeerde plekken er het schoonst uit?"/>
   <translation tag="Full" nl="Vol"/>
+  <translation tag="Full spool of" nl="Volle spoel van"/>
   <translation tag="G-code Console" nl="G-code-console"/>
   <translation tag="G-code Preview" nl="G-code-voorbeeld"/>
   <translation tag="G-code commands will appear here" nl="G-code-commando&apos;s verschijnen hier"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" nl="Nooit uitgevoerd · vereist"/>
   <translation tag="Never sleeps" nl="Nooit slaapstand"/>
   <translation tag="New" nl="Nieuw"/>
+  <translation tag="New Filament" nl="Nieuw filament"/>
   <translation tag="New Spool" nl="Nieuwe spoel"/>
   <translation tag="New Spool: Step 1 of 3" nl="Nieuwe spoel: stap 1 van 3"/>
-  <translation tag="New Spool: Step {} of {}" nl="Nieuwe spoel: stap {} van {}"/>
   <translation tag="New Version Available" nl="Nieuwe versie beschikbaar"/>
   <translation tag="New fan name" nl="Nieuwe ventilatornaam"/>
   <translation tag="New hardware found" nl="Nieuwe hardware gevonden"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" nl="Planetarium"/>
   <translation tag="Oscillating... cycle %d/%d" nl="Oscilleren... cyclus %d/%d"/>
   <translation tag="Other" nl="Overig"/>
-  <translation tag="Other {}: which material?" nl="Ander {}: welk materiaal?"/>
   <translation tag="Outcome" nl="Resultaat"/>
   <translation tag="Outline" nl="Omtrek"/>
   <translation tag="Output Device" nl="Uitvoerapparaat"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" nl="Vorige IPv4-instellingen hersteld"/>
   <translation tag="Price" nl="Prijs"/>
   <translation tag="Price per kWh" nl="Prijs per kWh"/>
-  <translation tag="Price, location, lot, notes" nl="Prijs, locatie, batch, notities"/>
   <translation tag="Price: {}" nl="Prijs: {}"/>
   <translation tag="Primary" nl="Primair"/>
   <translation tag="Priming nozzle..." nl="Nozzle primen..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." nl="Spoelen zoeken..."/>
   <translation tag="Search vendors..." nl="Fabrikanten zoeken..."/>
   <translation tag="Search widgets..." nl="Widgets zoeken..."/>
+  <translation tag="Searching SpoolmanDB..." nl="SpoolmanDB doorzoeken..."/>
   <translation tag="Searching..." nl="Zoeken..."/>
   <translation tag="Seat" nl="Plaatsen"/>
   <translation tag="Seat a tool by hand" nl="Plaats een tool met de hand"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" nl="Eén object"/>
   <translation tag="Single toggle macro. State is not tracked." nl="Eén schakelmacro. Status wordt niet bijgehouden."/>
   <translation tag="Size" nl="Grootte"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" nl="Grootte, leeggewicht, prijs, locatie, partij, notities"/>
   <translation tag="Skew" nl="Scheefstand"/>
   <translation tag="Skew and shrinkage" nl="Scheefstand en krimp"/>
   <translation tag="Skew correction may be different" nl="Scheefstandcorrectie kan afwijken"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" nl="Spoeltaglezer"/>
   <translation tag="Spool Weight (g)" nl="Spoelgewicht (g)"/>
   <translation tag="Spool archived" nl="Spoel gearchiveerd"/>
-  <translation tag="Spool created successfully" nl="Spoel aangemaakt"/>
   <translation tag="Spool deleted" nl="Spoel verwijderd"/>
   <translation tag="Spool detected: {}" nl="Spoel gedetecteerd: {}"/>
   <translation tag="Spool is empty, archive it" nl="Spoel is leeg, archiveer hem"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" nl="Spoelmotor"/>
   <translation tag="Spool saved" nl="Spoel opgeslagen"/>
   <translation tag="Spool scanned" nl="Spoel gescand"/>
+  <translation tag="Spool size (g)" nl="Spoelgrootte (g)"/>
   <translation tag="Spool switching per tool and lane" nl="Spoelwissel per tool en baan"/>
   <translation tag="Spool tag read: {}" nl="Spoeltag gelezen: {}"/>
   <translation tag="Spool wt (g)" nl="Spoelgew. (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" nl="Spoolman-ondersteuning staat uit in Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" nl="Spoolman niet beschikbaar — filamentgewichten zijn mogelijk verouderd"/>
   <translation tag="Spoolman was not configured." nl="Spoolman was niet geconfigureerd."/>
+  <translation tag="SpoolmanDB did not answer." nl="SpoolmanDB gaf geen antwoord."/>
   <translation tag="SpoolmanDB search failed" nl="Zoeken in SpoolmanDB mislukt"/>
   <translation tag="Spools" nl="Spoelen"/>
   <translation tag="Spools Used on This Printer" nl="Spoelen gebruikt op deze printer"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" nl="Android-toetsenbord gebruiken voor tekstinvoer"/>
   <translation tag="Use Another Toolhead" nl="Andere printkop gebruiken"/>
   <translation tag="Use DHCP" nl="DHCP gebruiken"/>
+  <translation tag="Use Filament" nl="Filament gebruiken"/>
   <translation tag="Use G10/G11 firmware retraction" nl="G10/G11-firmwareretractie gebruiken"/>
   <translation tag="Use Hyperlapse" nl="Hyperlapse gebruiken"/>
   <translation tag="Use Measured" nl="Meting gebruiken"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" nl="Snelheids- en acceleratielimieten"/>
   <translation tag="Vendor" nl="Fabrikant"/>
   <translation tag="Vendor Name" nl="Fabrikantnaam"/>
-  <translation tag="Vendor already exists" nl="Fabrikant bestaat al"/>
   <translation tag="Vendor:" nl="Fabrikant:"/>
   <translation tag="Verify" nl="Verifiëren"/>
   <translation tag="Verifying SHA256 checksum..." nl="SHA256-checksum verifiëren..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" nl="{2}"/>
   <translation tag="{:.0f} g left" nl="nog {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" nl="{:.0f} g van {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" nl="{:.0f} van {:.0f} g"/>
   <translation tag="{:.0f}% similar" nl="{:.0f}% vergelijkbaar"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" nl="{:.0f}-{:.0f} Hz-sweep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" nl="{:.0f}-{:.0f} Hz · ca. {} min"/>

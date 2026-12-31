@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" ko="+ 프리셋 추가"/>
   <translation tag="+ Add Printer" ko="+ 프린터 추가"/>
   <translation tag="+ New" ko="+ 새로 만들기"/>
+  <translation tag="+ New &quot;{}&quot;" ko="+ 새로 만들기 &quot;{}&quot;"/>
+  <translation tag="+ New Brand" ko="+ 새 브랜드"/>
+  <translation tag="+ New Filament" ko="+ 새 필라멘트"/>
   <translation tag="+1 tool" ko="+툴 1개"/>
   <translation tag="+{} more" ko="+{}개 더 보기"/>
   <translation tag="+{} tools" ko="+툴 {}개"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." ko="저장하려면 필라멘트를 선택하세요."/>
   <translation tag="Choose a lane" ko="레인 선택"/>
   <translation tag="Choose a material to save this." ko="저장하려면 소재를 선택하세요."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." ko="기존 필라멘트를 선택하거나 + 새로 만들기를 눌러 추가하세요."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." ko="두 축 또는 한 축을 고르고 &apos;공진 측정&apos;을 누릅니다."/>
   <translation tag="Choose display language" ko="표시 언어 선택"/>
   <translation tag="Choose head" ko="헤드 선택"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" ko="비상 정지 눌림"/>
   <translation tag="Empty" ko="비어 있음"/>
   <translation tag="Empty slots disable the associated functionality" ko="빈 슬롯은 해당 기능을 비활성화합니다"/>
+  <translation tag="Empty spool (g)" ko="빈 스풀 (g)"/>
   <translation tag="Empty: feed filament to load" ko="비어 있음: 로드하려면 필라멘트를 공급하세요"/>
   <translation tag="Empty: insert filament to load" ko="비어 있음: 로드하려면 필라멘트를 넣으세요"/>
   <translation tag="Enable" ko="활성화"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" ko="WiFi 네트워크 &apos;{}&apos;에 연결 실패: {}"/>
   <translation tag="Failed to connect: %s" ko="연결 실패: %s"/>
   <translation tag="Failed to cool down: {}" ko="냉각 실패: {}"/>
-  <translation tag="Failed to create filament:" ko="필라멘트 생성 실패:"/>
-  <translation tag="Failed to create spool:" ko="스풀 생성 실패:"/>
-  <translation tag="Failed to create vendor:" ko="제조사 생성 실패:"/>
   <translation tag="Failed to delete file" ko="파일 삭제 실패"/>
   <translation tag="Failed to delete profile" ko="프로필 삭제 실패"/>
   <translation tag="Failed to delete spool" ko="스풀 삭제 실패"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" ko="필라멘트 센서"/>
   <translation tag="Filament System Error" ko="필라멘트 시스템 오류"/>
   <translation tag="Filament Used" ko="사용된 필라멘트"/>
-  <translation tag="Filament already exists" ko="필라멘트가 이미 존재합니다"/>
   <translation tag="Filament buffer failure during feed" ko="공급 중 필라멘트 버퍼 오류 발생"/>
   <translation tag="Filament buffer position against its target" ko="목표 위치 대비 필라멘트 버퍼 위치"/>
   <translation tag="Filament buffer stopped moving" ko="필라멘트 버퍼 움직임 정지"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." ko="전면: 중앙 감속 구간 경계, 일시정지 지점 및 감속 지점"/>
   <translation tag="Front: where do the marked spots look cleanest?" ko="전면: 표시된 지점들이 가장 깔끔한 곳은 어디인가요?"/>
   <translation tag="Full" ko="전체"/>
+  <translation tag="Full spool of" ko="가득 찬 스풀 용량"/>
   <translation tag="G-code Console" ko="G-code 콘솔"/>
   <translation tag="G-code Preview" ko="G-code 미리보기"/>
   <translation tag="G-code commands will appear here" ko="G-code 명령이 여기에 표시됩니다"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" ko="실행된 적 없음 · 필수"/>
   <translation tag="Never sleeps" ko="절전 안 함"/>
   <translation tag="New" ko="새로 만들기"/>
+  <translation tag="New Filament" ko="새 필라멘트"/>
   <translation tag="New Spool" ko="새 스풀"/>
   <translation tag="New Spool: Step 1 of 3" ko="새 스풀: 1 / 3단계"/>
-  <translation tag="New Spool: Step {} of {}" ko="새 스풀: {} / {}단계"/>
   <translation tag="New Version Available" ko="새 버전 사용 가능"/>
   <translation tag="New fan name" ko="새 팬 이름"/>
   <translation tag="New hardware found" ko="새 하드웨어 발견됨"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" ko="태양계 모형 (Orrery)"/>
   <translation tag="Oscillating... cycle %d/%d" ko="진동 측정 중... 주기 %d/%d"/>
   <translation tag="Other" ko="기타"/>
-  <translation tag="Other {}: which material?" ko="기타 {}: 어떤 소재입니까?"/>
   <translation tag="Outcome" ko="결과"/>
   <translation tag="Outline" ko="윤곽선"/>
   <translation tag="Output Device" ko="출력 장치"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" ko="이전 IPv4 설정이 복원되었습니다"/>
   <translation tag="Price" ko="가격"/>
   <translation tag="Price per kWh" ko="kWh당 전기 요금"/>
-  <translation tag="Price, location, lot, notes" ko="가격, 위치, 로트 번호, 메모"/>
   <translation tag="Price: {}" ko="가격: {}"/>
   <translation tag="Primary" ko="기본"/>
   <translation tag="Priming nozzle..." ko="노즐 프라이밍 중..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." ko="스풀 검색..."/>
   <translation tag="Search vendors..." ko="제조사 검색..."/>
   <translation tag="Search widgets..." ko="위젯 검색..."/>
+  <translation tag="Searching SpoolmanDB..." ko="SpoolmanDB 검색 중..."/>
   <translation tag="Searching..." ko="검색 중..."/>
   <translation tag="Seat" ko="장착"/>
   <translation tag="Seat a tool by hand" ko="손으로 툴 장착"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" ko="단일 오브젝트"/>
   <translation tag="Single toggle macro. State is not tracked." ko="단일 토글 매크로입니다. 상태는 추적되지 않습니다."/>
   <translation tag="Size" ko="크기"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" ko="용량, 빈 무게, 가격, 위치, 로트, 메모"/>
   <translation tag="Skew" ko="틀어짐"/>
   <translation tag="Skew and shrinkage" ko="틀어짐 및 수축"/>
   <translation tag="Skew correction may be different" ko="틀어짐 보정이 다를 수 있음"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" ko="스풀 태그 리더기"/>
   <translation tag="Spool Weight (g)" ko="스풀 무게 (g)"/>
   <translation tag="Spool archived" ko="스풀 보관 처리됨"/>
-  <translation tag="Spool created successfully" ko="스풀이 생성되었습니다"/>
   <translation tag="Spool deleted" ko="스풀 삭제됨"/>
   <translation tag="Spool detected: {}" ko="스풀 감지됨: {}"/>
   <translation tag="Spool is empty, archive it" ko="스풀이 비었습니다. 보관 처리"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" ko="스풀 모터"/>
   <translation tag="Spool saved" ko="스풀 저장됨"/>
   <translation tag="Spool scanned" ko="스풀 스캔됨"/>
+  <translation tag="Spool size (g)" ko="스풀 용량 (g)"/>
   <translation tag="Spool switching per tool and lane" ko="툴 및 레인별 스풀 전환"/>
   <translation tag="Spool tag read: {}" ko="스풀 태그 읽음: {}"/>
   <translation tag="Spool wt (g)" ko="스풀 무게 (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" ko="Happy Hare에서 Spoolman 지원이 꺼져 있습니다"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" ko="Spoolman을 사용할 수 없음 — 필라멘트 무게 정보가 최신 상태가 아닐 수 있습니다"/>
   <translation tag="Spoolman was not configured." ko="Spoolman이 구성되지 않았습니다."/>
+  <translation tag="SpoolmanDB did not answer." ko="SpoolmanDB가 응답하지 않았습니다."/>
   <translation tag="SpoolmanDB search failed" ko="SpoolmanDB 검색 실패"/>
   <translation tag="Spools" ko="스풀"/>
   <translation tag="Spools Used on This Printer" ko="이 프린터에서 사용된 스풀"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" ko="텍스트 입력 시 Android 기본 키보드 사용"/>
   <translation tag="Use Another Toolhead" ko="다른 툴헤드 사용"/>
   <translation tag="Use DHCP" ko="DHCP 사용"/>
+  <translation tag="Use Filament" ko="필라멘트 사용"/>
   <translation tag="Use G10/G11 firmware retraction" ko="G10/G11 펌웨어 리트랙션 사용"/>
   <translation tag="Use Hyperlapse" ko="하이퍼랩스 사용"/>
   <translation tag="Use Measured" ko="측정값 사용"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" ko="속도 및 가속도 제한"/>
   <translation tag="Vendor" ko="제조사"/>
   <translation tag="Vendor Name" ko="제조사 이름"/>
-  <translation tag="Vendor already exists" ko="제조사가 이미 존재합니다"/>
   <translation tag="Vendor:" ko="제조사:"/>
   <translation tag="Verify" ko="검증"/>
   <translation tag="Verifying SHA256 checksum..." ko="SHA256 체크섬 검증 중..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" ko="{2}"/>
   <translation tag="{:.0f} g left" ko="{:.0f} g 남음"/>
   <translation tag="{:.0f} g of {} · {}%" ko="{1} 중 {0:.0f} g · {2}%"/>
+  <translation tag="{:.0f} of {:.0f} g" ko="{:.0f} / {:.0f} g"/>
   <translation tag="{:.0f}% similar" ko="{:.0f}% 유사"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" ko="{:.0f}~{:.0f} Hz 스윕"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" ko="{:.0f}~{:.0f} Hz · 약 {}분"/>

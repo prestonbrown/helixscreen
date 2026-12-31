@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <translations languages="en-GB">
+  <translation tag="+ New &quot;{}&quot;" en-GB="+ New &quot;{}&quot;"/>
+  <translation tag="+ New Brand" en-GB="+ New Brand"/>
+  <translation tag="+ New Filament" en-GB="+ New Filament"/>
   <translation tag="2. Jog X and Y until the nozzle is centered over the chute opening" en-GB="2. Jog X and Y until the nozzle is centred over the chute opening"/>
   <translation tag="2. Jog Y until the nozzle is centered over the chute opening" en-GB="2. Jog Y until the nozzle is centred over the chute opening"/>
   <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" en-GB="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:"/>
@@ -68,6 +71,7 @@
   <translation tag="Edit Theme Colors (Modified)" en-GB="Edit Theme Colours (Modified)"/>
   <translation tag="Electricity" en-GB="Electricity"/>
   <translation tag="Electricity is added only when both are set" en-GB="Electricity is added only when both are set"/>
+  <translation tag="Empty spool (g)" en-GB="Empty spool (g)"/>
   <translation tag="Exclusion canceled" en-GB="Exclusion cancelled"/>
   <translation tag="Explore how the selected palette shapes text, controls, and status colors." en-GB="Explore how the selected palette shapes text, controls, and status colours."/>
   <translation tag="Eyes" en-GB="Eyes"/>
@@ -80,6 +84,7 @@
   <translation tag="Filament prices and electricity" en-GB="Filament prices and electricity"/>
   <translation tag="Filament ran out and the CFS found no matching spool to switch to. Load a spool of the same material and color, then resume." en-GB="Filament ran out and the CFS found no matching spool to switch to. Load a spool of the same material and colour, then resume."/>
   <translation tag="Finds the speeds that leave fine vertical lines" en-GB="Finds the speeds that leave fine vertical lines"/>
+  <translation tag="Full spool of" en-GB="Full spool of"/>
   <translation tag="Gray" en-GB="Grey"/>
   <translation tag="Groups follow each slot&apos;s material and color" en-GB="Groups follow each slot&apos;s material and colour"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." en-GB="HelixScreen will integrate with your filament changer for multi-spool/colour print operations."/>
@@ -112,6 +117,7 @@
   <translation tag="Multi-Color" en-GB="Multi-Colour"/>
   <translation tag="My Spools" en-GB="My Spools"/>
   <translation tag="Neutralize Tension" en-GB="Neutralise Tension"/>
+  <translation tag="New Filament" en-GB="New Filament"/>
   <translation tag="No PRINT_START or START_PRINT macro was found in the config." en-GB="No PRINT_START or START_PRINT macro was found in the config."/>
   <translation tag="No color" en-GB="No colour"/>
   <translation tag="No other toolhead can take over this print." en-GB="No other toolhead can take over this print."/>
@@ -151,20 +157,24 @@
   <translation tag="Resume canceled" en-GB="Resume cancelled"/>
   <translation tag="Run the check" en-GB="Run the check"/>
   <translation tag="Same filament" en-GB="Same filament"/>
+  <translation tag="Searching SpoolmanDB..." en-GB="Searching SpoolmanDB..."/>
   <translation tag="Set the X and Y belts with the motorized tensioners" en-GB="Set the X and Y belts with the motorised tensioners"/>
   <translation tag="Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle" en-GB="Set the filament type and colour by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle"/>
   <translation tag="Set to {} in the config, outside this control&apos;s range" en-GB="Set to {} in the config, outside this control&apos;s range"/>
   <translation tag="Show sliced colors" en-GB="Show sliced colours"/>
   <translation tag="Shows how far to turn each screw" en-GB="Shows how far to turn each screw"/>
   <translation tag="Shows which way and how far to turn each one" en-GB="Shows which way and how far to turn each one"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" en-GB="Size, empty weight, price, location, lot, notes"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." en-GB="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh."/>
   <translation tag="Sliced colors" en-GB="Sliced colours"/>
   <translation tag="Slot colors, materials, and levels" en-GB="Slot colours, materials, and levels"/>
   <translation tag="Speeds to avoid" en-GB="Speeds to avoid"/>
+  <translation tag="Spool size (g)" en-GB="Spool size (g)"/>
   <translation tag="Spool {}" en-GB="Spool {}"/>
   <translation tag="Spoolman kept the new brand; a retry reuses it." en-GB="Spoolman kept the new brand; a retry reuses it."/>
   <translation tag="Spoolman kept the new filament; a retry reuses it." en-GB="Spoolman kept the new filament; a retry reuses it."/>
   <translation tag="Spoolman needs a color for this filament." en-GB="Spoolman needs a colour for this filament."/>
+  <translation tag="SpoolmanDB did not answer." en-GB="SpoolmanDB did not answer."/>
   <translation tag="Start Queue" en-GB="Start Queue"/>
   <translation tag="Still reading the printer&apos;s lane records" en-GB="Still reading the printer&apos;s lane records"/>
   <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." en-GB="Switches the chamber light on when a print pauses, fails or is cancelled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch."/>
@@ -208,6 +218,7 @@
   <translation tag="Turn the screws, then probe again until the bed is level" en-GB="Turn the screws, then probe again until the bed is level"/>
   <translation tag="Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman." en-GB="Upgrade to AFC 1.2.0 or newer for multi-colour spools. It also adds filament names, which otherwise need Spoolman."/>
   <translation tag="Use Another Toolhead" en-GB="Use Another Toolhead"/>
+  <translation tag="Use Filament" en-GB="Use Filament"/>
   <translation tag="Vertical Artifact Check" en-GB="Vertical Artefact Check"/>
   <translation tag="Vertical Artifact Compensation" en-GB="Vertical Artefact Compensation"/>
   <translation tag="Waiting for the hub&apos;s bowden length" en-GB="Waiting for the hub&apos;s bowden length"/>
@@ -225,6 +236,7 @@
   <translation tag="homes, then probes" en-GB="homes, then probes"/>
   <translation tag="printer.cfg could not be read, so the start macro was not checked." en-GB="printer.cfg could not be read, so the start macro was not checked."/>
   <translation tag="screwdriver or hex key" en-GB="screwdriver or hex key"/>
+  <translation tag="{:.0f} of {:.0f} g" en-GB="{:.0f} of {:.0f} g"/>
   <translation tag="{:.0f}% similar" en-GB="{:.0f}% similar"/>
   <translation tag="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}." en-GB="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}."/>
   <translation tag="{} did not switch to {}. The print is still paused." en-GB="{} did not switch to {}. The print is still paused."/>

@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" tr="+ Ön Ayar Ekle"/>
   <translation tag="+ Add Printer" tr="+ Yazıcı Ekle"/>
   <translation tag="+ New" tr="+ Yeni"/>
+  <translation tag="+ New &quot;{}&quot;" tr="+ Yeni &quot;{}&quot;"/>
+  <translation tag="+ New Brand" tr="+ Yeni marka"/>
+  <translation tag="+ New Filament" tr="+ Yeni filament"/>
   <translation tag="+1 tool" tr="+1 baskı kafası"/>
   <translation tag="+{} more" tr="+{} tane daha"/>
   <translation tag="+{} tools" tr="+{} baskı kafası"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." tr="Kaydetmek için bir filament seçin."/>
   <translation tag="Choose a lane" tr="Kanal seçin"/>
   <translation tag="Choose a material to save this." tr="Kaydetmek için bir malzeme seçin."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." tr="Mevcut bir filament seçin veya oluşturmak için + Yeni&apos;ye dokunun."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." tr="İki ekseni veya birini seçip “Rezonansları ölç”e dokunun."/>
   <translation tag="Choose display language" tr="Ekran dilini seçin"/>
   <translation tag="Choose head" tr="Baskı kafası seçin"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" tr="Acil durdurmaya basıldı"/>
   <translation tag="Empty" tr="Boş"/>
   <translation tag="Empty slots disable the associated functionality" tr="Boş yuvalar ilgili işlevi devre dışı bırakır"/>
+  <translation tag="Empty spool (g)" tr="Boş makara (g)"/>
   <translation tag="Empty: feed filament to load" tr="Boş: yüklemek için filamenti besleyin"/>
   <translation tag="Empty: insert filament to load" tr="Boş: yüklemek için filament takın"/>
   <translation tag="Enable" tr="Etkinleştir"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" tr=" &apos;{}&apos; Wi-Fi ağına bağlanılamadı: {}"/>
   <translation tag="Failed to connect: %s" tr="Bağlanılamadı: %s"/>
   <translation tag="Failed to cool down: {}" tr="Soğutulamadı: {}"/>
-  <translation tag="Failed to create filament:" tr="Filament oluşturulamadı:"/>
-  <translation tag="Failed to create spool:" tr="Makara oluşturulamadı:"/>
-  <translation tag="Failed to create vendor:" tr="Üretici oluşturulamadı:"/>
   <translation tag="Failed to delete file" tr="Dosya silinemedi"/>
   <translation tag="Failed to delete profile" tr="Profil silinemedi"/>
   <translation tag="Failed to delete spool" tr="Makara silinemedi"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" tr="Filament Sensörleri"/>
   <translation tag="Filament System Error" tr="Filament Sistemi Hatası"/>
   <translation tag="Filament Used" tr="Kullanılan Filament"/>
-  <translation tag="Filament already exists" tr="Filament zaten mevcut"/>
   <translation tag="Filament buffer failure during feed" tr="Besleme sırasında filament tamponu arızası"/>
   <translation tag="Filament buffer position against its target" tr="Filament tamponunun hedefe göre konumu"/>
   <translation tag="Filament buffer stopped moving" tr="Filament tamponu hareket etmeyi durdurdu"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." tr="Ön: yavaş orta bölümün kenarları, duraklama ve yavaş nokta."/>
   <translation tag="Front: where do the marked spots look cleanest?" tr="Ön: işaretli noktalar en temiz nerede görünüyor?"/>
   <translation tag="Full" tr="Tam"/>
+  <translation tag="Full spool of" tr="Dolu makara"/>
   <translation tag="G-code Console" tr="G-code Konsolu"/>
   <translation tag="G-code Preview" tr="G-code Önizlemesi"/>
   <translation tag="G-code commands will appear here" tr="G-code komutları burada görünecek"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" tr="Hiç çalıştırma · zorunlu"/>
   <translation tag="Never sleeps" tr="Hiç uykuya geçmez"/>
   <translation tag="New" tr="Yeni"/>
+  <translation tag="New Filament" tr="Yeni filament"/>
   <translation tag="New Spool" tr="Yeni Makara"/>
   <translation tag="New Spool: Step 1 of 3" tr="Yeni Makara: 1/3. Adım"/>
-  <translation tag="New Spool: Step {} of {}" tr="Yeni Makara: {}/{}. Adım"/>
   <translation tag="New Version Available" tr="Yeni Sürüm Mevcut"/>
   <translation tag="New fan name" tr="Yeni fan adı"/>
   <translation tag="New hardware found" tr="Yeni donanım bulundu"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" tr="Orrery"/>
   <translation tag="Oscillating... cycle %d/%d" tr="Salınım sürüyor... döngü %d/%d"/>
   <translation tag="Other" tr="Diğer"/>
-  <translation tag="Other {}: which material?" tr="Diğer {}: hangi malzeme?"/>
   <translation tag="Outcome" tr="Sonuç"/>
   <translation tag="Outline" tr="Çerçeve"/>
   <translation tag="Output Device" tr="Çıkış Aygıtı"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" tr="Önceki IPv4 ayarları geri yüklendi"/>
   <translation tag="Price" tr="Fiyat"/>
   <translation tag="Price per kWh" tr="kWh başına fiyat"/>
-  <translation tag="Price, location, lot, notes" tr="Fiyat, konum, parti, notlar"/>
   <translation tag="Price: {}" tr="Fiyat: {}"/>
   <translation tag="Primary" tr="Birincil"/>
   <translation tag="Priming nozzle..." tr="Nozul hazırlanıyor..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." tr="Makara ara..."/>
   <translation tag="Search vendors..." tr="Üretici ara..."/>
   <translation tag="Search widgets..." tr="Widget ara..."/>
+  <translation tag="Searching SpoolmanDB..." tr="SpoolmanDB aranıyor..."/>
   <translation tag="Searching..." tr="Aranıyor..."/>
   <translation tag="Seat" tr="Yerleştir"/>
   <translation tag="Seat a tool by hand" tr="Baskı kafasını elle yerine oturtun"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" tr="Tek nesne"/>
   <translation tag="Single toggle macro. State is not tracked." tr="Tek bir aç/kapat makrosu. Durum takip edilmez."/>
   <translation tag="Size" tr="Boyut"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" tr="Boyut, boş ağırlık, fiyat, konum, parti, notlar"/>
   <translation tag="Skew" tr="Eğiklik"/>
   <translation tag="Skew and shrinkage" tr="Eğiklik ve büzülme"/>
   <translation tag="Skew correction may be different" tr="Eğiklik düzeltmesi farklı olabilir"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" tr="Makara etiketi okuyucusu"/>
   <translation tag="Spool Weight (g)" tr="Makara Ağırlığı (g)"/>
   <translation tag="Spool archived" tr="Makara arşivlendi"/>
-  <translation tag="Spool created successfully" tr="Makara başarıyla oluşturuldu"/>
   <translation tag="Spool deleted" tr="Makara silindi"/>
   <translation tag="Spool detected: {}" tr="Makara algılandı: {}"/>
   <translation tag="Spool is empty, archive it" tr="Makara boş, arşivle"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" tr="Makara motoru"/>
   <translation tag="Spool saved" tr="Makara kaydedildi"/>
   <translation tag="Spool scanned" tr="Makara tarandı"/>
+  <translation tag="Spool size (g)" tr="Makara boyutu (g)"/>
   <translation tag="Spool switching per tool and lane" tr="Baskı kafası ve kanala göre makara değiştirme"/>
   <translation tag="Spool tag read: {}" tr="Makara etiketi okundu: {}"/>
   <translation tag="Spool wt (g)" tr="Makara ağırlığı (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" tr="Happy Hare&apos;de Spoolman desteği kapalı"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" tr="Spoolman kullanılamıyor — filament ağırlıkları güncel olmayabilir"/>
   <translation tag="Spoolman was not configured." tr="Spoolman yapılandırılmamış."/>
+  <translation tag="SpoolmanDB did not answer." tr="SpoolmanDB yanıt vermedi."/>
   <translation tag="SpoolmanDB search failed" tr="SpoolmanDB araması başarısız"/>
   <translation tag="Spools" tr="Makaralar"/>
   <translation tag="Spools Used on This Printer" tr="Bu yazıcıda kullanılan makaralar"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" tr="Metin girişi için Android&apos;in yerel klavyesini kullan"/>
   <translation tag="Use Another Toolhead" tr="Başka Bir Baskı Kafası Kullan"/>
   <translation tag="Use DHCP" tr="DHCP kullan"/>
+  <translation tag="Use Filament" tr="Filamenti kullan"/>
   <translation tag="Use G10/G11 firmware retraction" tr="G10/G11 firmware geri çekmesini kullan"/>
   <translation tag="Use Hyperlapse" tr="Hyperlapse kullan"/>
   <translation tag="Use Measured" tr="Ölçüleni kullan"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" tr="Hız ve ivme sınırları"/>
   <translation tag="Vendor" tr="Üretici"/>
   <translation tag="Vendor Name" tr="Üretici Adı"/>
-  <translation tag="Vendor already exists" tr="Üretici zaten mevcut"/>
   <translation tag="Vendor:" tr="Üretici:"/>
   <translation tag="Verify" tr="Doğrula"/>
   <translation tag="Verifying SHA256 checksum..." tr="SHA256 sağlama toplamı doğrulanıyor..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" tr="{2}"/>
   <translation tag="{:.0f} g left" tr="{:.0f} g kaldı"/>
   <translation tag="{:.0f} g of {} · {}%" tr="{:.0f} g / {} · %{}"/>
+  <translation tag="{:.0f} of {:.0f} g" tr="{:.0f} / {:.0f} g"/>
   <translation tag="{:.0f}% similar" tr="{:.0f}% benzer"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" tr="{:.0f}-{:.0f} Hz taraması"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" tr="{:.0f}-{:.0f} Hz · yaklaşık {} dakika"/>

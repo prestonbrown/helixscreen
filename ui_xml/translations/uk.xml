@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset"/>
   <translation tag="+ Add Printer"/>
   <translation tag="+ New"/>
+  <translation tag="+ New &quot;{}&quot;" uk="+ Додати «{}»"/>
+  <translation tag="+ New Brand" uk="+ Новий бренд"/>
+  <translation tag="+ New Filament" uk="+ Новий філамент"/>
   <translation tag="+1 tool"/>
   <translation tag="+{} more"/>
   <translation tag="+{} tools"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this."/>
   <translation tag="Choose a lane"/>
   <translation tag="Choose a material to save this."/>
-  <translation tag="Choose an existing filament, or tap + New to create one."/>
   <translation tag="Choose both axes or one, then tap Measure resonances."/>
   <translation tag="Choose display language"/>
   <translation tag="Choose head"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed"/>
   <translation tag="Empty"/>
   <translation tag="Empty slots disable the associated functionality"/>
+  <translation tag="Empty spool (g)" uk="Порожня котушка (г)"/>
   <translation tag="Empty: feed filament to load"/>
   <translation tag="Empty: insert filament to load"/>
   <translation tag="Enable"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}"/>
   <translation tag="Failed to connect: %s"/>
   <translation tag="Failed to cool down: {}"/>
-  <translation tag="Failed to create filament:"/>
-  <translation tag="Failed to create spool:"/>
-  <translation tag="Failed to create vendor:"/>
   <translation tag="Failed to delete file"/>
   <translation tag="Failed to delete profile"/>
   <translation tag="Failed to delete spool"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors"/>
   <translation tag="Filament System Error"/>
   <translation tag="Filament Used"/>
-  <translation tag="Filament already exists"/>
   <translation tag="Filament buffer failure during feed"/>
   <translation tag="Filament buffer position against its target"/>
   <translation tag="Filament buffer stopped moving"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot."/>
   <translation tag="Front: where do the marked spots look cleanest?"/>
   <translation tag="Full"/>
+  <translation tag="Full spool of" uk="Повна котушка"/>
   <translation tag="G-code Console"/>
   <translation tag="G-code Preview"/>
   <translation tag="G-code commands will appear here"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required"/>
   <translation tag="Never sleeps"/>
   <translation tag="New"/>
+  <translation tag="New Filament" uk="Новий філамент"/>
   <translation tag="New Spool"/>
   <translation tag="New Spool: Step 1 of 3"/>
-  <translation tag="New Spool: Step {} of {}"/>
   <translation tag="New Version Available"/>
   <translation tag="New fan name"/>
   <translation tag="New hardware found"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery"/>
   <translation tag="Oscillating... cycle %d/%d"/>
   <translation tag="Other"/>
-  <translation tag="Other {}: which material?" uk="Інший {}: який матеріал?"/>
   <translation tag="Outcome"/>
   <translation tag="Outline"/>
   <translation tag="Output Device"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored"/>
   <translation tag="Price"/>
   <translation tag="Price per kWh"/>
-  <translation tag="Price, location, lot, notes"/>
   <translation tag="Price: {}"/>
   <translation tag="Primary"/>
   <translation tag="Priming nozzle..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..."/>
   <translation tag="Search vendors..."/>
   <translation tag="Search widgets..."/>
+  <translation tag="Searching SpoolmanDB..." uk="Пошук у SpoolmanDB..."/>
   <translation tag="Searching..."/>
   <translation tag="Seat"/>
   <translation tag="Seat a tool by hand"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object"/>
   <translation tag="Single toggle macro. State is not tracked."/>
   <translation tag="Size"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" uk="Розмір, вага порожньої, ціна, місце, партія, нотатки"/>
   <translation tag="Skew"/>
   <translation tag="Skew and shrinkage"/>
   <translation tag="Skew correction may be different"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader"/>
   <translation tag="Spool Weight (g)"/>
   <translation tag="Spool archived"/>
-  <translation tag="Spool created successfully"/>
   <translation tag="Spool deleted"/>
   <translation tag="Spool detected: {}"/>
   <translation tag="Spool is empty, archive it"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor"/>
   <translation tag="Spool saved"/>
   <translation tag="Spool scanned"/>
+  <translation tag="Spool size (g)" uk="Розмір котушки (г)"/>
   <translation tag="Spool switching per tool and lane"/>
   <translation tag="Spool tag read: {}"/>
   <translation tag="Spool wt (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale"/>
   <translation tag="Spoolman was not configured."/>
+  <translation tag="SpoolmanDB did not answer." uk="SpoolmanDB не відповів."/>
   <translation tag="SpoolmanDB search failed"/>
   <translation tag="Spools"/>
   <translation tag="Spools Used on This Printer"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input"/>
   <translation tag="Use Another Toolhead"/>
   <translation tag="Use DHCP"/>
+  <translation tag="Use Filament" uk="Використати"/>
   <translation tag="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse"/>
   <translation tag="Use Measured" uk="Взяти замір"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits"/>
   <translation tag="Vendor"/>
   <translation tag="Vendor Name"/>
-  <translation tag="Vendor already exists"/>
   <translation tag="Vendor:"/>
   <translation tag="Verify"/>
   <translation tag="Verifying SHA256 checksum..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}"/>
   <translation tag="{:.0f} g left"/>
   <translation tag="{:.0f} g of {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" uk="{:.0f} з {:.0f} г"/>
   <translation tag="{:.0f}% similar"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min"/>

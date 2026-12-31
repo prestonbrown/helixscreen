@@ -83,6 +83,9 @@
   <translation tag="+ Add Preset" en="+ Add Preset"/>
   <translation tag="+ Add Printer" en="+ Add Printer"/>
   <translation tag="+ New" en="+ New"/>
+  <translation tag="+ New &quot;{}&quot;" en="+ New &quot;{}&quot;"/>
+  <translation tag="+ New Brand" en="+ New Brand"/>
+  <translation tag="+ New Filament" en="+ New Filament"/>
   <translation tag="+1 tool" en="+1 tool"/>
   <translation tag="+{} more" en="+{} more"/>
   <translation tag="+{} tools" en="+{} tools"/>
@@ -1156,7 +1159,6 @@
   <translation tag="Choose a filament to save this." en="Choose a filament to save this."/>
   <translation tag="Choose a lane" en="Choose a lane"/>
   <translation tag="Choose a material to save this." en="Choose a material to save this."/>
-  <translation tag="Choose an existing filament, or tap + New to create one." en="Choose an existing filament, or tap + New to create one."/>
   <translation tag="Choose both axes or one, then tap Measure resonances." en="Choose both axes or one, then tap Measure resonances."/>
   <translation tag="Choose display language" en="Choose display language"/>
   <translation tag="Choose head" en="Choose head"/>
@@ -1821,6 +1823,7 @@
   <translation tag="Emergency stop pressed" en="Emergency stop pressed"/>
   <translation tag="Empty" en="Empty"/>
   <translation tag="Empty slots disable the associated functionality" en="Empty slots disable the associated functionality"/>
+  <translation tag="Empty spool (g)" en="Empty spool (g)"/>
   <translation tag="Empty: feed filament to load" en="Empty: feed filament to load"/>
   <translation tag="Empty: insert filament to load" en="Empty: insert filament to load"/>
   <translation tag="Enable" en="Enable"/>
@@ -2030,9 +2033,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" en="Failed to connect to WiFi network &apos;{}&apos;: {}"/>
   <translation tag="Failed to connect: %s" en="Failed to connect: %s"/>
   <translation tag="Failed to cool down: {}" en="Failed to cool down: {}"/>
-  <translation tag="Failed to create filament:" en="Failed to create filament:"/>
-  <translation tag="Failed to create spool:" en="Failed to create spool:"/>
-  <translation tag="Failed to create vendor:" en="Failed to create vendor:"/>
   <translation tag="Failed to delete file" en="Failed to delete file"/>
   <translation tag="Failed to delete profile" en="Failed to delete profile"/>
   <translation tag="Failed to delete spool" en="Failed to delete spool"/>
@@ -2200,7 +2200,6 @@
   <translation tag="Filament Sensors" en="Filament Sensors"/>
   <translation tag="Filament System Error" en="Filament System Error"/>
   <translation tag="Filament Used" en="Filament Used"/>
-  <translation tag="Filament already exists" en="Filament already exists"/>
   <translation tag="Filament buffer failure during feed" en="Filament buffer failure during feed"/>
   <translation tag="Filament buffer position against its target" en="Filament buffer position against its target"/>
   <translation tag="Filament buffer stopped moving" en="Filament buffer stopped moving"/>
@@ -2429,6 +2428,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." en="Front: the edges of the slow middle, the pause and the slow spot."/>
   <translation tag="Front: where do the marked spots look cleanest?" en="Front: where do the marked spots look cleanest?"/>
   <translation tag="Full" en="Full"/>
+  <translation tag="Full spool of" en="Full spool of"/>
   <translation tag="G-code Console" en="G-code Console"/>
   <translation tag="G-code Preview" en="G-code Preview"/>
   <translation tag="G-code commands will appear here" en="G-code commands will appear here"/>
@@ -3604,9 +3604,9 @@
   <translation tag="Never run · required" en="Never run · required"/>
   <translation tag="Never sleeps" en="Never sleeps"/>
   <translation tag="New" en="New"/>
+  <translation tag="New Filament" en="New Filament"/>
   <translation tag="New Spool" en="New Spool"/>
   <translation tag="New Spool: Step 1 of 3" en="New Spool: Step 1 of 3"/>
-  <translation tag="New Spool: Step {} of {}" en="New Spool: Step {} of {}"/>
   <translation tag="New Version Available" en="New Version Available"/>
   <translation tag="New fan name" en="New fan name"/>
   <translation tag="New hardware found" en="New hardware found"/>
@@ -4027,7 +4027,6 @@
   <translation tag="Orrery" en="Orrery"/>
   <translation tag="Oscillating... cycle %d/%d" en="Oscillating... cycle %d/%d"/>
   <translation tag="Other" en="Other"/>
-  <translation tag="Other {}: which material?" en="Other {}: which material?"/>
   <translation tag="Outcome" en="Outcome"/>
   <translation tag="Outline" en="Outline"/>
   <translation tag="Output Device" en="Output Device"/>
@@ -4304,7 +4303,6 @@
   <translation tag="Previous IPv4 settings restored" en="Previous IPv4 settings restored"/>
   <translation tag="Price" en="Price"/>
   <translation tag="Price per kWh" en="Price per kWh"/>
-  <translation tag="Price, location, lot, notes" en="Price, location, lot, notes"/>
   <translation tag="Price: {}" en="Price: {}"/>
   <translation tag="Primary" en="Primary"/>
   <translation tag="Priming nozzle..." en="Priming nozzle..."/>
@@ -5149,6 +5147,7 @@
   <translation tag="Search spools..." en="Search spools..."/>
   <translation tag="Search vendors..." en="Search vendors..."/>
   <translation tag="Search widgets..." en="Search widgets..."/>
+  <translation tag="Searching SpoolmanDB..." en="Searching SpoolmanDB..."/>
   <translation tag="Searching..." en="Searching..."/>
   <translation tag="Seat" en="Seat"/>
   <translation tag="Seat a tool by hand" en="Seat a tool by hand"/>
@@ -5341,6 +5340,7 @@
   <translation tag="Single object" en="Single object"/>
   <translation tag="Single toggle macro. State is not tracked." en="Single toggle macro. State is not tracked."/>
   <translation tag="Size" en="Size"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" en="Size, empty weight, price, location, lot, notes"/>
   <translation tag="Skew" en="Skew"/>
   <translation tag="Skew and shrinkage" en="Skew and shrinkage"/>
   <translation tag="Skew correction may be different" en="Skew correction may be different"/>
@@ -5449,7 +5449,6 @@
   <translation tag="Spool Tag Reader" en="Spool Tag Reader"/>
   <translation tag="Spool Weight (g)" en="Spool Weight (g)"/>
   <translation tag="Spool archived" en="Spool archived"/>
-  <translation tag="Spool created successfully" en="Spool created successfully"/>
   <translation tag="Spool deleted" en="Spool deleted"/>
   <translation tag="Spool detected: {}" en="Spool detected: {}"/>
   <translation tag="Spool is empty, archive it" en="Spool is empty, archive it"/>
@@ -5458,6 +5457,7 @@
   <translation tag="Spool motor" en="Spool motor"/>
   <translation tag="Spool saved" en="Spool saved"/>
   <translation tag="Spool scanned" en="Spool scanned"/>
+  <translation tag="Spool size (g)" en="Spool size (g)"/>
   <translation tag="Spool switching per tool and lane" en="Spool switching per tool and lane"/>
   <translation tag="Spool tag read: {}" en="Spool tag read: {}"/>
   <translation tag="Spool wt (g)" en="Spool wt (g)"/>
@@ -5486,6 +5486,7 @@
   <translation tag="Spoolman support is off in Happy Hare" en="Spoolman support is off in Happy Hare"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" en="Spoolman unavailable — filament weights may be stale"/>
   <translation tag="Spoolman was not configured." en="Spoolman was not configured."/>
+  <translation tag="SpoolmanDB did not answer." en="SpoolmanDB did not answer."/>
   <translation tag="SpoolmanDB search failed" en="SpoolmanDB search failed"/>
   <translation tag="Spools" en="Spools"/>
   <translation tag="Spools Used on This Printer" en="Spools Used on This Printer"/>
@@ -6935,6 +6936,7 @@
   <translation tag="Use Android native keyboard for text input" en="Use Android native keyboard for text input"/>
   <translation tag="Use Another Toolhead" en="Use Another Toolhead"/>
   <translation tag="Use DHCP" en="Use DHCP"/>
+  <translation tag="Use Filament" en="Use Filament"/>
   <translation tag="Use G10/G11 firmware retraction" en="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse" en="Use Hyperlapse"/>
   <translation tag="Use Measured" en="Use Measured"/>
@@ -6976,7 +6978,6 @@
   <translation tag="Velocity and acceleration limits" en="Velocity and acceleration limits"/>
   <translation tag="Vendor" en="Vendor"/>
   <translation tag="Vendor Name" en="Vendor Name"/>
-  <translation tag="Vendor already exists" en="Vendor already exists"/>
   <translation tag="Vendor:" en="Vendor:"/>
   <translation tag="Verify" en="Verify"/>
   <translation tag="Verifying SHA256 checksum..." en="Verifying SHA256 checksum..."/>
@@ -7545,6 +7546,7 @@
   <translation tag="{2}" en="{2}"/>
   <translation tag="{:.0f} g left" en="{:.0f} g left"/>
   <translation tag="{:.0f} g of {} · {}%" en="{:.0f} g of {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" en="{:.0f} of {:.0f} g"/>
   <translation tag="{:.0f}% similar" en="{:.0f}% similar"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" en="{:.0f}-{:.0f} Hz sweep"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" en="{:.0f}-{:.0f} Hz · about {} min"/>

@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Ändringen kunde inte ångras: {} har ändrats sedan sparandet.'
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
-  'Other {}: which material?': 'Annat {}: vilket material?'
   Reset to Tag: 'Återställ tagg'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger.'
   'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'
@@ -177,6 +176,9 @@ translations:
   + Add Preset: + Lägg till förinställning
   + Add Printer: + Lägg till skrivare
   + New: + Ny
+  + New "{}": '+ Ny "{}"'
+  + New Brand: '+ Nytt märke'
+  + New Filament: '+ Nytt filament'
   +1 tool: +1 verktyg
   +{} more: +{} till
   +{} tools: +{} verktyg
@@ -1279,7 +1281,6 @@ translations:
   Choose Filament: Välj filament
   Choose Layer: Välj lager
   Choose Model: Välj modell
-  Choose an existing filament, or tap + New to create one.: Välj ett befintligt filament eller tryck på + Ny för att skapa ett.
   Choose both axes or one, then tap Measure resonances.: 'Välj båda axlarna eller en och tryck på ”Mät resonanser”.'
   Choose display language: Välj visningsspråk
   Choose head: Välj skrivhuvud
@@ -1996,6 +1997,7 @@ translations:
   Emergency stop pressed: Nödstopp tryckt
   Empty: Tom
   Empty slots disable the associated functionality: Tomma platser inaktiverar den tillhörande funktionen
+  Empty spool (g): 'Tom spole (g)'
   'Empty: feed filament to load': 'Tom: mata in filament för inmatning'
   'Empty: insert filament to load': 'Tom: för in filament för inmatning'
   Enable: Aktivera
@@ -2203,9 +2205,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'Kunde inte ansluta till wifi-nätverket ''{}'': {}'
   'Failed to connect: %s': 'Anslutningen misslyckades: %s'
   'Failed to cool down: {}': 'Kunde inte kyla ned: {}'
-  'Failed to create filament:': 'Kunde inte skapa filament:'
-  'Failed to create spool:': 'Kunde inte skapa spole:'
-  'Failed to create vendor:': 'Kunde inte skapa leverantör:'
   Failed to delete file: Kunde inte ta bort filen
   Failed to delete profile: Kunde inte ta bort profilen
   Failed to delete spool: Kunde inte ta bort spolen
@@ -2391,7 +2390,6 @@ translations:
   Filament Sensors: Filamentsensorer
   Filament System Error: Fel i filamentsystemet
   Filament Used: Förbrukat filament
-  Filament already exists: Filamentet finns redan
   Filament buffer failure during feed: Filamentbufferten fungerade inte under inmatning
   Filament buffer position against its target: Filamentbuffertens läge jämfört med målläget
   Filament buffer stopped moving: Filamentbufferten slutade röra sig
@@ -2619,6 +2617,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': 'Fram: kanterna på den långsamma mitten, pausen och den långsamma punkten.'
   'Front: where do the marked spots look cleanest?': 'Fram: var ser de markerade punkterna renast ut?'
   Full: Full
+  Full spool of: 'Full spole på'
   G-code Console: G-kodskonsol
   G-code Preview: Förhandsvisning av G-kod
   G-code commands will appear here: G-kodskommandon visas här
@@ -3875,9 +3874,9 @@ translations:
   Never run · required: Aldrig körd · krävs
   Never sleeps: Går aldrig i vila
   New: Ny
+  New Filament: 'Nytt filament'
   New Spool: Ny spole
   'New Spool: Step 1 of 3': 'Ny spole: steg 1 av 3'
-  'New Spool: Step {} of {}': 'Ny spole: steg {} av {}'
   New Version Available: Ny version tillgänglig
   New fan name: Nytt fläktnamn
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Nytt tillägg tillgängligt: {}. Aktivera det under Inställningar > Tillägg.'
@@ -4592,7 +4591,6 @@ translations:
   Previous IPv4 settings restored: Tidigare IPv4-inställningar återställdes
   Price: Pris
   Price per kWh: Pris per kWh
-  Price, location, lot, notes: Pris, plats, parti, anteckningar
   'Price: {}': 'Pris: {}'
   Primary: Primär
   Priming nozzle...: Förmatar munstycket...
@@ -5440,6 +5438,7 @@ translations:
   'Search %zu spools...': 'Sök bland %zu spolar...'
   Search vendors...: Sök efter leverantörer...
   Search widgets...: Sök efter widgetar...
+  Searching SpoolmanDB...: 'Söker i SpoolmanDB...'
   Searching...: Söker...
   Seat: Sätt på plats
   Seat a tool by hand: Sätt ett verktyg på plats för hand
@@ -5652,6 +5651,7 @@ translations:
   Single object: Enskilt objekt
   Single toggle macro. State is not tracked.: Ett växlingsmakro. Tillståndet spåras inte.
   Size: Storlek
+  Size, empty weight, price, location, lot, notes: 'Storlek, tomvikt, pris, plats, parti, anteckningar'
   Skew: Skevhet
   Skew and shrinkage: Skevhet och krympning
   Skinny dip: Tunt dopp
@@ -5751,7 +5751,6 @@ translations:
   Spool Tag Reader: Spoltaggläsare
   Spool Weight (g): Spolvikt (g)
   Spool archived: Spolen arkiverades
-  Spool created successfully: Spolen skapades
   Spool deleted: Spolen togs bort
   'Spool detected: {}': 'Spole upptäckt: {}'
   Spool is empty, archive it: Spolen är tom. Arkivera den
@@ -5760,6 +5759,7 @@ translations:
   Spool motor: Spolmotor
   Spool saved: Spolen sparades
   Spool scanned: Spolen skannades
+  Spool size (g): 'Spolstorlek (g)'
   Spool switching per tool and lane: Spolbyte per verktyg och kanal
   'Spool tag read: {}': 'Spoltagg avläst: {}'
   Spool wt (g): Spolvikt (g)
@@ -5785,6 +5785,7 @@ translations:
   Spoolman support is off in Happy Hare: Stödet för Spoolman är avstängt i Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman är inte tillgängligt. Filamentvikterna kan vara inaktuella
   Spoolman was not configured.: Spoolman konfigurerades inte.
+  SpoolmanDB did not answer.: 'SpoolmanDB svarade inte.'
   SpoolmanDB search failed: Sökningen i SpoolmanDB misslyckades
   Spools: Spolar
   Spools Used on This Printer: Spolar som används på den här skrivaren
@@ -7342,6 +7343,7 @@ translations:
   Use Android native keyboard for text input: Använd Androids inbyggda tangentbord för textinmatning
   Use Another Toolhead: Använd ett annat skrivhuvud
   Use DHCP: Använd DHCP
+  Use Filament: 'Använd filament'
   Use G10/G11 firmware retraction: Använd G10/G11 för indragning i fast programvara
   Use Hyperlapse: Använd hyperlapse
   Use New Address: Använd ny adress
@@ -7370,7 +7372,6 @@ translations:
   Velocity and acceleration limits: Hastighets- och accelerationsgränser
   Vendor: Leverantör
   Vendor Name: Leverantörsnamn
-  Vendor already exists: Leverantören finns redan
   'Vendor:': 'Leverantör:'
   Verify: Verifiera
   Verifying SHA256 checksum...: Verifierar SHA256-kontrollsumma...
@@ -7932,6 +7933,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': '{:.0f} g kvar'
   '{:.0f} g of {} · {}%': '{:.0f} g av {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} av {:.0f} g'
   '{:.0f}% similar': '{:.0f}% likhet'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}–{:.0f} Hz svep'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}–{:.0f} Hz · cirka {} min'

@@ -10,7 +10,6 @@ translations:
   'Not undone: {} changed since that save.': 'Non annulé : {} a changé depuis cet enregistrement.'
   'Now tap every other band you would accept': 'Touchez maintenant les autres bandes acceptables'
   'Only one band is marked': 'Une seule bande est marquée'
-  'Other {}: which material?': 'Autre {} : quel matériau ?'
   Reset to Tag: 'Revenir au tag'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'Les autres vitesses seront enregistrées comme étant à éviter. Marquez toutes les bandes acceptables.'
   'Tap the highest number whose lines are still joined': 'Touchez le nombre le plus élevé dont les lignes sont encore soudées'
@@ -219,6 +218,9 @@ translations:
   + Add Preset: + Ajouter un préréglage
   + Add Printer: + Ajouter une imprimante
   + New: + Nouveau
+  + New "{}": '+ Nouveau « {} »'
+  + New Brand: '+ Nouvelle marque'
+  + New Filament: '+ Nouveau filament'
   +1 tool: '+1 outil'
   +{} more: '+{} de plus'
   +{} tools: '+{} outils'
@@ -1301,7 +1303,6 @@ translations:
   Choose Filament: Choisir le filament
   Choose Layer: 'Choisir la couche'
   Choose Model: Choisir le modèle
-  Choose an existing filament, or tap + New to create one.: Choisissez un filament existant, ou appuyez sur + Nouveau pour en créer un.
   Choose both axes or one, then tap Measure resonances.: 'Choisissez les deux axes ou un seul, puis « Mesurer les résonances ».'
   Choose display language: Choisir la langue d'affichage
   Choose head: Choisir une tête
@@ -2021,6 +2022,7 @@ translations:
   Emergency stop pressed: Arrêt d'urgence activé
   Empty: Vide
   Empty slots disable the associated functionality: Les slots vides désactivent la fonctionnalité associée
+  Empty spool (g): 'Bobine vide (g)'
   'Empty: feed filament to load': "Vide : avancez le filament pour charger"
   'Empty: insert filament to load': 'Vide : insérez du filament pour charger'
   Enable: Activer
@@ -2230,9 +2232,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'Échec de la connexion au réseau WiFi ''{}'' : {}'
   'Failed to connect: %s': 'Échec de la connexion : %s'
   'Failed to cool down: {}': 'Échec du refroidissement : {}'
-  'Failed to create filament:': 'Échec de la création du filament :'
-  'Failed to create spool:': 'Échec de la création de la bobine :'
-  'Failed to create vendor:': 'Échec de la création du fournisseur :'
   Failed to delete file: Échec de la suppression du fichier
   Failed to delete profile: Échec de la suppression du profil
   Failed to delete spool: Échec de la suppression de la bobine
@@ -2399,7 +2398,6 @@ translations:
   Filament Sensors: 'Capteurs de filament'
   Filament System Error: Erreur du système de filament
   Filament Used: Filament utilisé
-  Filament already exists: Ce filament existe déjà
   Filament buffer failure during feed: Défaillance du tampon de filament pendant l'alimentation
   Filament buffer position against its target: 'Position du tampon de filament par rapport à la cible'
   Filament buffer stopped moving: Le tampon de filament ne bouge plus
@@ -2629,6 +2627,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': "Avant : les bords du milieu lent, la pause et le point lent."
   'Front: where do the marked spots look cleanest?': "Avant : où les points marqués sont-ils les plus propres ?"
   Full: Complet
+  Full spool of: 'Bobine pleine de'
   G-code Console: Console G-code
   G-code Preview: Aperçu G-code
   G-code commands will appear here: Les commandes G-code apparaîtront ici
@@ -3799,9 +3798,9 @@ translations:
   Never run · required: 'Jamais exécuté · obligatoire'
   Never sleeps: Ne dort jamais
   New: 'Nouveau'
+  New Filament: 'Nouveau filament'
   New Spool: Nouvelle bobine
   'New Spool: Step 1 of 3': 'Nouvelle bobine : Étape 1 sur 3'
-  'New Spool: Step {} of {}': 'Nouvelle bobine : étape {} sur {}'
   New Version Available: Nouvelle version disponible
   New fan name: Nouveau nom du ventilateur
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Nouveau plugin disponible : {}. Activez-le dans Paramètres > Plugins.'
@@ -5342,6 +5341,7 @@ translations:
   'Search %zu spools...': 'Rechercher dans %zu bobines...'
   Search vendors...: Rechercher des fournisseurs...
   Search widgets...: Rechercher des widgets...
+  Searching SpoolmanDB...: 'Recherche dans SpoolmanDB...'
   Searching...: Recherche...
   Seat: Installer
   Seat a tool by hand: Installer un outil à la main
@@ -5536,6 +5536,7 @@ translations:
   Single object: 'Objet unique'
   Single toggle macro. State is not tracked.: Macro à bascule unique. L'état n'est pas suivi.
   Size: Taille
+  Size, empty weight, price, location, lot, notes: 'Taille, poids à vide, prix, emplacement, lot, notes'
   Skew: Équerrage
   Skew and shrinkage: Équerrage et retrait
   Skinny dip: 'Skinny dip'
@@ -5635,7 +5636,6 @@ translations:
   Spool Tag Reader: 'Lecteur d''étiquettes de bobine'
   Spool Weight (g): Poids de la bobine (g)
   Spool archived: Bobine archivée
-  Spool created successfully: Bobine créée avec succès
   Spool deleted: Bobine supprimée
   'Spool detected: {}': 'Bobine détectée : {}'
   "Spool is empty, archive it": "La bobine est vide, l'archiver"
@@ -5644,6 +5644,7 @@ translations:
   Spool motor: Moteur de bobine
   Spool saved: Bobine enregistrée
   Spool scanned: 'Bobine scannée'
+  Spool size (g): 'Taille de bobine (g)'
   Spool switching per tool and lane: 'Changement de bobine par outil et voie'
   'Spool tag read: {}': 'Étiquette de bobine lue : {}'
   Spool wt (g): Poids bobine (g)
@@ -5669,6 +5670,7 @@ translations:
   Spoolman support is off in Happy Hare: "La prise en charge de Spoolman est désactivée dans Happy Hare"
   Spoolman unavailable — filament weights may be stale: Spoolman indisponible — les poids de filament peuvent être obsolètes
   Spoolman was not configured.: 'Spoolman n''était pas configuré.'
+  SpoolmanDB did not answer.: 'SpoolmanDB n''a pas répondu.'
   SpoolmanDB search failed: 'Échec de la recherche SpoolmanDB'
   Spools: 'Bobines'
   Spools Used on This Printer: Bobines utilisées sur cette imprimante
@@ -7181,6 +7183,7 @@ translations:
   Use Android native keyboard for text input: Utiliser le clavier natif Android pour la saisie de texte
   Use Another Toolhead: 'Utiliser une autre tête d''outil'
   Use DHCP: 'Utiliser DHCP'
+  Use Filament: 'Utiliser ce filament'
   Use G10/G11 firmware retraction: Utiliser la rétraction firmware G10/G11
   Use Hyperlapse: 'Utiliser Hyperlapse'
   Use New Address: 'Utiliser la nouvelle adresse'
@@ -7208,7 +7211,6 @@ translations:
   Velocity and acceleration limits: Limites de vitesse et d'accélération
   Vendor: Fabricant
   Vendor Name: Nom du fournisseur
-  Vendor already exists: Ce fabricant existe déjà
   'Vendor:': 'Fournisseur :'
   Verify: Vérifier
   Verifying SHA256 checksum...: Vérification de la somme de contrôle SHA256...
@@ -7767,6 +7769,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': reste {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g sur {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} sur {:.0f} g'
   '{:.0f}% similar': '{:.0f}% de similarité'
   '{:.0f}-{:.0f} Hz sweep': balayage {:.0f}-{:.0f} Hz
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · environ {} min'
@@ -8020,7 +8023,6 @@ translations:
   'Add to Spoolman + label': 'Ajouter à Spoolman + étiquette'
   'More': 'Plus'
   Price per kWh: "Prix par kWh"
-  'Price, location, lot, notes': 'Prix, emplacement, lot, notes'
   'Product': 'Produit'
   Remaining distance: 'Distance restante'
   'Remaining weight': 'Poids restant'
