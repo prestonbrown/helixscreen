@@ -987,9 +987,6 @@ void FirstLayerCoachOverlay::show_result() {
     }
     lv_subject_set_string(&result_offset_, result ? offset_text(*result).c_str() : "--");
     lv_subject_set_string(&before_offset_, offset_text(session_.start_microns()).c_str());
-    lv_subject_set_string(&result_note_,
-                          lv_tr("Applied: the next print uses it. Save it to keep it after a "
-                                "restart."));
     std::string refine_text;
     if (refinement_) {
         switch (refinement_->kind) {
@@ -1011,11 +1008,21 @@ void FirstLayerCoachOverlay::show_result() {
 
     const auto timing =
         helix::zoffset::save_timing(helix::zoffset::current_save_route(), job_holds_machine_now());
-    lv_subject_set_int(&can_save_, timing == helix::zoffset::SaveTiming::Nothing ? 0 : 1);
+    const bool can_save = timing != helix::zoffset::SaveTiming::Nothing;
+    const bool lost_unsaved = helix::zoffset::next_print_drops_adjustment();
+    lv_subject_set_int(&can_save_, can_save ? 1 : 0);
+    const char* note =
+        lv_tr("Applied: the next print uses it. Save it to keep it after a restart.");
+    if (lost_unsaved) {
+        note = can_save ? lv_tr("Applied for now. Save it, or the next print goes back to the old "
+                                "height.")
+                        : lv_tr("Applied for now. The next print goes back to the old height.");
+    }
+    lv_subject_set_string(&result_note_, note);
     lv_subject_set_string(
-        &save_note_, timing == helix::zoffset::SaveTiming::Nothing
-                         ? lv_tr("This printer keeps the Z offset on its own: nothing to save.")
-                         : "");
+        &save_note_, can_save || lost_unsaved
+                         ? ""
+                         : lv_tr("This printer keeps the Z offset on its own: nothing to save."));
 }
 
 void FirstLayerCoachOverlay::refine() {

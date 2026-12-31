@@ -529,6 +529,8 @@
   <translation tag="App Background" pt="Fundo do Aplicativo"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." pt="A inicialização do aplicativo encontrou um erro. Alguns recursos podem estar indisponíveis."/>
   <translation tag="Appearance" pt="Aparência"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." pt="Aplicado por enquanto. Salve-o, ou a próxima impressão voltará à altura anterior."/>
+  <translation tag="Applied for now. The next print goes back to the old height." pt="Aplicado por enquanto. A próxima impressão voltará à altura anterior."/>
   <translation tag="Applied for this session only: {}" pt="Aplicado apenas nesta sessão: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." pt="Aplicado a {} como linear_advance, a inclinação em alta velocidade do modelo não linear. O Klipper o esquece ao reiniciar: informe {} como linear_advance na seção do extrusor da configuração."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." pt="Aplicado a {}. O Klipper esquece ao reiniciar: insira {} como Pressure Advance no perfil de filamento do seu fatiador, ou salve no carretel."/>

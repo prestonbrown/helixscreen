@@ -574,6 +574,8 @@
   <translation tag="App Background" ru="Фон приложения"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." ru="При запуске приложения произошла ошибка. Некоторые функции могут быть недоступны."/>
   <translation tag="Appearance" ru="Внешний вид"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." ru="Применено временно. Сохраните, иначе следующая печать вернётся к прежней высоте."/>
+  <translation tag="Applied for now. The next print goes back to the old height." ru="Применено временно. Следующая печать вернётся к прежней высоте."/>
   <translation tag="Applied for this session only: {}" ru="Применено только на этот сеанс: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." ru="Применено к {} как linear_advance, наклон нелинейной модели на высокой скорости. Klipper забывает это при перезапуске: введите {} как linear_advance в секции экструдера конфигурации."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." ru="Применено к {}. Klipper забудет значение после перезапуска: укажите {} как Pressure Advance в профиле филамента в слайсере или сохраните его на катушку."/>

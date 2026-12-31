@@ -529,6 +529,8 @@
   <translation tag="App Background" de="App-Hintergrund"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." de="Beim Starten der App ist ein Fehler aufgetreten. Einige Funktionen sind möglicherweise nicht verfügbar."/>
   <translation tag="Appearance" de="Darstellung"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." de="Vorerst übernommen. Speichere ihn, sonst kehrt der nächste Druck zur alten Höhe zurück."/>
+  <translation tag="Applied for now. The next print goes back to the old height." de="Vorerst übernommen. Der nächste Druck kehrt zur alten Höhe zurück."/>
   <translation tag="Applied for this session only: {}" de="Nur für diese Sitzung angewendet: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." de="Als linear_advance auf {} angewendet, die Steigung des nichtlinearen Modells bei hoher Geschwindigkeit. Klipper vergisst den Wert beim Neustart: {} als linear_advance im Extruder-Abschnitt der Konfiguration eintragen."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." de="Auf {} angewendet. Klipper vergisst den Wert beim Neustart: Trage {} als Pressure Advance im Filamentprofil deines Slicers ein oder speichere ihn auf der Spule."/>

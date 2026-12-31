@@ -629,6 +629,8 @@ translations:
   : 'Tillämpat på {}. Klipper glömmer värdet vid omstart: spara {} i konfigurationen, ange det som Pressure advance i skivningsprogrammets filamentprofil eller spara det på spolen.'
   ? 'Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer''s filament profile.'
   : 'Tillämpat på {}. Klipper glömmer värdet vid omstart: spara {} i konfigurationen eller ange det som Pressure advance i skivningsprogrammets filamentprofil.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Tillämpat tills vidare. Spara det, annars går nästa utskrift tillbaka till den gamla höjden.'
+  'Applied for now. The next print goes back to the old height.': 'Tillämpat tills vidare. Nästa utskrift går tillbaka till den gamla höjden.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Tillämpat: nästa utskrift använder värdet. Spara det för att behålla det efter en omstart.'
   Applies after the next Klipper restart: Gäller efter nästa omstart av Klipper
   Applies to: Gäller för

@@ -619,6 +619,8 @@ translations:
   : "Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации, введите его как Pressure advance в профиле филамента слайсера или сохраните на катушке."
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : 'Применено к {}. Klipper забывает значение при перезапуске: сохраните {} в конфигурации или введите его как Pressure advance в профиле филамента слайсера.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Применено временно. Сохраните, иначе следующая печать вернётся к прежней высоте.'
+  'Applied for now. The next print goes back to the old height.': 'Применено временно. Следующая печать вернётся к прежней высоте.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Применено: следующая печать его использует. Сохраните, чтобы он остался после перезапуска.'
   Applies after the next Klipper restart: "Применится после следующего перезапуска Klipper"
   Applies to: Применяется к

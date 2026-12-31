@@ -7873,6 +7873,8 @@ translations:
   "About right": "Uygun görünüyor"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{} için uygulandı. Klipper yeniden başlatılınca ayarı unutur; {} değerini yapılandırmaya veya dilimleyici filament profilindeki Pressure Advance ayarına kaydedin.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Şimdilik uygulandı. Kaydedin, yoksa sonraki baskı eski yüksekliğe döner.'
+  'Applied for now. The next print goes back to the old height.': 'Şimdilik uygulandı. Sonraki baskı eski yüksekliğe döner.'
   "Applied: the next print uses it. Save it to keep it after a restart.": "Uygulandı: sonraki baskıda kullanılır. Yeniden başlatma sonrasında korumak için kaydedin."
   "Back to start height": "Başlangıç yüksekliğine dön"
   "Back up one step": "Bir adım geri dön"

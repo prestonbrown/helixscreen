@@ -392,6 +392,10 @@ struct SavedOffsetLine {
     return adjustment_only ? pending_microns : live_microns;
 }
 
+/// The firmware sets its own offset again at the next print, and an unsaved
+/// adjustment that a save here would keep is lost with that.
+[[nodiscard]] bool next_print_drops_adjustment();
+
 /// folded_offset_microns() asked of live state.
 [[nodiscard]] int folded_offset_microns();
 [[nodiscard]] int folded_offset_microns(PrinterState& ps);

@@ -685,6 +685,12 @@ SaveAvailability current_save_availability() {
     return facts;
 }
 
+bool next_print_drops_adjustment() {
+    const SaveAvailability facts = current_save_availability();
+    return folds_adjustment_only(get_printer_state()) && facts.manual_save_supported &&
+           facts.global_dirty;
+}
+
 bool save_available() {
     return save_available(current_save_availability());
 }

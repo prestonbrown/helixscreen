@@ -544,6 +544,8 @@
   <translation tag="App Background" sv="Appens bakgrund"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." sv="Ett fel inträffade när appen startades. Vissa funktioner kan vara otillgängliga."/>
   <translation tag="Appearance" sv="Utseende"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." sv="Tillämpat tills vidare. Spara det, annars går nästa utskrift tillbaka till den gamla höjden."/>
+  <translation tag="Applied for now. The next print goes back to the old height." sv="Tillämpat tills vidare. Nästa utskrift går tillbaka till den gamla höjden."/>
   <translation tag="Applied for this session only: {}" sv="Gäller endast under den här sessionen: {}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." sv="Tillämpat på {} som linear_advance, den olinjära modellens lutning vid hög hastighet. Klipper glömmer värdet vid omstart: ange {} som linear_advance i extruderns konfigurationsavsnitt."/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." sv="Tillämpat på {}. Klipper glömmer värdet vid omstart: ange {} som Pressure advance i skivningsprogrammets filamentprofil eller spara det på spolen."/>
