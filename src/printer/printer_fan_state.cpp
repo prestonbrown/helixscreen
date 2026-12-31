@@ -350,7 +350,8 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
     // is briefly idle at first layer / on a bridge). classify re-runs on fan
     // start/stop via primary_fans_version:
     //   1. configured part fan is named, or has run -> keep it
-    //   2. else a commandable named fan that ran    -> promote it (stale-"fan" printers)
+    //   2. else a commandable named fan that ran    -> promote it (stale-"fan" printers),
+    //      unless the config gives it another role
     //   3. else keep the bare [fan]; if there is none, the front-most
     //      commandable fan (the real part fan is a named object).
     auto has_run = [this](const std::string& name) -> bool {
@@ -371,7 +372,10 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
             continue;
         if (first_candidate.empty())
             first_candidate = fan.object_name;
-        if (fan.ever_ran || fan.speed_percent > 0)
+        const bool other_role = fan.object_name == roles_.aux_fan ||
+                                fan.object_name == roles_.chamber_fan ||
+                                fan.object_name == roles_.exhaust_fan;
+        if (!other_role && (fan.ever_ran || fan.speed_percent > 0))
             return fan.object_name; // (2) a commandable named fan that ran is the part fan
     }
 
