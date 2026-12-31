@@ -5441,7 +5441,7 @@ translations:
   Section Detail: Sectiedetails
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Sectie [{2}] vereist de instelling '{1}', maar die ontbreekt in de configuratie.
   Security: Beveiliging
-  See exactly what data will be sent: Bekijk precies welke gegevens worden verzonden
+  See or delete your telemetry data: 'Je telemetriegegevens bekijken of wissen'
   See results: Resultaten bekijken
   See the log: Bekijk het logboek
   See the quick tour of HelixScreen again: Bekijk de korte rondleiding door HelixScreen opnieuw

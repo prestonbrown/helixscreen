@@ -5239,7 +5239,7 @@
   <translation tag="Section Detail" pl="Szczegóły sekcji"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." pl="Sekcja [{2}] wymaga ustawienia „{1}”, a konfiguracja go nie ma."/>
   <translation tag="Security" pl="Bezpieczeństwo"/>
-  <translation tag="See exactly what data will be sent" pl="Zobacz dokładnie, jakie dane zostaną wysłane"/>
+  <translation tag="See or delete your telemetry data" pl="Zobacz lub usuń dane telemetryczne"/>
   <translation tag="See results" pl="Zobacz wyniki"/>
   <translation tag="See the log" pl="Zobacz log"/>
   <translation tag="See the quick tour of HelixScreen again" pl="Zobacz ponownie krótką wycieczkę po HelixScreen"/>

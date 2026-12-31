@@ -25,7 +25,7 @@ NOTIFICATION_EMAIL = "pbrown+helixscreen@brown-house.net"
 EMAIL_FROM = "HelixScreen <noreply@helixscreen.org>"
 DASHBOARD_URL = "https://helixscreen-analytics.pages.dev"
 # Self-service deletion (src/deletions.ts): requests and deletes are refused unless "true".
-DELETIONS_ENABLED = "false"
+DELETIONS_ENABLED = "true"
 
 [[routes]]
 pattern = "telemetry.helixscreen.org/*"

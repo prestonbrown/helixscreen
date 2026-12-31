@@ -5167,7 +5167,7 @@
   <translation tag="Section Detail" zh="区域详情"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." zh="段 [{2}] 需要设置 &apos;{1}&apos;，但配置中没有。"/>
   <translation tag="Security" zh="安全"/>
-  <translation tag="See exactly what data will be sent" zh="查看将发送的确切数据"/>
+  <translation tag="See or delete your telemetry data" zh="查看或删除遥测数据"/>
   <translation tag="See results" zh="查看结果"/>
   <translation tag="See the log" zh="请查看日志"/>
   <translation tag="See the quick tour of HelixScreen again" zh="再次查看 HelixScreen 的快速漫游"/>

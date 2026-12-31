@@ -5344,7 +5344,7 @@ translations:
   Section Detail: Detalhe da Seção
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: A seção [{2}] precisa da configuração '{1}', e a configuração não a tem.
   Security: Segurança
-  See exactly what data will be sent: Veja exatamente quais dados serão enviados
+  See or delete your telemetry data: 'Veja ou exclua seus dados de telemetria'
   See results: 'Ver resultados'
   See the log: 'Verifique o registro'
   See the quick tour of HelixScreen again: Veja novamente o tour rápido do HelixScreen

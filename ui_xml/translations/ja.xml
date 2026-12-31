@@ -5167,7 +5167,7 @@
   <translation tag="Section Detail" ja="セクション詳細"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." ja="セクション [{2}] には設定 &apos;{1}&apos; が必要ですが、設定にありません。"/>
   <translation tag="Security" ja="セキュリティ"/>
-  <translation tag="See exactly what data will be sent" ja="送信されるデータを正確に確認"/>
+  <translation tag="See or delete your telemetry data" ja="テレメトリーデータの確認と削除"/>
   <translation tag="See results" ja="結果を見る"/>
   <translation tag="See the log" ja="ログを確認してください"/>
   <translation tag="See the quick tour of HelixScreen again" ja="HelixScreen のクイックツアーをもう一度見る"/>
