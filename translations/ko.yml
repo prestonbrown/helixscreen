@@ -876,7 +876,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: 녹화된 타임랩스 탐색 및 재생
   Browse and run your Klipper macros: Klipper 매크로 탐색 및 실행
-  Browse catalog...: 카탈로그 찾아보기...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: HelixScreen 가이드, 설정 레퍼런스 및 문제 해결 자료를 확인하세요.
   Brush filament dust out of the extruder gears: 브러시로 익스트루더 기어의 필라멘트 가루를 털어내세요
   Brush nozzle: 노즐 브러시 청소
@@ -4186,7 +4185,6 @@ translations:
   Orrery: '태양계 모형 (Orrery)'
   Oscillating... cycle %d/%d: '진동 측정 중... 주기 %d/%d'
   Other: '기타'
-  Other…: '기타…'
   Outcome: '결과'
   Outline: '윤곽선'
   Output Device: '출력 장치'
@@ -5913,7 +5911,6 @@ translations:
   Temporary adjustment for this print: '이번 출력에만 임시로 적용됩니다'
   Temporary adjustment for this print, unless saved on Controls panel: '제어 패널에서 저장하지 않는 한 이번 출력에만 임시로 적용됩니다'
   Temporary for this print; a tool change resets it: '이번 출력에만 임시로 적용되며 툴 변경 시 초기화됩니다'
-  Temps: '온도'
   Tension Belts: '벨트 장력 조절'
   'Tensioner: {}': '텐셔너: {}'
   Tensioning belts...: '벨트 장력 조절 중...'
@@ -7147,7 +7144,6 @@ translations:
   Use DHCP: 'DHCP 사용'
   Use G10/G11 firmware retraction: 'G10/G11 펌웨어 리트랙션 사용'
   Use Hyperlapse: '하이퍼랩스 사용'
-  Use Measured Color: '측정한 색상 사용'
   Use New Address: '새 주소 사용'
   Use Settings Instead: '대신 설정 사용'
   Use This Height: '이 높이 사용'

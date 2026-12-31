@@ -4213,7 +4213,6 @@ translations:
   Orrery: '太阳系仪'
   Oscillating... cycle %d/%d: 振荡中... 循环 %d/%d
   Other: 其他
-  Other…: '其他…'
   Outcome: 结果
   Outline: '线框'
   Output Device: 输出设备
@@ -5942,7 +5941,6 @@ translations:
   Temporary adjustment for this print: "此打印的临时调整"
   Temporary adjustment for this print, unless saved on Controls panel: 此打印的临时调整，除非在控制面板上保存
   Temporary for this print; a tool change resets it: "仅限此打印的临时调整；换工具会将其重置"
-  Temps: '温度'
   Tension Belts: "张紧皮带"
   'Tensioner: {}': "张紧器：{}"
   Tensioning belts...: "正在张紧皮带..."
@@ -7178,7 +7176,6 @@ translations:
   Use DHCP: '使用 DHCP'
   Use G10/G11 firmware retraction: 使用 G10/G11 固件回抽
   Use Hyperlapse: '使用超延时'
-  Use Measured Color: '使用实测颜色'
   Use New Address: '使用新地址'
   Use Settings Instead: '改用设置'
   Use This Height: "使用此高度"
@@ -8036,7 +8033,6 @@ translations:
   'Update in Spoolman': '在 Spoolman 中更新'
   'Variant': '变体'
   'from tag': '来自标签'
-  'Browse catalog...': '浏览目录...'
   '{}×{} points · saved as "{}"': '{}×{} 点 · 保存为“{}”'
   ~{:.1f} Hz / turn: "约 {:.1f} Hz / 圈"
   ~{} prep time: 准备时间约 {}

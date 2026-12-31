@@ -779,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" es="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" es="Explorar y reproducir timelapses grabados"/>
   <translation tag="Browse and run your Klipper macros" es="Explorar y ejecutar tus macros de Klipper"/>
-  <translation tag="Browse catalog..." es="Explorar catálogo..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." es="Consulte guías, referencias de configuración y recursos de solución de problemas para HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" es="Cepilla el polvo de filamento de los engranajes del extrusor"/>
   <translation tag="Brush nozzle" es="Cepillar la boquilla"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" es="Oscilando... ciclo %d/%d"/>
   <translation tag="Other" es="Otro"/>
   <translation tag="Other {}: which material?" es="Otro de {}: ¿qué material?"/>
-  <translation tag="Other…" es="Otro…"/>
   <translation tag="Outcome" es="Resultado"/>
   <translation tag="Outline" es="Contorno"/>
   <translation tag="Output Device" es="Dispositivo de salida"/>
@@ -5764,7 +5762,6 @@
   <translation tag="Temporary adjustment for this print" es="Ajuste temporal para esta impresión"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" es="Ajuste temporal para esta impresión, a menos que se guarde en el panel de Controles"/>
   <translation tag="Temporary for this print; a tool change resets it" es="Temporal para esta impresión; un cambio de herramienta lo restablece"/>
-  <translation tag="Temps" es="Temperaturas"/>
   <translation tag="Tension Belts" es="Tensar correas"/>
   <translation tag="Tensioner: {}" es="Tensor: {}"/>
   <translation tag="Tensioning belts..." es="Tensando correas..."/>
@@ -6936,7 +6933,6 @@
   <translation tag="Use G10/G11 firmware retraction" es="Usar retracción de firmware G10/G11"/>
   <translation tag="Use Hyperlapse" es="Usar Hyperlapse"/>
   <translation tag="Use Measured" es="Usar medido"/>
-  <translation tag="Use Measured Color" es="Usar color medido"/>
   <translation tag="Use New Address" es="Usar nueva dirección"/>
   <translation tag="Use Scan" es="Usar escaneo"/>
   <translation tag="Use Settings Instead" es="Usar Ajustes en su lugar"/>

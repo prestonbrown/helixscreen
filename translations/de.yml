@@ -4213,7 +4213,6 @@ translations:
   Orrery: 'Planetarium'
   Oscillating... cycle %d/%d: Oszilliert... Zyklus %d/%d
   Other: Andere
-  Other…: 'Andere…'
   Outcome: Ergebnis
   Outline: 'Umriss'
   Output Device: Ausgabegerät
@@ -5942,7 +5941,6 @@ translations:
   Temporary adjustment for this print: "Temporäre Anpassung für diesen Druck"
   Temporary adjustment for this print, unless saved on Controls panel: Temporäre Anpassung für diesen Druck, sofern nicht im Steuerungspanel gespeichert
   Temporary for this print; a tool change resets it: "Temporär für diesen Druck; ein Werkzeugwechsel setzt sie zurück"
-  Temps: 'Temperaturen'
   Tension Belts: "Riemen spannen"
   'Tensioner: {}': "Spanner: {}"
   Tensioning belts...: "Riemen werden gespannt..."
@@ -7178,7 +7176,6 @@ translations:
   Use DHCP: 'DHCP verwenden'
   Use G10/G11 firmware retraction: G10/G11-Firmware-Retraktion verwenden
   Use Hyperlapse: 'Hyperlapse nutzen'
-  Use Measured Color: 'Gemessene Farbe verwenden'
   Use New Address: 'Neue Adresse verwenden'
   Use Settings Instead: 'Stattdessen Einstellungen nutzen'
   Use This Height: "Diese Höhe verwenden"
@@ -8036,7 +8033,6 @@ translations:
   'Update in Spoolman': 'In Spoolman aktualisieren'
   'Variant': 'Variante'
   'from tag': 'vom Tag'
-  'Browse catalog...': 'Katalog durchsuchen...'
   '{}×{} points · saved as "{}"': '{}×{} Punkte · gespeichert als „{}“'
   ~{:.1f} Hz / turn: "~{:.1f} Hz / Umdrehung"
   ~{} prep time: ~{} Vorbereitungszeit

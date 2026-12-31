@@ -4213,7 +4213,6 @@ translations:
   Orrery: 'Planetario'
   Oscillating... cycle %d/%d: Oscillazione... ciclo %d/%d
   Other: Altro
-  Other…: 'Altro…'
   Outcome: Esito
   Outline: 'Contorno'
   Output Device: Dispositivo di uscita
@@ -5942,7 +5941,6 @@ translations:
   Temporary adjustment for this print: "Regolazione temporanea per questa stampa"
   Temporary adjustment for this print, unless saved on Controls panel: Regolazione temporanea per questa stampa, salvo salvataggio nel pannello Controlli
   Temporary for this print; a tool change resets it: "Temporanea per questa stampa; un cambio utensile la azzera"
-  Temps: 'Temperature'
   Tension Belts: "Tendi cinghie"
   'Tensioner: {}': "Tenditore: {}"
   Tensioning belts...: "Tensionamento cinghie..."
@@ -7178,7 +7176,6 @@ translations:
   Use DHCP: 'Usa DHCP'
   Use G10/G11 firmware retraction: Usa retrazione firmware G10/G11
   Use Hyperlapse: 'Usa Hyperlapse'
-  Use Measured Color: 'Usa colore misurato'
   Use New Address: 'Usa nuovo indirizzo'
   Use Settings Instead: 'Usa invece Impostazioni'
   Use This Height: "Usa questa altezza"
@@ -8036,7 +8033,6 @@ translations:
   'Update in Spoolman': 'Aggiorna in Spoolman'
   'Variant': 'Variante'
   'from tag': 'dal tag'
-  'Browse catalog...': 'Sfoglia catalogo...'
   '{}×{} points · saved as "{}"': '{}×{} punti · salvato come «{}»'
   ~{:.1f} Hz / turn: "~{:.1f} Hz / giro"
   ~{} prep time: ~{} di preparazione

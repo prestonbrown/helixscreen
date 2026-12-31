@@ -779,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" zh="Brother QL（蓝牙）"/>
   <translation tag="Browse and play recorded timelapses" zh="浏览和播放录制的延时摄影"/>
   <translation tag="Browse and run your Klipper macros" zh="浏览并运行 Klipper 宏"/>
-  <translation tag="Browse catalog..." zh="浏览目录..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." zh="浏览 HelixScreen 的指南、配置参考和故障排除资源。"/>
   <translation tag="Brush filament dust out of the extruder gears" zh="刷除挤出机齿轮中的耗材粉尘"/>
   <translation tag="Brush nozzle" zh="刷洗喷嘴"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" zh="振荡中... 循环 %d/%d"/>
   <translation tag="Other" zh="其他"/>
   <translation tag="Other {}: which material?" zh="其他 {}：哪种材料？"/>
-  <translation tag="Other…" zh="其他…"/>
   <translation tag="Outcome" zh="结果"/>
   <translation tag="Outline" zh="线框"/>
   <translation tag="Output Device" zh="输出设备"/>
@@ -5764,7 +5762,6 @@
   <translation tag="Temporary adjustment for this print" zh="此打印的临时调整"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" zh="此打印的临时调整，除非在控制面板上保存"/>
   <translation tag="Temporary for this print; a tool change resets it" zh="仅限此打印的临时调整；换工具会将其重置"/>
-  <translation tag="Temps" zh="温度"/>
   <translation tag="Tension Belts" zh="张紧皮带"/>
   <translation tag="Tensioner: {}" zh="张紧器：{}"/>
   <translation tag="Tensioning belts..." zh="正在张紧皮带..."/>
@@ -6936,7 +6933,6 @@
   <translation tag="Use G10/G11 firmware retraction" zh="使用 G10/G11 固件回抽"/>
   <translation tag="Use Hyperlapse" zh="使用超延时"/>
   <translation tag="Use Measured" zh="使用实测值"/>
-  <translation tag="Use Measured Color" zh="使用实测颜色"/>
   <translation tag="Use New Address" zh="使用新地址"/>
   <translation tag="Use Scan" zh="使用扫描"/>
   <translation tag="Use Settings Instead" zh="改用设置"/>

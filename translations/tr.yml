@@ -871,7 +871,6 @@ translations:
   "Brother QL (Bluetooth)": "Brother QL (Bluetooth)"
   "Browse and play recorded timelapses": "Kaydedilen hızlandırılmış videoları görüntüle ve oynat"
   "Browse and run your Klipper macros": "Klipper makrolarını görüntüle ve çalıştır"
-  "Browse catalog...": "Kataloğa göz at..."
   "Browse guides, configuration references, and troubleshooting resources for HelixScreen.": "HelixScreen için kılavuzlara, yapılandırma belgelerine ve sorun giderme kaynaklarına göz atın."
   "Brush filament dust out of the extruder gears": "Ekstrüder dişlilerindeki filament tozunu fırçalayın"
   "Brush nozzle": "Nozulu fırçala"
@@ -4152,7 +4151,6 @@ translations:
   "Orrery": "Orrery"
   "Oscillating... cycle %d/%d": "Salınım sürüyor... döngü %d/%d"
   "Other": "Diğer"
-  "Other…": "Diğer…"
   "Outcome": "Sonuç"
   Outline: 'Çerçeve'
   "Output Device": "Çıkış Aygıtı"
@@ -5864,7 +5862,6 @@ translations:
   "Temporary adjustment for this print": "Bu baskıya özel geçici ayar"
   "Temporary adjustment for this print, unless saved on Controls panel": "Kontroller panelinden kaydedilmedikçe yalnızca bu baskı için geçici ayar"
   "Temporary for this print; a tool change resets it": "Yalnızca bu baskı için geçerli; kafa değişiminde sıfırlanır"
-  "Temps": "Sıcaklıklar"
   "Tension Belts": "Kayışları ger"
   "Tensioner: {}": "Gergi düzeneği: {}"
   "Tensioning belts...": "Kayışlar geriliyor..."
@@ -7056,7 +7053,6 @@ translations:
   "Use DHCP": "DHCP kullan"
   "Use G10/G11 firmware retraction": "G10/G11 firmware geri çekmesini kullan"
   "Use Hyperlapse": "Hyperlapse kullan"
-  Use Measured Color: 'Ölçülen rengi kullan'
   "Use New Address": "Yeni Adresi Kullan"
   Use Settings Instead: 'Bunun Yerine Ayarları Kullan'
   "Use This Height": "Bu Yüksekliği Kullan"

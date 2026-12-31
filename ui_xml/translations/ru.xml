@@ -824,7 +824,6 @@
   <translation tag="Brother QL (Bluetooth)" ru="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" ru="Просмотр и воспроизведение записанных таймлапсов"/>
   <translation tag="Browse and run your Klipper macros" ru="Просмотр и запуск макросов Klipper"/>
-  <translation tag="Browse catalog..." ru="Обзор каталога..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." ru="Руководства, справочники по настройке и ресурсы по устранению неполадок для HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" ru="Очистить щёткой шестерни экструдера от пыли филамента"/>
   <translation tag="Brush nozzle" ru="Очистка сопла щёткой"/>
@@ -4082,7 +4081,6 @@
   <translation tag="Oscillating... cycle %d/%d" ru="Осцилляция... цикл %d/%d"/>
   <translation tag="Other" ru="Другое"/>
   <translation tag="Other {}: which material?" ru="Другой {}: какой материал?"/>
-  <translation tag="Other…" ru="Другое…"/>
   <translation tag="Outcome" ru="Результат"/>
   <translation tag="Outline" ru="Контур"/>
   <translation tag="Output Device" ru="Устройство вывода"/>
@@ -5833,7 +5831,6 @@
   <translation tag="Temporary adjustment for this print" ru="Временная настройка для этой печати"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" ru="Временная настройка для этой печати, если не сохранена в панели управления"/>
   <translation tag="Temporary for this print; a tool change resets it" ru="Временно для этой печати; смена инструмента сбрасывает её"/>
-  <translation tag="Temps" ru="Температуры"/>
   <translation tag="Tension Belts" ru="Натянуть ремни"/>
   <translation tag="Tensioner: {}" ru="Натяжитель: {}"/>
   <translation tag="Tensioning belts..." ru="Натяжение ремней..."/>
@@ -7005,7 +7002,6 @@
   <translation tag="Use G10/G11 firmware retraction" ru="Использовать аппаратный ретракт G10/G11"/>
   <translation tag="Use Hyperlapse" ru="Гиперлапс"/>
   <translation tag="Use Measured" ru="Взять замер"/>
-  <translation tag="Use Measured Color" ru="Использовать измеренный цвет"/>
   <translation tag="Use New Address" ru="Использовать новый адрес"/>
   <translation tag="Use Scan" ru="Взять скан"/>
   <translation tag="Use Settings Instead" ru="Использовать Настройки"/>

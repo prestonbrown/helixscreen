@@ -886,7 +886,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Bläddra bland och spela upp inspelade timelapse-videor
   Browse and run your Klipper macros: Bläddra bland och kör dina Klipper-makron
-  Browse catalog...: Bläddra i katalogen...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Bläddra bland guider, konfigurationsreferenser och felsökningsresurser för HelixScreen.
   Brush filament dust out of the extruder gears: Borsta bort filamentdamm från extruderns kugghjul
   Brush nozzle: Borsta munstycket
@@ -4307,7 +4306,6 @@ translations:
   Orrery: Planetarium
   Oscillating... cycle %d/%d: Oscillerar... cykel %d/%d
   Other: Annat
-  Other…: Annat…
   Outcome: Resultat
   Outline: Kontur
   Output Device: Utmatningsenhet
@@ -6079,7 +6077,6 @@ translations:
   Temporary adjustment for this print: Tillfällig justering för den här utskriften
   Temporary adjustment for this print, unless saved on Controls panel: Tillfällig justering för den här utskriften, om den inte sparas i Kontrollpanelen
   Temporary for this print; a tool change resets it: Tillfälligt för den här utskriften. Ett verktygsbyte återställer värdet
-  Temps: Temperaturer
   Tension Belts: Spänn remmarna
   'Tensioner: {}': 'Spännare: {}'
   Tensioning belts...: Spänner remmarna...
@@ -7342,7 +7339,6 @@ translations:
   Use DHCP: Använd DHCP
   Use G10/G11 firmware retraction: Använd G10/G11 för indragning i fast programvara
   Use Hyperlapse: Använd hyperlapse
-  Use Measured Color: Använd uppmätt färg
   Use New Address: Använd ny adress
   Use Settings Instead: Använd inställningar i stället
   Use This Height: Använd denna höjd

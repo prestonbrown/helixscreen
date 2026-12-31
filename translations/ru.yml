@@ -4213,7 +4213,6 @@ translations:
   Orrery: 'Планетарий'
   Oscillating... cycle %d/%d: Осцилляция... цикл %d/%d
   Other: Другое
-  Other…: 'Другое…'
   Outcome: Результат
   Outline: 'Контур'
   Output Device: Устройство вывода
@@ -5942,7 +5941,6 @@ translations:
   Temporary adjustment for this print: "Временная настройка для этой печати"
   Temporary adjustment for this print, unless saved on Controls panel: Временная настройка для этой печати, если не сохранена в панели управления
   Temporary for this print; a tool change resets it: "Временно для этой печати; смена инструмента сбрасывает её"
-  Temps: 'Температуры'
   Tension Belts: "Натянуть ремни"
   'Tensioner: {}': "Натяжитель: {}"
   Tensioning belts...: "Натяжение ремней..."
@@ -7178,7 +7176,6 @@ translations:
   Use DHCP: 'Использовать DHCP'
   Use G10/G11 firmware retraction: Использовать аппаратный ретракт G10/G11
   Use Hyperlapse: 'Гиперлапс'
-  Use Measured Color: 'Использовать измеренный цвет'
   Use New Address: 'Использовать новый адрес'
   Use Settings Instead: 'Использовать Настройки'
   Use This Height: "Использовать эту высоту"
@@ -8036,7 +8033,6 @@ translations:
   'Update in Spoolman': 'Обновить в Spoolman'
   'Variant': 'Вариант'
   'from tag': 'с метки'
-  'Browse catalog...': 'Обзор каталога...'
   '{}×{} points · saved as "{}"': '{}×{} точек · сохраняется как «{}»'
   ~{:.1f} Hz / turn: "~{:.1f} Гц / оборот"
   ~{} prep time: ~{} на подготовку

@@ -880,7 +880,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Przeglądaj i odtwarzaj nagrane timelapse
   Browse and run your Klipper macros: Przeglądaj i uruchamiaj makra Klippera
-  Browse catalog...: Przeglądaj katalog...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Przeglądaj poradniki, opisy konfiguracji i materiały do rozwiązywania problemów HelixScreen.
   Brush filament dust out of the extruder gears: Wymieć pył filamentu z kół ekstrudera
   Brush nozzle: Oczyść dyszę szczotką
@@ -4294,7 +4293,6 @@ translations:
   Orrery: Planetarium
   Oscillating... cycle %d/%d: Oscylacja... cykl %d/%d
   Other: Inny
-  Other…: Inne…
   Outcome: Wynik
   Outline: 'Kontur'
   Output Device: Urządzenie wyjściowe
@@ -6033,7 +6031,6 @@ translations:
   Temporary adjustment for this print: Tymczasowa korekta dla tego wydruku
   Temporary adjustment for this print, unless saved on Controls panel: Tymczasowa korekta dla tego wydruku, chyba że zapiszesz ją w panelu Sterowanie
   Temporary for this print; a tool change resets it: Tymczasowo dla tego wydruku; zmiana narzędzia ją resetuje
-  Temps: Temp.
   Tension Belts: Napnij pasy
   'Tensioner: {}': 'Napinacz: {}'
   Tensioning belts...: Napinanie pasów...
@@ -7286,7 +7283,6 @@ translations:
   Use DHCP: Użyj DHCP
   Use G10/G11 firmware retraction: Używaj retrakcji firmware G10/G11
   Use Hyperlapse: Użyj Hyperlapse
-  Use Measured Color: 'Użyj zmierzonego koloru'
   Use New Address: Użyj nowego adresu
   Use Settings Instead: 'Użyj zamiast tego Ustawień'
   Use This Height: Użyj tej wysokości

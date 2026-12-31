@@ -794,7 +794,6 @@
   <translation tag="Brother QL (Bluetooth)" sv="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" sv="Bläddra bland och spela upp inspelade timelapse-videor"/>
   <translation tag="Browse and run your Klipper macros" sv="Bläddra bland och kör dina Klipper-makron"/>
-  <translation tag="Browse catalog..." sv="Bläddra i katalogen..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." sv="Bläddra bland guider, konfigurationsreferenser och felsökningsresurser för HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" sv="Borsta bort filamentdamm från extruderns kugghjul"/>
   <translation tag="Brush nozzle" sv="Borsta munstycket"/>
@@ -4046,7 +4045,6 @@
   <translation tag="Oscillating... cycle %d/%d" sv="Oscillerar... cykel %d/%d"/>
   <translation tag="Other" sv="Annat"/>
   <translation tag="Other {}: which material?" sv="Annat {}: vilket material?"/>
-  <translation tag="Other…" sv="Annat…"/>
   <translation tag="Outcome" sv="Resultat"/>
   <translation tag="Outline" sv="Kontur"/>
   <translation tag="Output Device" sv="Utmatningsenhet"/>
@@ -5787,7 +5785,6 @@
   <translation tag="Temporary adjustment for this print" sv="Tillfällig justering för den här utskriften"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" sv="Tillfällig justering för den här utskriften, om den inte sparas i Kontrollpanelen"/>
   <translation tag="Temporary for this print; a tool change resets it" sv="Tillfälligt för den här utskriften. Ett verktygsbyte återställer värdet"/>
-  <translation tag="Temps" sv="Temperaturer"/>
   <translation tag="Tension Belts" sv="Spänn remmarna"/>
   <translation tag="Tensioner: {}" sv="Spännare: {}"/>
   <translation tag="Tensioning belts..." sv="Spänner remmarna..."/>
@@ -6959,7 +6956,6 @@
   <translation tag="Use G10/G11 firmware retraction" sv="Använd G10/G11 för indragning i fast programvara"/>
   <translation tag="Use Hyperlapse" sv="Använd hyperlapse"/>
   <translation tag="Use Measured" sv="Använd mätt"/>
-  <translation tag="Use Measured Color" sv="Använd uppmätt färg"/>
   <translation tag="Use New Address" sv="Använd ny adress"/>
   <translation tag="Use Scan" sv="Använd skanning"/>
   <translation tag="Use Settings Instead" sv="Använd inställningar i stället"/>

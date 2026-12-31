@@ -779,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" ko="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" ko="녹화된 타임랩스 탐색 및 재생"/>
   <translation tag="Browse and run your Klipper macros" ko="Klipper 매크로 탐색 및 실행"/>
-  <translation tag="Browse catalog..." ko="카탈로그 찾아보기..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." ko="HelixScreen 가이드, 설정 레퍼런스 및 문제 해결 자료를 확인하세요."/>
   <translation tag="Brush filament dust out of the extruder gears" ko="브러시로 익스트루더 기어의 필라멘트 가루를 털어내세요"/>
   <translation tag="Brush nozzle" ko="노즐 브러시 청소"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" ko="진동 측정 중... 주기 %d/%d"/>
   <translation tag="Other" ko="기타"/>
   <translation tag="Other {}: which material?" ko="기타 {}: 어떤 소재입니까?"/>
-  <translation tag="Other…" ko="기타…"/>
   <translation tag="Outcome" ko="결과"/>
   <translation tag="Outline" ko="윤곽선"/>
   <translation tag="Output Device" ko="출력 장치"/>
@@ -5764,7 +5762,6 @@
   <translation tag="Temporary adjustment for this print" ko="이번 출력에만 임시로 적용됩니다"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" ko="제어 패널에서 저장하지 않는 한 이번 출력에만 임시로 적용됩니다"/>
   <translation tag="Temporary for this print; a tool change resets it" ko="이번 출력에만 임시로 적용되며 툴 변경 시 초기화됩니다"/>
-  <translation tag="Temps" ko="온도"/>
   <translation tag="Tension Belts" ko="벨트 장력 조절"/>
   <translation tag="Tensioner: {}" ko="텐셔너: {}"/>
   <translation tag="Tensioning belts..." ko="벨트 장력 조절 중..."/>
@@ -6936,7 +6933,6 @@
   <translation tag="Use G10/G11 firmware retraction" ko="G10/G11 펌웨어 리트랙션 사용"/>
   <translation tag="Use Hyperlapse" ko="하이퍼랩스 사용"/>
   <translation tag="Use Measured" ko="측정값 사용"/>
-  <translation tag="Use Measured Color" ko="측정한 색상 사용"/>
   <translation tag="Use New Address" ko="새 주소 사용"/>
   <translation tag="Use Scan" ko="스캔 사용"/>
   <translation tag="Use Settings Instead" ko="대신 설정 사용"/>

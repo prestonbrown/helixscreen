@@ -824,7 +824,6 @@
   <translation tag="Brother QL (Bluetooth)" pl="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" pl="Przeglądaj i odtwarzaj nagrane timelapse"/>
   <translation tag="Browse and run your Klipper macros" pl="Przeglądaj i uruchamiaj makra Klippera"/>
-  <translation tag="Browse catalog..." pl="Przeglądaj katalog..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." pl="Przeglądaj poradniki, opisy konfiguracji i materiały do rozwiązywania problemów HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" pl="Wymieć pył filamentu z kół ekstrudera"/>
   <translation tag="Brush nozzle" pl="Oczyść dyszę szczotką"/>
@@ -4082,7 +4081,6 @@
   <translation tag="Oscillating... cycle %d/%d" pl="Oscylacja... cykl %d/%d"/>
   <translation tag="Other" pl="Inny"/>
   <translation tag="Other {}: which material?" pl="Inny {}: jaki materiał?"/>
-  <translation tag="Other…" pl="Inne…"/>
   <translation tag="Outcome" pl="Wynik"/>
   <translation tag="Outline" pl="Kontur"/>
   <translation tag="Output Device" pl="Urządzenie wyjściowe"/>
@@ -5833,7 +5831,6 @@
   <translation tag="Temporary adjustment for this print" pl="Tymczasowa korekta dla tego wydruku"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" pl="Tymczasowa korekta dla tego wydruku, chyba że zapiszesz ją w panelu Sterowanie"/>
   <translation tag="Temporary for this print; a tool change resets it" pl="Tymczasowo dla tego wydruku; zmiana narzędzia ją resetuje"/>
-  <translation tag="Temps" pl="Temp."/>
   <translation tag="Tension Belts" pl="Napnij pasy"/>
   <translation tag="Tensioner: {}" pl="Napinacz: {}"/>
   <translation tag="Tensioning belts..." pl="Napinanie pasów..."/>
@@ -7005,7 +7002,6 @@
   <translation tag="Use G10/G11 firmware retraction" pl="Używaj retrakcji firmware G10/G11"/>
   <translation tag="Use Hyperlapse" pl="Użyj Hyperlapse"/>
   <translation tag="Use Measured" pl="Użyj pomiaru"/>
-  <translation tag="Use Measured Color" pl="Użyj zmierzonego koloru"/>
   <translation tag="Use New Address" pl="Użyj nowego adresu"/>
   <translation tag="Use Scan" pl="Użyj skanu"/>
   <translation tag="Use Settings Instead" pl="Użyj zamiast tego Ustawień"/>

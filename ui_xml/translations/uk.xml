@@ -779,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses"/>
   <translation tag="Browse and run your Klipper macros"/>
-  <translation tag="Browse catalog..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears"/>
   <translation tag="Brush nozzle"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d"/>
   <translation tag="Other"/>
   <translation tag="Other {}: which material?" uk="Інший {}: який матеріал?"/>
-  <translation tag="Other…"/>
   <translation tag="Outcome"/>
   <translation tag="Outline"/>
   <translation tag="Output Device"/>
@@ -5764,7 +5762,6 @@
   <translation tag="Temporary adjustment for this print"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel"/>
   <translation tag="Temporary for this print; a tool change resets it"/>
-  <translation tag="Temps"/>
   <translation tag="Tension Belts"/>
   <translation tag="Tensioner: {}"/>
   <translation tag="Tensioning belts..."/>
@@ -6936,7 +6933,6 @@
   <translation tag="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse"/>
   <translation tag="Use Measured" uk="Взяти замір"/>
-  <translation tag="Use Measured Color"/>
   <translation tag="Use New Address"/>
   <translation tag="Use Scan"/>
   <translation tag="Use Settings Instead"/>

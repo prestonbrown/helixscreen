@@ -779,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" ja="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" ja="録画済みタイムラプスを閲覧・再生"/>
   <translation tag="Browse and run your Klipper macros" ja="Klipper マクロを表示して実行"/>
-  <translation tag="Browse catalog..." ja="カタログを見る..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." ja="HelixScreen のガイド、設定リファレンス、トラブルシューティング資料を参照します。"/>
   <translation tag="Brush filament dust out of the extruder gears" ja="エクストルーダーのギアからフィラメント粉を払う"/>
   <translation tag="Brush nozzle" ja="ノズルをブラシ清掃"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" ja="振動中... サイクル %d/%d"/>
   <translation tag="Other" ja="その他"/>
   <translation tag="Other {}: which material?" ja="{} のその他: 材料は？"/>
-  <translation tag="Other…" ja="その他…"/>
   <translation tag="Outcome" ja="結果"/>
   <translation tag="Outline" ja="アウトライン"/>
   <translation tag="Output Device" ja="出力デバイス"/>
@@ -5764,7 +5762,6 @@
   <translation tag="Temporary adjustment for this print" ja="この印刷のみの一時的な調整です"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" ja="コントロールパネルで保存しない限り、この印刷のみの一時的な調整です"/>
   <translation tag="Temporary for this print; a tool change resets it" ja="この印刷のみの一時的な調整です。ツール交換でリセットされます"/>
-  <translation tag="Temps" ja="温度"/>
   <translation tag="Tension Belts" ja="ベルトを張る"/>
   <translation tag="Tensioner: {}" ja="テンショナー: {}"/>
   <translation tag="Tensioning belts..." ja="ベルトを調整中..."/>
@@ -6936,7 +6933,6 @@
   <translation tag="Use G10/G11 firmware retraction" ja="G10/G11 ファームウェアリトラクションを使用"/>
   <translation tag="Use Hyperlapse" ja="ハイパーラプスを使う"/>
   <translation tag="Use Measured" ja="測定値を使用"/>
-  <translation tag="Use Measured Color" ja="測定した色を使用"/>
   <translation tag="Use New Address" ja="新しいアドレスを使用"/>
   <translation tag="Use Scan" ja="スキャンを使用"/>
   <translation tag="Use Settings Instead" ja="代わりに設定を使う"/>

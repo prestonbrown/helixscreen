@@ -4213,7 +4213,6 @@ translations:
   Orrery: '太陽系儀'
   Oscillating... cycle %d/%d: 振動中... サイクル %d/%d
   Other: その他
-  Other…: 'その他…'
   Outcome: 結果
   Outline: 'アウトライン'
   Output Device: 出力デバイス
@@ -5942,7 +5941,6 @@ translations:
   Temporary adjustment for this print: "この印刷のみの一時的な調整です"
   Temporary adjustment for this print, unless saved on Controls panel: コントロールパネルで保存しない限り、この印刷のみの一時的な調整です
   Temporary for this print; a tool change resets it: "この印刷のみの一時的な調整です。ツール交換でリセットされます"
-  Temps: '温度'
   Tension Belts: "ベルトを張る"
   'Tensioner: {}': "テンショナー: {}"
   Tensioning belts...: "ベルトを調整中..."
@@ -7178,7 +7176,6 @@ translations:
   Use DHCP: 'DHCPを使用'
   Use G10/G11 firmware retraction: G10/G11 ファームウェアリトラクションを使用
   Use Hyperlapse: 'ハイパーラプスを使う'
-  Use Measured Color: '測定した色を使用'
   Use New Address: '新しいアドレスを使用'
   Use Settings Instead: '代わりに設定を使う'
   Use This Height: "この高さを使用"
@@ -8036,7 +8033,6 @@ translations:
   'Update in Spoolman': 'Spoolman で更新'
   'Variant': 'バリアント'
   'from tag': 'タグから'
-  'Browse catalog...': 'カタログを見る...'
   '{}×{} points · saved as "{}"': '{}×{} 点 · 「{}」として保存'
   ~{:.1f} Hz / turn: "約{:.1f} Hz / 回転"
   ~{} prep time: 準備時間 約{}

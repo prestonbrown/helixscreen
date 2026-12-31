@@ -786,7 +786,6 @@
   <translation tag="Brother QL (Bluetooth)" fr="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" fr="Parcourir et lire les timelapses enregistrés"/>
   <translation tag="Browse and run your Klipper macros" fr="Parcourir et lancer vos macros Klipper"/>
-  <translation tag="Browse catalog..." fr="Parcourir le catalogue..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." fr="Parcourez les guides, références de configuration et ressources de dépannage pour HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" fr="Brosser la poussière de filament des engrenages de l&apos;extrudeur"/>
   <translation tag="Brush nozzle" fr="Brosser la buse"/>
@@ -4036,7 +4035,6 @@
   <translation tag="Oscillating... cycle %d/%d" fr="Oscillation... cycle %d/%d"/>
   <translation tag="Other" fr="Autre"/>
   <translation tag="Other {}: which material?" fr="Autre {} : quel matériau ?"/>
-  <translation tag="Other…" fr="Autre…"/>
   <translation tag="Outcome" fr="Résultat"/>
   <translation tag="Outline" fr="Contour"/>
   <translation tag="Output Device" fr="Périphérique de sortie"/>
@@ -5772,7 +5770,6 @@
   <translation tag="Temporary adjustment for this print" fr="Ajustement temporaire pour cette impression"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" fr="Ajustement temporaire pour cette impression, sauf si enregistré dans le panneau Contrôles"/>
   <translation tag="Temporary for this print; a tool change resets it" fr="Temporaire pour cette impression ; un changement d&apos;outil le réinitialise"/>
-  <translation tag="Temps" fr="Températures"/>
   <translation tag="Tension Belts" fr="Tendre les courroies"/>
   <translation tag="Tensioner: {}" fr="Tendeur : {}"/>
   <translation tag="Tensioning belts..." fr="Tension des courroies..."/>
@@ -6944,7 +6941,6 @@
   <translation tag="Use G10/G11 firmware retraction" fr="Utiliser la rétraction firmware G10/G11"/>
   <translation tag="Use Hyperlapse" fr="Utiliser Hyperlapse"/>
   <translation tag="Use Measured" fr="Utiliser mesure"/>
-  <translation tag="Use Measured Color" fr="Utiliser la couleur mesurée"/>
   <translation tag="Use New Address" fr="Utiliser la nouvelle adresse"/>
   <translation tag="Use Scan" fr="Utiliser le scan"/>
   <translation tag="Use Settings Instead" fr="Utiliser les Paramètres"/>

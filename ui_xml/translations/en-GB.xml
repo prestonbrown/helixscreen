@@ -24,7 +24,6 @@
   <translation tag="Bed Leveling" en-GB="Bed Levelling"/>
   <translation tag="Bluetooth initialization failed" en-GB="Bluetooth initialisation failed"/>
   <translation tag="Bluetooth not initialized" en-GB="Bluetooth not initialised"/>
-  <translation tag="Browse catalog..." en-GB="Browse catalogue..."/>
   <translation tag="Bypass canceled" en-GB="Bypass cancelled"/>
   <translation tag="CANCELED" en-GB="CANCELLED"/>
   <translation tag="COLOR SENSORS" en-GB="COLOUR SENSORS"/>
@@ -207,7 +206,6 @@
   <translation tag="Turn the screws, then probe again until the bed is level" en-GB="Turn the screws, then probe again until the bed is level"/>
   <translation tag="Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman." en-GB="Upgrade to AFC 1.2.0 or newer for multi-colour spools. It also adds filament names, which otherwise need Spoolman."/>
   <translation tag="Use Another Toolhead" en-GB="Use Another Toolhead"/>
-  <translation tag="Use Measured Color" en-GB="Use Measured Colour"/>
   <translation tag="Vertical Artifact Check" en-GB="Vertical Artefact Check"/>
   <translation tag="Vertical Artifact Compensation" en-GB="Vertical Artefact Compensation"/>
   <translation tag="Waiting for the hub&apos;s bowden length" en-GB="Waiting for the hub&apos;s bowden length"/>
