@@ -579,6 +579,12 @@ void AmsEditOverlay::apply_linked_spool(int spool_id, const SpoolInfo& spool) {
     if (typed.comment != seed.comment) {
         form_.detail_working.comment = typed.comment;
     }
+    if (typed.spool_weight_g != seed.spool_weight_g) {
+        form_.detail_working.spool_weight_g = typed.spool_weight_g;
+    }
+    if (typed.initial_weight_g != seed.initial_weight_g) {
+        form_.detail_working.initial_weight_g = typed.initial_weight_g;
+    }
     form_.details_spool_id = spool_id;
     update_pa_row();
 
@@ -1682,7 +1688,13 @@ void AmsEditOverlay::update_summary() {
     // What is left: a spool going in reads the size it is being given, and an
     // unknown weight reads as a full spool of the lane's size.
     const ShownWeight shown_weight = shown_spool_weight();
-    const std::string remaining = fmt::format("{:.0f} g", shown_weight.remaining_g);
+    // A spool going in that is not the usual size says which size it is.
+    const bool sized = editor_.state.is_new &&
+                       std::abs(shown_weight.total_g - spool_assign::kDefaultSpoolGrams) > 0.5f;
+    const std::string remaining = sized
+                                      ? fmt::format(fmt::runtime(lv_tr("{:.0f} of {:.0f} g")),
+                                                    shown_weight.remaining_g, shown_weight.total_g)
+                                      : fmt::format("{:.0f} g", shown_weight.remaining_g);
     snprintf(remaining_buf_, sizeof(remaining_buf_), "%s", remaining.c_str());
     lv_subject_set_string(&remaining_text_subject_, remaining_buf_);
     const int pct =
@@ -3333,6 +3345,17 @@ void AmsEditOverlay::handle_weight_tap() {
     config.presets = {250.0f, 500.0f, 750.0f, 1000.0f};
     // Opens on the weight the summary shows, so Set alone keeps it.
     config.show_initial = true;
+    // Going in, a quick value is a full spool of that size.
+    if (editor_.state.is_new) {
+        config.presets_label = lv_tr("Full spool of");
+        config.on_preset = [this](float grams) {
+            form_.working.total_weight_g = grams;
+            form_.working.remaining_weight_g = grams;
+            form_.detail_working.initial_weight_g = grams;
+            populate_detail_fields();
+            update_summary();
+        };
+    }
     ui_keypad_show(&config);
 }
 
@@ -3352,24 +3375,37 @@ void AmsEditOverlay::populate_detail_fields() {
     // literal "-1" (and a blank field can't trip the negative-value Save
     // validation on an untouched, weight-unknown untracked slot).
     const std::string price = format_spool_price(form_.detail_working.price);
+    // What the size is edited from: a partly used spool keeps what is left of it.
+    size_base_total_ = form_.working.total_weight_g;
+    size_base_remaining_ = form_.working.remaining_weight_g;
+    const auto grams = [](double g) { return g > 0 ? fmt::format("{:.0f}", g) : std::string(); };
     const struct {
         const char* widget;
         std::string value;
     } fields[] = {
+        {"detail_field_size", grams(form_.working.total_weight_g)},
+        {"detail_field_empty", grams(form_.detail_working.spool_weight_g)},
         {"detail_field_price", price},
         {"detail_field_location", form_.detail_working.location},
         {"detail_field_lot_nr", form_.detail_working.lot_nr},
         {"detail_field_comment", form_.detail_working.comment},
     };
+    // Setting a field announces itself, and filling one is not typing.
+    populating_details_ = true;
     for (const auto& f : fields) {
         lv_obj_t* w = find_widget(f.widget);
         if (w) {
             lv_textarea_set_text(w, f.value.c_str());
         }
     }
+    populating_details_ = false;
+    size_field_text_ = grams(form_.working.total_weight_g);
 }
 
 void AmsEditOverlay::read_detail_fields() {
+    if (populating_details_) {
+        return;
+    }
     auto text_of = [this](const char* name) -> std::string {
         lv_obj_t* w = find_widget(name);
         const char* t = w ? lv_textarea_get_text(w) : nullptr;
@@ -3382,6 +3418,26 @@ void AmsEditOverlay::read_detail_fields() {
         form_.detail_working.price = form_.detail_original.price;
     } else {
         form_.detail_working.price = s.empty() ? 0 : std::atof(s.c_str());
+    }
+    // A blank size is one not typed yet; a full spool stays full at its new size.
+    // Only typing changes it: the field may show a size from before the record arrived.
+    const std::string size_text = text_of("detail_field_size");
+    const float size = static_cast<float>(std::atof(size_text.c_str()));
+    if (size_text != size_field_text_ && size > 0) {
+        size_field_text_ = size_text;
+        const bool full = size_base_remaining_ < 0 || size_base_remaining_ >= size_base_total_;
+        form_.working.total_weight_g = size;
+        form_.working.remaining_weight_g = full ? size : std::min(size_base_remaining_, size);
+        form_.detail_working.initial_weight_g = size;
+        update_summary();
+    }
+    const std::string empty = text_of("detail_field_empty");
+    if (empty != (form_.detail_original.spool_weight_g > 0
+                      ? fmt::format("{:.0f}", form_.detail_original.spool_weight_g)
+                      : std::string())) {
+        form_.detail_working.spool_weight_g = std::atof(empty.c_str());
+    } else {
+        form_.detail_working.spool_weight_g = form_.detail_original.spool_weight_g;
     }
     form_.detail_working.location = text_of("detail_field_location");
     form_.detail_working.lot_nr = text_of("detail_field_lot_nr");

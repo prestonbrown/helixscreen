@@ -57,6 +57,9 @@ static helix::Subject keypad_allow_negative_subject;
 static helix::Subject keypad_has_default_subject;
 // The preset buttons: how many, and each one's label ("keypad_preset_label_<i>").
 static helix::Subject keypad_preset_count_subject;
+static helix::Subject keypad_presets_label_subject;
+static helix::Subject keypad_presets_labelled_subject;
+static char keypad_presets_label_buf[64];
 static helix::xml::IndexedSubjectPool s_preset_labels{"keypad_preset_label",
                                                       helix::xml::IndexedSubjectPool::Type::String};
 
@@ -125,6 +128,10 @@ void ui_keypad_init_subjects() {
     UI_MANAGED_SUBJECT_INT(keypad_allow_negative_subject, 0, "keypad_allow_negative", subjects_);
     UI_MANAGED_SUBJECT_INT(keypad_has_default_subject, 0, "keypad_has_default", subjects_);
     UI_MANAGED_SUBJECT_INT(keypad_preset_count_subject, 0, "keypad_preset_count", subjects_);
+    UI_MANAGED_SUBJECT_STRING(keypad_presets_label_subject, keypad_presets_label_buf, "",
+                              "keypad_presets_label", subjects_);
+    UI_MANAGED_SUBJECT_INT(keypad_presets_labelled_subject, 0, "keypad_presets_labelled",
+                           subjects_);
     s_preset_labels.ensure_size(helix::ui::kMaxKeypadPresets);
 
     subjects_initialized = true;
@@ -223,6 +230,10 @@ void ui_keypad_init(lv_obj_t* parent) {
                  const float value = current_config.presets[static_cast<size_t>(*index)];
                  if (input.retype(keypad_plain_decimal(value).c_str())) {
                      update_display();
+                     if (current_config.on_preset) {
+                         current_config.callback = nullptr;
+                         current_config.on_confirm = current_config.on_preset;
+                     }
                      handle_confirm();
                  }
              });
@@ -328,6 +339,10 @@ bool ui_keypad_show(const ui_keypad_config_t* config) {
                                           (config->unit_label ? config->unit_label : ""));
     }
     lv_subject_set_int(&keypad_preset_count_subject, static_cast<int>(presets));
+    lv_subject_set_string(&keypad_presets_label_subject,
+                          presets > 0 && config->presets_label ? config->presets_label : "");
+    lv_subject_set_int(&keypad_presets_labelled_subject,
+                       presets > 0 && config->presets_label ? 1 : 0);
     lv_subject_set_string(&keypad_title_subject, config->title_label ? config->title_label : "");
 
     // Update display via subject (reactive binding updates XML automatically)

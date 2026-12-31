@@ -475,8 +475,8 @@
                     style_border_width="0" scrollable="false" clickable="false" event_bubble="true">
               <text_body width="100%" text="Spoolman Details" long_mode="dots" clickable="false" event_bubble="true"/>
               <text_small width="100%"
-                          text="Price, location, lot, notes" long_mode="dots" style_text_color="#text_muted"
-                          clickable="false" event_bubble="true"/>
+                          text="Size, empty weight, price, location, lot, notes" long_mode="dots"
+                          style_text_color="#text_muted" clickable="false" event_bubble="true"/>
             </lv_obj>
             <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
           </lv_obj>
@@ -622,6 +622,20 @@
         <bind_flag_if_not_eq subject="ams_edit_page" flag="hidden" ref_value="5"/>
         <lv_obj width="100%"
                 height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_gap="#space_md" scrollable="false">
+          <lv_obj width="content"
+                  height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+            <text_small text="Spool size (g)"/>
+            <text_input name="detail_field_size" width="#field_w_num" keyboard_hint="numeric" max_length="5">
+              <event_cb trigger="value_changed" callback="ams_edit_detail_field_changed_cb"/>
+            </text_input>
+          </lv_obj>
+          <lv_obj width="content"
+                  height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+            <text_small text="Empty spool (g)"/>
+            <text_input name="detail_field_empty" width="#field_w_num" keyboard_hint="numeric" max_length="5">
+              <event_cb trigger="value_changed" callback="ams_edit_detail_field_changed_cb"/>
+            </text_input>
+          </lv_obj>
           <lv_obj width="content"
                   height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
             <text_small text="Price"/>

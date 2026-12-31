@@ -153,6 +153,10 @@ void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo& original, const Spo
     if (edited.location != original.location) {
         spool_patch["location"] = edited.location;
     }
+    if (edited.initial_weight_g > 0 &&
+        std::abs(edited.initial_weight_g - original.initial_weight_g) > 0.1) {
+        spool_patch["initial_weight"] = edited.initial_weight_g;
+    }
     // The spool's own tare weight, which Spoolman copies from the filament
     // when the spool is created and reads from the spool from then on.
     if (std::abs(edited.spool_weight_g - original.spool_weight_g) > 0.1) {

@@ -24,6 +24,9 @@
 
   </consts>
   <styles>
+    <!-- Under the display: the gap, closed up when a line names the quick values below it. -->
+    <style name="keypad_display_gap" margin_bottom="#space_md"/>
+    <style name="keypad_display_gap_labelled" margin_bottom="#space_xxs"/>
     <!-- Phone layout (settings_keypad_layout == 0): 1-2-3 on top, backspace bottom-left.
          The containers these flip must not carry flex_flow inline: an inline flex_flow
          is a local style and outranks every added style, so the flip would silently
@@ -61,7 +64,9 @@
       <lv_obj name="keypad_display_row"
               width="100%" height="content" style_pad_all="0" style_pad_column="#space_sm" style_bg_opa="0"
               style_border_width="0" scrollable="false" clickable="false" flex_flow="row"
-              style_flex_cross_place="center" style_margin_bottom="#space_md">
+              style_flex_cross_place="center">
+        <style name="keypad_display_gap"/>
+        <bind_style_if_not_eq name="keypad_display_gap_labelled" subject="keypad_presets_labelled" ref_value="0"/>
         <ui_button name="btn_sign"
                    width="content" height="100%" style_min_width="#button_height" style_pad_hor="#space_sm"
                    style_pad_ver="0" text="+/-" variant="secondary" style_radius="#border_radius">
@@ -81,6 +86,10 @@
       </lv_obj>
 
       <!-- Quick values a field offers: one tap types and confirms. -->
+      <text_small name="keypad_presets_title"
+                  width="100%" bind_text="keypad_presets_label" style_text_color="#text_muted">
+        <bind_flag_if_eq subject="keypad_presets_labelled" flag="hidden" ref_value="0"/>
+      </text_small>
       <lv_obj name="keypad_presets"
               width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
               style_border_width="0" scrollable="false" clickable="false" flex_flow="row"

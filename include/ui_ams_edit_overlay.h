@@ -643,6 +643,10 @@ class AmsEditOverlay : public OverlayBase {
     char pick_no_detail_buf_[4] = {0};
     helix::Subject pick_no_star_subject_{}; ///< always 0: a pick row with no star
     std::unique_ptr<NewFilamentOverlay> new_filament_;
+    float size_base_total_ = 0;      ///< the size the Details fields were filled with
+    float size_base_remaining_ = -1; ///< and what was left then
+    std::string size_field_text_;    ///< the size field as last filled or read
+    bool populating_details_ = false;
     unsigned new_filament_count_ = 0;       ///< keeps each typed filament's product id its own
     std::vector<std::string> panel_brands_; ///< "" is the Favorites row
     std::vector<const printer::EffectiveFilament*> panel_products_;

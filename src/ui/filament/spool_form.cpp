@@ -123,7 +123,6 @@ void SpoolForm::reseed_details() {
     detail_original.filament_name = working.spool_name;
     detail_original.remaining_weight_g = working.remaining_weight_g;
     detail_original.initial_weight_g = working.total_weight_g;
-    detail_original.spool_weight_g = working.total_weight_g;
     detail_working = detail_original;
     details_spool_id = 0;
 }
@@ -221,6 +220,7 @@ bool SpoolForm::spool_dirty() const {
     const bool details_dirty = detail_working.price != detail_original.price ||
                                detail_working.location != detail_original.location ||
                                detail_working.lot_nr != detail_original.lot_nr ||
+                               detail_working.spool_weight_g != detail_original.spool_weight_g ||
                                detail_working.comment != detail_original.comment;
     return identity_dirty || fields.remaining || details_dirty;
 }
@@ -348,6 +348,11 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
             nlohmann::json filament_patch;
             SpoolmanSlotSaver::build_spool_patches(detail_original, detail_working,
                                                    change.details_patch, filament_patch);
+            // Spoolman counts what is left down from the size, so a new size states both.
+            if (change.details_patch.contains("initial_weight") &&
+                working.remaining_weight_g >= 0) {
+                change.details_patch["remaining_weight"] = working.remaining_weight_g;
+            }
         } else {
             change.details_held_back = true;
         }
