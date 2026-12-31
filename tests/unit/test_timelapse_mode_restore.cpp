@@ -77,8 +77,6 @@ class FakeTimelapsePlugin : public helix::ITimelapseAPI {
         return held_.size();
     }
 
-    void set_timelapse_settings(const TimelapseSettings&, SuccessCallback, ErrorCallback) override {
-    }
     void set_timelapse_enabled(bool, SuccessCallback, ErrorCallback) override {}
     void render_timelapse(SuccessCallback, ErrorCallback) override {}
     void save_timelapse_frames(SuccessCallback, ErrorCallback) override {}
@@ -258,21 +256,22 @@ TEST_CASE_METHOD(RestoreFixture, "a small host loses auto-render once and a swit
                  "[timelapse][small-host]") {
     using helix::timelapse::autorender_step;
     using Step = helix::timelapse::AutorenderStep;
-    // host kB, auto-render, locked, settled, job holds
-    CHECK(autorender_step(117000, true, false, false, false) == Step::TurnOff);
-    CHECK(autorender_step(117000, false, false, false, false) == Step::Mark);
-    CHECK(autorender_step(0, true, false, false, false) == Step::Nothing);
-    CHECK(autorender_step(128 * 1024, true, false, false, false) == Step::Nothing);
-    CHECK(autorender_step(117000, true, false, true, false) == Step::Nothing);
-    CHECK(autorender_step(117000, true, false, false, true) == Step::Nothing);
-    CHECK(autorender_step(117000, true, true, false, false) == Step::Nothing);
+    // host kB, auto-render, locked, settled, job holds, on host
+    CHECK(autorender_step(117000, true, false, false, false, true) == Step::TurnOff);
+    CHECK(autorender_step(117000, false, false, false, false, true) == Step::Mark);
+    CHECK(autorender_step(0, true, false, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(128 * 1024, true, false, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, true, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, false, true, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, true, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, false, false, false) == Step::Nothing);
 
     helix::Config* config = helix::Config::get_instance();
     config->set<bool>(config->df() + "timelapse/autorender_settled", false);
     for (int connect = 0; connect < 2; ++connect) {
         plugin.settings.autorender = true; // the second time, the user's own switch-on
         helix::timelapse::SmallHostAutorender session;
-        session.apply(plugin, 117000, false);
+        session.apply(plugin, 117000, false, true);
         drain();
     }
     CHECK(plugin.settings.autorender);

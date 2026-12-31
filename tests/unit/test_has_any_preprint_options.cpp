@@ -4,7 +4,6 @@
 // What PrinterState publishes for the pre-print options card and the timelapse row.
 // print_file_detail.xml hides the whole card on has_any_preprint_options.
 
-#include "ui_overlay_timelapse_settings.h"
 #include "ui_print_light_timelapse.h"
 
 #include "../test_helpers/printer_state_test_access.h"
@@ -194,10 +193,6 @@ namespace {
 class AcceptingTimelapseAPI : public MoonrakerTimelapseAPI {
   public:
     using MoonrakerTimelapseAPI::MoonrakerTimelapseAPI;
-    void set_timelapse_settings(const TimelapseSettings&, SuccessCallback on_success,
-                                ErrorCallback) override {
-        on_success();
-    }
     void set_timelapse_enabled(bool enabled, SuccessCallback on_success, ErrorCallback) override {
         last_enabled = enabled;
         ++enabled_writes;
@@ -259,15 +254,6 @@ TEST_CASE("the timelapse button and pre-print default follow the global setting"
     CHECK_FALSE(timelapse.last_enabled);
     CHECK_FALSE(find_timelapse_option(state)->default_enabled);
     CHECK(std::string(lv_subject_get_string(icon)) == off);
-
-    // Saving from the settings overlay refreshes the same value.
-    state.set_timelapse_plugin_enabled(true);
-    settle();
-    REQUIRE(find_timelapse_option(state)->default_enabled);
-    TimelapseSettingsOverlay overlay(&api);
-    overlay.save_settings(); // current_settings_ starts disabled
-    settle();
-    CHECK_FALSE(find_timelapse_option(state)->default_enabled);
 
     controls.deinit_subjects();
 }

@@ -76,15 +76,17 @@ void SmallHostAutorender::apply_to_printer(bool job_holds) {
     if (api == nullptr || !state.timelapse_state().recorder().has_capture_settings()) {
         return;
     }
-    apply(api->timelapse(), moonraker_host_kb(api->hardware(), state.moonraker_locality()),
-          job_holds || job_holds_now());
+    const MoonrakerLocality locality = state.moonraker_locality();
+    apply(api->timelapse(), moonraker_host_kb(api->hardware(), locality),
+          job_holds || job_holds_now(), locality == MoonrakerLocality::Local);
 }
 
-void SmallHostAutorender::apply(ITimelapseAPI& api, size_t host_kb, bool job_holds) {
+void SmallHostAutorender::apply(ITimelapseAPI& api, size_t host_kb, bool job_holds, bool on_host) {
     const std::string path = settled_path();
     const bool settled = Config::get_instance()->get<bool>(path, false);
     // Asked as if auto-render were on: a no here needs no settings read.
-    if (autorender_step(host_kb, true, false, settled, job_holds) == AutorenderStep::Nothing) {
+    if (autorender_step(host_kb, true, false, settled, job_holds, on_host) ==
+        AutorenderStep::Nothing) {
         return;
     }
     api.get_timelapse_settings(
@@ -96,7 +98,7 @@ void SmallHostAutorender::apply(ITimelapseAPI& api, size_t host_kb, bool job_hol
                 }
                 switch (autorender_step(host_kb, settings.autorender, settings.autorender_locked,
                                         Config::get_instance()->get<bool>(path, false),
-                                        job_holds_now())) {
+                                        job_holds_now(), true)) {
                 case AutorenderStep::Nothing:
                     return;
                 case AutorenderStep::Mark:

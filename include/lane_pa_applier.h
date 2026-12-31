@@ -67,8 +67,8 @@ class LanePaApplier {
     /// The screen is starting @p filename (gcodes-relative): load the job's lane table into the
     /// Klipper companion so each lane's K applies at its change. Nothing is loaded when the
     /// companion is missing, the file sets pressure advance itself, or nothing says it does
-    /// not: the plugin's analysis where that feature is Ready, else the file's own bytes. Rows are
-    /// a table only: loading one changes no K.
+    /// not: the plugin's analysis where it has the file's record, else the file's own bytes. Rows
+    /// are a table only: loading one changes no K.
     ///
     /// @p proceed is the screen's print start. It runs once, on the main thread, after the
     /// table's last script is acknowledged, so the companion's rows are in before PRINT_START
@@ -126,11 +126,12 @@ class LanePaApplier {
     };
 
     /// Ask the end of @p filename what it sets, and load the table or drop it on the answer.
-    void read_footer(IMoonrakerAPI* api, const std::string& filename);
+    /// @p asked is the tick the job's start first asked what the file sets.
+    void read_footer(IMoonrakerAPI* api, const std::string& filename, uint32_t asked);
 
     /// The footer's @p record leaves pressure advance to the printer. The file's first commands
     /// must not say otherwise (a calibration print writes its values there) before it is used.
-    /// @p asked is the tick the footer was asked: an answer past kTableWaitMs loads nothing.
+    /// An answer more than kTableWaitMs past @p asked loads nothing.
     void read_start(IMoonrakerAPI* api, const std::string& filename,
                     const FileAnalysisRecord& record, uint32_t asked);
     /// No table for @p filename: empty the companion's and release the held start.

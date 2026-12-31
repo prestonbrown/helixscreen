@@ -365,30 +365,32 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
     }
     const uint64_t generation = ++job_generation_;
     reads_out_ = true;
+    const uint32_t asked = lv_tick_get();
     const LifetimeToken token = lifetime_.token();
     if (start_gate_) {
         run_after_ms(kTableWaitMs, [gate = start_gate_]() { gate->fire(); });
     }
     if (!from_plugin) {
-        read_footer(api, filename);
+        read_footer(api, filename, asked);
         return;
     }
     request_file_analysis(
-        api, filename, [this, token, api, filename, generation](FileAnalysisReply reply) {
-            token.defer("lane_pa::analysis", [this, api, filename, generation,
-                                              reply = std::move(reply)]() {
-                if (generation != job_generation_) {
-                    return;
-                }
-                reads_out_ = false;
-                if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
-                    spdlog::info("[LanePaApplier] No lane table for {}: no analysis yet", filename);
-                    withdraw_table();
-                    release_start();
-                    return;
-                }
-                on_analysis(api, filename, *reply.record);
-            });
+        api, filename, [this, token, api, filename, generation, asked](FileAnalysisReply reply) {
+            token.defer("lane_pa::analysis",
+                        [this, api, filename, generation, asked, reply = std::move(reply)]() {
+                            if (generation != job_generation_) {
+                                return;
+                            }
+                            if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
+                                if (companion_available_ && script_param(filename)) {
+                                    read_footer(api, filename, asked);
+                                } else {
+                                    skip_table(filename, "no analysis yet");
+                                }
+                                return;
+                            }
+                            on_analysis(api, filename, *reply.record);
+                        });
         });
 }
 
@@ -399,9 +401,8 @@ void LanePaApplier::skip_table(const std::string& filename, const char* why) {
     release_start();
 }
 
-void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename) {
+void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename, uint32_t asked) {
     const uint64_t generation = job_generation_;
-    const uint32_t asked = lv_tick_get();
     FileStartFactsLoader::ScanRequest req;
     req.file_key = filename;
     // Not the tools question: its answer is cached against a file version unknown here.

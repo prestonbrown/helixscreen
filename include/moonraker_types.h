@@ -434,7 +434,7 @@ struct WebcamInfo {
  * @brief Moonraker-Timelapse plugin settings
  *
  * Represents the configurable options for the Moonraker-Timelapse plugin.
- * Used by get_timelapse_settings() and set_timelapse_settings().
+ * Used by get_timelapse_settings().
  */
 struct TimelapseSettings {
     bool enabled = false;             ///< Whether timelapse recording is enabled

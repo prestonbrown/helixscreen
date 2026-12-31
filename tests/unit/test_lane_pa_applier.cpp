@@ -387,46 +387,6 @@ TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets e
                                                    file + " LANE=1 EXTRUDER=extruder PA=0.06250"});
 }
 
-TEST_CASE_METHOD(TableFixture, "without the analysis the file's footer decides the table",
-                 "[lane_pa][lane_table]") {
-    // Pressure advance off, on, a footer that does not say, no footer at all, a calibration
-    // print whose first commands set it, a start the metadata cannot place, and a file small
-    // enough that its config block is inside the start window.
-    const helix::PlantedGcode silent("silent.gcode", "", "; filament_colour = #FF0000\n");
-    const helix::PlantedGcode calibration(
-        "calibration.gcode", "",
-        "SET_PRESSURE_ADVANCE ADVANCE=0.02\n" + std::string(70000, ';') +
-            "\n; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n; machine_start_gcode = "
-            "SET_PRESSURE_ADVANCE ADVANCE=[pa]\n"
-            "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
-    const helix::PlantedGcode small("small.gcode", "",
-                                    "; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n"
-                                    "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
-    int start_byte = 1;
-    helix::MoonrakerClientMockTestAccess::set_method_handler(
-        db.client, "server.files.metadata",
-        [&](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)> reply,
-            helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
-            reply(json{{"result", {{"gcode_start_byte", start_byte}}}});
-            return true;
-        });
-    const std::tuple<const char*, int, size_t> rows[] = {
-        {"u1_4color_ring.gcode", 1, 3}, {"u1_4color_ring.gcode", 0, 1},
-        {"calibration.gcode", 1, 1},    {"3DBenchy.gcode", 1, 1},
-        {"silent.gcode", 1, 1},         {"SimpleCuraTest.gcode", 1, 1},
-        {"small.gcode", 1, 3}};
-    for (const auto& [file, at, lines] : rows) {
-        INFO(file << " from " << at);
-        start_byte = at;
-        scripts.sent.clear();
-        bool started = false;
-        applier().on_job_start(&db.api, file, [&]() { started = true; });
-        pump_until([&]() { return started; });
-        REQUIRE(started);
-        CHECK(scripts.sent.size() == lines);
-    }
-}
-
 TEST_CASE("a parameter value is written the way Klipper's reader takes it back", "[lane_pa]") {
     using helix::lane_pa::script_param;
     // Each pair is what the companion's FILE= must read back as the left name.
@@ -514,6 +474,7 @@ namespace {
 /// companion present.
 struct StartFixture : TableFixture {
     bool analysis_answers = true;
+    bool analysis_pending = false;     ///< the plugin has the file queued
     std::function<void()> late_answer; ///< answers the last request left unanswered
 
     StartFixture() {
@@ -530,6 +491,10 @@ struct StartFixture : TableFixture {
                    helix::SharedCallback<void(const json&)> success_cb,
                    helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
                 const std::string file = params.value("filename", "");
+                if (analysis_pending) {
+                    success_cb(json{{"result", {{"status", "pending"}}}});
+                    return true;
+                }
                 auto answer = [success_cb, file]() {
                     success_cb(
                         json{{"result",
@@ -561,6 +526,48 @@ struct StartFixture : TableFixture {
 };
 
 } // namespace
+
+TEST_CASE_METHOD(StartFixture, "without the analysis the file's footer decides the table",
+                 "[lane_pa][lane_table]") {
+    // Pressure advance off, on, a footer that does not say, no footer at all, a calibration
+    // print whose first commands set it, a start the metadata cannot place, and a file small
+    // enough that its config block is inside the start window.
+    const helix::PlantedGcode silent("silent.gcode", "", "; filament_colour = #FF0000\n");
+    const helix::PlantedGcode calibration(
+        "calibration.gcode", "",
+        "SET_PRESSURE_ADVANCE ADVANCE=0.02\n" + std::string(70000, ';') +
+            "\n; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n; machine_start_gcode = "
+            "SET_PRESSURE_ADVANCE ADVANCE=[pa]\n"
+            "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
+    const helix::PlantedGcode small("small.gcode", "",
+                                    "; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n"
+                                    "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
+    analysis_pending = true; // the first file is still queued on the printer
+    int start_byte = 1;
+    helix::MoonrakerClientMockTestAccess::set_method_handler(
+        db.client, "server.files.metadata",
+        [&](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)> reply,
+            helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+            reply(json{{"result", {{"gcode_start_byte", start_byte}}}});
+            return true;
+        });
+    const std::tuple<const char*, int, size_t> rows[] = {
+        {"u1_4color_ring.gcode", 1, 3}, {"u1_4color_ring.gcode", 0, 1},
+        {"calibration.gcode", 1, 1},    {"3DBenchy.gcode", 1, 1},
+        {"silent.gcode", 1, 1},         {"SimpleCuraTest.gcode", 1, 1},
+        {"small.gcode", 1, 3}};
+    for (const auto& [file, at, lines] : rows) {
+        INFO(file << " from " << at);
+        start_byte = at;
+        scripts.sent.clear();
+        bool started = false;
+        applier().on_job_start(&db.api, file, [&]() { started = true; });
+        pump_until([&]() { return started; });
+        REQUIRE(started);
+        CHECK(scripts.sent.size() == lines);
+        get_printer_state().plugin_status_state().set_features({}); // the rest: no plugin
+    }
+}
 
 TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no table is coming",
                  "[lane_pa][lane_table][pa_source]") {
