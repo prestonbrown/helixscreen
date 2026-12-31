@@ -167,8 +167,8 @@ void* create_pattern(lv_xml_parser_state_t* state, const char** /*attrs*/) {
     lv_obj_set_user_data(obj, new PatternState{});
     lv_obj_add_event_cb(obj, on_draw_pattern, LV_EVENT_DRAW_MAIN_END, nullptr);
     // A drag picks along the row; it never scrolls or swipes the page.
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLL_CHAIN);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_scroll_chain(obj, false);
+    lv_obj_set_gesture_bubble(obj, false);
     for (const lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING}) {
         lv_obj_add_event_cb(obj, on_press, code, nullptr);
     }
@@ -228,7 +228,7 @@ void on_draw_tip(lv_event_t* e) {
 
 void* create_tip(lv_xml_parser_state_t* state, const char** /*attrs*/) {
     lv_obj_t* obj = create_plain(state);
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(obj, false);
     lv_obj_add_event_cb(obj, on_draw_tip, LV_EVENT_DRAW_MAIN_END, nullptr);
     return obj;
 }

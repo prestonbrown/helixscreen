@@ -59,6 +59,7 @@ translations:
   'Reading the cube': 'Como ler o cubo'
   'A 25 mm cube that shows how your printer measures and prints.': 'Um cubo de 25 mm que mostra as medidas e a qualidade da sua impressora.'
   • Numbers are mm/s, as on the part.: '• Os números são mm/s, como na peça.'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Imprime áreas identificadas, cada uma com um fluxo maior. Você toca na melhor.'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Imprime uma peça com seis faixas identificadas, cada uma na sua velocidade. Você toca nas limpas.'
   • Ripples right after a corner do not count.: '• Ondulações logo após um canto não contam.'
@@ -372,6 +373,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Uma impressão está em andamento neste gate. O HelixScreen limpou a própria cópia; limpe-o novamente quando a impressão terminar.
   A print is running. Apply the result after it ends.: Há uma impressão em andamento. Aplique o resultado quando ela terminar.
   A print is running. Restart Klipper after it ends.: "Há uma impressão em andamento. Reinicie o Klipper quando terminar."
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: Há uma impressão em andamento. Tente novamente quando terminar.
   A print started: 'Uma impressão foi iniciada'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "Uma impressão começou com carretéis marcados como na mesa. Se ainda estiverem lá, pare a impressora agora com a Parada de Emergência."
@@ -2332,6 +2334,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: "Trechos rápidos imprimem a {}, {} do limite de {} de {}."
   'Fast: {}, {}.': "Rápido: {}, {}."
   Fat and ribbed: 'Grossa e estriada'
+  Fat tip: ''
   Favorites: 'Favoritos'
   Feature not available: Recurso não disponível
   'Features: ': 'Recursos: '
@@ -2476,6 +2479,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: 'Encontra velocidades de parede externa sem finas linhas verticais.'
   Finds the filament cutter's position: "Encontra a posição do cortador de filamento"
   Finds the speeds that leave fine vertical lines: 'Encontra as velocidades que deixam linhas verticais finas'
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: Fino
   Fine Inner: Fino Interno
   Fine Outer: Fino Externo
@@ -2611,6 +2615,7 @@ translations:
   : "Fim de jogo!\nPontuação: {}\nToque para reiniciar"
   Gantry leveling failed: Falha no nivelamento do gantry
   Gap between home screen widgets: Espaço entre os widgets da tela inicial
+  Gaps at the tip: ''
   Gate: Gate
   Gates: Gates
   Gateway: 'Gateway'
@@ -3109,6 +3114,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Avalie a frente, o lado rápido. Anote a altura em que ela parece mais limpa; ilumine de lado, as diferenças são pequenas."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Avalie o lado esquerdo, onde a torre alterna entre lento e rápido. Anote a altura em que essas mudanças parecem mais limpas."
+  Judge the printed Vs: ''
   Judge the printed part: 'Avaliar a peça impressa'
   Just now: Agora mesmo
   Just queued: 'Recém-adicionado à fila'
@@ -3967,6 +3973,7 @@ translations:
   None of these: 'Nenhum destes'
   Nonlinear: "Não linear"
   Nonlinear Pressure Advance: "Pressure Advance não linear"
+  Nonlinear model: ''
   Nonlinear offset: "Offset não linear"
   Nonlinear pressure advance saved: "Pressure Advance não linear salvo"
   Normal: Normal
@@ -4195,6 +4202,7 @@ translations:
   OpenAMS manages this spool's link: "O OpenAMS gerencia o vínculo deste carretel"
   This filament system has no tip forming to tune: 'Este sistema de filamento não tem formação de ponta para ajustar'
   This filament system keeps its own spool records: "Este sistema de filamento mantém os próprios registros de carretéis"
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: "Esta impressora define o carretel ativo sozinha"
   Opened: Aberta
   Operation: 'Operação'
@@ -4562,6 +4570,7 @@ translations:
   Print status: Status da impressão
   Print the first-layer test?: Imprimir o teste da primeira camada?
   Print the max flow test?: 'Imprimir o teste de fluxo máx.?'
+  Print the pressure advance test?: ''
   Print the ring: Imprimir o anel
   Print the ring again?: Imprimir o anel de novo?
   Print the ring?: Imprimir o anel?
@@ -5259,6 +5268,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Salva na configuração do Klipper e reinicia o Klipper."
   Saves to Klipper config and restarts firmware.: Salva na configuração do Klipper e reinicia o firmware.
   'Saves to Spoolman spool #{}': 'Salva no carretel #{} do Spoolman'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: 'Salva em {}.'
   Saves when the filament operation finishes.: 'Salva quando a operação de filamento terminar.'
   Saves when the filament operation on {} finishes.: 'Salva quando a operação de filamento em {} terminar.'
@@ -5479,6 +5489,7 @@ translations:
   Share Screen: 'Compartilhar tela'
   Share Usage Data: Compartilhar Dados de Uso
   'Share this code in Discord or support:': 'Compartilhe este código no Discord ou suporte:'
+  Sharp, no gaps: ''
   Sheet Label Print: Impressão de etiquetas em folha
   Shelf A: Prateleira A
   Show: Mostrar
@@ -5900,6 +5911,7 @@ translations:
   Tap anywhere if this text is right-side up: Toque em qualquer lugar se este texto estiver correto
   Tap anywhere to begin: Toque em qualquer lugar para começar
   Tap anywhere to begin calibration: Toque em qualquer lugar para iniciar a calibração
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: "Toque na faixa que parece melhor"
   Tap the bed's back-left corner: Toque no canto traseiro esquerdo da mesa
   Tap the bed's back-right corner: Toque no canto traseiro direito da mesa
@@ -6224,6 +6236,7 @@ translations:
   The hub is clear. {} can load now.: 'O hub está livre. {} já pode carregar.'
   "The label didn't print: {}": "A etiqueta não foi impressa: {}"
   The lane did not reach the toolhead: 'A lane não chegou ao cabeçote'
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: 'A lane esquece este carretel. Nada é descarregado.'
   The lane is empty and ready for a new spool.: 'A lane está vazia e pronta para um novo carretel.'
   The lane is loaded. Resume the print?: 'A lane está carregada. Retomar a impressão?'
@@ -6357,6 +6370,7 @@ translations:
   The printer did not say whether it is printing. Try again.: 'A impressora não informou se está imprimindo. Tente novamente.'
   The printer did not start the print.: A impressora não iniciou a impressão.
   The printer did not start the tower.: "A impressora não iniciou a torre."
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: 'A impressora não conhece este material, então o Carretel infinito não pode emparelhá-lo.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'A impressora extruda num canto e repete até as leituras coincidirem. Você não julga nada a olho.'
   The printer extrudes slowly, then you measure again: 'A impressora extruda devagar e depois você mede novamente'
@@ -6557,6 +6571,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'O atualizador não conseguiu baixar nem verificar a versão. Tente novamente mais tarde.'
   The updater couldn't join WiFi. Try again when it's back.: 'O atualizador não conseguiu se conectar ao WiFi. Tente novamente quando ele voltar.'
   The updater stopped. Try the update again.: 'O atualizador parou. Tente a atualização novamente.'
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: 'As velocidades usuais das paredes externas'
   The weight was saved on the lane, but not in the spool registry.: 'O peso foi salvo na lane, mas não no registro de carretéis.'
   'The {0} motor was not measured: {1}.': 'O motor {0} não foi medido: {1}.'
@@ -8046,6 +8062,9 @@ translations:
   RUNNING: "EM EXECUÇÃO"
   NOT AVAILABLE HERE: "NÃO DISPONÍVEL AQUI"
   The plugin didn't say why.: "O plugin não informou o motivo."
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Abaixo de 100%: o extrusor puxa menos do que a engrenagem alimenta.'
   • It never means the nozzle over-extrudes.: '• Nunca significa que o bico está sobre-extrudando.'
   · changed: '· alterado'

@@ -59,6 +59,7 @@ translations:
   'Reading the cube': 'Reading the cube'
   'A 25 mm cube that shows how your printer measures and prints.': 'A 25 mm cube that shows how your printer measures and prints.'
   • Numbers are mm/s, as on the part.: • Numbers are mm/s, as on the part.
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: • Prints a row of Vs, each at its own value. You tap the one with the best tip.
   • Prints labeled patches, each at a higher flow. You tap the best one.: • Prints labeled patches, each at a higher flow. You tap the best one.
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.
   • Ripples right after a corner do not count.: • Ripples right after a corner do not count.
@@ -370,6 +371,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.
   A print is running. Apply the result after it ends.: A print is running. Apply the result after it ends.
   A print is running. Restart Klipper after it ends.: A print is running. Restart Klipper after it ends.
+  A print is running. Save the result after it ends.: A print is running. Save the result after it ends.
   A print is running. Try again when it ends.: A print is running. Try again when it ends.
   A print started: A print started
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.
@@ -2324,6 +2326,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: Fast sections print at {}, {} of the {} limit of {}.
   'Fast: {}, {}.': 'Fast: {}, {}.'
   Fat and ribbed: Fat and ribbed
+  Fat tip: Fat tip
   Favorites: Favorites
   Feature not available: Feature not available
   'Features: ': 'Features: '
@@ -2467,6 +2470,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: Finds outer wall speeds that print without fine vertical lines.
   Finds the filament cutter's position: Finds the filament cutter's position
   Finds the speeds that leave fine vertical lines: Finds the speeds that leave fine vertical lines
+  Finds the value that keeps corners sharp with this filament.: Finds the value that keeps corners sharp with this filament.
   Fine: Fine
   Fine Inner: Fine Inner
   Fine Outer: Fine Outer
@@ -2601,6 +2605,7 @@ translations:
   : "Game Over!\nScore: {}\nTap to restart"
   Gantry leveling failed: Gantry leveling failed
   Gap between home screen widgets: Gap between home screen widgets
+  Gaps at the tip: Gaps at the tip
   Gate: Gate
   Gates: Gates
   Gateway: Gateway
@@ -3096,6 +3101,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.
+  Judge the printed Vs: Judge the printed Vs
   Judge the printed part: Judge the printed part
   Just now: Just now
   Just queued: Just queued
@@ -3943,6 +3949,7 @@ translations:
   None of these: None of these
   Nonlinear: Nonlinear
   Nonlinear Pressure Advance: Nonlinear Pressure Advance
+  Nonlinear model: Nonlinear model
   Nonlinear offset: Nonlinear offset
   Nonlinear pressure advance saved: Nonlinear pressure advance saved
   Normal: Normal
@@ -4170,6 +4177,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS manages this spool's link
   This filament system has no tip forming to tune: This filament system has no tip forming to tune
   This filament system keeps its own spool records: This filament system keeps its own spool records
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: This printer runs a nonlinear pressure advance model, which this test would overwrite.
   This printer sets the active spool itself: This printer sets the active spool itself
   Opened: Opened
   Operation: Operation
@@ -4537,6 +4545,7 @@ translations:
   Print status: Print status
   Print the first-layer test?: Print the first-layer test?
   Print the max flow test?: Print the max flow test?
+  Print the pressure advance test?: Print the pressure advance test?
   Print the ring: Print the ring
   Print the ring again?: Print the ring again?
   Print the ring?: Print the ring?
@@ -5236,6 +5245,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: Saves to Klipper config and restarts Klipper.
   Saves to Klipper config and restarts firmware.: Saves to Klipper config and restarts firmware.
   'Saves to Spoolman spool #{}': 'Saves to Spoolman spool #{}'
+  Saves to the printer config, for every filament.: Saves to the printer config, for every filament.
   Saves to {}.: Saves to {}.
   Saves when the filament operation finishes.: Saves when the filament operation finishes.
   Saves when the filament operation on {} finishes.: Saves when the filament operation on {} finishes.
@@ -5455,6 +5465,7 @@ translations:
   Share Screen: Share Screen
   Share Usage Data: Share Usage Data
   'Share this code in Discord or support:': 'Share this code in Discord or support:'
+  Sharp, no gaps: Sharp, no gaps
   Sheet Label Print: Sheet Label Print
   Shelf A: Shelf A
   Show: Show
@@ -5871,6 +5882,7 @@ translations:
   Tap anywhere if this text is right-side up: Tap anywhere if this text is right-side up
   Tap anywhere to begin: Tap anywhere to begin
   Tap anywhere to begin calibration: Tap anywhere to begin calibration
+  Tap the V with the sharpest tip and no gaps: Tap the V with the sharpest tip and no gaps
   Tap the band that looks best: Tap the band that looks best
   Tap the bed's back-left corner: Tap the bed's back-left corner
   Tap the bed's back-right corner: Tap the bed's back-right corner
@@ -6193,6 +6205,7 @@ translations:
   The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane did not reach the toolhead: The lane did not reach the toolhead
+  The lane did not take the value.: The lane did not take the value.
   The lane forgets this spool. Nothing is unloaded.: The lane forgets this spool. Nothing is unloaded.
   The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
   The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
@@ -6321,6 +6334,7 @@ translations:
   The printer did not say whether it is printing. Try again.: The printer did not say whether it is printing. Try again.
   The printer did not start the print.: The printer did not start the print.
   The printer did not start the tower.: The printer did not start the tower.
+  The printer does not report its pressure advance.: The printer does not report its pressure advance.
   The printer doesn't know this material, so Endless Spool can't pair it.: The printer doesn't know this material, so Endless Spool can't pair it.
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.
   The printer extrudes slowly, then you measure again: The printer extrudes slowly, then you measure again
@@ -6521,6 +6535,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: The updater couldn't download or verify the release. Try again later.
   The updater couldn't join WiFi. Try again when it's back.: The updater couldn't join WiFi. Try again when it's back.
   The updater stopped. Try the update again.: The updater stopped. Try the update again.
+  The usual range for direct drive: The usual range for direct drive
+  The usual range with a Bowden tube: The usual range with a Bowden tube
   The usual speeds for outer walls: The usual speeds for outer walls
   The weight was saved on the lane, but not in the spool registry.: The weight was saved on the lane, but not in the spool registry.
   'The {0} motor was not measured: {1}.': 'The {0} motor was not measured: {1}.'
@@ -7984,6 +8000,9 @@ translations:
   RUNNING: "RUNNING"
   NOT AVAILABLE HERE: "NOT AVAILABLE HERE"
   The plugin didn't say why.: "The plugin didn't say why."
+  • At {}, from your last sliced print's walls.: • At {}, from your last sliced print's walls.
+  • At {}, the most this filament's max flow allows.: • At {}, the most this filament's max flow allows.
+  '• At {}: no sliced print to take a speed from.': '• At {}: no sliced print to take a speed from.'
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Below 100%: the extruder pulls less than the gear feeds.'
   • It never means the nozzle over-extrudes.: • It never means the nozzle over-extrudes.
   · changed: '· changed'

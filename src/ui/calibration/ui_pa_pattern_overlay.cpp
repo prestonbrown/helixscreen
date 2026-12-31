@@ -14,6 +14,7 @@
 #include "core/static_subject_registry.h"
 #include "filament_database.h"
 #include "gcode_footer_summary.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "i_moonraker_api.h"
 #include "material_z_offset_state.h"
 #include "max_flow.h"
@@ -23,8 +24,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "setting_rules.h"
-#include "spool_tag_controller.h"
-#include "spool_tag_service.h"
 #include "translation_loader.h"
 #include "tune_controller.h"
 
@@ -302,7 +301,8 @@ void PaPatternOverlay::find_target() {
     spool_.reset();
     IMoonrakerAPI* api = get_moonraker_api();
     // A tag reader applies its own stored value and reads neither.
-    if (run_.values.empty() || !api || spool_tags::controller().owns_pressure_advance()) {
+    lv_subject_t* tags_own = lv_xml_get_subject(nullptr, "spool_tags_owns_pa");
+    if (run_.values.empty() || !api || (tags_own && lv_subject_get_int(tags_own) == 1)) {
         return;
     }
     const int tool = pa::result_tool(run_.head);

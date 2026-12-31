@@ -283,6 +283,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." sv="En utskrift körs via den här porten. HelixScreen rensade sin egen kopia. Rensa den igen när utskriften är klar."/>
   <translation tag="A print is running. Apply the result after it ends." sv="En utskrift pågår. Tillämpa resultatet när den är klar."/>
   <translation tag="A print is running. Restart Klipper after it ends." sv="En utskrift pågår. Starta om Klipper när den är klar."/>
+  <translation tag="A print is running. Save the result after it ends."/>
   <translation tag="A print is running. Try again when it ends." sv="En utskrift pågår. Försök igen när den är klar."/>
   <translation tag="A print started" sv="En utskrift startade"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." sv="En utskrift startade medan spolar är markerade som liggande på byggplattan. Om de fortfarande ligger där, stoppa skrivaren nu med nödstoppet."/>
@@ -2175,6 +2176,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." sv="Snabba avsnitt skrivs ut vid {}, {} av gränsen {} på {}."/>
   <translation tag="Fast: {}, {}." sv="Snabbt: {}, {}."/>
   <translation tag="Fat and ribbed" sv="Tjock och räfflad"/>
+  <translation tag="Fat tip"/>
   <translation tag="Favorites" sv="Favoriter"/>
   <translation tag="Feature not available" sv="Funktionen är inte tillgänglig"/>
   <translation tag="Features: " sv="Funktioner: "/>
@@ -2317,6 +2319,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." sv="Hittar hastigheter för ytterväggar utan fina vertikala linjer."/>
   <translation tag="Finds the filament cutter&apos;s position" sv="Hittar filamentskärarens position"/>
   <translation tag="Finds the speeds that leave fine vertical lines" sv="Hittar hastigheterna som lämnar fina lodräta linjer"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament."/>
   <translation tag="Fine" sv="Fin"/>
   <translation tag="Fine Inner" sv="Fin inre"/>
   <translation tag="Fine Outer" sv="Fin yttre"/>
@@ -2454,6 +2457,7 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" sv="Spelet är slut!&#10;Poäng: {}&#10;Tryck för att starta om"/>
   <translation tag="Gantry leveling failed" sv="Nivelleringen av portalen misslyckades"/>
   <translation tag="Gap between home screen widgets" sv="Avstånd mellan widgetar på startsidan"/>
+  <translation tag="Gaps at the tip"/>
   <translation tag="Gate" sv="Port"/>
   <translation tag="Gates" sv="Portar"/>
   <translation tag="Gateway" sv="Gateway"/>
@@ -2946,6 +2950,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." sv="Anslutning till wifi kopplar från det trådbundna nätverket."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." sv="Bedöm framsidan, den snabba sidan. Notera höjden där den ser renast ut. Lys från sidan eftersom skillnaderna är små."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." sv="Bedöm vänstersidan där tornet växlar mellan långsamt och snabbt. Notera höjden där dessa övergångar ser renast ut."/>
+  <translation tag="Judge the printed Vs"/>
   <translation tag="Judge the printed part" sv="Bedöm den utskrivna delen"/>
   <translation tag="Just now" sv="Nyss"/>
   <translation tag="Just queued" sv="Nyss kölagd"/>
@@ -3812,6 +3817,7 @@
   <translation tag="None of these" sv="Ingen av dessa"/>
   <translation tag="Nonlinear" sv="Icke-linjär"/>
   <translation tag="Nonlinear Pressure Advance" sv="Icke-linjär tryckkompensation"/>
+  <translation tag="Nonlinear model"/>
   <translation tag="Nonlinear offset" sv="Icke-linjär förskjutning"/>
   <translation tag="Nonlinear pressure advance saved" sv="Icke-linjär tryckkompensation sparad"/>
   <translation tag="Normal" sv="Normal"/>
@@ -4397,6 +4403,7 @@
   <translation tag="Print the cube?" sv="Skriva ut kuben?"/>
   <translation tag="Print the first-layer test?" sv="Skriv ut förstlagertestet?"/>
   <translation tag="Print the max flow test?" sv="Skriv ut maxflödestestet?"/>
+  <translation tag="Print the pressure advance test?"/>
   <translation tag="Print the ring" sv="Skriv ut ringen"/>
   <translation tag="Print the ring again?" sv="Skriv ut ringen igen?"/>
   <translation tag="Print the ring?" sv="Skriv ut ringen?"/>
@@ -5093,6 +5100,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." sv="Sparar i Klippers konfiguration och startar om Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." sv="Sparar i Klippers konfiguration och startar om den fasta programvaran."/>
   <translation tag="Saves to Spoolman spool #{}" sv="Sparar till Spoolman-spole #{}"/>
+  <translation tag="Saves to the printer config, for every filament."/>
   <translation tag="Saves to {}." sv="Sparar till {}."/>
   <translation tag="Saves when the filament operation finishes." sv="Sparar när filamentåtgärden är klar."/>
   <translation tag="Saves when the filament operation on {} finishes." sv="Sparar när filamentåtgärden på {} är klar."/>
@@ -5311,6 +5319,7 @@
   <translation tag="Share Screen" sv="Dela skärm"/>
   <translation tag="Share Usage Data" sv="Dela användningsdata"/>
   <translation tag="Share this code in Discord or support:" sv="Dela den här koden på Discord eller med supporten:"/>
+  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" sv="Skriv ut arketikett"/>
   <translation tag="Shelf A" sv="Hylla A"/>
   <translation tag="Show" sv="Visa"/>
@@ -5743,6 +5752,7 @@
   <translation tag="Tap anywhere if this text is right-side up" sv="Tryck var som helst om texten står rättvänd"/>
   <translation tag="Tap anywhere to begin" sv="Tryck var som helst för att börja"/>
   <translation tag="Tap anywhere to begin calibration" sv="Tryck var som helst för att börja kalibreringen"/>
+  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" sv="Tryck på bandet som ser bäst ut"/>
   <translation tag="Tap the bed&apos;s back-left corner" sv="Tryck på bäddens bakre vänstra hörn"/>
   <translation tag="Tap the bed&apos;s back-right corner" sv="Tryck på bäddens bakre högra hörn"/>
@@ -6058,6 +6068,7 @@
   <translation tag="The label didn&apos;t print: {}" sv="Etiketten skrevs inte ut: {}"/>
   <translation tag="The lane did not reach the toolhead" sv="Filamentet i kanalen nådde inte skrivhuvudet"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" sv="Kanalen bytte inte skrivhuvud, så inget matades in"/>
+  <translation tag="The lane did not take the value."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." sv="Kanalen glömmer den här spolen. Ingenting matas ut."/>
   <translation tag="The lane is empty and ready for a new spool." sv="Kanalen är tom och redo för en ny spole."/>
   <translation tag="The lane is loaded. Resume the print?" sv="Filament är inmatat i kanalen. Återuppta utskriften?"/>
@@ -6181,6 +6192,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." sv="Skrivaren angav inte om den skriver ut. Försök igen."/>
   <translation tag="The printer did not start the print." sv="Skrivaren startade inte utskriften."/>
   <translation tag="The printer did not start the tower." sv="Skrivaren startade inte tornet."/>
+  <translation tag="The printer does not report its pressure advance."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." sv="Skrivaren känner inte igen materialet, så automatiskt spolbyte kan inte para ihop det."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." sv="Skrivaren extruderar i ett hörn och upprepar tills mätningarna stämmer överens. Du behöver inte bedöma något med ögonmått."/>
   <translation tag="The printer extrudes slowly, then you measure again" sv="Skrivaren extruderar långsamt, sedan mäter du igen"/>
@@ -6385,6 +6397,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." sv="Uppdateraren kunde inte hämta eller verifiera versionen. Försök igen senare."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." sv="Uppdateraren kunde inte ansluta till Wi-Fi. Försök igen när det är tillbaka."/>
   <translation tag="The updater stopped. Try the update again." sv="Uppdateraren stannade. Försök uppdatera igen."/>
+  <translation tag="The usual range for direct drive"/>
+  <translation tag="The usual range with a Bowden tube"/>
   <translation tag="The usual speeds for outer walls" sv="De vanliga hastigheterna för ytterväggar"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." sv="Vikten sparades på kanalen men inte i spolregistret."/>
   <translation tag="The {0} motor was not measured: {1}." sv="Motorn {0} mättes inte: {1}."/>
@@ -6509,6 +6523,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." sv="Skrivaren ser ut som en {} ({}% säkerhet), men är konfigurerad som en {}. Fel typ tillämpar felaktiga alternativ och förinställningar före utskrift."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." sv="Skrivaren ser ut som en {} ({}% säkerhet). När du väljer modellen aktiveras dess alternativ och förinställningar före utskrift."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." sv="Skrivaren kör en olinjär modell för tryckkompensation och ett klassiskt K-torn skulle skriva över en del av den. Använd den olinjära justeraren."/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
   <translation tag="This printer sets the active spool itself" sv="Den här skrivaren ställer själv in den aktiva spolen"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" sv="Skrivarens INDX-makron saknas: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." sv="Skrivarens Klipper-version kan inte återuppta en utskrift säkert."/>
@@ -7831,6 +7846,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." sv="±{:.2f} mm. För litet för att skilja från mätfelet."/>
   <translation tag="· changed" sv="· ändrad"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." sv="• Bärnstensfärgad: avläsningen stämmer inte med var filamentet borde vara."/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows."/>
+  <translation tag="• At {}: no sliced print to take a speed from."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." sv="• Under 100 %: extrudern drar mindre än kugghjulet matar fram."/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." sv="• Klickljud mot slutet är normalt. Du kan avbryta då och ändå välja."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." sv="• Avstängd: ignoreras tills den slås på igen, och den fasta programvaran minns det."/>
@@ -7840,6 +7858,7 @@
   <translation tag="• Look for fine, even vertical lines." sv="• Leta efter fina, jämna vertikala linjer."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." sv="• Markeringar på Z-sidan: 5, 10, 15 och 20 mm höjd för att lokalisera en defekt."/>
   <translation tag="• Numbers are mm/s, as on the part." sv="• Siffrorna är mm/s, som på delen."/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." sv="• Skriver ut märkta ytor, var och en med högre flöde. Du trycker på den bästa."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." sv="• Skriver ut en del med sex märkta band, vart och ett med egen hastighet. Du trycker på de rena."/>
   <translation tag="• Ripples right after a corner do not count." sv="• Vågor direkt efter ett hörn räknas inte."/>

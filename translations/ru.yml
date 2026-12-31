@@ -59,6 +59,7 @@ translations:
   'Reading the cube': 'Как читать куб'
   'A 25 mm cube that shows how your printer measures and prints.': 'Куб 25 мм показывает точность размеров и качество печати принтера.'
   • Numbers are mm/s, as on the part.: '• Числа в mm/s, как на детали.'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Печатает подписанные участки, каждый с большим потоком. Вы выбираете лучший.'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Печатает деталь с шестью подписанными полосами, каждая на своей скорости. Вы отмечаете чистые.'
   • Ripples right after a corner do not count.: '• Волны сразу после угла не считаются.'
@@ -372,6 +373,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: На этом шлюзе идёт печать. HelixScreen очистил свою копию; после окончания печати очистите его снова.
   A print is running. Apply the result after it ends.: Идёт печать. Примените результат после её завершения.
   A print is running. Restart Klipper after it ends.: "Идёт печать. Перезапустите Klipper после её окончания."
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: Идёт печать. Повторите, когда она закончится.
   A print started: 'Началась печать'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "Печать началась, когда катушки отмечены как лежащие на столе. Если они всё ещё там, немедленно остановите принтер аварийной остановкой."
@@ -2332,6 +2334,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: "Быстрые участки печатаются на {}, {} из лимита {} в {}."
   'Fast: {}, {}.': "Быстро: {}, {}."
   Fat and ribbed: 'Толстый и ребристый'
+  Fat tip: ''
   Favorites: 'Избранное'
   Feature not available: Функция недоступна
   'Features: ': 'Функции: '
@@ -2476,6 +2479,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: 'Находит скорости внешних стенок без тонких вертикальных линий.'
   Finds the filament cutter's position: "Находит положение резака филамента"
   Finds the speeds that leave fine vertical lines: 'Находит скорости, оставляющие тонкие вертикальные линии'
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: Точно
   Fine Inner: Точно (внутренний)
   Fine Outer: Точно (внешний)
@@ -2611,6 +2615,7 @@ translations:
   : "Игра окончена!\nСчёт: {}\nНажмите, чтобы начать заново"
   Gantry leveling failed: Ошибка выравнивания портала
   Gap between home screen widgets: Промежуток между виджетами главного экрана
+  Gaps at the tip: ''
   Gate: Шлюз
   Gates: Шлюзы
   Gateway: 'Шлюз'
@@ -3109,6 +3114,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "Оцените переднюю сторону, быструю. Отметьте высоту, где она выглядит чище всего; осветите её сбоку, различия невелики."
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "Оцените левую сторону, где башня переключается между медленной и быстрой печатью. Отметьте высоту, где эти переходы выглядят чище всего."
+  Judge the printed Vs: ''
   Judge the printed part: 'Оценить напечатанную деталь'
   Just now: Только что
   Just queued: 'Только что в очереди'
@@ -3967,6 +3973,7 @@ translations:
   None of these: 'Ни один из них'
   Nonlinear: "Нелинейный"
   Nonlinear Pressure Advance: "Нелинейный Pressure Advance"
+  Nonlinear model: ''
   Nonlinear offset: "Нелинейное смещение"
   Nonlinear pressure advance saved: "Нелинейный Pressure Advance сохранён"
   Normal: Обычная
@@ -4195,6 +4202,7 @@ translations:
   OpenAMS manages this spool's link: "Привязкой этой катушки управляет OpenAMS"
   This filament system has no tip forming to tune: 'У этой системы подачи нет настраиваемого формирования кончика'
   This filament system keeps its own spool records: "Эта система подачи филамента сама ведёт записи о катушках"
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: "Этот принтер сам задаёт активную катушку"
   Opened: Открыта
   Operation: 'Операция'
@@ -4562,6 +4570,7 @@ translations:
   Print status: Статус печати
   Print the first-layer test?: Напечатать тест первого слоя?
   Print the max flow test?: 'Напечатать тест макс. потока?'
+  Print the pressure advance test?: ''
   Print the ring: Напечатать кольцо
   Print the ring again?: Напечатать кольцо снова?
   Print the ring?: Напечатать кольцо?
@@ -5259,6 +5268,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Сохраняет в конфигурации Klipper и перезапускает Klipper."
   Saves to Klipper config and restarts firmware.: Сохраняет в конфигурацию Klipper и перезапускает прошивку.
   'Saves to Spoolman spool #{}': 'Сохраняется в катушку Spoolman #{}'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: 'Будет сохранено в {}.'
   Saves when the filament operation finishes.: 'Сохранится после завершения операции с филаментом.'
   Saves when the filament operation on {} finishes.: 'Сохранится после завершения операции с филаментом: {}.'
@@ -5479,6 +5489,7 @@ translations:
   Share Screen: 'Поделиться экраном'
   Share Usage Data: Делиться данными использования
   'Share this code in Discord or support:': 'Поделитесь этим кодом в Discord или с поддержкой:'
+  Sharp, no gaps: ''
   Sheet Label Print: Печать этикеток на листе
   Shelf A: Полка A
   Show: Показать
@@ -5900,6 +5911,7 @@ translations:
   Tap anywhere if this text is right-side up: Нажмите в любом месте, если текст расположен правильно
   Tap anywhere to begin: Нажмите в любом месте для начала
   Tap anywhere to begin calibration: Нажмите в любом месте для начала калибровки
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: "Нажмите на полосу, которая выглядит лучше всего"
   Tap the bed's back-left corner: Нажмите на задний левый угол стола
   Tap the bed's back-right corner: Нажмите на задний правый угол стола
@@ -6224,6 +6236,7 @@ translations:
   The hub is clear. {} can load now.: 'Хаб свободен. {} теперь можно загрузить.'
   "The label didn't print: {}": "Этикетка не напечатана: {}"
   The lane did not reach the toolhead: 'Канал не дошёл до печатающей головки'
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: 'Канал забудет эту катушку. Ничего не выгружается.'
   The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
   The lane is loaded. Resume the print?: 'Канал загружен. Продолжить печать?'
@@ -6357,6 +6370,7 @@ translations:
   The printer did not say whether it is printing. Try again.: 'Принтер не сообщил, идёт ли печать. Повторите попытку.'
   The printer did not start the print.: Принтер не начал печать.
   The printer did not start the tower.: "Принтер не запустил башню."
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: 'Принтер не знает этот материал, поэтому Бесконечная катушка не может подобрать ей пару.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'Принтер выдавливает пластик в углу и повторяет, пока показания не сойдутся. Ничего не нужно оценивать на глаз.'
   The printer extrudes slowly, then you measure again: 'Принтер медленно выдавливает, затем вы измеряете снова'
@@ -6557,6 +6571,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'Программа обновления не смогла загрузить или проверить выпуск. Повторите попытку позже.'
   The updater couldn't join WiFi. Try again when it's back.: 'Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится.'
   The updater stopped. Try the update again.: 'Программа обновления остановилась. Повторите обновление.'
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: 'Обычные скорости внешних стенок'
   The weight was saved on the lane, but not in the spool registry.: 'Вес сохранён в канале, но не в реестре катушек.'
   'The {0} motor was not measured: {1}.': 'Мотор {0} не измерен: {1}.'
@@ -8046,6 +8062,9 @@ translations:
   RUNNING: "РАБОТАЕТ"
   NOT AVAILABLE HERE: "ЗДЕСЬ НЕДОСТУПНО"
   The plugin didn't say why.: "Плагин не указал причину."
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня.'
   • It never means the nozzle over-extrudes.: '• Это никогда не означает переэкструзию сопла.'
   · changed: '· изменено'

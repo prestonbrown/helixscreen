@@ -270,6 +270,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ja="このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。"/>
   <translation tag="A print is running. Apply the result after it ends." ja="印刷中です。終了後に結果を適用してください。"/>
   <translation tag="A print is running. Restart Klipper after it ends." ja="印刷中です。終了後に Klipper を再起動してください。"/>
+  <translation tag="A print is running. Save the result after it ends."/>
   <translation tag="A print is running. Try again when it ends." ja="印刷中です。終了してからもう一度お試しください。"/>
   <translation tag="A print started" ja="印刷が開始されました"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." ja="スプールがベッド上にあるとされている状態で印刷が開始されました。まだ置かれている場合は、今すぐ緊急停止でプリンターを止めてください。"/>
@@ -2158,6 +2159,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." ja="高速部分は{}、{}で印刷します({}の上限{})。"/>
   <translation tag="Fast: {}, {}." ja="高速: {}、{}。"/>
   <translation tag="Fat and ribbed" ja="太くて段がある"/>
+  <translation tag="Fat tip"/>
   <translation tag="Favorites" ja="お気に入り"/>
   <translation tag="Feature not available" ja="この機能は利用できません"/>
   <translation tag="Features: " ja="機能: "/>
@@ -2300,6 +2302,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." ja="細い縦線が出ない外壁の速度を見つけます。"/>
   <translation tag="Finds the filament cutter&apos;s position" ja="フィラメントカッターの位置を検出します"/>
   <translation tag="Finds the speeds that leave fine vertical lines" ja="細い縦線が出る速度を見つけます"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament."/>
   <translation tag="Fine" ja="微動"/>
   <translation tag="Fine Inner" ja="微動・内側"/>
   <translation tag="Fine Outer" ja="微動・外側"/>
@@ -2436,6 +2439,7 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" ja="ゲームオーバー！&#10;スコア: {}&#10;タップでリスタート"/>
   <translation tag="Gantry leveling failed" ja="ガントリーレベリングに失敗しました"/>
   <translation tag="Gap between home screen widgets" ja="ホーム画面ウィジェット間の余白"/>
+  <translation tag="Gaps at the tip"/>
   <translation tag="Gate" ja="ゲート"/>
   <translation tag="Gates" ja="ゲート"/>
   <translation tag="Gateway" ja="ゲートウェイ"/>
@@ -2928,6 +2932,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ja="WiFi に接続すると、有線ネットワークが切断されます。"/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ja="手前側（高速側）を確認してください。最もきれいに見える高さを控えます。差はわずかなので、横から光を当ててください。"/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ja="左側（タワーが低速と高速で切り替わる部分）を確認してください。その切り替わりが最もきれいに見える高さを控えます。"/>
+  <translation tag="Judge the printed Vs"/>
   <translation tag="Judge the printed part" ja="印刷した部品を判定"/>
   <translation tag="Just now" ja="たった今"/>
   <translation tag="Just queued" ja="たった今キューへ追加"/>
@@ -3794,6 +3799,7 @@
   <translation tag="None of these" ja="どれでもない"/>
   <translation tag="Nonlinear" ja="非線形"/>
   <translation tag="Nonlinear Pressure Advance" ja="非線形 Pressure Advance"/>
+  <translation tag="Nonlinear model"/>
   <translation tag="Nonlinear offset" ja="非線形オフセット"/>
   <translation tag="Nonlinear pressure advance saved" ja="非線形 Pressure Advance を保存しました"/>
   <translation tag="Normal" ja="標準"/>
@@ -4377,6 +4383,7 @@
   <translation tag="Print the cube?" ja="キューブを印刷しますか？"/>
   <translation tag="Print the first-layer test?" ja="1層目テストを印刷しますか？"/>
   <translation tag="Print the max flow test?" ja="最大流量テストを印刷しますか?"/>
+  <translation tag="Print the pressure advance test?"/>
   <translation tag="Print the ring" ja="リングを印刷"/>
   <translation tag="Print the ring again?" ja="リングをもう一度印刷しますか？"/>
   <translation tag="Print the ring?" ja="リングを印刷しますか？"/>
@@ -5071,6 +5078,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." ja="Klipper の設定に保存し、Klipper を再起動します。"/>
   <translation tag="Saves to Klipper config and restarts firmware." ja="Klipper 設定に保存してファームウェアを再起動します。"/>
   <translation tag="Saves to Spoolman spool #{}" ja="Spoolman スプール #{} に保存"/>
+  <translation tag="Saves to the printer config, for every filament."/>
   <translation tag="Saves to {}." ja="{}に保存されます。"/>
   <translation tag="Saves when the filament operation finishes." ja="フィラメント操作の完了時に保存します。"/>
   <translation tag="Saves when the filament operation on {} finishes." ja="{} のフィラメント操作の完了時に保存します。"/>
@@ -5288,6 +5296,7 @@
   <translation tag="Share Screen" ja="画面を共有"/>
   <translation tag="Share Usage Data" ja="使用データを共有"/>
   <translation tag="Share this code in Discord or support:" ja="このコードをDiscordまたはサポートで共有してください:"/>
+  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" ja="シートラベル印刷"/>
   <translation tag="Shelf A" ja="棚A"/>
   <translation tag="Show" ja="表示"/>
@@ -5720,6 +5729,7 @@
   <translation tag="Tap anywhere if this text is right-side up" ja="この文字が正しい向きならどこかをタップ"/>
   <translation tag="Tap anywhere to begin" ja="どこかをタップして開始"/>
   <translation tag="Tap anywhere to begin calibration" ja="どこかをタップしてキャリブレーション開始"/>
+  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" ja="一番よく見える帯をタップ"/>
   <translation tag="Tap the bed&apos;s back-left corner" ja="ベッドの奥左の角をタップ"/>
   <translation tag="Tap the bed&apos;s back-right corner" ja="ベッドの奥右の角をタップ"/>
@@ -6035,6 +6045,7 @@
   <translation tag="The label didn&apos;t print: {}" ja="ラベルを印刷できませんでした: {}"/>
   <translation tag="The lane did not reach the toolhead" ja="レーンがツールヘッドに届きませんでした"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" ja="レーンのツールヘッドが切り替わらなかったため、何もロードしていません"/>
+  <translation tag="The lane did not take the value."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ja="レーンはこのスプールの情報を消去します。排出は行いません。"/>
   <translation tag="The lane is empty and ready for a new spool." ja="レーンは空で、新しいスプールを入れられます。"/>
   <translation tag="The lane is loaded. Resume the print?" ja="レーンを装填しました。印刷を再開しますか?"/>
@@ -6158,6 +6169,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." ja="プリンターが印刷中かどうかを返しませんでした。もう一度お試しください。"/>
   <translation tag="The printer did not start the print." ja="プリンターは印刷を開始しませんでした。"/>
   <translation tag="The printer did not start the tower." ja="プリンターがタワーを開始しませんでした。"/>
+  <translation tag="The printer does not report its pressure advance."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ja="プリンターはこの素材を認識していないため、エンドレススプールでペアにできません。"/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." ja="プリンターは隅で押出しを行い、測定値が一致するまで繰り返します。目視での判断は不要です。"/>
   <translation tag="The printer extrudes slowly, then you measure again" ja="プリンターがゆっくり押し出した後、もう一度測る"/>
@@ -6362,6 +6374,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ja="更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ja="更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。"/>
   <translation tag="The updater stopped. Try the update again." ja="更新ツールが停止しました。もう一度更新してください。"/>
+  <translation tag="The usual range for direct drive"/>
+  <translation tag="The usual range with a Bowden tube"/>
   <translation tag="The usual speeds for outer walls" ja="外壁の通常の速度"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ja="重量はレーンに保存されましたが、スプールレジストリには保存されていません。"/>
   <translation tag="The {0} motor was not measured: {1}." ja="{0} モーターは測定されませんでした: {1}。"/>
@@ -6486,6 +6500,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." ja="このプリンターは {} のようです（信頼度 {}%）が、{} として設定されています。誤ったタイプでは不正確な印刷前オプションとプリセットが適用されます。"/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." ja="このプリンターは {} のようです（信頼度 {}%）。モデルを選択すると、印刷前オプションとプリセットが有効になります。"/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." ja="このプリンターは非線形のPressure advanceモデルを使用しており、従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
   <translation tag="This printer sets the active spool itself" ja="このプリンターは使用中のスプールを自身で設定します"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" ja="このプリンターのINDXマクロに不足があります: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." ja="このプリンターのKlipperは印刷を安全に再開できません。"/>
@@ -7798,6 +7813,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." ja="±{:.2f} mm。測定誤差と区別できないほど小さい値です。"/>
   <translation tag="· changed" ja="· 変更あり"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ja="• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。"/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows."/>
+  <translation tag="• At {}: no sliced print to take a speed from."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ja="• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。"/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." ja="• 終盤にカチカチ鳴るのは正常です。そこでキャンセルしても選べます。"/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ja="• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。"/>
@@ -7807,6 +7825,7 @@
   <translation tag="• Look for fine, even vertical lines." ja="• 細く均一な縦線を探します。"/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ja="• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。"/>
   <translation tag="• Numbers are mm/s, as on the part." ja="• 数値は印刷物と同じ mm/s です。"/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." ja="• 流量を上げながらラベル付きのパッチを印刷します。最も良いものをタップします。"/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." ja="• 速度の異なる6つのラベル付きの帯がある部品を印刷します。きれいな帯をタップします。"/>
   <translation tag="• Ripples right after a corner do not count." ja="• 角の直後の波は数えません。"/>

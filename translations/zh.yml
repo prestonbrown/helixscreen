@@ -59,6 +59,7 @@ translations:
   'Reading the cube': '查看方块'
   'A 25 mm cube that shows how your printer measures and prints.': '25 mm 方块，用于检查打印机的尺寸和打印质量。'
   • Numbers are mm/s, as on the part.: '• 数字单位为 mm/s，与零件上一致。'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• 打印带标签的方块，流量依次提高。点选最好的一块。'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 打印一个有六段标签区域的零件，每段速度不同。点选干净的。'
   • Ripples right after a corner do not count.: '• 转角后紧接着的波纹不算。'
@@ -372,6 +373,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。
   A print is running. Apply the result after it ends.: 正在打印。请在打印结束后应用结果。
   A print is running. Restart Klipper after it ends.: "正在打印。结束后请重启 Klipper。"
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: '正在打印。请在结束后重试。'
   A print started: '打印已开始'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "在料盘仍标记为放在热床上时开始了打印。如果料盘还在，请立即用紧急停止停下打印机。"
@@ -2332,6 +2334,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: "快速段以 {} 打印,{}({}上限 {})。"
   'Fast: {}, {}.': "快速:{},{}。"
   Fat and ribbed: '粗且有条纹'
+  Fat tip: ''
   Favorites: '收藏'
   Feature not available: 功能不可用
   'Features: ': '特性: '
@@ -2476,6 +2479,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: '找出不留细竖线的外墙速度。'
   Finds the filament cutter's position: "确定耗材切刀的位置"
   Finds the speeds that leave fine vertical lines: '找出会留下细竖纹的速度'
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: 细调
   Fine Inner: 细调内圈
   Fine Outer: 细调外圈
@@ -2611,6 +2615,7 @@ translations:
   : "游戏结束！\n得分：{}\n点按重新开始"
   Gantry leveling failed: 龙门调平失败
   Gap between home screen widgets: 主屏小组件之间的间隙
+  Gaps at the tip: ''
   Gate: 通道
   Gates: 通道
   Gateway: '网关'
@@ -3109,6 +3114,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "评判正面，即快速侧。记下它看起来最干净的高度；从侧面打光，差别很小。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "评判左侧，即测试塔在慢速和快速之间切换的位置。记下这些变化看起来最干净的高度。"
+  Judge the printed Vs: ''
   Judge the printed part: '评判已打印的零件'
   Just now: 刚刚
   Just queued: '刚刚加入队列'
@@ -3967,6 +3973,7 @@ translations:
   None of these: '都不是'
   Nonlinear: "非线性"
   Nonlinear Pressure Advance: "非线性压力提前"
+  Nonlinear model: ''
   Nonlinear offset: "非线性偏移"
   Nonlinear pressure advance saved: "非线性压力提前已保存"
   Normal: 正常
@@ -4195,6 +4202,7 @@ translations:
   OpenAMS manages this spool's link: "此料盘的关联由 OpenAMS 管理"
   This filament system has no tip forming to tune: '此耗材系统没有可调整的尖端成型'
   This filament system keeps its own spool records: "此耗材系统自行管理料盘记录"
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: "此打印机自行设置当前料盘"
   Opened: 已打开
   Operation: '操作'
@@ -4562,6 +4570,7 @@ translations:
   Print status: 打印状态
   Print the first-layer test?: 打印首层测试？
   Print the max flow test?: '打印最大流量测试？'
+  Print the pressure advance test?: ''
   Print the ring: '打印圆环'
   Print the ring again?: '再次打印圆环？'
   Print the ring?: '打印圆环？'
@@ -5259,6 +5268,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "保存到 Klipper 配置并重启 Klipper。"
   Saves to Klipper config and restarts firmware.: 保存到 Klipper 配置并重启固件。
   'Saves to Spoolman spool #{}': '保存到 Spoolman 料盘 #{}'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: '将保存到{}。'
   Saves when the filament operation finishes.: '耗材操作完成后保存。'
   Saves when the filament operation on {} finishes.: '{} 的耗材操作完成后保存。'
@@ -5479,6 +5489,7 @@ translations:
   Share Screen: '共享屏幕'
   Share Usage Data: 共享使用数据
   'Share this code in Discord or support:': 请将此代码分享至 Discord 或支持渠道：
+  Sharp, no gaps: ''
   Sheet Label Print: 标签纸打印
   Shelf A: 货架A
   Show: '显示'
@@ -5900,6 +5911,7 @@ translations:
   Tap anywhere if this text is right-side up: 如果文字方向正确请点击任意位置
   Tap anywhere to begin: 点击任意位置开始
   Tap anywhere to begin calibration: 点击任意位置开始校准
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: "点按看起来最好的条带"
   Tap the bed's back-left corner: 点击热床的左后角
   Tap the bed's back-right corner: 点击热床的右后角
@@ -6224,6 +6236,7 @@ translations:
   The hub is clear. {} can load now.: '集线器已空闲。{}现在可以加载。'
   "The label didn't print: {}": "标签未打印：{}"
   The lane did not reach the toolhead: '耗材通道未到达工具头'
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: '耗材通道将忘记此料盘。不会卸载耗材。'
   The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane is loaded. Resume the print?: '耗材通道已加载。恢复打印?'
@@ -6357,6 +6370,7 @@ translations:
   The printer did not say whether it is printing. Try again.: '打印机未报告是否正在打印。请重试。'
   The printer did not start the print.: '打印机未开始打印。'
   The printer did not start the tower.: "打印机未启动测试塔。"
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: '打印机不认识此材料，因此无限料盘无法为其配对。'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: '打印机在角落挤出并重复，直到读数一致为止。你无需用肉眼判断任何东西。'
   The printer extrudes slowly, then you measure again: '打印机缓慢挤出，然后重新测量'
@@ -6557,6 +6571,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '更新程序无法下载或验证该版本。请稍后重试。'
   The updater couldn't join WiFi. Try again when it's back.: '更新程序无法连接 WiFi。WiFi 恢复后请重试。'
   The updater stopped. Try the update again.: '更新程序已停止。请重新尝试更新。'
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: '外墙的常用速度'
   The weight was saved on the lane, but not in the spool registry.: '重量已保存到耗材通道，但未保存到料盘注册表。'
   'The {0} motor was not measured: {1}.': '{0} 电机未测量：{1}。'
@@ -8046,6 +8062,9 @@ translations:
   RUNNING: "运行中"
   NOT AVAILABLE HERE: "此处不可用"
   The plugin didn't say why.: "插件未说明原因。"
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 低于 100%：挤出机拉入的少于齿轮送出的。'
   • It never means the nozzle over-extrudes.: '• 这从不表示喷嘴挤出过量。'
   · changed: '· 已更改'

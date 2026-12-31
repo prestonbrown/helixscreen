@@ -59,6 +59,7 @@ translations:
   'Reading the cube': 'De kubus aflezen'
   'A 25 mm cube that shows how your printer measures and prints.': 'Een kubus van 25 mm die laat zien hoe maatvast en netjes je printer print.'
   • Numbers are mm/s, as on the part.: '• De getallen zijn mm/s, zoals op het onderdeel.'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Print gelabelde vlakken, elk met een hogere flow. Jij tikt op het beste.'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Print één onderdeel met zes gelabelde banden, elk op een eigen snelheid. Jij tikt op de schone.'
   • Ripples right after a corner do not count.: '• Rimpels vlak na een hoek tellen niet mee.'
@@ -366,6 +367,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: Er loopt een print op deze gate. HelixScreen heeft zijn eigen kopie gewist; wis hem opnieuw zodra de print klaar is.
   A print is running. Apply the result after it ends.: Er loopt een print. Pas het resultaat toe als die klaar is.
   A print is running. Restart Klipper after it ends.: "Er loopt een print. Start Klipper opnieuw als die klaar is."
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: Er loopt een print. Probeer het opnieuw als die klaar is.
   A print started: Er is een print gestart
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: Er is een print gestart terwijl spoelen als 'op het bed' gemarkeerd staan. Liggen ze er nog, stop de printer dan nu met de noodstop.
@@ -2339,6 +2341,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: Snelle delen printen op {}, {} van de {}-limiet van {}.
   'Fast: {}, {}.': 'Snel: {}, {}.'
   Fat and ribbed: Dik en geribbeld
+  Fat tip: ''
   Favorites: Favorieten
   Feature not available: Functie niet beschikbaar
   'Features: ': 'Functies: '
@@ -2482,6 +2485,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: 'Zoekt snelheden voor buitenwanden zonder fijne verticale lijnen.'
   Finds the filament cutter's position: Vindt de positie van de filamentsnijder
   Finds the speeds that leave fine vertical lines: Vindt de snelheden die fijne verticale lijnen geven
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: Fijn
   Fine Inner: Fijn binnen
   Fine Outer: Fijn buiten
@@ -2624,6 +2628,7 @@ translations:
     Tik om opnieuw te starten'
   Gantry leveling failed: Gantry levelen mislukt
   Gap between home screen widgets: Ruimte tussen widgets op het startscherm
+  Gaps at the tip: ''
   Gate: Gate
   Gates: Gates
   Gateway: Gateway
@@ -3123,6 +3128,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Beoordeel de voorkant, de snelle kant. Noteer de hoogte waar die het netst oogt; belicht hem van opzij, de verschillen zijn klein.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Beoordeel de linkerkant, waar de toren wisselt tussen langzaam en snel. Noteer de hoogte waar die wisselingen het netst ogen.
+  Judge the printed Vs: ''
   Judge the printed part: 'Geprint onderdeel beoordelen'
   Just now: Zojuist
   Just queued: Net in de wachtrij
@@ -4053,6 +4059,7 @@ translations:
   None of these: 'Geen van deze'
   Nonlinear: Niet-lineair
   Nonlinear Pressure Advance: Niet-lineaire pressure advance
+  Nonlinear model: ''
   Nonlinear offset: Niet-lineaire offset
   Nonlinear pressure advance saved: Niet-lineaire pressure advance opgeslagen
   Normal: Normaal
@@ -4280,6 +4287,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS beheert de koppeling van deze spoel
   This filament system has no tip forming to tune: Dit filamentsysteem heeft geen tipvorming om af te stellen
   This filament system keeps its own spool records: Dit filamentsysteem houdt zijn eigen spoelgegevens bij
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: Deze printer stelt de actieve spoel zelf in
   Opened: Geopend
   Operation: Bewerking
@@ -4651,6 +4659,7 @@ translations:
   Print status: Printstatus
   Print the first-layer test?: De eerstelaagtest printen?
   Print the max flow test?: 'De max-flowtest printen?'
+  Print the pressure advance test?: ''
   Print the ring: Ring printen
   Print the ring again?: Ring opnieuw printen?
   Print the ring?: Ring printen?
@@ -5355,6 +5364,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Slaat op in de Klipper-configuratie en herstart Klipper."
   Saves to Klipper config and restarts firmware.: Slaat op in Klipper-config en herstart de firmware.
   'Saves to Spoolman spool #{}': 'Slaat op in Spoolman-spoel #{}'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: 'Wordt opgeslagen op {}.'
   Saves when the filament operation finishes.: Wordt opgeslagen als de filamentactie klaar is.
   Saves when the filament operation on {} finishes.: Wordt opgeslagen als de filamentactie op {} klaar is.
@@ -5574,6 +5584,7 @@ translations:
   Share Screen: Scherm delen
   Share Usage Data: Gebruiksgegevens delen
   'Share this code in Discord or support:': 'Deel deze code in Discord of bij support:'
+  Sharp, no gaps: ''
   Sheet Label Print: Vellabel printen
   Shelf A: Plank A
   Show: Tonen
@@ -5997,6 +6008,7 @@ translations:
   Tap anywhere if this text is right-side up: Tik ergens als deze tekst rechtop staat
   Tap anywhere to begin: Tik ergens om te beginnen
   Tap anywhere to begin calibration: Tik ergens om de kalibratie te starten
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: Tik op de band die er het best uitziet
   Tap the bed's back-left corner: Tik op de linkerachterhoek van het bed
   Tap the bed's back-right corner: Tik op de rechterachterhoek van het bed
@@ -6319,6 +6331,7 @@ translations:
   The hub is clear. {} can load now.: De hub is vrij. {} kan nu laden.
   'The label didn''t print: {}': 'Het label is niet geprint: {}'
   The lane did not reach the toolhead: De baan bereikte de printkop niet
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: De baan vergeet deze spoel. Er wordt niets ontladen.
   The lane is empty and ready for a new spool.: De baan is leeg en klaar voor een nieuwe spoel.
   The lane is loaded. Resume the print?: De baan is geladen. Print hervatten?
@@ -6449,6 +6462,7 @@ translations:
   The printer did not say whether it is printing. Try again.: De printer meldde niet of hij aan het printen is. Probeer het opnieuw.
   The printer did not start the print.: De printer heeft de print niet gestart.
   The printer did not start the tower.: De printer heeft de toren niet gestart.
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: De printer kent dit materiaal niet, dus Eindeloze spoel kan het niet koppelen.
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: De printer extrudeert in een hoek en herhaalt tot de metingen overeenkomen. Je hoeft niets op het oog te beoordelen.
   The printer extrudes slowly, then you measure again: 'De printer extrudeert langzaam, daarna meet je opnieuw'
@@ -6649,6 +6663,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: 'De updater kon de release niet downloaden of verifiëren. Probeer het later opnieuw.'
   The updater couldn't join WiFi. Try again when it's back.: 'De updater kon geen verbinding maken met WiFi. Probeer het opnieuw zodra het terug is.'
   The updater stopped. Try the update again.: 'De updater is gestopt. Probeer de update opnieuw.'
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: 'De gebruikelijke snelheden voor buitenwanden'
   The weight was saved on the lane, but not in the spool registry.: 'Het gewicht is op de baan opgeslagen, maar niet in het spoelenregister.'
   'The {0} motor was not measured: {1}.': 'De {0}-motor is niet gemeten: {1}.'
@@ -8146,6 +8162,9 @@ translations:
   The plugin couldn't install its Klipper module.: De plug-in kon zijn Klipper-module niet installeren.
   The plugin couldn't remove its Klipper module.: De plug-in kon zijn Klipper-module niet verwijderen.
   The plugin didn't say why.: De plug-in gaf geen reden.
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Onder 100%: de extruder trekt minder dan het tandwiel toevoert.'
   • It never means the nozzle over-extrudes.: '• Het betekent nooit dat de nozzle overextrudeert.'
   · changed: '· gewijzigd'

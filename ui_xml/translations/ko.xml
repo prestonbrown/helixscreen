@@ -270,6 +270,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ko="이 게이트에서 출력이 진행 중입니다. HelixScreen 자체 사본은 비웠으며, 출력이 끝나면 다시 비우세요."/>
   <translation tag="A print is running. Apply the result after it ends." ko="출력이 진행 중입니다. 출력이 끝난 후 결과를 적용하세요."/>
   <translation tag="A print is running. Restart Klipper after it ends." ko="출력 중입니다. 끝난 후에 Klipper를 다시 시작하세요."/>
+  <translation tag="A print is running. Save the result after it ends."/>
   <translation tag="A print is running. Try again when it ends." ko="출력 중입니다. 끝난 후 다시 시도하세요."/>
   <translation tag="A print started" ko="출력이 시작되었습니다"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." ko="베드 위에 스풀이 올려진 상태로 표시된 채 출력이 시작되었습니다. 아직 베드에 있다면 지금 비상 정지(E-stop)로 프린터를 멈추세요."/>
@@ -2158,6 +2159,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." ko="고속 구간은 {3}의 한계치인 {2}의 {1} 수준인 {0} 속도로 출력됩니다."/>
   <translation tag="Fast: {}, {}." ko="빠름: {}, {}."/>
   <translation tag="Fat and ribbed" ko="굵고 주름짐"/>
+  <translation tag="Fat tip"/>
   <translation tag="Favorites" ko="즐겨찾기"/>
   <translation tag="Feature not available" ko="기능을 사용할 수 없음"/>
   <translation tag="Features: " ko="기능: "/>
@@ -2300,6 +2302,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." ko="가는 세로 줄 없이 출력되는 외벽 속도를 찾습니다."/>
   <translation tag="Finds the filament cutter&apos;s position" ko="필라멘트 커터의 위치를 찾습니다"/>
   <translation tag="Finds the speeds that leave fine vertical lines" ko="미세한 세로 줄무늬가 생기는 속도를 찾습니다"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament."/>
   <translation tag="Fine" ko="정밀하게"/>
   <translation tag="Fine Inner" ko="정밀하게 (내부)"/>
   <translation tag="Fine Outer" ko="정밀하게 (외부)"/>
@@ -2436,6 +2439,7 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" ko="게임 오버!&#10;점수: {}&#10;다시 시작하려면 누르세요"/>
   <translation tag="Gantry leveling failed" ko="갠트리 수평 보정 실패"/>
   <translation tag="Gap between home screen widgets" ko="홈 화면 위젯 간격"/>
+  <translation tag="Gaps at the tip"/>
   <translation tag="Gate" ko="게이트"/>
   <translation tag="Gates" ko="게이트"/>
   <translation tag="Gateway" ko="게이트웨이"/>
@@ -2928,6 +2932,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ko="WiFi에 연결하면 유선 네트워크 연결이 끊어집니다."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ko="고속 구간인 전면을 확인하세요. 측면에서 빛을 비춰 가장 깔끔하게 출력된 높이를 기록하세요(차이가 미세합니다)."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ko="타워에서 저속과 고속이 전환되는 왼쪽 면을 확인하세요. 전환 구간이 가장 깔끔하게 출력된 높이를 기록하세요."/>
+  <translation tag="Judge the printed Vs"/>
   <translation tag="Judge the printed part" ko="출력한 부품 평가"/>
   <translation tag="Just now" ko="방금 전"/>
   <translation tag="Just queued" ko="방금 대기열에 추가됨"/>
@@ -3794,6 +3799,7 @@
   <translation tag="None of these" ko="해당 없음"/>
   <translation tag="Nonlinear" ko="비선형"/>
   <translation tag="Nonlinear Pressure Advance" ko="비선형 압력 선행 (Nonlinear Pressure Advance)"/>
+  <translation tag="Nonlinear model"/>
   <translation tag="Nonlinear offset" ko="비선형 오프셋"/>
   <translation tag="Nonlinear pressure advance saved" ko="비선형 압력 선행 저장됨"/>
   <translation tag="Normal" ko="보통"/>
@@ -4377,6 +4383,7 @@
   <translation tag="Print the cube?" ko="블록을 출력할까요?"/>
   <translation tag="Print the first-layer test?" ko="첫 레이어 테스트를 출력할까요?"/>
   <translation tag="Print the max flow test?" ko="최대 유량 테스트를 출력할까요?"/>
+  <translation tag="Print the pressure advance test?"/>
   <translation tag="Print the ring" ko="링 출력"/>
   <translation tag="Print the ring again?" ko="링을 다시 출력할까요?"/>
   <translation tag="Print the ring?" ko="링을 출력할까요?"/>
@@ -5071,6 +5078,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." ko="Klipper 설정에 저장하고 Klipper를 재시작합니다."/>
   <translation tag="Saves to Klipper config and restarts firmware." ko="Klipper 구성에 저장하고 펌웨어를 재시작합니다."/>
   <translation tag="Saves to Spoolman spool #{}" ko="Spoolman 스풀 #{}에 저장"/>
+  <translation tag="Saves to the printer config, for every filament."/>
   <translation tag="Saves to {}." ko="{}에 저장됩니다."/>
   <translation tag="Saves when the filament operation finishes." ko="필라멘트 작업이 완료되면 저장됩니다."/>
   <translation tag="Saves when the filament operation on {} finishes." ko="{}의 필라멘트 작업이 완료되면 저장됩니다."/>
@@ -5288,6 +5296,7 @@
   <translation tag="Share Screen" ko="화면 공유"/>
   <translation tag="Share Usage Data" ko="사용 데이터 공유"/>
   <translation tag="Share this code in Discord or support:" ko="Discord 또는 고객 지원에 이 코드를 공유하세요:"/>
+  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" ko="시트 라벨 인쇄"/>
   <translation tag="Shelf A" ko="선반 A"/>
   <translation tag="Show" ko="보기"/>
@@ -5720,6 +5729,7 @@
   <translation tag="Tap anywhere if this text is right-side up" ko="이 글자가 똑바로 보이면 화면 아무 곳이나 누르세요"/>
   <translation tag="Tap anywhere to begin" ko="시작하려면 아무 곳이나 누르세요"/>
   <translation tag="Tap anywhere to begin calibration" ko="보정을 시작하려면 아무 곳이나 누르세요"/>
+  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" ko="가장 잘 출력된 구간을 누르세요"/>
   <translation tag="Tap the bed&apos;s back-left corner" ko="베드의 좌측 후면 모서리를 누르세요"/>
   <translation tag="Tap the bed&apos;s back-right corner" ko="베드의 우측 후면 모서리를 누르세요"/>
@@ -6035,6 +6045,7 @@
   <translation tag="The label didn&apos;t print: {}" ko="라벨이 인쇄되지 않았습니다: {}"/>
   <translation tag="The lane did not reach the toolhead" ko="레인의 필라멘트가 툴헤드에 도달하지 못했습니다"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" ko="레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"/>
+  <translation tag="The lane did not take the value."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ko="레인에서 이 스풀 정보를 해제합니다. 언로드는 하지 않습니다."/>
   <translation tag="The lane is empty and ready for a new spool." ko="레인이 비어 있으며 새 스풀을 장착할 수 있습니다."/>
   <translation tag="The lane is loaded. Resume the print?" ko="레인이 로드되었습니다. 출력을 재개할까요?"/>
@@ -6158,6 +6169,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." ko="프린터에서 출력 상태 응답이 없습니다. 다시 시도하세요."/>
   <translation tag="The printer did not start the print." ko="프린터가 출력을 시작하지 않았습니다."/>
   <translation tag="The printer did not start the tower." ko="프린터가 테스트 타워 출력을 시작하지 못했습니다."/>
+  <translation tag="The printer does not report its pressure advance."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ko="프린터가 이 재질을 인식하지 못해 무한 스풀로 연결할 수 없습니다."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." ko="프린터가 모서리에서 압출하며 측정값이 일치할 때까지 자동으로 반복합니다. 육안으로 판별할 필요가 없습니다."/>
   <translation tag="The printer extrudes slowly, then you measure again" ko="프린터가 천천히 압출한 뒤 다시 측정합니다"/>
@@ -6362,6 +6374,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ko="업데이터가 릴리스를 다운로드하거나 확인하지 못했습니다. 나중에 다시 시도하세요."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ko="업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요."/>
   <translation tag="The updater stopped. Try the update again." ko="업데이터가 중지되었습니다. 업데이트를 다시 시도하세요."/>
+  <translation tag="The usual range for direct drive"/>
+  <translation tag="The usual range with a Bowden tube"/>
   <translation tag="The usual speeds for outer walls" ko="외벽의 일반적인 속도"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ko="무게가 레인에는 저장되었지만 스풀 레지스트리에는 저장되지 않았습니다."/>
   <translation tag="The {0} motor was not measured: {1}." ko="{0} 모터가 측정되지 않았습니다: {1}."/>
@@ -6486,6 +6500,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." ko="이 프린터는 {0} 모델로 보이지만(신뢰도 {1}%), 현재 {2}(으)로 설정되어 있습니다. 모델이 다르면 잘못된 출력 전 옵션과 프리셋이 적용됩니다."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." ko="이 프린터는 {} 모델로 보입니다(신뢰도 {}%). 모델을 선택하면 해당 모델의 출력 전 옵션과 프리셋이 켜집니다."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." ko="이 프린터는 비선형 프레셔 어드밴스 모델을 사용하므로 일반 K 타워를 실행하면 설정 일부가 덮어씌워집니다. 비선형 튜너를 사용하세요."/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
   <translation tag="This printer sets the active spool itself" ko="이 프린터는 활성 스풀을 자체적으로 설정합니다"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" ko="이 프린터의 INDX 매크로가 누락되었습니다: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." ko="이 프린터의 Klipper 버전은 출력을 안전하게 재개할 수 없습니다."/>
@@ -7798,6 +7813,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." ko="±{:.2f} mm. 측정 오차와 구별하기에는 너무 작습니다."/>
   <translation tag="· changed" ko="· 변경됨"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ko="• 호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows."/>
+  <translation tag="• At {}: no sliced print to take a speed from."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ko="• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다."/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." ko="• 끝부분에서 익스트루더 소리가 나는 것은 정상입니다. 그때 취소해도 선택할 수 있습니다."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>
@@ -7807,6 +7825,7 @@
   <translation tag="• Look for fine, even vertical lines." ko="• 가늘고 고른 세로 줄을 찾으세요."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ko="• Z면의 표시: 높이 5, 10, 15, 20 mm. 결함의 높이를 알 수 있습니다."/>
   <translation tag="• Numbers are mm/s, as on the part." ko="• 숫자는 출력물과 같은 mm/s입니다."/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." ko="• 유량을 높여 가며 라벨이 있는 패치를 출력합니다. 가장 좋은 것을 누르세요."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." ko="• 속도가 다른 라벨 구간 6개가 있는 부품을 출력합니다. 깨끗한 구간을 누르세요."/>
   <translation tag="• Ripples right after a corner do not count." ko="• 모서리 바로 뒤의 물결은 세지 않습니다."/>

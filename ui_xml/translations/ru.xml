@@ -309,6 +309,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ru="На этом шлюзе идёт печать. HelixScreen очистил свою копию; после окончания печати очистите его снова."/>
   <translation tag="A print is running. Apply the result after it ends." ru="Идёт печать. Примените результат после её завершения."/>
   <translation tag="A print is running. Restart Klipper after it ends." ru="Идёт печать. Перезапустите Klipper после её окончания."/>
+  <translation tag="A print is running. Save the result after it ends."/>
   <translation tag="A print is running. Try again when it ends." ru="Идёт печать. Повторите, когда она закончится."/>
   <translation tag="A print started" ru="Началась печать"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." ru="Печать началась, когда катушки отмечены как лежащие на столе. Если они всё ещё там, немедленно остановите принтер аварийной остановкой."/>
@@ -2209,6 +2210,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." ru="Быстрые участки печатаются на {}, {} из лимита {} в {}."/>
   <translation tag="Fast: {}, {}." ru="Быстро: {}, {}."/>
   <translation tag="Fat and ribbed" ru="Толстый и ребристый"/>
+  <translation tag="Fat tip"/>
   <translation tag="Favorites" ru="Избранное"/>
   <translation tag="Feature not available" ru="Функция недоступна"/>
   <translation tag="Features: " ru="Функции: "/>
@@ -2351,6 +2353,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." ru="Находит скорости внешних стенок без тонких вертикальных линий."/>
   <translation tag="Finds the filament cutter&apos;s position" ru="Находит положение резака филамента"/>
   <translation tag="Finds the speeds that leave fine vertical lines" ru="Находит скорости, оставляющие тонкие вертикальные линии"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament."/>
   <translation tag="Fine" ru="Точно"/>
   <translation tag="Fine Inner" ru="Точно (внутренний)"/>
   <translation tag="Fine Outer" ru="Точно (внешний)"/>
@@ -2490,6 +2493,7 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" ru="Игра окончена!&#10;Счёт: {}&#10;Нажмите, чтобы начать заново"/>
   <translation tag="Gantry leveling failed" ru="Ошибка выравнивания портала"/>
   <translation tag="Gap between home screen widgets" ru="Промежуток между виджетами главного экрана"/>
+  <translation tag="Gaps at the tip"/>
   <translation tag="Gate" ru="Шлюз"/>
   <translation tag="Gates" ru="Шлюзы"/>
   <translation tag="Gateway" ru="Шлюз"/>
@@ -2982,6 +2986,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." ru="Подключение к Wi-Fi отключает проводную сеть."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." ru="Оцените переднюю сторону, быструю. Отметьте высоту, где она выглядит чище всего; осветите её сбоку, различия невелики."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." ru="Оцените левую сторону, где башня переключается между медленной и быстрой печатью. Отметьте высоту, где эти переходы выглядят чище всего."/>
+  <translation tag="Judge the printed Vs"/>
   <translation tag="Judge the printed part" ru="Оценить напечатанную деталь"/>
   <translation tag="Just now" ru="Только что"/>
   <translation tag="Just queued" ru="Только что в очереди"/>
@@ -3848,6 +3853,7 @@
   <translation tag="None of these" ru="Ни один из них"/>
   <translation tag="Nonlinear" ru="Нелинейный"/>
   <translation tag="Nonlinear Pressure Advance" ru="Нелинейный Pressure Advance"/>
+  <translation tag="Nonlinear model"/>
   <translation tag="Nonlinear offset" ru="Нелинейное смещение"/>
   <translation tag="Nonlinear pressure advance saved" ru="Нелинейный Pressure Advance сохранён"/>
   <translation tag="Normal" ru="Обычная"/>
@@ -4437,6 +4443,7 @@
   <translation tag="Print the cube?" ru="Напечатать куб?"/>
   <translation tag="Print the first-layer test?" ru="Напечатать тест первого слоя?"/>
   <translation tag="Print the max flow test?" ru="Напечатать тест макс. потока?"/>
+  <translation tag="Print the pressure advance test?"/>
   <translation tag="Print the ring" ru="Напечатать кольцо"/>
   <translation tag="Print the ring again?" ru="Напечатать кольцо снова?"/>
   <translation tag="Print the ring?" ru="Напечатать кольцо?"/>
@@ -5137,6 +5144,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." ru="Сохраняет в конфигурации Klipper и перезапускает Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." ru="Сохраняет в конфигурацию Klipper и перезапускает прошивку."/>
   <translation tag="Saves to Spoolman spool #{}" ru="Сохраняется в катушку Spoolman #{}"/>
+  <translation tag="Saves to the printer config, for every filament."/>
   <translation tag="Saves to {}." ru="Будет сохранено в {}."/>
   <translation tag="Saves when the filament operation finishes." ru="Сохранится после завершения операции с филаментом."/>
   <translation tag="Saves when the filament operation on {} finishes." ru="Сохранится после завершения операции с филаментом: {}."/>
@@ -5357,6 +5365,7 @@
   <translation tag="Share Screen" ru="Поделиться экраном"/>
   <translation tag="Share Usage Data" ru="Делиться данными использования"/>
   <translation tag="Share this code in Discord or support:" ru="Поделитесь этим кодом в Discord или с поддержкой:"/>
+  <translation tag="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" ru="Печать этикеток на листе"/>
   <translation tag="Shelf A" ru="Полка A"/>
   <translation tag="Show" ru="Показать"/>
@@ -5789,6 +5798,7 @@
   <translation tag="Tap anywhere if this text is right-side up" ru="Нажмите в любом месте, если текст расположен правильно"/>
   <translation tag="Tap anywhere to begin" ru="Нажмите в любом месте для начала"/>
   <translation tag="Tap anywhere to begin calibration" ru="Нажмите в любом месте для начала калибровки"/>
+  <translation tag="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" ru="Нажмите на полосу, которая выглядит лучше всего"/>
   <translation tag="Tap the bed&apos;s back-left corner" ru="Нажмите на задний левый угол стола"/>
   <translation tag="Tap the bed&apos;s back-right corner" ru="Нажмите на задний правый угол стола"/>
@@ -6104,6 +6114,7 @@
   <translation tag="The label didn&apos;t print: {}" ru="Этикетка не напечатана: {}"/>
   <translation tag="The lane did not reach the toolhead" ru="Канал не дошёл до печатающей головки"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" ru="Канал не переключился на другую печатающую головку, поэтому ничего не загружено"/>
+  <translation tag="The lane did not take the value."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ru="Канал забудет эту катушку. Ничего не выгружается."/>
   <translation tag="The lane is empty and ready for a new spool." ru="Канал пуст и готов к новой катушке."/>
   <translation tag="The lane is loaded. Resume the print?" ru="Канал загружен. Продолжить печать?"/>
@@ -6227,6 +6238,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." ru="Принтер не сообщил, идёт ли печать. Повторите попытку."/>
   <translation tag="The printer did not start the print." ru="Принтер не начал печать."/>
   <translation tag="The printer did not start the tower." ru="Принтер не запустил башню."/>
+  <translation tag="The printer does not report its pressure advance."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ru="Принтер не знает этот материал, поэтому Бесконечная катушка не может подобрать ей пару."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." ru="Принтер выдавливает пластик в углу и повторяет, пока показания не сойдутся. Ничего не нужно оценивать на глаз."/>
   <translation tag="The printer extrudes slowly, then you measure again" ru="Принтер медленно выдавливает, затем вы измеряете снова"/>
@@ -6431,6 +6443,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ru="Программа обновления не смогла загрузить или проверить выпуск. Повторите попытку позже."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ru="Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится."/>
   <translation tag="The updater stopped. Try the update again." ru="Программа обновления остановилась. Повторите обновление."/>
+  <translation tag="The usual range for direct drive"/>
+  <translation tag="The usual range with a Bowden tube"/>
   <translation tag="The usual speeds for outer walls" ru="Обычные скорости внешних стенок"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ru="Вес сохранён в канале, но не в реестре катушек."/>
   <translation tag="The {0} motor was not measured: {1}." ru="Мотор {0} не измерен: {1}."/>
@@ -6555,6 +6569,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." ru="Этот принтер похож на {} (уверенность {}%), но настроен как {}. Неверный тип применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." ru="Этот принтер похож на {} (уверенность {}%). Выбор модели включает её параметры перед печатью и пресеты."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." ru="Этот принтер использует нелинейную модель pressure advance, и классическая K-башня перезапишет часть её параметров. Используйте нелинейную настройку."/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
   <translation tag="This printer sets the active spool itself" ru="Этот принтер сам задаёт активную катушку"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" ru="В макросах INDX этого принтера отсутствует: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." ru="Версия Klipper этого принтера не может безопасно продолжить печать."/>
@@ -7897,6 +7912,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." ru="±{:.2f} mm. Слишком мало, чтобы отличить от погрешности измерения."/>
   <translation tag="· changed" ru="· изменено"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ru="• Янтарный: показание не совпадает с ожидаемым положением филамента."/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows."/>
+  <translation tag="• At {}: no sliced print to take a speed from."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ru="• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня."/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." ru="• Щелчки ближе к концу нормальны. Можно отменить печать и всё равно выбрать."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ru="• Отключён: игнорируется до повторного включения, и прошивка это запоминает."/>
@@ -7906,6 +7924,7 @@
   <translation tag="• Look for fine, even vertical lines." ru="• Ищите тонкие ровные вертикальные линии."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ru="• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта."/>
   <translation tag="• Numbers are mm/s, as on the part." ru="• Числа в mm/s, как на детали."/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." ru="• Печатает подписанные участки, каждый с большим потоком. Вы выбираете лучший."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." ru="• Печатает деталь с шестью подписанными полосами, каждая на своей скорости. Вы отмечаете чистые."/>
   <translation tag="• Ripples right after a corner do not count." ru="• Волны сразу после угла не считаются."/>

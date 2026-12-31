@@ -270,6 +270,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." en="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes."/>
   <translation tag="A print is running. Apply the result after it ends." en="A print is running. Apply the result after it ends."/>
   <translation tag="A print is running. Restart Klipper after it ends." en="A print is running. Restart Klipper after it ends."/>
+  <translation tag="A print is running. Save the result after it ends." en="A print is running. Save the result after it ends."/>
   <translation tag="A print is running. Try again when it ends." en="A print is running. Try again when it ends."/>
   <translation tag="A print started" en="A print started"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." en="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop."/>
@@ -2158,6 +2159,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." en="Fast sections print at {}, {} of the {} limit of {}."/>
   <translation tag="Fast: {}, {}." en="Fast: {}, {}."/>
   <translation tag="Fat and ribbed" en="Fat and ribbed"/>
+  <translation tag="Fat tip" en="Fat tip"/>
   <translation tag="Favorites" en="Favorites"/>
   <translation tag="Feature not available" en="Feature not available"/>
   <translation tag="Features: " en="Features: "/>
@@ -2300,6 +2302,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." en="Finds outer wall speeds that print without fine vertical lines."/>
   <translation tag="Finds the filament cutter&apos;s position" en="Finds the filament cutter&apos;s position"/>
   <translation tag="Finds the speeds that leave fine vertical lines" en="Finds the speeds that leave fine vertical lines"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament." en="Finds the value that keeps corners sharp with this filament."/>
   <translation tag="Fine" en="Fine"/>
   <translation tag="Fine Inner" en="Fine Inner"/>
   <translation tag="Fine Outer" en="Fine Outer"/>
@@ -2436,6 +2439,7 @@
   <translation tag="Game Over!&#10;Score: {}&#10;Tap to restart" en="Game Over!&#10;Score: {}&#10;Tap to restart"/>
   <translation tag="Gantry leveling failed" en="Gantry leveling failed"/>
   <translation tag="Gap between home screen widgets" en="Gap between home screen widgets"/>
+  <translation tag="Gaps at the tip" en="Gaps at the tip"/>
   <translation tag="Gate" en="Gate"/>
   <translation tag="Gates" en="Gates"/>
   <translation tag="Gateway" en="Gateway"/>
@@ -2928,6 +2932,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." en="Joining Wi-Fi disconnects the wired network."/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." en="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small."/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." en="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest."/>
+  <translation tag="Judge the printed Vs" en="Judge the printed Vs"/>
   <translation tag="Judge the printed part" en="Judge the printed part"/>
   <translation tag="Just now" en="Just now"/>
   <translation tag="Just queued" en="Just queued"/>
@@ -3794,6 +3799,7 @@
   <translation tag="None of these" en="None of these"/>
   <translation tag="Nonlinear" en="Nonlinear"/>
   <translation tag="Nonlinear Pressure Advance" en="Nonlinear Pressure Advance"/>
+  <translation tag="Nonlinear model" en="Nonlinear model"/>
   <translation tag="Nonlinear offset" en="Nonlinear offset"/>
   <translation tag="Nonlinear pressure advance saved" en="Nonlinear pressure advance saved"/>
   <translation tag="Normal" en="Normal"/>
@@ -4377,6 +4383,7 @@
   <translation tag="Print the cube?" en="Print the cube?"/>
   <translation tag="Print the first-layer test?" en="Print the first-layer test?"/>
   <translation tag="Print the max flow test?" en="Print the max flow test?"/>
+  <translation tag="Print the pressure advance test?" en="Print the pressure advance test?"/>
   <translation tag="Print the ring" en="Print the ring"/>
   <translation tag="Print the ring again?" en="Print the ring again?"/>
   <translation tag="Print the ring?" en="Print the ring?"/>
@@ -5071,6 +5078,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." en="Saves to Klipper config and restarts Klipper."/>
   <translation tag="Saves to Klipper config and restarts firmware." en="Saves to Klipper config and restarts firmware."/>
   <translation tag="Saves to Spoolman spool #{}" en="Saves to Spoolman spool #{}"/>
+  <translation tag="Saves to the printer config, for every filament." en="Saves to the printer config, for every filament."/>
   <translation tag="Saves to {}." en="Saves to {}."/>
   <translation tag="Saves when the filament operation finishes." en="Saves when the filament operation finishes."/>
   <translation tag="Saves when the filament operation on {} finishes." en="Saves when the filament operation on {} finishes."/>
@@ -5288,6 +5296,7 @@
   <translation tag="Share Screen" en="Share Screen"/>
   <translation tag="Share Usage Data" en="Share Usage Data"/>
   <translation tag="Share this code in Discord or support:" en="Share this code in Discord or support:"/>
+  <translation tag="Sharp, no gaps" en="Sharp, no gaps"/>
   <translation tag="Sheet Label Print" en="Sheet Label Print"/>
   <translation tag="Shelf A" en="Shelf A"/>
   <translation tag="Show" en="Show"/>
@@ -5720,6 +5729,7 @@
   <translation tag="Tap anywhere if this text is right-side up" en="Tap anywhere if this text is right-side up"/>
   <translation tag="Tap anywhere to begin" en="Tap anywhere to begin"/>
   <translation tag="Tap anywhere to begin calibration" en="Tap anywhere to begin calibration"/>
+  <translation tag="Tap the V with the sharpest tip and no gaps" en="Tap the V with the sharpest tip and no gaps"/>
   <translation tag="Tap the band that looks best" en="Tap the band that looks best"/>
   <translation tag="Tap the bed&apos;s back-left corner" en="Tap the bed&apos;s back-left corner"/>
   <translation tag="Tap the bed&apos;s back-right corner" en="Tap the bed&apos;s back-right corner"/>
@@ -6035,6 +6045,7 @@
   <translation tag="The label didn&apos;t print: {}" en="The label didn&apos;t print: {}"/>
   <translation tag="The lane did not reach the toolhead" en="The lane did not reach the toolhead"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" en="The lane did not switch toolheads, so nothing was loaded"/>
+  <translation tag="The lane did not take the value." en="The lane did not take the value."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." en="The lane forgets this spool. Nothing is unloaded."/>
   <translation tag="The lane is empty and ready for a new spool." en="The lane is empty and ready for a new spool."/>
   <translation tag="The lane is loaded. Resume the print?" en="The lane is loaded. Resume the print?"/>
@@ -6158,6 +6169,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." en="The printer did not say whether it is printing. Try again."/>
   <translation tag="The printer did not start the print." en="The printer did not start the print."/>
   <translation tag="The printer did not start the tower." en="The printer did not start the tower."/>
+  <translation tag="The printer does not report its pressure advance." en="The printer does not report its pressure advance."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." en="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." en="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye."/>
   <translation tag="The printer extrudes slowly, then you measure again" en="The printer extrudes slowly, then you measure again"/>
@@ -6362,6 +6374,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." en="The updater couldn&apos;t download or verify the release. Try again later."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." en="The updater couldn&apos;t join WiFi. Try again when it&apos;s back."/>
   <translation tag="The updater stopped. Try the update again." en="The updater stopped. Try the update again."/>
+  <translation tag="The usual range for direct drive" en="The usual range for direct drive"/>
+  <translation tag="The usual range with a Bowden tube" en="The usual range with a Bowden tube"/>
   <translation tag="The usual speeds for outer walls" en="The usual speeds for outer walls"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." en="The weight was saved on the lane, but not in the spool registry."/>
   <translation tag="The {0} motor was not measured: {1}." en="The {0} motor was not measured: {1}."/>
@@ -6486,6 +6500,7 @@
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." en="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." en="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." en="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite." en="This printer runs a nonlinear pressure advance model, which this test would overwrite."/>
   <translation tag="This printer sets the active spool itself" en="This printer sets the active spool itself"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" en="This printer&apos;s INDX macros are missing: {}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." en="This printer&apos;s Klipper build can&apos;t resume a print safely."/>
@@ -7798,6 +7813,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." en="±{:.2f} mm. Too small to tell from the measuring error."/>
   <translation tag="· changed" en="· changed"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." en="• Amber: the reading disagrees with where the filament should be."/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls." en="• At {}, from your last sliced print&apos;s walls."/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows." en="• At {}, the most this filament&apos;s max flow allows."/>
+  <translation tag="• At {}: no sliced print to take a speed from." en="• At {}: no sliced print to take a speed from."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." en="• Below 100%: the extruder pulls less than the gear feeds."/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." en="• Clicking near the end is normal. You can cancel then and still pick."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." en="• Disabled: ignored until switched back on, and the firmware remembers it."/>
@@ -7807,6 +7825,7 @@
   <translation tag="• Look for fine, even vertical lines." en="• Look for fine, even vertical lines."/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." en="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height."/>
   <translation tag="• Numbers are mm/s, as on the part." en="• Numbers are mm/s, as on the part."/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip." en="• Prints a row of Vs, each at its own value. You tap the one with the best tip."/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." en="• Prints labeled patches, each at a higher flow. You tap the best one."/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." en="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones."/>
   <translation tag="• Ripples right after a corner do not count." en="• Ripples right after a corner do not count."/>

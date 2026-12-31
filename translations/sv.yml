@@ -59,6 +59,7 @@ translations:
   Reading the cube: Läser in kuben
   A 25 mm cube that shows how your printer measures and prints.: En kub på 25 mm som visar hur skrivaren mäter och skriver ut.
   • Numbers are mm/s, as on the part.: '• Siffrorna är mm/s, som på delen.'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Skriver ut märkta ytor, var och en med högre flöde. Du trycker på den bästa.'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Skriver ut en del med sex märkta band, vart och ett med egen hastighet. Du trycker på de rena.'
   • Ripples right after a corner do not count.: '• Vågor direkt efter ett hörn räknas inte.'
@@ -376,6 +377,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: En utskrift körs via den här porten. HelixScreen rensade sin egen kopia. Rensa den igen när utskriften är klar.
   A print is running. Apply the result after it ends.: En utskrift pågår. Tillämpa resultatet när den är klar.
   A print is running. Restart Klipper after it ends.: En utskrift pågår. Starta om Klipper när den är klar.
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: En utskrift pågår. Försök igen när den är klar.
   A print started: En utskrift startade
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: En utskrift startade medan spolar är markerade som liggande på byggplattan. Om de fortfarande ligger där, stoppa skrivaren nu med nödstoppet.
@@ -2349,6 +2351,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: Snabba avsnitt skrivs ut vid {}, {} av gränsen {} på {}.
   'Fast: {}, {}.': 'Snabbt: {}, {}.'
   Fat and ribbed: Tjock och räfflad
+  Fat tip: ''
   Favorites: Favoriter
   Feature not available: Funktionen är inte tillgänglig
   'Features: ': 'Funktioner: '
@@ -2492,6 +2495,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: 'Hittar hastigheter för ytterväggar utan fina vertikala linjer.'
   Finds the filament cutter's position: Hittar filamentskärarens position
   Finds the speeds that leave fine vertical lines: Hittar hastigheterna som lämnar fina lodräta linjer
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: Fin
   Fine Inner: Fin inre
   Fine Outer: Fin yttre
@@ -2634,6 +2638,7 @@ translations:
     Tryck för att starta om'
   Gantry leveling failed: Nivelleringen av portalen misslyckades
   Gap between home screen widgets: Avstånd mellan widgetar på startsidan
+  Gaps at the tip: ''
   Gate: Port
   Gates: Portar
   Gateway: Gateway
@@ -3133,6 +3138,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Bedöm framsidan, den snabba sidan. Notera höjden där den ser renast ut. Lys från sidan eftersom skillnaderna är små.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Bedöm vänstersidan där tornet växlar mellan långsamt och snabbt. Notera höjden där dessa övergångar ser renast ut.
+  Judge the printed Vs: ''
   Judge the printed part: 'Bedöm den utskrivna delen'
   Just now: Nyss
   Just queued: Nyss kölagd
@@ -4061,6 +4067,7 @@ translations:
   None of these: Ingen av dessa
   Nonlinear: Icke-linjär
   Nonlinear Pressure Advance: Icke-linjär tryckkompensation
+  Nonlinear model: ''
   Nonlinear offset: Icke-linjär förskjutning
   Nonlinear pressure advance saved: Icke-linjär tryckkompensation sparad
   Normal: Normal
@@ -4288,6 +4295,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS hanterar spolens länk
   This filament system has no tip forming to tune: Det här filamentsystemet har ingen spetsformning att justera
   This filament system keeps its own spool records: Det här filamentsystemet har egna spolposter
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: Den här skrivaren ställer själv in den aktiva spolen
   Opened: Öppnad
   Operation: Åtgärd
@@ -4659,6 +4667,7 @@ translations:
   Print status: Utskriftsstatus
   Print the first-layer test?: Skriv ut förstlagertestet?
   Print the max flow test?: 'Skriv ut maxflödestestet?'
+  Print the pressure advance test?: ''
   Print the ring: Skriv ut ringen
   Print the ring again?: Skriv ut ringen igen?
   Print the ring?: Skriv ut ringen?
@@ -5363,6 +5372,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: Sparar i Klippers konfiguration och startar om Klipper.
   Saves to Klipper config and restarts firmware.: Sparar i Klippers konfiguration och startar om den fasta programvaran.
   'Saves to Spoolman spool #{}': 'Sparar till Spoolman-spole #{}'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: Sparar till {}.
   Saves when the filament operation finishes.: Sparar när filamentåtgärden är klar.
   Saves when the filament operation on {} finishes.: Sparar när filamentåtgärden på {} är klar.
@@ -5600,6 +5610,7 @@ translations:
   Share Screen: Dela skärm
   Share Usage Data: Dela användningsdata
   'Share this code in Discord or support:': 'Dela den här koden på Discord eller med supporten:'
+  Sharp, no gaps: ''
   Sheet Label Print: Skriv ut arketikett
   Shelf A: Hylla A
   Show: Visa
@@ -6036,6 +6047,7 @@ translations:
   Tap anywhere if this text is right-side up: Tryck var som helst om texten står rättvänd
   Tap anywhere to begin: Tryck var som helst för att börja
   Tap anywhere to begin calibration: Tryck var som helst för att börja kalibreringen
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: Tryck på bandet som ser bäst ut
   Tap the bed's back-left corner: Tryck på bäddens bakre vänstra hörn
   Tap the bed's back-right corner: Tryck på bäddens bakre högra hörn
@@ -6357,6 +6369,7 @@ translations:
   The hub is clear. {} can load now.: Navet är fritt. {} kan matas in nu.
   'The label didn''t print: {}': 'Etiketten skrevs inte ut: {}'
   The lane did not reach the toolhead: Filamentet i kanalen nådde inte skrivhuvudet
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: Kanalen glömmer den här spolen. Ingenting matas ut.
   The lane is empty and ready for a new spool.: Kanalen är tom och redo för en ny spole.
   The lane is loaded. Resume the print?: Filament är inmatat i kanalen. Återuppta utskriften?
@@ -6493,6 +6506,7 @@ translations:
   The printer did not say whether it is printing. Try again.: Skrivaren angav inte om den skriver ut. Försök igen.
   The printer did not start the print.: Skrivaren startade inte utskriften.
   The printer did not start the tower.: Skrivaren startade inte tornet.
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: Skrivaren känner inte igen materialet, så automatiskt spolbyte kan inte para ihop det.
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: Skrivaren extruderar i ett hörn och upprepar tills mätningarna stämmer överens. Du behöver inte bedöma något med ögonmått.
   The printer extrudes slowly, then you measure again: Skrivaren extruderar långsamt, sedan mäter du igen
@@ -6693,6 +6707,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: Uppdateraren kunde inte hämta eller verifiera versionen. Försök igen senare.
   The updater couldn't join WiFi. Try again when it's back.: Uppdateraren kunde inte ansluta till Wi-Fi. Försök igen när det är tillbaka.
   The updater stopped. Try the update again.: Uppdateraren stannade. Försök uppdatera igen.
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: 'De vanliga hastigheterna för ytterväggar'
   The weight was saved on the lane, but not in the spool registry.: Vikten sparades på kanalen men inte i spolregistret.
   'The {0} motor was not measured: {1}.': 'Motorn {0} mättes inte: {1}.'
@@ -8188,6 +8204,9 @@ translations:
   RUNNING: KÖRS
   NOT AVAILABLE HERE: INTE TILLGÄNGLIGT HÄR
   The plugin didn't say why.: Tillägget angav inte varför.
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Under 100 %: extrudern drar mindre än kugghjulet matar fram.'
   • It never means the nozzle over-extrudes.: • Det betyder aldrig att munstycket extruderar för mycket.
   · changed: · ändrad

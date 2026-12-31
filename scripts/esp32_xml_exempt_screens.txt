@@ -100,6 +100,7 @@ telemetry_data_overlay.xml
 telemetry_info_modal.xml
 test_cube_overlay.xml
 max_flow_test_overlay.xml
+pa_pattern_overlay.xml
 wall_speed_test_overlay.xml
 timelapse_install_overlay.xml
 timelapse_player_overlay.xml

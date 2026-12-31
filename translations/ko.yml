@@ -59,6 +59,7 @@ translations:
   'Reading the cube': '블록 확인 방법'
   'A 25 mm cube that shows how your printer measures and prints.': '프린터의 치수와 출력 품질을 보여 주는 25 mm 블록입니다.'
   • Numbers are mm/s, as on the part.: '• 숫자는 출력물과 같은 mm/s입니다.'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• 유량을 높여 가며 라벨이 있는 패치를 출력합니다. 가장 좋은 것을 누르세요.'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 속도가 다른 라벨 구간 6개가 있는 부품을 출력합니다. 깨끗한 구간을 누르세요.'
   • Ripples right after a corner do not count.: '• 모서리 바로 뒤의 물결은 세지 않습니다.'
@@ -366,6 +367,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 이 게이트에서 출력이 진행 중입니다. HelixScreen 자체 사본은 비웠으며, 출력이 끝나면 다시 비우세요.
   A print is running. Apply the result after it ends.: 출력이 진행 중입니다. 출력이 끝난 후 결과를 적용하세요.
   A print is running. Restart Klipper after it ends.: "출력 중입니다. 끝난 후에 Klipper를 다시 시작하세요."
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: '출력 중입니다. 끝난 후 다시 시도하세요.'
   A print started: 출력이 시작되었습니다
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: 베드 위에 스풀이 올려진 상태로 표시된 채 출력이 시작되었습니다. 아직 베드에 있다면 지금 비상 정지(E-stop)로 프린터를 멈추세요.
@@ -2319,6 +2321,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: '고속 구간은 {3}의 한계치인 {2}의 {1} 수준인 {0} 속도로 출력됩니다.'
   'Fast: {}, {}.': '빠름: {}, {}.'
   Fat and ribbed: '굵고 주름짐'
+  Fat tip: ''
   Favorites: '즐겨찾기'
   Feature not available: '기능을 사용할 수 없음'
   'Features: ': '기능: '
@@ -2462,6 +2465,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: '가는 세로 줄 없이 출력되는 외벽 속도를 찾습니다.'
   Finds the filament cutter's position: '필라멘트 커터의 위치를 찾습니다'
   Finds the speeds that leave fine vertical lines: '미세한 세로 줄무늬가 생기는 속도를 찾습니다'
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: '정밀하게'
   Fine Inner: '정밀하게 (내부)'
   Fine Outer: '정밀하게 (외부)'
@@ -2596,6 +2600,7 @@ translations:
   : "게임 오버!\n점수: {}\n다시 시작하려면 누르세요"
   Gantry leveling failed: '갠트리 수평 보정 실패'
   Gap between home screen widgets: '홈 화면 위젯 간격'
+  Gaps at the tip: ''
   Gate: '게이트'
   Gates: '게이트'
   Gateway: '게이트웨이'
@@ -3091,6 +3096,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : '고속 구간인 전면을 확인하세요. 측면에서 빛을 비춰 가장 깔끔하게 출력된 높이를 기록하세요(차이가 미세합니다).'
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: '타워에서 저속과 고속이 전환되는 왼쪽 면을 확인하세요. 전환 구간이 가장 깔끔하게 출력된 높이를 기록하세요.'
+  Judge the printed Vs: ''
   Judge the printed part: '출력한 부품 평가'
   Just now: '방금 전'
   Just queued: '방금 대기열에 추가됨'
@@ -3940,6 +3946,7 @@ translations:
   None of these: '해당 없음'
   Nonlinear: '비선형'
   Nonlinear Pressure Advance: '비선형 압력 선행 (Nonlinear Pressure Advance)'
+  Nonlinear model: ''
   Nonlinear offset: '비선형 오프셋'
   Nonlinear pressure advance saved: '비선형 압력 선행 저장됨'
   Normal: '보통'
@@ -4167,6 +4174,7 @@ translations:
   OpenAMS manages this spool's link: 'OpenAMS가 이 스풀의 연결을 관리합니다'
   This filament system has no tip forming to tune: '이 필라멘트 시스템에는 튜닝할 끝부분 성형 기능이 없습니다'
   This filament system keeps its own spool records: '이 필라멘트 시스템은 자체 스풀 기록을 유지합니다'
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: '이 프린터는 활성 스풀을 자체적으로 설정합니다'
   Opened: '열림'
   Operation: '작업'
@@ -4534,6 +4542,7 @@ translations:
   Print status: '출력 상태'
   Print the first-layer test?: '첫 레이어 테스트를 출력할까요?'
   Print the max flow test?: '최대 유량 테스트를 출력할까요?'
+  Print the pressure advance test?: ''
   Print the ring: '링 출력'
   Print the ring again?: '링을 다시 출력할까요?'
   Print the ring?: '링을 출력할까요?'
@@ -5233,6 +5242,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper 설정에 저장하고 Klipper를 재시작합니다."
   Saves to Klipper config and restarts firmware.: 'Klipper 구성에 저장하고 펌웨어를 재시작합니다.'
   'Saves to Spoolman spool #{}': 'Spoolman 스풀 #{}에 저장'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: '{}에 저장됩니다.'
   Saves when the filament operation finishes.: '필라멘트 작업이 완료되면 저장됩니다.'
   Saves when the filament operation on {} finishes.: '{}의 필라멘트 작업이 완료되면 저장됩니다.'
@@ -5452,6 +5462,7 @@ translations:
   Share Screen: '화면 공유'
   Share Usage Data: '사용 데이터 공유'
   'Share this code in Discord or support:': 'Discord 또는 고객 지원에 이 코드를 공유하세요:'
+  Sharp, no gaps: ''
   Sheet Label Print: '시트 라벨 인쇄'
   Shelf A: '선반 A'
   Show: '보기'
@@ -5869,6 +5880,7 @@ translations:
   Tap anywhere if this text is right-side up: '이 글자가 똑바로 보이면 화면 아무 곳이나 누르세요'
   Tap anywhere to begin: '시작하려면 아무 곳이나 누르세요'
   Tap anywhere to begin calibration: '보정을 시작하려면 아무 곳이나 누르세요'
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: '가장 잘 출력된 구간을 누르세요'
   Tap the bed's back-left corner: '베드의 좌측 후면 모서리를 누르세요'
   Tap the bed's back-right corner: '베드의 우측 후면 모서리를 누르세요'
@@ -6192,6 +6204,7 @@ translations:
   The hub is clear. {} can load now.: '허브가 비었습니다. 이제 {}을(를) 로드할 수 있습니다.'
   "The label didn't print: {}": '라벨이 인쇄되지 않았습니다: {}'
   The lane did not reach the toolhead: '레인의 필라멘트가 툴헤드에 도달하지 못했습니다'
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: '레인에서 이 스풀 정보를 해제합니다. 언로드는 하지 않습니다.'
   The lane is empty and ready for a new spool.: '레인이 비어 있으며 새 스풀을 장착할 수 있습니다.'
   The lane is loaded. Resume the print?: '레인이 로드되었습니다. 출력을 재개할까요?'
@@ -6322,6 +6335,7 @@ translations:
   The printer did not say whether it is printing. Try again.: '프린터에서 출력 상태 응답이 없습니다. 다시 시도하세요.'
   The printer did not start the print.: '프린터가 출력을 시작하지 않았습니다.'
   The printer did not start the tower.: '프린터가 테스트 타워 출력을 시작하지 못했습니다.'
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: '프린터가 이 재질을 인식하지 못해 무한 스풀로 연결할 수 없습니다.'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: '프린터가 모서리에서 압출하며 측정값이 일치할 때까지 자동으로 반복합니다. 육안으로 판별할 필요가 없습니다.'
   The printer extrudes slowly, then you measure again: '프린터가 천천히 압출한 뒤 다시 측정합니다'
@@ -6522,6 +6536,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '업데이터가 릴리스를 다운로드하거나 확인하지 못했습니다. 나중에 다시 시도하세요.'
   The updater couldn't join WiFi. Try again when it's back.: '업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요.'
   The updater stopped. Try the update again.: '업데이터가 중지되었습니다. 업데이트를 다시 시도하세요.'
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: '외벽의 일반적인 속도'
   The weight was saved on the lane, but not in the spool registry.: '무게가 레인에는 저장되었지만 스풀 레지스트리에는 저장되지 않았습니다.'
   'The {0} motor was not measured: {1}.': '{0} 모터가 측정되지 않았습니다: {1}.'
@@ -7987,6 +8003,9 @@ translations:
   The plugin couldn't install its Klipper module.: 플러그인이 Klipper 모듈을 설치하지 못했습니다.
   The plugin couldn't remove its Klipper module.: 플러그인이 Klipper 모듈을 제거하지 못했습니다.
   The plugin didn't say why.: '플러그인에서 사유를 보고하지 않았습니다.'
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다.'
   • It never means the nozzle over-extrudes.: '• 노즐 과압출을 뜻하지는 않습니다.'
   · changed: '· 변경됨'

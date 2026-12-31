@@ -59,6 +59,7 @@ translations:
   'Reading the cube': 'キューブの見方'
   'A 25 mm cube that shows how your printer measures and prints.': 'プリンターの寸法と印刷品質がわかる 25 mm のキューブです。'
   • Numbers are mm/s, as on the part.: '• 数値は印刷物と同じ mm/s です。'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: ''
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• 流量を上げながらラベル付きのパッチを印刷します。最も良いものをタップします。'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 速度の異なる6つのラベル付きの帯がある部品を印刷します。きれいな帯をタップします。'
   • Ripples right after a corner do not count.: '• 角の直後の波は数えません。'
@@ -372,6 +373,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。
   A print is running. Apply the result after it ends.: 印刷中です。終了後に結果を適用してください。
   A print is running. Restart Klipper after it ends.: "印刷中です。終了後に Klipper を再起動してください。"
+  A print is running. Save the result after it ends.: ''
   A print is running. Try again when it ends.: '印刷中です。終了してからもう一度お試しください。'
   A print started: '印刷が開始されました'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "スプールがベッド上にあるとされている状態で印刷が開始されました。まだ置かれている場合は、今すぐ緊急停止でプリンターを止めてください。"
@@ -2332,6 +2334,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: "高速部分は{}、{}で印刷します({}の上限{})。"
   'Fast: {}, {}.': "高速: {}、{}。"
   Fat and ribbed: '太くて段がある'
+  Fat tip: ''
   Favorites: 'お気に入り'
   Feature not available: この機能は利用できません
   'Features: ': '機能: '
@@ -2476,6 +2479,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: '細い縦線が出ない外壁の速度を見つけます。'
   Finds the filament cutter's position: "フィラメントカッターの位置を検出します"
   Finds the speeds that leave fine vertical lines: '細い縦線が出る速度を見つけます'
+  Finds the value that keeps corners sharp with this filament.: ''
   Fine: 微動
   Fine Inner: 微動・内側
   Fine Outer: 微動・外側
@@ -2611,6 +2615,7 @@ translations:
   : "ゲームオーバー！\nスコア: {}\nタップでリスタート"
   Gantry leveling failed: ガントリーレベリングに失敗しました
   Gap between home screen widgets: ホーム画面ウィジェット間の余白
+  Gaps at the tip: ''
   Gate: ゲート
   Gates: ゲート
   Gateway: 'ゲートウェイ'
@@ -3109,6 +3114,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "手前側（高速側）を確認してください。最もきれいに見える高さを控えます。差はわずかなので、横から光を当ててください。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "左側（タワーが低速と高速で切り替わる部分）を確認してください。その切り替わりが最もきれいに見える高さを控えます。"
+  Judge the printed Vs: ''
   Judge the printed part: '印刷した部品を判定'
   Just now: たった今
   Just queued: 'たった今キューへ追加'
@@ -3967,6 +3973,7 @@ translations:
   None of these: 'どれでもない'
   Nonlinear: "非線形"
   Nonlinear Pressure Advance: "非線形 Pressure Advance"
+  Nonlinear model: ''
   Nonlinear offset: "非線形オフセット"
   Nonlinear pressure advance saved: "非線形 Pressure Advance を保存しました"
   Normal: 標準
@@ -4195,6 +4202,7 @@ translations:
   OpenAMS manages this spool's link: "このスプールのリンクは OpenAMS が管理しています"
   This filament system has no tip forming to tune: 'このフィラメントシステムには調整できる先端成形がありません'
   This filament system keeps its own spool records: "このフィラメントシステムはスプールの記録を自身で管理しています"
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: ''
   This printer sets the active spool itself: "このプリンターは使用中のスプールを自身で設定します"
   Opened: 開
   Operation: '操作'
@@ -4562,6 +4570,7 @@ translations:
   Print status: 印刷ステータス
   Print the first-layer test?: 1層目テストを印刷しますか？
   Print the max flow test?: '最大流量テストを印刷しますか?'
+  Print the pressure advance test?: ''
   Print the ring: 'リングを印刷'
   Print the ring again?: 'リングをもう一度印刷しますか？'
   Print the ring?: 'リングを印刷しますか？'
@@ -5259,6 +5268,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper の設定に保存し、Klipper を再起動します。"
   Saves to Klipper config and restarts firmware.: Klipper 設定に保存してファームウェアを再起動します。
   'Saves to Spoolman spool #{}': 'Spoolman スプール #{} に保存'
+  Saves to the printer config, for every filament.: ''
   Saves to {}.: '{}に保存されます。'
   Saves when the filament operation finishes.: 'フィラメント操作の完了時に保存します。'
   Saves when the filament operation on {} finishes.: '{} のフィラメント操作の完了時に保存します。'
@@ -5479,6 +5489,7 @@ translations:
   Share Screen: '画面を共有'
   Share Usage Data: 使用データを共有
   'Share this code in Discord or support:': 'このコードをDiscordまたはサポートで共有してください:'
+  Sharp, no gaps: ''
   Sheet Label Print: シートラベル印刷
   Shelf A: 棚A
   Show: '表示'
@@ -5900,6 +5911,7 @@ translations:
   Tap anywhere if this text is right-side up: この文字が正しい向きならどこかをタップ
   Tap anywhere to begin: どこかをタップして開始
   Tap anywhere to begin calibration: どこかをタップしてキャリブレーション開始
+  Tap the V with the sharpest tip and no gaps: ''
   Tap the band that looks best: "一番よく見える帯をタップ"
   Tap the bed's back-left corner: ベッドの奥左の角をタップ
   Tap the bed's back-right corner: ベッドの奥右の角をタップ
@@ -6224,6 +6236,7 @@ translations:
   The hub is clear. {} can load now.: 'ハブが空きました。{}を装填できます。'
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane did not reach the toolhead: 'レーンがツールヘッドに届きませんでした'
+  The lane did not take the value.: ''
   The lane forgets this spool. Nothing is unloaded.: 'レーンはこのスプールの情報を消去します。排出は行いません。'
   The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane is loaded. Resume the print?: 'レーンを装填しました。印刷を再開しますか?'
@@ -6357,6 +6370,7 @@ translations:
   The printer did not say whether it is printing. Try again.: 'プリンターが印刷中かどうかを返しませんでした。もう一度お試しください。'
   The printer did not start the print.: 'プリンターは印刷を開始しませんでした。'
   The printer did not start the tower.: "プリンターがタワーを開始しませんでした。"
+  The printer does not report its pressure advance.: ''
   The printer doesn't know this material, so Endless Spool can't pair it.: 'プリンターはこの素材を認識していないため、エンドレススプールでペアにできません。'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'プリンターは隅で押出しを行い、測定値が一致するまで繰り返します。目視での判断は不要です。'
   The printer extrudes slowly, then you measure again: 'プリンターがゆっくり押し出した後、もう一度測る'
@@ -6557,6 +6571,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。'
   The updater couldn't join WiFi. Try again when it's back.: '更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。'
   The updater stopped. Try the update again.: '更新ツールが停止しました。もう一度更新してください。'
+  The usual range for direct drive: ''
+  The usual range with a Bowden tube: ''
   The usual speeds for outer walls: '外壁の通常の速度'
   The weight was saved on the lane, but not in the spool registry.: '重量はレーンに保存されましたが、スプールレジストリには保存されていません。'
   'The {0} motor was not measured: {1}.': '{0} モーターは測定されませんでした: {1}。'
@@ -8046,6 +8062,9 @@ translations:
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"
+  • At {}, from your last sliced print's walls.: ''
+  • At {}, the most this filament's max flow allows.: ''
+  '• At {}: no sliced print to take a speed from.': ''
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。'
   • It never means the nozzle over-extrudes.: '• ノズルの押し出し過多を意味することはありません。'
   · changed: '· 変更あり'
