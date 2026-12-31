@@ -8,6 +8,7 @@ import { deviceIdFrom, doneKey, pendingKey, purgeOldDoneMarkers, stuckDeletions 
 import { deviceTag } from "../../../shared/device";
 import { registerKey, updateFirstSeen, FIRST_SEEN_KEY } from "../first_seen";
 import { r2Store } from "../loop/ports";
+import { runLoop, type LoopDeps } from "../loop/run";
 
 vi.mock("../queries", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
@@ -282,5 +283,26 @@ describe("admin deletion", () => {
     expect(await stuckDeletions(b as never, now)).toEqual({ count: 1, oldestDays: 9 });
     await purgeOldDoneMarkers(b as never, now);
     expect(keysOf(b, "deletions/done/")).toEqual(["deletions/done/new.json"]);
+  });
+
+  it("alerts in the daily run when requests are stuck", async () => {
+    const run = (count: number) =>
+      runLoop(
+        "daily",
+        {
+          health: async () => ({ crash_clusters: [], errors: [], data_health: [], releases: [] }),
+          updateGroups: async () => [],
+          releasedVersions: null,
+          stuckDeletions: async () => ({ count, oldestDays: 9 }),
+          tracker: null,
+          mailer: null,
+          store: r2Store(bucket() as never),
+          now: new Date("2026-12-30T13:00:00Z"),
+          dashboardUrl: "",
+        } as unknown as LoopDeps,
+        true,
+      );
+    expect((await run(2)).email?.subject).toContain("1 new");
+    expect((await run(0)).email).toBeUndefined();
   });
 });
