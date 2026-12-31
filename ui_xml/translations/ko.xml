@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" ko="같은 스풀인지 확인"/>
   <translation tag="Asked for" ko="요청량"/>
   <translation tag="Assign" ko="할당"/>
-  <translation tag="Assign Spool" ko="스풀 할당"/>
   <translation tag="Assign a role to enable sensor monitoring" ko="센서 모니터링을 활성화하려면 역할을 할당하세요"/>
   <translation tag="Assign a slot first" ko="먼저 슬롯을 할당하세요"/>
   <translation tag="Assign to next load failed" ko="다음 로드 할당 실패"/>
@@ -780,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" ko="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" ko="녹화된 타임랩스 탐색 및 재생"/>
   <translation tag="Browse and run your Klipper macros" ko="Klipper 매크로 탐색 및 실행"/>
-  <translation tag="Browse catalog..." ko="카탈로그 찾아보기..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." ko="HelixScreen 가이드, 설정 레퍼런스 및 문제 해결 자료를 확인하세요."/>
   <translation tag="Brush filament dust out of the extruder gears" ko="브러시로 익스트루더 기어의 필라멘트 가루를 털어내세요"/>
   <translation tag="Brush nozzle" ko="노즐 브러시 청소"/>
@@ -1031,7 +1029,6 @@
   <translation tag="Change LED color based on printer state" ko="프린터 상태에 따라 LED 색상 변경"/>
   <translation tag="Change PIN" ko="PIN 변경"/>
   <translation tag="Change Printer Host" ko="프린터 호스트 변경"/>
-  <translation tag="Change Spool" ko="스풀 교체"/>
   <translation tag="Change Tool" ko="툴 교체"/>
   <translation tag="Change Tool While Paused" ko="일시정지 중 툴 교체"/>
   <translation tag="Change distance" ko="거리 변경"/>
@@ -1152,7 +1149,7 @@
   <translation tag="Choose Filament" ko="필라멘트 선택"/>
   <translation tag="Choose Layer" ko="레이어 선택"/>
   <translation tag="Choose Model" ko="모델 선택"/>
-  <translation tag="Choose a Spool" ko="스풀 선택"/>
+  <translation tag="Choose Spool" ko="스풀 선택"/>
   <translation tag="Choose a color to save this." ko="저장하려면 색상을 선택하세요."/>
   <translation tag="Choose a discovered printer" ko="검색된 프린터 선택"/>
   <translation tag="Choose a filament to save this." ko="저장하려면 필라멘트를 선택하세요."/>
@@ -2373,6 +2370,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ko="ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ko="{0}: 첫 레이어 {1}, 이후 {2}."/>
   <translation tag="For {0}, it is {1}." ko="{0}: {1}."/>
+  <translation tag="For {}" ko="{}용"/>
   <translation tag="For: {}" ko="대상: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ko="MMU 팬을 강제로 끄거나 켜거나, 팬 제어 설정을 따릅니다"/>
   <translation tag="Force/weight sensors" ko="하중/무게 센서"/>
@@ -3619,6 +3617,7 @@
   <translation tag="New spool" ko="새 스풀"/>
   <translation tag="Next" ko="다음"/>
   <translation tag="Next Layer" ko="다음 레이어"/>
+  <translation tag="Next Load" ko="다음 로드"/>
   <translation tag="Next Zone" ko="다음 영역"/>
   <translation tag="Next Zone (~{} min)" ko="다음 영역 (약 {}분)"/>
   <translation tag="Next load: #{}" ko="다음 로드: #{}"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" ko="검색 결과와 일치하는 스풀이 없습니다"/>
   <translation tag="No spools match. Add it as a new spool below." ko="일치하는 스풀이 없습니다. 아래에서 새 스풀로 추가하세요."/>
   <translation tag="No spools placed" ko="배치된 스풀 없음"/>
-  <translation tag="No spools to show. Add it as a new spool below." ko="표시할 스풀이 없습니다. 아래에서 새 스풀로 추가하세요."/>
   <translation tag="No start macro was found. Add these lines yourself." ko="시작 매크로를 찾지 못했습니다. 다음 줄을 직접 추가하세요."/>
   <translation tag="No step finished" ko="완료된 단계 없음"/>
   <translation tag="No tape detected in printer" ko="프린터에서 테이프가 감지되지 않음"/>
@@ -3855,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." ko="실행 취소 불가: 해당 저장 이후 레인 상태가 변경되었습니다."/>
   <translation tag="Not undone: the printer changed since that save." ko="실행 취소 불가: 해당 저장 이후 프린터 상태가 변경되었습니다."/>
   <translation tag="Not undone: {}" ko="실행 취소 불가: {}"/>
+  <translation tag="Not undone: {} changed since that save." ko="실행 취소 불가: 해당 저장 이후 {}이(가) 변경되었습니다."/>
   <translation tag="Not while printing" ko="출력 중에는 불가"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" ko="출력 중에는 변경할 수 없습니다: Creality 서비스를 시작하거나 중지하면 출력에 영향을 줄 수 있습니다"/>
   <translation tag="Not yet available on this display" ko="이 디스플레이에서는 아직 사용할 수 없음"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" ko="진동 측정 중... 주기 %d/%d"/>
   <translation tag="Other" ko="기타"/>
   <translation tag="Other {}: which material?" ko="기타 {}: 어떤 소재입니까?"/>
-  <translation tag="Other…" ko="기타…"/>
   <translation tag="Outcome" ko="결과"/>
   <translation tag="Outline" ko="윤곽선"/>
   <translation tag="Output Device" ko="출력 장치"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" ko="센서 선택"/>
   <translation tag="Select Sensors" ko="센서 선택"/>
   <translation tag="Select Slot" ko="슬롯 선택"/>
-  <translation tag="Select Spool" ko="스풀 선택"/>
   <translation tag="Select a filament slot to load" ko="로드할 필라멘트 슬롯 선택"/>
   <translation tag="Select a valid number" ko="유효한 숫자를 입력하세요"/>
   <translation tag="Select a valid number ({}-{})" ko="유효한 숫자({}~{})를 입력하세요"/>
@@ -5240,7 +5237,6 @@
   <translation tag="Session Start" ko="세션 시작"/>
   <translation tag="Set " ko="설정 "/>
   <translation tag="Set %s to %s" ko="%s을(를) %s(으)로 설정"/>
-  <translation tag="Set Active" ko="활성으로 설정"/>
   <translation tag="Set PIN" ko="PIN 설정"/>
   <translation tag="Set Up WiFi" ko="WiFi 설정"/>
   <translation tag="Set a drying temperature and a duration, then start again." ko="건조 온도와 시간을 설정한 후 다시 시작하세요."/>
@@ -5478,6 +5474,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." ko="Spoolman이 오프라인 상태이므로 브랜드와 재질을 저장할 수 없습니다."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." ko="Spoolman이 오프라인 상태입니다. 다시 연결되면 브랜드와 재질을 변경할 수 있습니다."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." ko="Spoolman은 이 화면이 아닌 프린터 펌웨어를 통해 설정됩니다."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." ko="새 브랜드는 Spoolman에 남아 있으며 다시 시도하면 재사용합니다."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." ko="새 필라멘트는 Spoolman에 남아 있으며 다시 시도하면 재사용합니다."/>
   <translation tag="Spoolman needs a brand for this filament." ko="Spoolman에 등록하려면 이 필라멘트의 브랜드가 필요합니다."/>
   <translation tag="Spoolman needs a color for this filament." ko="Spoolman에 등록하려면 이 필라멘트의 색상이 필요합니다."/>
   <translation tag="Spoolman needs a material for this filament." ko="Spoolman에 등록하려면 이 필라멘트의 재질이 필요합니다."/>
@@ -5766,7 +5764,6 @@
   <translation tag="Temporary adjustment for this print" ko="이번 출력에만 임시로 적용됩니다"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" ko="제어 패널에서 저장하지 않는 한 이번 출력에만 임시로 적용됩니다"/>
   <translation tag="Temporary for this print; a tool change resets it" ko="이번 출력에만 임시로 적용되며 툴 변경 시 초기화됩니다"/>
-  <translation tag="Temps" ko="온도"/>
   <translation tag="Tension Belts" ko="벨트 장력 조절"/>
   <translation tag="Tensioner: {}" ko="텐셔너: {}"/>
   <translation tag="Tensioning belts..." ko="벨트 장력 조절 중..."/>
@@ -6938,7 +6935,6 @@
   <translation tag="Use G10/G11 firmware retraction" ko="G10/G11 펌웨어 리트랙션 사용"/>
   <translation tag="Use Hyperlapse" ko="하이퍼랩스 사용"/>
   <translation tag="Use Measured" ko="측정값 사용"/>
-  <translation tag="Use Measured Color" ko="측정한 색상 사용"/>
   <translation tag="Use New Address" ko="새 주소 사용"/>
   <translation tag="Use Scan" ko="스캔 사용"/>
   <translation tag="Use Settings Instead" ko="대신 설정 사용"/>
@@ -6947,7 +6943,7 @@
   <translation tag="Use an existing spool?" ko="기존 스풀을 사용할까요?"/>
   <translation tag="Use as bypass" ko="바이패스로 사용"/>
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
-  <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
+  <translation tag="Use for {}" ko="{}에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
   <translation tag="Use the default" ko="기본값 사용"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ko="프린터 자체 화면에 설정된 홈 레이아웃 사용"/>
@@ -6955,6 +6951,8 @@
   <translation tag="Use {0} / {1}" ko="{0} / {1} 사용"/>
   <translation tag="Use {:.1f} mm" ko="Use {:.1f} mm"/>
   <translation tag="Use {}" ko="{} 사용"/>
+  <translation tag="Use {} in" ko="{} 사용 위치"/>
+  <translation tag="Use..." ko="사용..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ko="Spoolman에 가격이 없는 스풀에 사용합니다. 통화는 Spoolman과 동일하게 설정하세요."/>
   <translation tag="Used when a material has no entry" ko="재질 항목이 없을 때 사용됨"/>
   <translation tag="User Guide" ko="사용 설명서"/>
@@ -7381,6 +7379,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" ko="helixscreen.env 무시됨: 신뢰할 수 없는 심볼릭 링크 경로"/>
   <translation tag="helixscreen.env ignored: writable by other users" ko="helixscreen.env 무시됨: 다른 사용자에게 쓰기 권한이 있음"/>
   <translation tag="helixscreen.env ignored: {}" ko="helixscreen.env 무시됨: {}"/>
+  <translation tag="here now" ko="현재 여기"/>
   <translation tag="homes, then moves fast" ko="원점 복귀 후 고속 이동"/>
   <translation tag="homes, then probes" ko="원점 복귀 후 프로빙"/>
   <translation tag="hotend" ko="핫엔드"/>
@@ -7454,6 +7453,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." ko="printer.cfg를 읽을 수 없어 시작 매크로를 확인하지 못했습니다."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." ko="printer.cfg를 읽을 수 없습니다. config 폴더를 확인한 후 다시 시도하세요."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ko="printer.cfg가 {}개를 초과하는 구성 파일을 불러오고 있어 모든 파일에서 [{}] 섹션을 검색하지 못했습니다"/>
+  <translation tag="printing" ko="출력 중"/>
   <translation tag="prints" ko="출력"/>
   <translation tag="pulling..." ko="당기는 중..."/>
   <translation tag="range {:.3f} mm" ko="range {:.3f} mm"/>

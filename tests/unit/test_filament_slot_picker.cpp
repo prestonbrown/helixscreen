@@ -94,7 +94,7 @@ TEST_CASE_METHOD(SlotPickerFixture,
     }
     CHECK(find("filament_picker_row_3") == nullptr);
     CHECK(hidden(find("auto_choice")));
-    CHECK(hidden(find("extra_choice")));
+    CHECK(find("extra_choice_0") == nullptr);
     CHECK(hidden(find("cancel_choice")));
 
     tap(find("filament_picker_row_0"));

@@ -29,28 +29,6 @@ SpoolEditSelection SpoolForm::selection_from_slot(const SlotInfo& info) {
     return out;
 }
 
-SpoolEditSelection SpoolForm::apply_family_change(const SpoolEditSelection& sel,
-                                                  const std::string& new_family,
-                                                  const printer::FilamentCatalog& catalog) {
-    SpoolEditSelection out;
-    out.family = new_family;
-    out.variant = "Basic";
-    // Keep the brand when it makes the new material, else Generic. A first material answers for
-    // the brand already there.
-    const auto makers = catalog.brands_in_family(new_family);
-    bool maker = sel.family.empty() || helix::text_io::equals_ignore_case(sel.brand, "Generic");
-    for (const auto& brand : makers) {
-        if (helix::text_io::equals_ignore_case(brand, sel.brand)) {
-            maker = true;
-            break;
-        }
-    }
-    out.brand = maker ? sel.brand : "Generic";
-    // Any previously chosen product described the old material.
-    out.product_id = "";
-    return out;
-}
-
 std::string SpoolForm::selected_type(const SpoolEditSelection& sel,
                                      const printer::FilamentCatalog& catalog) {
     if (sel.family.empty()) {
@@ -333,8 +311,10 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
     if (contradicts) {
         change.contradicting_record = detail_original;
     }
-    if (op == SpoolOp::Edit && working.spoolman_id > 0 && details_changed()) {
-        if (spoolman_set_up && details_spool_id == working.spoolman_id) {
+    const bool edits_record = op == SpoolOp::Edit && working.spoolman_id > 0;
+    if ((edits_record || op == SpoolOp::CreateSpoolman) && details_changed()) {
+        if (op == SpoolOp::CreateSpoolman ||
+            (spoolman_set_up && details_spool_id == working.spoolman_id)) {
             // The More fields are all spool-level, so the shared filament record is never
             // written from here.
             nlohmann::json filament_patch;

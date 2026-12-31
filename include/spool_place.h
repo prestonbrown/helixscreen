@@ -68,9 +68,17 @@ struct SpoolPick {
 [[nodiscard]] SpoolChange pick_change(SpoolChange where, SpoolForm drafted, const SpoolPick& pick,
                                       const printer::FilamentCatalog* catalog);
 
-/// Put @p pick in @p place with no editor open. False, with nothing sent, while a change for
-/// the place is still saving, or when the place already holds that spool. A later refusal or
-/// failure is told by the queue's toast.
+/// Whether a running job draws from @p lane, which then keeps its spool.
+[[nodiscard]] bool lane_feeds_print(int lane);
+
+/// Why @p spool cannot go in @p place now, translated; "" when it can.
+[[nodiscard]] std::string spool_place_refusal(const SpoolPlace& place, const SpoolInfo& spool);
+
+/// Put @p pick in @p place with no editor open. False, with nothing changed, while a change
+/// for the place is still saving, when the place already holds that spool (the external spool
+/// then tells Moonraker again that it is the active one), or when
+/// spool_place_refusal() gives a reason (told by a toast). A later refusal or failure is told
+/// by the queue's toast.
 bool assign_spool(const SpoolPlace& place, const SpoolPick& pick, IMoonrakerAPI* api,
                   const printer::FilamentCatalog* catalog);
 

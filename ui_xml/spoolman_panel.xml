@@ -7,7 +7,12 @@
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with back button -->
-    <header_bar name="overlay_header" z_offset_save_subject="" title="My Spools">
+    <header_bar name="overlay_header" z_offset_save_subject="" title="My Spools" title_grow="0">
+      <header_bar-title_content>
+        <status_pill name="place_chip" bind_text="spoolman_panel_place" variant="info" radius="9999" pad_hor="#space_sm">
+          <bind_flag_if cond="spoolman_panel_for_place eq 0 or ui_is_portrait eq 1 and ui_breakpoint lt 3" flag="hidden"/>
+        </status_pill>
+      </header_bar-title_content>
       <header_bar-actions>
         <header_action name="btn_add_spool"
                        icon="plus" text="New Spool" role="primary" callback="on_spoolman_add_spool_clicked">
@@ -19,19 +24,28 @@
         <!-- A narrow portrait header has room for two buttons beside the title. Reopening
              the list reads it again, and Settings opens the server's page. -->
         <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked">
-          <bind_flag_if cond="ui_is_portrait eq 1 and ui_breakpoint lt 3" flag="hidden"/>
+          <bind_flag_if cond="spoolman_panel_for_place eq 1 or ui_is_portrait eq 1 and ui_breakpoint lt 3" flag="hidden"/>
         </header_action>
         <header_action name="btn_spoolman_settings" icon="cog" callback="on_spoolman_settings_header_clicked">
-          <bind_flag_if cond="spoolman_panel_has_server eq 0 or ui_is_portrait eq 1 and ui_breakpoint lt 3"
+          <bind_flag_if cond="spoolman_panel_for_place eq 1 or spoolman_panel_has_server eq 0 or ui_is_portrait eq 1 and ui_breakpoint lt 3"
                         flag="hidden"/>
         </header_action>
       </header_bar-actions>
     </header_bar>
+    <!-- A narrow portrait header has no room for the chip beside the title. -->
+    <lv_obj name="place_row"
+            width="100%" height="content" style_pad_all="0" style_pad_left="#space_lg" style_pad_top="#space_xs"
+            style_bg_opa="0" style_border_width="0" scrollable="false" hidden="true">
+      <bind_flag_if cond="spoolman_panel_for_place eq 0 or ui_is_portrait eq 0 or ui_breakpoint ge 3" flag="hidden"/>
+      <status_pill name="place_chip_row"
+                   bind_text="spoolman_panel_place" variant="info" radius="9999" pad_hor="#space_sm"/>
+    </lv_obj>
     <!-- Search Row -->
     <lv_obj name="search_row"
             width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
             style_pad_column="#space_md" style_pad_left="#space_lg" style_pad_right="#space_lg"
             style_pad_top="#space_sm" style_pad_bottom="#space_sm" scrollable="false">
+      <bind_flag_if_eq subject="spoolman_panel_search_shown" flag="hidden" ref_value="0"/>
       <text_input name="search_box"
                   placeholder_text="Search spools..." placeholder_tag="Search spools..." flex_grow="1"
                   style_min_width="120" style_max_height="#input_height" show_clear_button="true"

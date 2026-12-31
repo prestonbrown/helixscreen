@@ -7,6 +7,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/notice_capture.h"
 #include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/spoolman_panel_test_access.h"
 #include "ams_state.h"
@@ -21,6 +22,7 @@
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
+#include "spool_place.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"
@@ -219,7 +221,7 @@ namespace {
 /// ExternalSpoolCommitFixture's settings isolation (test_external_spool.cpp —
 /// the S5 arm writes settings.json) plus the mock-API wiring shape of
 /// CommitFixture (test_ams_state_commit_slot.cpp), plus the panel itself with
-/// the global API pointer its set_active_spool() reads. The panel is
+/// the global API pointer it reads. The panel is
 /// constructed WITHOUT create(): the commit path under test touches no
 /// widgets (update_active_indicators self-guards on an un-setup list view).
 struct SpoolmanPanelCommitFixture : LVGLTestFixture {
@@ -267,7 +269,7 @@ struct SpoolmanPanelCommitFixture : LVGLTestFixture {
         helix::ui::UpdateQueue::instance().drain();
 
         ams.set_moonraker_api(&api);
-        // SpoolmanPanel::set_active_spool fetches the API through the global.
+        // The panel fetches the API through the global.
         set_moonraker_api(&api);
     }
 
@@ -302,7 +304,7 @@ struct SpoolmanPanelCommitFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("panel set_active_spool commits through the shared external-spool path",
+TEST_CASE("Use on the external spool makes that spool the server's active one",
           "[spoolman][commit][1283]") {
     SpoolmanPanelCommitFixture f;
     f.seed_external_link(169);
@@ -313,11 +315,17 @@ TEST_CASE("panel set_active_spool commits through the shared external-spool path
     REQUIRE(SpoolmanManager::find_identity(169).has_value());
     REQUIRE(SpoolmanManager::find_identity(170).has_value());
 
-    SpoolmanPanelTestAccess::seed_cached_spools(
-        f.panel, {make_spool(169, "Ambrosia Pink"), make_spool(170, "Jet Black")});
+    const auto use = [&f] {
+        const bool changed = helix::ui::assign_spool(
+            helix::ui::external_place(), {make_spool(170, "Jet Black"), {}}, &f.api, nullptr);
+        // Settling takes a second turn of the queue; until then the place is still saving.
+        for (int turn = 0; turn < 3; ++turn) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+        return changed;
+    };
 
-    SpoolmanPanelTestAccess::set_active_spool(f.panel, 170);
-    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(use());
 
     // S1 — the server was told which spool is active.
     REQUIRE(f.client.spoolman_mock().get_mock_active_spool_id() == 170);
@@ -333,8 +341,17 @@ TEST_CASE("panel set_active_spool commits through the shared external-spool path
     CHECK_FALSE(SpoolmanManager::find_identity(169).has_value());
     CHECK(SpoolmanManager::find_identity(170).has_value());
     CHECK(SpoolmanManager::find_identity(999).has_value());
-    // The panel's own state advanced too.
-    CHECK(SpoolmanPanelTestAccess::active_spool_id(f.panel) == 170);
+
+    // The external spool already holds it: nothing changes, and the server is told again.
+    f.client.spoolman_mock().set_active_spool_id(0);
+    CHECK_FALSE(use());
+    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 170);
+
+    // A server that refuses is told to the user; the external spool keeps the spool.
+    const helix::test::ScopedNoticeCapture notices;
+    f.client.set_mock_spoolman_enabled(false);
+    CHECK_FALSE(use());
+    CHECK(notices.count(lv_tr("Failed to set active spool")) == 1);
 }
 
 TEST_CASE("SpoolmanSetup::validate_host", "[spoolman_setup]") {

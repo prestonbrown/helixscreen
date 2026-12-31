@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <lvgl.h>
+#include <optional>
 #include <string>
 
 namespace helix::ui {
@@ -27,7 +28,6 @@ namespace helix::ui {
  * helix::ui::SpoolmanContextMenu menu;
  * menu.set_action_callback([](MenuAction action, int spool_id) {
  *     switch (action) {
- *         case MenuAction::SET_ACTIVE: // set active spool...
  *         case MenuAction::EDIT:       // show edit modal...
  *         case MenuAction::PRINT_LABEL: // print label...
  *         case MenuAction::DUPLICATE:  // create a copy...
@@ -47,13 +47,18 @@ class SpoolmanContextMenu : public ContextMenu {
 
     enum class MenuAction {
         CANCELLED,   ///< User dismissed menu without action
-        SET_ACTIVE,  ///< Set this spool as active
         EDIT,        ///< Edit spool properties
         PRINT_LABEL, ///< Print a label for this spool
         DUPLICATE,   ///< Create a fresh copy of this spool
         ARCHIVE,     ///< Archive this spool (hide it from the list)
         DELETE,      ///< Delete this spool
-        NEXT_LOAD    ///< Assign this spool to whichever lane is loaded next
+        USE          ///< Put this spool in the place the list fills, or ask where
+    };
+
+    /// The first entry: "Use for Lane 3" filling a place, "Use..." browsing.
+    struct UseOffer {
+        std::string text;    ///< "Use for Lane 3"
+        std::string refusal; ///< why it cannot go there now, "" when it can
     };
 
     using ActionCallback = std::function<void(MenuAction action, int spool_id)>;
@@ -78,11 +83,13 @@ class SpoolmanContextMenu : public ContextMenu {
      * @param currency Spoolman's currency code for the price line; the line is
      *        hidden when the spool and its filament carry no price.
      * @param caps What the spool's source can do; an item it cannot do is left out.
+     * @param use Offered first.
      * @return true if menu was shown successfully
      */
     bool show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, lv_obj_t* near_widget,
                         bool allow_archive = true, const std::string& currency = {},
-                        const helix::SpoolSourceCaps& caps = kSpoolmanCaps);
+                        const helix::SpoolSourceCaps& caps = kSpoolmanCaps,
+                        std::optional<UseOffer> use = std::nullopt);
 
     /**
      * @brief Get spool ID the menu is currently shown for
@@ -109,6 +116,7 @@ class SpoolmanContextMenu : public ContextMenu {
     bool archive_allowed_ = true; ///< show_for_spool's allow_archive, consumed in on_created
     std::string currency_;        ///< show_for_spool's currency, consumed in on_created
     helix::SpoolSourceCaps caps_ = kSpoolmanCaps; ///< show_for_spool's caps, consumed in on_created
+    std::optional<UseOffer> use_;                 ///< show_for_spool's use, consumed in on_created
 
     /**
      * @brief Common dispatch: hide, then invoke the callback with the spool id
@@ -116,8 +124,7 @@ class SpoolmanContextMenu : public ContextMenu {
     void dispatch_spoolman_action(MenuAction action);
 
     // Event Handlers
-    void handle_set_active();
-    void handle_next_load();
+    void handle_use();
     void handle_edit();
     void handle_print_label();
     void handle_duplicate();
@@ -132,8 +139,7 @@ class SpoolmanContextMenu : public ContextMenu {
     /// The menu on screen as a SpoolmanContextMenu, or nullptr. Thin wrapper over
     /// ContextMenu::active_as() that also logs the unexpected empty case.
     static SpoolmanContextMenu* get_active_instance();
-    static void on_set_active_cb(lv_event_t* e);
-    static void on_next_load_cb(lv_event_t* e);
+    static void on_use_cb(lv_event_t* e);
     static void on_edit_cb(lv_event_t* e);
     static void on_print_label_cb(lv_event_t* e);
     static void on_duplicate_cb(lv_event_t* e);

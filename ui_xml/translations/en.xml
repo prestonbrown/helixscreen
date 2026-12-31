@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" en="Ask if it&apos;s the same spool"/>
   <translation tag="Asked for" en="Asked for"/>
   <translation tag="Assign" en="Assign"/>
-  <translation tag="Assign Spool" en="Assign Spool"/>
   <translation tag="Assign a role to enable sensor monitoring" en="Assign a role to enable sensor monitoring"/>
   <translation tag="Assign a slot first" en="Assign a slot first"/>
   <translation tag="Assign to next load failed" en="Assign to next load failed"/>
@@ -780,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" en="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" en="Browse and play recorded timelapses"/>
   <translation tag="Browse and run your Klipper macros" en="Browse and run your Klipper macros"/>
-  <translation tag="Browse catalog..." en="Browse catalog..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." en="Browse guides, configuration references, and troubleshooting resources for HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" en="Brush filament dust out of the extruder gears"/>
   <translation tag="Brush nozzle" en="Brush nozzle"/>
@@ -1031,7 +1029,6 @@
   <translation tag="Change LED color based on printer state" en="Change LED color based on printer state"/>
   <translation tag="Change PIN" en="Change PIN"/>
   <translation tag="Change Printer Host" en="Change Printer Host"/>
-  <translation tag="Change Spool" en="Change Spool"/>
   <translation tag="Change Tool" en="Change Tool"/>
   <translation tag="Change Tool While Paused" en="Change Tool While Paused"/>
   <translation tag="Change distance" en="Change distance"/>
@@ -1152,7 +1149,7 @@
   <translation tag="Choose Filament" en="Choose Filament"/>
   <translation tag="Choose Layer" en="Choose Layer"/>
   <translation tag="Choose Model" en="Choose Model"/>
-  <translation tag="Choose a Spool" en="Choose a Spool"/>
+  <translation tag="Choose Spool" en="Choose Spool"/>
   <translation tag="Choose a color to save this." en="Choose a color to save this."/>
   <translation tag="Choose a discovered printer" en="Choose a discovered printer"/>
   <translation tag="Choose a filament to save this." en="Choose a filament to save this."/>
@@ -2373,6 +2370,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" en="For materials that need a warm enclosure, like ABS or ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." en="For {0}, it is {1} for the first layer, then {2}."/>
   <translation tag="For {0}, it is {1}." en="For {0}, it is {1}."/>
+  <translation tag="For {}" en="For {}"/>
   <translation tag="For: {}" en="For: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" en="Force the MMU fans off or on, or follow Fan Control"/>
   <translation tag="Force/weight sensors" en="Force/weight sensors"/>
@@ -3619,6 +3617,7 @@
   <translation tag="New spool" en="New spool"/>
   <translation tag="Next" en="Next"/>
   <translation tag="Next Layer" en="Next Layer"/>
+  <translation tag="Next Load" en="Next Load"/>
   <translation tag="Next Zone" en="Next Zone"/>
   <translation tag="Next Zone (~{} min)" en="Next Zone (~{} min)"/>
   <translation tag="Next load: #{}" en="Next load: #{}"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" en="No spools match your search"/>
   <translation tag="No spools match. Add it as a new spool below." en="No spools match. Add it as a new spool below."/>
   <translation tag="No spools placed" en="No spools placed"/>
-  <translation tag="No spools to show. Add it as a new spool below." en="No spools to show. Add it as a new spool below."/>
   <translation tag="No start macro was found. Add these lines yourself." en="No start macro was found. Add these lines yourself."/>
   <translation tag="No step finished" en="No step finished"/>
   <translation tag="No tape detected in printer" en="No tape detected in printer"/>
@@ -3855,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." en="Not undone: the lane changed since that save."/>
   <translation tag="Not undone: the printer changed since that save." en="Not undone: the printer changed since that save."/>
   <translation tag="Not undone: {}" en="Not undone: {}"/>
+  <translation tag="Not undone: {} changed since that save." en="Not undone: {} changed since that save."/>
   <translation tag="Not while printing" en="Not while printing"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" en="Not while printing: starting or stopping Creality&apos;s services could disturb the print"/>
   <translation tag="Not yet available on this display" en="Not yet available on this display"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" en="Oscillating... cycle %d/%d"/>
   <translation tag="Other" en="Other"/>
   <translation tag="Other {}: which material?" en="Other {}: which material?"/>
-  <translation tag="Other…" en="Other…"/>
   <translation tag="Outcome" en="Outcome"/>
   <translation tag="Outline" en="Outline"/>
   <translation tag="Output Device" en="Output Device"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" en="Select Sensor"/>
   <translation tag="Select Sensors" en="Select Sensors"/>
   <translation tag="Select Slot" en="Select Slot"/>
-  <translation tag="Select Spool" en="Select Spool"/>
   <translation tag="Select a filament slot to load" en="Select a filament slot to load"/>
   <translation tag="Select a valid number" en="Select a valid number"/>
   <translation tag="Select a valid number ({}-{})" en="Select a valid number ({}-{})"/>
@@ -5240,7 +5237,6 @@
   <translation tag="Session Start" en="Session Start"/>
   <translation tag="Set " en="Set "/>
   <translation tag="Set %s to %s" en="Set %s to %s"/>
-  <translation tag="Set Active" en="Set Active"/>
   <translation tag="Set PIN" en="Set PIN"/>
   <translation tag="Set Up WiFi" en="Set Up WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." en="Set a drying temperature and a duration, then start again."/>
@@ -5478,6 +5474,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." en="Spoolman is offline, so brand and material can&apos;t be saved."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." en="Spoolman is offline. Brand and material can change once it&apos;s back."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." en="Spoolman is set up through your printer&apos;s firmware, not on this screen."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." en="Spoolman kept the new brand; a retry reuses it."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." en="Spoolman kept the new filament; a retry reuses it."/>
   <translation tag="Spoolman needs a brand for this filament." en="Spoolman needs a brand for this filament."/>
   <translation tag="Spoolman needs a color for this filament." en="Spoolman needs a color for this filament."/>
   <translation tag="Spoolman needs a material for this filament." en="Spoolman needs a material for this filament."/>
@@ -5766,7 +5764,6 @@
   <translation tag="Temporary adjustment for this print" en="Temporary adjustment for this print"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" en="Temporary adjustment for this print, unless saved on Controls panel"/>
   <translation tag="Temporary for this print; a tool change resets it" en="Temporary for this print; a tool change resets it"/>
-  <translation tag="Temps" en="Temps"/>
   <translation tag="Tension Belts" en="Tension Belts"/>
   <translation tag="Tensioner: {}" en="Tensioner: {}"/>
   <translation tag="Tensioning belts..." en="Tensioning belts..."/>
@@ -6938,7 +6935,6 @@
   <translation tag="Use G10/G11 firmware retraction" en="Use G10/G11 firmware retraction"/>
   <translation tag="Use Hyperlapse" en="Use Hyperlapse"/>
   <translation tag="Use Measured" en="Use Measured"/>
-  <translation tag="Use Measured Color" en="Use Measured Color"/>
   <translation tag="Use New Address" en="Use New Address"/>
   <translation tag="Use Scan" en="Use Scan"/>
   <translation tag="Use Settings Instead" en="Use Settings Instead"/>
@@ -6947,7 +6943,7 @@
   <translation tag="Use an existing spool?" en="Use an existing spool?"/>
   <translation tag="Use as bypass" en="Use as bypass"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
-  <translation tag="Use for Next Load" en="Use for Next Load"/>
+  <translation tag="Use for {}" en="Use for {}"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
   <translation tag="Use the default" en="Use the default"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" en="Use the home layout set on the printer&apos;s own screen"/>
@@ -6955,6 +6951,8 @@
   <translation tag="Use {0} / {1}" en="Use {0} / {1}"/>
   <translation tag="Use {:.1f} mm" en="Use {:.1f} mm"/>
   <translation tag="Use {}" en="Use {}"/>
+  <translation tag="Use {} in" en="Use {} in"/>
+  <translation tag="Use..." en="Use..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." en="Used for spools without a price in Spoolman. Set the same currency Spoolman uses."/>
   <translation tag="Used when a material has no entry" en="Used when a material has no entry"/>
   <translation tag="User Guide" en="User Guide"/>
@@ -7381,6 +7379,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" en="helixscreen.env ignored: untrusted symlink chain"/>
   <translation tag="helixscreen.env ignored: writable by other users" en="helixscreen.env ignored: writable by other users"/>
   <translation tag="helixscreen.env ignored: {}" en="helixscreen.env ignored: {}"/>
+  <translation tag="here now" en="here now"/>
   <translation tag="homes, then moves fast" en="homes, then moves fast"/>
   <translation tag="homes, then probes" en="homes, then probes"/>
   <translation tag="hotend" en="hotend"/>
@@ -7454,6 +7453,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." en="printer.cfg could not be read, so the start macro was not checked."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." en="printer.cfg could not be read. Check the config folder, then try again."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" en="printer.cfg loads more than {} config files; [{}] was not searched for in all of them"/>
+  <translation tag="printing" en="printing"/>
   <translation tag="prints" en="prints"/>
   <translation tag="pulling..." en="pulling..."/>
   <translation tag="range {:.3f} mm" en="range {:.3f} mm"/>

@@ -1,5 +1,13 @@
 locale: ru
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Новый филамент остался в Spoolman; повторная попытка использует его.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Новый бренд остался в Spoolman; повторная попытка использует его.'
+  Next Load: 'Следующая загрузка'
+  here now: 'сейчас здесь'
+  printing: печатает
+  'Use {} in': 'Использовать {} в'
+  'Use...': 'Использовать...'
+  'Not undone: {} changed since that save.': 'Не отменено: {} изменился после сохранения.'
   'Now tap every other band you would accept': 'Теперь нажмите на все остальные приемлемые полосы'
   'Only one band is marked': 'Отмечена только одна полоса'
   'Other {}: which material?': 'Другой {}: какой материал?'
@@ -659,7 +667,6 @@ translations:
   Ask for parameters: 'Спрашивать параметры'
   Asked for: 'Запрошено'
   Assign: Назначить
-  Assign Spool: Назначить катушку
   Assign a role to enable sensor monitoring: Назначьте роль для мониторинга датчика
   Assign a slot first: 'Сначала назначьте слот'
   Assign to next load failed: 'Не удалось назначить следующей загрузке'
@@ -1128,7 +1135,6 @@ translations:
   Change LED color based on printer state: Менять цвет LED в зависимости от состояния принтера
   Change PIN: Изменить PIN
   Change Printer Host: Изменить хост принтера
-  Change Spool: Сменить катушку
   Change Tool: Сменить инструмент
   Change Tool While Paused: Смена инструмента при паузе
   Change distance: 'Изменить расстояние'
@@ -1255,7 +1261,7 @@ translations:
   Checking what this printer supports...: "Проверка возможностей принтера..."
   Checking...: Проверка...
   Checking…: Проверка…
-  Choose a Spool: 'Выбрать катушку'
+  Choose Spool: 'Выбрать катушку'
   Choose a lane: 'Выберите канал'
   Choose a discovered printer: "Выберите найденный принтер"
   Choose 12-hour or 24-hour time display: Выберите 12-часовой или 24-часовой формат времени
@@ -2540,6 +2546,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Для первой парковки Z: закрепить инструмент, установленный на головку'
   For materials that need a warm enclosure, like ABS or ASA: 'Для материалов, которым нужен тёплый закрытый корпус, например ABS или ASA'
   'For: {}': 'Для: {}'
+  'For {}': 'Для: {}'
   Force the MMU fans off or on, or follow Fan Control: "Принудительно выключить или включить вентиляторы MMU, или следовать управлению вентилятором"
   Force/weight sensors: 'Датчики силы/веса'
   Forget: Забыть
@@ -3925,7 +3932,6 @@ translations:
   No spools match. Add it as a new spool below.: Подходящих катушек нет. Добавьте её как новую катушку ниже.
   No spools placed: Катушки не положены
 
-  No spools to show. Add it as a new spool below.: 'Нет катушек. Добавьте её ниже как новую катушку.'
   No start macro was found. Add these lines yourself.: Стартовый макрос не найден. Добавьте эти строки сами.
   No step finished: "Ни один шаг не завершён"
   No tape detected in printer: В принтере не обнаружена лента
@@ -4209,7 +4215,6 @@ translations:
   Orrery: 'Планетарий'
   Oscillating... cycle %d/%d: Осцилляция... цикл %d/%d
   Other: Другое
-  Other…: 'Другое…'
   Outcome: Результат
   Outline: 'Контур'
   Output Device: Устройство вывода
@@ -5355,7 +5360,6 @@ translations:
   Select G-Code File: Выбрать файл G-Code
   Select Sensor: Выбрать датчик
   Select Sensors: Выбрать датчики
-  Select Spool: Выбрать катушку
   Select a filament slot to load: Выберите слот филамента для загрузки
   Select a valid number: Выберите корректный номер
   Select a valid number ({}-{}): Выберите корректный номер ({}-{})
@@ -5420,7 +5424,6 @@ translations:
   Session Start: Начало сессии
   'Set ': 'Установить '
   Set %s to %s: 'Задать для %s материал %s'
-  Set Active: Сделать активной
   Set PIN: Установить PIN
   Set Up WiFi: 'Настройка WiFi'
   Set a drying temperature and a duration, then start again.: Задайте температуру и длительность сушки, затем запустите снова.
@@ -5940,7 +5943,6 @@ translations:
   Temporary adjustment for this print: "Временная настройка для этой печати"
   Temporary adjustment for this print, unless saved on Controls panel: Временная настройка для этой печати, если не сохранена в панели управления
   Temporary for this print; a tool change resets it: "Временно для этой печати; смена инструмента сбрасывает её"
-  Temps: 'Температуры'
   Tension Belts: "Натянуть ремни"
   'Tensioner: {}': "Натяжитель: {}"
   Tensioning belts...: "Натяжение ремней..."
@@ -7176,7 +7178,6 @@ translations:
   Use DHCP: 'Использовать DHCP'
   Use G10/G11 firmware retraction: Использовать аппаратный ретракт G10/G11
   Use Hyperlapse: 'Гиперлапс'
-  Use Measured Color: 'Использовать измеренный цвет'
   Use New Address: 'Использовать новый адрес'
   Use Settings Instead: 'Использовать Настройки'
   Use This Height: "Использовать эту высоту"
@@ -7184,7 +7185,7 @@ translations:
   Use an existing spool?: "Использовать существующую катушку?"
   Use as bypass: "Использовать как обход"
   Use first HID scanner found: 'Использовать первый найденный HID-сканер'
-  Use for Next Load: 'Для следующей загрузки'
+  'Use for {}': 'Использовать для: {}'
   Use printer type to select image: Использовать тип принтера для выбора изображения
   Use Scan: Взять скан
   Use the default: 'Использовать по умолчанию'
@@ -8034,7 +8035,6 @@ translations:
   'Update in Spoolman': 'Обновить в Spoolman'
   'Variant': 'Вариант'
   'from tag': 'с метки'
-  'Browse catalog...': 'Обзор каталога...'
   '{}×{} points · saved as "{}"': '{}×{} точек · сохраняется как «{}»'
   ~{:.1f} Hz / turn: "~{:.1f} Гц / оборот"
   ~{} prep time: ~{} на подготовку

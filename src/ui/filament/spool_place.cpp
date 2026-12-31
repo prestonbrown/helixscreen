@@ -6,15 +6,21 @@
 
 #include "ams_backend.h"
 #include "ams_state.h"
+#include "app_globals.h"
 #include "color_utils.h"
 #include "display_numbering.h"
 #include "external_spool_slot.h"
+#include "filament_accounting_controller.h"
 #include "filament_catalog.h"
+#include "filament_op_slot_resolver.h"
 #include "linked_spool.h"
 #include "lvgl.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "spool_assign.h"
 #include "spool_save_queue.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 namespace helix::ui {
@@ -135,10 +141,49 @@ SpoolChange pick_change(SpoolChange where, SpoolForm drafted, const SpoolPick& p
     return where;
 }
 
+bool lane_feeds_print(int lane) {
+    // The rule the lane menu and the clear itself apply: a lane a running job draws from keeps
+    // its spool until the job lets go.
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return lane >= 0 && backend &&
+           clear_spool_blocked_by_print(get_printer_state().print_state().get_print_lifecycle(),
+                                        backend->slot_is_actively_loaded(lane));
+}
+
+std::string spool_place_refusal(const SpoolPlace& place, const SpoolInfo& spool) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (place.slot_index >= 0 &&
+        (!backend || place.slot_index >= backend->get_system_info().total_slots)) {
+        return lv_tr("that place is no longer there");
+    }
+    // A history entry names no spool, so it takes none from anywhere.
+    if (spool.id <= 0) {
+        return {};
+    }
+    const LinkedSpool link = spool.link();
+    if (place.slot_index == kExternalSpoolSlot && link.spoolman_id > 0 &&
+        !helix_sets_active_spool_on_edit(backend, /*external_spool=*/true)) {
+        return lv_tr("This printer sets the active spool itself");
+    }
+    // A target no lane holds leaves the spool in its lane.
+    if (place.slot_index != kSpoolTargetSlot) {
+        const int held_by = AmsState::instance().lane_holding_spool(link, place.slot_index);
+        if (held_by >= 0 && lane_feeds_print(held_by)) {
+            return fmt::format(fmt::runtime(lv_tr("in {}, feeding the print")),
+                               active_place_label(held_by));
+        }
+    }
+    return {};
+}
+
 bool assign_spool(const SpoolPlace& place, const SpoolPick& pick, IMoonrakerAPI* api,
                   const printer::FilamentCatalog* catalog) {
     if (SpoolSaveQueue::instance().busy(place.slot_index)) {
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
+        return false;
+    }
+    if (const std::string refusal = spool_place_refusal(place, pick.spool); !refusal.empty()) {
+        ToastManager::instance().show(ToastSeverity::WARNING, refusal.c_str(), 3000);
         return false;
     }
     SpoolForm drafted;
@@ -146,6 +191,10 @@ bool assign_spool(const SpoolPlace& place, const SpoolPick& pick, IMoonrakerAPI*
     drafted.working = drafted.original;
     drafted.lane_baseline = drafted.original;
     if (pick.spool.id > 0 && spool_link_of(drafted.original) == pick.spool.link()) {
+        // Moonraker's active spool can differ from what the external spool holds.
+        if (place.slot_index == kExternalSpoolSlot) {
+            AmsState::instance().send_external_active_spool(pick.spool.link().spoolman_id);
+        }
         return false;
     }
     spdlog::info("[SpoolPlace] Put spool {} ('{}') in slot {}", pick.spool.id,

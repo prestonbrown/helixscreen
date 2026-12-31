@@ -11,6 +11,7 @@
 #include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_error.h"
 #include "ams_lane_nouns.h"
@@ -51,8 +52,9 @@ struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
     int silent_lane = -1;       ///< takes a write and has yet to answer it
     bool one_lane_only = false; ///< refuses a spool another lane holds, as AFC does
     bool records_ready = true;
-    bool take_part = false; ///< saves an edit but for something the firmware cannot hold
-    std::string no_links;   ///< why no spool can be linked at all
+    bool take_part = false;       ///< saves an edit but for something the firmware cannot hold
+    std::string no_links;         ///< why no spool can be linked at all
+    bool clears_to_black = false; ///< reads an emptied lane as black, as Happy Hare does
     std::string link_spool_refusal() const override {
         return no_links;
     }
@@ -69,7 +71,11 @@ struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
         if (silent_lane == slot_index) {
             return AmsErrorHelper::success();
         }
-        AmsError taken = AmsBackendMock::apply_user_edit(slot_index, info);
+        SlotInfo kept = info;
+        if (clears_to_black && info.material.empty() && info.spoolman_id == 0) {
+            kept.color_rgb = 0;
+        }
+        AmsError taken = AmsBackendMock::apply_user_edit(slot_index, kept);
         if (take_part && taken.success()) {
             taken = AmsError(AmsResult::COMMAND_FAILED, "part", "no such color", "Pick another",
                              slot_index);
@@ -729,14 +735,39 @@ TEST_CASE_METHOD(QueueFixture, "a change waiting for a lane that took another sp
 
 TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is left on it now",
                  "[live_save][ams]") {
+    const std::string from = shown_name(2);
+    lanes->clears_to_black = true;
     put_in_lane(2, 9, 640.0f);
     SpoolChange take = change_for(0, SpoolOp::Take);
     take.wanted.spoolman_id = 9;
     take.wanted.remaining_weight_g = 700.0f; // as the spool list read it
-    submit_watched(take);
+    take.announce = true;
+    submit(take);
     settle();
     CHECK(lane(0).spoolman_id == 9);
     CHECK(lane(0).remaining_weight_g == Catch::Approx(640.0f));
+
+    SECTION("Undo gives the old lane its spool once the new one has answered") {
+        lanes->silent_lane = 0;
+        lanes->writes.clear();
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lanes->writes == std::vector<std::pair<int, int>>{{0, 7}});
+        ams::acknowledge_pending(lanes->lane_id(0));
+        settle();
+        CHECK(lane(2).spoolman_id == 9);
+        CHECK(lane(2).remaining_weight_g == Catch::Approx(640.0f));
+    }
+    SECTION("Undo leaves an old lane that was filled since") {
+        describe_lane(2, "PETG");
+        toasts.shown.clear();
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lane(0).spoolman_id == 7);
+        CHECK(lane(2).material == "PETG");
+        REQUIRE(messages().size() == 1);
+        CHECK(messages()[0].find(from) != std::string::npos);
+    }
 }
 
 TEST_CASE_METHOD(QueueFixture, "a printer switch midway through a move names the emptied lane",

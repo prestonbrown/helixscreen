@@ -473,7 +473,7 @@ class AmsOperationSidebar {
     /// Whether a job holds the machine, so Enable greys and refuses.
     [[nodiscard]] bool enable_blocked_by_job() const;
     /// The loaded card's tap: the loaded lane's spool in the editor, or the
-    /// spool picker when Spoolman is up and the lane links no spool (#2094).
+    /// My Spools when Spoolman is up and the lane links no spool (#2094).
     void handle_loaded_card_tap();
 
     // Action display (sidebar-relevant parts only)

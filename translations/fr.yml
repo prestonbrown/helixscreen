@@ -1,5 +1,13 @@
 locale: fr
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman a gardé le nouveau filament ; un nouvel essai le réutilise.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman a gardé la nouvelle marque ; un nouvel essai la réutilise.'
+  Next Load: 'Prochain chargement'
+  here now: 'ici'
+  printing: impression en cours
+  'Use {} in': 'Utiliser {} dans'
+  'Use...': 'Utiliser...'
+  'Not undone: {} changed since that save.': 'Non annulé : {} a changé depuis cet enregistrement.'
   'Now tap every other band you would accept': 'Touchez maintenant les autres bandes acceptables'
   'Only one band is marked': 'Une seule bande est marquée'
   'Other {}: which material?': 'Autre {} : quel matériau ?'
@@ -698,7 +706,6 @@ translations:
   Ask for parameters: 'Demander les paramètres'
   Asked for: 'Demandé'
   Assign: Attribuer
-  Assign Spool: Attribuer une bobine
   Assign a role to enable sensor monitoring: Attribuez un rôle pour activer la surveillance du capteur
   Assign a slot first: 'Attribuez d''abord un slot'
   Assign to next load failed: 'Échec de l''attribution au prochain chargement'
@@ -1162,7 +1169,6 @@ translations:
   Change LED color based on printer state: Changer la couleur LED selon l'état de l'imprimante
   Change PIN: Changer le PIN
   Change Printer Host: Changer l'hôte de l'imprimante
-  Change Spool: Changer de bobine
   Change Tool: Changer d'outil
   Change Tool While Paused: Changer d'outil en pause
   Change distance: 'Changer la distance'
@@ -1287,7 +1293,7 @@ translations:
   Checking what this printer supports...: "Vérification de ce que prend en charge cette imprimante..."
   Checking...: Vérification...
   Checking…: Vérification…
-  Choose a Spool: 'Choisir une bobine'
+  Choose Spool: 'Choisir une bobine'
   Choose a lane: 'Choisir une voie'
   Choose a discovered printer: "Choisir une imprimante trouvée"
   Choose 12-hour or 24-hour time display: Choisir l'affichage 12 heures ou 24 heures
@@ -2565,6 +2571,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': "Pour une première prise d'origine Z : déclarer l'outil posé sur la tête"
   For materials that need a warm enclosure, like ABS or ASA: 'Pour les matériaux qui demandent une enceinte chaude, comme l''ABS ou l''ASA'
   'For: {}': 'Pour : {}'
+  'For {}': 'Pour {}'
   Force the MMU fans off or on, or follow Fan Control: "Forcer les ventilateurs du MMU à l'arrêt ou en marche, ou suivre le contrôle du ventilateur"
   Force/weight sensors: 'Capteurs de force/poids'
   Forget: Oublier
@@ -3941,7 +3948,6 @@ translations:
   No spools match. Add it as a new spool below.: Aucune bobine ne correspond. Ajoutez-la comme nouvelle bobine ci-dessous.
   No spools placed: Aucune bobine posée
 
-  No spools to show. Add it as a new spool below.: 'Aucune bobine à afficher. Ajoutez-la ci-dessous comme nouvelle bobine.'
   No start macro was found. Add these lines yourself.: Aucune macro de démarrage trouvée. Ajoutez ces lignes vous-même.
   No step finished: "Aucune étape terminée"
   No tape detected in printer: Aucun ruban détecté dans l'imprimante
@@ -4224,7 +4230,6 @@ translations:
   Orrery: 'Planétaire'
   Oscillating... cycle %d/%d: Oscillation... cycle %d/%d
   Other: Autre
-  Other…: 'Autre…'
   Outcome: Résultat
   Outline: 'Contour'
   Output Mode: Mode de sortie
@@ -5361,7 +5366,6 @@ translations:
   Select G-Code File: Sélectionner un fichier G-Code
   Select Sensor: Sélectionner un capteur
   Select Sensors: Sélectionner les capteurs
-  Select Spool: Sélectionner une bobine
   Select a filament slot to load: Sélectionnez un emplacement de filament à charger
   Select a valid number: Sélectionnez un numéro valide
   Select a valid number ({}-{}): Sélectionnez un numéro valide ({}-{})
@@ -5426,7 +5430,6 @@ translations:
   Session Start: Début de la session
   'Set ': 'Définir '
   Set %s to %s: 'Définir %s sur %s'
-  Set Active: Définir actif
   Set PIN: Définir le PIN
   Set Up WiFi: 'Configurer le WiFi'
   Set a drying temperature and a duration, then start again.: Définissez une température et une durée de séchage, puis relancez.
@@ -5943,7 +5946,6 @@ translations:
   Temporary adjustment for this print: "Ajustement temporaire pour cette impression"
   Temporary adjustment for this print, unless saved on Controls panel: Ajustement temporaire pour cette impression, sauf si enregistré dans le panneau Contrôles
   Temporary for this print; a tool change resets it: "Temporaire pour cette impression ; un changement d'outil le réinitialise"
-  Temps: 'Températures'
   Tension Belts: "Tendre les courroies"
   'Tensioner: {}': "Tendeur : {}"
   Tensioning belts...: "Tension des courroies..."
@@ -7178,7 +7180,6 @@ translations:
   Use DHCP: 'Utiliser DHCP'
   Use G10/G11 firmware retraction: Utiliser la rétraction firmware G10/G11
   Use Hyperlapse: 'Utiliser Hyperlapse'
-  Use Measured Color: 'Utiliser la couleur mesurée'
   Use New Address: 'Utiliser la nouvelle adresse'
   Use Settings Instead: 'Utiliser les Paramètres'
   Use This Height: "Utiliser cette hauteur"
@@ -7186,7 +7187,7 @@ translations:
   Use an existing spool?: "Utiliser une bobine existante ?"
   Use as bypass: "Utiliser comme bypass"
   Use first HID scanner found: 'Utiliser le premier scanner HID trouvé'
-  Use for Next Load: 'Pour le prochain chargement'
+  'Use for {}': 'Utiliser pour {}'
   Use printer type to select image: Utiliser le type d'imprimante pour sélectionner l'image
   Use Scan: Utiliser le scan
   Use the default: 'Utiliser la valeur par défaut'
@@ -8034,7 +8035,6 @@ translations:
   'Update in Spoolman': 'Mettre à jour dans Spoolman'
   'Variant': 'Variante'
   'from tag': 'du tag'
-  'Browse catalog...': 'Parcourir le catalogue...'
   '{}×{} points · saved as "{}"': '{}×{} points · enregistré sous « {} »'
   ~{:.1f} Hz / turn: "~{:.1f} Hz / tour"
   ~{} prep time: ~{} de préparation

@@ -12,7 +12,7 @@ namespace helix::ui {
 inline constexpr uint32_t kDefaultSearchDebounceMs = 300;
 
 /// Search-input policy on top of CoalescedTimer, shared by the search inputs
-/// (Spoolman panel, history list, AMS edit overlay's spool picker). Adds two
+/// (Spoolman panel, history list). Adds two
 /// things to the underlying one-shot coalescing: the callback carries the
 /// query text, and an EMPTY query applies immediately - clearing a filter must
 /// not wait out the delay. All timing, cancel, and teardown semantics belong

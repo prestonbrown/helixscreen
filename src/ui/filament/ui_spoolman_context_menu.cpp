@@ -9,11 +9,9 @@
 
 #include "ams_backend.h"
 #include "ams_error.h"
-#include "ams_next_spool.h"
 #include "ams_state.h"
 #include "core/error_reporting.h"
 #include "core/subject.h"
-#include "filament_op_execute.h"
 #include "helix_psram_attr.h"
 #include "plugin_menu_context.h"
 #include "ui/ui_widget_helpers.h"
@@ -42,15 +40,15 @@ HELIX_PSRAM_BSS helix::Subject s_archive_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_price_subject;
 HELIX_PSRAM_BSS char s_price_buf[64];
 HELIX_PSRAM_BSS helix::Subject s_price_shown_subject;
-// Use for Next Load: 0 hidden (no filament system takes it), 1 offered,
-// 2 refused right now, with the reason under it.
 // Items a source may not offer: 1 shown, 0 left out.
-HELIX_PSRAM_BSS helix::Subject s_set_active_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_label_shown_subject;
 HELIX_PSRAM_BSS helix::Subject s_duplicate_shown_subject;
-HELIX_PSRAM_BSS helix::Subject s_next_load_subject;
-HELIX_PSRAM_BSS helix::Subject s_next_load_reason_subject;
-HELIX_PSRAM_BSS char s_next_load_reason_buf[96];
+// Use: 0 hidden (the place holds the spool), 1 offered, 2 refused right now.
+HELIX_PSRAM_BSS helix::Subject s_use_subject;
+HELIX_PSRAM_BSS helix::Subject s_use_text_subject;
+HELIX_PSRAM_BSS char s_use_text_buf[96];
+HELIX_PSRAM_BSS helix::Subject s_use_reason_subject;
+HELIX_PSRAM_BSS char s_use_reason_buf[128];
 
 void init_menu_subjects() {
     s_subjects.ensure_init([] {
@@ -63,14 +61,14 @@ void init_menu_subjects() {
         UI_MANAGED_SUBJECT_STRING(s_price_subject, s_price_buf, "", "spoolman_menu_price",
                                   s_subjects);
         UI_MANAGED_SUBJECT_INT(s_price_shown_subject, 0, "spoolman_menu_price_shown", s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_set_active_shown_subject, 1, "spoolman_menu_set_active_shown",
-                               s_subjects);
         UI_MANAGED_SUBJECT_INT(s_label_shown_subject, 1, "spoolman_menu_label_shown", s_subjects);
         UI_MANAGED_SUBJECT_INT(s_duplicate_shown_subject, 1, "spoolman_menu_duplicate_shown",
                                s_subjects);
-        UI_MANAGED_SUBJECT_INT(s_next_load_subject, 0, "spoolman_menu_next_load", s_subjects);
-        UI_MANAGED_SUBJECT_STRING(s_next_load_reason_subject, s_next_load_reason_buf, "",
-                                  "spoolman_menu_next_load_reason", s_subjects);
+        UI_MANAGED_SUBJECT_INT(s_use_subject, 0, "spoolman_menu_use", s_subjects);
+        UI_MANAGED_SUBJECT_STRING(s_use_text_subject, s_use_text_buf, "", "spoolman_menu_use_text",
+                                  s_subjects);
+        UI_MANAGED_SUBJECT_STRING(s_use_reason_subject, s_use_reason_buf, "",
+                                  "spoolman_menu_use_reason", s_subjects);
     });
 }
 } // namespace
@@ -92,7 +90,7 @@ SpoolmanContextMenu::~SpoolmanContextMenu() {
 SpoolmanContextMenu::SpoolmanContextMenu(SpoolmanContextMenu&& other) noexcept
     : ContextMenu(std::move(other)), action_callback_(std::move(other.action_callback_)),
       pending_spool_(std::move(other.pending_spool_)), archive_allowed_(other.archive_allowed_),
-      currency_(std::move(other.currency_)), caps_(other.caps_) {}
+      currency_(std::move(other.currency_)), caps_(other.caps_), use_(std::move(other.use_)) {}
 
 SpoolmanContextMenu& SpoolmanContextMenu::operator=(SpoolmanContextMenu&& other) noexcept {
     if (this != &other) {
@@ -103,6 +101,7 @@ SpoolmanContextMenu& SpoolmanContextMenu::operator=(SpoolmanContextMenu&& other)
         archive_allowed_ = other.archive_allowed_;
         currency_ = std::move(other.currency_);
         caps_ = other.caps_;
+        use_ = std::move(other.use_);
     }
     return *this;
 }
@@ -116,7 +115,8 @@ void SpoolmanContextMenu::set_action_callback(ActionCallback callback) {
 bool SpoolmanContextMenu::show_for_spool(lv_obj_t* parent, const SpoolInfo& spool,
                                          lv_obj_t* near_widget, bool allow_archive,
                                          const std::string& currency,
-                                         const helix::SpoolSourceCaps& caps) {
+                                         const helix::SpoolSourceCaps& caps,
+                                         std::optional<UseOffer> use) {
     register_callbacks();
 
     // Store spool info before base class calls on_created
@@ -124,6 +124,7 @@ bool SpoolmanContextMenu::show_for_spool(lv_obj_t* parent, const SpoolInfo& spoo
     archive_allowed_ = allow_archive;
     currency_ = currency;
     caps_ = caps;
+    use_ = std::move(use);
 
     // Base class handles: XML creation, on_created callback, positioning, and
     // claiming the active-menu slot the static callbacks resolve through.
@@ -140,7 +141,10 @@ void SpoolmanContextMenu::on_created(lv_obj_t* menu_obj) {
         spool_row_detail(pending_spool_, parse_spool_timestamp(pending_spool_.last_used)).c_str());
     lv_subject_set_int(&s_archive_shown_subject, archive_allowed_ ? 1 : 0);
 
-    lv_subject_set_int(&s_set_active_shown_subject, caps_.active_spool ? 1 : 0);
+    lv_subject_set_int(&s_use_subject, !use_ ? 0 : use_->refusal.empty() ? 1 : 2);
+    lv_subject_set_string(&s_use_text_subject, use_ ? use_->text.c_str() : "");
+    lv_subject_set_string(&s_use_reason_subject, use_ ? use_->refusal.c_str() : "");
+
     lv_subject_set_int(&s_label_shown_subject, caps_.labels ? 1 : 0);
     lv_subject_set_int(&s_duplicate_shown_subject, caps_.duplicate ? 1 : 0);
 
@@ -150,11 +154,6 @@ void SpoolmanContextMenu::on_created(lv_obj_t* menu_obj) {
     const std::string price_line = price.empty() ? "" : fmt::format(lv_tr("Price: {}"), price);
     lv_subject_set_string(&s_price_subject, price_line.c_str());
     lv_subject_set_int(&s_price_shown_subject, price.empty() ? 0 : 1);
-
-    const helix::INextSpoolAssign* next = next_spool_assign();
-    const char* refusal = next ? next->next_spool_refusal() : nullptr;
-    lv_subject_set_int(&s_next_load_subject, !next || !caps_.active_spool ? 0 : refusal ? 2 : 1);
-    lv_subject_set_string(&s_next_load_reason_subject, refusal ? lv_tr(refusal) : "");
 
     if (plugin_menu::any_declared(plugin_menu::MenuKind::Spool)) {
         const plugin_menu::json context = plugin_menu::spool_context(pending_spool_);
@@ -198,14 +197,9 @@ void SpoolmanContextMenu::on_backdrop_clicked() {
     dispatch_spoolman_action(MenuAction::CANCELLED);
 }
 
-void SpoolmanContextMenu::handle_set_active() {
-    spdlog::info("[SpoolmanContextMenu] Set active requested for spool {}", get_item_index());
-    dispatch_spoolman_action(MenuAction::SET_ACTIVE);
-}
-
-void SpoolmanContextMenu::handle_next_load() {
-    spdlog::info("[SpoolmanContextMenu] Next load requested for spool {}", get_item_index());
-    dispatch_spoolman_action(MenuAction::NEXT_LOAD);
+void SpoolmanContextMenu::handle_use() {
+    spdlog::info("[SpoolmanContextMenu] Use requested for spool {}", get_item_index());
+    dispatch_spoolman_action(MenuAction::USE);
 }
 
 void SpoolmanContextMenu::handle_edit() {
@@ -241,8 +235,7 @@ void SpoolmanContextMenu::register_callbacks() {
     }
 
     register_xml_callbacks({
-        {"spoolman_context_set_active_cb", on_set_active_cb},
-        {"spoolman_context_next_load_cb", on_next_load_cb},
+        {"spoolman_context_use_cb", on_use_cb},
         {"spoolman_context_edit_cb", on_edit_cb},
         {"spoolman_context_print_label_cb", on_print_label_cb},
         {"spoolman_context_duplicate_cb", on_duplicate_cb},
@@ -264,17 +257,10 @@ SpoolmanContextMenu* SpoolmanContextMenu::get_active_instance() {
     return self;
 }
 
-void SpoolmanContextMenu::on_set_active_cb(lv_event_t* /*e*/) {
+void SpoolmanContextMenu::on_use_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
-        self->handle_set_active();
-    }
-}
-
-void SpoolmanContextMenu::on_next_load_cb(lv_event_t* /*e*/) {
-    auto* self = get_active_instance();
-    if (self) {
-        self->handle_next_load();
+        self->handle_use();
     }
 }
 

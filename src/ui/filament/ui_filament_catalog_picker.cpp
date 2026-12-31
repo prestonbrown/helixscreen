@@ -95,10 +95,6 @@ void FilamentCatalogPickerOverlay::open(lv_obj_t* parent, std::optional<std::str
     open(parent, std::move(seed_type), std::nullopt, std::move(on_select));
 }
 
-void FilamentCatalogPickerOverlay::set_seed_vendor(std::optional<std::string> vendor) {
-    seed_vendor_ = std::move(vendor);
-}
-
 void FilamentCatalogPickerOverlay::open(lv_obj_t* parent, std::optional<std::string> seed_type,
                                         std::optional<std::vector<std::string>> allowed_types,
                                         SelectCallback on_select) {
@@ -132,7 +128,7 @@ void FilamentCatalogPickerOverlay::before_show() {
     // A tap on a product row is the pick: it commits and closes the picker.
     selector_.set_row_tapped(
         [this](const helix::printer::EffectiveFilament& ef) { commit_pick(ef); });
-    selector_.configure(seed_type_, allowed_types_, seed_vendor_);
+    selector_.configure(seed_type_, allowed_types_);
     selector_.set_show_edit_affordances(true); // standalone picker allows catalog editing
     selector_.populate();
 }

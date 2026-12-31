@@ -1,5 +1,13 @@
 locale: en
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman kept the new filament; a retry reuses it.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman kept the new brand; a retry reuses it.'
+  Next Load: 'Next Load'
+  here now: 'here now'
+  printing: printing
+  'Use {} in': 'Use {} in'
+  'Use...': 'Use...'
+  'Not undone: {} changed since that save.': 'Not undone: {} changed since that save.'
   'Now tap every other band you would accept': 'Now tap every other band you would accept'
   'Only one band is marked': 'Only one band is marked'
   'Other {}: which material?': 'Other {}: which material?'
@@ -664,7 +672,6 @@ translations:
   Ask for parameters: Ask for parameters
   Asked for: Asked for
   Assign: Assign
-  Assign Spool: Assign Spool
   Assign a role to enable sensor monitoring: Assign a role to enable sensor monitoring
   Assign a slot first: Assign a slot first
   Assign to next load failed: Assign to next load failed
@@ -876,7 +883,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Browse and play recorded timelapses
   Browse and run your Klipper macros: Browse and run your Klipper macros
-  Browse catalog...: Browse catalog...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Browse guides, configuration references, and troubleshooting resources for HelixScreen.
   Brush filament dust out of the extruder gears: Brush filament dust out of the extruder gears
   Brush nozzle: Brush nozzle
@@ -1133,7 +1139,6 @@ translations:
   Change LED color based on printer state: Change LED color based on printer state
   Change PIN: Change PIN
   Change Printer Host: Change Printer Host
-  Change Spool: Change Spool
   Change Tool: Change Tool
   Change Tool While Paused: Change Tool While Paused
   Change distance: Change distance
@@ -1261,7 +1266,7 @@ translations:
   Checking what this printer supports...: Checking what this printer supports...
   Checking...: Checking...
   Checking…: Checking…
-  Choose a Spool: Choose a Spool
+  Choose Spool: 'Choose Spool'
   Choose a lane: Choose a lane
   Choose a discovered printer: Choose a discovered printer
   Choose 12-hour or 24-hour time display: Choose 12-hour or 24-hour time display
@@ -2531,6 +2536,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'For a first Z home: claim the tool you put on the head'
   For materials that need a warm enclosure, like ABS or ASA: For materials that need a warm enclosure, like ABS or ASA
   'For: {}': 'For: {}'
+  'For {}': 'For {}'
   Force the MMU fans off or on, or follow Fan Control: Force the MMU fans off or on, or follow Fan Control
   Force/weight sensors: Force/weight sensors
   Forget: Forget
@@ -3903,7 +3909,6 @@ translations:
   No spools match your search: No spools match your search
   No spools match. Add it as a new spool below.: No spools match. Add it as a new spool below.
   No spools placed: No spools placed
-  No spools to show. Add it as a new spool below.: No spools to show. Add it as a new spool below.
   No start macro was found. Add these lines yourself.: No start macro was found. Add these lines yourself.
   No step finished: No step finished
   No tape detected in printer: No tape detected in printer
@@ -4185,7 +4190,6 @@ translations:
   Orrery: Orrery
   Oscillating... cycle %d/%d: Oscillating... cycle %d/%d
   Other: Other
-  Other…: Other…
   Outcome: Outcome
   Outline: Outline
   Output Device: Output Device
@@ -5333,7 +5337,6 @@ translations:
   Select G-Code File: Select G-Code File
   Select Sensor: Select Sensor
   Select Sensors: Select Sensors
-  Select Spool: Select Spool
   Select a filament slot to load: Select a filament slot to load
   Select a valid number: Select a valid number
   Select a valid number ({}-{}): Select a valid number ({}-{})
@@ -5398,7 +5401,6 @@ translations:
   Session Start: Session Start
   'Set ': 'Set '
   Set %s to %s: Set %s to %s
-  Set Active: Set Active
   Set PIN: Set PIN
   Set Up WiFi: Set Up WiFi
   Set a drying temperature and a duration, then start again.: Set a drying temperature and a duration, then start again.
@@ -5913,7 +5915,6 @@ translations:
   Temporary adjustment for this print: Temporary adjustment for this print
   Temporary adjustment for this print, unless saved on Controls panel: Temporary adjustment for this print, unless saved on Controls panel
   Temporary for this print; a tool change resets it: Temporary for this print; a tool change resets it
-  Temps: Temps
   Tension Belts: Tension Belts
   'Tensioner: {}': 'Tensioner: {}'
   Tensioning belts...: Tensioning belts...
@@ -7144,7 +7145,6 @@ translations:
   Use DHCP: Use DHCP
   Use G10/G11 firmware retraction: Use G10/G11 firmware retraction
   Use Hyperlapse: Use Hyperlapse
-  Use Measured Color: Use Measured Color
   Use New Address: Use New Address
   Use Settings Instead: Use Settings Instead
   Use This Height: Use This Height
@@ -7152,7 +7152,7 @@ translations:
   Use an existing spool?: Use an existing spool?
   Use as bypass: Use as bypass
   Use first HID scanner found: Use first HID scanner found
-  Use for Next Load: Use for Next Load
+  'Use for {}': 'Use for {}'
   Use printer type to select image: Use printer type to select image
   Use Scan: Use Scan
   Use the default: Use the default

@@ -289,24 +289,6 @@ std::vector<std::string> recent_distinct(const std::vector<SpoolInfo>& spools,
 } // namespace
 
 // NAMESPACE_OK: beside sort_spools_by_recency at file scope
-std::vector<std::string> recent_material_families(const std::vector<SpoolInfo>& spools) {
-    // Families, not raw materials: "PLA-CF" and "Silk PLA" both count as PLA,
-    // one recents entry — the same reduction the editor's family chips use.
-    std::vector<std::string> out;
-    std::set<std::string> seen;
-    for (const auto& spool : spools) {
-        if (spool.material.empty()) {
-            continue;
-        }
-        const std::string family = filament::display_family(spool.material);
-        if (seen.insert(helix::text_io::to_lower(family)).second) {
-            out.push_back(family);
-        }
-    }
-    return out;
-}
-
-// NAMESPACE_OK: beside sort_spools_by_recency at file scope
 std::vector<std::string> recent_brands(const std::vector<SpoolInfo>& spools) {
     return recent_distinct(spools, &SpoolInfo::vendor);
 }

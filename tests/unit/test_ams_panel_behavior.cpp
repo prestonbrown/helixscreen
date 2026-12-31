@@ -8,6 +8,7 @@
 #include "ui_nav_manager.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_ams_overview.h"
+#include "ui_panel_spoolman.h"
 #include "ui_utils.h"
 
 #include "../lvgl_test_fixture.h"
@@ -381,12 +382,17 @@ TEST_CASE_METHOD(LoadedCardTapFixture, "a tap on the loaded card opens the loade
 
     lv_obj_send_event(card, LV_EVENT_CLICKED, nullptr);
     settle();
-    REQUIRE(overlay.is_visible());
-    // A linked spool opens on its summary; an unlinked lane on the spools list, to pick one.
-    lv_subject_t* page = lv_xml_get_subject(nullptr, "ams_edit_page");
-    REQUIRE(page != nullptr);
-    CHECK(lv_subject_get_int(page) == (linked_id ? helix::ui::AmsEditOverlay::kPageSummary
-                                                 : helix::ui::AmsEditOverlay::kPageList));
+    // A linked spool opens on the editor's summary; an unlinked lane on My Spools, to pick one.
+    if (linked_id) {
+        REQUIRE(overlay.is_visible());
+        lv_subject_t* page = lv_xml_get_subject(nullptr, "ams_edit_page");
+        REQUIRE(page != nullptr);
+        CHECK(lv_subject_get_int(page) == helix::ui::AmsEditOverlay::kPageSummary);
+    } else {
+        lv_obj_t* list = get_global_spoolman_panel().get_panel();
+        REQUIRE(list != nullptr);
+        CHECK(NavigationManager::instance().is_panel_in_stack(list));
+    }
 
     NavigationManager::instance().go_back();
     settle();

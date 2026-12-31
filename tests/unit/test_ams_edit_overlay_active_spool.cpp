@@ -284,17 +284,6 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     UpdateQueue::instance().drain();
     CHECK(client.spoolman_mock().get_mock_active_spool_id() == 5);
     CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
-
-    INFO("the server-first form writes the store without the server round trip");
-    bool committed = false;
-    SlotInfo relinked;
-    relinked.spoolman_id = 43;
-    AmsState::instance().commit_external_spool_edit(
-        relinked, [&] { committed = true; }, [](const MoonrakerError&) {});
-    UpdateQueue::instance().drain();
-    CHECK(committed);
-    CHECK(client.spoolman_mock().get_mock_active_spool_id() == 5);
-    CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 43);
 }
 
 // Tests: the external spool sets or clears the active spool only while it is
@@ -321,14 +310,10 @@ class FeedingMock : public AmsBackendMock {
     bool bypass_;
 };
 
-void link_external(int spool_id, bool server_first) {
+void link_external(int spool_id) {
     SlotInfo info;
     info.spoolman_id = spool_id;
-    if (server_first) {
-        AmsState::instance().commit_external_spool_edit(info, [] {}, [](const MoonrakerError&) {});
-    } else {
-        AmsState::instance().commit_external_spool_edit(info);
-    }
+    AmsState::instance().commit_external_spool_edit(info);
     UpdateQueue::instance().drain();
 }
 
@@ -340,32 +325,29 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     auto& spoolman = client.spoolman_mock();
     AmsState::instance().set_backend(std::make_unique<FeedingMock>(2, /*bypass=*/false));
     spoolman.set_active_spool_id(7);
-    for (const bool server_first : {false, true}) {
-        INFO("a lane feeds; server-first form: " << server_first);
-        link_external(42, server_first);
-        CHECK(spoolman.get_mock_active_spool_id() == 7);
-        CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id ==
-              42);
-        // Its unlink does not clear the lane's spool either.
-        spoolman.set_active_spool_id(42);
-        link_external(0, server_first);
-        CHECK(spoolman.get_mock_active_spool_id() == 42);
-        spoolman.set_active_spool_id(7);
-    }
+    INFO("a lane feeds");
+    link_external(42);
+    CHECK(spoolman.get_mock_active_spool_id() == 7);
+    CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
+    // Its unlink does not clear the lane's spool either.
+    spoolman.set_active_spool_id(42);
+    link_external(0);
+    CHECK(spoolman.get_mock_active_spool_id() == 42);
+    spoolman.set_active_spool_id(7);
 
     INFO("the bypass feeds");
     AmsState::instance().set_backend(std::make_unique<FeedingMock>(2, /*bypass=*/true));
-    link_external(42, /*server_first=*/false);
+    link_external(42);
     CHECK(spoolman.get_mock_active_spool_id() == 42);
-    link_external(0, /*server_first=*/false);
+    link_external(0);
     CHECK(spoolman.get_mock_active_spool_id() == 0);
 
     INFO("no filament system: an unlink clears only its own spool");
     AmsState::instance().clear_backends();
-    link_external(42, /*server_first=*/false);
+    link_external(42);
     REQUIRE(spoolman.get_mock_active_spool_id() == 42);
     spoolman.set_active_spool_id(55);
-    link_external(0, /*server_first=*/false);
+    link_external(0);
     CHECK(spoolman.get_mock_active_spool_id() == 55);
 }
 
@@ -565,7 +547,7 @@ TEST_CASE_METHOD(MeasuredRowFixture,
     CHECK(static_cast<uint32_t>(subject_int("ams_edit_measured_color")) == 0x3FC9B8u);
     CHECK(subject_text("ams_edit_measured_text") == "TD 1.8");
 
-    access.click("btn_use_measured");
+    access.click("btn_summary_use_measured");
     REQUIRE(access.draft_colors().size() == 1);
     CHECK(access.draft_colors()[0] == 0x3FC9B8u);
 }

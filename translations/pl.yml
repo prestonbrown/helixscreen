@@ -1,5 +1,13 @@
 locale: pl
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman zachował nowy filament; ponowna próba użyje go.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman zachował nową markę; ponowna próba użyje jej.'
+  Next Load: 'Następne ładowanie'
+  here now: 'teraz tutaj'
+  printing: drukuje
+  'Use {} in': 'Użyj {} w'
+  'Use...': 'Użyj...'
+  'Not undone: {} changed since that save.': 'Nie cofnięto: {} zmienił się od tego zapisu.'
   'Now tap every other band you would accept': 'Teraz dotknij pozostałych pasów, które są do przyjęcia'
   'Only one band is marked': 'Zaznaczono tylko jeden pas'
   'Other {}: which material?': 'Inny {}: jaki materiał?'
@@ -663,7 +671,6 @@ translations:
   Ask for parameters: Pytaj o parametry
   Asked for: 'Zadano'
   Assign: Przypisz
-  Assign Spool: Przypisz szpulę
   Assign a role to enable sensor monitoring: Przypisz rolę, aby włączyć monitorowanie czujnika
   Assign a slot first: Najpierw przypisz slot
   Assign to next load failed: 'Nie udało się przypisać do następnego ładowania'
@@ -875,7 +882,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Przeglądaj i odtwarzaj nagrane timelapse
   Browse and run your Klipper macros: Przeglądaj i uruchamiaj makra Klippera
-  Browse catalog...: Przeglądaj katalog...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Przeglądaj poradniki, opisy konfiguracji i materiały do rozwiązywania problemów HelixScreen.
   Brush filament dust out of the extruder gears: Wymieć pył filamentu z kół ekstrudera
   Brush nozzle: Oczyść dyszę szczotką
@@ -1132,7 +1138,6 @@ translations:
   Change LED color based on printer state: Zmieniaj kolor LED zależnie od stanu drukarki
   Change PIN: Zmień PIN
   Change Printer Host: Zmień host drukarki
-  Change Spool: Zmień szpulę
   Change Tool: Zmień narzędzie
   Change Tool While Paused: Zmień narzędzie podczas pauzy
   Change distance: 'Zmień odległość'
@@ -1260,7 +1265,7 @@ translations:
   Checking what this printer supports...: "Sprawdzanie, co obsługuje ta drukarka..."
   Checking...: Sprawdzanie...
   Checking…: Sprawdzanie…
-  Choose a Spool: 'Wybierz szpulę'
+  Choose Spool: 'Wybierz szpulę'
   Choose a lane: 'Wybierz tor'
   Choose a discovered printer: Wybierz wykrytą drukarkę
   Choose 12-hour or 24-hour time display: Wybierz zegar 12- lub 24-godzinny
@@ -2552,6 +2557,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Przy pierwszym bazowaniu Z: wskaż narzędzie założone na głowicę'
   For materials that need a warm enclosure, like ABS or ASA: Dla materiałów wymagających ciepłej obudowy, jak ABS czy ASA
   'For: {}': 'Dla: {}'
+  'For {}': 'Dla: {}'
   Force the MMU fans off or on, or follow Fan Control: Wymuś wył./wł. wentylatorów MMU albo kieruj się Sterowaniem wentylatorów
   Force/weight sensors: Czujniki siły/wagi
   Forget: Zapomnij
@@ -4004,7 +4010,6 @@ translations:
   No spools match your search: Żadna szpula nie pasuje do wyszukiwania
   No spools match. Add it as a new spool below.: Żadna szpula nie pasuje. Dodaj ją poniżej jako nową szpulę.
   No spools placed: Nie położono szpul
-  No spools to show. Add it as a new spool below.: Brak szpul do pokazania. Dodaj ją poniżej jako nową szpulę.
   No start macro was found. Add these lines yourself.: Nie znaleziono makra startowego. Dodaj te linie samodzielnie.
   No step finished: Żaden krok się nie zakończył
   No tape detected in printer: Nie wykryto taśmy w drukarce
@@ -4290,7 +4295,6 @@ translations:
   Orrery: Planetarium
   Oscillating... cycle %d/%d: Oscylacja... cykl %d/%d
   Other: Inny
-  Other…: Inne…
   Outcome: Wynik
   Outline: 'Kontur'
   Output Device: Urządzenie wyjściowe
@@ -5447,7 +5451,6 @@ translations:
   Select G-Code File: Wybierz plik G-code
   Select Sensor: Wybierz czujnik
   Select Sensors: Wybierz czujniki
-  Select Spool: Wybierz szpulę
   Select a filament slot to load: Wybierz slot filamentu do załadowania
   Select a valid number: Wybierz prawidłową liczbę
   Select a valid number ({}-{}): Wybierz prawidłową liczbę ({}-{})
@@ -5512,7 +5515,6 @@ translations:
   Session Start: Start sesji
   'Set ': 'Ustaw '
   Set %s to %s: Ustaw %s na %s
-  Set Active: Ustaw jako aktywne
   Set PIN: Ustaw PIN
   Set Up WiFi: 'Skonfiguruj WiFi'
   Set a drying temperature and a duration, then start again.: Ustaw temperaturę i czas suszenia, potem zacznij ponownie.
@@ -6031,7 +6033,6 @@ translations:
   Temporary adjustment for this print: Tymczasowa korekta dla tego wydruku
   Temporary adjustment for this print, unless saved on Controls panel: Tymczasowa korekta dla tego wydruku, chyba że zapiszesz ją w panelu Sterowanie
   Temporary for this print; a tool change resets it: Tymczasowo dla tego wydruku; zmiana narzędzia ją resetuje
-  Temps: Temp.
   Tension Belts: Napnij pasy
   'Tensioner: {}': 'Napinacz: {}'
   Tensioning belts...: Napinanie pasów...
@@ -7284,7 +7285,6 @@ translations:
   Use DHCP: Użyj DHCP
   Use G10/G11 firmware retraction: Używaj retrakcji firmware G10/G11
   Use Hyperlapse: Użyj Hyperlapse
-  Use Measured Color: 'Użyj zmierzonego koloru'
   Use New Address: Użyj nowego adresu
   Use Settings Instead: 'Użyj zamiast tego Ustawień'
   Use This Height: Użyj tej wysokości
@@ -7292,7 +7292,7 @@ translations:
   Use an existing spool?: "Użyć istniejącej szpuli?"
   Use as bypass: Użyj jako obejście
   Use first HID scanner found: Użyj pierwszego znalezionego skanera HID
-  Use for Next Load: 'Do następnego ładowania'
+  'Use for {}': 'Użyj dla: {}'
   Use printer type to select image: Dobierz obraz według typu drukarki
   Use Scan: Użyj skanu
   Use the default: 'Użyj wartości domyślnej'

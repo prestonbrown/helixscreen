@@ -393,7 +393,7 @@ TEST_CASE_METHOD(MappingCardRenderFixture, "A chip tap opens that tool's ranked 
 
     CHECK(picker_string("filament_picker_title") == "T1 · PETG");
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "filament_picker_offer_auto")) == 1);
-    CHECK(picker_string("filament_picker_extra_text") == "More options…");
+    CHECK(picker_string("filament_picker_extra_0_text") == "More options…");
 
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "filament_picker_row_count")) == 4);
 

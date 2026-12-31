@@ -1,5 +1,13 @@
 locale: nl
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman heeft het nieuwe filament bewaard; bij opnieuw proberen wordt het hergebruikt.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman heeft het nieuwe merk bewaard; bij opnieuw proberen wordt het hergebruikt.'
+  Next Load: 'Volgende lading'
+  here now: 'nu hier'
+  printing: printen
+  'Use {} in': '{} gebruiken in'
+  'Use...': 'Gebruiken...'
+  'Not undone: {} changed since that save.': 'Niet ongedaan gemaakt: {} is gewijzigd sinds die opslag.'
   'Now tap every other band you would accept': 'Tik nu op elke andere band die goed genoeg is'
   'Only one band is marked': 'Er is maar één band gemarkeerd'
   'Other {}: which material?': 'Ander {}: welk materiaal?'
@@ -659,7 +667,6 @@ translations:
   Ask for parameters: Om parameters vragen
   Asked for: 'Gevraagd'
   Assign: Toewijzen
-  Assign Spool: Spoel toewijzen
   Assign a role to enable sensor monitoring: Wijs een rol toe om sensorbewaking in te schakelen
   Assign a slot first: Wijs eerst een slot toe
   Assign to next load failed: 'Toewijzen aan volgende lading mislukt'
@@ -871,7 +878,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Opgenomen timelapses bekijken en afspelen
   Browse and run your Klipper macros: Je Klipper-macro's bekijken en uitvoeren
-  Browse catalog...: Catalogus bekijken...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Bekijk handleidingen, configuratiereferenties en hulp bij problemen voor HelixScreen.
   Brush filament dust out of the extruder gears: Borstel filamentstof uit de extrudertandwielen
   Brush nozzle: Nozzle borstelen
@@ -1128,7 +1134,6 @@ translations:
   Change LED color based on printer state: Ledkleur wijzigen op basis van printerstatus
   Change PIN: PIN wijzigen
   Change Printer Host: Printerhost wijzigen
-  Change Spool: Spoel wisselen
   Change Tool: Tool wisselen
   Change Tool While Paused: Tool wisselen tijdens pauze
   Change distance: 'Afstand wijzigen'
@@ -1256,7 +1261,7 @@ translations:
   Checking what this printer supports...: Controleren wat deze printer ondersteunt...
   Checking...: Controleren...
   Checking…: Controleren…
-  Choose a Spool: 'Spoel kiezen'
+  Choose Spool: 'Spoel kiezen'
   Choose a lane: Kies een baan
   Choose a discovered printer: Kies een gevonden printer
   Choose 12-hour or 24-hour time display: Kies 12- of 24-uursweergave
@@ -2546,6 +2551,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Voor een eerste Z-home: claim de tool die je op de kop hebt gezet'
   For materials that need a warm enclosure, like ABS or ASA: Voor materialen die een warme behuizing nodig hebben, zoals ABS of ASA
   'For: {}': 'Voor: {}'
+  'For {}': 'Voor {}'
   Force the MMU fans off or on, or follow Fan Control: MMU-ventilatoren geforceerd uit of aan, of Fan Control volgen
   Force/weight sensors: Kracht-/gewichtssensoren
   Forget: Vergeten
@@ -4009,7 +4015,6 @@ translations:
   No spools match your search: Geen spoelen komen overeen met je zoekopdracht
   No spools match. Add it as a new spool below.: Geen overeenkomende spoelen. Voeg hem hieronder toe als nieuwe spoel.
   No spools placed: Geen spoelen geplaatst
-  No spools to show. Add it as a new spool below.: Geen spoelen om te tonen. Voeg hem hieronder toe als nieuwe spoel.
   No start macro was found. Add these lines yourself.: Geen startmacro gevonden. Voeg deze regels zelf toe.
   No step finished: Geen stap voltooid
   No tape detected in printer: Geen tape gedetecteerd in printer
@@ -4295,7 +4300,6 @@ translations:
   Orrery: Planetarium
   Oscillating... cycle %d/%d: Oscilleren... cyclus %d/%d
   Other: Overig
-  Other…: Overig…
   Outcome: Resultaat
   Outline: Omtrek
   Output Device: Uitvoerapparaat
@@ -5452,7 +5456,6 @@ translations:
   Select G-Code File: G-code-bestand kiezen
   Select Sensor: Sensor kiezen
   Select Sensors: Sensoren kiezen
-  Select Spool: Spoel kiezen
   Select a filament slot to load: Kies een filamentslot om te laden
   Select a valid number: Kies een geldig getal
   Select a valid number ({}-{}): Kies een geldig getal ({}-{})
@@ -5517,7 +5520,6 @@ translations:
   Session Start: Sessiestart
   'Set ': 'Instellen '
   Set %s to %s: '%s instellen op %s'
-  Set Active: Actief maken
   Set PIN: Pincode instellen
   Set Up WiFi: 'WiFi instellen'
   Set a drying temperature and a duration, then start again.: Stel een droogtemperatuur en -duur in en start opnieuw.
@@ -6038,7 +6040,6 @@ translations:
   Temporary adjustment for this print: Tijdelijke aanpassing voor deze print
   Temporary adjustment for this print, unless saved on Controls panel: Tijdelijke aanpassing voor deze print, tenzij opgeslagen in het Bediening-paneel
   Temporary for this print; a tool change resets it: Tijdelijk voor deze print; een toolwissel zet dit terug
-  Temps: Temp.
   Tension Belts: Riemen spannen
   'Tensioner: {}': 'Spanner: {}'
   Tensioning belts...: Riemen spannen...
@@ -7296,7 +7297,6 @@ translations:
   Use DHCP: DHCP gebruiken
   Use G10/G11 firmware retraction: G10/G11-firmwareretractie gebruiken
   Use Hyperlapse: Hyperlapse gebruiken
-  Use Measured Color: 'Gemeten kleur gebruiken'
   Use New Address: Nieuw adres gebruiken
   Use Settings Instead: 'Gebruik in plaats daarvan Instellingen'
   Use This Height: Deze hoogte gebruiken
@@ -7304,7 +7304,7 @@ translations:
   Use an existing spool?: "Bestaande spoel gebruiken?"
   Use as bypass: Als bypass gebruiken
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
-  Use for Next Load: 'Voor volgende lading'
+  'Use for {}': 'Gebruiken voor {}'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
   Use Scan: Scan gebruiken
   Use the default: 'Standaard gebruiken'

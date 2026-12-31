@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ams_error.h"
 #include "async_lifetime_guard.h"
 #include "lane_source_store.h"
 #include "spool_change.h"
@@ -37,6 +38,11 @@ class SpoolSaveQueue {
     /// Run @p change now, or after the ones already waiting for its lane.
     void submit(SpoolChange change);
 
+    /// Undo of an assignment that took a spool off another lane: @p restore puts the place
+    /// @p slot_index back, and once the printer answers, @p from has its spool again.
+    void undo_assignment(int slot_index, const std::function<AmsError()>& restore,
+                         const MovedFrom& from);
+
     /// A change for @p slot_index is running or waiting, or its spool is moving away.
     [[nodiscard]] bool busy(int slot_index) const;
 
@@ -65,6 +71,8 @@ class SpoolSaveQueue {
     };
 
     void start_next(int slot_index);
+    /// Let the two places of an Undo take changes again.
+    void release(int slot_index, int from);
     /// Why the place can no longer take @p run, "" while it holds the spool the user saw.
     std::string other_spool_refusal(const std::shared_ptr<Run>& run);
     /// False, with @p run settled, when the lane no longer holds the spool the user saw.

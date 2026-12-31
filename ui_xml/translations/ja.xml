@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" ja="同じスプールかを確認"/>
   <translation tag="Asked for" ja="指定量"/>
   <translation tag="Assign" ja="割り当て"/>
-  <translation tag="Assign Spool" ja="スプールを割り当て"/>
   <translation tag="Assign a role to enable sensor monitoring" ja="センサー監視を有効にするには役割を割り当ててください"/>
   <translation tag="Assign a slot first" ja="先にスロットを割り当ててください"/>
   <translation tag="Assign to next load failed" ja="次の装填への割り当てに失敗しました"/>
@@ -780,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" ja="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" ja="録画済みタイムラプスを閲覧・再生"/>
   <translation tag="Browse and run your Klipper macros" ja="Klipper マクロを表示して実行"/>
-  <translation tag="Browse catalog..." ja="カタログを見る..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." ja="HelixScreen のガイド、設定リファレンス、トラブルシューティング資料を参照します。"/>
   <translation tag="Brush filament dust out of the extruder gears" ja="エクストルーダーのギアからフィラメント粉を払う"/>
   <translation tag="Brush nozzle" ja="ノズルをブラシ清掃"/>
@@ -1031,7 +1029,6 @@
   <translation tag="Change LED color based on printer state" ja="プリンターの状態に応じて LED の色を変更"/>
   <translation tag="Change PIN" ja="PIN を変更"/>
   <translation tag="Change Printer Host" ja="プリンターホスト変更"/>
-  <translation tag="Change Spool" ja="スプールを交換"/>
   <translation tag="Change Tool" ja="ツール交換"/>
   <translation tag="Change Tool While Paused" ja="一時停止中のツール交換"/>
   <translation tag="Change distance" ja="距離を変更"/>
@@ -1152,7 +1149,7 @@
   <translation tag="Choose Filament" ja="フィラメントを選択"/>
   <translation tag="Choose Layer" ja="レイヤーを選択"/>
   <translation tag="Choose Model" ja="モデルを選択"/>
-  <translation tag="Choose a Spool" ja="スプールを選択"/>
+  <translation tag="Choose Spool" ja="スプールを選択"/>
   <translation tag="Choose a color to save this." ja="保存するには色を選択してください。"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
   <translation tag="Choose a filament to save this." ja="保存するにはフィラメントを選択してください。"/>
@@ -2373,6 +2370,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ja="ABSやASAなど、暖かいエンクロージャーが必要な材料向け"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ja="{0}では最初の層が{1}、その後{2}です。"/>
   <translation tag="For {0}, it is {1}." ja="{0}では{1}です。"/>
+  <translation tag="For {}" ja="{} 用"/>
   <translation tag="For: {}" ja="対象: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" ja="MMU ファンを強制オフ／オンにするか、ファン制御に従う"/>
   <translation tag="Force/weight sensors" ja="力/重量センサー"/>
@@ -3619,6 +3617,7 @@
   <translation tag="New spool" ja="新しいスプール"/>
   <translation tag="Next" ja="次へ"/>
   <translation tag="Next Layer" ja="次のレイヤー"/>
+  <translation tag="Next Load" ja="次のロード"/>
   <translation tag="Next Zone" ja="次のゾーン"/>
   <translation tag="Next Zone (~{} min)" ja="次のゾーン(約{}分)"/>
   <translation tag="Next load: #{}" ja="次の装填: #{}"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" ja="検索に一致するスプールがありません"/>
   <translation tag="No spools match. Add it as a new spool below." ja="一致するスプールがありません。下から新しいスプールとして追加してください。"/>
   <translation tag="No spools placed" ja="スプールは置いていません"/>
-  <translation tag="No spools to show. Add it as a new spool below." ja="表示するスプールがありません。下で新規スプールとして追加してください。"/>
   <translation tag="No start macro was found. Add these lines yourself." ja="開始マクロが見つかりません。次の行を自分で追加してください。"/>
   <translation tag="No step finished" ja="完了したステップはありません"/>
   <translation tag="No tape detected in printer" ja="プリンターにテープが検出されません"/>
@@ -3855,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." ja="元に戻せません: 保存後にレーンが変更されました。"/>
   <translation tag="Not undone: the printer changed since that save." ja="元に戻せません: 保存後にプリンターが変わりました。"/>
   <translation tag="Not undone: {}" ja="元に戻せません: {}"/>
+  <translation tag="Not undone: {} changed since that save." ja="元に戻せません: 保存後に{}が変更されました。"/>
   <translation tag="Not while printing" ja="印刷中は変更できません"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" ja="印刷中は変更できません：Crealityのサービスの開始や停止が印刷に影響することがあります"/>
   <translation tag="Not yet available on this display" ja="このディスプレイではまだ利用できません"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" ja="振動中... サイクル %d/%d"/>
   <translation tag="Other" ja="その他"/>
   <translation tag="Other {}: which material?" ja="{} のその他: 材料は？"/>
-  <translation tag="Other…" ja="その他…"/>
   <translation tag="Outcome" ja="結果"/>
   <translation tag="Outline" ja="アウトライン"/>
   <translation tag="Output Device" ja="出力デバイス"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" ja="センサーを選択"/>
   <translation tag="Select Sensors" ja="センサーを選択"/>
   <translation tag="Select Slot" ja="スロットを選択"/>
-  <translation tag="Select Spool" ja="スプールを選択"/>
   <translation tag="Select a filament slot to load" ja="装填するフィラメントスロットを選択"/>
   <translation tag="Select a valid number" ja="有効な番号を選択してください"/>
   <translation tag="Select a valid number ({}-{})" ja="有効な番号を選択してください（{}-{}）"/>
@@ -5240,7 +5237,6 @@
   <translation tag="Session Start" ja="セッション開始"/>
   <translation tag="Set " ja="設定 "/>
   <translation tag="Set %s to %s" ja="%s を %s に設定"/>
-  <translation tag="Set Active" ja="アクティブに設定"/>
   <translation tag="Set PIN" ja="PIN を設定"/>
   <translation tag="Set Up WiFi" ja="WiFiを設定"/>
   <translation tag="Set a drying temperature and a duration, then start again." ja="乾燥温度と時間を設定してから、もう一度開始してください。"/>
@@ -5478,6 +5474,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." ja="Spoolman がオフラインのため、ブランドと素材を保存できません。"/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." ja="Spoolman がオフラインです。復帰後にブランドと素材を変更できます。"/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." ja="Spoolman はこの画面ではなく、プリンターのファームウェアで設定します。"/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." ja="新しいブランドはSpoolmanに残っています。再試行で再利用します。"/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." ja="新しいフィラメントはSpoolmanに残っています。再試行で再利用します。"/>
   <translation tag="Spoolman needs a brand for this filament." ja="Spoolman にはこのフィラメントのブランドが必要です。"/>
   <translation tag="Spoolman needs a color for this filament." ja="Spoolman にはこのフィラメントの色が必要です。"/>
   <translation tag="Spoolman needs a material for this filament." ja="Spoolman にはこのフィラメントの素材が必要です。"/>
@@ -5766,7 +5764,6 @@
   <translation tag="Temporary adjustment for this print" ja="この印刷のみの一時的な調整です"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" ja="コントロールパネルで保存しない限り、この印刷のみの一時的な調整です"/>
   <translation tag="Temporary for this print; a tool change resets it" ja="この印刷のみの一時的な調整です。ツール交換でリセットされます"/>
-  <translation tag="Temps" ja="温度"/>
   <translation tag="Tension Belts" ja="ベルトを張る"/>
   <translation tag="Tensioner: {}" ja="テンショナー: {}"/>
   <translation tag="Tensioning belts..." ja="ベルトを調整中..."/>
@@ -6938,7 +6935,6 @@
   <translation tag="Use G10/G11 firmware retraction" ja="G10/G11 ファームウェアリトラクションを使用"/>
   <translation tag="Use Hyperlapse" ja="ハイパーラプスを使う"/>
   <translation tag="Use Measured" ja="測定値を使用"/>
-  <translation tag="Use Measured Color" ja="測定した色を使用"/>
   <translation tag="Use New Address" ja="新しいアドレスを使用"/>
   <translation tag="Use Scan" ja="スキャンを使用"/>
   <translation tag="Use Settings Instead" ja="代わりに設定を使う"/>
@@ -6947,7 +6943,7 @@
   <translation tag="Use an existing spool?" ja="既存のスプールを使用しますか？"/>
   <translation tag="Use as bypass" ja="バイパスとして使用"/>
   <translation tag="Use first HID scanner found" ja="最初に見つかった HID スキャナーを使用"/>
-  <translation tag="Use for Next Load" ja="次の装填に使用"/>
+  <translation tag="Use for {}" ja="{} に使う"/>
   <translation tag="Use printer type to select image" ja="プリンタータイプで画像を選択"/>
   <translation tag="Use the default" ja="既定値を使う"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" ja="プリンター本体の画面で設定したホームレイアウトを使用"/>
@@ -6955,6 +6951,8 @@
   <translation tag="Use {0} / {1}" ja="{0} / {1}を使用"/>
   <translation tag="Use {:.1f} mm" ja="{:.1f} mm を使用"/>
   <translation tag="Use {}" ja="{} を使用"/>
+  <translation tag="Use {} in" ja="{}の使用先"/>
+  <translation tag="Use..." ja="使用..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." ja="Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。"/>
   <translation tag="Used when a material has no entry" ja="素材に項目がない場合に使用"/>
   <translation tag="User Guide" ja="ユーザーガイド"/>
@@ -7381,6 +7379,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" ja="helixscreen.env は無視されました：信頼できないシンボリックリンクチェーンです"/>
   <translation tag="helixscreen.env ignored: writable by other users" ja="helixscreen.env は無視されました：他のユーザーが書き込み可能です"/>
   <translation tag="helixscreen.env ignored: {}" ja="helixscreen.env は無視されました：{}"/>
+  <translation tag="here now" ja="現在ここ"/>
   <translation tag="homes, then moves fast" ja="原点復帰後に高速移動"/>
   <translation tag="homes, then probes" ja="原点復帰後に測定"/>
   <translation tag="hotend" ja="ホットエンド"/>
@@ -7454,6 +7453,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." ja="printer.cfg を読み込めなかったため、開始マクロは確認されていません。"/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." ja="printer.cfg を読み込めませんでした。config フォルダーを確認して、もう一度お試しください。"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ja="printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"/>
+  <translation tag="printing" ja="印刷中"/>
   <translation tag="prints" ja="印刷"/>
   <translation tag="pulling..." ja="引っ張り中..."/>
   <translation tag="range {:.3f} mm" ja="範囲 {:.3f} mm"/>

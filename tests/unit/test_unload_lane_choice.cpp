@@ -144,7 +144,7 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
     CHECK(ModalStack::instance().stack_empty());
 
     SECTION("Clear extruder only asks for the toolhead clear") {
-        tap(find_on_screen("extra_choice"));
+        tap(find_on_screen("extra_choice_0"));
         CHECK(chosen == std::vector<int>{helix::kClearToolheadSlot});
     }
     SECTION("Cancel answers nothing and closes the picker") {
@@ -152,7 +152,7 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(10);
         CHECK(chosen.empty());
-        CHECK(find_on_screen("extra_choice") == nullptr);
+        CHECK(find_on_screen("extra_choice_0") == nullptr);
         CHECK(backend_->sent.empty());
     }
 }
@@ -177,7 +177,7 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
         {"tile picks a lane", Caller::Tile, false, "filament_picker_row_0", "IFS_UNLOAD SLOT=1"},
         {"tile confirms the clear", Caller::Tile, true, "btn_primary", clear},
         {"drying cancel", Caller::Drying, false, "cancel_choice", nullptr},
-        {"drying clears the extruder", Caller::Drying, false, "extra_choice", clear},
+        {"drying clears the extruder", Caller::Drying, false, "extra_choice_0", clear},
     }));
     INFO(row.name);
     if (row.empty_lanes) {
@@ -210,7 +210,7 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
         REQUIRE(ModalStack::instance().top_dialog() != nullptr);
         helix::test::answer_top_modal(row.answer);
     } else {
-        REQUIRE(find_on_screen("extra_choice") != nullptr);
+        REQUIRE(find_on_screen("extra_choice_0") != nullptr);
         tap(find_on_screen(row.answer));
     }
     if (row.sends) {
@@ -251,14 +251,14 @@ TEST_CASE_METHOD(UnloadLaneSidebarFixture,
     helix::ui::FilamentSlotPicker picker;
     helix::ui::FilamentSlotPicker::Options options;
     options.highlight_trigger = false;
-    options.extra_choice = std::string(100, 'W');
+    options.extra_choices = {{std::string(100, 'W')}};
     options.cancel_choice = "Cancel";
     picker.show(
         lv_screen_active(), lv_obj_find_by_name(panel_, "btn_unload"), {slot(0)},
         helix::ui::FilamentSlotPicker::Selection{},
         [](const helix::ui::FilamentSlotPicker::Selection&) {}, options);
 
-    lv_obj_t* extra = find_on_screen("extra_choice");
+    lv_obj_t* extra = find_on_screen("extra_choice_0");
     REQUIRE(extra != nullptr);
     lv_obj_t* card = lv_obj_get_parent(extra);
     lv_obj_update_layout(card);

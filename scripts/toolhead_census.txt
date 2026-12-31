@@ -162,7 +162,6 @@
 -   ui_xml/chamber_air_target_row.xml
 -   ui_xml/change_host_overlay.xml
 -   ui_xml/color_picker_page.xml
--   ui_xml/common_spool_tile.xml
 -   ui_xml/components/action_prompt_button.xml
 -   ui_xml/components/action_prompt_swatch.xml
 -   ui_xml/components/activity_chip.xml
@@ -216,6 +215,7 @@
 -   ui_xml/components/heater_preset_strip.xml
 -   ui_xml/components/filament_slot_picker.xml
 -   ui_xml/components/filament_slot_picker_choice.xml
+-   ui_xml/components/filament_slot_picker_extra_row.xml
 -   ui_xml/components/filament_slot_picker_row.xml
 -   ui_xml/components/filament_source_row.xml
 -   ui_xml/components/filament_spool_card.xml

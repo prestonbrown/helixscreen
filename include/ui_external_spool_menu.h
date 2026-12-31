@@ -22,10 +22,6 @@ class AmsOperationSidebar;
 /// belong to the menu, so that every surface showing it gets them. A surface
 /// supplies only the parts that are genuinely its own.
 struct ExternalSpoolMenuHooks {
-    /// EDIT and SPOOLMAN. Unset, the menu raises the external-spool editor
-    /// itself, which needs only a parent screen and the global API.
-    std::function<void(bool open_on_picker)> on_edit;
-
     /// How this surface DISPATCHES a load, once bypass is engaged — not the
     /// whole Load action. Unset, the menu dispatches through the shared
     /// executor, which is right for a surface with no operation stepper.
@@ -57,7 +53,7 @@ struct ExternalSpoolMenuHooks {
 
 /// Open the external-spool editor directly. Needs only a parent screen and the
 /// global API.
-void open_external_spool_editor(lv_obj_t* parent_screen, bool open_on_picker = false);
+void open_external_spool_editor(lv_obj_t* parent_screen);
 
 /// Show the bypass spool's menu. @p anchor_widget is the spool's own widget,
 /// which the card goes around; with @p at_tap it is a canvas the spool is drawn

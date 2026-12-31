@@ -569,7 +569,6 @@
   <translation tag="Ask if it&apos;s the same spool" fr="Demander si c&apos;est la même bobine"/>
   <translation tag="Asked for" fr="Demandé"/>
   <translation tag="Assign" fr="Attribuer"/>
-  <translation tag="Assign Spool" fr="Attribuer une bobine"/>
   <translation tag="Assign a role to enable sensor monitoring" fr="Attribuez un rôle pour activer la surveillance du capteur"/>
   <translation tag="Assign a slot first" fr="Attribuez d&apos;abord un slot"/>
   <translation tag="Assign to next load failed" fr="Échec de l&apos;attribution au prochain chargement"/>
@@ -787,7 +786,6 @@
   <translation tag="Brother QL (Bluetooth)" fr="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" fr="Parcourir et lire les timelapses enregistrés"/>
   <translation tag="Browse and run your Klipper macros" fr="Parcourir et lancer vos macros Klipper"/>
-  <translation tag="Browse catalog..." fr="Parcourir le catalogue..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." fr="Parcourez les guides, références de configuration et ressources de dépannage pour HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" fr="Brosser la poussière de filament des engrenages de l&apos;extrudeur"/>
   <translation tag="Brush nozzle" fr="Brosser la buse"/>
@@ -1038,7 +1036,6 @@
   <translation tag="Change LED color based on printer state" fr="Changer la couleur LED selon l&apos;état de l&apos;imprimante"/>
   <translation tag="Change PIN" fr="Changer le PIN"/>
   <translation tag="Change Printer Host" fr="Changer l&apos;hôte de l&apos;imprimante"/>
-  <translation tag="Change Spool" fr="Changer de bobine"/>
   <translation tag="Change Tool" fr="Changer d&apos;outil"/>
   <translation tag="Change Tool While Paused" fr="Changer d&apos;outil en pause"/>
   <translation tag="Change distance" fr="Changer la distance"/>
@@ -1159,7 +1156,7 @@
   <translation tag="Choose Filament" fr="Choisir le filament"/>
   <translation tag="Choose Layer" fr="Choisir la couche"/>
   <translation tag="Choose Model" fr="Choisir le modèle"/>
-  <translation tag="Choose a Spool" fr="Choisir une bobine"/>
+  <translation tag="Choose Spool" fr="Choisir une bobine"/>
   <translation tag="Choose a color to save this." fr="Choisissez une couleur pour enregistrer ceci."/>
   <translation tag="Choose a discovered printer" fr="Choisir une imprimante trouvée"/>
   <translation tag="Choose a filament to save this." fr="Choisissez un filament pour enregistrer ceci."/>
@@ -2381,6 +2378,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" fr="Pour les matériaux qui demandent une enceinte chaude, comme l&apos;ABS ou l&apos;ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." fr="Pour {0} : {1} en première couche, puis {2}."/>
   <translation tag="For {0}, it is {1}." fr="Pour {0} : {1}."/>
+  <translation tag="For {}" fr="Pour {}"/>
   <translation tag="For: {}" fr="Pour : {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" fr="Forcer les ventilateurs du MMU à l&apos;arrêt ou en marche, ou suivre le contrôle du ventilateur"/>
   <translation tag="Force/weight sensors" fr="Capteurs de force/poids"/>
@@ -3627,6 +3625,7 @@
   <translation tag="New spool" fr="Nouvelle bobine"/>
   <translation tag="Next" fr="Suivant"/>
   <translation tag="Next Layer" fr="Couche suivante"/>
+  <translation tag="Next Load" fr="Prochain chargement"/>
   <translation tag="Next Zone" fr="Zone suivante"/>
   <translation tag="Next Zone (~{} min)" fr="Zone suiv. (~{} min)"/>
   <translation tag="Next load: #{}" fr="Prochain chargement : #{}"/>
@@ -3769,7 +3768,6 @@
   <translation tag="No spools match your search" fr="Aucune bobine ne correspond à votre recherche"/>
   <translation tag="No spools match. Add it as a new spool below." fr="Aucune bobine ne correspond. Ajoutez-la comme nouvelle bobine ci-dessous."/>
   <translation tag="No spools placed" fr="Aucune bobine posée"/>
-  <translation tag="No spools to show. Add it as a new spool below." fr="Aucune bobine à afficher. Ajoutez-la ci-dessous comme nouvelle bobine."/>
   <translation tag="No start macro was found. Add these lines yourself." fr="Aucune macro de démarrage trouvée. Ajoutez ces lignes vous-même."/>
   <translation tag="No step finished" fr="Aucune étape terminée"/>
   <translation tag="No tape detected in printer" fr="Aucun ruban détecté dans l&apos;imprimante"/>
@@ -3863,6 +3861,7 @@
   <translation tag="Not undone: the lane changed since that save." fr="Non annulé : la voie a changé depuis cet enregistrement."/>
   <translation tag="Not undone: the printer changed since that save." fr="Non annulé : l&apos;imprimante a changé depuis cet enregistrement."/>
   <translation tag="Not undone: {}" fr="Non annulé : {}"/>
+  <translation tag="Not undone: {} changed since that save." fr="Non annulé : {} a changé depuis cet enregistrement."/>
   <translation tag="Not while printing" fr="Impossible pendant l&apos;impression"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" fr="Pas pendant une impression : démarrer ou arrêter les services Creality pourrait perturber l&apos;impression"/>
   <translation tag="Not yet available on this display" fr="Pas encore disponible sur cet écran"/>
@@ -4036,7 +4035,6 @@
   <translation tag="Oscillating... cycle %d/%d" fr="Oscillation... cycle %d/%d"/>
   <translation tag="Other" fr="Autre"/>
   <translation tag="Other {}: which material?" fr="Autre {} : quel matériau ?"/>
-  <translation tag="Other…" fr="Autre…"/>
   <translation tag="Outcome" fr="Résultat"/>
   <translation tag="Outline" fr="Contour"/>
   <translation tag="Output Device" fr="Périphérique de sortie"/>
@@ -5183,7 +5181,6 @@
   <translation tag="Select Sensor" fr="Sélectionner un capteur"/>
   <translation tag="Select Sensors" fr="Sélectionner les capteurs"/>
   <translation tag="Select Slot" fr="Sélectionner le slot"/>
-  <translation tag="Select Spool" fr="Sélectionner une bobine"/>
   <translation tag="Select a filament slot to load" fr="Sélectionnez un emplacement de filament à charger"/>
   <translation tag="Select a valid number" fr="Sélectionnez un numéro valide"/>
   <translation tag="Select a valid number ({}-{})" fr="Sélectionnez un numéro valide ({}-{})"/>
@@ -5248,7 +5245,6 @@
   <translation tag="Session Start" fr="Début de la session"/>
   <translation tag="Set " fr="Définir "/>
   <translation tag="Set %s to %s" fr="Définir %s sur %s"/>
-  <translation tag="Set Active" fr="Définir actif"/>
   <translation tag="Set PIN" fr="Définir le PIN"/>
   <translation tag="Set Up WiFi" fr="Configurer le WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." fr="Définissez une température et une durée de séchage, puis relancez."/>
@@ -5486,6 +5482,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." fr="Spoolman est hors ligne, la marque et le matériau ne peuvent donc pas être enregistrés."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." fr="Spoolman est hors ligne. La marque et le matériau pourront être modifiés à son retour."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." fr="Spoolman se configure via le firmware de votre imprimante, pas sur cet écran."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." fr="Spoolman a gardé la nouvelle marque ; un nouvel essai la réutilise."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." fr="Spoolman a gardé le nouveau filament ; un nouvel essai le réutilise."/>
   <translation tag="Spoolman needs a brand for this filament." fr="Spoolman a besoin d&apos;une marque pour ce filament."/>
   <translation tag="Spoolman needs a color for this filament." fr="Spoolman a besoin d&apos;une couleur pour ce filament."/>
   <translation tag="Spoolman needs a material for this filament." fr="Spoolman a besoin d&apos;un matériau pour ce filament."/>
@@ -5774,7 +5772,6 @@
   <translation tag="Temporary adjustment for this print" fr="Ajustement temporaire pour cette impression"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" fr="Ajustement temporaire pour cette impression, sauf si enregistré dans le panneau Contrôles"/>
   <translation tag="Temporary for this print; a tool change resets it" fr="Temporaire pour cette impression ; un changement d&apos;outil le réinitialise"/>
-  <translation tag="Temps" fr="Températures"/>
   <translation tag="Tension Belts" fr="Tendre les courroies"/>
   <translation tag="Tensioner: {}" fr="Tendeur : {}"/>
   <translation tag="Tensioning belts..." fr="Tension des courroies..."/>
@@ -6946,7 +6943,6 @@
   <translation tag="Use G10/G11 firmware retraction" fr="Utiliser la rétraction firmware G10/G11"/>
   <translation tag="Use Hyperlapse" fr="Utiliser Hyperlapse"/>
   <translation tag="Use Measured" fr="Utiliser mesure"/>
-  <translation tag="Use Measured Color" fr="Utiliser la couleur mesurée"/>
   <translation tag="Use New Address" fr="Utiliser la nouvelle adresse"/>
   <translation tag="Use Scan" fr="Utiliser le scan"/>
   <translation tag="Use Settings Instead" fr="Utiliser les Paramètres"/>
@@ -6955,7 +6951,7 @@
   <translation tag="Use an existing spool?" fr="Utiliser une bobine existante ?"/>
   <translation tag="Use as bypass" fr="Utiliser comme bypass"/>
   <translation tag="Use first HID scanner found" fr="Utiliser le premier scanner HID trouvé"/>
-  <translation tag="Use for Next Load" fr="Pour le prochain chargement"/>
+  <translation tag="Use for {}" fr="Utiliser pour {}"/>
   <translation tag="Use printer type to select image" fr="Utiliser le type d&apos;imprimante pour sélectionner l&apos;image"/>
   <translation tag="Use the default" fr="Utiliser la valeur par défaut"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" fr="Utiliser la disposition d&apos;accueil définie sur l&apos;écran de l&apos;imprimante"/>
@@ -6963,6 +6959,8 @@
   <translation tag="Use {0} / {1}" fr="À {0} / {1}"/>
   <translation tag="Use {:.1f} mm" fr="Utiliser {:.1f} mm"/>
   <translation tag="Use {}" fr="Utiliser {}"/>
+  <translation tag="Use {} in" fr="Utiliser {} dans"/>
+  <translation tag="Use..." fr="Utiliser..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." fr="Pour les bobines sans prix dans Spoolman. Choisissez la même devise que Spoolman."/>
   <translation tag="Used when a material has no entry" fr="Utilisé quand un matériau n&apos;a pas d&apos;entrée"/>
   <translation tag="User Guide" fr="Guide d&apos;utilisation"/>
@@ -7389,6 +7387,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" fr="helixscreen.env ignoré : chaîne de liens symboliques non fiable"/>
   <translation tag="helixscreen.env ignored: writable by other users" fr="helixscreen.env ignoré : accessible en écriture aux autres utilisateurs"/>
   <translation tag="helixscreen.env ignored: {}" fr="helixscreen.env ignoré : {}"/>
+  <translation tag="here now" fr="ici"/>
   <translation tag="homes, then moves fast" fr="prise d&apos;origine, puis mouvements rapides"/>
   <translation tag="homes, then probes" fr="prise d&apos;origine, puis palpage"/>
   <translation tag="hotend" fr="hotend"/>
@@ -7462,6 +7461,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." fr="printer.cfg n&apos;a pas pu être lu, la macro de démarrage n&apos;a donc pas été vérifiée."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." fr="Impossible de lire printer.cfg. Vérifiez le dossier de configuration, puis réessayez."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" fr="printer.cfg charge plus de {} fichiers de configuration ; [{}] n&apos;a pas été cherché dans tous"/>
+  <translation tag="printing" fr="impression en cours"/>
   <translation tag="prints" fr="impressions"/>
   <translation tag="pulling..." fr="tension..."/>
   <translation tag="range {:.3f} mm" fr="plage {:.3f} mm"/>

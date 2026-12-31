@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" nl="Vragen of het dezelfde spoel is"/>
   <translation tag="Asked for" nl="Gevraagd"/>
   <translation tag="Assign" nl="Toewijzen"/>
-  <translation tag="Assign Spool" nl="Spoel toewijzen"/>
   <translation tag="Assign a role to enable sensor monitoring" nl="Wijs een rol toe om sensorbewaking in te schakelen"/>
   <translation tag="Assign a slot first" nl="Wijs eerst een slot toe"/>
   <translation tag="Assign to next load failed" nl="Toewijzen aan volgende lading mislukt"/>
@@ -780,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" nl="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" nl="Opgenomen timelapses bekijken en afspelen"/>
   <translation tag="Browse and run your Klipper macros" nl="Je Klipper-macro&apos;s bekijken en uitvoeren"/>
-  <translation tag="Browse catalog..." nl="Catalogus bekijken..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." nl="Bekijk handleidingen, configuratiereferenties en hulp bij problemen voor HelixScreen."/>
   <translation tag="Brush filament dust out of the extruder gears" nl="Borstel filamentstof uit de extrudertandwielen"/>
   <translation tag="Brush nozzle" nl="Nozzle borstelen"/>
@@ -1031,7 +1029,6 @@
   <translation tag="Change LED color based on printer state" nl="Ledkleur wijzigen op basis van printerstatus"/>
   <translation tag="Change PIN" nl="PIN wijzigen"/>
   <translation tag="Change Printer Host" nl="Printerhost wijzigen"/>
-  <translation tag="Change Spool" nl="Spoel wisselen"/>
   <translation tag="Change Tool" nl="Tool wisselen"/>
   <translation tag="Change Tool While Paused" nl="Tool wisselen tijdens pauze"/>
   <translation tag="Change distance" nl="Afstand wijzigen"/>
@@ -1152,7 +1149,7 @@
   <translation tag="Choose Filament" nl="Filament kiezen"/>
   <translation tag="Choose Layer" nl="Laag kiezen"/>
   <translation tag="Choose Model" nl="Model kiezen"/>
-  <translation tag="Choose a Spool" nl="Spoel kiezen"/>
+  <translation tag="Choose Spool" nl="Spoel kiezen"/>
   <translation tag="Choose a color to save this." nl="Kies een kleur om dit op te slaan."/>
   <translation tag="Choose a discovered printer" nl="Kies een gevonden printer"/>
   <translation tag="Choose a filament to save this." nl="Kies een filament om dit op te slaan."/>
@@ -2373,6 +2370,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" nl="Voor materialen die een warme behuizing nodig hebben, zoals ABS of ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." nl="Voor {0} is het {1} voor de eerste laag, daarna {2}."/>
   <translation tag="For {0}, it is {1}." nl="Voor {0} is het {1}."/>
+  <translation tag="For {}" nl="Voor {}"/>
   <translation tag="For: {}" nl="Voor: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" nl="MMU-ventilatoren geforceerd uit of aan, of Fan Control volgen"/>
   <translation tag="Force/weight sensors" nl="Kracht-/gewichtssensoren"/>
@@ -3619,6 +3617,7 @@
   <translation tag="New spool" nl="Nieuwe spoel"/>
   <translation tag="Next" nl="Volgende"/>
   <translation tag="Next Layer" nl="Volgende laag"/>
+  <translation tag="Next Load" nl="Volgende lading"/>
   <translation tag="Next Zone" nl="Volgende zone"/>
   <translation tag="Next Zone (~{} min)" nl="Volgende zone (~{} min)"/>
   <translation tag="Next load: #{}" nl="Volgende lading: #{}"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" nl="Geen spoelen komen overeen met je zoekopdracht"/>
   <translation tag="No spools match. Add it as a new spool below." nl="Geen overeenkomende spoelen. Voeg hem hieronder toe als nieuwe spoel."/>
   <translation tag="No spools placed" nl="Geen spoelen geplaatst"/>
-  <translation tag="No spools to show. Add it as a new spool below." nl="Geen spoelen om te tonen. Voeg hem hieronder toe als nieuwe spoel."/>
   <translation tag="No start macro was found. Add these lines yourself." nl="Geen startmacro gevonden. Voeg deze regels zelf toe."/>
   <translation tag="No step finished" nl="Geen stap voltooid"/>
   <translation tag="No tape detected in printer" nl="Geen tape gedetecteerd in printer"/>
@@ -3855,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." nl="Niet ongedaan gemaakt: de baan is gewijzigd sinds die opslag."/>
   <translation tag="Not undone: the printer changed since that save." nl="Niet ongedaan gemaakt: de printer is gewijzigd sinds die opslag."/>
   <translation tag="Not undone: {}" nl="Niet ongedaan gemaakt: {}"/>
+  <translation tag="Not undone: {} changed since that save." nl="Niet ongedaan gemaakt: {} is gewijzigd sinds die opslag."/>
   <translation tag="Not while printing" nl="Niet tijdens printen"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" nl="Niet tijdens het printen: de Creality-services starten of stoppen kan de print verstoren"/>
   <translation tag="Not yet available on this display" nl="Nog niet beschikbaar op dit scherm"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" nl="Oscilleren... cyclus %d/%d"/>
   <translation tag="Other" nl="Overig"/>
   <translation tag="Other {}: which material?" nl="Ander {}: welk materiaal?"/>
-  <translation tag="Other…" nl="Overig…"/>
   <translation tag="Outcome" nl="Resultaat"/>
   <translation tag="Outline" nl="Omtrek"/>
   <translation tag="Output Device" nl="Uitvoerapparaat"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" nl="Sensor kiezen"/>
   <translation tag="Select Sensors" nl="Sensoren kiezen"/>
   <translation tag="Select Slot" nl="Slot kiezen"/>
-  <translation tag="Select Spool" nl="Spoel kiezen"/>
   <translation tag="Select a filament slot to load" nl="Kies een filamentslot om te laden"/>
   <translation tag="Select a valid number" nl="Kies een geldig getal"/>
   <translation tag="Select a valid number ({}-{})" nl="Kies een geldig getal ({}-{})"/>
@@ -5240,7 +5237,6 @@
   <translation tag="Session Start" nl="Sessiestart"/>
   <translation tag="Set " nl="Instellen "/>
   <translation tag="Set %s to %s" nl="%s instellen op %s"/>
-  <translation tag="Set Active" nl="Actief maken"/>
   <translation tag="Set PIN" nl="Pincode instellen"/>
   <translation tag="Set Up WiFi" nl="WiFi instellen"/>
   <translation tag="Set a drying temperature and a duration, then start again." nl="Stel een droogtemperatuur en -duur in en start opnieuw."/>
@@ -5478,6 +5474,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." nl="Spoolman is offline, dus merk en materiaal kunnen niet worden opgeslagen."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." nl="Spoolman is offline. Merk en materiaal kunnen worden gewijzigd zodra het terug is."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." nl="Spoolman wordt ingesteld via de firmware van je printer, niet op dit scherm."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." nl="Spoolman heeft het nieuwe merk bewaard; bij opnieuw proberen wordt het hergebruikt."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." nl="Spoolman heeft het nieuwe filament bewaard; bij opnieuw proberen wordt het hergebruikt."/>
   <translation tag="Spoolman needs a brand for this filament." nl="Spoolman heeft een merk nodig voor dit filament."/>
   <translation tag="Spoolman needs a color for this filament." nl="Spoolman heeft een kleur nodig voor dit filament."/>
   <translation tag="Spoolman needs a material for this filament." nl="Spoolman heeft een materiaal nodig voor dit filament."/>
@@ -5766,7 +5764,6 @@
   <translation tag="Temporary adjustment for this print" nl="Tijdelijke aanpassing voor deze print"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" nl="Tijdelijke aanpassing voor deze print, tenzij opgeslagen in het Bediening-paneel"/>
   <translation tag="Temporary for this print; a tool change resets it" nl="Tijdelijk voor deze print; een toolwissel zet dit terug"/>
-  <translation tag="Temps" nl="Temp."/>
   <translation tag="Tension Belts" nl="Riemen spannen"/>
   <translation tag="Tensioner: {}" nl="Spanner: {}"/>
   <translation tag="Tensioning belts..." nl="Riemen spannen..."/>
@@ -6938,7 +6935,6 @@
   <translation tag="Use G10/G11 firmware retraction" nl="G10/G11-firmwareretractie gebruiken"/>
   <translation tag="Use Hyperlapse" nl="Hyperlapse gebruiken"/>
   <translation tag="Use Measured" nl="Meting gebruiken"/>
-  <translation tag="Use Measured Color" nl="Gemeten kleur gebruiken"/>
   <translation tag="Use New Address" nl="Nieuw adres gebruiken"/>
   <translation tag="Use Scan" nl="Scan gebruiken"/>
   <translation tag="Use Settings Instead" nl="Gebruik in plaats daarvan Instellingen"/>
@@ -6947,7 +6943,7 @@
   <translation tag="Use an existing spool?" nl="Bestaande spoel gebruiken?"/>
   <translation tag="Use as bypass" nl="Als bypass gebruiken"/>
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
-  <translation tag="Use for Next Load" nl="Voor volgende lading"/>
+  <translation tag="Use for {}" nl="Gebruiken voor {}"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
   <translation tag="Use the default" nl="Standaard gebruiken"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" nl="Gebruik de startindeling van het scherm van de printer zelf"/>
@@ -6955,6 +6951,8 @@
   <translation tag="Use {0} / {1}" nl="{0} / {1} gebruiken"/>
   <translation tag="Use {:.1f} mm" nl="{:.1f} mm gebruiken"/>
   <translation tag="Use {}" nl="{} gebruiken"/>
+  <translation tag="Use {} in" nl="{} gebruiken in"/>
+  <translation tag="Use..." nl="Gebruiken..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." nl="Voor spoelen zonder prijs in Spoolman. Stel dezelfde valuta in als in Spoolman."/>
   <translation tag="Used when a material has no entry" nl="Gebruikt als een materiaal geen invoer heeft"/>
   <translation tag="User Guide" nl="Gebruikershandleiding"/>
@@ -7381,6 +7379,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" nl="helixscreen.env genegeerd: onbetrouwbare symlinkketen"/>
   <translation tag="helixscreen.env ignored: writable by other users" nl="helixscreen.env genegeerd: schrijfbaar voor andere gebruikers"/>
   <translation tag="helixscreen.env ignored: {}" nl="helixscreen.env genegeerd: {}"/>
+  <translation tag="here now" nl="nu hier"/>
   <translation tag="homes, then moves fast" nl="homet, beweegt dan snel"/>
   <translation tag="homes, then probes" nl="homet, probet dan"/>
   <translation tag="hotend" nl="hotend"/>
@@ -7454,6 +7453,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." nl="printer.cfg kon niet worden gelezen, dus de startmacro is niet gecontroleerd."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." nl="printer.cfg kon niet worden gelezen. Controleer de configmap en probeer het opnieuw."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" nl="printer.cfg laadt meer dan {} configbestanden; [{}] is niet in alle doorzocht"/>
+  <translation tag="printing" nl="printen"/>
   <translation tag="prints" nl="prints"/>
   <translation tag="pulling..." nl="trekken..."/>
   <translation tag="range {:.3f} mm" nl="bereik {:.3f} mm"/>

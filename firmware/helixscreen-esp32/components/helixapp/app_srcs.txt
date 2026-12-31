@@ -124,6 +124,9 @@ src/led/light_fade.cpp
 # The app menus that take plugin items call these; with plugins compiled out the menu API answers empty.
 src/plugin/plugin_menu.cpp
 src/plugin/plugin_menu_context.cpp
+src/spoolman/spool_source_history.cpp
+src/ui/filament/ui_panel_spoolman.cpp
+src/ui/filament/ui_spoolman_list_view.cpp
 src/ui/plugin/ui_plugin_menu_rows.cpp
 src/ui/plugin/ui_plugin_items_menu.cpp
 src/print/active_print_media_manager.cpp

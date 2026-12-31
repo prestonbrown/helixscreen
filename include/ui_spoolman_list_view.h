@@ -7,12 +7,20 @@
 
 #include "spoolman_types.h"
 
+#include <functional>
 #include <lvgl.h>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace helix::ui {
+
+/// What a row of a list opened to fill a place says about its spool.
+struct SpoolRowChoice {
+    bool current = false; ///< the place holds it: "Current" instead of Use
+    bool refused = false; ///< it cannot go there now: Use is gray
+    std::string held_in;  ///< "in Lane 2" where another place holds it
+};
 
 /**
  * @file ui_spoolman_list_view.h
@@ -21,8 +29,8 @@ namespace helix::ui {
  * The rows of a VirtualRowList: builds and fills a spool row.
  *
  * ## Click Handling:
- * Rows are `spool_assign_row` with on_spoolman_spool_row_clicked; configure_row() sets each
- * recycled row's user_data to its spool ID.
+ * Rows are `spool_assign_row`; configure_row() sets each recycled row's user_data to its
+ * spool ID. A tap runs on_spoolman_spool_row_clicked, Use on_spoolman_use_clicked.
  */
 class SpoolmanListView {
   public:
@@ -69,6 +77,12 @@ class SpoolmanListView {
         places_ = std::move(places);
     }
 
+    /// Set while the list fills a place: each row offers Use as @p choice says. Unset, the
+    /// rows show the active spool and where each is loaded.
+    void set_choosing(std::function<SpoolRowChoice(const SpoolInfo&)> choice) {
+        choice_ = std::move(choice);
+    }
+
     // State Queries
 
     [[nodiscard]] bool is_initialized() const {
@@ -89,6 +103,7 @@ class SpoolmanListView {
 
     VirtualRowList list_;
     std::unordered_map<int, std::string> places_;
+    std::function<SpoolRowChoice(const SpoolInfo&)> choice_;
 };
 
 } // namespace helix::ui

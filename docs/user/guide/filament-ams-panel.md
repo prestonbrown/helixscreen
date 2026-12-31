@@ -96,7 +96,7 @@ A narrow color bar matching the loaded filament sits beside two lines of text:
 - **Position and weight**: Which slot is feeding the toolhead, such as "Current: Slot 2" (or "Current: Bypass" when bypass is enabled), followed by the estimated filament remaining (e.g., "750g") when your system knows it
 - **Filament name**: e.g., "Red PLA", "Prusament PETG". A long name is cut short with "..."
 
-Tap the strip to open the loaded lane's spool. It opens the spool editor, or the spool picker when Spoolman is connected and that lane has no linked spool. In the picker the lane's linked spool is listed first and checked. With nothing loaded, the strip does not respond to taps.
+Tap the strip to open the loaded lane's spool. It opens the spool editor, or **My Spools** when Spoolman is connected and that lane has no linked spool. With nothing loaded, the strip does not respond to taps.
 
 When your system has a buffer or flow sensor, its meters sit under the two lines on a landscape screen and to their right on a portrait screen. On smaller screens each meter shrinks to a small icon or arc beside its reading. The meters hide while a load or unload runs, so the step progress has the room.
 
@@ -107,7 +107,7 @@ Tap the buffer slider or the clog meter to open **Buffer Status**. On **Happy Ha
 
 **FlowGuard on Happy Hare.** The clog meter reads from **TANGLE** on the left to **CLOG** on the right. On the dashboard's Clog Detection bar, a tick at each end marks the furthest the level has reached toward that end since FlowGuard was last reset. The ticks are high-water marks, not the trip points. FlowGuard is switched on and off under Accessories on [Multi-Filament System Management](#multi-filament-system-management).
 
-**Next load.** While the system is idle and a Spoolman spool is waiting for the next lane that loads, the sidebar shows **Next load: #18 PLA (4:55)** in place of the idle status: the spool number, its material when HelixScreen already knows it from Spoolman, and the time left before the assignment lapses. A small cross beside it cancels the assignment. Without a time limit, the line is **Next load: #18**. The smallest sidebars leave out the material. Set it from a spool's menu in the Spoolman list with **Use for Next Load**. The button appears on **Happy Hare** and **AFC**. It is grayed out with its reason underneath when the system cannot take it: **Happy Hare's Spoolman mode is pull** on Happy Hare, or **AFC has no Spoolman. Set it up in Moonraker, then restart Klipper** on AFC. The countdown needs Happy Hare 4.3, and AFC does not report the waiting spool, so on AFC a message says **Spool #18 goes to the next lane loaded** instead of the sidebar line.
+**Next load.** While the system is idle and a Spoolman spool is waiting for the next lane that loads, the sidebar shows **Next load: #18 PLA (4:55)** in place of the idle status: the spool number, its material when HelixScreen already knows it from Spoolman, and the time left before the assignment lapses. A small cross beside it cancels the assignment. Without a time limit, the line is **Next load: #18**. The smallest sidebars leave out the material. Set it from a spool's menu in **Advanced > My Spools** with **Use...** > **Next Load**. The choice appears on **Happy Hare** and **AFC**. It is grayed out with its reason underneath when the system cannot take it: **Happy Hare's Spoolman mode is pull** on Happy Hare, or **AFC has no Spoolman. Set it up in Moonraker, then restart Klipper** on AFC. The countdown needs Happy Hare 4.3, and AFC does not report the waiting spool, so on AFC a message says **Spool #18 goes to the next lane loaded** instead of the sidebar line.
 
 **During load/unload operations**, the sidebar switches to a **step progress display** showing each stage of the operation. The exact steps come from your filament system, so they match what it actually does rather than a generic list.
 
@@ -190,7 +190,7 @@ With it on, the external spool appears on the filament path beside your slots. T
 
 > Added in 1.1.
 
-**Tap the external spool** on the filament path. Alongside the spool bookkeeping (**Edit Spool**, **Select Spool**, **Scan QR Code**, **Remove**) the menu offers **Load** and **Unload**, which feed and retract the bypass spool itself, and **Purge**. It also has a button that turns bypass on or off, unless a hardware sensor controls the bypass.
+**Tap the external spool** on the filament path. Alongside the spool bookkeeping (**Edit Spool**, **Choose Spool**, **Scan QR Code**, **Remove**) the menu offers **Load** and **Unload**, which feed and retract the bypass spool itself, and **Purge**. It also has a button that turns bypass on or off, unless a hardware sensor controls the bypass.
 
 Bypass load deliberately does not go through the AMS. It runs your configured **Load Filament** macro, the same one the Filament panel's Load button uses, set in Settings > Printing > Macro Buttons, or a plain feed if you have no macro configured. With bypass engaged, the normal load routine takes over. Unload does go through the AMS on systems that have a bypass unload, because that is how the filament gets back out of the toolhead.
 
@@ -233,7 +233,7 @@ Tapping the mounted toolhead, or any slot's filament tube or spool, opens the sl
 | **Preload** | Happy Hare only. Feed filament from the spool into its gate, ready for a later load. Grayed out during a print, while any filament is loaded, or while the MMU is busy. |
 | **Mark Available** | Happy Hare only. Tell Happy Hare this gate holds filament. Shown only when Happy Hare has marked the gate empty, which usually happens after a load couldn't pick the filament up while the spool is still there. It moves nothing. Grayed out while the MMU is busy, and during a print until the print is paused. |
 | **Edit Spool** | Open the spool editor to see or change what the slot holds: the material, brand, color and remaining weight, and in its Lane Settings the tool the slot feeds and its Endless Spool backup. See [Editing Filament Properties](#editing-filament-properties). |
-| **Select Spool** | Open the spool editor on your list of Spoolman spools, to put one in this slot. Only shown when Spoolman is configured. See [Putting in a different spool](#putting-in-a-different-spool). |
+| **Choose Spool** | Open **My Spools** to put a saved spool in this slot. Shown with Spoolman or a local spool registry. See [Putting in a different spool](#putting-in-a-different-spool). |
 | **Scan QR Code** | Scan a filament QR code to auto-fill spool data. Only shown when Spoolman is configured. |
 | **Scan Spool Tag** | Reads the spool's tag for this slot. See [Spool tags](filament-tracking.md#spool-tags). |
 | **Remove** | Erase everything HelixScreen and the printer's firmware remember about this slot: your saved edits, the slot's spool details, and the Spoolman link, plus the printer's own record where the firmware lets it be wiped (Happy Hare's whole gate map entry, the QIDI Box's stored slot values, the CFS's stored color and material, an ACE slot on the ACEPRO driver). What is left afterwards is only what the hardware can physically read - on the Snapmaker U1 and on ACE drivers other than ACEPRO the firmware's record cannot be wiped (it is read-only), so the slot repopulates from it, and an RFID spool's tag is read again the next time it goes in. Shown whenever the slot carries an assignment, loaded or not. Refused on the lane feeding an active, paused or preparing print - the button grays out and says why. |
@@ -294,7 +294,7 @@ The summary shows:
 - Beside the temperatures, **Reset to Tag** appears when the slot differs from the spool's RFID or NFC tag, and **Use Measured** when a sensor has measured the spool's color (with its TD when known).
 - **Lane Settings** (named for your system, such as **Gate Settings**) says which tool number loads the slot and what happens when it runs out, for example **Assigned T0 · Pauses on runout**. Tap it to change either: see [Lane Settings](#lane-settings). It only appears where one of them can be changed.
 - **Spoolman Details** appears on a slot linked to a Spoolman spool.
-- **Remove**, **Change Spool** and, with a label printer set up, **Print Label** sit at the bottom. Once you change something, **Save** takes their place.
+- **Remove**, **Choose Spool** and, with a label printer set up, **Print Label** sit at the bottom. Once you change something, **Save** takes their place.
 
 On a printer with more than one slot, a strip of slot chips sits above the fields; tap one to edit that slot. If you have unsaved changes, HelixScreen asks **Discard changes?** first.
 
@@ -313,29 +313,29 @@ A slot with nothing assigned opens on its empty page. It shows the spool the slo
 
 - **Same Filament, New Spool** starts a full 1 kg spool of the filament the slot last held. This is the quickest way to reload after a spool runs out. Nothing is written until you tap **Save**.
 - **New Spool** starts a blank full spool for you to describe.
-- **Choose a Spool** opens your spool list: see [Putting in a different spool](#putting-in-a-different-spool).
+- **Choose Spool** opens **My Spools**: see [Putting in a different spool](#putting-in-a-different-spool).
 - **Remove** appears when the empty slot still remembers its old spool: see [Clearing a slot](#clearing-a-slot).
 
 ### Putting in a different spool
 
-The spool list, titled **My Spools**, opens from **Choose a Spool** on an empty slot, from **Change Spool** on a slot's summary, or straight from **Select Spool** in the slot's menu.
+**My Spools** opens to fill a slot from **Choose Spool** in the slot's menu, or from **Choose Spool** in the slot's editor (on an empty slot or a summary). The external spool's menu and a dryer place open it the same way. A chip beside the title names the place, for example **For Lane 3**.
 
-With Spoolman, the list holds your Spoolman spools, most recently used first. Type in **Search spools...** at the top to find one by name, brand, color or number (`#12`). Without Spoolman, it holds the filaments this printer's slots have held lately.
+With Spoolman, the list holds your Spoolman spools, most recently used first. With a local spool registry it holds those spools. With neither, it holds the filaments this printer's slots have held lately. Search, the location filter, **Scan** and **New Spool** work as they do when browsing.
 
-Each row shows the spool's name, its number, how much is left (**850 g · 85%**, or **Full** for an unused spool) and when it was last used. The spool already in this slot is at the top, marked **Current**.
+Each row shows the spool's name, its number, how much is left and when it was last used. The spool already in this place is at the top, marked **Current**.
 
 **To put a listed spool in the slot:**
 
-1. Tap **Use** on its row.
-2. The spool goes in at once, with no **Save**, and the editor closes. A message names the slot and the spool. Tap **Undo** on that message to put the slot back as it was.
+1. Tap **Use** on its row. Or tap the row for its menu, where **Use for ...** is the first entry.
+2. The spool goes in at once, with no **Save**, and the list closes. A message names the slot and the spool. Tap **Undo** on that message to put the slot back as it was, or **Print Label** where a label printer is set up.
 
-You can't put a spool in while you have unsaved changes: save or discard them first.
+A list built from lately held filaments has no menu: tapping a row is the same as **Use**. While the editor has unsaved changes it offers no **Choose Spool**: save or discard them first.
 
 **A spool that is in another slot** says so on its row, for example **in Lane 2**. Tapping **Use** moves it: HelixScreen clears the other slot first, and puts the spool in this one only once that slot let go, so one spool is never in two slots at once. A spool feeding the current print reads **in Lane 2, feeding the print**, and its **Use** is grayed out until the print ends.
 
 **A spool that isn't listed:**
 
-1. Tap **New Spool** at the bottom of the list. The summary opens on a new full 1 kg spool.
+1. Tap **New Spool** on the list. The slot's editor opens on a new full 1 kg spool.
 2. Tap **Filament** and pick what the spool is (see [The Filament page](#the-filament-page)), then tap **Color**. Brands you have [starred](#favorite-filaments) are near the top of the brand list.
 3. Set its weight if it isn't full.
 4. With Spoolman set up, tick **Add to Spoolman** to add the spool to Spoolman as well, or leave it unticked to keep the spool on this slot only. With a label printer set up, tick **Print label** to print the spool's label when you save: see [Labels for New Spools](label-printing.md#labels-for-new-spools).
@@ -417,7 +417,7 @@ Spoolman needs a brand, a material and a color. If one is missing, a message say
 2. If the slot is linked to a Spoolman spool and you changed its material, brand or color, HelixScreen asks **Different filament?**: **Update in Spoolman** points the spool at the matching filament in Spoolman (creating it if needed; a filament record other spools share is never edited), and **Unlink, keep on this slot** keeps your changes on the slot only and removes the Spoolman link.
 3. The editor closes once the printer has the new details, and a message names the slot and the spool, with **Undo**. The form is locked while the save runs. While the printer is busy loading or unloading, a line above the spool says the save waits for it, for example **Saves when the load on Lane 2 finishes.** A save that is still talking to Spoolman finishes even if you leave the screen. Opening the same slot again before it finishes shows **Still saving this spool…**; try again in a moment.
 
-**Scan Label** at the top of the summary, the empty page or the spool list (when Spoolman is set up) scans a spool's QR label. The scanned spool goes into the slot at once, with **Undo** in the message, like one picked from the list. It is refused while you have unsaved changes. The scan reads from a barcode scanner when one is attached, else from the camera chosen under **Camera for scanning labels** in the barcode scanner settings, else from the printer's camera; only the printer's own camera lowers the bed to bring the spool into view.
+**Scan Label** at the top of the summary or the empty page (when Spoolman is set up) scans a spool's QR label. The scanned spool goes into the slot at once, with **Undo** in the message. **Scan** on **My Spools** opens the scanned spool's menu instead, with **Use for ...** first. It is refused while you have unsaved changes. The scan reads from a barcode scanner when one is attached, else from the camera chosen under **Camera for scanning labels** in the barcode scanner settings, else from the printer's camera; only the printer's own camera lowers the bed to bring the spool into view.
 
 Tapping Back with unsaved changes asks **Discard changes?**. If another spool appears in the slot while you have unsaved changes, your changes are dropped and a message names both spools. Leaving the editor by going home, losing the connection or switching printers drops them too, with the message **changes not saved**.
 

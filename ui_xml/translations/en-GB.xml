@@ -24,7 +24,6 @@
   <translation tag="Bed Leveling" en-GB="Bed Levelling"/>
   <translation tag="Bluetooth initialization failed" en-GB="Bluetooth initialisation failed"/>
   <translation tag="Bluetooth not initialized" en-GB="Bluetooth not initialised"/>
-  <translation tag="Browse catalog..." en-GB="Browse catalogue..."/>
   <translation tag="Bypass canceled" en-GB="Bypass cancelled"/>
   <translation tag="CANCELED" en-GB="CANCELLED"/>
   <translation tag="COLOR SENSORS" en-GB="COLOUR SENSORS"/>
@@ -163,6 +162,8 @@
   <translation tag="Slot colors, materials, and levels" en-GB="Slot colours, materials, and levels"/>
   <translation tag="Speeds to avoid" en-GB="Speeds to avoid"/>
   <translation tag="Spool {}" en-GB="Spool {}"/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." en-GB="Spoolman kept the new brand; a retry reuses it."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." en-GB="Spoolman kept the new filament; a retry reuses it."/>
   <translation tag="Spoolman needs a color for this filament." en-GB="Spoolman needs a colour for this filament."/>
   <translation tag="Start Queue" en-GB="Start Queue"/>
   <translation tag="Still reading the printer&apos;s lane records" en-GB="Still reading the printer&apos;s lane records"/>
@@ -207,7 +208,6 @@
   <translation tag="Turn the screws, then probe again until the bed is level" en-GB="Turn the screws, then probe again until the bed is level"/>
   <translation tag="Upgrade to AFC 1.2.0 or newer for multi-color spools. It also adds filament names, which otherwise need Spoolman." en-GB="Upgrade to AFC 1.2.0 or newer for multi-colour spools. It also adds filament names, which otherwise need Spoolman."/>
   <translation tag="Use Another Toolhead" en-GB="Use Another Toolhead"/>
-  <translation tag="Use Measured Color" en-GB="Use Measured Colour"/>
   <translation tag="Vertical Artifact Check" en-GB="Vertical Artefact Check"/>
   <translation tag="Vertical Artifact Compensation" en-GB="Vertical Artefact Compensation"/>
   <translation tag="Waiting for the hub&apos;s bowden length" en-GB="Waiting for the hub&apos;s bowden length"/>

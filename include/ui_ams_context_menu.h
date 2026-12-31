@@ -513,7 +513,9 @@ void open_slot_context_menu(AmsContextMenu& menu, const SlotMenuHost& host, int 
                             lv_obj_t* near_widget, std::optional<lv_point_t> tap = std::nullopt);
 
 /// Open the slot editor for @p slot_index and commit what the user saves.
-void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index,
-                      bool open_on_picker = false);
+void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index);
+
+/// Open My Spools to fill lane @p slot_index.
+void choose_slot_spool(lv_obj_t* parent_screen, int slot_index);
 
 } // namespace helix::ui

@@ -531,7 +531,7 @@ where a Cancel leaves the drying unstarted. The lane context menus name their la
 Unload in this state; the bypass toggle and the external spool unload only with a lane active
 or for the bypass spool, neither of which reaches the question. Lanes open the slot picker titled
 "Which lane is in the toolhead?" anchored to the Unload button: one row per lane, a "Clear
-extruder only" row (`FilamentSlotPicker::Options::extra_choice`, answers `kClearToolheadSlot`)
+extruder only" row (`FilamentSlotPicker::Options::extra_choices`, answers `kClearToolheadSlot`)
 and a "Cancel" row (`Options::cancel_choice`), even for a single lane, so the harmless way out
 is always an explicit row. Row 5 opens a `modal_confirm` "Clear the extruder?" with Clear and
 Cancel. Cancel, a backdrop tap and ESC send nothing. The answer re-enters the same handler as an

@@ -55,30 +55,6 @@ class AmsEditOverlayViewTestAccess {
     int clear_visible() {
         return lv_subject_get_int(&overlay_.clear_visible_subject_);
     }
-    void set_cached_spools(std::vector<SpoolInfo> spools) {
-        overlay_.cached_spools_ = std::move(spools);
-        overlay_.spools_from_tracker_ = true;
-        // Mirror populate_picker's precompute so direct-drive tests exercise
-        // the same filter path as production.
-        overlay_.cached_searchables_.clear();
-        overlay_.cached_searchables_.reserve(overlay_.cached_spools_.size());
-        for (const auto& spool : overlay_.cached_spools_) {
-            overlay_.cached_searchables_.push_back(build_searchable_text(spool));
-        }
-    }
-    void call_render_spool_list(const std::string& filter) {
-        overlay_.render_spool_list(filter);
-    }
-    int picker_state() {
-        return lv_subject_get_int(&overlay_.picker_state_subject_);
-    }
-    /// What the XML value_changed callback does for each keystroke.
-    void type_picker_search(const std::string& text) {
-        overlay_.picker_search_debounce_.schedule(text);
-    }
-    bool picker_search_pending() {
-        return overlay_.picker_search_debounce_.pending();
-    }
     void call_enter_editor() {
         overlay_.enter_editor();
     }
@@ -116,6 +92,9 @@ class AmsEditOverlayViewTestAccess {
     int brand_selected() const {
         return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.brand_selected_subject_));
     }
+    void call_pick_star(int i) {
+        overlay_.handle_pick_star(i);
+    }
     size_t panel_product_count() const {
         return overlay_.panel_products_.size();
     }
@@ -128,29 +107,9 @@ class AmsEditOverlayViewTestAccess {
     void call_assign_local() {
         overlay_.handle_assign_local();
     }
-    void call_row_use(size_t row) {
-        overlay_.handle_row_use(row);
-    }
-    /// New Spool, from the list over a holder that holds a spool, as the UI reaches it.
+    /// New Spool, as the spool list over this holder reaches it.
     void call_add_new_spool() {
-        if (helix::ui::screen(overlay_.editor_) != helix::ui::EditorScreen::Empty) {
-            overlay_.handle_new_spool();
-        }
         overlay_.handle_start_new_spool();
-    }
-    /// The lane the spool on picker row @p row sits in, as the row says it.
-    std::string picker_row_detail(size_t row) {
-        lv_obj_t* list = widget("picker_spool_list");
-        lv_obj_t* item = list ? lv_obj_get_child(list, static_cast<int32_t>(row)) : nullptr;
-        lv_obj_t* label = item ? lv_obj_find_by_name(item, "row_detail") : nullptr;
-        return label ? lv_label_get_text(label) : "";
-    }
-    size_t picker_row_count() {
-        lv_obj_t* list = widget("picker_spool_list");
-        return list ? lv_obj_get_child_count(list) : 0;
-    }
-    void call_populate_picker() {
-        overlay_.populate_picker();
     }
     bool is_new() const {
         return overlay_.editor_.state.is_new;
@@ -163,12 +122,6 @@ class AmsEditOverlayViewTestAccess {
     void open_page(int page) {
         using helix::ui::SubScreen;
         switch (page) {
-        case AmsEditOverlay::kPageList:
-            overlay_.handle_new_spool();
-            break;
-        case AmsEditOverlay::kPageFilament:
-            overlay_.open_sub(SubScreen::Filament);
-            break;
         case AmsEditOverlay::kPageLane:
             overlay_.open_sub(SubScreen::Lane);
             break;
@@ -188,21 +141,6 @@ class AmsEditOverlayViewTestAccess {
         REQUIRE(s != nullptr);
         return lv_subject_get_string(s);
     }
-    /// Tap Use on the listed row holding @p spool_id, listing the cached
-    /// spools first when nothing is listed yet.
-    void use_spool(int spool_id) {
-        if (overlay_.listed_.empty()) {
-            overlay_.render_spool_list("");
-        }
-        for (size_t row = 0; row < overlay_.listed_.size(); ++row) {
-            if (overlay_.cached_spools_[overlay_.listed_[row].index].id == spool_id) {
-                overlay_.handle_row_use(row);
-                return;
-            }
-        }
-        FAIL("spool " << spool_id << " is not listed");
-    }
-    /// The spool ids the list shows, in order.
     static constexpr int kSaveIdle = AmsEditOverlay::kSaveIdle;
     static constexpr int kSaveWaiting = AmsEditOverlay::kSaveWaiting;
     static constexpr int kSaveFailed = AmsEditOverlay::kSaveFailed;
@@ -210,13 +148,6 @@ class AmsEditOverlayViewTestAccess {
         overlay_.editor_.state.saving = state == kSaveWaiting;
         overlay_.editor_.state.error = state == kSaveFailed ? error : std::string();
         overlay_.render();
-    }
-    std::vector<int> listed_ids() {
-        std::vector<int> ids;
-        for (const auto& r : overlay_.listed_) {
-            ids.push_back(overlay_.cached_spools_[r.index].id);
-        }
-        return ids;
     }
     /// Pick @p option in the named dropdown the way a touch does: set the
     /// widget's selection and send it value_changed, so the XML-registered
@@ -241,12 +172,31 @@ class AmsEditOverlayViewTestAccess {
             ++index;
         }
     }
+    /// Pick @p brand's product of catalog type @p material on the Filament panel, the way its
+    /// two taps do.
+    void pick_filament(const std::string& material, const std::string& brand = "Generic") {
+        overlay_.open_brand_panel();
+        for (size_t b = 0; b < overlay_.panel_brands_.size(); ++b) {
+            if (overlay_.panel_brands_[b] == brand) {
+                overlay_.handle_brand_chip(static_cast<int>(b));
+                break;
+            }
+        }
+        size_t p = 0;
+        while (p < overlay_.panel_products_.size() &&
+               overlay_.panel_products_[p]->type != material) {
+            ++p;
+        }
+        REQUIRE(p < overlay_.panel_products_.size());
+        overlay_.handle_product_chip(static_cast<int>(p));
+        UpdateQueue::instance().drain();
+        lv_timer_handler(); // the panel closes on the next tick
+    }
     AmsEditOverlay::SpoolEditSelection sel() {
         return overlay_.form_.sel;
     }
     void set_sel(const AmsEditOverlay::SpoolEditSelection& sel) {
         overlay_.form_.sel = sel;
-        overlay_.rebuild_option_lists();
     }
     void stage_selection() {
         overlay_.form_.selection_moved = true;
@@ -296,23 +246,6 @@ class AmsEditOverlayViewTestAccess {
     int detail_id() const {
         return overlay_.form_.detail_working.id;
     }
-    std::string dropdown_options(const char* name) {
-        lv_obj_t* dd = overlay_.find_widget(name);
-        return dd ? lv_dropdown_get_options(dd) : std::string();
-    }
-    /// The "Browse catalog..." sheet is up.
-    bool catalog_sheet_visible() const {
-        return overlay_.catalog_sheet_ && overlay_.catalog_sheet_->is_visible();
-    }
-    /// The sheet's root, or nullptr while it is not up.
-    lv_obj_t* catalog_sheet_root() const {
-        return catalog_sheet_visible() ? overlay_.catalog_sheet_->get_root() : nullptr;
-    }
-    void hide_catalog_sheet() {
-        if (catalog_sheet_visible()) {
-            overlay_.catalog_sheet_->close();
-        }
-    }
     std::string dropdown_selected(const char* name) {
         lv_obj_t* dd = overlay_.find_widget(name);
         if (!dd) {
@@ -356,25 +289,6 @@ class AmsEditOverlayViewTestAccess {
     /// The filament record Save would file the spool under, 0 for none.
     int saved_filament_id() {
         return overlay_.change_from_form(SpoolOp::Edit).chosen_filament_id;
-    }
-    /// The color row's shown swatches after the spool's dots, in order.
-    std::vector<lv_obj_t*> row_swatches() {
-        std::vector<lv_obj_t*> out;
-        lv_obj_t* row = overlay_.find_widget("color_row");
-        REQUIRE(row != nullptr);
-        for (uint32_t i = 0; i < lv_obj_get_child_count(row); ++i) {
-            lv_obj_t* child = lv_obj_get_child(row, static_cast<int32_t>(i));
-            const char* name = lv_obj_get_name(child);
-            const bool fixed = name && (std::string(name) == "color_dots" ||
-                                        std::string(name) == "btn_all_colors");
-            if (!fixed && !lv_obj_is_hidden(child)) {
-                out.push_back(child);
-            }
-        }
-        return out;
-    }
-    const std::vector<uint32_t>& color_row() {
-        return overlay_.color_row_;
     }
     void call_add_color() {
         overlay_.add_color();

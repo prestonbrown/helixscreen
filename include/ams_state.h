@@ -2158,21 +2158,10 @@ class AmsState {
     void commit_external_spool_edit(const SlotInfo& info,
                                     SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
-    /**
-     * @brief Server-first variant for callers that must gate the local store
-     * write on the server round-trip (SpoolmanPanel::set_active_spool).
-     *
-     * S6 runs up front. When info links a spool (spoolman_id > 0), S1's
-     * set_active_spool() is issued with the caller's completion: on server
-     * success the S5+S7 store subset runs and on_committed fires (both on the
-     * main thread); on server failure on_error fires (main thread) and no
-     * store is written. Manual entries and clears have no server identity to
-     * gate on — the clear arm fires fire-and-forget exactly like the sync
-     * commit, the store subset runs at once, and on_committed fires
-     * immediately.
-     */
-    void commit_external_spool_edit(const SlotInfo& info, std::function<void()> on_committed,
-                                    std::function<void(const MoonrakerError& err)> on_error);
+    /// Tell Moonraker @p spool_id on the external spool is the active one, while the
+    /// external spool is what feeds and the printer keeps no assignment of its own. A
+    /// failure is told by a toast. Main thread.
+    void send_external_active_spool(int spool_id);
 
     /**
      * @brief Set the current AMS action state directly

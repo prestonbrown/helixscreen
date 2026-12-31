@@ -320,7 +320,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         settle(*this);
         REQUIRE(widget("context_menu") != nullptr);
         // The registry sets no active spool, prints no labels and copies no spools.
-        for (const char* gone : {"btn_set_active", "btn_print_label", "btn_duplicate"}) {
+        for (const char* gone : {"btn_print_label", "btn_duplicate"}) {
             CAPTURE(gone);
             REQUIRE(widget(gone) != nullptr);
             CHECK(lv_obj_is_hidden(widget(gone)));

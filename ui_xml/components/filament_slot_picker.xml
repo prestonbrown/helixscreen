@@ -6,8 +6,8 @@
        backdrop that dismisses on a tap, holding a card the picker anchors under
        (or over) the control that opened it. The card lists an optional heading,
        an Auto row, one row per slot (filament_picker_row_count, up to
-       FilamentSlotPicker::kMaxPickerRows) and the optional extra and Cancel
-       rows. The card scrolls only where it is taller than the screen. -->
+       FilamentSlotPicker::kMaxPickerRows), the answers that name no slot
+       (filament_picker_extra_count) and a Cancel row. The card scrolls only where it is taller than the screen. -->
   <view extends="lv_obj"
         width="100%" height="100%" style_bg_opa="128" style_bg_color="0x000000" style_border_width="0" style_pad_all="0"
         style_radius="0" scrollable="false" clickable="true">
@@ -30,9 +30,13 @@
           <filament_slot_picker_row name="filament_picker_row_${i}" index="${i}"/>
         </repeat>
       </lv_obj>
-      <filament_slot_picker_choice name="extra_choice" choice="extra" text_subject="filament_picker_extra_text">
-        <bind_flag_if_eq subject="filament_picker_has_extra" flag="hidden" ref_value="0"/>
-      </filament_slot_picker_choice>
+      <lv_obj name="filament_picker_extras"
+              width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs"
+              style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false">
+        <repeat count="filament_picker_extra_count">
+          <filament_slot_picker_extra_row name="extra_choice_${i}" index="${i}"/>
+        </repeat>
+      </lv_obj>
       <filament_slot_picker_choice name="cancel_choice" choice="cancel" text_subject="filament_picker_cancel_text">
         <bind_flag_if_eq subject="filament_picker_has_cancel" flag="hidden" ref_value="0"/>
       </filament_slot_picker_choice>

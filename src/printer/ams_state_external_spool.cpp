@@ -11,6 +11,7 @@
 #include "ams_state.h"
 #include "ams_state_internal.h"
 #include "app_globals.h"
+#include "core/error_reporting.h"
 #include "core/update_queue.h"
 #include "filament_accounting_controller.h"
 #include "filament_slot_override_store.h"
@@ -656,20 +657,11 @@ void AmsState::commit_external_spool_edit(const SlotInfo& info, SlotEditOrigin o
     // Match the server active spool to what we are committing, only
     // while the external spool is what feeds: set it unless the printer keeps
     // its own assignment; an unlink clears the spool it unlinked.
-    if (api_ && external_spool_feeds()) {
-        const int previous_id = get_external_spool_info().value_or(SlotInfo{}).spoolman_id;
-        if (info.spoolman_id > 0 &&
-            helix_sets_active_spool_on_edit(get_backend(), /*external_spool=*/true)) {
-            api_->spoolman().set_active_spool(
-                info.spoolman_id, []() {},
-                [](const MoonrakerError& err) {
-                    spdlog::warn("[AmsState] Failed to set active spool: {}", err.message);
-                });
-        } else if (info.spoolman_id == 0) {
-            // A manual entry (id=0, material set) over a linked spool takes
-            // the server link back too: the UI no longer shows it in use.
-            clear_active_spool_if(previous_id);
-        }
+    send_external_active_spool(info.spoolman_id);
+    // A manual entry (id=0, material set) over a linked spool takes the server
+    // link back too: the UI no longer shows it in use.
+    if (api_ && external_spool_feeds() && info.spoolman_id == 0) {
+        clear_active_spool_if(get_external_spool_info().value_or(SlotInfo{}).spoolman_id);
     }
 
     invalidate_stale_external_identity(info);
@@ -677,53 +669,19 @@ void AmsState::commit_external_spool_edit(const SlotInfo& info, SlotEditOrigin o
     apply_external_spool_store(info, origin);
 }
 
-void AmsState::commit_external_spool_edit(const SlotInfo& info, std::function<void()> on_committed,
-                                          std::function<void(const MoonrakerError& err)> on_error) {
+void AmsState::send_external_active_spool(int spool_id) {
     assert_main_thread();
-
-    invalidate_stale_external_identity(info);
-
-    const bool feeds = api_ && external_spool_feeds();
-    if (feeds && info.spoolman_id > 0 &&
-        helix_sets_active_spool_on_edit(get_backend(), /*external_spool=*/true)) {
-        // Server-first: the store subset waits for the server round-trip. The
-        // API callbacks fire on a background thread, so both the store write
-        // and the caller's completion are marshalled to the main thread.
-        api_->spoolman().set_active_spool(
-            info.spoolman_id,
-            [info, on_committed = std::move(on_committed)]() {
-                helix::ui::queue_update("AmsState::commit_external_spool_edit",
-                                        [info, on_committed]() {
-                                            if (ams_state_detail::shutting_down()) {
-                                                return;
-                                            }
-                                            AmsState::instance().apply_external_spool_store(info);
-                                            if (on_committed) {
-                                                on_committed();
-                                            }
-                                        });
-            },
-            [on_error = std::move(on_error)](const MoonrakerError& err) {
-                helix::ui::queue_update("AmsState::commit_external_spool_edit", [on_error, err]() {
-                    if (on_error) {
-                        on_error(err);
-                    }
-                });
-            });
+    if (!api_ || spool_id <= 0 || !external_spool_feeds() ||
+        !helix_sets_active_spool_on_edit(get_backend(), /*external_spool=*/true)) {
         return;
     }
-
-    // Manual entry, clear, a spool something else makes active, or one that is
-    // not feeding: no server identity gates the store write. The clear arm
-    // (replacing a linked spool with an empty record) still tells the server,
-    // fire-and-forget, exactly like the sync commit.
-    if (feeds && info.spoolman_id == 0) {
-        clear_active_spool_if(get_external_spool_info().value_or(SlotInfo{}).spoolman_id);
-    }
-
-    apply_external_spool_store(info);
-    if (on_committed) {
-        on_committed();
-    }
+    api_->spoolman().set_active_spool(
+        spool_id, []() {},
+        [](const MoonrakerError& err) {
+            spdlog::warn("[AmsState] Failed to set active spool: {}", err.message);
+            helix::ui::queue_update("AmsState::send_external_active_spool", []() {
+                NOTIFY_ERROR("{}", lv_tr("Failed to set active spool"));
+            });
+        });
 }
 } // namespace helix

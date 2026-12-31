@@ -139,7 +139,7 @@ A dryer's screen works like a box's screen, with a few differences:
 
 No dryer reports which spool sits inside it, so you tell HelixScreen. Tap the dryer's drawing to see its places, which read **Left** and **Right** where a chamber has two, or **Spool 1**, **Spool 2** and so on. Tap a place for these choices:
 
-- **Assign Spool** picks a spool for that place through the spool editor.
+- **Choose Spool** opens **My Spools** to pick a spool for that place.
 - **Edit Spool** changes the spool already there.
 - **Link to a Lane** (the noun follows your system, for example "Link to a Gate") makes the place follow one of your filament system's lanes. The place then shows whatever that lane holds now, color included, and changes when the lane does. This choice appears only when the printer has a filament system with lanes.
 - **Clear** empties the place.

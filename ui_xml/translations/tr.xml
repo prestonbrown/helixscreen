@@ -562,7 +562,6 @@
   <translation tag="Ask if it&apos;s the same spool" tr="Aynı makara olup olmadığını sor"/>
   <translation tag="Asked for" tr="İstenen"/>
   <translation tag="Assign" tr="Ata"/>
-  <translation tag="Assign Spool" tr="Makara Ata"/>
   <translation tag="Assign a role to enable sensor monitoring" tr="Sensör izlemeyi etkinleştirmek için rol ata"/>
   <translation tag="Assign a slot first" tr="Önce bir yuva ata"/>
   <translation tag="Assign to next load failed" tr="Sonraki yüklemeye atama başarısız"/>
@@ -780,7 +779,6 @@
   <translation tag="Brother QL (Bluetooth)" tr="Brother QL (Bluetooth)"/>
   <translation tag="Browse and play recorded timelapses" tr="Kaydedilen hızlandırılmış videoları görüntüle ve oynat"/>
   <translation tag="Browse and run your Klipper macros" tr="Klipper makrolarını görüntüle ve çalıştır"/>
-  <translation tag="Browse catalog..." tr="Kataloğa göz at..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." tr="HelixScreen için kılavuzlara, yapılandırma belgelerine ve sorun giderme kaynaklarına göz atın."/>
   <translation tag="Brush filament dust out of the extruder gears" tr="Ekstrüder dişlilerindeki filament tozunu fırçalayın"/>
   <translation tag="Brush nozzle" tr="Nozulu fırçala"/>
@@ -1031,7 +1029,6 @@
   <translation tag="Change LED color based on printer state" tr="Yazıcı durumuna göre LED rengini değiştir"/>
   <translation tag="Change PIN" tr="PIN Değiştir"/>
   <translation tag="Change Printer Host" tr="Yazıcı Sunucu Ayarları"/>
-  <translation tag="Change Spool" tr="Makarayı değiştir"/>
   <translation tag="Change Tool" tr="Baskı Kafasını Değiştir"/>
   <translation tag="Change Tool While Paused" tr="Duraklatılmışken Kafayı Değiştir"/>
   <translation tag="Change distance" tr="Mesafeyi değiştir"/>
@@ -1152,7 +1149,7 @@
   <translation tag="Choose Filament" tr="Filament Seç"/>
   <translation tag="Choose Layer" tr="Katman Seç"/>
   <translation tag="Choose Model" tr="Model Seç"/>
-  <translation tag="Choose a Spool" tr="Makara Seç"/>
+  <translation tag="Choose Spool" tr="Makara Seç"/>
   <translation tag="Choose a color to save this." tr="Kaydetmek için bir renk seçin."/>
   <translation tag="Choose a discovered printer" tr="Bulunan yazıcılardan birini seçin"/>
   <translation tag="Choose a filament to save this." tr="Kaydetmek için bir filament seçin."/>
@@ -2373,6 +2370,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" tr="ABS veya ASA gibi sıcak kabin gerektiren malzemeler için"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." tr="{0} için ilk katmanda {1}, sonra {2}."/>
   <translation tag="For {0}, it is {1}." tr="{0} için {1}."/>
+  <translation tag="For {}" tr="{} için"/>
   <translation tag="For: {}" tr="Şunun için: {}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" tr="MMU fanlarını zorla aç/kapat veya Fan Kontrolünü izle"/>
   <translation tag="Force/weight sensors" tr="Kuvvet/Ağırlık Sensörleri"/>
@@ -3619,6 +3617,7 @@
   <translation tag="New spool" tr="Yeni makara"/>
   <translation tag="Next" tr="İleri"/>
   <translation tag="Next Layer" tr="Sonraki Katman"/>
+  <translation tag="Next Load" tr="Sonraki yükleme"/>
   <translation tag="Next Zone" tr="Sonraki bölge"/>
   <translation tag="Next Zone (~{} min)" tr="Sonraki Bölge (yaklaşık {} dk)"/>
   <translation tag="Next load: #{}" tr="Sonraki yükleme: #{}"/>
@@ -3761,7 +3760,6 @@
   <translation tag="No spools match your search" tr="Aramanızla eşleşen makara yok"/>
   <translation tag="No spools match. Add it as a new spool below." tr="Eşleşen makara yok. Aşağıdan yeni makara olarak ekleyin."/>
   <translation tag="No spools placed" tr="Yerleştirilmiş makara yok"/>
-  <translation tag="No spools to show. Add it as a new spool below." tr="Gösterilecek makara yok. Aşağıdan yeni makara ekleyin."/>
   <translation tag="No start macro was found. Add these lines yourself." tr="Başlangıç makrosu bulunamadı. Bu satırları kendiniz ekleyin."/>
   <translation tag="No step finished" tr="Tamamlanan adım yok"/>
   <translation tag="No tape detected in printer" tr="Yazıcıda etiket şeridi algılanmadı"/>
@@ -3855,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." tr="Geri alınamadı: kanal son kayıttan sonra değişti."/>
   <translation tag="Not undone: the printer changed since that save." tr="Geri alınamadı: yazıcı son kayıttan sonra değişti."/>
   <translation tag="Not undone: {}" tr="Geri alınamadı: {}"/>
+  <translation tag="Not undone: {} changed since that save." tr="Geri alınamadı: {} son kayıttan sonra değişti."/>
   <translation tag="Not while printing" tr="Baskı sırasında kullanılamaz"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" tr="Baskı sırasında olmaz: Creality hizmetlerini başlatmak veya durdurmak baskıyı bozabilir"/>
   <translation tag="Not yet available on this display" tr="Bu ekranda henüz kullanılamıyor"/>
@@ -4028,7 +4027,6 @@
   <translation tag="Oscillating... cycle %d/%d" tr="Salınım sürüyor... döngü %d/%d"/>
   <translation tag="Other" tr="Diğer"/>
   <translation tag="Other {}: which material?" tr="Diğer {}: hangi malzeme?"/>
-  <translation tag="Other…" tr="Diğer…"/>
   <translation tag="Outcome" tr="Sonuç"/>
   <translation tag="Outline" tr="Çerçeve"/>
   <translation tag="Output Device" tr="Çıkış Aygıtı"/>
@@ -5175,7 +5173,6 @@
   <translation tag="Select Sensor" tr="Sensör Seç"/>
   <translation tag="Select Sensors" tr="Sensörleri Seç"/>
   <translation tag="Select Slot" tr="Yuva seç"/>
-  <translation tag="Select Spool" tr="Makara seç"/>
   <translation tag="Select a filament slot to load" tr="Yüklenecek filament yuvasını seç"/>
   <translation tag="Select a valid number" tr="Geçerli bir sayı seçin"/>
   <translation tag="Select a valid number ({}-{})" tr="Geçerli bir sayı seçin ({}-{})"/>
@@ -5240,7 +5237,6 @@
   <translation tag="Session Start" tr="Oturum başlangıcı"/>
   <translation tag="Set " tr="Ayarla "/>
   <translation tag="Set %s to %s" tr="%s değerini %s olarak ayarla"/>
-  <translation tag="Set Active" tr="Etkinleştir"/>
   <translation tag="Set PIN" tr="PIN Belirle"/>
   <translation tag="Set Up WiFi" tr="WiFi Kurulumu"/>
   <translation tag="Set a drying temperature and a duration, then start again." tr="Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."/>
@@ -5478,6 +5474,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." tr="Spoolman çevrimdışı olduğundan marka ve malzeme kaydedilemiyor."/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." tr="Spoolman çevrimdışı. Yeniden bağlandığında marka ve malzeme değiştirilebilir."/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." tr="Spoolman bu ekran üzerinden değil, yazıcınızın firmware&apos;i üzerinden yapılandırılır."/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." tr="Yeni marka Spoolman&apos;de kaldı; yeniden deneme onu kullanır."/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." tr="Yeni filament Spoolman&apos;de kaldı; yeniden deneme onu kullanır."/>
   <translation tag="Spoolman needs a brand for this filament." tr="Spoolman için bu filamentin markası gerekli."/>
   <translation tag="Spoolman needs a color for this filament." tr="Spoolman için bu filamentin rengi gerekli."/>
   <translation tag="Spoolman needs a material for this filament." tr="Spoolman için bu filamentin malzemesi gerekli."/>
@@ -5766,7 +5764,6 @@
   <translation tag="Temporary adjustment for this print" tr="Bu baskıya özel geçici ayar"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" tr="Kontroller panelinden kaydedilmedikçe yalnızca bu baskı için geçici ayar"/>
   <translation tag="Temporary for this print; a tool change resets it" tr="Yalnızca bu baskı için geçerli; kafa değişiminde sıfırlanır"/>
-  <translation tag="Temps" tr="Sıcaklıklar"/>
   <translation tag="Tension Belts" tr="Kayışları ger"/>
   <translation tag="Tensioner: {}" tr="Gergi düzeneği: {}"/>
   <translation tag="Tensioning belts..." tr="Kayışlar geriliyor..."/>
@@ -6938,7 +6935,6 @@
   <translation tag="Use G10/G11 firmware retraction" tr="G10/G11 firmware geri çekmesini kullan"/>
   <translation tag="Use Hyperlapse" tr="Hyperlapse kullan"/>
   <translation tag="Use Measured" tr="Ölçüleni kullan"/>
-  <translation tag="Use Measured Color" tr="Ölçülen rengi kullan"/>
   <translation tag="Use New Address" tr="Yeni Adresi Kullan"/>
   <translation tag="Use Scan" tr="Taramayı Kullan"/>
   <translation tag="Use Settings Instead" tr="Bunun Yerine Ayarları Kullan"/>
@@ -6947,7 +6943,7 @@
   <translation tag="Use an existing spool?" tr="Mevcut makara kullanılsın mı?"/>
   <translation tag="Use as bypass" tr="Baypas olarak kullan"/>
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
-  <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
+  <translation tag="Use for {}" tr="{} için kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
   <translation tag="Use the default" tr="Varsayılanı kullan"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" tr="Yazıcının kendi ekranındaki ana sayfa düzenini kullan"/>
@@ -6955,6 +6951,8 @@
   <translation tag="Use {0} / {1}" tr="{0} / {1} kullan"/>
   <translation tag="Use {:.1f} mm" tr="{:.1f} mm kullan"/>
   <translation tag="Use {}" tr="{} kullan"/>
+  <translation tag="Use {} in" tr="{} şurada kullan"/>
+  <translation tag="Use..." tr="Kullan..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." tr="Spoolman&apos;da fiyatı olmayan makaralar için. Spoolman ile aynı para birimini seçin."/>
   <translation tag="Used when a material has no entry" tr="Malzeme için kayıt yoksa kullanılır"/>
   <translation tag="User Guide" tr="Kullanım Kılavuzu"/>
@@ -7381,6 +7379,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" tr="helixscreen.env yok sayıldı: güvenilmeyen sembolik bağlantı zinciri"/>
   <translation tag="helixscreen.env ignored: writable by other users" tr="helixscreen.env yok sayıldı: diğer kullanıcılar tarafından yazılabilir"/>
   <translation tag="helixscreen.env ignored: {}" tr="helixscreen.env yok sayıldı: {}"/>
+  <translation tag="here now" tr="şu an burada"/>
   <translation tag="homes, then moves fast" tr="referanslanır, ardından hızlı hareket eder"/>
   <translation tag="homes, then probes" tr="referans konumuna gider, sonra ölçüm yapar"/>
   <translation tag="hotend" tr="hotend"/>
@@ -7454,6 +7453,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." tr="printer.cfg okunamadı, bu yüzden başlangıç makrosu denetlenmedi."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." tr="printer.cfg okunamadı. config klasörünü kontrol edip yeniden deneyin."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" tr="printer.cfg, {} adetten fazla yapılandırma dosyası yüklüyor; [{}] bunların hepsinde aranmadı"/>
+  <translation tag="printing" tr="yazdırıyor"/>
   <translation tag="prints" tr="baskılar"/>
   <translation tag="pulling..." tr="çekiliyor..."/>
   <translation tag="range {:.3f} mm" tr="aralık {:.3f} mm"/>

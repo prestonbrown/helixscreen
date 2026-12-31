@@ -117,12 +117,6 @@ class SpoolForm {
     /// Split a slot's material/brand/product into the selection. Unknown
     /// values pass through verbatim (they show as their own selected option).
     static SpoolEditSelection selection_from_slot(const SlotInfo& info);
-    /// Rule: changing the family keeps the brand when it makes the new
-    /// material, else Generic; the variant resets to Basic and a product that
-    /// no longer matches is dropped.
-    static SpoolEditSelection apply_family_change(const SpoolEditSelection& sel,
-                                                  const std::string& new_family,
-                                                  const printer::FilamentCatalog& catalog);
     /// The type string a selection emits: the catalog's sample type for the
     /// (family, variant) pair when the catalog carries one, else the composed
     /// fallback. Never empty for a non-empty family.

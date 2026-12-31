@@ -1,5 +1,13 @@
 locale: ko
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': '새 필라멘트는 Spoolman에 남아 있으며 다시 시도하면 재사용합니다.'
+  'Spoolman kept the new brand; a retry reuses it.': '새 브랜드는 Spoolman에 남아 있으며 다시 시도하면 재사용합니다.'
+  Next Load: '다음 로드'
+  here now: '현재 여기'
+  printing: '출력 중'
+  'Use {} in': '{} 사용 위치'
+  'Use...': '사용...'
+  'Not undone: {} changed since that save.': '실행 취소 불가: 해당 저장 이후 {}이(가) 변경되었습니다.'
   'Now tap every other band you would accept': '이제 받아들일 수 있는 다른 구간을 모두 누르세요'
   'Only one band is marked': '구간이 하나만 선택되었습니다'
   'Other {}: which material?': '기타 {}: 어떤 소재입니까?'
@@ -659,7 +667,6 @@ translations:
   Ask for parameters: 파라미터 입력 요청
   Asked for: '요청량'
   Assign: 할당
-  Assign Spool: 스풀 할당
   Assign a role to enable sensor monitoring: 센서 모니터링을 활성화하려면 역할을 할당하세요
   Assign a slot first: 먼저 슬롯을 할당하세요
   Assign to next load failed: '다음 로드 할당 실패'
@@ -871,7 +878,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: 녹화된 타임랩스 탐색 및 재생
   Browse and run your Klipper macros: Klipper 매크로 탐색 및 실행
-  Browse catalog...: 카탈로그 찾아보기...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: HelixScreen 가이드, 설정 레퍼런스 및 문제 해결 자료를 확인하세요.
   Brush filament dust out of the extruder gears: 브러시로 익스트루더 기어의 필라멘트 가루를 털어내세요
   Brush nozzle: 노즐 브러시 청소
@@ -1128,7 +1134,6 @@ translations:
   Change LED color based on printer state: 프린터 상태에 따라 LED 색상 변경
   Change PIN: PIN 변경
   Change Printer Host: 프린터 호스트 변경
-  Change Spool: 스풀 교체
   Change Tool: 툴 교체
   Change Tool While Paused: 일시정지 중 툴 교체
   Change distance: '거리 변경'
@@ -1256,7 +1261,7 @@ translations:
   Checking what this printer supports...: '이 프린터의 지원 기능 확인 중...'
   Checking...: '확인 중...'
   Checking…: '확인 중…'
-  Choose a Spool: '스풀 선택'
+  Choose Spool: '스풀 선택'
   Choose a lane: '레인 선택'
   Choose a discovered printer: '검색된 프린터 선택'
   Choose 12-hour or 24-hour time display: '12시간제 또는 24시간제 시간 표시 선택'
@@ -2526,6 +2531,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': '최초 Z 원점 복귀용: 헤드에 장착한 툴을 지정하세요'
   For materials that need a warm enclosure, like ABS or ASA: 'ABS 또는 ASA처럼 따뜻한 챔버 환경이 필요한 재질용'
   'For: {}': '대상: {}'
+  'For {}': '{}용'
   Force the MMU fans off or on, or follow Fan Control: 'MMU 팬을 강제로 끄거나 켜거나, 팬 제어 설정을 따릅니다'
   Force/weight sensors: '하중/무게 센서'
   Forget: '등록 해제'
@@ -3900,7 +3906,6 @@ translations:
   No spools match your search: '검색 결과와 일치하는 스풀이 없습니다'
   No spools match. Add it as a new spool below.: '일치하는 스풀이 없습니다. 아래에서 새 스풀로 추가하세요.'
   No spools placed: '배치된 스풀 없음'
-  No spools to show. Add it as a new spool below.: '표시할 스풀이 없습니다. 아래에서 새 스풀로 추가하세요.'
   No start macro was found. Add these lines yourself.: '시작 매크로를 찾지 못했습니다. 다음 줄을 직접 추가하세요.'
   No step finished: '완료된 단계 없음'
   No tape detected in printer: '프린터에서 테이프가 감지되지 않음'
@@ -4182,7 +4187,6 @@ translations:
   Orrery: '태양계 모형 (Orrery)'
   Oscillating... cycle %d/%d: '진동 측정 중... 주기 %d/%d'
   Other: '기타'
-  Other…: '기타…'
   Outcome: '결과'
   Outline: '윤곽선'
   Output Device: '출력 장치'
@@ -5330,7 +5334,6 @@ translations:
   Select G-Code File: 'G-code 파일 선택'
   Select Sensor: '센서 선택'
   Select Sensors: '센서 선택'
-  Select Spool: '스풀 선택'
   Select a filament slot to load: '로드할 필라멘트 슬롯 선택'
   Select a valid number: '유효한 숫자를 입력하세요'
   Select a valid number ({}-{}): '유효한 숫자({}~{})를 입력하세요'
@@ -5395,7 +5398,6 @@ translations:
   Session Start: '세션 시작'
   'Set ': '설정 '
   Set %s to %s: '%s을(를) %s(으)로 설정'
-  Set Active: '활성으로 설정'
   Set PIN: 'PIN 설정'
   Set Up WiFi: 'WiFi 설정'
   Set a drying temperature and a duration, then start again.: '건조 온도와 시간을 설정한 후 다시 시작하세요.'
@@ -5911,7 +5913,6 @@ translations:
   Temporary adjustment for this print: '이번 출력에만 임시로 적용됩니다'
   Temporary adjustment for this print, unless saved on Controls panel: '제어 패널에서 저장하지 않는 한 이번 출력에만 임시로 적용됩니다'
   Temporary for this print; a tool change resets it: '이번 출력에만 임시로 적용되며 툴 변경 시 초기화됩니다'
-  Temps: '온도'
   Tension Belts: '벨트 장력 조절'
   'Tensioner: {}': '텐셔너: {}'
   Tensioning belts...: '벨트 장력 조절 중...'
@@ -7145,7 +7146,6 @@ translations:
   Use DHCP: 'DHCP 사용'
   Use G10/G11 firmware retraction: 'G10/G11 펌웨어 리트랙션 사용'
   Use Hyperlapse: '하이퍼랩스 사용'
-  Use Measured Color: '측정한 색상 사용'
   Use New Address: '새 주소 사용'
   Use Settings Instead: '대신 설정 사용'
   Use This Height: '이 높이 사용'
@@ -7153,7 +7153,7 @@ translations:
   Use an existing spool?: "기존 스풀을 사용할까요?"
   Use as bypass: '바이패스로 사용'
   Use first HID scanner found: '처음 감지된 HID 스캐너 사용'
-  Use for Next Load: '다음 로드에 사용'
+  'Use for {}': '{}에 사용'
   Use printer type to select image: '프린터 유형에 따라 이미지 자동 선택'
   Use Scan: '스캔 사용'
   Use the default: '기본값 사용'

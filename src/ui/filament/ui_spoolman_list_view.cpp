@@ -8,6 +8,8 @@
 
 #include "ui/ui_widget_helpers.h"
 
+#include <optional>
+
 namespace helix::ui {
 
 SpoolmanListView::~SpoolmanListView() {
@@ -17,9 +19,7 @@ SpoolmanListView::~SpoolmanListView() {
 bool SpoolmanListView::setup(lv_obj_t* container) {
     VirtualRowList::Rows rows;
     rows.build = [](lv_obj_t* parent) {
-        const char* attrs[] = {"hide_use", "true", "row_callback", "on_spoolman_spool_row_clicked",
-                               nullptr};
-        return static_cast<lv_obj_t*>(lv_xml_create(parent, "spool_assign_row", attrs));
+        return static_cast<lv_obj_t*>(lv_xml_create(parent, "spool_assign_row", nullptr));
     };
     return list_.setup(container, nullptr, std::move(rows));
 }
@@ -29,19 +29,36 @@ bool SpoolmanListView::setup(lv_obj_t* container) {
 void SpoolmanListView::configure_row(lv_obj_t* row, const SpoolInfo& spool, int active_spool_id) {
     // Store spool ID in user_data for click handling
     lv_obj_set_user_data(row, reinterpret_cast<void*>(static_cast<intptr_t>(spool.id)));
-    fill_spool_row(row, spool, spool_row_detail(spool, parse_spool_timestamp(spool.last_used)));
 
-    const bool is_active = spool.id == active_spool_id;
-    lv_obj_set_state(row, LV_STATE_CHECKED, is_active);
-    if (lv_obj_t* mark = find_required(row, "row_active", "SpoolmanListView")) {
-        // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
-        lv_obj_set_hidden(mark, !is_active);
+    const std::optional<SpoolRowChoice> choice =
+        choice_ ? std::optional<SpoolRowChoice>(choice_(spool)) : std::nullopt;
+    std::optional<int64_t> last_used;
+#if !defined(HELIX_PLATFORM_ESP32) // the timestamp parser is not in the K-Touch image
+    last_used = parse_spool_timestamp(spool.last_used);
+#endif
+    std::string detail = spool_row_detail(spool, last_used);
+    if (choice && !choice->held_in.empty()) {
+        detail += (detail.empty() ? "" : " \xC2\xB7 ") + choice->held_in;
     }
-    if (lv_obj_t* place = find_required(row, "row_place", "SpoolmanListView")) {
-        const auto it = places_.find(spool.id);
+    fill_spool_row(row, spool, detail);
+
+    const bool is_active = !choice && spool.id == active_spool_id;
+    lv_obj_set_state(row, LV_STATE_CHECKED, is_active);
+    const auto show = [row](const char* name, bool shown) {
+        if (lv_obj_t* part = find_required(row, name, "SpoolmanListView")) {
+            // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
+            lv_obj_set_hidden(part, !shown);
+        }
+    };
+    const auto place = places_.find(spool.id);
+    show("row_active", is_active);
+    show("row_place", !choice && place != places_.end());
+    set_row_label_text(row, "row_place", place == places_.end() ? "" : place->second.c_str());
+    show("row_current", choice && choice->current);
+    show("row_use", choice && !choice->current);
+    if (lv_obj_t* use = find_required(row, "row_use", "SpoolmanListView")) {
         // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
-        lv_obj_set_hidden(place, it == places_.end());
-        set_row_label_text(row, "row_place", it == places_.end() ? "" : it->second.c_str());
+        lv_obj_set_state(use, LV_STATE_DISABLED, choice && choice->refused);
     }
 }
 

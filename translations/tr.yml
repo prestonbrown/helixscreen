@@ -1,5 +1,13 @@
 locale: tr
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Yeni filament Spoolman''de kaldı; yeniden deneme onu kullanır.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Yeni marka Spoolman''de kaldı; yeniden deneme onu kullanır.'
+  Next Load: 'Sonraki yükleme'
+  here now: 'şu an burada'
+  printing: yazdırıyor
+  'Use {} in': '{} şurada kullan'
+  'Use...': 'Kullan...'
+  'Not undone: {} changed since that save.': 'Geri alınamadı: {} son kayıttan sonra değişti.'
   'Now tap every other band you would accept': 'Şimdi kabul edeceğiniz diğer tüm bantlara dokunun'
   'Only one band is marked': 'Yalnızca bir bant işaretli'
   'Other {}: which material?': 'Diğer {}: hangi malzeme?'
@@ -657,7 +665,6 @@ translations:
   "Ask for parameters": "Parametreleri sor"
   Asked for: 'İstenen'
   "Assign": "Ata"
-  "Assign Spool": "Makara Ata"
   "Assign a role to enable sensor monitoring": "Sensör izlemeyi etkinleştirmek için rol ata"
   "Assign a slot first": "Önce bir yuva ata"
   Assign to next load failed: 'Sonraki yüklemeye atama başarısız'
@@ -866,7 +873,6 @@ translations:
   "Brother QL (Bluetooth)": "Brother QL (Bluetooth)"
   "Browse and play recorded timelapses": "Kaydedilen hızlandırılmış videoları görüntüle ve oynat"
   "Browse and run your Klipper macros": "Klipper makrolarını görüntüle ve çalıştır"
-  "Browse catalog...": "Kataloğa göz at..."
   "Browse guides, configuration references, and troubleshooting resources for HelixScreen.": "HelixScreen için kılavuzlara, yapılandırma belgelerine ve sorun giderme kaynaklarına göz atın."
   "Brush filament dust out of the extruder gears": "Ekstrüder dişlilerindeki filament tozunu fırçalayın"
   "Brush nozzle": "Nozulu fırçala"
@@ -1121,7 +1127,6 @@ translations:
   "Change LED color based on printer state": "Yazıcı durumuna göre LED rengini değiştir"
   "Change PIN": "PIN Değiştir"
   "Change Printer Host": "Yazıcı Sunucu Ayarları"
-  Change Spool: Makarayı değiştir
   "Change Tool": "Baskı Kafasını Değiştir"
   "Change Tool While Paused": "Duraklatılmışken Kafayı Değiştir"
   Change distance: 'Mesafeyi değiştir'
@@ -1249,7 +1254,7 @@ translations:
   "Checking what this printer supports...": "Yazıcının desteklediği özellikler kontrol ediliyor..."
   "Checking...": "Kontrol ediliyor..."
   "Checking…": "Kontrol ediliyor…"
-  "Choose a Spool": "Makara Seç"
+  Choose Spool: 'Makara Seç'
   "Choose a lane": "Kanal seçin"
   "Choose a discovered printer": "Bulunan yazıcılardan birini seçin"
   "Choose 12-hour or 24-hour time display": "12 veya 24 saatlik gösterimi seçin"
@@ -2520,6 +2525,7 @@ translations:
   "Forming Tip": "Uç Şekillendirme"
   "Forming the tip": "Uç şekillendiriliyor"
   "Forming tip...": "Filament ucu şekillendiriliyor..."
+  'For {}': '{} için'
   Forward: 'İleri'
   "Forward Multiplier": "İleri Besleme Çarpanı"
   "Found %zu printers": "%zu yazıcı bulundu"
@@ -3867,7 +3873,6 @@ translations:
   "No spools match your search": "Aramanızla eşleşen makara yok"
   "No spools match. Add it as a new spool below.": "Eşleşen makara yok. Aşağıdan yeni makara olarak ekleyin."
   "No spools placed": "Yerleştirilmiş makara yok"
-  "No spools to show. Add it as a new spool below.": "Gösterilecek makara yok. Aşağıdan yeni makara ekleyin."
   No start macro was found. Add these lines yourself.: "Başlangıç makrosu bulunamadı. Bu satırları kendiniz ekleyin."
   "No step finished": "Tamamlanan adım yok"
   "No tape detected in printer": "Yazıcıda etiket şeridi algılanmadı"
@@ -4148,7 +4153,6 @@ translations:
   "Orrery": "Orrery"
   "Oscillating... cycle %d/%d": "Salınım sürüyor... döngü %d/%d"
   "Other": "Diğer"
-  "Other…": "Diğer…"
   "Outcome": "Sonuç"
   Outline: 'Çerçeve'
   "Output Device": "Çıkış Aygıtı"
@@ -5288,7 +5292,6 @@ translations:
   "Select G-Code File": "G-code dosyası seç"
   "Select Sensor": "Sensör Seç"
   "Select Sensors": "Sensörleri Seç"
-  "Select Spool": "Makara seç"
   "Select a filament slot to load": "Yüklenecek filament yuvasını seç"
   "Select a valid number": "Geçerli bir sayı seçin"
   "Select a valid number ({}-{})": "Geçerli bir sayı seçin ({}-{})"
@@ -5351,7 +5354,6 @@ translations:
   "Session Start": "Oturum başlangıcı"
   "Set ": "Ayarla "
   "Set %s to %s": "%s değerini %s olarak ayarla"
-  "Set Active": "Etkinleştir"
   "Set PIN": "PIN Belirle"
   Set Up WiFi: 'WiFi Kurulumu'
   "Set a drying temperature and a duration, then start again.": "Bir kurutma sıcaklığı ve süresi belirleyip yeniden başlatın."
@@ -5862,7 +5864,6 @@ translations:
   "Temporary adjustment for this print": "Bu baskıya özel geçici ayar"
   "Temporary adjustment for this print, unless saved on Controls panel": "Kontroller panelinden kaydedilmedikçe yalnızca bu baskı için geçici ayar"
   "Temporary for this print; a tool change resets it": "Yalnızca bu baskı için geçerli; kafa değişiminde sıfırlanır"
-  "Temps": "Sıcaklıklar"
   "Tension Belts": "Kayışları ger"
   "Tensioner: {}": "Gergi düzeneği: {}"
   "Tensioning belts...": "Kayışlar geriliyor..."
@@ -7054,7 +7055,6 @@ translations:
   "Use DHCP": "DHCP kullan"
   "Use G10/G11 firmware retraction": "G10/G11 firmware geri çekmesini kullan"
   "Use Hyperlapse": "Hyperlapse kullan"
-  Use Measured Color: 'Ölçülen rengi kullan'
   "Use New Address": "Yeni Adresi Kullan"
   Use Settings Instead: 'Bunun Yerine Ayarları Kullan'
   "Use This Height": "Bu Yüksekliği Kullan"
@@ -7062,7 +7062,7 @@ translations:
   Use an existing spool?: "Mevcut makara kullanılsın mı?"
   "Use as bypass": "Baypas olarak kullan"
   "Use first HID scanner found": "Bulunan ilk HID tarayıcıyı kullan"
-  Use for Next Load: 'Sonraki yüklemede kullan'
+  'Use for {}': '{} için kullan'
   "Use printer type to select image": "Görseli yazıcı türüne göre seç"
   "Use Scan": "Taramayı Kullan"
   Use the default: 'Varsayılanı kullan'

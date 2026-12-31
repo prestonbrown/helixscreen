@@ -8,8 +8,10 @@
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/modal_answer.h"
+#include "../test_helpers/spoolman_panel_test_access.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_error.h"
+#include "app_globals.h"
 #include "lane_spool_history.h"
 #include "moonraker_client_mock_spoolman.h"
 
@@ -74,6 +76,7 @@ struct LinkedLaneEditor : OverlayConsumerCommitFixture {
         }
         set_spoolman_available(true);
         SpoolmanManager::instance().set_api(&api);
+        set_moonraker_api(&api); // My Spools reads through it
         put_in_lane(0, 7, 850.0f);
     }
     ~LinkedLaneEditor() override {
@@ -83,6 +86,7 @@ struct LinkedLaneEditor : OverlayConsumerCommitFixture {
             close_editor_overlay();
         }
         set_spoolman_available(false);
+        set_moonraker_api(nullptr);
     }
 
     void put_in_lane(int slot, int spool_id, float grams) {
@@ -197,8 +201,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
         client.spoolman_mock().next_created_spool_id = 500;
         access.call_add_new_spool();
         settle();
-        REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
-        REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+        access.pick_filament("ABS");
         access.call_apply_color(0x12F0A0);
         lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
         client.defer_next(kProxy);
@@ -207,7 +210,13 @@ TEST_CASE_METHOD(LinkedLaneEditor,
         lanes->held_lane = 0;
         access.click("btn_my_spools");
         settle();
-        access.call_row_use(0);
+        SpoolmanPanel& list = get_global_spoolman_panel();
+        const std::vector<int> ids = SpoolmanPanelTestAccess::listed_ids(list);
+        REQUIRE(ids.size() > 1);
+        // The second row: the first is the lane's own spool.
+        lv_obj_send_event(
+            lv_obj_find_by_name(SpoolmanPanelTestAccess::row(list, ids[1]), "row_use"),
+            LV_EVENT_CLICKED, nullptr);
     }
     settle();
     REQUIRE(SpoolSaveQueue::instance().busy(0));
@@ -259,9 +268,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     settle();
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
     access.click("btn_new_spool");
-    access.open_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-    access.call_handle_back();
+    access.pick_filament("PETG");
     // Save waits for a color, and the line under the spool says why.
     CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_ready") == 0);
     const std::string why = access.subject_text("ams_edit_draft_note");
@@ -301,13 +308,15 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a new spool Spoolman took is not made again 
     auto& spoolman = client.spoolman_mock();
     spoolman.next_created_spool_id = 500;
     access.call_add_new_spool();
-    REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+    access.pick_filament("ABS");
     access.call_apply_color(0x12F0A0);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
+    access.set_detail_field("detail_field_lot_nr", "L7");
     lanes->refuse = true;
     access.call_handle_save(); // the spool is made, and the lane refuses it
     settle();
     REQUIRE(spoolman.created_spools.size() == 1);
+    CHECK(spoolman.created_spools[0]["lot_nr"] == "L7"); // in the one request
     lanes->refuse = false;
     access.call_handle_save();
     settle();
@@ -320,7 +329,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a retry after a failed save keeps filament u
                  "[ams_edit_overlay][live_save]") {
     open(0);
     client.defer_next(kProxy);
-    REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
+    access.pick_filament("ASA");
     access.call_handle_save();
     settle();
     if (ModalStack::instance().top_dialog() != nullptr) {
@@ -434,7 +443,8 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a scanned spool leaves the lane that held it
     leave();
 }
 
-TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says why on the summary",
+TEST_CASE_METHOD(LinkedLaneEditor,
+                 "a spool refused from the spool list says why, and the lane keeps its own",
                  "[ams_edit_overlay][live_save]") {
     const auto tap = [this](lv_obj_t* under, const char* name) {
         lv_obj_t* target = lv_obj_find_by_name(under, name);
@@ -444,22 +454,25 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says why
     };
     open(0);
     tap(overlay.get_root(), "btn_my_spools");
-    REQUIRE(access.page() == AmsEditOverlay::kPageList);
     lanes->refuse = true;
-    lv_obj_t* row = lv_obj_find_by_name(overlay.get_root(), "spool_assign_row_0");
+    SpoolmanPanel& list = get_global_spoolman_panel();
+    const std::vector<int> ids = SpoolmanPanelTestAccess::listed_ids(list);
+    REQUIRE(ids.size() > 1);
+    lv_obj_t* row = SpoolmanPanelTestAccess::row(list, ids[1]);
     REQUIRE(row);
     tap(row, "row_use");
     CHECK(backend->get_slot_info(0).spoolman_id == 7);
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.save_error() == "Not saved: refused.");
-    leave();
+    CHECK_FALSE(NavigationManager::instance().is_panel_in_stack(overlay.get_root()));
+    REQUIRE_FALSE(toasts.shown.empty());
+    CHECK(toasts.shown.back().severity == ToastSeverity::ERROR);
+    CHECK(toasts.shown.back().message.find("refused") != std::string::npos);
 }
 
 TEST_CASE_METHOD(LinkedLaneEditor,
                  "a different-filament question goes with the editor and saves nothing",
                  "[ams_edit_overlay][live_save]") {
     open(0);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     settle();
     access.call_handle_save();
     settle();

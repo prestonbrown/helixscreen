@@ -1,5 +1,13 @@
 locale: sv
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman behöll det nya filamentet; ett nytt försök återanvänder det.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman behöll det nya märket; ett nytt försök återanvänder det.'
+  Next Load: 'Nästa laddning'
+  here now: 'här nu'
+  printing: skriver ut
+  'Use {} in': 'Använd {} i'
+  'Use...': 'Använd...'
+  'Not undone: {} changed since that save.': 'Ändringen kunde inte ångras: {} har ändrats sedan sparandet.'
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
   'Other {}: which material?': 'Annat {}: vilket material?'
@@ -669,7 +677,6 @@ translations:
   Ask for parameters: Fråga efter parametrar
   Asked for: Begärt
   Assign: Tilldela
-  Assign Spool: Tilldela spole
   Assign a role to enable sensor monitoring: Tilldela en roll för att aktivera sensorövervakning
   Assign a slot first: Tilldela en plats först
   Assign to next load failed: Det gick inte att tilldela nästa inmatning
@@ -881,7 +888,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Bläddra bland och spela upp inspelade timelapse-videor
   Browse and run your Klipper macros: Bläddra bland och kör dina Klipper-makron
-  Browse catalog...: Bläddra i katalogen...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Bläddra bland guider, konfigurationsreferenser och felsökningsresurser för HelixScreen.
   Brush filament dust out of the extruder gears: Borsta bort filamentdamm från extruderns kugghjul
   Brush nozzle: Borsta munstycket
@@ -1138,7 +1144,6 @@ translations:
   Change LED color based on printer state: Ändra LED-färg efter skrivarens tillstånd
   Change PIN: Byt PIN-kod
   Change Printer Host: Byt skrivarens värd
-  Change Spool: Byt spole
   Change Tool: Byt verktyg
   Change Tool While Paused: Byt verktyg under paus
   Change distance: Ändra avstånd
@@ -1266,7 +1271,7 @@ translations:
   Checking what this printer supports...: Kontrollerar vad skrivaren stöder...
   Checking...: Kontrollerar...
   Checking…: Kontrollerar…
-  Choose a Spool: Välj en spole
+  Choose Spool: 'Välj en spole'
   Choose a lane: Välj en kanal
   Choose a discovered printer: Välj en hittad skrivare
   Choose 12-hour or 24-hour time display: Välj 12- eller 24-timmarsvisning
@@ -2556,6 +2561,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Vid första referenskörningen av Z: välj verktyget som du satte på skrivhuvudet'
   For materials that need a warm enclosure, like ABS or ASA: För material som kräver ett varmt hölje, som ABS eller ASA
   'For: {}': 'För: {}'
+  'For {}': 'För {}'
   Force the MMU fans off or on, or follow Fan Control: Tvinga MMU-fläktarna av eller på, eller följ fläktstyrningen
   Force/weight sensors: Kraft-/viktsensorer
   Forget: Glöm
@@ -4017,7 +4023,6 @@ translations:
   No spools match your search: Inga spolar matchar sökningen
   No spools match. Add it as a new spool below.: Inga spolar matchar. Lägg till den som en ny spole nedan.
   No spools placed: Inga spolar placerade
-  No spools to show. Add it as a new spool below.: Inga spolar att visa. Lägg till den som en ny spole nedan.
   No start macro was found. Add these lines yourself.: Inget startmakro hittades. Lägg själv till dessa rader.
   No step finished: Inget steg slutfördes
   No tape detected in printer: Ingen tejp upptäckt i skrivaren
@@ -4303,7 +4308,6 @@ translations:
   Orrery: Planetarium
   Oscillating... cycle %d/%d: Oscillerar... cykel %d/%d
   Other: Annat
-  Other…: Annat…
   Outcome: Resultat
   Outline: Kontur
   Output Device: Utmatningsenhet
@@ -5460,7 +5464,6 @@ translations:
   Select G-Code File: Välj G-kodsfil
   Select Sensor: Välj sensor
   Select Sensors: Välj sensorer
-  Select Spool: Välj spole
   Select a filament slot to load: Välj en filamentplats att läsa in
   Select a valid number: Välj ett giltigt tal
   Select a valid number ({}-{}): Välj ett giltigt tal ({}–{})
@@ -5525,7 +5528,6 @@ translations:
   Session Start: Sessionsstart
   'Set ': 'Ställ in '
   Set %s to %s: Ställ in %s på %s
-  Set Active: Gör aktiv
   Set PIN: Ange säkerhetskod
   Set Up WiFi: Konfigurera wifi
   Set a drying temperature and a duration, then start again.: Ange en torktemperatur och en varaktighet och starta sedan igen.
@@ -6077,7 +6079,6 @@ translations:
   Temporary adjustment for this print: Tillfällig justering för den här utskriften
   Temporary adjustment for this print, unless saved on Controls panel: Tillfällig justering för den här utskriften, om den inte sparas i Kontrollpanelen
   Temporary for this print; a tool change resets it: Tillfälligt för den här utskriften. Ett verktygsbyte återställer värdet
-  Temps: Temperaturer
   Tension Belts: Spänn remmarna
   'Tensioner: {}': 'Spännare: {}'
   Tensioning belts...: Spänner remmarna...
@@ -7340,7 +7341,6 @@ translations:
   Use DHCP: Använd DHCP
   Use G10/G11 firmware retraction: Använd G10/G11 för indragning i fast programvara
   Use Hyperlapse: Använd hyperlapse
-  Use Measured Color: Använd uppmätt färg
   Use New Address: Använd ny adress
   Use Settings Instead: Använd inställningar i stället
   Use This Height: Använd denna höjd
@@ -7348,7 +7348,7 @@ translations:
   Use an existing spool?: Använd en befintlig spole?
   Use as bypass: Använd som förbikoppling
   Use first HID scanner found: Använd den första HID-skannern som hittas
-  Use for Next Load: Använd vid nästa inmatning
+  'Use for {}': 'Använd för {}'
   Use printer type to select image: Använd skrivartypen för att välja bild
   Use Scan: Använd skanning
   Use the default: Använd standardvärdet

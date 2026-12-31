@@ -564,7 +564,7 @@ void FilamentMappingCard::open_slot_picker(size_t chip, lv_obj_t* trigger) {
     // The chip's outline is its severity; the picker must not repaint it.
     options.highlight_trigger = false;
     options.offer_auto = true;
-    options.extra_choice = lv_tr("More options…");
+    options.extra_choices = {{lv_tr("More options…")}};
     for (const auto& ranked :
          helix::rank_slots_for_tool(tool, available_slots_, tool_info_, mappings_)) {
         options.order.push_back(ranked.slot_pos);

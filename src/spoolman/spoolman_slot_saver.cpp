@@ -125,6 +125,10 @@ ChangeSet SpoolmanSlotSaver::detect_changes(const SlotInfo& original, const Slot
     return changes;
 }
 
+void SpoolmanSlotSaver::set_new_spool_fields(const nlohmann::json& fields) {
+    new_spool_fields_ = std::make_shared<const nlohmann::json>(fields);
+}
+
 void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo& original, const SpoolInfo& edited,
                                             nlohmann::json& spool_patch,
                                             nlohmann::json& filament_patch) {
@@ -203,15 +207,19 @@ void SpoolmanSlotSaver::save(const SlotInfo& original, const SlotInfo& edited, L
     // is mutex-guarded, shutdown-guarded and touches no LVGL, so no marshalling.
     const int original_id = original.spoolman_id;
     const int edited_id = edited.spoolman_id;
-    CompletionCallback invalidating =
-        [original_id, edited_id, on_complete = std::move(on_complete)](const SaveResult& result) {
-            SpoolmanManager::invalidate_identity(original_id);
-            SpoolmanManager::invalidate_identity(edited_id);
-            SpoolmanManager::invalidate_identity(result.new_spool_id);
-            if (on_complete) {
-                on_complete(result);
-            }
-        };
+    CompletionCallback invalidating = [this, original_id, edited_id,
+                                       on_complete =
+                                           std::move(on_complete)](const SaveResult& result) {
+        SpoolmanManager::invalidate_identity(original_id);
+        SpoolmanManager::invalidate_identity(edited_id);
+        SpoolmanManager::invalidate_identity(result.new_spool_id);
+        if (on_complete) {
+            SaveResult out = result;
+            out.made_vendor = made_vendor_;
+            out.made_filament = made_filament_;
+            on_complete(out);
+        }
+    };
     on_complete = std::move(invalidating);
 
     // UnlinkLocalOnly never touches Spoolman: the lane stops being tracked and
@@ -266,7 +274,8 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
         resolve_filament(
             edited.brand, filament,
             [this, weight, initial_weight, on_complete](int vendor_id, int filament_id) {
-                nlohmann::json payload;
+                nlohmann::json payload =
+                    new_spool_fields_ ? *new_spool_fields_ : nlohmann::json::object();
                 payload["filament_id"] = filament_id;
                 payload["initial_weight"] = initial_weight;
                 if (weight > 0.0f) {
@@ -482,7 +491,8 @@ void SpoolmanSlotSaver::find_or_create_vendor(const std::string& vendor_name,
             spdlog::info("[SpoolmanSlotSaver] Creating vendor '{}'", vendor_name);
             api_->spoolman().create_spoolman_vendor(
                 payload,
-                [on_found](const VendorInfo& info) {
+                [this, on_found](const VendorInfo& info) {
+                    made_vendor_ = true;
                     if (on_found)
                         on_found(info.id);
                 },
@@ -661,7 +671,8 @@ void SpoolmanSlotSaver::post_filament(int vendor_id, const NewFilament& filament
                  filament.extruder_temp, filament.bed_temp);
     api_->spoolman().create_spoolman_filament(
         payload,
-        [on_found](const FilamentInfo& info) {
+        [this, on_found](const FilamentInfo& info) {
+            made_filament_ = true;
             if (on_found)
                 on_found(info.id);
         },
