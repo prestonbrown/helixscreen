@@ -920,7 +920,13 @@ async function handleDebugBundleUpload(
   // and show empty fields in listings.
   const shareCode = generateShareCode();
   const text = await gunzipText(body);
-  const { parsed, metadata, deviceId } = extractBundleMetadata(text);
+  // A deletion request finds a bundle by the device_id inside it, so one that
+  // cannot be read is not stored.
+  const bundle = extractBundleMetadata(text);
+  if (!bundle) {
+    return jsonResponse(400, { error: "Body must be a gzipped JSON object" });
+  }
+  const { metadata, deviceId } = bundle;
 
   const customMetadata = {
     // What a deletion request finds this bundle by.
@@ -942,16 +948,14 @@ async function handleDebugBundleUpload(
 
   // --- Send email notification (best-effort, don't fail the upload) ---
   try {
-    await sendBundleNotification(env, shareCode, clientIP, metadata);
+    await sendBundleNotification(env, shareCode, metadata);
   } catch (err) {
     console.error("Failed to send bundle notification:", (err as Error).message);
   }
 
   // Nothing may be awaited between this and the return: the scrub's timer then
   // cannot fire before the runtime has the response.
-  if (parsed) {
-    ctx.waitUntil(scrubAfterResponse(env, shareCode, body, text, customMetadata));
-  }
+  ctx.waitUntil(scrubAfterResponse(env, shareCode, body, text, customMetadata));
   return jsonResponse(201, { share_code: shareCode });
 }
 
@@ -1258,34 +1262,29 @@ async function gunzipText(gzippedBody: ArrayBuffer): Promise<string> {
 
 /**
  * Extract version, printer_model, timestamp, etc. from a bundle's JSON.
- * `parsed` is false when the text is not JSON; the metadata is then all "unknown".
+ * Null when the text is not a JSON object.
  */
-function extractBundleMetadata(text: string): { parsed: boolean; metadata: BundleMetadata; deviceId: string } {
+function extractBundleMetadata(text: string): { metadata: BundleMetadata; deviceId: string } | null {
+  let parsed: unknown;
   try {
-    const json = JSON.parse(text) as Record<string, unknown>;
-    const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
-    const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
-    const rawNote = typeof json.user_note === "string" ? scrubNote(json.user_note) : "";
-    const metadata = {
-      version: (json.version as string) || "unknown",
-      printer_model: printerInfo?.model || "unknown",
-      klipper_version: printerInfo?.klipper_version || "unknown",
-      platform: systemInfo?.platform || "unknown",
-      timestamp: (json.timestamp as string) || new Date().toISOString(),
-      user_note: rawNote.slice(0, 500),
-    };
-    return { parsed: true, metadata, deviceId: typeof json.device_id === "string" ? json.device_id : "" };
+    parsed = JSON.parse(text);
   } catch {
-    const metadata = {
-      version: "unknown",
-      printer_model: "unknown",
-      klipper_version: "unknown",
-      platform: "unknown",
-      timestamp: new Date().toISOString(),
-      user_note: "",
-    };
-    return { parsed: false, metadata, deviceId: "" };
+    return null;
   }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const json = parsed as Record<string, unknown>;
+  const printerInfo = (json.printer ?? json.printer_info) as Record<string, string> | undefined;
+  const systemInfo = (json.system ?? json.system_info) as Record<string, string> | undefined;
+  const rawNote = typeof json.user_note === "string" ? scrubNote(json.user_note) : "";
+  const metadata = {
+    version: (json.version as string) || "unknown",
+    printer_model: printerInfo?.model || "unknown",
+    klipper_version: printerInfo?.klipper_version || "unknown",
+    platform: systemInfo?.platform || "unknown",
+    timestamp: (json.timestamp as string) || new Date().toISOString(),
+    user_note: rawNote.slice(0, 500),
+  };
+  return { metadata, deviceId: typeof json.device_id === "string" ? json.device_id : "" };
 }
 
 /**
@@ -1294,7 +1293,6 @@ function extractBundleMetadata(text: string): { parsed: boolean; metadata: Bundl
 async function sendBundleNotification(
   env: Env,
   shareCode: string,
-  clientIP: string,
   metadata: BundleMetadata
 ): Promise<void> {
   if (!env.RESEND_API_KEY) {
@@ -1319,7 +1317,6 @@ async function sendBundleNotification(
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Printer</td><td>${metadata.printer_model}</td></tr>
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Klipper</td><td>${metadata.klipper_version}</td></tr>
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Platform</td><td>${metadata.platform}</td></tr>
-      <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Client IP</td><td>${clientIP}</td></tr>
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">Time</td><td>${metadata.timestamp}</td></tr>${metadata.user_note ? `
       <tr><td style="padding: 4px 12px 4px 0; font-weight: bold;">User Note</td><td>${escapeHtml(metadata.user_note)}</td></tr>` : ""}
     </table>
@@ -1332,7 +1329,6 @@ Version: ${metadata.version}
 Printer: ${metadata.printer_model}
 Klipper: ${metadata.klipper_version}
 Platform: ${metadata.platform}
-IP: ${clientIP}
 Time: ${metadata.timestamp}${metadata.user_note ? `\nUser Note: ${metadata.user_note}` : ""}
 
 Retrieve: curl --compressed -H "X-Admin-Key: $HELIX_ADMIN_KEY" https://crash.helixscreen.org/v1/debug-bundle/${shareCode}`;

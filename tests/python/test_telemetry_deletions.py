@@ -55,7 +55,7 @@ class Fake:
         if path in self.ignore:
             return 200, {}
         if path == "/v1/admin/deletions":
-            return 200, {"pending": [{"device_id": d} for d in sorted(self.pending)]}
+            return 200, {"pending": [{"device_id": d, "requested_at": "2026-01-01T00:00:00Z"} for d in sorted(self.pending)]}
         if path == "/v1/events/list":
             return 200, {"keys": [{"key": k} for k in sorted(self.files)], "truncated": False}
         if path == "/v1/events/get":
@@ -91,7 +91,8 @@ class Fake:
             return 200, {}
         if path.startswith("/v1/debug-bundle/"):
             self.bundle_reads += 1
-            return 200, {"device_id": self.bundles[path.rsplit("/", 1)[1]][1]}
+            device = self.bundles[path.rsplit("/", 1)[1]][1]
+            return 200, {"device_id": device} if device else []
         return 404, {}
 
 
@@ -163,9 +164,12 @@ def test_dry_run_changes_nothing(fake, tmp_path):
     assert len(held(tmp_path)) == 4
 
 
-def test_more_than_five_percent_needs_the_flag(fake, tmp_path):
+def test_five_percent_is_filled_by_the_smallest_requests_first(fake, tmp_path):
+    fake.pending.add(KEPT)
+    fake.files.update({f"events/2026/12/29/17986000000{n}-abcdef.json": [event("c" * 64)] for n in range(10, 70)})
     assert run(fake, tmp_path, "--apply") == 2
-    assert len(fake.files) == 4 and len(fake.bundles) == 3 and fake.pending == {GONE}
+    assert fake.pending == {GONE}  # 5% of 64 takes KEPT's two files or GONE's three, not all four
+    assert name(1, GONE_TAG) in fake.files and name(4) not in fake.files
 
 
 @pytest.mark.parametrize(
@@ -198,12 +202,20 @@ def test_it_checks_for_itself_that_nothing_is_left(fake, tmp_path, path):
     assert fake.pending == {GONE}
 
 
-def test_an_unreadable_file_of_the_device_keeps_it_pending(fake, tmp_path):
-    broken = tmp_path / name(5)
-    broken.parent.mkdir(parents=True)
-    broken.write_text(f'[{{"device_id": "{GONE}"')
-    assert run(fake, tmp_path, *APPLY) == 1
-    assert fake.pending == {GONE} and broken.exists()
+def test_a_damaged_copy_is_downloaded_again_and_else_holds_every_request(fake, tmp_path):
+    copy = tmp_path / name(2)
+    copy.parent.mkdir(parents=True)
+    copy.write_text("[")  # cut short before the id; the server's copy is whole
+    assert run(fake, tmp_path, *APPLY) == 0 and name(2) not in fake.files
+    fake.pending.add(GONE)
+    (tmp_path / name(5)).write_text("<html>")  # not on the server, so it stays damaged
+    assert run(fake, tmp_path, *APPLY) == 1 and fake.pending == {GONE}
+
+
+def test_an_unreadable_old_bundle_holds_every_request(fake, tmp_path):
+    fake.bundles["OLDBAD11"] = ("", None)
+    for _ in range(2):  # it is not remembered as nobody's
+        assert run(fake, tmp_path, *APPLY) == 1 and fake.pending == {GONE}
 
 
 def test_nothing_outside_the_mirror_is_touched(fake, tmp_path):

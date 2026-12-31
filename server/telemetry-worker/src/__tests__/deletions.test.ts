@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import worker from "../index";
-import { deviceIdFrom, doneKey, pendingKey, purgeOldDoneMarkers, stuckDeletions } from "../deletions";
+import { deviceIdFrom, doneKey, limiterKey, pendingKey, purgeOldDoneMarkers, stuckDeletions } from "../deletions";
 import { deviceTag } from "../../../shared/device";
 import { registerKey, updateFirstSeen, FIRST_SEEN_KEY } from "../first_seen";
 import { r2Store } from "../loop/ports";
@@ -151,6 +151,14 @@ describe("deletion request", () => {
     expect((await ask(e)).status).toBe(202);
     expect((await ask(e, { uuid_hash: "1".repeat(64), salt: SALT })).status).toBe(429);
     expect((await ask(e)).status).toBe(202);
+    const known = await deviceIdFrom("2".repeat(64), SALT);
+    await e.TELEMETRY_BUCKET.put(FIRST_SEEN_KEY, JSON.stringify({ devices: { [await registerKey(known)]: [] } }));
+    expect((await ask(e, { uuid_hash: "2".repeat(64), salt: SALT })).status).toBe(202);
+    expect([limiterKey("2001:db8:1:2:aaaa::1"), limiterKey("2001:0DB8:1:2::"), limiterKey("10.0.0.1")]).toEqual([
+      "2001:db8:1:2",
+      "2001:db8:1:2",
+      "10.0.0.1",
+    ]);
   });
 
   it("is refused, with the admin deletes, unless switched on", async () => {
@@ -185,11 +193,15 @@ describe("ingest after a request", () => {
     expect(keysOf(e.TELEMETRY_BUCKET, "events/")).toHaveLength(1);
   });
 
-  it("keeps the events when a marker cannot be read, and tags a mixed batch", async () => {
+  it("stores nothing when a marker cannot be read, and tags a mixed batch", async () => {
     const e = env();
+    const head = e.TELEMETRY_BUCKET.head;
     e.TELEMETRY_BUCKET.head = async () => {
       throw new Error("R2 down");
     };
+    expect((await post(e, "/v1/events", [event(DEVICE), event(OTHER)], "ingest")).status).toBe(500);
+    expect(e.TELEMETRY_BUCKET.objects.size).toBe(0);
+    e.TELEMETRY_BUCKET.head = head;
     expect((await post(e, "/v1/events", [event(DEVICE), event(OTHER)], "ingest")).status).toBe(200);
     const [key] = keysOf(e.TELEMETRY_BUCKET, "events/");
     expect(key.endsWith("-mixed.json")).toBe(true);

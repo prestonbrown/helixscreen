@@ -394,7 +394,12 @@ export default {
         if (err) return json({ error: err }, 400);
       }
 
-      const events = await dropDeletedDevices(body as EventRecord[], env.TELEMETRY_BUCKET);
+      let events: EventRecord[];
+      try {
+        events = await dropDeletedDevices(body as EventRecord[], env.TELEMETRY_BUCKET);
+      } catch {
+        return json({ error: "Failed to store events" }, 500);
+      }
       // The same answer as a stored batch: it says nothing about who asked for deletion.
       if (events.length === 0) return json({ status: "ok", stored: body.length });
 

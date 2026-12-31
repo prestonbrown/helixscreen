@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Carry out pending telemetry deletion requests. Dry run unless --apply.
 
-For each device waiting at the telemetry worker: delete or rewrite its raw event
+For each device whose request at the telemetry worker is old enough: delete or rewrite its raw event
 files, delete its debug bundles, delete the mirror's copies, check nothing is
 left, then tell the worker to finish (first-seen entry, tallies, done marker).
 A device that fails any step stays pending and is tried again on the next run.
+So does every device while an event file or an old debug bundle cannot be read.
+One run touches at most 5% of all event files, the smallest requests first.
 
 The mirror is brought up to date first, in a dry run too: every event file the
 worker lists and the mirror lacks is downloaded. The job proves what each event
@@ -19,7 +21,6 @@ Environment:
 import argparse
 import concurrent.futures
 import fcntl
-import gzip
 import hashlib
 import json
 import os
@@ -29,20 +30,25 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+import zlib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 EVENT_KEY = re.compile(
     r"events/\d{4}/\d{2}/\d{2}/\d{10,14}-[0-9a-f]{6}(?:-([0-9a-f]{16}|mixed))?\.json"
 )
 DEVICE_ID = re.compile(r"[0-9a-f]{64}")
-HEX_RUN = re.compile(rb"[0-9a-f]{64}")
 # The largest share of all event files one run deletes or rewrites without --allow-large.
 MAX_SHARE = 0.05
 DELETE_KEYS_PER_CALL = 1000
 DELETE_CODES_PER_CALL = 100
 PARALLEL = 8
 BUNDLE_CACHE = "deletion_bundle_tags.json"
+# The crash worker reads no more of a bundle than this.
+MAX_BUNDLE_BYTES = 16 * 1024 * 1024
+# An upload that passed the worker's marker check just before a request may still
+# be on its way to storage; a request this young waits for the next run.
+MIN_AGE_MINUTES = 10
 
 
 class JobError(Exception):
@@ -112,9 +118,11 @@ class Mirror:
         return path
 
     def keys(self):
-        """Every event file held. A link under events/ stops the run: a scan that
-        skipped it could call a device's data gone while it is still there."""
-        keys = set()
+        """Every event file held. A link or a file with another name under events/
+        stops the run: a scan that skipped it could call a device's data gone while
+        it is still there. A leftover .part is removed: the lock means no download
+        is writing one."""
+        keys, strange = set(), []
         events = self.root / "events"
         if events.is_symlink():
             raise JobError("events/ in the mirror is a link")
@@ -126,6 +134,12 @@ class Mirror:
                 key = Path(folder, name).relative_to(self.root).as_posix()
                 if EVENT_KEY.fullmatch(key):
                     keys.add(key)
+                elif name.endswith(".part"):
+                    os.unlink(os.path.join(folder, name))
+                else:
+                    strange.append(key)
+        if strange:
+            raise JobError(f"the mirror holds files this job does not know: {', '.join(sorted(strange)[:5])}")
         return keys
 
     def read(self, key):
@@ -175,34 +189,47 @@ def download_all(telemetry, mirror, keys):
         list(pool.map(lambda key: download(telemetry, mirror, key), keys))
 
 
-def scan(mirror, ids):
-    """Which event files hold each device: {id: {key: (its events, all events)}},
-    and the ids found in a file that could not be read as events."""
-    found = {device: {} for device in ids}
-    unreadable = set()
-    wanted = {device.encode(): device for device in ids}
-    for key in mirror.keys():
-        data = mirror.read(key)
-        here = {wanted[m] for m in HEX_RUN.findall(data) if m in wanted}
-        tag = EVENT_KEY.fullmatch(key).group(1)
-        tagged = {device for device in ids if tag == device_tag(device)}
-        if not here and not tagged:
-            continue
+def read_events(telemetry, mirror, key):
+    """The events in the mirror's copy. A copy that is not a JSON array is downloaded
+    once more; None when it still is not."""
+    for attempt in (1, 2):
         try:
-            events = json.loads(data)
-            if not isinstance(events, list):
-                raise ValueError
+            events = json.loads(mirror.read(key))
+            if isinstance(events, list):
+                return events
         except ValueError:
-            unreadable |= here | tagged
+            pass
+        if attempt == 1:
+            try:
+                download(telemetry, mirror, key)
+            except JobError:
+                break
+    return None
+
+
+def scan(telemetry, mirror, ids):
+    """Which event files hold each device: {id: {key: (its events, all events)}},
+    the ids whose tagged file does not hold them, and the files that cannot be read."""
+    found = {device: {} for device in ids}
+    wrong, bad = set(), []
+    tags = {device_tag(device): device for device in ids}
+    for key in sorted(mirror.keys()):
+        events = read_events(telemetry, mirror, key)
+        if events is None:
+            bad.append(key)
+            log(f"{key} cannot be read; every request stays pending")
             continue
-        for device in here | tagged:
-            mine = sum(1 for e in events if isinstance(e, dict) and e.get("device_id") == device)
-            if mine:
-                found[device][key] = (mine, len(events))
-            elif device in tagged:
-                # The name says it is this device's and its content does not.
-                unreadable.add(device)
-    return found, unreadable
+        mine = {}
+        for event in events:
+            device = event.get("device_id") if isinstance(event, dict) else None
+            if isinstance(device, str) and device in found:
+                mine[device] = mine.get(device, 0) + 1
+        for device, count in mine.items():
+            found[device][key] = (count, len(events))
+        tagged = tags.get(EVENT_KEY.fullmatch(key).group(1))
+        if tagged and tagged not in mine:
+            wrong.add(tagged)
+    return found, wrong, bad
 
 
 def whole(key, counts):
@@ -210,14 +237,33 @@ def whole(key, counts):
     return mine == total and EVENT_KEY.fullmatch(key).group(1) != "mixed"
 
 
+def bundle_device(body):
+    """The device_id a debug bundle names ("" for none). ValueError when the bundle
+    cannot be read."""
+    if body[:2] == b"\x1f\x8b":
+        unzip = zlib.decompressobj(wbits=31)
+        try:
+            body = unzip.decompress(body, MAX_BUNDLE_BYTES + 1)
+        except zlib.error:
+            raise ValueError from None
+        if not unzip.eof:
+            raise ValueError
+    bundle = json.loads(body) if len(body) <= MAX_BUNDLE_BYTES else None
+    if not isinstance(bundle, dict):
+        raise ValueError
+    device = bundle.get("device_id")
+    return device if isinstance(device, str) and DEVICE_ID.fullmatch(device) else ""
+
+
 def bundle_tags(crash, cache_path):
-    """{share code: device tag or ""} for every stored debug bundle. A bundle stored
-    without a tag is read once and its answer remembered."""
+    """({share code: device tag or ""}, share codes that cannot be read) for every
+    stored debug bundle. A bundle stored without a tag is read once and its answer
+    remembered."""
     try:
         cache = json.loads(cache_path.read_text())
     except (FileNotFoundError, ValueError):
         cache = {}
-    tags, cursor = {}, None
+    tags, bad, cursor = {}, [], None
     while True:
         query = {"limit": 100}
         if cursor:
@@ -229,13 +275,12 @@ def bundle_tags(crash, cache_path):
             if tag is None:
                 body = crash.request("/v1/debug-bundle/" + urllib.parse.quote(code, safe=""))
                 try:
-                    if body[:2] == b"\x1f\x8b":
-                        body = gzip.decompress(body)
-                    device = json.loads(body).get("device_id", "")
-                except (OSError, ValueError, AttributeError, EOFError):
-                    device = ""
-                    log(f"debug bundle {code} cannot be read; treated as naming no device")
-                tag = device_tag(device) if isinstance(device, str) and DEVICE_ID.fullmatch(device) else ""
+                    device = bundle_device(body)
+                except ValueError:
+                    bad.append(code)
+                    log(f"debug bundle {code} cannot be read; every request stays pending")
+                    continue
+                tag = device_tag(device) if device else ""
                 cache[code] = tag
             tags[code] = tag
         cursor = page.get("cursor")
@@ -244,7 +289,7 @@ def bundle_tags(crash, cache_path):
     part = cache_path.with_name(cache_path.name + ".part")
     part.write_text(json.dumps({c: t for c, t in cache.items() if c in tags}))
     os.replace(part, cache_path)
-    return tags
+    return tags, bad
 
 
 def chunks(items, size):
@@ -253,7 +298,8 @@ def chunks(items, size):
 
 def delete_from_server(telemetry, crash, device, files, bundles, on_server):
     admin = {"device_id": device}
-    gone = sorted(k for k, c in files.items() if k in on_server and whole(k, c))
+    # Listed or not: deleting an absent key is harmless, and a listing can fall short.
+    gone = sorted(k for k, c in files.items() if whole(k, c))
     for keys in chunks(gone, DELETE_KEYS_PER_CALL):
         telemetry.json("/v1/admin/deletions/delete", {**admin, "keys": keys})
     for key in sorted(k for k, c in files.items() if k in on_server and not whole(k, c)):
@@ -283,26 +329,41 @@ def delete_from_mirror(telemetry, mirror, device, files, on_server):
                 mirror.delete(key)
 
 
-def run(telemetry, crash, mirror, apply, allow_large):
+def pending_ids(telemetry, min_age):
+    """The devices whose request is old enough to carry out."""
     pending = telemetry.json("/v1/admin/deletions")["pending"]
-    ids = [p["device_id"] for p in pending if DEVICE_ID.fullmatch(p["device_id"])]
+    before = datetime.now(timezone.utc) - timedelta(minutes=min_age)
+    ids = [
+        p["device_id"]
+        for p in pending
+        if DEVICE_ID.fullmatch(p["device_id"])
+        and datetime.fromisoformat(p["requested_at"].replace("Z", "+00:00")) <= before
+    ]
+    young = len(pending) - len(ids)
+    log(f"{len(ids)} deletion requests to carry out" + (f", {young} too new" if young else ""))
+    return ids
+
+
+def run(telemetry, crash, mirror, apply, allow_large, min_age):
+    ids = pending_ids(telemetry, min_age)
 
     on_server, strange = list_event_keys(telemetry)
     missing = sorted(k for k in on_server if not mirror.has(k))
     log(f"{len(on_server)} event files on the server, {len(missing)} to download")
     download_all(telemetry, mirror, missing)
-    log(f"{len(ids)} deletion requests pending")
     if strange:
         raise JobError(f"{strange} files under events/ have names this job does not know")
     if not ids:
         return 0
 
-    found, unreadable = scan(mirror, ids)
-    tags = bundle_tags(crash, mirror.root / BUNDLE_CACHE)
+    found, unreadable, bad = scan(telemetry, mirror, ids)
+    tags, bad_bundles = bundle_tags(crash, mirror.root / BUNDLE_CACHE)
     bundles = {d: sorted(c for c, t in tags.items() if t == device_tag(d)) for d in ids}
 
-    touched = set()
-    for device in ids:
+    # Smallest first, so one large request never holds back the others.
+    total = len(on_server | mirror.keys())
+    touched, large = set(), []
+    for device in sorted(ids, key=lambda d: len(found[d])):
         files = found[device]
         deletes = sum(1 for k, c in files.items() if whole(k, c))
         log(
@@ -310,19 +371,23 @@ def run(telemetry, crash, mirror, apply, allow_large):
             f" {len(bundles[device])} debug bundles"
             + (", UNREADABLE files: stays pending" if device in unreadable else "")
         )
+        if len(touched | files.keys()) > MAX_SHARE * total:
+            large.append(device)
+            if not allow_large:
+                log(
+                    f"device {short(device)}: over {MAX_SHARE:.0%} of {total} files;"
+                    " --allow-large permits it"
+                )
+                continue
         touched |= files.keys()
-
-    total = len(on_server | mirror.keys())
-    too_many = len(touched) > MAX_SHARE * total
-    if too_many:
-        log(f"{len(touched)} of {total} files is more than {MAX_SHARE:.0%}; --allow-large permits it")
     if not apply:
         log("dry run: nothing deleted (--apply deletes)")
         return 0
-    if too_many and not allow_large:
-        log("refused: nothing deleted")
-        return 2
+    held = [] if allow_large else large
+    ids = [d for d in ids if d not in held]
 
+    if bad or bad_bundles:
+        unreadable = set(ids)
     failed = {d: "unreadable files" for d in unreadable}
     for device in ids:
         if device in failed:
@@ -341,20 +406,28 @@ def run(telemetry, crash, mirror, apply, allow_large):
     rewritten = {k for d in ids for k, c in found[d].items() if not whole(k, c)}
     removed = {k for d in ids if d not in failed for k, c in found[d].items() if whole(k, c)}
     download_all(telemetry, mirror, sorted((after - on_server) | (after & rewritten)))
-    left, unreadable = scan(mirror, ids)
-    tags = bundle_tags(crash, mirror.root / BUNDLE_CACHE)
+    left, unreadable, bad = scan(telemetry, mirror, ids)
+    tags, bad_bundles = bundle_tags(crash, mirror.root / BUNDLE_CACHE)
+    if bad or bad_bundles:
+        unreadable = set(ids)
 
     for device in ids:
         if device not in failed:
-            if left[device] or device in unreadable:
+            if left[device]:
                 failed[device] = f"{len(left[device])} event files still hold it"
+            elif device in unreadable:
+                failed[device] = "unreadable files"
             elif removed & after & found[device].keys():
                 failed[device] = "deleted files are still listed"
             elif device_tag(device) in tags.values():
                 failed[device] = "debug bundles remain"
             else:
                 try:
-                    telemetry.json("/v1/admin/deletions/finish", {"device_id": device})
+                    nothing = not found[device] and not bundles[device]
+                    telemetry.json(
+                        "/v1/admin/deletions/finish",
+                        {"device_id": device, "found_nothing": nothing},
+                    )
                     log(f"device {short(device)}: done")
                     continue
                 except Exception as e:
@@ -362,6 +435,9 @@ def run(telemetry, crash, mirror, apply, allow_large):
         log(f"device {short(device)}: still pending: {failed[device]}")
 
     log(f"finished {len(ids) - len(failed)} of {len(ids)} requests")
+    if held:
+        log(f"{len(held)} requests left pending by the {MAX_SHARE:.0%} limit")
+        return 2
     return 1 if failed else 0
 
 
@@ -372,6 +448,7 @@ def main(argv=None):
     )
     parser.add_argument("--apply", action="store_true", help="delete; without it, only report")
     parser.add_argument("--allow-large", action="store_true", help="allow touching over 5%% of all files")
+    parser.add_argument("--min-age-minutes", type=float, default=MIN_AGE_MINUTES, help="skip newer requests")
     parser.add_argument("--mirror", default=root / ".telemetry-data", help="mirror folder (holds events/)")
     parser.add_argument("--telemetry-url", default="https://telemetry.helixscreen.org")
     parser.add_argument("--crash-url", default="https://crash.helixscreen.org")
@@ -391,7 +468,7 @@ def main(argv=None):
             except BlockingIOError:
                 log("another run holds the lock")
                 return 1
-            return run(telemetry, crash, mirror, args.apply, args.allow_large)
+            return run(telemetry, crash, mirror, args.apply, args.allow_large, args.min_age_minutes)
     except Exception as e:
         log(f"failed: {safe_message(e)}")
         return 1

@@ -154,7 +154,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 ### Telemetry & Crash Analysis
 | Script | Purpose |
 |--------|---------|
-| `telemetry-pull.sh` | Pull events from telemetry worker API. Needs `HELIX_TELEMETRY_ADMIN_KEY` |
+| `telemetry-pull.sh` | Pull events from telemetry worker API. Needs `HELIX_TELEMETRY_ADMIN_KEY`; shares the deletion job's lock |
 | `telemetry-analyze.py` | Adoption, reliability, crash metrics. Output: terminal/JSON/HTML |
 | `telemetry-totals.py` | Monthly totals from the local mirror, the counts kept after raw events age out; `--check` recounts |
 | `telemetry-deletions.py` | Daily job: carry out deletion requests (event files, debug bundles, mirror copies); dry run unless `--apply`. Tests: `tests/python/test_telemetry_deletions.py` |

@@ -52,6 +52,10 @@ function createMockBucket() {
       });
     },
 
+    async head(key: string) {
+      return storage.has(key) ? { key } : null;
+    },
+
     async get(key: string) {
       const obj = storage.get(key);
       if (!obj) return null;

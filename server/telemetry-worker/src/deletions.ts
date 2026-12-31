@@ -55,6 +55,19 @@ export const deviceIdFrom = (uuidHash: string, salt: string): Promise<string> =>
 
 const shortId = async (deviceId: string): Promise<string> => (await deviceTag(deviceId)).slice(0, 8);
 
+/** What the request limit counts: the address, or an IPv6 caller's /64, which one home holds whole. */
+export function limiterKey(address: string): string {
+  if (!address.includes(":") || address.includes(".")) return address;
+  const [head, tail] = address.split("::");
+  const groups = head ? head.split(":") : [];
+  if (tail !== undefined) {
+    const rest = tail ? tail.split(":") : [];
+    while (groups.length + rest.length < 8) groups.push("0");
+    groups.push(...rest);
+  }
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":");
+}
+
 const log = (line: string): void => console.log(`${new Date().toISOString()} [deletions] ${line}`);
 
 /** The body's text, or null when it is over `limit` bytes, whatever Content-Length says. */
@@ -85,6 +98,12 @@ function parseObject(text: string): Record<string, unknown> | null {
   }
 }
 
+/** True when the first-seen register holds the device. */
+async function isRegistered(bucket: R2Bucket, deviceId: string): Promise<boolean> {
+  const register = await loadFirstSeen(r2Store(bucket));
+  return register !== null && (await registerKey(deviceId)) in register.devices;
+}
+
 /** POST /v1/deletions: the same answer whether or not the device has any data. */
 async function requestDeletion(request: Request, env: DeletionEnv): Promise<Response> {
   if (!env.INGEST_API_KEY || request.headers.get("x-api-key") !== env.INGEST_API_KEY) {
@@ -92,7 +111,7 @@ async function requestDeletion(request: Request, env: DeletionEnv): Promise<Resp
   }
   if (env.DELETIONS_ENABLED !== "true") return json({ error: "Deletion is not available, try later" }, 503);
   const clientIP = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (!(await env.DELETIONS_LIMITER.limit({ key: clientIP })).success) {
+  if (!(await env.DELETIONS_LIMITER.limit({ key: limiterKey(clientIP) })).success) {
     return json({ error: "Rate limit exceeded" }, 429);
   }
 
@@ -116,7 +135,10 @@ async function requestDeletion(request: Request, env: DeletionEnv): Promise<Resp
   const waiting = await env.TELEMETRY_BUCKET.list({ prefix: PENDING_PREFIX, limit: MAX_PENDING });
   // A repeat keeps the first request's time, which the stuck-request alert reads.
   if (!waiting.objects.some((o) => o.key === key)) {
-    if (waiting.truncated || waiting.objects.length >= MAX_PENDING) {
+    // A full queue still takes a device the fleet knows: only the holder of its uuid hash and
+    // salt can produce its id, so made-up requests cannot keep real ones out.
+    const full = waiting.truncated || waiting.objects.length >= MAX_PENDING;
+    if (full && !(await isRegistered(env.TELEMETRY_BUCKET, deviceId))) {
       return json({ error: "Too many pending requests, try later" }, 429);
     }
     await env.TELEMETRY_BUCKET.put(key, JSON.stringify({ requested_at: new Date().toISOString() }), {
@@ -178,10 +200,12 @@ async function rewriteFile(env: DeletionEnv, deviceId: string, key: unknown): Pr
 }
 
 /**
- * Removes the device's first-seen entry and error tallies, writes the done marker, and removes
+ * Writes the done marker, removes the device's first-seen entry and error tallies, and removes
  * the pending marker last: stopping after any step leaves a request that a repeat completes.
+ * A device with no files, no bundles and no register entry gets no done marker: there is
+ * nothing to keep away, and made-up requests would otherwise leave one each.
  */
-async function finishDeletion(env: DeletionEnv, deviceId: string, now: Date): Promise<Response> {
+async function finishDeletion(env: DeletionEnv, deviceId: string, foundNothing: boolean, now: Date): Promise<Response> {
   const bucket = env.TELEMETRY_BUCKET;
   const done = await doneKey(deviceId);
   if (!(await bucket.head(pendingKey(deviceId)))) {
@@ -191,7 +215,14 @@ async function finishDeletion(env: DeletionEnv, deviceId: string, now: Date): Pr
   const store = r2Store(bucket);
   const register = await loadFirstSeen(store);
   const entry = await registerKey(deviceId);
-  if (register && entry in register.devices) {
+  const registered = register !== null && entry in register.devices;
+  // Before the register entry goes: a repeat after a stop must still know to mark the device.
+  if (!foundNothing || registered) {
+    await bucket.put(done, JSON.stringify({ finished_at: now.toISOString() }), {
+      httpMetadata: { contentType: "application/json" },
+    });
+  }
+  if (register && registered) {
     delete register.devices[entry];
     await store.put(FIRST_SEEN_KEY, JSON.stringify(register));
   }
@@ -200,9 +231,6 @@ async function finishDeletion(env: DeletionEnv, deviceId: string, now: Date): Pr
       tallyKey(new Date(now.getTime() - i * DAY_MS).toISOString().slice(0, 10), deviceId),
     ),
   );
-  await bucket.put(done, JSON.stringify({ finished_at: now.toISOString() }), {
-    httpMetadata: { contentType: "application/json" },
-  });
   await bucket.delete(pendingKey(deviceId));
   log(`finished ${await shortId(deviceId)}`);
   return json({ status: "done" });
@@ -234,7 +262,7 @@ export async function handleDeletions(request: Request, env: DeletionEnv, pathna
     case "rewrite":
       return rewriteFile(env, deviceId, body.key);
     case "finish":
-      return finishDeletion(env, deviceId, new Date());
+      return finishDeletion(env, deviceId, body.found_nothing === true, new Date());
     default:
       return json({ error: "Not found" }, 404);
   }
@@ -242,18 +270,15 @@ export async function handleDeletions(request: Request, env: DeletionEnv, pathna
 
 /**
  * The events of a batch that may be stored: those of a device with a deletion pending or done
- * are left out. A marker that cannot be read keeps the device's events.
+ * are left out. A marker that cannot be read rejects, so nothing is stored and the sender
+ * tries again: a finished device is never looked at again.
  */
 export async function dropDeletedDevices(events: EventRecord[], bucket: R2Bucket): Promise<EventRecord[]> {
   const ids = [...new Set(events.map((e) => String(e.device_id)).filter(isDeviceId))];
   const gone = new Set<string>();
   await Promise.all(
     ids.map(async (id) => {
-      try {
-        if ((await bucket.head(pendingKey(id))) || (await bucket.head(await doneKey(id)))) gone.add(id);
-      } catch {
-        // Losing events would be worse than storing some the next request run removes.
-      }
+      if ((await bucket.head(pendingKey(id))) || (await bucket.head(await doneKey(id)))) gone.add(id);
     }),
   );
   return gone.size ? events.filter((e) => !gone.has(String(e.device_id))) : events;

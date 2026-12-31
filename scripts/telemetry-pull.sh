@@ -84,6 +84,7 @@ done
 # Validate prerequisites
 command -v curl >/dev/null 2>&1 || die "curl is not installed"
 command -v jq >/dev/null 2>&1 || die "jq is not installed. Install with: brew install jq"
+command -v python3 >/dev/null 2>&1 || die "python3 is not installed"
 
 # Validate admin key
 [[ -n "${HELIX_TELEMETRY_ADMIN_KEY:-}" ]] || die "HELIX_TELEMETRY_ADMIN_KEY environment variable is required"
@@ -149,6 +150,14 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUTPUT_DIR="$PROJECT_ROOT/$DATA_DIR"
+
+# telemetry-deletions.py takes this same lock: a pull running beside it could put
+# back a file it has just deleted. The lock stays with fd 9 until the script ends.
+# macOS has no flock command, so python3 takes it on the inherited descriptor.
+mkdir -p "$PROJECT_ROOT/.telemetry-data"
+exec 9>>"$PROJECT_ROOT/.telemetry-data/.deletions.lock"
+python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2>/dev/null ||
+    die "a pull or a deletion run holds the mirror's lock"
 
 echo "Telemetry pull: $SINCE to $UNTIL"
 if $DRY_RUN; then
