@@ -112,7 +112,7 @@ With Spoolman connected, **Advanced > My Spools** lists your spools:
 - **If the list cannot be read**, it says so; tap the message to try again.
 - **The spool menu.** Tap a spool for **Set Active**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**, plus **Use for Next Load** on Happy Hare and AFC (see [Next load](filament-ams-panel.md#sidebar)). Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
 - **Set Active** tells Spoolman and HelixScreen that this is the spool feeding the printer. The Home panel's **Active Spool** widget shows it. Where the printer switches the active spool itself, a message says so and nothing changes.
-- **Link a spool to a slot.** Tap a slot and choose **Select Spool**, or tap **New Spool** at the top of the slot's spool editor, then tap **Use** on a spool. The slot takes that spool's brand, material, color and temperatures. A spool already in another slot moves to this one, unless it is feeding the current print. See [Putting in a different spool](filament-ams-panel.md#putting-in-a-different-spool).
+- **Link a spool to a slot.** Tap a slot and choose **Choose Spool**, then tap **Use** on a spool. The slot takes that spool's brand, material, color and temperatures. A spool already in another slot moves to this one, unless it is feeding the current print. See [Putting in a different spool](filament-ams-panel.md#putting-in-a-different-spool).
 - **Scan to link.** Scan a QR-coded spool label to look the spool up and link it. See [Barcode Scanner](barcode-scanner.md) and [Label Printing](label-printing.md).
 
 ### Spools without Spoolman
@@ -128,7 +128,7 @@ When a tag reader or another screen changes a spool, the open list updates by it
 
 On a slot, the same spool controls work with local spools:
 
-- **Select Spool** in the slot menu, or the spool page of the slot's editor, lists the local spools. Tap **Use** to link one. A spool already in another slot moves to this one.
+- **Choose Spool** in the slot menu, or in the slot's editor, lists the local spools. Tap **Use** to link one. A spool already in another slot moves to this one.
 - Editing a slot that holds a local spool changes that spool. A new weight is written as is. A different material, brand or name asks first, and you can update the spool or unlink it and keep the slot as it is.
 - **New Spool** in the editor makes a local spool from the slot's material, brand, name, color and weight. It needs a material and a color, and a full spool counts as 1000 g unless you set another weight.
 - **Remove** on the slot offers to archive the spool when it is empty.

@@ -198,7 +198,7 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 | `include/ui_ams_context_menu.h` | Slot context menu: filament actions (load, unload or eject, purge, check, preload, clear error), tool actions (pick up, park) and spool actions (select, scan, edit, remove) |
 | `include/ui_ams_lane_settings.h` | A lane's Assigned Tool and Runout Backup: what the editor's two dropdowns offer, refuse and write |
 | `include/ui_ams_edit_overlay.h` | The lane spool editor: one overlay, six pages on the `ams_edit_page` subject, the model in `include/spool_editor.h` ([§ The lane spool editor](#the-lane-spool-editor-ui_ams_edit_overlay)) |
-| `include/spool_assign.h` | The editor's pure decisions: which page a lane opens on, spool sizes and steps, the archive threshold, list ranking, Undo |
+| `include/spool_assign.h` | The editor's pure decisions: which page a lane opens on, spool sizes and steps, the archive threshold, Undo |
 | `include/spool_remaining_format.h` | How every screen states what is left on a spool ([§ Remaining weight](#remaining-weight-one-formatter)) |
 | `include/ui_ams_device_operations_overlay.h` | Device operations overlay (home, recover, bypass, etc.) |
 | `include/ams_path_sensors.h` | `IPathSensors`: every sensor on the filament path, its reading and the backend's expectation; `classify_path_truth()` / `PathTruthTracker` decide how far the drawing may show filament and when a sensor contradicts it ([§ Path sensors](#path-sensors)) |
@@ -1512,7 +1512,7 @@ The right column, shared by the AMS panel and the overview's unit view
   row (a small arc beside its reading, the `swap_vertical` icon beside the buffer reading).
   While a lane is loaded (`ams_filament_loaded`) a tap on the strip opens that lane in
   `AmsEditOverlay` (`AmsOperationSidebar::handle_loaded_card_tap`): the editor when the lane
-  links a Spoolman spool or Spoolman is absent, the spool picker when Spoolman is up and the
+  links a Spoolman spool or Spoolman is absent, My Spools when Spoolman is up and the
   lane links none. With nothing loaded the strip takes no taps. Its inner containers are
   `clickable="false"`, so a press anywhere on it reaches the strip.
 - **Status** (`status_section`): the action detail in `text_body`, on its own line at every
@@ -1883,9 +1883,9 @@ from the holder and the draft (`include/spool_editor.h#screen`):
 | Editing | The draft is a new spool, or differs from what the holder records | The summary with **Save**; Back asks **Discard changes?** |
 | Saving | One change is in flight (the only stored state) | The summary with the form locked; the footer says what the save waits on |
 
-The spool list and the form pages (Filament, Lane Settings, Spoolman Details) are sub-screens
-(`SubScreen`) that sit over the state: they edit the same draft, and Back returns to the
-state the draft now gives. The list never touches the draft. The footer's note says why Save is
+The form pages (Filament, Lane Settings, Spoolman Details) are sub-screens (`SubScreen`) that
+sit over the state: they edit the same draft, and Back returns to the state the draft now
+gives. The footer's note says why Save is
 disabled (`SaveBlock`: no filament, no color, no material, or a linked spool the holder no longer
 records), "Not saved until you tap Save" for a new spool, or "Changes not saved".
 
@@ -1893,9 +1893,8 @@ The durable transitions (`include/spool_editor.h#step`, one `EditorEvent` each):
 
 | From | Event | To | Does |
 |---|---|---|---|
-| any | Open | Empty or Showing by `holder_holds()` | Reads the holder; fetches its Spoolman record when linked; opened from the list entry it also loads the list |
-| Empty, Showing | OpenList (Choose a Spool, Change Spool) | the same state + list | Loads the list |
-| Empty, or the list | New, Same Filament | Editing (new spool) | A blank or full 1 kg draft; nothing is written |
+| any | Open | Empty or Showing by `holder_holds()` | Reads the holder; fetches its Spoolman record when linked |
+| Empty, Showing | New, Same Filament | Editing (new spool) | A blank or full 1 kg draft; nothing is written |
 | Showing | tap a field | the same state + page | Opens the panel or page |
 | Showing | Remove, confirmed | Saving (Clear) | Submits the clear as the dialog saw it |
 | Editing | Save, blocked | Editing | Button disabled; the note says why |
@@ -1945,8 +1944,7 @@ The save rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a chang
 | Page | `kPage*` | What it holds | Reached from |
 |------|----------|---------------|--------------|
 | Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, the lane settings row, the Spoolman Details row on a linked spool | Opening a holder that holds a spool or has a draft; Back from any page |
-| Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose a Spool**, **Remove** | Opening a holder with nothing assigned; a Remove that took |
-| Spool list | `kPageList` (2) | The user's spools, titled **My Spools**; **New Spool** in the footer | **Choose a Spool**, **Change Spool**, the lane menu's **Select Spool** |
+| Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose Spool**, **Remove** | Opening a holder with nothing assigned; a Remove that took |
 | Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and the spool tiles of a new spool | A tap on the Filament field when the catalog did not load |
 | Lane Settings | `kPageLane` (4) | **Assigned Tool**, **Runout Backup**, Pressure advance, the runout sentence | The summary's lane settings row |
 | Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked spool |
@@ -1954,25 +1952,22 @@ The save rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a chang
 | Color page | `ColorPickerPage` over the overlay (`COLOR_SWATCHES.md` § "The color picker") | The picker, color chips, the multi-color row | A tap on the Color field |
 
 The summary's footer carries **Remove** (outlined, danger color), **Print Label** where a label
-printer is set up, and **Change Spool**; a draft replaces them with **Save**. The empty page's
+printer is set up, and **Choose Spool**; a draft replaces them with **Save**. The empty page's
 footer carries **Same Filament, New Spool** and **New Spool**, or **New Spool** alone where the
-holder has no last spool. The list's footer carries **New Spool**.
+holder has no last spool.
 
 **Which page opens.** `show_for_place()` resets every per-session field and dispatches Open: the
 holder opens on the summary when `holder_holds()` and on the empty page otherwise, so a tagless
 spool is described on the summary rather than called empty. A lane its sensor reports empty
 whose record is gone opens on the empty page, titled "Lane 3 is empty", or "Lane 3 has no
-filament type set" when the sensor reads filament nobody described. `open_on_picker` (the lane
-menu's **Select Spool**, the sidebar for an unlinked lane when Spoolman is set up) opens the
-list over that state, and Back returns to it. The title follows the page
+filament type set" when the sensor reads filament nobody described. The title follows the page
 (`update_page_title()`): the holder's name on the summary and the empty page ("Lane 3", with its
 unit when there is more than one: "Lane 3 · Turtle 1"; **External Spool** for the external
 spool, `slot_index_ == -2`, which has no lane settings), **New Spool** while a new spool is the
-draft, **My Spools** on the list, **Filament**, "Lane 3 Settings" and **Spoolman Details**.
+draft, **Filament**, "Lane 3 Settings" and **Spoolman Details**.
 
 The header's actions are `header_action`s: **Confirm** on the color page and **Scan Label** on
 the first three pages where Spoolman is set up (never on the ESP32 build, which has no camera).
-On the list the header also carries the search field.
 
 #### The summary
 
@@ -2029,46 +2024,37 @@ holder's record when the editor opened or the spool a remove on this page just t
   material) starts a draft of a full 1 kg spool of that filament: the identity of `last_held_`
   with its Spoolman link and spool name dropped. Nothing is written until Save.
 - **New Spool** starts a blank draft (`handle_start_new_spool()`), full 1 kg.
-- **Choose a Spool** opens the list.
+- **Choose Spool** opens My Spools for this holder.
 - **Remove** shows for a holder that still carries a record or Spoolman link.
 
-#### The spool list
+#### Choosing a spool (My Spools)
 
-With Spoolman the rows are its spools in recency order, searchable from the header by name,
-brand, color or `#ID` (`filter_spools()`); without it they are the filaments this printer's
-lanes have held (`include/lane_spool_history.h`: the printer's own Moonraker database, namespace
-`helix-screen`, key `lane_spool_history`, most recent first, deduped, at most 12, recorded on
-every saved assignment, one read-modify-write at a time, and never over a history whose read
-failed), so the list follows the printer across screen reinstalls and other clients. The holder's
-own spool leads with **Current** in place of **Use**, and the list builds at most
-`spool_assign::kMaxListedSpools` rows (`render_spool_list()`; search reaches the rest). Each row
-(`ui_xml/spool_assign_row.xml`) draws the spool at its remaining weight over the name and
-`#12 · 850 g · 85% · 3 days ago` ("Full" for an unused spool), plus "in Lane 2" for a spool
-another lane holds, or "in Lane 2, feeding the print".
+The editor has no spool list of its own. **Choose Spool**, the lane, external spool and dryer
+place menus, and the sidebar's loaded strip on an unlinked lane open My Spools for one place
+(`SpoolmanPanel::show_for_place()`). The panel carries a "For Lane 3" chip, hides refresh and
+settings, and rows gain **Use** (`SpoolRowChoice`, `ui_xml/spool_assign_row.xml`). The place's own
+spool leads with **Current** in place of **Use**. A row also says "in Lane 2" for a spool another
+lane holds, or "in Lane 2, feeding the print".
 
-A tap on **Use**, or anywhere on a row that has one (`handle_row_use()`), puts the spool in at
-once as a `ListPick`; a scanned label does the same (`apply_scanned_spool()`). The lane's staged
-settings go first. Then:
+The rows come from the panel's `ISpoolSource`: Spoolman, the local registry, or the filaments this
+printer's lanes have held (`LaneHistorySpoolSource`, over `include/lane_spool_history.h`: the
+printer's own Moonraker database, namespace `helix-screen`, key `lane_spool_history`, most recent
+first, deduped, at most 12, recorded on every saved assignment). History rows have no menu, and a
+tap on one does what **Use** does. The ESP32 build has that source alone.
 
-- A spool another lane links moves here, and that lane is cleared once this one holds it
-  (§ "Saving"). A lane a print draws from, or whose clear is refused, stops the move before
-  anything is written, and **Use** is disabled for a spool the print draws from.
-- A Spoolman spool links the lane (`apply_spool_to_slot()`); a lane-history entry describes the
-  lane with no link, and a catalog id it carries brings its product's temperatures back. The
-  history keeps no spool's weight, so a lane holding a spool keeps the weight it reads and an
-  empty one takes the size staged for it (`spool_assign::size_for_history_pick()`).
-- The editor closes once the spool is in; the queue's toast names the lane and the spool and offers
-  **Undo**, which puts the lane back while it still holds what the pick put in
-  (`spool_assign::undo_still_applies()`).
+A tap on a row opens its menu, where **Use for ...** comes first. **Use** (`use_spool()`) calls
+`assign_spool()` (`src/ui/filament/spool_place.cpp#assign_spool`), which builds the change
+(`pick_change()`) and hands it to the queue. The list closes and the queue's toast offers **Undo**
+and **Print Label**. `spool_place_refusal()` grays **Use** and gives the menu its reason: the
+place is gone, the printer's firmware manages it, or the spool feeds the current print on another
+lane. A printer switched while the list is open writes nothing. A spool another lane links moves
+here, and that lane is cleared once this one holds it (§ "Saving"); **Undo** puts back the place
+that was filled, not the lane the spool left. A history entry describes the lane with no link, and
+the lane keeps the weight it reads (`spool_assign::size_for_history_pick()`).
 
-Putting a chosen spool in a place needs no editor: `assign_spool()`
-(`src/ui/filament/spool_place.cpp#assign_spool`) builds the same change (`pick_change()`) and hands it to
-the queue, refusing a place whose change is still saving. A scan and a spool tag pick do not use
-it: they link through `AmsState::link_spool_to_slot()`.
-
-The list's states ride `edit_picker_state`: loading, a failed fetch (a tap retries), the rows, no
-match and no spools. **New Spool** (the footer) starts a blank draft over the list's state
-(`handle_start_new_spool()`).
+**New Spool** closes the list and starts a blank draft in the holder's editor. A scanned label in
+the editor puts the spool in at once (`apply_scanned_spool()`); **Scan** on My Spools opens the
+scanned spool's menu. A spool tag pick links through `AmsState::link_spool_to_slot()`.
 
 #### The Filament panel
 
@@ -2423,8 +2409,7 @@ Undo, and is refused over a draft ("Save or discard your changes before scanning
 running save. A webcam plugged into the screen's own board with no streamer serving it to
 Moonraker is not read.
 
-**Layout.** Every page but the spool list fits without scrolling; the list is the one page that
-scrolls. Every non-swatch control reaches 44 px, the row and tag-bar targets through
+**Layout.** Every page fits without scrolling. Every non-swatch control reaches 44 px, the row and tag-bar targets through
 `ext_click_area`, and swatches use the shared `swatch_grid_*` tokens so each has a 7 mm target
 (`COLOR_SWATCHES.md` § "Touch targets").
 
@@ -2437,7 +2422,6 @@ functions with their own tests:
 | The size a spool going in starts from | `spool_assign::size_for_reading()`, `kDefaultSpoolGrams` |
 | The keypad's preset weights | `AmsEditOverlay::handle_weight_tap()` (`ui_keypad_config_t::presets`) |
 | When Remove pre-checks the archive | `spool_assign::kArchiveBelowGrams` |
-| The list's order and close-match notes | `spool_assign::rank_spools()`, `close_note()` |
 | The spool tiles: favorites first, then the common spools, and their labels | `spool_assign::spool_tiles()`, `spool_tile_label()`, `common_spools()` |
 | Whether a card line repeats the material | `spool_assign::product_names_material()` |
 | Whether Undo still applies, and whether a save left anything to undo | `spool_assign::undo_still_applies()`, `save_changed_lane()` |
@@ -3787,7 +3771,7 @@ that do not fit wrap under the others (`ContextMenu::decide_column_flow()`).
 | **Mark Available** | Tell the firmware a gate it marked empty has filament | `IGateSelector::gate_marked_empty()` (Happy Hare) |
 | **Pick up** / **Park** | Mount this tool, or dock it | Tool changers |
 | **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Assigned Tool, Runout Backup and pressure advance | Grayed until the lane records have been read (`ams_lane_records_ready`) |
-| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its spool list (**My Spools**), or scan a label or tag, to put a spool in this slot | Select with a spool source (Spoolman or the local spool registry); QR with Spoolman; the tag with a tag reader: the lane's own where the backend has one (`IRfidScan`), else the printer's (`spool_tags_available`) |
+| **Choose Spool** / **Scan QR Code** / **Scan Spool Tag** | Open **My Spools** for this slot, or scan a label or tag, to put a spool in this slot | Select with a spool source (Spoolman or the local spool registry); QR with Spoolman; the tag with a tag reader: the lane's own where the backend has one (`IRfidScan`), else the printer's (`spool_tags_available`) |
 | **Remove** | Clear the slot's assignment | When the slot carries one. Grayed, with the reason, while a print draws from the lane or the backend refuses (`clear_spool_refusal()`) |
 
 Moving the selector to a gate is the selector menu's (`ams_selector_menu.xml`), not this one's.
