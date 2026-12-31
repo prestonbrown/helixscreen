@@ -30,6 +30,8 @@ inline constexpr const char* kSkewRingFilePrefix = "helix_skew_ring";
 inline constexpr const char* kMaxFlowTestFilePrefix = "helix_max_flow_test";
 /// The prefix of the file the wall speed test uploads.
 inline constexpr const char* kWallSpeedTestFilePrefix = "helix_wall_speed_test";
+/// The prefix of the file the pressure advance pattern uploads.
+inline constexpr const char* kPaPatternFilePrefix = "helix_pressure_advance_test";
 
 /// Whether @p filename is a test print one of the tuners prints. The tuner
 /// shows that print's end itself, so the ordinary completion alert stays out of

@@ -35,13 +35,6 @@ constexpr double kSlowestPatchSeconds = 75.0;
 
 constexpr double kLabelSpeedMmS = 20.0;
 constexpr double kFlowTextMm = 10.0;
-/// Bare plate between two digits, and on each side of a decimal point.
-constexpr double kDigitGapMm = 1.6;
-constexpr double kPointGapMm = 1.0;
-/// The legs that hold a digit to its patch: short, and two lines wide on a 0.4 mm nozzle, so the
-/// digit peels off with it.
-constexpr double kLegLengthMm = 2.5;
-constexpr double kLegWidthMm = 1.8;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
@@ -53,72 +46,14 @@ constexpr double kStandardHotendTopMm3S = 30.0;
 
 /// In front of each patch: its number, and the legs that join it to the patch.
 double label_room_mm(const PrintParams& p) {
-    return kFlowTextMm + kLegLengthMm + 1.5 * line_width_mm(p);
+    return kFlowTextMm + tuning::hanging_text_room(line_width_mm(p));
 }
 
 /// The patch's flow in front of its edge, on the bare plate: on ridges of the same color it could
-/// not be seen. Every digit hangs on the patch by a leg, so both come off the plate as one piece.
+/// not be seen.
 std::vector<Stroke> label_strokes(const PrintParams& p, const Patch& patch) {
-    const std::string flow = flow_text(patch.flow);
-    const double w = line_width_mm(p);
-    double plates = 0.0; // bare plate and line widths between the characters
-    int digits = 0;
-    for (size_t i = 0; i < flow.size(); ++i) {
-        digits += flow[i] != '.' ? 1 : 0;
-        if (i > 0) {
-            plates += w + (flow[i] == '.' || flow[i - 1] == '.' ? kPointGapMm : kDigitGapMm);
-        }
-    }
-    const double height = std::min(kFlowTextMm, (patch.x_max - patch.x_min - w - plates) /
-                                                    (digits * tuning::kCharWidth));
-    const double char_w = height * tuning::kCharWidth;
-    const double top = patch.y_min - w - kLegLengthMm;
-    const double base = top - height;
-
-    std::vector<Stroke> out;
-    const auto leg = [&](double middle) {
-        const int lines = std::max(1, static_cast<int>(std::ceil(kLegWidthMm / w - 1e-6)));
-        const double low = top + w / 2.0;
-        const double high = patch.y_min - w / 2.0;
-        Stroke s;
-        for (int k = 0; k < lines; ++k) {
-            const double at = middle + (k - (lines - 1) / 2.0) * w;
-            s.emplace_back(at, k % 2 == 0 ? low : high);
-            s.emplace_back(at, k % 2 == 0 ? high : low);
-        }
-        out.push_back(std::move(s));
-    };
-
-    double x = (patch.x_min + patch.x_max - digits * char_w - plates) / 2.0;
-    double foot = x; // where the character before ends on the base line
-    for (size_t i = 0; i < flow.size(); ++i) {
-        const char c = flow[i];
-        if (i > 0) {
-            x += w + (c == '.' || flow[i - 1] == '.' ? kPointGapMm : kDigitGapMm);
-        }
-        if (c == '.') {
-            // Joined to the digit before it: loose, it would be a crumb to pick off. Close to that
-            // digit's foot, or the line to it turns a 7 into a 2.
-            const double at = foot + w + kPointGapMm;
-            out.push_back({{foot, base}, {at, base}, {at, base + w}});
-            continue;
-        }
-        tuning::add_text(out, {&flow[i], 1}, x, base, height);
-        foot = out.back().back().first;
-        for (const auto& pt : out.back()) {
-            if (std::abs(pt.second - base) < 1e-6) {
-                foot = std::max(foot, pt.first);
-            }
-        }
-        if (c == '4') {
-            leg(x);
-            leg(x + char_w);
-        } else {
-            leg(x + char_w / 2.0);
-        }
-        x += char_w;
-    }
-    return out;
+    return tuning::hanging_text(flow_text(patch.flow), patch.x_min, patch.x_max, patch.y_min,
+                                kFlowTextMm, line_width_mm(p));
 }
 
 double travel_z_mm(const PrintParams& p) {
