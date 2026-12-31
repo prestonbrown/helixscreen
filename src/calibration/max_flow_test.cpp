@@ -20,7 +20,7 @@ constexpr double kMinPatchWidthMm = 20.0;
 constexpr double kMinPatchLengthMm = 25.0;
 constexpr double kMaxPatchWidthMm = 32.0;
 constexpr double kMaxPatchLengthMm = 60.0;
-constexpr double kLabelRoomMm = 13.5;
+constexpr double kLabelRoomMm = 16.0;
 constexpr double kEdgeMm = 2.0;
 
 constexpr double kTravelSpeedMmS = 150.0;
@@ -37,11 +37,14 @@ constexpr double kSlowestPatchSeconds = 75.0;
 constexpr double kTagSpeedMmS = 40.0;
 /// Wider lines leave none between two digits.
 constexpr double kMaxTagLineMm = 0.9;
-constexpr double kFlowTextMm = 8.0;
-/// How wide the open digits of a tag are, and the plastic beside them.
-constexpr double kDigitGapMm = 1.2;
+constexpr double kFlowTextMm = 10.0;
+/// How wide the open digits of a tag are, and the plastic beside them. Line ends swell into a
+/// gap from both sides: 1.2 mm closes on a 0.4 mm nozzle.
+constexpr double kDigitGapMm = 2.2;
 constexpr double kTagSideMm = 2.0;
-constexpr double kDigitPitchMm = 6.5;
+constexpr double kDigitPitchMm = 9.0;
+/// From a digit to a decimal point, which is narrow: a small bed's patch still fits "6.7".
+constexpr double kPointPitchMm = 6.6;
 
 /// How far a range goes below and above the limit it is set around.
 constexpr double kBelowLimit = 1.2;
@@ -85,12 +88,17 @@ std::vector<Stroke> tag_strokes(const PrintParams& p, const Patch& patch) {
     const double reach = (kDigitGapMm + line) / 2.0;
     const double char_w = kFlowTextMm * tuning::kCharWidth;
     // Each digit's middle is on a line, so a wide line still leaves every digit its shape.
-    const double pitch = std::ceil(kDigitPitchMm / line) * line;
-    const double text_w = static_cast<double>(flow.size() - 1) * pitch;
+    std::vector<double> centers{0.0};
+    for (size_t i = 1; i < flow.size(); ++i) {
+        const bool point = flow[i] == '.' || flow[i - 1] == '.';
+        const double pitch = point ? kPointPitchMm : kDigitPitchMm;
+        centers.push_back(centers.back() + std::ceil(pitch / line) * line);
+    }
+    const double text_w = centers.back();
     std::vector<Stroke> digits;
     std::vector<tuning::Point> bridges;
     for (size_t i = 0; i < flow.size(); ++i) {
-        const double x = middle - text_w / 2.0 + static_cast<double>(i) * pitch - char_w / 2.0;
+        const double x = middle - text_w / 2.0 + centers[i] - char_w / 2.0;
         tuning::add_text(digits, {&flow[i], 1}, x, text_y, kFlowTextMm);
         const auto more = tuning::stencil_bridges(flow[i], x, text_y, kFlowTextMm);
         bridges.insert(bridges.end(), more.begin(), more.end());
