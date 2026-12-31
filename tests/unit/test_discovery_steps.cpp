@@ -17,6 +17,7 @@
 #include "../test_helpers/config_restart_offer_scope.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
+#include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/printer_capture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
@@ -328,7 +329,7 @@ TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only for a Z o
         ps.update_from_status({{"print_stats", {{"state", state}}}});
         helix::ui::UpdateQueue::instance().drain();
     };
-    struct HeldStore : MoonrakerClientMock {
+    struct HeldStore : helix::testing::MockClientSubclass {
         std::function<void(const std::vector<GcodeStoreEntry>&)> reply;
         helix::SharedCallback<void(const MoonrakerError&)> fail;
         void get_gcode_store(int, std::function<void(const std::vector<GcodeStoreEntry>&)> done,
@@ -336,7 +337,8 @@ TEST_CASE_METHOD(StepFixture, "a manual probe opens Z calibration only for a Z o
             reply = std::move(done);
             fail = std::move(error);
         }
-    } store;
+    };
+    helix::testing::ShutdownFirst<HeldStore> store;
     enum class Meanwhile { Nothing, ProbeOver, Printing, OursRunning, Refused, Error };
     struct Row {
         std::vector<std::string> commands;
