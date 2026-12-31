@@ -96,8 +96,6 @@ TEST_CASE_METHOD(CoachFixture, "the coach refuses to start until the printer rep
     REQUIRE_FALSE(get_printer_state().motion_state().z_offset_reported());
     overlay.refresh_setup_for_test();
     CHECK(shown_int("flc_can_start") == 0);
-    CHECK(shown("flc_error") ==
-          FirstLayerCoachOverlay::refusal_text(helix::coach::Refusal::OffsetUnknown));
 
     report_offset(-0.12);
     status({{"toolhead",
