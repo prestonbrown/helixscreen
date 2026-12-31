@@ -66,8 +66,10 @@ def test_a_rare_value_cannot_be_read_or_subtracted_out(tmp_path):
     totals = json.loads(out)
     # The two Sovols would be 16 - 8 - 6, so a shown value joins "other".
     assert totals["devices_by_printer_model"] == {"Voron 2.4": 8, "other": 8}
-    # One device's failure would be total minus successes.
-    assert totals["print_events_by_outcome"] == {"other": {"events": 9, "devices": 8}}
+    # No print total is published, so one device's failure is simply left out.
+    assert totals["print_events_by_outcome"] == {"success": {"events": 8, "devices": 8}}
+    assert "print_events_by_outcome" in totals["suppressed"]
+    assert totals["events_total"] == 55
     # Thirty crashes of one device are still one device.
     assert totals["crash_events"] is None
     assert totals["crash_events_by_signal"] == {}

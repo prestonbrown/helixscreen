@@ -297,10 +297,12 @@ def month_totals(data_dir, month, known, final):
         a: {"uses": n, "devices": len(actions.devices[a])} for a, n in actions.events.items()
     }
 
-    for key, tally in (("print_events_by_outcome", outcomes),
-                       ("crash_events_by_signal", signals),
-                       ("update_events_by_result", updates)):
-        if not tally.fold(has_total=True):
+    # crash_events publishes the crash total. Nothing else gives the number of
+    # prints or updates, so a small "other" there can simply be left out.
+    for key, tally, has_total in (("print_events_by_outcome", outcomes, False),
+                                  ("crash_events_by_signal", signals, True),
+                                  ("update_events_by_result", updates, False)):
+        if not tally.fold(has_total):
             suppressed.add(key)
         out[key] = {
             v: {"events": n, "devices": len(tally.devices[v])} for v, n in tally.events.items()
@@ -339,7 +341,7 @@ def check_month(data_dir, written):
     for key, names in (("print_events_by_outcome", ("print_outcome",)),
                        ("crash_events_by_signal", ("crash",)),
                        ("update_events_by_result", ("update_success", "update_failed"))):
-        if written[key]:
+        if written[key] and key not in written["suppressed"]:
             expected.append((key, sum(v["events"] for v in written[key].values()),
                              sum(kinds.count(n) for n in names)))
     for key, name in (("session_events", "session"), ("crash_events", "crash")):
