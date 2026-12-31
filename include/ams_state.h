@@ -402,6 +402,10 @@ class AmsState {
      */
     [[nodiscard]] int lane_holding_spool(const LinkedSpool& link, int except) const;
 
+    /// Whether a running job draws from the external spool, which then keeps its spool.
+    /// Main thread only.
+    [[nodiscard]] bool external_feeds_print() const;
+
     /**
      * @brief A number that changes whenever the set of backends does
      *

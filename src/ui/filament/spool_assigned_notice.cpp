@@ -16,6 +16,7 @@
 #include "lvgl.h"
 #include "spool_assign.h"
 #include "spool_change.h"
+#include "spool_place.h"
 #include "spool_save_queue.h"
 #if HELIX_HAS_LABEL_PRINTER
 #include "ipp_print_modal.h"
@@ -262,8 +263,8 @@ void show_assigned_toast(const AssignedSpool& spool,
                                          .value_or(SlotInfo{});
                 // Nor may the spool that comes back sit in another lane by now.
                 if (!spool_assign::undo_still_applies(now, undo->after) ||
-                    (!target && spool_change::lane_holding_spool(spool_link_of(undo->before),
-                                                                 undo->slot_index) >= 0)) {
+                    (!target &&
+                     spool_holder(spool_link_of(undo->before), undo->slot_index) != -1)) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
                         lv_tr("Not undone: the lane changed since that save."), 4000);

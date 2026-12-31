@@ -47,6 +47,7 @@
 #include "filament_accounting_controller.h"
 #include "filament_database.h"
 #include "filament_display_name.h"
+#include "filament_op_slot_resolver.h"
 #include "filament_sensor_manager.h"
 #include "format_utils.h"
 #include "helix_lvgl_anomaly.h"
@@ -2998,6 +2999,11 @@ AmsError AmsState::commit_slot_edit_unrecorded(int slot_index, const SlotInfo& o
     return err;
 }
 
+bool AmsState::external_feeds_print() const {
+    return helix::ui::clear_spool_blocked_by_print(
+        get_printer_state().print_state().get_print_lifecycle(), external_spool_feeds());
+}
+
 AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo& spool,
                                                  SlotEditOrigin origin) {
     assert_main_thread();
@@ -3008,6 +3014,12 @@ AmsState::SpoolLink AmsState::link_spool_to_slot(int slot_index, const SpoolInfo
     link.linked = link.original;
     apply_spool_to_slot(link.linked, spool);
     link.error = commit_slot_edit(slot_index, link.original, link.linked, origin);
+    // A spool is in one place: the external spool gives up the one a lane takes.
+    const std::optional<SlotInfo> external = get_external_spool_info();
+    if ((link.error.success() || link.error.partially_applied) && external &&
+        spool_link_of(*external) == spool.link() && !external_feeds_print()) {
+        clear_external_spool({});
+    }
     return link;
 }
 
