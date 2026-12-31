@@ -2,6 +2,7 @@ locale: es
 translations:
   Next Load: 'Próxima carga'
   here now: 'aquí ahora'
+  printing: imprimiendo
   'Use {} in': 'Usar {} en'
   'Use...': 'Usar...'
   'Not undone: {} changed since that save.': 'No deshecho: {} cambió desde ese guardado.'

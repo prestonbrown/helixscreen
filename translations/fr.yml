@@ -2,6 +2,7 @@ locale: fr
 translations:
   Next Load: 'Prochain chargement'
   here now: 'ici'
+  printing: impression en cours
   'Use {} in': 'Utiliser {} dans'
   'Use...': 'Utiliser...'
   'Not undone: {} changed since that save.': 'Non annulé : {} a changé depuis cet enregistrement.'

@@ -130,7 +130,10 @@ void SpoolmanPanel::ask_where(int spool_id) {
     std::vector<std::optional<helix::ui::SpoolPlace>> places; // unset: Next Load
     const auto add = [&](helix::ui::SpoolPlace place) {
         const helix::SlotInfo now = helix::ui::read_spool_place(place);
-        std::string note = helix::ui::spool_place_refusal(place, spool);
+        // The lane a print draws from is not offered here; its own menu still corrects its record.
+        std::string note = helix::ui::lane_feeds_print(place.slot_index)
+                               ? std::string(lv_tr("printing"))
+                               : helix::ui::spool_place_refusal(place, spool);
         const bool refused = !note.empty();
         if (!refused) {
             if (spool.link().any() && helix::spool_link_of(now) == spool.link()) {
@@ -191,6 +194,12 @@ void SpoolmanPanel::use_in(const SpoolInfo& spool,
         return;
     }
     if (place) {
+        // A print can start while the question is open.
+        if (helix::ui::lane_feeds_print(place->slot_index)) {
+            const std::string msg = fmt::format("{}: {}", place->label, lv_tr("printing"));
+            ToastManager::instance().show(ToastSeverity::WARNING, msg.c_str(), 3000);
+            return;
+        }
         if (!helix::ui::assign_spool(*place, {spool, {}}, get_moonraker_api(), nullptr) &&
             place->slot_index == helix::ui::kExternalSpoolSlot) {
             // The active spool may have been sent again, which moves no place: the list

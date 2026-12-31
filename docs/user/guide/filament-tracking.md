@@ -115,6 +115,7 @@ With Spoolman connected, **Advanced > My Spools** lists your spools:
     - each lane, the external spool, and **Next Load** on Happy Hare and AFC (see [Next load](filament-ams-panel.md#sidebar))
     - each place says what it holds; **here now** is where the spool already is
     - a gray place cannot take it, and says why
+    - the lane feeding a print reads **printing**; fix its record from that lane's own menu
     - a printer with only an external spool does not ask
     - the message that follows has **Undo**, which also gives a moved spool's old lane its spool back
     - **External Spool** also makes it Spoolman's active spool, unless the printer does that itself

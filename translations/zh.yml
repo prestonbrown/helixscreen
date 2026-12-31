@@ -2,6 +2,7 @@ locale: zh
 translations:
   Next Load: '下次进料'
   here now: '当前在此'
+  printing: 打印中
   'Use {} in': '将{}用于'
   'Use...': '使用...'
   'Not undone: {} changed since that save.': '未撤销：保存后{}已更改。'

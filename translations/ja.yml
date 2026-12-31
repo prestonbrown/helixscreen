@@ -2,6 +2,7 @@ locale: ja
 translations:
   Next Load: '次のロード'
   here now: '現在ここ'
+  printing: 印刷中
   'Use {} in': '{}の使用先'
   'Use...': '使用...'
   'Not undone: {} changed since that save.': '元に戻せません: 保存後に{}が変更されました。'

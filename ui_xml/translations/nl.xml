@@ -7455,6 +7455,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." nl="printer.cfg kon niet worden gelezen, dus de startmacro is niet gecontroleerd."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." nl="printer.cfg kon niet worden gelezen. Controleer de configmap en probeer het opnieuw."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" nl="printer.cfg laadt meer dan {} configbestanden; [{}] is niet in alle doorzocht"/>
+  <translation tag="printing" nl="printen"/>
   <translation tag="prints" nl="prints"/>
   <translation tag="pulling..." nl="trekken..."/>
   <translation tag="range {:.3f} mm" nl="bereik {:.3f} mm"/>

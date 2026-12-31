@@ -7455,6 +7455,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." ko="printer.cfg를 읽을 수 없어 시작 매크로를 확인하지 못했습니다."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." ko="printer.cfg를 읽을 수 없습니다. config 폴더를 확인한 후 다시 시도하세요."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ko="printer.cfg가 {}개를 초과하는 구성 파일을 불러오고 있어 모든 파일에서 [{}] 섹션을 검색하지 못했습니다"/>
+  <translation tag="printing" ko="출력 중"/>
   <translation tag="prints" ko="출력"/>
   <translation tag="pulling..." ko="당기는 중..."/>
   <translation tag="range {:.3f} mm" ko="range {:.3f} mm"/>

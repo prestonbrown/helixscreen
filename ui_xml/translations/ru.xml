@@ -7527,6 +7527,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." ru="Не удалось прочитать printer.cfg, поэтому стартовый макрос не проверен."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." ru="Не удалось прочитать printer.cfg. Проверьте папку конфигурации и повторите попытку."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ru="printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"/>
+  <translation tag="printing" ru="печатает"/>
   <translation tag="prints" ru="печатей"/>
   <translation tag="pulling..." ru="натяжение..."/>
   <translation tag="range {:.3f} mm" ru="диапазон {:.3f} мм"/>

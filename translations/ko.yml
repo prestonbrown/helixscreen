@@ -2,6 +2,7 @@ locale: ko
 translations:
   Next Load: '다음 로드'
   here now: '현재 여기'
+  printing: '출력 중'
   'Use {} in': '{} 사용 위치'
   'Use...': '사용...'
   'Not undone: {} changed since that save.': '실행 취소 불가: 해당 저장 이후 {}이(가) 변경되었습니다.'

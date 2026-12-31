@@ -227,6 +227,31 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     }
 }
 
+TEST_CASE_METHOD(RegistryEditorFixture, "the question offers no lane that feeds the print",
+                 "[local_spools][ams_edit_overlay]") {
+    REQUIRE(backend->slot_is_actively_loaded(0));
+    const bool asked_first = GENERATE(false, true);
+    CAPTURE(asked_first);
+    const auto print = [this] {
+        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+        settle();
+    };
+    if (!asked_first) {
+        print();
+    }
+    ask_where(4);
+    if (asked_first) {
+        print();
+    }
+    // Asked during the print the row is gray and takes no tap; asked before it, the tap is
+    // refused.
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "filament_picker_extra_0_off")) ==
+          (asked_first ? 0 : 1));
+    tap(lv_screen_active(), "extra_choice_0");
+    CHECK(local_spool_in(0) == 0);
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+}
+
 TEST_CASE_METHOD(RegistryEditorFixture, "Use on the external spool's list and Undo",
                  "[local_spools][ams_edit_overlay]") {
     const SlotInfo before =

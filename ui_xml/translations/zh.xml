@@ -7455,6 +7455,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." zh="无法读取 printer.cfg，因此未检查启动宏。"/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." zh="无法读取 printer.cfg。请检查 config 文件夹，然后重试。"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" zh="printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"/>
+  <translation tag="printing" zh="打印中"/>
   <translation tag="prints" zh="打印次数"/>
   <translation tag="pulling..." zh="张紧中..."/>
   <translation tag="range {:.3f} mm" zh="范围 {:.3f} mm"/>

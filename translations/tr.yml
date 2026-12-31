@@ -2,6 +2,7 @@ locale: tr
 translations:
   Next Load: 'Sonraki yükleme'
   here now: 'şu an burada'
+  printing: yazdırıyor
   'Use {} in': '{} şurada kullan'
   'Use...': 'Kullan...'
   'Not undone: {} changed since that save.': 'Geri alınamadı: {} son kayıttan sonra değişti.'

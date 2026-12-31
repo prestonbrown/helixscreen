@@ -7455,6 +7455,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." en="printer.cfg could not be read, so the start macro was not checked."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." en="printer.cfg could not be read. Check the config folder, then try again."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" en="printer.cfg loads more than {} config files; [{}] was not searched for in all of them"/>
+  <translation tag="printing" en="printing"/>
   <translation tag="prints" en="prints"/>
   <translation tag="pulling..." en="pulling..."/>
   <translation tag="range {:.3f} mm" en="range {:.3f} mm"/>

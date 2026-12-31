@@ -2,6 +2,7 @@ locale: ru
 translations:
   Next Load: 'Следующая загрузка'
   here now: 'сейчас здесь'
+  printing: печатает
   'Use {} in': 'Использовать {} в'
   'Use...': 'Использовать...'
   'Not undone: {} changed since that save.': 'Не отменено: {} изменился после сохранения.'

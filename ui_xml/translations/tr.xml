@@ -7455,6 +7455,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." tr="printer.cfg okunamadı, bu yüzden başlangıç makrosu denetlenmedi."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." tr="printer.cfg okunamadı. config klasörünü kontrol edip yeniden deneyin."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" tr="printer.cfg, {} adetten fazla yapılandırma dosyası yüklüyor; [{}] bunların hepsinde aranmadı"/>
+  <translation tag="printing" tr="yazdırıyor"/>
   <translation tag="prints" tr="baskılar"/>
   <translation tag="pulling..." tr="çekiliyor..."/>
   <translation tag="range {:.3f} mm" tr="aralık {:.3f} mm"/>

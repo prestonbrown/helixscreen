@@ -7455,6 +7455,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." it="Impossibile leggere printer.cfg, quindi la macro di avvio non è stata controllata."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." it="Impossibile leggere printer.cfg. Controlla la cartella di configurazione e riprova."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" it="printer.cfg carica più di {} file di configurazione; [{}] non è stato cercato in tutti"/>
+  <translation tag="printing" it="in stampa"/>
   <translation tag="prints" it="stampe"/>
   <translation tag="pulling..." it="in tensione..."/>
   <translation tag="range {:.3f} mm" it="intervallo {:.3f} mm"/>

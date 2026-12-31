@@ -7479,6 +7479,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." sv="printer.cfg kunde inte läsas, så startmakrot kontrollerades inte."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." sv="printer.cfg kunde inte läsas. Kontrollera konfigurationsmappen och försök sedan igen."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" sv="printer.cfg läser in fler än {} konfigurationsfiler. Sökningen efter [{}] omfattade inte alla."/>
+  <translation tag="printing" sv="skriver ut"/>
   <translation tag="prints" sv="skriver ut"/>
   <translation tag="pulling..." sv="drar..."/>
   <translation tag="range {:.3f} mm" sv="intervall {:.3f} mm"/>

@@ -2,6 +2,7 @@ locale: nl
 translations:
   Next Load: 'Volgende lading'
   here now: 'nu hier'
+  printing: printen
   'Use {} in': '{} gebruiken in'
   'Use...': 'Gebruiken...'
   'Not undone: {} changed since that save.': 'Niet ongedaan gemaakt: {} is gewijzigd sinds die opslag.'

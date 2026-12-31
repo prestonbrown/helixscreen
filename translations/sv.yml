@@ -2,6 +2,7 @@ locale: sv
 translations:
   Next Load: 'Nästa laddning'
   here now: 'här nu'
+  printing: skriver ut
   'Use {} in': 'Använd {} i'
   'Use...': 'Använd...'
   'Not undone: {} changed since that save.': 'Ändringen kunde inte ångras: {} har ändrats sedan sparandet.'

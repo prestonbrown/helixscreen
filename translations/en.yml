@@ -2,6 +2,7 @@ locale: en
 translations:
   Next Load: 'Next Load'
   here now: 'here now'
+  printing: printing
   'Use {} in': 'Use {} in'
   'Use...': 'Use...'
   'Not undone: {} changed since that save.': 'Not undone: {} changed since that save.'
