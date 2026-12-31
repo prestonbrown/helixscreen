@@ -572,7 +572,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
                  "[ui_integration][zoffset][abort]") {
     using State = ZOffsetCalibrationPanel::State;
     using S = ZOffsetCalibrationStrategy;
-    enum class End { Failure, Retry, Leave };
+    enum class End { Failure, Retry, Leave, LeaveFound };
     struct Row {
         const char* name;
         S strategy;
@@ -589,6 +589,8 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         {"idle panel leaves another client's", S::FIRMWARE_MANAGED, true, false, End::Leave, "",
          State::IDLE},
         {"leaving a probe run", S::PROBE_CALIBRATE, false, true, End::Leave, "ABORT", State::IDLE},
+        {"leaving a probe found running", S::PROBE_CALIBRATE, true, false, End::LeaveFound, "",
+         State::IDLE},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -608,6 +610,10 @@ TEST_CASE_METHOD(CalibrationSendFixture,
             REQUIRE(retry != nullptr);
             retry(nullptr);
         } else {
+            if (row.end == End::LeaveFound) {
+                panel.on_activate();
+                REQUIRE(panel.get_state() == State::ADJUSTING);
+            }
             panel.on_deactivate(DeactivateReason::NavigateAway);
         }
         CHECK(rig.client.last_send_script() == row.sent);

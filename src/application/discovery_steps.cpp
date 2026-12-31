@@ -8,6 +8,11 @@
 
 #include "discovery_steps.h"
 
+#include "ui_calibration_run_overlay.h"
+#include "ui_emergency_stop.h"
+#include "ui_lock_screen.h"
+#include "ui_nav.h"
+#include "ui_panel_bed_mesh.h"
 #include "ui_panel_calibration_zoffset.h"
 #include "ui_settings_about.h"
 #include "ui_wizard.h"
@@ -15,6 +20,7 @@
 #include "app_globals.h"
 #include "chamber_light_sleep_wiring.h"
 #include "config.h"
+#include "core/observer_factory.h"
 #include "core/update_queue.h"
 #include "filament_temperature_source.h"
 #include "hardware_setup_prompter.h"
@@ -24,6 +30,7 @@
 #include "power_device_state.h"
 #include "printer_calibration_state.h"
 #include "printer_hardware_validation_state.h"
+#include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "remote_screen_service.h"
@@ -144,33 +151,71 @@ void moonraker_update_channel_step(DiscoveryContext&) {
     UpdateChecker::instance().sync_moonraker_channel();
 }
 
-// Auto-navigate to Z-Offset Calibration if manual probe is already active (e.g.,
-// PROBE_CALIBRATE started from Mainsail or console before HelixScreen launched). Deferred
-// one tick: status updates from the subscription response are queued via queue_update
-// and may not have landed yet at this point.
+/// Watches manual_probe.is_active for a calibration to open Z Offset for.
+struct ManualProbeWatch {
+    IMoonrakerAPI* api = nullptr;
+    lv_obj_t* screen = nullptr;
+    /// Kept across connects: one calibration opens the page once, however often
+    /// discovery runs while it goes on.
+    int was_active = 0;
+    ObserverGuard observer;
+};
+
+ManualProbeWatch& manual_probe_watch() {
+    static ManualProbeWatch watch;
+    return watch;
+}
+
+/// Whether something of the app's own is calibrating, so a manual probe is its own.
+bool app_calibration_running() {
+    const auto* run = lazy_global_if_exists<ui::CalibrationRunOverlay>();
+    auto* mesh = lazy_global_if_exists<BedMeshPanel>();
+    return EmergencyStopOverlay::instance().machine_busy() || (run && run->run_pending()) ||
+           (mesh && mesh->calibration_running());
+}
+
+/// Opens Z Offset Calibration for a manual probe that has just become active: at
+/// connect, or started from Mainsail, a console or a macro while the app runs.
+/// Klipper's status does not say which command is probing.
+void open_for_manual_probe(ManualProbeWatch& watch) {
+    auto& ps = get_printer_state();
+    auto& panel = get_global_zoffset_cal_panel();
+    if (ps.profile_state().z_offset_cal_refused() || !panel.accept_suits_any_probe()) {
+        // Accepting there ends in an offset the printer drops or mixes up between
+        // heads; the firmware's own calibration can be what is probing.
+        spdlog::info("[Application] Manual probe active, not opening Z-Offset Calibration: "
+                     "its Accept is wrong for this printer");
+        return;
+    }
+    const bool open = panel.get_root() && helix::nav::is_in_stack(panel.get_root());
+    if (open || app_calibration_running() || is_wizard_active() ||
+        ui::LockScreenOverlay::instance().is_visible() ||
+        job_holds_machine(ps.print_state().get_print_lifecycle())) {
+        spdlog::debug("[Application] Manual probe active, leaving the screen as it is");
+        return;
+    }
+    spdlog::info("[Application] Manual probe active, opening Z-Offset Calibration");
+    panel.set_api(watch.api);
+    panel.show(watch.screen);
+}
+
+// The first value seen is a manual probe already running at connect. Deferred, as
+// status updates from the subscription response are queued and may not have landed.
 void manual_probe_autoopen_step(DiscoveryContext& ctx) {
-    IMoonrakerAPI* api = &ctx.api;
-    lv_obj_t* screen = ctx.screen;
-    ui::queue_update("discovery_steps::manual_probe_autoopen_step", [api, screen]() {
-        auto& ps = get_printer_state();
-        int probe_active =
-            lv_subject_get_int(ps.calibration_state().get_manual_probe_active_subject());
-        spdlog::debug("[Application] Checking manual_probe at startup: is_active={}", probe_active);
-        if (probe_active == 1 && ps.profile_state().z_offset_cal_refused()) {
-            // Accepting there ends in an offset the printer drops or mixes up between
-            // heads; the firmware's own calibration can be what is probing.
-            spdlog::info("[Application] Manual probe active at startup, not opening Z-Offset "
-                         "Calibration: a calibrated offset would not hold on this printer");
-            return;
-        }
-        if (probe_active == 1) {
-            spdlog::info("[Application] Manual probe active at startup, auto-opening "
-                         "Z-Offset Calibration");
-            auto& overlay = get_global_zoffset_cal_panel();
-            overlay.set_api(api);
-            overlay.show(screen);
-        }
-    });
+    auto& ps = get_printer_state();
+    auto& watch = manual_probe_watch();
+    watch.api = &ctx.api;
+    watch.screen = ctx.screen;
+    watch.observer = ui::observe<int>(
+        ps.calibration_state().get_manual_probe_active_subject(), &watch,
+        [](ManualProbeWatch* self, int active) {
+            const bool started = active == 1 && self->was_active == 0;
+            self->was_active = active;
+            if (started) {
+                open_for_manual_probe(*self);
+            }
+        },
+        ps.get_subjects_lifetime());
 }
 
 // Per-filament operation temperatures are static firmware data kept in files, not

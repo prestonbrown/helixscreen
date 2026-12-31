@@ -1275,6 +1275,11 @@ void BedMeshPanel::submit_calibration_name(std::string_view typed) {
     ask_before_overwrite(OverwriteTarget::Calibrate, check.name, replaced);
 }
 
+bool BedMeshPanel::calibration_running() {
+    return subjects_initialized_ && lv_subject_get_int(&bed_mesh_calibrate_state_) ==
+                                        static_cast<int>(BedMeshCalibrationState::PROBING);
+}
+
 void BedMeshPanel::begin_calibration(const std::string& name) {
     calibration_cancelled_ = false;
     command_sent_ = false;

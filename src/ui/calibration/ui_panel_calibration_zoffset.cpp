@@ -242,7 +242,9 @@ void ZOffsetCalibrationPanel::setup_widgets() {
                 if (self->state_ != State::PROBING) {
                     self->latch_run_strategy();
                 }
+                const bool external = self->state_ != State::PROBING;
                 self->set_state(State::ADJUSTING);
+                self->session_external_ = external;
 
                 self->show_saved_z_offset();
             } else if (!is_active && self->state_ == State::ADJUSTING) {
@@ -335,6 +337,7 @@ void ZOffsetCalibrationPanel::on_activate() {
         current_z_ = z_microns / 1000.0f;
         latch_run_strategy();
         set_state(State::ADJUSTING);
+        session_external_ = true;
         update_z_position(current_z_);
         return;
     }
@@ -381,7 +384,11 @@ void ZOffsetCalibrationPanel::on_deactivating(DeactivateReason reason) {
     // the printer is still executing; cancelling on those would abort a run
     // nobody asked to stop.
     if (state_ == State::ADJUSTING || state_ == State::PROBING) {
-        if (reason == DeactivateReason::NavigateAway) {
+        if (reason == DeactivateReason::NavigateAway && session_external_) {
+            // Only the Abort button ends someone else's calibration.
+            spdlog::info("[ZOffsetCal] Leaving a calibration this page did not start");
+            set_state(State::IDLE);
+        } else if (reason == DeactivateReason::NavigateAway) {
             spdlog::info("[ZOffsetCal] Aborting calibration on deactivate");
             send_abort(); // Ends in IDLE, which turns the bed off
         } else {
@@ -940,6 +947,10 @@ int helix::zoffset_cal::warm_bed_target_c() {
                : kDefaultWarmBedTemp;
 }
 
+bool ZOffsetCalibrationPanel::accept_suits_any_probe() const {
+    return resolve_run_strategy() != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
+}
+
 ZOffsetCalibrationStrategy ZOffsetCalibrationPanel::run_strategy() const {
     return latched_strategy_ ? *latched_strategy_ : resolve_run_strategy();
 }
@@ -1394,6 +1405,7 @@ void ZOffsetCalibrationPanel::handle_skip_clicked() {
 void ZOffsetCalibrationPanel::begin_adjust_session(bool from_probe) {
     session_start_microns_.reset();
     session_from_probe_ = from_probe;
+    session_external_ = false;
     if (subjects_initialized_) {
         select_step(ztape::kDefaultStepIndex);
         lv_subject_set_int(&estimate_subject_, ztape::kNoEstimate);
@@ -1452,12 +1464,20 @@ void ZOffsetCalibrationPanel::show_review() {
         lv_subject_set_int(&accepting_subject_, 0);
         const auto staged = helix::calibration::staged_z_offset(pending);
         staged_z_ = staged;
-        const std::string after =
-            staged ? helix::calibration::format_z_offset(*staged) : std::string();
         const auto facts = helix::calibration::staged_result_facts(
             get_printer_state().get_discovery(), pending, [](const std::string& section) {
                 return helix::calibration::is_z_offset_section(section);
             });
+        // Another routine's probe (a manual bed mesh, MANUAL_PROBE) takes ACCEPT
+        // and stages no Z offset: there is no result to show.
+        if (session_external_ && (!facts.staged || !facts.own_staged)) {
+            spdlog::info("[ZOffsetCal] Accept staged no Z offset, closing");
+            set_state(State::IDLE);
+            helix::nav::go_back();
+            return;
+        }
+        const std::string after =
+            staged ? helix::calibration::format_z_offset(*staged) : std::string();
         result_view_.publish(lv_tr("Z offset found"), position,
                              {{lv_tr("Z offset"), before, after}},
                              helix::calibration::result_choices(facts));
