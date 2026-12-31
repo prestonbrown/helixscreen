@@ -138,10 +138,10 @@ class BedMeshPanel : public OverlayBase {
         Stopped,   ///< stopped with M112, which already turned every heater off
     };
     void end_run(RunEnd how);
-    /// The calibration's BED_MESH_CALIBRATE has been sent.
     /// Whether this panel's own calibration is preparing or probing.
     [[nodiscard]] bool calibration_running();
 
+    /// The calibration's BED_MESH_CALIBRATE has been sent.
     [[nodiscard]] bool calibration_command_sent() const {
         return command_sent_;
     }
