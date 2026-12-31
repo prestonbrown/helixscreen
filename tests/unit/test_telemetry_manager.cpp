@@ -60,8 +60,6 @@ namespace fs = std::filesystem;
 
 // TelemetryManager is a global singleton (not namespaced)
 
-// UUID v4 Generation [telemetry][uuid]
-
 // Double-hash Anonymization [telemetry][hash]
 
 namespace {
@@ -80,8 +78,6 @@ TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]")
     REQUIRE(helix::sha256_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
 }
-
-// Event Queue [telemetry][queue]
 
 // Session Event Schema [telemetry][session]
 
@@ -473,14 +469,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     PrinterStateTestAccess::reset(state);
 }
 
-// Enable/Disable Toggle [telemetry][toggle]
-
-// Queue File Round-Trip (Persistence) [telemetry][persistence]
-
-// Queue size, drain capacity and retry spacing [telemetry][send][1476]
-
-// Transmission [telemetry][transmission]
-
 // Auto-send Scheduler [telemetry][scheduler]
 
 /**
@@ -696,14 +684,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     REQUIRE(tm.queue_size() == 1);
     CHECK(tm.get_queue_snapshot()[0]["event"] == "crash");
 }
-
-// Hardware Profile Event [telemetry][hardware]
-
-// Settings Snapshot Event [telemetry][settings]
-
-// Overlay ids [telemetry][overlay_id]
-
-// Error Encountered Event [telemetry][error]
 
 // PII Absence Tests for New Event Types [telemetry][pii]
 
@@ -1389,10 +1369,6 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture,
     CHECK(fs::exists(temp_dir() / kAccumulatorFile));
 }
 
-// Per-Panel Breakdown [telemetry][frame]
-
-// AsyncLifetime Skip Snapshot [telemetry][lifetime]
-
 // Event envelope [telemetry][envelope]
 
 namespace {
@@ -1542,10 +1518,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
     CHECK(set_aside == 1);
 }
-
-// calibration_outcome [telemetry][calibration_outcome]
-
-// hardware_profile macros section [telemetry][hw_macros]
 
 // Screen time, modal opens and feature actions [telemetry][panel_usage]
 
