@@ -2476,6 +2476,7 @@ translations:
   Filename: Bestandsnaam
   Files: Bestanden
   Fill it yourself: 'Zelf invullen'
+  Filled to the tip: ''
   Filter: Filter
   Filter Fan: Filterventilator
   Find the print speeds that shake the printer: Vind de printsnelheden die de printer laten trillen
@@ -6015,6 +6016,7 @@ translations:
   Tap the bed's front-left corner: Tik op de linkervoorhoek van het bed
   Tap the bed's front-right corner: Tik op de rechtervoorhoek van het bed
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tik op het kruisje (punt %1$d van 3) — aanraking %2$d van %3$d
+  Tap the last V that is filled to its tip: ''
   Tap the light: Tik op de verlichting
   Tap the nozzle tip: Tik op de punt van de nozzle
   Tap the part cooling fan: Tik op de printkoelventilator
@@ -6695,6 +6697,7 @@ translations:
   'These tools have no filament loaded:': 'Deze tools hebben geen filament geladen:'
   'These tools have no matching filament loaded:': 'Deze tools hebben geen passend filament geladen:'
   These would explain the result. Saving restarts Klipper.: 'Deze zouden het resultaat verklaren. Opslaan herstart Klipper.'
+  Thin slits at the tip: ''
   Third: Derde
   This .3mf has no sliced plate to print.: Deze .3mf heeft geen geslicete plaat om te printen.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: Deze .3mf moet eerst naar G-code worden omgezet voordat hij in de wachtrij kan. Print hem in plaats daarvan vanaf hier.

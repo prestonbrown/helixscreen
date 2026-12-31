@@ -2495,6 +2495,7 @@ translations:
   Filename: Nom du fichier
   Files: Fichiers
   Fill it yourself: 'À remplir vous-même'
+  Filled to the tip: ''
   Filter: "Filtre"
   Filter Fan: 'Ventilateur de filtre'
   Find the print speeds that shake the printer: 'Trouver les vitesses d''impression qui font vibrer l''imprimante'
@@ -5923,6 +5924,7 @@ translations:
   Tap the bed's front-left corner: Touchez le coin avant gauche du plateau
   Tap the bed's front-right corner: Touchez le coin avant droit du plateau
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Appuyez sur la cible (point %1$d sur 3) — appui %2$d sur %3$d
+  Tap the last V that is filled to its tip: ''
   Tap the light: 'Touchez l''éclairage'
   Tap the nozzle tip: Touchez la pointe de la buse
   Tap the part cooling fan: Touchez le ventilateur de refroidissement pièce
@@ -6606,6 +6608,7 @@ translations:
   'These tools have no filament loaded:': 'Ces outils n''ont pas de filament chargé :'
   'These tools have no matching filament loaded:': 'Ces outils n''ont pas de filament correspondant chargé :'
   These would explain the result. Saving restarts Klipper.: 'Ceux-ci expliqueraient le résultat. L''enregistrement redémarre Klipper.'
+  Thin slits at the tip: ''
   Third: Troisième
   This .3mf has no sliced plate to print.: 'Ce .3mf ne contient aucun plateau tranché à imprimer.'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'Ce .3mf doit être converti en G-Code avant de pouvoir être mis en file d''attente. Imprimez-le d''ici.'

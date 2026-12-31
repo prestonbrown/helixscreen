@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- What the pressure advance test's tips look like up close, for judging them by eye: a blob on the
-     tip (too low), sharp and full (the one to pick), and gaps in the lines before it (too high). -->
+     tip (too low), filled (the one to pick), and thin slits running into it (too high). -->
 <component>
   <styles>
     <style name="cell" width="0" height="content" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
@@ -34,7 +34,7 @@
         <text_small width="100%"
                     text="Good" long_mode="wrap" style_text_color="#success" style_text_font="#cal_font_name_bold"/>
         <text_small width="100%"
-                    text="Sharp, no gaps" long_mode="wrap" style_text_font="#cal_font_detail"
+                    text="Filled to the tip" long_mode="wrap" style_text_font="#cal_font_detail"
                     style_text_color="#text_muted"/>
       </lv_obj>
     </lv_obj>
@@ -48,7 +48,7 @@
         <text_small width="100%"
                     text="Too high" long_mode="wrap" style_text_color="#warning" style_text_font="#cal_font_name_bold"/>
         <text_small width="100%"
-                    text="Gaps at the tip" long_mode="wrap" style_text_font="#cal_font_detail"
+                    text="Thin slits at the tip" long_mode="wrap" style_text_font="#cal_font_detail"
                     style_text_color="#text_muted"/>
       </lv_obj>
     </lv_obj>

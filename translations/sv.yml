@@ -2486,6 +2486,7 @@ translations:
   Filename: Filnamn
   Files: Filer
   Fill it yourself: Fyll i själv
+  Filled to the tip: ''
   Filter: Filter
   Filter Fan: Filterfläkt
   Find the print speeds that shake the printer: Hitta utskriftshastigheterna som får skrivaren att skaka
@@ -6054,6 +6055,7 @@ translations:
   Tap the bed's front-left corner: Tryck på bäddens främre vänstra hörn
   Tap the bed's front-right corner: Tryck på bäddens främre högra hörn
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tryck på siktet (punkt %1$d av 3) – beröring %2$d av %3$d
+  Tap the last V that is filled to its tip: ''
   Tap the light: Tryck på lampan
   Tap the nozzle tip: Tryck på munstycksspetsen
   Tap the part cooling fan: Tryck på detaljkylningsfläkten
@@ -6739,6 +6741,7 @@ translations:
   'These tools have no filament loaded:': 'Dessa verktyg har inget filament inmatat:'
   'These tools have no matching filament loaded:': 'Dessa verktyg har inget matchande filament inmatat:'
   These would explain the result. Saving restarts Klipper.: Dessa skulle förklara resultatet. När du sparar startar Klipper om.
+  Thin slits at the tip: ''
   Third: Tredje
   This .3mf has no sliced plate to print.: Den här .3mf-filen innehåller ingen färdigskivad platta att skriva ut.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: Denna .3mf-fil måste konverteras till G-kod innan den kan köas. Skriv ut den härifrån i stället.

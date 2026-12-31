@@ -2470,6 +2470,7 @@ translations:
   Filename: Имя файла
   Files: Файлы
   Fill it yourself: 'Заполните сами'
+  Filled to the tip: ''
   Filter: "Фильтр"
   Filter Fan: 'Вентилятор фильтра'
   Find the print speeds that shake the printer: 'Найти скорости печати, на которых принтер трясёт'
@@ -5918,6 +5919,7 @@ translations:
   Tap the bed's front-left corner: Нажмите на передний левый угол стола
   Tap the bed's front-right corner: Нажмите на передний правый угол стола
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Нажмите на перекрестие (точка %1$d из 3) — касание %2$d из %3$d
+  Tap the last V that is filled to its tip: ''
   Tap the light: Нажмите на подсветку
   Tap the nozzle tip: Нажмите на кончик сопла
   Tap the part cooling fan: Нажмите на вентилятор охлаждения детали
@@ -6603,6 +6605,7 @@ translations:
   'These tools have no filament loaded:': 'В эти инструменты не загружен филамент:'
   'These tools have no matching filament loaded:': 'В этих инструментах нет подходящего филамента:'
   These would explain the result. Saving restarts Klipper.: 'Они объяснили бы результат. Сохранение перезапустит Klipper.'
+  Thin slits at the tip: ''
   Third: Третий
   This .3mf has no sliced plate to print.: 'В этом .3mf нет нарезанной пластины для печати.'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'Этот .3mf нужно преобразовать в G-code, прежде чем ставить в очередь. Напечатайте его отсюда.'

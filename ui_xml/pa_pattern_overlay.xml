@@ -31,7 +31,7 @@
       <lv_obj name="pa_test_pick_body"
               width="100%" height="0" flex_grow="1" style_pad_hor="#cal_page_pad_x" style_pad_ver="#space_xs"
               style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">
-        <text_body name="pa_test_ask" width="100%" long_mode="wrap" text="Tap the V with the sharpest tip and no gaps"/>
+        <text_body name="pa_test_ask" width="100%" long_mode="wrap" text="Tap the last V that is filled to its tip"/>
         <pa_tip_samples name="pa_test_samples">
           <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
         </pa_tip_samples>

@@ -2470,6 +2470,7 @@ translations:
   Filename: ファイル名
   Files: ファイル
   Fill it yourself: '自分で配置'
+  Filled to the tip: ''
   Filter: "フィルター"
   Filter Fan: 'フィルターファン'
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
@@ -5918,6 +5919,7 @@ translations:
   Tap the bed's front-left corner: ベッドの手前左の角をタップ
   Tap the bed's front-right corner: ベッドの手前右の角をタップ
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d
+  Tap the last V that is filled to its tip: ''
   Tap the light: ライトをタップ
   Tap the nozzle tip: ノズルの先端をタップ
   Tap the part cooling fan: パーツ冷却ファンをタップ
@@ -6603,6 +6605,7 @@ translations:
   'These tools have no filament loaded:': 'これらのツールにフィラメントが装填されていません:'
   'These tools have no matching filament loaded:': 'これらのツールに一致するフィラメントが装填されていません:'
   These would explain the result. Saving restarts Klipper.: '結果に合うエクストルーダーです。保存するとKlipperが再起動します。'
+  Thin slits at the tip: ''
   Third: '3回目'
   This .3mf has no sliced plate to print.: 'この .3mf には印刷できるスライス済みプレートがありません。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'この .3mf はキューに追加する前に G-code に変換する必要があります。ここから印刷してください。'

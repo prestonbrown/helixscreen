@@ -180,7 +180,7 @@ void* create_pattern(lv_xml_parser_state_t* state, const char** /*attrs*/) {
 
 enum Look : intptr_t { kLow = 0, kGood = 1, kHigh = 2 };
 
-/// Two walls of a V around its tip, as the test prints them.
+/// One V around its tip, its walls joined, as the test prints it.
 void on_draw_tip(lv_event_t* e) {
     lv_obj_t* obj = lv_event_get_current_target_obj(e);
     lv_layer_t* layer = lv_event_get_layer(e);
@@ -193,36 +193,33 @@ void on_draw_tip(lv_event_t* e) {
     const auto size =
         static_cast<float>(std::min(lv_area_get_width(&box), lv_area_get_height(&box)));
     const lv_color_t plastic = theme_manager_get_color("text_muted");
-    const auto width = std::max<int32_t>(3, static_cast<int32_t>(std::lround(size / 7.0f)));
-    const auto wall = static_cast<float>(width);
+    const auto width = std::max<int32_t>(6, static_cast<int32_t>(std::lround(size / 3.0f)));
+    const auto wide = static_cast<float>(width);
     const float mid = static_cast<float>(box.y1 + box.y2) / 2.0f;
-    const float reach = (size - wall) / 2.0f;
-    const float apart = wall * 1.41f + 2.0f;
-    const float front = static_cast<float>(box.x1) + wall / 2.0f + reach + apart;
-    // Too much pressure advance starves the walls on their way into the tip.
-    const float gap = look == kHigh ? wall * 1.7f : 0.0f;
-    for (const float tip : {front - apart, front}) {
-        for (const float side : {-1.0f, 1.0f}) {
-            draw_line(layer, tip - reach, mid + side * reach, tip - gap, mid + side * gap, plastic,
-                      width);
-        }
+    const float reach = (size - wide) / 2.0f;
+    const float tip = static_cast<float>(box.x1) + wide / 2.0f + reach;
+    for (const float side : {-1.0f, 1.0f}) {
+        draw_line(layer, tip - reach, mid + side * reach, tip, mid, plastic, width);
     }
-    const auto dot = [&](float x, float radius) {
-        const auto r = static_cast<int32_t>(std::lround(radius));
-        const auto cx = static_cast<int32_t>(std::lround(x));
-        const auto cy = static_cast<int32_t>(std::lround(mid));
+    if (look == kHigh) {
+        // Too much pressure advance starves the walls on their way into the tip: they part.
+        const lv_color_t plate = theme_manager_get_color("card_bg");
+        for (const float beside : {-1.0f, 1.0f}) {
+            const float off = beside * wide * 0.17f;
+            draw_line(layer, tip - reach * 0.75f + off, mid - reach * 0.75f - off, tip + off,
+                      mid - off, plate, 2);
+        }
+    } else if (look == kLow) {
+        // Too little lets the plastic pile up on it.
+        const auto r = static_cast<int32_t>(std::lround(wide * 0.85f));
+        const auto x = static_cast<int32_t>(std::lround(tip + wide * 0.1f));
+        const auto y = static_cast<int32_t>(std::lround(mid));
         lv_draw_rect_dsc_t d;
         lv_draw_rect_dsc_init(&d);
         d.bg_color = plastic;
         d.radius = LV_RADIUS_CIRCLE;
-        const lv_area_t a{cx - r, cy - r, cx + r, cy + r};
+        const lv_area_t a{x - r, y - r, x + r, y + r};
         lv_draw_rect(layer, &d, &a);
-    };
-    if (look == kHigh) {
-        dot(front, wall * 0.45f);
-    } else if (look == kLow) {
-        // Too little lets the plastic pile up on it.
-        dot(front - wall * 0.2f, wall * 1.35f);
     }
 }
 

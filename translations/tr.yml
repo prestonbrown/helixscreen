@@ -2445,6 +2445,7 @@ translations:
   "Filename": "Dosya adı"
   Files: Dosyalar
   Fill it yourself: 'Kendiniz doldurun'
+  Filled to the tip: ''
   "Filter": "Filtre"
   "Filter Fan": "Filtre Fanı"
   "Find the print speeds that shake the printer": "Yazıcıda titreşim oluşturan baskı hızlarını belirle"
@@ -5839,6 +5840,7 @@ translations:
   "Tap the bed's front-left corner": "Tablanın sol ön köşesine dokunun"
   "Tap the bed's front-right corner": "Tablanın sağ ön köşesine dokunun"
   "Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d": "Artı işaretine dokunun (3 noktadan %1$d.'si) — %3$d dokunuştan %2$d.'si"
+  Tap the last V that is filled to its tip: ''
   "Tap the light": "Işığa dokunun"
   "Tap the nozzle tip": "Nozul ucuna dokunun"
   "Tap the part cooling fan": "Parça soğutma fanına dokunun"
@@ -6494,6 +6496,7 @@ translations:
   "These tools have no filament loaded:": "Bu kafalarda filament yüklü değil:"
   "These tools have no matching filament loaded:": "Bu kafalarda eşleşen filament yüklü değil:"
   These would explain the result. Saving restarts Klipper.: 'Bunlar sonucu açıklar. Kaydetmek Klipper''ı yeniden başlatır.'
+  Thin slits at the tip: ''
   Third: "Üçüncü"
   "This .3mf has no sliced plate to print.": "Bu .3mf dosyasında yazdırılacak dilimlenmiş tabla bulunmuyor."
   "This .3mf has to be converted to G-code before it can be queued. Print it from here instead.": "Bu .3mf dosyası sıraya alınmadan önce G-code'a dönüştürülmelidir. Bunun yerine buradan yazdırın."

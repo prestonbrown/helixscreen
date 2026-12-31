@@ -13,7 +13,8 @@
 ///     <pa_pattern name="pa_test_pattern" width="100%" height="0" flex_grow="1" clickable="true">
 ///       <event_cb trigger="value_changed" callback="on_pa_test_v"/>
 ///     </pa_pattern>
-///     <pa_tip look="low"/>   low: a blob on the tip, good: sharp and full, high: gaps before it
+///     <pa_tip look="low"/>   low: a blob on the tip, good: sharp and full, high: slits running
+///     into it
 ///
 /// The owner sets the Vs; the widget draws them and says which one a tap or a drag is on.
 

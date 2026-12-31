@@ -2461,6 +2461,7 @@ translations:
   Filename: Filename
   Files: Files
   Fill it yourself: Fill it yourself
+  Filled to the tip: Filled to the tip
   Filter: Filter
   Filter Fan: Filter Fan
   Find the print speeds that shake the printer: Find the print speeds that shake the printer
@@ -5889,6 +5890,7 @@ translations:
   Tap the bed's front-left corner: Tap the bed's front-left corner
   Tap the bed's front-right corner: Tap the bed's front-right corner
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d
+  Tap the last V that is filled to its tip: Tap the last V that is filled to its tip
   Tap the light: Tap the light
   Tap the nozzle tip: Tap the nozzle tip
   Tap the part cooling fan: Tap the part cooling fan
@@ -6567,6 +6569,7 @@ translations:
   'These tools have no filament loaded:': 'These tools have no filament loaded:'
   'These tools have no matching filament loaded:': 'These tools have no matching filament loaded:'
   These would explain the result. Saving restarts Klipper.: These would explain the result. Saving restarts Klipper.
+  Thin slits at the tip: Thin slits at the tip
   Third: Third
   This .3mf has no sliced plate to print.: This .3mf has no sliced plate to print.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: This .3mf has to be converted to G-code before it can be queued. Print it from here instead.

@@ -2470,6 +2470,7 @@ translations:
   Filename: 文件名
   Files: 文件
   Fill it yourself: '自行添加'
+  Filled to the tip: ''
   Filter: "滤网"
   Filter Fan: '过滤风扇'
   Find the print speeds that shake the printer: '找出使打印机抖动的打印速度'
@@ -5918,6 +5919,7 @@ translations:
   Tap the bed's front-left corner: 点击热床的左前角
   Tap the bed's front-right corner: 点击热床的右前角
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 点击十字准星（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d
+  Tap the last V that is filled to its tip: ''
   Tap the light: 点击灯
   Tap the nozzle tip: 点击喷嘴尖端
   Tap the part cooling fan: 点击零件冷却风扇
@@ -6603,6 +6605,7 @@ translations:
   'These tools have no filament loaded:': '以下工具未加载耗材:'
   'These tools have no matching filament loaded:': 以下工具未加载匹配的耗材：
   These would explain the result. Saving restarts Klipper.: '这些可以解释该结果。保存会重启 Klipper。'
+  Thin slits at the tip: ''
   Third: '第三次'
   This .3mf has no sliced plate to print.: '此 .3mf 中没有可打印的已切片板。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: '此 .3mf 需要先转换为 G-code 才能加入队列。请直接从这里打印。'
