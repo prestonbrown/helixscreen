@@ -1833,7 +1833,7 @@
   <translation tag="Hold to stop" pl="Przytrzymaj, aby zatrzymać"/>
   <translation tag="Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool." pl="Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem."/>
   <translation tag="Holding nozzle at {}°C to purge previous filament." pl="Dysza utrzymywana w {}°C, aby wypłukać poprzedni filament."/>
-  <translation tag="Home" pl="Start"/>
+  <translation tag="Home" pl="Bazuj"/>
   <translation tag="Home &amp; Continue" pl="Bazuj i kontynuuj"/>
   <translation tag="Home All" pl="Bazuj wszystko"/>
   <translation tag="Home Selector" pl="Bazuj selektor"/>

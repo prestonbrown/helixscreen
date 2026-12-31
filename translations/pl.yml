@@ -1927,7 +1927,7 @@ translations:
   Hold to stop: 'Przytrzymaj, aby zatrzymać'
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Przytrzymaj {} dociśnięte do głowicy. Zatrzask je zablokuje i stanie się zamontowanym narzędziem.
   Holding nozzle at {}°C to purge previous filament.: Dysza utrzymywana w {}°C, aby wypłukać poprzedni filament.
-  Home: Start
+  Home: Bazuj
   Home & Continue: Bazuj i kontynuuj
   Home All: Bazuj wszystko
   Home all axes to use the map: Zbazuj wszystkie osie, aby używać mapy

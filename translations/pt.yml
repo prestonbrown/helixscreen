@@ -1968,7 +1968,7 @@ translations:
   Hold {} fully on the head. The latch locks onto it and it becomes the mounted tool.: Segure {} totalmente no cabeçote. A trava se fecha nela e ela passa a ser a ferramenta montada.
   Holding nozzle at {}°C to purge previous filament.: Mantendo o bico a {}°C para purgar
     o filamento anterior.
-  Home: Início
+  Home: Posicionar
   Home & Continue: Fazer home e continuar
   Home All: "Posicionar tudo"
   Home all axes to use the map: Referencie todos os eixos para usar o mapa
