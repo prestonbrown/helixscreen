@@ -23,6 +23,13 @@ namespace helix {
 
 namespace {
 
+/// Klipper reports homed_axes as a subset of "xyz". Every caller needs all three before it can
+/// move the toolhead safely.
+bool all_axes_homed(const std::string& axes) {
+    return axes.find('x') != std::string::npos && axes.find('y') != std::string::npos &&
+           axes.find('z') != std::string::npos;
+}
+
 /// Why the printer is not homed after a G28 it answered without an error, from the
 /// `toolhead` and `load_cell_probe` status in @p response; empty when it is homed or the
 /// answer does not say.
@@ -30,8 +37,7 @@ std::string unhomed_reason(const nlohmann::json& response) {
     const auto* toolhead = json_util::find_path(response, "result", "status", "toolhead");
     const auto axes =
         toolhead ? json_util::read_field<std::string>(*toolhead, "homed_axes") : std::nullopt;
-    if (!axes || (axes->find('x') != std::string::npos && axes->find('y') != std::string::npos &&
-                  axes->find('z') != std::string::npos)) {
+    if (!axes || all_axes_homed(*axes)) {
         return {};
     }
     const auto* probe = json_util::find_path(response, "result", "status", "load_cell_probe");
@@ -49,30 +55,29 @@ MoonrakerError connection_gone() {
     return err;
 }
 
+void proceed(const helix::SharedCallback<void()>& then) {
+    // Restarts the ownership lapse, which a long homing macro would otherwise run out.
+    get_printer_state().app_motion_activity().note_still_active();
+    if (then) {
+        then();
+    }
+}
+
 /// Runs @p then once the printer says every axis is homed. A homing macro can refuse with a
 /// console message and still end without an error (Simple AF's does while the load cell is
 /// uncalibrated). An unanswered query counts as homed: the G28 itself did succeed.
 void proceed_if_homed(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
                       const helix::SharedCallback<void()>& then,
                       const helix::SharedCallback<void(const MoonrakerError&)>& on_error) {
-    const auto proceed = [then] {
-        // Restarts the ownership lapse, which a long homing macro would otherwise run out.
-        get_printer_state().app_motion_activity().note_still_active();
-        if (then) {
-            then();
-        }
-    };
     api->get_client().send_jsonrpc(
         "printer.objects.query",
-        nlohmann::json{{"objects",
-                        {{"toolhead", json_util::string_array({"homed_axes"})},
-                         {"load_cell_probe", json_util::string_array({"is_calibrated"})}}}},
+        json_util::objects_params(json_util::null_object({"toolhead", "load_cell_probe"})),
         guard.bg_cb("ensure_homed_then::homed",
-                    [proceed, on_error](const nlohmann::json& response) {
+                    [then, on_error](const nlohmann::json& response) {
                         const std::string reason = unhomed_reason(response);
                         if (reason.empty()) {
                             spdlog::info("[ensure_homed_then] Homed, proceeding");
-                            proceed();
+                            proceed(then);
                             return;
                         }
                         spdlog::warn("[ensure_homed_then] Not homed after G28: {}", reason);
@@ -83,9 +88,9 @@ void proceed_if_homed(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
                             on_error(err);
                         }
                     }),
-        guard.bg_cb("ensure_homed_then::homed_unknown", [proceed](const MoonrakerError& err) {
+        guard.bg_cb("ensure_homed_then::homed_unknown", [then](const MoonrakerError& err) {
             spdlog::warn("[ensure_homed_then] Could not read homed axes: {}", err.message);
-            proceed();
+            proceed(then);
         }));
 }
 
@@ -96,18 +101,12 @@ bool toolhead_is_homed(const PrinterState& ps) {
     // subject accessors, none of which are const), but this call only reads
     // the subject's string value and never mutates it, so the const_cast is
     // safe here despite @p ps being a const reference.
-    //
-    // Klipper reports homed_axes as a subset of "xyz". Anything short of all
-    // three is not homed for our purposes: every caller needs full XYZ before
-    // it can move the toolhead safely.
     const char* axes = lv_subject_get_string(
         const_cast<PrinterState&>(ps).motion_state().get_homed_axes_subject());
     if (axes == nullptr) {
         return false;
     }
-    const std::string s(axes);
-    return s.find('x') != std::string::npos && s.find('y') != std::string::npos &&
-           s.find('z') != std::string::npos;
+    return all_axes_homed(axes);
 }
 
 bool axis_is_homed(const PrinterState& ps, Axis axis) {
