@@ -63,6 +63,9 @@ void note_restart_requested(const char* why);
 /// Milliseconds since note_restart_requested(), or -1 when it was never called.
 int64_t ms_since_restart_request();
 
+/// Forget the last request, as if none was ever made.
+void clear_restart_request();
+
 /// True within kRequestedRestartGraceMs of a restart this app asked for: a lost
 /// connection is then expected, not news. Thread-safe.
 bool restart_expected();
