@@ -208,7 +208,8 @@ TEST_CASE_METHOD(ConfigPollutionFixture,
                      {{"name", json::array({"nested"})}, {"klipper_name", 7}},
                      "not even an object",
                      {{"name", "filament_switch_sensor real"},
-                      {"klipper_name", "filament_switch_sensor real"}}});
+                      {"klipper_name", "filament_switch_sensor real"},
+                      {"role", "runout"}}});
     write_and_init(cfg);
 
     helix::PrinterDiscovery hardware;

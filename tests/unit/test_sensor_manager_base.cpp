@@ -602,13 +602,15 @@ TEST_CASE_METHOD(SensorManagerFixture,
                  "[sensor_manager_base]") {
     discover({"extruder", "temperature_sensor chamber"});
     config_slot("test_sensors") =
-        json{{"sensors", json::array({json{{"klipper_name", "temperature_sensor chamber"}},
-                                      json{{"klipper_name", "temperature_sensor gone"}},
-                                      json{{"klipper_name", 7}}, json("not an object"),
-                                      json{{"role", "chamber"}}})}};
+        json{{"sensors",
+              json::array({json{{"klipper_name", "temperature_sensor chamber"}},
+                           json{{"klipper_name", "temperature_sensor gone"}, {"role", "chamber"}},
+                           json{{"klipper_name", 7}}, json("not an object"),
+                           json{{"role", "chamber"}}})}};
     const std::vector<std::string> expected = {"temperature_sensor chamber",
                                                "temperature_sensor gone"};
     CHECK(mgr.saved_sensor_names() == expected);
+    CHECK(mgr.saved_sensor_names(true) == std::vector<std::string>{"temperature_sensor gone"});
     SensorEntry gone;
     CHECK_FALSE(mgr.find("temperature_sensor gone", gone));
 }

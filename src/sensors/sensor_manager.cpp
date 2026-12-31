@@ -454,8 +454,7 @@ bool SensorManager::unlisted_role_covered(std::string_view klipper_name,
         holder.klipper_name = std::string(klipper_name);
         holder.display_name = holder.klipper_name.substr(holder.klipper_name.rfind(' ') + 1);
         holder.role = role_from_config_name(saved_role(item));
-        // A sensor with no role does no job that anyone could miss.
-        return holder.role == 0 ||
+        return holder.role != 0 &&
                std::any_of(entries_.begin(), entries_.end(), [&](const SensorEntry& e) {
                    return e.role == holder.role &&
                           covers_missing_locked(e, holder, item, single_toolhead);
@@ -464,7 +463,7 @@ bool SensorManager::unlisted_role_covered(std::string_view klipper_name,
     return false;
 }
 
-std::vector<std::string> SensorManager::saved_sensor_names() const {
+std::vector<std::string> SensorManager::saved_sensor_names(bool with_role_only) const {
     std::vector<std::string> names;
     if (options_.config_key == nullptr) {
         return names;
@@ -483,7 +482,8 @@ std::vector<std::string> SensorManager::saved_sensor_names() const {
     }
     for (const auto& item : *sensors) {
         std::string klipper_name = saved_klipper_name(item);
-        if (!klipper_name.empty()) {
+        const bool wanted = !with_role_only || role_from_config_name(saved_role(item)) != 0;
+        if (wanted && !klipper_name.empty()) {
             names.push_back(std::move(klipper_name));
         }
     }

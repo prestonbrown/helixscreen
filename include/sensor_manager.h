@@ -127,7 +127,8 @@ class SensorManager {
     /// klipper_name of every entry in this manager's persisted settings, whether
     /// or not discovery lists it now. Empty when the manager has no config key
     /// or nothing is saved. Reads like load_settings(): malformed entries are skipped.
-    [[nodiscard]] std::vector<std::string> saved_sensor_names() const;
+    /// @p with_role_only leaves out entries saved with no role.
+    [[nodiscard]] std::vector<std::string> saved_sensor_names(bool with_role_only = false) const;
     /// Whether @p klipper_name is a role holder discovery does not list whose job a listed
     /// sensor does in its place. @p single_toolhead: the printer has one head, so a role
     /// cannot belong to another.

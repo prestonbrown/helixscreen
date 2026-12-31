@@ -645,7 +645,8 @@ void HardwareValidator::validate_configured_hardware(Config* config,
     // Check configured filament sensors
     const bool single_toolhead = helix::count_extruder_names(hardware.heaters()) <= 1;
     auto& sensors = FilamentSensorManager::instance();
-    for (const auto& sensor_name : sensors.saved_sensor_names()) {
+    // A sensor with no role does no job that anyone could miss.
+    for (const auto& sensor_name : sensors.saved_sensor_names(/*with_role_only=*/true)) {
         if (!contains_name(filament_sensors, sensor_name) &&
             !sensors.unlisted_role_covered(sensor_name, single_toolhead) &&
             !is_hardware_optional(config, sensor_name)) {
