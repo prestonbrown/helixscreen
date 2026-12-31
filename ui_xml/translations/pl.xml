@@ -5475,7 +5475,7 @@
   <translation tag="Snapshot only" pl="Tylko zdjęcie"/>
   <translation tag="Snapshots, 2 per second" pl="Zdjęcia, 2 na sekundę"/>
   <translation tag="Snapshots, every %d s" pl="Zdjęcia, co %d s"/>
-  <translation tag="Soak" pl="Wygrzewanie"/>
+  <translation tag="Soak" pl="Wygrzew"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." pl="Wygrzewanie do temperatury topiącej resztki w dyszy."/>
   <translation tag="Soft" pl="Miękki"/>
   <translation tag="Soft filament is never unloaded" pl="Miękki filament nigdy nie jest rozładowywany"/>

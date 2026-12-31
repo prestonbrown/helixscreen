@@ -5573,7 +5573,7 @@ translations:
   Snapshot only: Apenas captura
   "Snapshots, 2 per second": "Capturas, 2 por segundo"
   "Snapshots, every %d s": "Capturas, a cada %d s"
-  Soak: "Aquecimento"
+  Soak: 'Manter'
   Soaking hot enough to melt what is left in the nozzle.: "Aquecimento suficiente para derreter o que restou no bico."
   Soft: Suave
   Soft filament is never unloaded: "Filamento flexível nunca é descarregado"

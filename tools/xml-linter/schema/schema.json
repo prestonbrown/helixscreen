@@ -4095,6 +4095,7 @@
     "col_size_width",
     "col_status_width",
     "col_time_width",
+    "cold_pull_temp_min_w",
     "color_preview_size_small",
     "content_max_width",
     "controls_action_row_portrait",

@@ -5427,7 +5427,7 @@
   <translation tag="Snapshot only" sv="Endast ögonblicksbild"/>
   <translation tag="Snapshots, 2 per second" sv="Ögonblicksbilder, 2 per sekund"/>
   <translation tag="Snapshots, every %d s" sv="Ögonblicksbilder, var %d s"/>
-  <translation tag="Soak" sv="Värmehållning"/>
+  <translation tag="Soak" sv="Håll"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." sv="Håller tillräckligt varmt för att smälta det som finns kvar i munstycket."/>
   <translation tag="Soft" sv="Mjuk"/>
   <translation tag="Soft filament is never unloaded" sv="Mjukt filament matas aldrig ut"/>

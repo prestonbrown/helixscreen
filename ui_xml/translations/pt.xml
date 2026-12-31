@@ -5403,7 +5403,7 @@
   <translation tag="Snapshot only" pt="Apenas captura"/>
   <translation tag="Snapshots, 2 per second" pt="Capturas, 2 por segundo"/>
   <translation tag="Snapshots, every %d s" pt="Capturas, a cada %d s"/>
-  <translation tag="Soak" pt="Aquecimento"/>
+  <translation tag="Soak" pt="Manter"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." pt="Aquecimento suficiente para derreter o que restou no bico."/>
   <translation tag="Soft" pt="Suave"/>
   <translation tag="Soft filament is never unloaded" pt="Filamento flexível nunca é descarregado"/>

@@ -5403,7 +5403,7 @@
   <translation tag="Snapshot only" ko="스냅샷만 저장"/>
   <translation tag="Snapshots, 2 per second" ko="스냅샷, 초당 2장"/>
   <translation tag="Snapshots, every %d s" ko="스냅샷, %d초마다"/>
-  <translation tag="Soak" ko="예열 유지 (Soak)"/>
+  <translation tag="Soak" ko="유지"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." ko="노즐 내부에 남은 잔여물이 녹을 수 있도록 충분한 온도로 유지하는 중입니다."/>
   <translation tag="Soft" ko="부드러움"/>
   <translation tag="Soft filament is never unloaded" ko="연질 필라멘트는 자동으로 언로드하지 않음"/>

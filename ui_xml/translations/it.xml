@@ -5403,7 +5403,7 @@
   <translation tag="Snapshot only" it="Solo istantanea"/>
   <translation tag="Snapshots, 2 per second" it="Istantanee, 2 al secondo"/>
   <translation tag="Snapshots, every %d s" it="Istantanee, ogni %d s"/>
-  <translation tag="Soak" it="Mantenimento"/>
+  <translation tag="Soak" it="Tenuta"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." it="Mantenimento abbastanza caldo da fondere ciò che resta nell&apos;ugello."/>
   <translation tag="Soft" it="Morbido"/>
   <translation tag="Soft filament is never unloaded" it="Il filamento morbido non viene mai scaricato"/>

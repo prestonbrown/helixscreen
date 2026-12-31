@@ -5696,7 +5696,7 @@ translations:
   Snapshot only: Endast ögonblicksbild
   Snapshots, 2 per second: Ögonblicksbilder, 2 per sekund
   Snapshots, every %d s: Ögonblicksbilder, var %d s
-  Soak: Värmehållning
+  Soak: 'Håll'
   Soaking hot enough to melt what is left in the nozzle.: Håller tillräckligt varmt för att smälta det som finns kvar i munstycket.
   Soft: Mjuk
   Soft filament is never unloaded: Mjukt filament matas aldrig ut

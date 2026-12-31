@@ -5573,7 +5573,7 @@ translations:
   Snapshot only: Nur Momentaufnahme
   "Snapshots, 2 per second": "Momentaufnahmen, 2 pro Sekunde"
   "Snapshots, every %d s": "Momentaufnahmen, alle %d s"
-  Soak: "Einweichen"
+  Soak: 'Halten'
   Soaking hot enough to melt what is left in the nozzle.: "Heiß genug einweichen, um die Reste in der Düse zu schmelzen."
   Soft: Weich
   Soft filament is never unloaded: "Weiches Filament wird nie entladen"

@@ -5573,7 +5573,7 @@ translations:
   Snapshot only: Solo istantanea
   "Snapshots, 2 per second": "Istantanee, 2 al secondo"
   "Snapshots, every %d s": "Istantanee, ogni %d s"
-  Soak: "Mantenimento"
+  Soak: 'Tenuta'
   Soaking hot enough to melt what is left in the nozzle.: "Mantenimento abbastanza caldo da fondere ciò che resta nell'ugello."
   Soft: Morbido
   Soft filament is never unloaded: "Il filamento morbido non viene mai scaricato"

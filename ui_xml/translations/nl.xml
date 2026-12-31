@@ -5403,7 +5403,7 @@
   <translation tag="Snapshot only" nl="Alleen momentopname"/>
   <translation tag="Snapshots, 2 per second" nl="Momentopnamen, 2 per seconde"/>
   <translation tag="Snapshots, every %d s" nl="Momentopnamen, elke %d s"/>
-  <translation tag="Soak" nl="Doorwarmen"/>
+  <translation tag="Soak" nl="Houden"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." nl="Doorwarmen tot heet genoeg om de resten in de nozzle te smelten."/>
   <translation tag="Soft" nl="Zacht"/>
   <translation tag="Soft filament is never unloaded" nl="Zacht filament wordt nooit ontladen"/>

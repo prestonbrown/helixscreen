@@ -5548,7 +5548,7 @@ translations:
   Snapshot only: '스냅샷만 저장'
   "Snapshots, 2 per second": "스냅샷, 초당 2장"
   "Snapshots, every %d s": "스냅샷, %d초마다"
-  Soak: '예열 유지 (Soak)'
+  Soak: '유지'
   Soaking hot enough to melt what is left in the nozzle.: '노즐 내부에 남은 잔여물이 녹을 수 있도록 충분한 온도로 유지하는 중입니다.'
   Soft: '부드러움'
   Soft filament is never unloaded: '연질 필라멘트는 자동으로 언로드하지 않음'
