@@ -601,6 +601,7 @@
   <translation tag="Auto-lock" ja="自動ロック"/>
   <translation tag="Auto-probe or manually check screw heights" ja="自動プローブまたは手動でネジの高さを確認"/>
   <translation tag="Auto-render video" ja="動画を自動レンダリング"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." ja="動画の自動レンダリングをオフにしました。プリンターのメモリが少ないためです。"/>
   <translation tag="Auto-tuning Shapers..." ja="シェーパーを自動調整中..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" ja="自動アンインストールはローカルの Moonraker でのみ動作します"/>
   <translation tag="Automatic" ja="自動"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Rename failed at load step" ja="名前変更が読込ステップで失敗しました"/>
   <translation tag="Rename failed at remove step" ja="名前変更が削除ステップで失敗しました"/>
   <translation tag="Render Now" ja="今すぐレンダリング"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." ja="メモリの少ないプリンターはレンダリングで固まることがあります。後で「今すぐレンダリング」。"/>
   <translation tag="Rendering timelapse..." ja="タイムラプスをレンダリング中..."/>
   <translation tag="Repeat" ja="繰り返す"/>
   <translation tag="Repeated probe readings differed more than allowed." ja="繰り返したプローブの測定値の差が許容範囲を超えました。"/>

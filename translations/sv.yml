@@ -715,6 +715,7 @@ translations:
   Auto-lock: Automatisk låsning
   Auto-probe or manually check screw heights: Mät automatiskt med proben eller kontrollera skruvhöjderna manuellt
   Auto-render video: Rendera video automatiskt
+  'Auto-render video is now off: this printer is low on memory.': 'Rendera video automatiskt är nu av: skrivaren har lite minne.'
   Auto-tuning Shapers...: Kalibrerar vibrationskompensationen automatiskt...
   Auto-uninstall only works on local Moonraker: Automatisk avinstallation fungerar bara med lokal Moonraker
   Automatic: Automatisk
@@ -5025,6 +5026,7 @@ translations:
   Rename failed at load step: Namnbytet misslyckades vid inläsningen
   Rename failed at remove step: Namnbytet misslyckades vid borttagningen
   Render Now: Rendera nu
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Rendering kan låsa den här skrivaren med lite minne. Senare: Rendera nu.'
   Rendering timelapse...: Renderar tidsförlopp...
   Repeat: Upprepa
   Repeated probe readings differed more than allowed.: Upprepade givarmätningar skilde sig mer än tillåtet.

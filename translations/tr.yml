@@ -703,6 +703,7 @@ translations:
   "Auto-lock": "Otomatik kilit"
   "Auto-probe or manually check screw heights": "Vida yüksekliklerini otomatik ölç veya elle kontrol et"
   "Auto-render video": "Videoyu otomatik oluştur"
+  'Auto-render video is now off: this printer is low on memory.': 'Videoyu otomatik oluştur kapatıldı: bu yazıcının belleği az.'
   "Auto-tuning Shapers...": "Titreşim filtreleri otomatik ayarlanıyor..."
   "Auto-uninstall only works on local Moonraker": "Otomatik kaldırma yalnızca yerel Moonraker ile çalışır"
   "Automatic": "Otomatik"
@@ -4857,6 +4858,7 @@ translations:
   "Rename failed at load step": "Yükleme adımında yeniden adlandırma başarısız"
   "Rename failed at remove step": "Kaldırma adımında yeniden adlandırma başarısız"
   "Render Now": "Şimdi oluştur"
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Video oluşturma, az belleğe sahip bu yazıcıyı dondurabilir. Sonra: Şimdi oluştur.'
   "Rendering timelapse...": "Zaman atlamalı video oluşturuluyor..."
   "Repeat": "Tekrarla"
   "Repeated probe readings differed more than allowed.": "Tekrarlanan prob ölçümleri izin verilenden fazla farklılık gösterdi."

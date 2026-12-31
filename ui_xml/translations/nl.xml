@@ -601,6 +601,7 @@
   <translation tag="Auto-lock" nl="Auto-vergrendeling"/>
   <translation tag="Auto-probe or manually check screw heights" nl="Automatisch proben of schroefhoogtes handmatig controleren"/>
   <translation tag="Auto-render video" nl="Video automatisch renderen"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." nl="Video automatisch renderen staat nu uit: deze printer heeft weinig geheugen."/>
   <translation tag="Auto-tuning Shapers..." nl="Shapers automatisch afstellen..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" nl="Automatisch de-installeren werkt alleen met lokale Moonraker"/>
   <translation tag="Automatic" nl="Automatisch"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Rename failed at load step" nl="Hernoemen mislukt bij laadstap"/>
   <translation tag="Rename failed at remove step" nl="Hernoemen mislukt bij verwijderstap"/>
   <translation tag="Render Now" nl="Nu renderen"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." nl="Renderen kan deze printer met weinig geheugen laten vastlopen. Later: Nu renderen."/>
   <translation tag="Rendering timelapse..." nl="Timelapse renderen..."/>
   <translation tag="Repeat" nl="Herhalen"/>
   <translation tag="Repeated probe readings differed more than allowed." nl="Herhaalde probemetingen verschilden meer dan toegestaan."/>

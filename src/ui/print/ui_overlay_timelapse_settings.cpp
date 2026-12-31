@@ -19,6 +19,7 @@
 #include "runtime_config.h"
 #include "theme_manager.h"
 #include "timelapse_recorder.h"
+#include "timelapse_small_host.h"
 #include "timelapse_state.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -91,8 +92,10 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
 void TimelapseSettingsOverlay::init_subjects() {
     // The macro card's subjects exist before create() binds the component to them.
     helix::ui::timelapse_macro_card().init_subjects();
-    init_subjects_guarded(
-        [this]() { UI_MANAGED_SUBJECT_INT(mode_index_, 0, "timelapse_settings_mode", subjects_); });
+    init_subjects_guarded([this]() {
+        UI_MANAGED_SUBJECT_INT(mode_index_, 0, "timelapse_settings_mode", subjects_);
+        UI_MANAGED_SUBJECT_INT(small_host_, 0, "timelapse_settings_small_host", subjects_);
+    });
 }
 
 void TimelapseSettingsOverlay::register_callbacks() {
@@ -146,6 +149,7 @@ void TimelapseSettingsOverlay::register_callbacks() {
              auto& self = get_global_timelapse_settings();
              spdlog::debug("[{}] Autorender changed: {}", self.get_name(), autorender);
              self.current_settings_.autorender = autorender;
+             helix::timelapse::note_autorender_choice();
              self.save_settings();
          }},
     });
@@ -154,6 +158,12 @@ void TimelapseSettingsOverlay::register_callbacks() {
 void TimelapseSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     spdlog::debug("[{}] on_activate() - fetching current settings", get_name());
+    auto& state = get_printer_state();
+    const size_t host_kb =
+        api_ ? helix::timelapse::moonraker_host_kb(api_->hardware(), state.moonraker_locality())
+             : 0;
+    lv_subject_set_int(&small_host_,
+                       host_kb > 0 && host_kb < helix::timelapse::kSmallHostKb ? 1 : 0);
     fetch_settings();
     refresh_macro_card();
 }

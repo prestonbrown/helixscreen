@@ -30,6 +30,14 @@ bool helix::parse_timelapse_settings(const std::string& body, TimelapseSettings&
     s.mode = json_util::safe_string(d, "mode", s.mode);
     s.output_framerate = json_util::safe_int(d, "output_framerate", s.output_framerate);
     s.autorender = json_util::safe_bool(d, "autorender", s.autorender);
+    // The plugin lists here the settings moonraker.conf sets.
+    if (const json* blocked = json_util::find_member(d, "blockedsettings");
+        blocked && blocked->is_array()) {
+        for (const json& name : *blocked) {
+            s.autorender_locked |=
+                name.is_string() && name.get_ref<const std::string&>() == "autorender";
+        }
+    }
     s.parkhead = json_util::safe_bool(d, "parkhead", s.parkhead);
     s.park_retract_distance =
         json_util::safe_int(d, "park_retract_distance", s.park_retract_distance);

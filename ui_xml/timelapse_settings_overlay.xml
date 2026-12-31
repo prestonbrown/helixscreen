@@ -72,6 +72,15 @@
                             callback="on_timelapse_autorender_changed">
           <bind_flag_if_eq subject="timelapse_capture_settings" flag="hidden" ref_value="0"/>
         </setting_toggle_row>
+        <lv_obj name="autorender_memory_warning"
+                width="100%" height="content" scrollable="false" style_bg_opa="0" style_border_width="0"
+                style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="#space_sm"
+                style_pad_bottom="#space_md">
+          <bind_flag_if cond="timelapse_settings_small_host eq 0 or timelapse_capture_settings eq 0" flag="hidden"/>
+          <text_small width="100%"
+                      long_mode="wrap" style_text_color="#warning"
+                      text="Rendering can freeze this low-memory printer. Render Now renders later."/>
+        </lv_obj>
       </setting_group>
       <!-- ================================================================== -->
       <!-- INFO NOTE -->

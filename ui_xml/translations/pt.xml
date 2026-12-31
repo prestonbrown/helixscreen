@@ -601,6 +601,7 @@
   <translation tag="Auto-lock" pt="Bloqueio automático"/>
   <translation tag="Auto-probe or manually check screw heights" pt="Sondagem automática ou verificação manual da altura dos parafusos"/>
   <translation tag="Auto-render video" pt="Renderizar vídeo automaticamente"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." pt="Renderizar vídeo automaticamente foi desativado: a impressora tem pouca memória."/>
   <translation tag="Auto-tuning Shapers..." pt="Ajuste automático de Shapers..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" pt="A desinstalação automática só funciona no Moonraker local"/>
   <translation tag="Automatic" pt="Automático"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Rename failed at load step" pt="Falha ao renomear na etapa de carga"/>
   <translation tag="Rename failed at remove step" pt="Falha ao renomear na etapa de remoção"/>
   <translation tag="Render Now" pt="Renderizar Agora"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." pt="Renderizar pode travar esta impressora com pouca memória. Depois: Renderizar Agora."/>
   <translation tag="Rendering timelapse..." pt="Renderizando timelapse..."/>
   <translation tag="Repeat" pt="Repetir"/>
   <translation tag="Repeated probe readings differed more than allowed." pt="Leituras repetidas da sonda variaram mais que o permitido."/>

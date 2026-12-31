@@ -643,6 +643,7 @@
   <translation tag="Auto-lock" ru="Автоблокировка"/>
   <translation tag="Auto-probe or manually check screw heights" ru="Автозондирование или ручная проверка высоты винтов"/>
   <translation tag="Auto-render video" ru="Автоматический рендер видео"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." ru="Автоматический рендер видео отключён: у принтера мало памяти."/>
   <translation tag="Auto-tuning Shapers..." ru="Автонастройка Input Shaper..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" ru="Автоудаление работает только с локальным Moonraker"/>
   <translation tag="Automatic" ru="Автоматический"/>
@@ -4803,6 +4804,7 @@
   <translation tag="Rename failed at load step" ru="Ошибка переименования при загрузке"/>
   <translation tag="Rename failed at remove step" ru="Ошибка переименования при удалении"/>
   <translation tag="Render Now" ru="Отрендерить сейчас"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." ru="Рендер может подвесить этот принтер с малой памятью. Позже: «Отрендерить сейчас»."/>
   <translation tag="Rendering timelapse..." ru="Рендеринг таймлапса..."/>
   <translation tag="Repeat" ru="Повторить"/>
   <translation tag="Repeated probe readings differed more than allowed." ru="Повторные показания зонда различались сильнее допустимого."/>

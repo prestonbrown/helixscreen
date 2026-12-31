@@ -601,6 +601,7 @@
   <translation tag="Auto-lock" en="Auto-lock"/>
   <translation tag="Auto-probe or manually check screw heights" en="Auto-probe or manually check screw heights"/>
   <translation tag="Auto-render video" en="Auto-render video"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." en="Auto-render video is now off: this printer is low on memory."/>
   <translation tag="Auto-tuning Shapers..." en="Auto-tuning Shapers..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" en="Auto-uninstall only works on local Moonraker"/>
   <translation tag="Automatic" en="Automatic"/>
@@ -4737,6 +4738,7 @@
   <translation tag="Rename failed at load step" en="Rename failed at load step"/>
   <translation tag="Rename failed at remove step" en="Rename failed at remove step"/>
   <translation tag="Render Now" en="Render Now"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." en="Rendering can freeze this low-memory printer. Render Now renders later."/>
   <translation tag="Rendering timelapse..." en="Rendering timelapse..."/>
   <translation tag="Repeat" en="Repeat"/>
   <translation tag="Repeated probe readings differed more than allowed." en="Repeated probe readings differed more than allowed."/>

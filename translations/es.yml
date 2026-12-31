@@ -705,6 +705,7 @@ translations:
   Auto-lock: Bloqueo automático
   Auto-probe or manually check screw heights: Sondear automáticamente o verificar manualmente las alturas de los tornillos
   Auto-render video: Renderizar video automáticamente
+  'Auto-render video is now off: this printer is low on memory.': 'Renderizar video automáticamente está desactivado: la impresora tiene poca memoria.'
   Auto-tuning Shapers...: Autoajustando moldeadores...
   Auto-uninstall only works on local Moonraker: La desinstalación automática solo funciona con Moonraker local
   Automatic: Automático
@@ -4924,6 +4925,7 @@ translations:
   Rename failed at load step: Error al renombrar en paso de carga
   Rename failed at remove step: Error al renombrar en paso de eliminación
   Render Now: Renderizar Ahora
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Renderizar puede bloquear esta impresora con poca memoria. Luego: Renderizar Ahora.'
   Rendering timelapse...: Renderizando timelapse...
   Repeat: "Repetir"
   Repeated probe readings differed more than allowed.: 'Las lecturas repetidas de la sonda difirieron más de lo permitido.'

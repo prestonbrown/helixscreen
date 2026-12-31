@@ -705,6 +705,7 @@ translations:
   Auto-lock: Автоблокировка
   Auto-probe or manually check screw heights: Автозондирование или ручная проверка высоты винтов
   Auto-render video: Автоматический рендер видео
+  'Auto-render video is now off: this printer is low on memory.': 'Автоматический рендер видео отключён: у принтера мало памяти.'
   Auto-tuning Shapers...: Автонастройка Input Shaper...
   Auto-uninstall only works on local Moonraker: Автоудаление работает только с локальным Moonraker
   Automatic: Автоматический
@@ -4924,6 +4925,7 @@ translations:
   Rename failed at load step: Ошибка переименования при загрузке
   Rename failed at remove step: Ошибка переименования при удалении
   Render Now: Отрендерить сейчас
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Рендер может подвесить этот принтер с малой памятью. Позже: «Отрендерить сейчас».'
   Rendering timelapse...: Рендеринг таймлапса...
   Repeat: "Повторить"
   Repeated probe readings differed more than allowed.: 'Повторные показания зонда различались сильнее допустимого.'
