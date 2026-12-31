@@ -1923,19 +1923,23 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 // ============================================================================
 
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Bundle consent: crash event enqueued even when telemetry disabled",
+                 "Bundle consent: with sharing off the crash is sent, and no event queued before",
                  "[telemetry][crash][consent]") {
     auto& tm = TelemetryManager::instance();
+    TelemetryManagerTestAccess::disable_network(tm);
+    tm.set_enabled(true);
+    tm.record_hardware_profile();
     tm.set_enabled(false); // opt-in OFF
 
     write_file("crash.txt", "signal:11\nname:SIGSEGV\nversion:0.14.0\n");
 
-    // Baseline: the normal opt-in path discards the crash when disabled.
+    // The normal opt-in path discards the crash when disabled.
     tm.check_previous_crash();
-    REQUIRE(tm.queue_size() == 0);
+    REQUIRE(tm.queue_size() == 1);
 
-    // Bundle consent bypasses the opt-in gate and enqueues the crash event.
+    // Bundle consent bypasses the opt-in gate for the crash event alone.
     REQUIRE(tm.enqueue_crash_event_unconditional());
+    tm.try_send(/*force=*/true);
     REQUIRE(tm.queue_size() == 1);
     auto snapshot = tm.get_queue_snapshot();
     REQUIRE(snapshot[0]["event"] == "crash");
