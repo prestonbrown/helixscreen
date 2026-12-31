@@ -377,6 +377,7 @@ subject:is_current_x_type
 subject:is_current_y_freq
 subject:is_current_y_type
 subject:is_error_message
+subject:is_error_sensor_tips
 subject:is_measuring_axis_label
 subject:is_measuring_has_chart
 subject:is_measuring_has_progress
