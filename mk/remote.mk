@@ -61,6 +61,7 @@ endif
 # Note: We explicitly exclude build artifacts rather than using .gitignore filtering
 # because submodule .gitignore files exclude files we need for cross-compilation
 # (e.g., lib/wpa_supplicant/wpa_supplicant/.config)
+# .telemetry-data holds raw telemetry: a second copy would outlive a person's deletion request.
 remote-sync:
 	@echo "$(CYAN)$(BOLD)Syncing source to $(REMOTE_SSH_TARGET):$(REMOTE_DIR)...$(RESET)"
 	@ssh $(REMOTE_SSH_TARGET) "mkdir -p $(REMOTE_DIR)"
@@ -81,6 +82,7 @@ remote-sync:
 		--exclude='__pycache__/' \
 		--exclude='*.log' \
 		--exclude='.claude/plans/' \
+		--exclude='.telemetry-data/' \
 		--exclude='lib/libhv/hconfig.h' \
 		--exclude='lib/libhv/lib/' \
 		--exclude='lib/libnl/Makefile' \
