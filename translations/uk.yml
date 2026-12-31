@@ -6181,6 +6181,7 @@ translations:
   The heater will cycle on and off several times.: ''
   The height where the left side is cleanest, then where the front is.: ''
   The helper macros are installed and activate after Klipper restarts.: ''
+  The highest patch is clean, and the test cannot go higher on this printer.: ''
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: ''
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : ''

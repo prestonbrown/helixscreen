@@ -6028,6 +6028,7 @@
   <translation tag="The heater will cycle on and off several times."/>
   <translation tag="The height where the left side is cleanest, then where the front is."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts."/>
+  <translation tag="The highest patch is clean, and the test cannot go higher on this printer."/>
   <translation tag="The highest patch is clean, so the real limit may be higher. Print again to test above it."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination."/>

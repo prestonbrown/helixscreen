@@ -6216,6 +6216,7 @@ translations:
   The heater will cycle on and off several times.: ヒーターは数回オン/オフを繰り返します。
   The height where the left side is cleanest, then where the front is.: "左側が最もきれいな高さ、次に手前が最もきれいな高さ。"
   The helper macros are installed and activate after Klipper restarts.: 'ヘルパーマクロはインストール済みで、Klipper の再起動後に有効になります。'
+  The highest patch is clean, and the test cannot go higher on this printer.: '最も高いパッチもきれいですが、このプリンターではこれより上はテストできません。'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: '最も高いパッチもきれいなので、実際の上限はさらに高い可能性があります。もう一度印刷してその上を試してください。'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。'

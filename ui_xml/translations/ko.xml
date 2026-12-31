@@ -6028,6 +6028,7 @@
   <translation tag="The heater will cycle on and off several times." ko="히터가 여러 차례 켜졌다 꺼지기를 반복합니다."/>
   <translation tag="The height where the left side is cleanest, then where the front is." ko="왼쪽 면이 가장 깔끔한 높이를 먼저 확인한 후 전면이 가장 깔끔한 높이를 확인하세요."/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." ko="보조 매크로가 설치되었으며 Klipper 재시작 후 활성화됩니다."/>
+  <translation tag="The highest patch is clean, and the test cannot go higher on this printer." ko="가장 높은 패치도 깨끗하며, 이 프린터에서는 더 높게 테스트할 수 없습니다."/>
   <translation tag="The highest patch is clean, so the real limit may be higher. Print again to test above it." ko="가장 높은 패치도 깨끗하므로 실제 한계는 더 높을 수 있습니다. 다시 출력해 그 위를 테스트하세요."/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." ko="호스트 컴퓨터가 제시간에 컨트롤러 보드로 이동 명령을 전송하지 못했습니다. 주로 높은 CPU 또는 스왑 사용량, 느린 SD 카드, 불안정한 전원 공급 또는 웹캠 스트리밍으로 인한 과부하가 원인입니다."/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." ko="호스트가 몇 초 동안 이 보드로부터 응답을 받지 못했습니다: USB 또는 CAN 케이블 풀림/손상, 보드 전원 차단 또는 CAN 버스 종단 저항 누락을 확인하세요."/>

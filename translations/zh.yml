@@ -6216,6 +6216,7 @@ translations:
   The heater will cycle on and off several times.: 加热器将多次开关循环。
   The height where the left side is cleanest, then where the front is.: "左侧最干净的高度，然后是前面最干净的高度。"
   The helper macros are installed and activate after Klipper restarts.: '帮助宏已安装，将在 Klipper 重启后启用。'
+  The highest patch is clean, and the test cannot go higher on this printer.: '最高的一块也很好，但此打印机无法测试更高的值。'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: '最高的一块也很好，实际上限可能更高。请再次打印以测试更高的值。'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。

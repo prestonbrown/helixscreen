@@ -321,6 +321,11 @@ tuning::GeneratedPrint LabeledTestOverlay::params(const tuning::MachineSetup& ma
     return p;
 }
 
+bool LabeledTestOverlay::run_is_this_hotend() const {
+    return run_.head == std::max(0, printer_.machine_setup().tool) &&
+           std::fabs(run_.nozzle_mm - params().nozzle_diameter_mm) < 0.01;
+}
+
 tuning::GeneratedPrint LabeledTestOverlay::params() const {
     return params(printer_.machine_setup());
 }
@@ -440,6 +445,7 @@ void LabeledTestOverlay::begin_print(const std::vector<double>& values) {
     next_ = Record{};
     next_->run = Run{values, printer_.material(), printer_.catalog_id(), std::max(0, machine.tool),
                      !printer_.lane() && printer_.catalog_id().empty()};
+    next_->run.nozzle_mm = params(machine).nozzle_diameter_mm;
     if (planned->first_piece_seconds) {
         next_->partial = Record::Partial{*planned->first_piece_seconds, 100};
     }
@@ -737,6 +743,7 @@ LabeledTestOverlay::parse(const nlohmann::json& doc) const {
     run.head = std::max(0, json_util::safe_int(doc, "head"));
     run.from_button = json_util::safe_bool(doc, "from_button");
     run.job_start = json_util::safe_double(doc, "job_start");
+    run.nozzle_mm = json_util::safe_double(doc, "nozzle_mm");
     record.judgeable = json_util::safe_bool(doc, "judgeable");
     record.pieces_from = json_util::safe_int(doc, "pieces_from");
     record.pieces_to = json_util::safe_int(doc, "pieces_to", 100);
@@ -760,11 +767,11 @@ void LabeledTestOverlay::store() {
         return;
     }
     const Run& run = record_->run;
-    nlohmann::json doc = {{test_.db_values, run.values},     {"material", run.material},
-                          {"catalog_id", run.catalog_id},    {"head", run.head},
-                          {"from_button", run.from_button},  {"job_start", run.job_start},
-                          {"judgeable", record_->judgeable}, {"pieces_from", record_->pieces_from},
-                          {"pieces_to", record_->pieces_to}};
+    nlohmann::json doc = {{test_.db_values, run.values},         {"material", run.material},
+                          {"catalog_id", run.catalog_id},        {"head", run.head},
+                          {"from_button", run.from_button},      {"job_start", run.job_start},
+                          {"nozzle_mm", run.nozzle_mm},          {"judgeable", record_->judgeable},
+                          {"pieces_from", record_->pieces_from}, {"pieces_to", record_->pieces_to}};
     if (record_->partial) {
         doc["partial"] = {{"seconds", record_->partial->seconds},
                           {"percent", record_->partial->percent}};

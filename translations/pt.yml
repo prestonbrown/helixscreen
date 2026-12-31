@@ -6216,6 +6216,7 @@ translations:
   The heater will cycle on and off several times.: O aquecedor ligará e desligará várias vezes.
   The height where the left side is cleanest, then where the front is.: "A altura em que o lado esquerdo está mais limpo, depois a da frente."
   The helper macros are installed and activate after Klipper restarts.: 'As macros de ajuda estão instaladas e são ativadas após reiniciar o Klipper.'
+  The highest patch is clean, and the test cannot go higher on this printer.: 'A área mais alta está limpa, e o teste não pode ir além disso nesta impressora.'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'A área mais alta está limpa, então o limite real pode ser maior. Imprima novamente para testar acima dela.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'O computador host não enviou os movimentos para a placa controladora a tempo, geralmente porque está sobrecarregado: uso alto de CPU ou swap, um cartão SD lento, uma fonte de alimentação instável ou uma transmissão de webcam.'

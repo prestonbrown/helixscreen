@@ -6349,6 +6349,7 @@ translations:
   The heater will cycle on and off several times.: Värmaren slås på och av flera gånger.
   The height where the left side is cleanest, then where the front is.: Höjden där vänstersidan är renast och sedan där framsidan är renast.
   The helper macros are installed and activate after Klipper restarts.: Hjälpmakrona är installerade och aktiveras när Klipper startas om.
+  The highest patch is clean, and the test cannot go higher on this printer.: 'Den högsta ytan är ren, och testet kan inte gå högre på den här skrivaren.'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'Den högsta ytan är ren, så den verkliga gränsen kan vara högre. Skriv ut igen för att testa över den.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : Värddatorn skickade inte rörelser till styrkortet i tid, vanligen för att den är överbelastad. Orsaken kan vara hög processor- eller växlingsanvändning, ett långsamt SD-kort, instabil strömförsörjning eller en webbkameraström.
