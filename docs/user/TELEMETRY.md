@@ -7,8 +7,9 @@ HelixScreen includes an optional, anonymous telemetry system that helps us under
 ## TL;DR
 
 - Telemetry is **OFF by default**. You must opt in. The one exception: [sending a crash report](#crash-reports) also sends a crash event.
-- Data is **fully anonymous**. We cannot identify you or your printer.
-- You can **view, disable, and delete** your data at any time.
+- Data is **anonymous**. It is sent under a random device ID, never your name, account or address.
+- You can **see it, turn it off, and delete what this device has sent** at any time, from the device itself.
+- Raw data is deleted after **365 days**.
 - No filenames, G-code, IP addresses, or personal information is ever collected.
 
 ---
@@ -25,7 +26,7 @@ Every event starts with the same few fields, so we can tell which release, platf
 |-------|-------------|---------|
 | `schema_version` | Format version of the event | `3` |
 | `event` | Event type identifier | `"session"` |
-| `device_id` | Anonymized device identifier (see below) | `"a3f8c1..."` (64-char hex) |
+| `device_id` | Anonymous device ID (see below) | `"a3f8c1..."` (64-char hex) |
 | `timestamp` | ISO 8601 UTC timestamp | `"2026-02-08T14:30:00Z"` |
 | `app_version` | HelixScreen version that sent it | `"1.2.0"` |
 | `app_platform` | Hardware platform | `"pi"`, `"mips"` |
@@ -483,9 +484,9 @@ HelixScreen **never** collects any of the following:
 
 ---
 
-## How Anonymization Works
+## How Telemetry Stays Anonymous
 
-Each HelixScreen installation generates a random UUID v4 identifier on first launch. This UUID is used **only** to correlate events from the same device across sessions (so we can track things like "devices that crash also tend to have shorter print times"). The UUID itself **never leaves your device**.
+Each HelixScreen installation generates a random UUID v4 identifier on first launch. This UUID is used **only** to correlate events from the same device across sessions (so we can track things like "devices that crash also tend to have shorter print times"). The UUID itself **never leaves your device**. Because the ID stays the same from one report to the next, we can tell that two reports came from the same device, but not whose it is.
 
 Instead, before including the device identifier in any event, HelixScreen computes a **double SHA-256 hash**:
 
@@ -493,14 +494,13 @@ Instead, before including the device identifier in any event, HelixScreen comput
 device_id = SHA-256( SHA-256(uuid) + device_local_salt )
 ```
 
-The salt is a second random UUID v4, also generated locally and stored alongside the original UUID. Both values are stored in your local config directory and never transmitted.
+The salt is a second random UUID v4, also generated locally and stored alongside the original UUID. Both values stay on your device. The one exception is when you [delete your data](#how-to-delete-data-you-have-sent): HelixScreen then sends the salt and a hash of the UUID to prove the data is yours, and replaces both with new ones.
 
 This double-hash design means:
 
 - The transmitted `device_id` cannot be reversed to recover the original UUID
-- Even if the telemetry server were compromised, your device identity remains protected
 - Two devices with different salts will always produce different device IDs, even if they somehow generated the same UUID
-- **Re-identification is impossible** without access to the device's local files
+- Nobody can link a device ID to your device without its local files, or a [debug bundle](PRIVACY_POLICY.md#46-crash-reports-and-debug-bundles-you-send) you sent
 
 ---
 
@@ -533,7 +533,7 @@ When you re-enable telemetry:
 You can inspect exactly what HelixScreen has queued for transmission:
 
 1. Go to **Settings > System**
-2. Tap **View Telemetry Data** (visible when sharing is on)
+2. Tap **View Telemetry Data**
 
 This opens an overlay showing all queued events in their raw JSON format, which is exactly what would be sent to the server.
 
@@ -546,7 +546,24 @@ To delete all locally queued telemetry events:
 1. Go to **Settings > System > View Telemetry Data**
 2. Tap **Clear All Events**
 
-This permanently removes all queued events from your device, and the usage history file (the dates described under Local files below). Turning telemetry off deletes that file too. Events that have already been transmitted to the server cannot be individually deleted (see the [Privacy Policy](PRIVACY_POLICY.md) for details on why server-side data is inherently anonymous).
+This permanently removes all queued events from your device, and the usage history file (the dates described under Local files below). Turning telemetry off deletes that file too. To delete events that were already sent, see the next section.
+
+---
+
+## How to Delete Data You Have Sent
+
+1. Go to **Settings > System > View Telemetry Data**
+2. Tap **Delete My Data**, then confirm
+
+HelixScreen turns sharing off, clears the telemetry on the device, and asks our server to delete what the device has sent, debug bundles included. If the device is offline, it keeps trying until the request gets through. The screen shows whether the request has been sent. Deleting normally takes a day or two after that.
+
+Some things stay:
+
+- **Our dashboard's copy** of the events, until it expires 90 days after we received it
+- **Crash reports** you chose to send, which are public GitHub issues
+- **Monthly totals**, which hold no device ID
+
+**Delete your data before you wipe or replace the device's storage.** Only the device can prove which data is its own. After a wipe, the old data stays until it reaches its [age limit](PRIVACY_POLICY.md#8-data-retention).
 
 ---
 

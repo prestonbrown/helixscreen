@@ -961,7 +961,7 @@ class TelemetryManager {
     /// Whether the server takes deletion requests. Set together with
     /// DELETIONS_ENABLED in both workers' wrangler.toml: a refused request
     /// would look like one waiting for a connection.
-    static constexpr bool kDeletionLive = false;
+    static constexpr bool kDeletionLive = true;
 
     /// Whether the app offers Delete My Data: once it is live, or against the
     /// server HELIX_DELETION_URL names.

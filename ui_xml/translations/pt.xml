@@ -5164,7 +5164,7 @@
   <translation tag="Section Detail" pt="Detalhe da Seção"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." pt="A seção [{2}] precisa da configuração &apos;{1}&apos;, e a configuração não a tem."/>
   <translation tag="Security" pt="Segurança"/>
-  <translation tag="See exactly what data will be sent" pt="Veja exatamente quais dados serão enviados"/>
+  <translation tag="See or delete your telemetry data" pt="Veja ou exclua seus dados de telemetria"/>
   <translation tag="See results" pt="Ver resultados"/>
   <translation tag="See the log" pt="Verifique o registro"/>
   <translation tag="See the quick tour of HelixScreen again" pt="Veja novamente o tour rápido do HelixScreen"/>

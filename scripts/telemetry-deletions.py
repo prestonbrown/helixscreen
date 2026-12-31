@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -497,7 +498,17 @@ def run(telemetry, crash, mirror, apply, allow_large, min_age):
     return EXIT_PENDING if held or failed else 0, after
 
 
+_resolve = socket.getaddrinfo
+
+
+def ipv4_first(*args, **kwargs):
+    """urllib tries a host's addresses one by one, each for the whole timeout. Where
+    IPv6 is configured and goes nowhere, that is a minute lost on every call."""
+    return sorted(_resolve(*args, **kwargs), key=lambda found: found[0] != socket.AF_INET)
+
+
 def main(argv=None):
+    socket.getaddrinfo = ipv4_first
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

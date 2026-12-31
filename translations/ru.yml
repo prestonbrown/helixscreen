@@ -5345,7 +5345,7 @@ translations:
   Section Detail: Детали раздела
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Секции [{2}] нужен параметр '{1}', а в конфигурации его нет.
   Security: Безопасность
-  See exactly what data will be sent: Посмотрите, какие именно данные будут отправлены
+  See or delete your telemetry data: 'Просмотр или удаление телеметрии'
   See results: 'Посмотреть результаты'
   See the log: 'Подробности в журнале'
   See the quick tour of HelixScreen again: Посмотреть краткий тур по HelixScreen снова
