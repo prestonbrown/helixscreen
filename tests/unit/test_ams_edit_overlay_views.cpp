@@ -1081,6 +1081,7 @@ TEST_CASE_METHOD(ViewFixture, "a new spool picked as a brand's Other is the mate
     access.call_product_chip(static_cast<int>(access.panel_product_count()));
     pump(*this);
     REQUIRE(access.brand_panel_open());
+    REQUIRE(AmsEditOverlayViewTestAccess::subject_int("ams_edit_pick_asking") == 1);
     int petg = 0;
     while (access.subject_text(("ams_edit_product_label_" + std::to_string(petg)).c_str()) !=
            "PETG") {

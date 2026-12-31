@@ -262,6 +262,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "cold pull: the Change Tool dialog belongs t
     state().temperature_state().init_extruders({"extruder", "extruder1"});
     state().set_klippy_state_sync(helix::KlippyState::READY);
     state().set_printer_connection_state(2, "Connected");
+    process_lvgl(50);
     helix::ui::TargetTool::instance().attach(state());
     helix::ui::TargetTool::instance().pick(1);
     ColdPullRunner runner(state());
