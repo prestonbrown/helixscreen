@@ -247,7 +247,7 @@ bool SpoolForm::spool_dirty() const {
     return identity_dirty || fields.remaining || details_dirty;
 }
 
-void SpoolForm::apply_material_defaults(const std::string& material) {
+void apply_material_defaults(SlotInfo& working, const std::string& material) {
     working.nozzle_temp_recommended = 0;
     working.catalog_id.clear();
     working.product_name.clear();
@@ -256,6 +256,10 @@ void SpoolForm::apply_material_defaults(const std::string& material) {
         working.nozzle_temp_max = mat->nozzle_max;
         working.bed_temp = mat->bed_temp;
     }
+}
+
+void SpoolForm::apply_material_defaults(const std::string& material) {
+    helix::ui::apply_material_defaults(working, material);
 }
 
 void SpoolForm::stage_shown_selection(const printer::FilamentCatalog* catalog) {

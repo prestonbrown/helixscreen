@@ -21,6 +21,7 @@
 #include "spool_change.h"
 #include "spool_editor.h"
 #include "spool_form.h"
+#include "spool_place.h"
 #include "spool_source.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -75,30 +76,10 @@ namespace helix::ui {
  * helix::ui::get_ams_edit_overlay().show_for_place(parent, helix::ui::lane_place(slot), api);
  * @endcode
  */
-/// What the editor edits: a lane, the external spool, or a spool no lane holds (a dryer place):
-/// its slot (AmsEditOverlay::kSpoolTargetSlot for the last), the name it shows, what it holds
-/// now, where a save goes and what Undo puts back. A place no lane holds offers no Clear, and
-/// choosing a spool another lane holds leaves that lane as it is; one with no commit holds
-/// nothing, and a spool made in the editor goes to its source alone.
-struct SpoolPlace {
-    int slot_index = -1;
-    std::string label;
-    std::function<SlotInfo()> read;              ///< unset: a lane or the external spool
-    std::function<bool(const SlotInfo&)> commit; ///< false: the place is gone
-    /// Puts the place back as it was before the last commit, which may have held something a
-    /// SlotInfo cannot say (a link to a lane).
-    std::function<void()> undo;
-};
-
-/// Lane @p slot of the filament system, written through AmsState::commit_slot_edit().
-[[nodiscard]] SpoolPlace lane_place(int slot);
-/// The external spool, written through AmsState::commit_external_spool_edit().
-[[nodiscard]] SpoolPlace external_place();
-
 class AmsEditOverlay : public OverlayBase {
   public:
     /// The slot index of a spool no lane holds, such as a dryer place (SpoolPlace).
-    static constexpr int kSpoolTargetSlot = -3;
+    static constexpr int kSpoolTargetSlot = helix::ui::kSpoolTargetSlot;
 
     // The page shown, the ams_edit_page subject.
     static constexpr int kPageSummary = 0;
@@ -800,6 +781,8 @@ class AmsEditOverlay : public OverlayBase {
     // Confirming a change (SpoolSaveQueue carries it out)
     /// Spoolman spool @p spoolman_id as the spool list read it, or null.
     [[nodiscard]] const SpoolInfo* listed_spool(int spoolman_id) const;
+    /// A change for the holder the editor is on, with nothing yet of what it does.
+    [[nodiscard]] SpoolChange change_here() const;
     /// The form as one change doing @p op to the lane.
     [[nodiscard]] SpoolChange change_from_form(SpoolOp op) const;
     /// change_from_form() for the form's Save: it carries the Print label checkbox.
