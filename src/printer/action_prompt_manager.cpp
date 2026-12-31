@@ -78,6 +78,26 @@ void ActionPromptManager::set_instance(ActionPromptManager* instance) {
 
 // Static Parsing Functions
 
+namespace {
+constexpr std::string_view kNumberSlot = "NUMPAD";
+}
+
+std::optional<size_t> prompt_number_slot(const std::string& gcode) {
+    const std::string param = "=" + std::string(kNumberSlot);
+    const size_t at = gcode.find(param);
+    const size_t end = at + param.size();
+    if (at == std::string::npos || (end < gcode.size() && gcode[end] != ' ')) {
+        return std::nullopt;
+    }
+    return at + 1;
+}
+
+std::string fill_prompt_number(const std::string& gcode, double value) {
+    const auto at = prompt_number_slot(gcode);
+    return at ? std::string(gcode).replace(*at, kNumberSlot.size(), fmt::format("{:g}", value))
+              : gcode;
+}
+
 std::optional<ActionLineResult> ActionPromptManager::parse_action_line(const std::string& line) {
     const std::string prefix = "// action:";
 
