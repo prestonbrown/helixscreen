@@ -82,4 +82,22 @@ void ColorRecents::remove(Kind kind, uint32_t rgb) {
     store(kind, colors);
 }
 
+std::vector<uint32_t> color_strip(const std::vector<uint32_t>& lead, ColorRecents::Kind kind,
+                                  size_t* lead_count) {
+    std::vector<uint32_t> strip;
+    const auto add = [&strip](uint32_t c) {
+        if (std::find(strip.begin(), strip.end(), c) == strip.end()) {
+            strip.push_back(c);
+        }
+    };
+    std::for_each(lead.begin(), lead.end(), add);
+    if (lead_count) {
+        *lead_count = strip.size();
+    }
+    for (uint32_t c : ColorRecents::list(kind)) {
+        add(c);
+    }
+    return strip;
+}
+
 } // namespace helix

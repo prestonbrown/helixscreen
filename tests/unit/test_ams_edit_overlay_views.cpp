@@ -2358,6 +2358,9 @@ TEST_CASE_METHOD(CommitViewFixture,
             access.open_page(AmsEditOverlay::kPageSummary);
             access.call_add_new_spool();
             REQUIRE(access.is_new());
+            // The Filament list opens over the empty form.
+            helix::nav::go_back();
+            UpdateQueue::instance().drain();
             CHECK(page_scroll() <= 0);
             set_spoolman_available(false);
             close_editor_overlay();

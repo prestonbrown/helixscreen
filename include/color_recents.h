@@ -34,4 +34,9 @@ class ColorRecents {
     static const std::vector<uint32_t>& seed(Kind kind);
 };
 
+/// The colors a swatch row offers: @p lead in order, then the recents of @p kind not already
+/// listed. @p lead_count receives how many entries came from @p lead.
+std::vector<uint32_t> color_strip(const std::vector<uint32_t>& lead, ColorRecents::Kind kind,
+                                  size_t* lead_count = nullptr);
+
 } // namespace helix

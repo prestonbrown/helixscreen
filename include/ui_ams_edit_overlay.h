@@ -419,11 +419,18 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject last_product_subject_{};    ///< what it last held, product line
     helix::Subject last_material_subject_{};   ///< what it last held, material · color
     helix::Subject add_to_spoolman_subject_{}; ///< the Add to Spoolman checkbox
-    helix::Subject no_place_subject_{};        ///< the form adds a spool for no place
-    helix::Subject adding_subject_{};          ///< 1 while the summary holds a new spool going in
-    helix::Subject print_label_subject_{};     ///< the Print label checkbox: print after Save
-    helix::Subject dirty_subject_{};           ///< 1 = the summary holds a change Save would write
-    helix::Subject save_ready_subject_{}; ///< 0 = Save stays disabled (a new spool lacks a field)
+    std::vector<spoolman::ColorChoice>
+        swatches_; ///< the color row's entries, record id 0 unless Spoolman's
+    bool filament_fetch_pending_ = false;
+    bool panel_touched_ = false; ///< the user has picked, searched or filtered in the Filament list
+    helix::Subject swatch_shown_subject_{};
+    helix::Subject swatch_count_subject_{};
+    helix::Subject swatch_selected_subject_{};
+    helix::Subject no_place_subject_{};    ///< the form adds a spool for no place
+    helix::Subject adding_subject_{};      ///< 1 while the summary holds a new spool going in
+    helix::Subject print_label_subject_{}; ///< the Print label checkbox: print after Save
+    helix::Subject dirty_subject_{};       ///< 1 = the summary holds a change Save would write
+    helix::Subject save_ready_subject_{};  ///< 0 = Save stays disabled (a new spool lacks a field)
     /// 1 = that summary field holds a change ("ams_edit_changed_filament", ..._color,
     /// ..._remaining).
     helix::Subject changed_filament_subject_{};
@@ -596,6 +603,20 @@ class AmsEditOverlay : public OverlayBase {
     uint64_t color_choices_request_ =
         0; ///< bumped per load; a late reply for an older one is dropped
     void load_color_choices();
+    /// Fetch Spoolman's filament records once per session; what needs them is redrawn when
+    /// they land.
+    void fetch_filament_records();
+    /// The draft product's colors among the fetched records.
+    std::vector<spoolman::ColorChoice> product_color_choices() const;
+    /// The form's color row, shown while a new spool is being added and its filament chosen.
+    void update_swatch_row();
+    void handle_swatch(int index);
+    /// A new spool with no filament yet goes straight to the Filament list.
+    void open_list_if_unchosen();
+    void order_panel_brands();
+    [[nodiscard]] bool lane_described() const {
+        return !form_.working.material.empty() || !form_.working.brand.empty();
+    }
     void show_color_choices(std::vector<spoolman::ColorChoice> choices);
     bool brand_panel_open_ = false;
     bool brand_panel_confirmed_ = false;

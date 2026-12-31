@@ -131,6 +131,14 @@ helix::xml::IndexedSubjectPool s_color_chip_labels{"ams_edit_color_chip_label",
 helix::xml::IndexedSubjectPool s_color_chip_colors{"ams_edit_color_chip_color",
                                                    helix::xml::IndexedSubjectPool::Type::Color};
 constexpr size_t kMaxColorChips = 24;
+/// The form's color row: ams_edit_swatch_color_<i>, _multi_<i> and _clear_<i>.
+helix::xml::IndexedSubjectPool s_swatch_colors{"ams_edit_swatch_color",
+                                               helix::xml::IndexedSubjectPool::Type::Color};
+helix::xml::IndexedSubjectPool s_swatch_multi{"ams_edit_swatch_multi",
+                                              helix::xml::IndexedSubjectPool::Type::String};
+helix::xml::IndexedSubjectPool s_swatch_clear{"ams_edit_swatch_clear",
+                                              helix::xml::IndexedSubjectPool::Type::Int};
+constexpr size_t kMaxSwatches = 16;
 constexpr std::array<const char*, 5> kQuickMaterials{"PLA", "PETG", "ABS", "ASA", "TPU"};
 
 /// The common materials first, in kQuickMaterials order, then the rest alphabetically.
@@ -160,6 +168,26 @@ namespace {
 
 /// The editor's name for the slot it edits: active_place_label(), or the spool
 /// target's own label.
+/// Whether a lane holds filament to show: a swatch is hollow where it does not.
+bool lane_has_filament(const SlotInfo& lane) {
+    return lane.status != SlotStatus::EMPTY && (!lane.material.empty() || lane.color_rgb != 0);
+}
+
+/// The colors the printer's lanes hold, in lane order.
+std::vector<uint32_t> lane_filament_colors() {
+    std::vector<uint32_t> lanes;
+    if (const AmsBackend* backend = AmsState::instance().get_backend()) {
+        const int count = backend->get_system_info().total_slots;
+        for (int i = 0; i < count; ++i) {
+            const SlotInfo lane = backend->get_slot_info(i);
+            if (lane_has_filament(lane) && lane.color_rgb != 0) {
+                lanes.push_back(lane.color_rgb);
+            }
+        }
+    }
+    return lanes;
+}
+
 std::string editor_lane_label(int slot_index) {
     if (slot_index == AmsEditOverlay::kSpoolTargetSlot) {
         return get_ams_edit_overlay().place_label();
@@ -198,11 +226,6 @@ std::string product_line_of(const SlotInfo& info, bool with_material = true) {
     const std::string& product = !info.spool_name.empty() ? info.spool_name : info.product_name;
     return helix::compose_filament_label(info.brand, product,
                                          with_material ? info.material : std::string());
-}
-
-/// Whether a lane holds filament to show: a swatch is hollow where it does not.
-bool lane_has_filament(const SlotInfo& lane) {
-    return lane.status != SlotStatus::EMPTY && (!lane.material.empty() || lane.color_rgb != 0);
 }
 
 /// A card's second line under @p product: "PLA · Charcoal Black", the material
@@ -291,6 +314,7 @@ bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrak
 
     open_lane_page(initial_info, entry);
     observe_lane();
+    open_list_if_unchosen();
 
     spdlog::debug(
         "[AmsEditOverlay] Shown for slot {} (spoolman_id={}, brand={}, material={}, status={})",
@@ -351,6 +375,8 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, EditorEvent::Entry ent
     open.entry = entry;
     open.generation = AmsState::instance().backend_generation();
     filament_cache_.reset();
+    filament_fetch_pending_ = false;
+    ++color_choices_request_;
     (void)step(editor_, open); // enter_editor() fetches the record, the list loads below
     rest_selection();
     enter_editor();
@@ -656,7 +682,6 @@ void AmsEditOverlay::on_deactivating(DeactivateReason reason) {
     // fetches die here. Behind the screensaver they still land.
     if (reason != DeactivateReason::Suspended) {
         linked_fetch_pending_ = false;
-        recents_pending_ = false;
     }
     spdlog::debug("[AmsEditOverlay] on_deactivating()");
 }
@@ -686,6 +711,12 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(last_material_subject_, last_material_buf_, "",
                                   "ams_edit_last_material", subjects_);
         UI_MANAGED_SUBJECT_INT(add_to_spoolman_subject_, 0, "ams_edit_add_to_spoolman", subjects_);
+        UI_MANAGED_SUBJECT_INT(swatch_shown_subject_, 0, "ams_edit_swatch_shown", subjects_);
+        UI_MANAGED_SUBJECT_INT(swatch_count_subject_, 0, "ams_edit_swatch_count", subjects_);
+        UI_MANAGED_SUBJECT_INT(swatch_selected_subject_, -1, "ams_edit_swatch_selected", subjects_);
+        s_swatch_colors.ensure_size(kMaxSwatches);
+        s_swatch_multi.ensure_size(kMaxSwatches);
+        s_swatch_clear.ensure_size(kMaxSwatches);
         UI_MANAGED_SUBJECT_INT(no_place_subject_, 0, "ams_edit_no_place", subjects_);
         UI_MANAGED_SUBJECT_INT(adding_subject_, 0, "ams_edit_adding", subjects_);
         UI_MANAGED_SUBJECT_INT(print_label_subject_, 0, "ams_edit_print_label", subjects_);
@@ -825,6 +856,9 @@ void AmsEditOverlay::deinit_subjects() {
     // them back, so a second editor object (a test's) leaves the live one alone.
     if (subjects_initialized_) {
         s_seg_colors.reclaim();
+        s_swatch_colors.reclaim();
+        s_swatch_multi.reclaim();
+        s_swatch_clear.reclaim();
         s_brand_favorite.reclaim();
         s_product_star.reclaim();
         s_lane_colors.reclaim();
@@ -1039,6 +1073,7 @@ void AmsEditOverlay::render() {
         lv_subject_set_int(&page_subject_, page);
     }
     update_page_title();
+    update_swatch_row();
     if (page_changed && page == kPageSummary) {
         // The color name is measured at the width it shows at.
         refit_color_name();
@@ -1278,6 +1313,7 @@ void AmsEditOverlay::start_new(const SlotInfo* from) {
     update_ui();
     // The fields may still show the spool that was here.
     populate_detail_fields();
+    open_list_if_unchosen();
 }
 
 void AmsEditOverlay::handle_start_new_spool() {
@@ -1428,10 +1464,14 @@ void AmsEditOverlay::fetch_recents() {
         return;
     }
     recents_pending_ = true;
-    auto token = lifetime_.token();
+    // The Filament list may cover the editor while this is in flight.
+    auto token = object_lifetime_.token();
     api_->spoolman().get_spoolman_spools(
-        [this, token](const std::vector<SpoolInfo>& spools) {
-            token.defer([this, spools]() {
+        [this, token, session = session_](const std::vector<SpoolInfo>& spools) {
+            token.defer([this, session, spools]() {
+                if (session != session_) {
+                    return;
+                }
                 recents_pending_ = false;
                 recents_loaded_ = true;
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -1439,6 +1479,11 @@ void AmsEditOverlay::fetch_recents() {
                 // panel there stays in catalog order.
                 recent_brands_ = recent_brands(spools);
 #endif
+                if (brand_panel_open_ && !panel_touched_ && !lane_described()) {
+                    order_panel_brands();
+                    rebuild_panel_brands();
+                    handle_brand_chip(0);
+                }
             });
         },
         [this, token](const MoonrakerError& err) {
@@ -1711,14 +1756,7 @@ std::string product_label_under(const std::string& name, const std::string& bran
 }
 } // namespace
 
-void AmsEditOverlay::open_brand_panel() {
-    if (!subjects_initialized_) {
-        return;
-    }
-    if (!catalog_) {
-        open_sub(SubScreen::Filament);
-        return;
-    }
+void AmsEditOverlay::order_panel_brands() {
     // Brands this lane holds, then the printer's other lanes, then those picked
     // recently, then the favorites, come first.
     std::vector<std::string> first;
@@ -1733,8 +1771,7 @@ void AmsEditOverlay::open_brand_panel() {
         }
         first.push_back(brand);
     };
-    const bool lane_described = !form_.working.material.empty() || !form_.working.brand.empty();
-    if (lane_described) {
+    if (lane_described()) {
         note(form_.sel.brand);
     }
     if (const AmsBackend* backend = AmsState::instance().get_backend()) {
@@ -1770,6 +1807,17 @@ void AmsEditOverlay::open_brand_panel() {
             panel_brand_order_.push_back(known);
         }
     }
+}
+
+void AmsEditOverlay::open_brand_panel() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    if (!catalog_) {
+        open_sub(SubScreen::Filament);
+        return;
+    }
+    order_panel_brands();
     brand_panel_confirmed_ = false;
     clear_save_problem();
     pick_search_debounce_.cancel();
@@ -1785,12 +1833,13 @@ void AmsEditOverlay::open_brand_panel() {
     lv_subject_set_int(&brand_selected_subject_, -1);
     rebuild_panel_brands();
     lv_subject_set_int(&product_count_subject_, 0);
-    // An unset lane starts on the favorites, else on nothing; a described one shows its
-    // brand and product marked.
-    if (!lane_described && !panel_brands_.empty() && panel_brands_.front().empty()) {
+    // An unset lane starts on the list's first row, the favorites when there are any; a
+    // described one shows its brand and product marked.
+    panel_touched_ = false;
+    if (!lane_described() && !panel_brands_.empty()) {
         handle_brand_chip(0);
     }
-    if (lane_described) {
+    if (lane_described()) {
         const std::string type = SpoolForm::selected_type(form_.sel, *catalog_);
         const std::string name = !form_.working.spool_name.empty() ? form_.working.spool_name
                                                                    : form_.working.product_name;
@@ -1930,6 +1979,7 @@ void AmsEditOverlay::handle_pick_search(const std::string& query) {
     if (!brand_panel_open_) {
         return;
     }
+    panel_touched_ = true;
     panel_query_ = query;
     apply_panel_filter();
 }
@@ -1970,6 +2020,7 @@ void AmsEditOverlay::handle_pick_filter(int chip) {
         chip >= static_cast<int>(panel_materials_.size())) {
         return;
     }
+    panel_touched_ = true;
     const bool lit = lv_subject_get_int(&pick_filter_subject_) == chip;
     panel_material_ = lit ? std::string() : panel_materials_[static_cast<size_t>(chip)];
     lv_subject_set_int(&pick_filter_subject_, lit ? -1 : chip);
@@ -2637,46 +2688,150 @@ void AmsEditOverlay::show_color_choices(std::vector<spoolman::ColorChoice> choic
     lv_subject_set_int(&color_chip_count_subject_, static_cast<int>(color_choices_.size()));
 }
 
-void AmsEditOverlay::load_color_choices() {
-    ++color_choices_request_;
-    show_color_choices({});
-    if (!spoolman_set_up()) {
-        return;
+std::vector<spoolman::ColorChoice> AmsEditOverlay::product_color_choices() const {
+    if (!filament_cache_) {
+        return {};
     }
     // The product the form shows, picked but not yet saved or not.
     SpoolForm shown = form_;
     shown.stage_shown_selection(loaded_catalog());
     const SlotInfo& s = shown.working;
     if (s.brand.empty() || s.material.empty()) {
+        return {};
+    }
+    return spoolman::color_choices(*filament_cache_, s.brand, s.product_name, s.material);
+}
+
+void AmsEditOverlay::fetch_filament_records() {
+    if (filament_cache_ || filament_fetch_pending_ || !spoolman_set_up()) {
         return;
     }
-    if (filament_cache_) {
-        show_color_choices(
-            spoolman::color_choices(*filament_cache_, s.brand, s.product_name, s.material));
-        return;
-    }
-    // The color page covers the editor, which deactivates it: the answer outlives that. A reply
-    // for an earlier request (another product, lane or page opening) is dropped.
+    // Whatever covers the editor deactivates it: the answer outlives that. A reply for an
+    // earlier session is dropped.
+    filament_fetch_pending_ = true;
     const uint64_t request = ++color_choices_request_;
     auto token = object_lifetime_.token();
     api_->spoolman().get_spoolman_filaments(
-        [this, token, request, brand = s.brand, product = s.product_name,
-         material = s.material](const std::vector<FilamentInfo>& filaments) {
-            token.defer([this, request, filaments, brand, product, material]() mutable {
-                if (!overlay_root_ || !subjects_initialized_ || request != color_choices_request_) {
+        [this, token, request](const std::vector<FilamentInfo>& filaments) {
+            token.defer([this, request, filaments]() mutable {
+                if (request != color_choices_request_) {
+                    return;
+                }
+                filament_fetch_pending_ = false;
+                if (!overlay_root_ || !subjects_initialized_ || closed_) {
                     return;
                 }
                 filament_cache_ = std::move(filaments);
                 if (color_page_open_) {
-                    show_color_choices(
-                        spoolman::color_choices(*filament_cache_, brand, product, material));
+                    show_color_choices(product_color_choices());
                 }
+                update_swatch_row();
             });
         },
-        [](const MoonrakerError& err) {
-            spdlog::debug("[AmsEditOverlay] Spoolman filaments for the color page: {}",
-                          err.message);
+        [this, token, request](const MoonrakerError& err) {
+            spdlog::debug("[AmsEditOverlay] Spoolman filaments: {}", err.message);
+            token.defer([this, request]() {
+                if (request == color_choices_request_) {
+                    filament_fetch_pending_ = false;
+                }
+            });
         });
+}
+
+void AmsEditOverlay::load_color_choices() {
+    show_color_choices(product_color_choices());
+    fetch_filament_records();
+}
+
+void AmsEditOverlay::update_swatch_row() {
+    if (!subjects_initialized_ || !overlay_root_) {
+        return;
+    }
+    const bool shown = editor_.state.is_new && save_block(editor_) != SaveBlock::Filament;
+    lv_subject_set_int(&swatch_shown_subject_, shown ? 1 : 0);
+    swatches_.clear();
+    int selected = -1;
+    if (shown) {
+        fetch_filament_records();
+        swatches_ = product_color_choices();
+        const size_t from_spoolman = swatches_.size();
+        for (uint32_t rgb :
+             helix::color_strip(lane_filament_colors(), helix::ColorRecents::Kind::Filament)) {
+            const bool listed =
+                std::any_of(swatches_.begin(), swatches_.begin() + static_cast<long>(from_spoolman),
+                            [rgb](const auto& c) { return c.colors.front() == rgb; });
+            if (!listed) {
+                swatches_.push_back({0, {}, {rgb}, {}, false});
+            }
+        }
+        if (swatches_.size() > kMaxSwatches) {
+            swatches_.resize(kMaxSwatches);
+        }
+        // DECLARATIVE_OK: measured layout. Only the swatches that stand whole beside the
+        // full-page circle are offered.
+        lv_obj_t* row = find_widget("swatch_row");
+        lv_obj_t* more = find_widget("swatch_more");
+        if (row && more) {
+            lv_obj_update_layout(overlay_root_);
+            const int width = lv_obj_get_content_width(row);
+            if (width > 0) {
+                const int fit = helix::whole_chips_in(
+                    width, lv_obj_get_width(more), lv_obj_get_style_pad_column(row, LV_PART_MAIN));
+                swatches_.resize(
+                    std::min(swatches_.size(), static_cast<size_t>(std::max(0, fit - 1))));
+            }
+        }
+        const bool color_set =
+            form_.details_color_set || form_.multi_set || slot_has_colour(form_.working);
+        const int chosen = form_.live_chosen_filament_id();
+        const std::vector<uint32_t> draft = form_.draft_colors();
+        for (size_t i = 0; i < swatches_.size() && color_set; ++i) {
+            const bool match =
+                chosen > 0 ? swatches_[i].filament_id == chosen : swatches_[i].colors == draft;
+            if (match) {
+                selected = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+    s_swatch_colors.ensure_size(kMaxSwatches);
+    s_swatch_multi.ensure_size(kMaxSwatches);
+    s_swatch_clear.ensure_size(kMaxSwatches);
+    for (size_t i = 0; i < swatches_.size(); ++i) {
+        const auto& c = swatches_[i];
+        s_swatch_colors.set_color(i, c.colors.front());
+        s_swatch_multi.set_string(i, c.colors.size() >= 2 ? SpoolForm::join_color_list(c.colors)
+                                                          : std::string());
+        s_swatch_clear.set_int(i, c.translucent ? 1 : 0);
+    }
+    lv_subject_set_int(&swatch_selected_subject_, selected);
+    if (lv_subject_get_int(&swatch_count_subject_) != static_cast<int>(swatches_.size())) {
+        lv_subject_set_int(&swatch_count_subject_, static_cast<int>(swatches_.size()));
+    }
+}
+
+void AmsEditOverlay::handle_swatch(int index) {
+    if (save_running() || index < 0 || index >= static_cast<int>(swatches_.size())) {
+        return;
+    }
+    clear_save_problem();
+    const spoolman::ColorChoice choice = swatches_[static_cast<size_t>(index)];
+    selected_seg_ = 0;
+    const bool locked = lv_subject_get_int(&translucent_locked_subject_) != 0;
+    if (choice.filament_id > 0) {
+        form_.pick_color_choice(choice, multi_color_capable(), /*take_translucent=*/!locked);
+    } else {
+        form_.translucent_set = false;
+        form_.set_draft_colors(choice.colors);
+    }
+    update_color_row();
+    update_summary();
+}
+
+void AmsEditOverlay::open_list_if_unchosen() {
+    if (editor_.state.is_new && save_block(editor_) == SaveBlock::Filament) {
+        open_brand_panel();
+    }
 }
 
 void AmsEditOverlay::handle_color_chip(int index) {
@@ -2860,19 +3015,7 @@ void AmsEditOverlay::open_color_page() {
     cfg.palette = helix::ColorPalette::Filament;
     cfg.strip = helix::ui::ColorStrip::FilamentRecents;
     // The printer's lane colors lead the strip, in lane order.
-    cfg.lead_colors = [] {
-        std::vector<uint32_t> lanes;
-        if (const AmsBackend* backend = AmsState::instance().get_backend()) {
-            const int count = backend->get_system_info().total_slots;
-            for (int i = 0; i < count; ++i) {
-                const SlotInfo lane = backend->get_slot_info(i);
-                if (lane_has_filament(lane) && lane.color_rgb != 0) {
-                    lanes.push_back(lane.color_rgb);
-                }
-            }
-        }
-        return lanes;
-    };
+    cfg.lead_colors = lane_filament_colors;
     const std::vector<uint32_t> colors = form_.draft_colors();
     const uint32_t editing = colors[static_cast<size_t>(
         std::clamp(selected_seg_, 0, (multi_color_editable() ? shown_colors() : 1) - 1))];
@@ -3140,6 +3283,8 @@ void AmsEditOverlay::close_editor() {
     }
     closed_ = true;
     filament_cache_.reset();
+    filament_fetch_pending_ = false;
+    ++color_choices_request_;
     helix::nav::go_back();
 }
 
@@ -3780,9 +3925,16 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_edit_overlay().handle_same_filament(); }},
         {"ams_edit_open_filament_cb",
          [](lv_event_t*) { get_ams_edit_overlay().open_brand_panel(); }},
+        {"ams_edit_swatch_cb",
+         [](lv_event_t* e) {
+             if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().handle_swatch(*i);
+             }
+         }},
         {"ams_edit_brand_chip_cb",
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().panel_touched_ = true;
                  get_ams_edit_overlay().handle_brand_chip(*i);
              }
          }},

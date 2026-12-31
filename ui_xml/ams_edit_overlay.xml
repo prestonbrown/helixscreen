@@ -123,6 +123,13 @@
     <px name="ams_edit_preview_h_small" value="22"/>
     <px name="ams_edit_preview_h_medium" value="24"/>
     <px name="ams_edit_preview_h_large" value="28"/>
+    <!-- The form's color swatches: as tall as its fields, less on the large screens where a
+         lane's rows share the page. -->
+    <px name="ams_edit_swatch_size_micro" value="40"/>
+    <px name="ams_edit_swatch_size_tiny" value="44"/>
+    <px name="ams_edit_swatch_size_small" value="48"/>
+    <px name="ams_edit_swatch_size_medium" value="52"/>
+    <px name="ams_edit_swatch_size_large" value="60"/>
     <!-- The lane strip's color disc and chip floor (the strip scrolls below it). -->
     <px name="lane_disc_micro" value="14"/>
     <px name="lane_disc_tiny" value="16"/>
@@ -341,7 +348,8 @@
         <lv_obj name="temps_line"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
                 style_flex_main_place="end" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
-          <bind_flag_if cond="ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1 and ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0"
+          <!-- The smallest screens give this line to the color row. -->
+          <bind_flag_if cond="ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0 and ((ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1) or (ams_edit_swatch_shown eq 1 and ui_breakpoint eq 0))"
                         flag="hidden"/>
           <!-- The text gives way to the buttons; on the small screens a draft with a label
                printer drops it alone. -->
@@ -387,6 +395,26 @@
           </lv_obj>
         </lv_obj>
 
+        <!-- A new spool's color in one tap: the product's colors Spoolman has, then the lanes'
+             and the recent ones. The circle opens the full color page. -->
+        <lv_obj name="swatch_row"
+                width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
+                scrollable="false" hidden="true">
+          <bind_flag_if_eq subject="ams_edit_swatch_shown" flag="hidden" ref_value="0"/>
+          <lv_obj width="content"
+                  height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
+            <repeat count="ams_edit_swatch_count">
+              <color_swatch index="${i}"
+                            color_subject="ams_edit_swatch_color_${i}" colors_subject="ams_edit_swatch_multi_${i}"
+                            translucent_subject="ams_edit_swatch_clear_${i}" selected_subject="ams_edit_swatch_selected"
+                            callback="ams_edit_swatch_cb" size="#ams_edit_swatch_size" hit="0"/>
+            </repeat>
+          </lv_obj>
+          <custom_color_swatch name="swatch_more"
+                               callback="ams_edit_color_page_cb" size="#ams_edit_swatch_size" hit="0"
+                               reach="#led_ring_reach" ring="styles.led_swatch_ring"/>
+        </lv_obj>
+
         <!-- The rows that open more: the lane's settings, only where one can
              change, and a tracked spool's Spoolman details. Side by side when
              both show, so the page still fits. -->
@@ -398,6 +426,8 @@
                          cond="ui_breakpoint gt 0 or (ams_edit_reset_tag_visible eq 0 and ams_edit_measured_shown eq 0)"/>
           <!-- On the small screens a draft's Print label checkbox takes the foot of the page, and
                these rows give way to it; they return after Save. -->
+          <!-- The smallest screens have no room for them under a new spool's color row either. -->
+          <bind_flag_if cond="ams_edit_adding eq 1 and ui_breakpoint le 1 and ams_edit_lane_count ge 1" flag="hidden"/>
           <bind_flag_if cond="((ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and ((ams_edit_adding eq 0 and ams_edit_is_managed eq 0) or (ams_edit_adding eq 1 and (ams_edit_add_to_spoolman eq 0 or printer_has_spoolman eq 0)))) or (ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1)"
                         flag="hidden"/>
           <!-- "Lane Settings" over what they do now, "Assigned T0 · Pauses on runout". -->
@@ -650,7 +680,7 @@
         <text_small name="draft_note"
                     width="100%" bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted"
                     hidden="true">
-          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0) or (ams_edit_adding eq 0 and ams_edit_dirty eq 1 and ams_edit_save_ready eq 1)"
+          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0) or (ams_edit_adding eq 0 and ams_edit_dirty eq 1 and ams_edit_save_ready eq 1) or (ams_edit_swatch_shown eq 1 and ui_breakpoint eq 0)"
                         flag="hidden"/>
         </text_small>
         <!-- A new spool goes into Spoolman only when this is ticked. -->
