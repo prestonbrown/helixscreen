@@ -70,6 +70,7 @@
 #include "chamber_stall_prompt.h"
 #include "cold_pull_runner.h"
 #if !defined(HELIX_PLATFORM_ESP32)
+#include "load_cell_runner.h"
 #include "rotation_distance_runner.h"
 #include "skew_ring_runner.h"
 #include "tip_forming_runner.h"
@@ -146,6 +147,7 @@ SubjectInitializer::~SubjectInitializer() {
     widgets.unregister_shared_resource<helix::ui::ColdPullRunner>(m_cold_pull_runner.get());
 #if !defined(HELIX_PLATFORM_ESP32)
     widgets.unregister_shared_resource<helix::ui::TipFormRunner>(m_tip_form_runner.get());
+    widgets.unregister_shared_resource<helix::ui::LoadCellRunner>(m_load_cell_runner.get());
     widgets.unregister_shared_resource<helix::ui::RotationDistanceRunner>(
         m_rotation_distance_runner.get());
     widgets.unregister_shared_resource<helix::ui::SkewRingRunner>(m_skew_ring_runner.get());
@@ -160,6 +162,9 @@ void SubjectInitializer::before_disconnect() {
 #if !defined(HELIX_PLATFORM_ESP32)
     if (m_tip_form_runner) {
         m_tip_form_runner->before_disconnect();
+    }
+    if (m_load_cell_runner) {
+        m_load_cell_runner->before_disconnect();
     }
     if (m_rotation_distance_runner) {
         m_rotation_distance_runner->before_disconnect();
@@ -539,6 +544,11 @@ void SubjectInitializer::init_temperature_control(helix::IMoonrakerAPI* api) {
     helix::PanelWidgetManager::instance()
         .register_shared_resource<helix::ui::RotationDistanceRunner>(
             m_rotation_distance_runner.get());
+    // The load cell calibration: its save and restart outlive the overlay.
+    m_load_cell_runner = std::make_unique<helix::ui::LoadCellRunner>(get_printer_state());
+    m_load_cell_runner->init_subjects();
+    helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::LoadCellRunner>(
+        m_load_cell_runner.get());
     // The skew ring: its print and its readings outlive the overlay.
     m_skew_ring_runner = std::make_unique<helix::ui::SkewRingRunner>(get_printer_state());
     m_skew_ring_runner->init_subjects();

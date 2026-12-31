@@ -169,6 +169,9 @@ void MoonrakerClientMock::Impl::apply_written_config() {
             continue;
         }
         const auto sections = section_options(content);
+        if (const auto cell = sections.find("load_cell_probe"); cell != sections.end()) {
+            commit_load_cell(cell->second);
+        }
         if (path == "printer.cfg") {
             // configfile.settings lists a skew profile's axes as numbers.
             skew_sections_ = nlohmann::json::object();

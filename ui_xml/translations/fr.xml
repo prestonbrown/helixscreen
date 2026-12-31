@@ -693,6 +693,7 @@
   <translation tag="Bed heater tuned" fr="Chauffage du plateau réglé"/>
   <translation tag="Bed is Level!" fr="Le plateau est niveau !"/>
   <translation tag="Bed is clear" fr="Le plateau est dégagé"/>
+  <translation tag="Bed is empty" fr="Le plateau est vide"/>
   <translation tag="Bed mesh" fr="Maillage du plateau"/>
   <translation tag="Bed mesh calibration failed: {}" fr="Échec du calibrage du maillage du plateau : {}"/>
   <translation tag="Bed mesh operation timed out" fr="Maillage du plateau — délai dépassé"/>
@@ -1828,6 +1829,7 @@
   <translation tag="Emergency stop pressed" fr="Arrêt d&apos;urgence activé"/>
   <translation tag="Empty" fr="Vide"/>
   <translation tag="Empty slots disable the associated functionality" fr="Les slots vides désactivent la fonctionnalité associée"/>
+  <translation tag="Empty the bed" fr="Videz le plateau"/>
   <translation tag="Empty: feed filament to load" fr="Vide : avancez le filament pour charger"/>
   <translation tag="Empty: insert filament to load" fr="Vide : insérez du filament pour charger"/>
   <translation tag="Enable" fr="Activer"/>
@@ -1898,12 +1900,14 @@
   <translation tag="Enter distance" fr="Saisir la distance"/>
   <translation tag="Enter distance to mark" fr="Saisir la distance"/>
   <translation tag="Enter it again" fr="Saisir à nouveau"/>
+  <translation tag="Enter its weight" fr="Saisissez son poids"/>
   <translation tag="Enter network name" fr="Saisir le nom du réseau"/>
   <translation tag="Enter password" fr="Entrez le mot de passe"/>
   <translation tag="Enter printer IP address first" fr="Entrez d&apos;abord l&apos;adresse IP de l&apos;imprimante"/>
   <translation tag="Enter reading {}" fr="Saisissez la mesure {}"/>
   <translation tag="Enter remaining distance" fr="Saisir la distance"/>
   <translation tag="Enter the IP address and port of your Spoolman server." fr="Entrez l&apos;adresse IP et le port de votre serveur Spoolman."/>
+  <translation tag="Enter weight" fr="Saisir le poids"/>
   <translation tag="Entry" fr="Entrée"/>
   <translation tag="Entry Sensor" fr="Capteur d&apos;entrée"/>
   <translation tag="Entry to Extruder" fr="Entrée vers l&apos;extrudeur"/>
@@ -2376,6 +2380,7 @@
   <translation tag="Follow graph screen" fr="Suivre l&apos;écran du graphique"/>
   <translation tag="Follow your manual to swap the nozzle or hotend." fr="Suivez le manuel pour changer la buse ou le hotend."/>
   <translation tag="For a first Z home: claim the tool you put on the head" fr="Pour une première prise d&apos;origine Z : déclarer l&apos;outil posé sur la tête"/>
+  <translation tag="For example, a full spool on its side, weighed on a kitchen scale." fr="Par exemple, une bobine pleine à plat, pesée sur une balance de cuisine."/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" fr="Pour les matériaux qui demandent une enceinte chaude, comme l&apos;ABS ou l&apos;ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." fr="Pour {0} : {1} en première couche, puis {2}."/>
   <translation tag="For {0}, it is {1}." fr="Pour {0} : {1}."/>
@@ -3204,6 +3209,7 @@
   <translation tag="Load and unload filament at the tool by hand" fr="Chargez et déchargez le filament à la main sur l&apos;outil"/>
   <translation tag="Load canceled: nozzle target dropped" fr="Chargement annulé : la cible de la buse a baissé"/>
   <translation tag="Load canceled: the active tool changed" fr="Chargement annulé : l&apos;outil actif a changé"/>
+  <translation tag="Load cell" fr="Cellule de charge"/>
   <translation tag="Load complete" fr="Chargement terminé"/>
   <translation tag="Load errors" fr="Erreurs de chargement"/>
   <translation tag="Load failed" fr="Échec du chargement"/>
@@ -3442,6 +3448,7 @@
   <translation tag="Measured offsets, read-only" fr="Décalages mesurés, en lecture seule"/>
   <translation tag="Measured pressure advance" fr="Pressure Advance mesuré"/>
   <translation tag="Measured skew: {}" fr="Équerrage mesuré : {}"/>
+  <translation tag="Measured with {} g. Saving restarts Klipper." fr="Mesuré avec {} g. L&apos;enregistrement redémarre Klipper."/>
   <translation tag="Measured {} · reduces ringing and ghosting" fr="Mesuré {} · réduit le ringing et le ghosting"/>
   <translation tag="Measurement incomplete. Try again." fr="Mesure incomplète. Réessayez."/>
   <translation tag="Measures each line itself, repeating until the readings agree" fr="Mesure chaque ligne lui-même et recommence jusqu&apos;à ce que les mesures concordent"/>
@@ -4188,6 +4195,7 @@
   <translation tag="Place image files (PNG, JPEG, BMP, GIF) in config/custom_images/. Max size: 2048×2048 pixels." fr="Placez des fichiers image (PNG, JPEG, BMP, GIF) dans config/custom_images/. Taille max. : 2048×2048 pixels."/>
   <translation tag="Place the PEI sheet back onto the heated bed." fr="Remettez la plaque PEI sur le plateau chauffant."/>
   <translation tag="Place the spools" fr="Posez les bobines"/>
+  <translation tag="Place the weight" fr="Posez le poids"/>
   <translation tag="Placed" fr="Placé"/>
   <translation tag="Plain" fr="Uni"/>
   <translation tag="Plate moves and presets lift to this height first" fr="Les déplacements sur le plateau et les préréglages montent d&apos;abord à cette hauteur"/>
@@ -4552,6 +4560,7 @@
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." fr="Poussez le filament dans la tête jusqu&apos;à ce que l&apos;extrudeur l&apos;entraîne, puis réessayez."/>
   <translation tag="Push the filament into the lane, then feed until the load sensor reads it." fr="Poussez le filament dans la voie, puis avancez jusqu&apos;à ce que le capteur de chargement le détecte."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." fr="Poussez le filament dans {} jusqu&apos;à ce que l&apos;alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n&apos;est pas bloqué, puis réessayez."/>
+  <translation tag="Put a known weight in the middle" fr="Posez un poids connu au centre"/>
   <translation tag="Put it in:" fr="La mettre dans :"/>
   <translation tag="Put the build plate back on the bed." fr="Remettez la plaque d&apos;impression sur le plateau."/>
   <translation tag="Put the build plate back on, aligned, then retry." fr="Remettez la plaque d&apos;impression bien alignée, puis réessayez."/>
@@ -5066,6 +5075,7 @@
   <translation tag="Saved {} mm for {}" fr="{} mm enregistré pour {}"/>
   <translation tag="Saved {} mm, {} mm after Save" fr="Enregistré {} mm, {} mm après enregistrement"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." fr="Enregistré, mais Spoolman est hors ligne, donc pas le prix, l&apos;emplacement, le lot ni les notes."/>
+  <translation tag="Saved, but the printer still says the load cell is not calibrated." fr="Enregistré, mais l&apos;imprimante indique toujours que la cellule de charge n&apos;est pas calibrée."/>
   <translation tag="Saved, but your toolhead&apos;s own limit of {} still applies." fr="Enregistré, mais la limite propre à votre tête d&apos;outil de {} s&apos;applique toujours."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." fr="Enregistré, mais {} n&apos;a pas pu être vidé et affiche encore cette bobine."/>
   <translation tag="Saved. It takes effect at the next Klipper restart." fr="Enregistré. Prend effet au prochain redémarrage de Klipper."/>
@@ -5098,6 +5108,7 @@
   <translation tag="Saving the configuration" fr="Enregistrement de la configuration"/>
   <translation tag="Saving the configuration failed." fr="L&apos;enregistrement de la configuration a échoué."/>
   <translation tag="Saving the configuration..." fr="Enregistrement de la configuration..."/>
+  <translation tag="Saving the load cell calibration..." fr="Enregistrement de la calibration de la cellule de charge..."/>
   <translation tag="Saving the position and parking the toolhead." fr="Enregistrement de la position et parquage de la tête."/>
   <translation tag="Saving to {}" fr="Enregistrement dans {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" fr="L&apos;enregistrement redémarrera Klipper et ANNULERA toute impression active !"/>
@@ -5254,6 +5265,7 @@
   <translation tag="Set by tag reader" fr="Réglé par le lecteur d&apos;étiquettes"/>
   <translation tag="Set duration between 1 and {} minutes" fr="Définissez une durée entre 1 et {} minutes"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." fr="Choisissez la luminosité de l&apos;écran et quand il se met en veille. Vous pourrez tout modifier plus tard dans Paramètres."/>
+  <translation tag="Set it down in the middle of the bed, then enter what it weighs." fr="Posez-le au centre du plateau, puis saisissez son poids."/>
   <translation tag="Set local timezone for time display" fr="Définir le fuseau horaire local pour l&apos;affichage"/>
   <translation tag="Set logging verbosity for troubleshooting" fr="Définir le niveau de détail des logs pour le dépannage"/>
   <translation tag="Set max_accel to your highest." fr="Réglez max_accel sur votre valeur la plus élevée."/>
@@ -5579,6 +5591,7 @@
   <translation tag="Stepper driver {1} reported a fault" fr="Le pilote moteur {1} a signalé un défaut"/>
   <translation tag="Stepper driver {} is overheating" fr="Le pilote du moteur pas à pas {} surchauffe"/>
   <translation tag="Stepper driver {} overheated and shut down" fr="Le pilote du moteur pas à pas {} a surchauffé et s&apos;est arrêté"/>
+  <translation tag="Steps" fr="Étapes"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." fr="Lecture de l&apos;enregistrement des voies de l&apos;imprimante en cours. Réessayez dans un instant."/>
   <translation tag="Still reading the printer&apos;s lane records" fr="Lecture des données de voie de l&apos;imprimante en cours"/>
   <translation tag="Still reading this file. Try again in a moment." fr="Lecture du fichier en cours. Réessayez dans un instant."/>
@@ -5700,6 +5713,7 @@
   <translation tag="Tab" fr="Tab"/>
   <translation tag="Tag Parts" fr="Repérer les éléments"/>
   <translation tag="Tag scan failed" fr="Échec du scan du tag"/>
+  <translation tag="Take everything off the bed, then leave it alone while the printer reads it." fr="Retirez tout du plateau et n&apos;y touchez pas pendant la mesure."/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." fr="Retirez-le une fois froid. Le côté avec la lettre F est l&apos;avant."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." fr="Retirez la plaque PEI du plateau chauffant, puis appuyez sur Suivant. Les têtes d&apos;outil palpent le plateau nu."/>
   <translation tag="Take the build plate off first" fr="Retirez d&apos;abord la plaque d&apos;impression du plateau"/>
@@ -5742,6 +5756,7 @@
   <translation tag="Target Temperature" fr="Température cible"/>
   <translation tag="Target Version" fr="Version cible"/>
   <translation tag="Target humidity" fr="Humidité cible"/>
+  <translation tag="Teaches the sensor under the bed what a weight reads, so Z can home." fr="Apprend au capteur sous le plateau ce que donne un poids, pour que Z puisse faire son origine."/>
   <translation tag="Technical" fr="Technique"/>
   <translation tag="Telemetry" fr="Télémétrie"/>
   <translation tag="Telemetry Data" fr="Données de télémétrie"/>
@@ -5920,6 +5935,7 @@
   <translation tag="The configuration needs a missing module" fr="La configuration nécessite un module manquant"/>
   <translation tag="The connection dropped while filament was moving. Mark the filament again." fr="La connexion a été perdue pendant que le filament bougeait. Marquez à nouveau le filament."/>
   <translation tag="The connection to Klipper was lost" fr="La connexion à Klipper a été perdue"/>
+  <translation tag="The connection to the printer dropped." fr="La connexion à l&apos;imprimante a été perdue."/>
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." fr="La carte contrôleur n&apos;a pas pu suivre la fréquence de pas demandée, généralement parce que des micropas élevés s&apos;ajoutent à une vitesse élevée, ou parce que l&apos;hôte s&apos;est figé."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." fr="Les cartes contrôleur sur lesquelles tourne Klipper. Consultez leur charge dans les paramètres système."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." fr="Les courses de refroidissement se font dans la bande bleue. Elle doit rester dans le dissipateur."/>
@@ -6049,6 +6065,7 @@
   <translation tag="The left RFID reader in this CFS unit may need service" fr="Le lecteur RFID gauche de cette unité CFS nécessite peut-être une intervention"/>
   <translation tag="The lever releases the feeder&apos;s grip on the strand." fr="Le levier relâche la prise de l&apos;alimentateur sur le brin."/>
   <translation tag="The linked spool says {}." fr="La bobine liée indique {}."/>
+  <translation tag="The load cell is calibrated." fr="La cellule de charge est calibrée."/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." fr="La cellule de charge a mesuré {1} g sur le plateau : la buse a heurté l&apos;impression ou une pièce s&apos;est détachée. Pendant une impression, le firmware arrête l&apos;imprimante."/>
   <translation tag="The load cell would not zero" fr="La cellule de charge ne se met pas à zéro"/>
   <translation tag="The load failed without a more specific reason." fr="Le chargement a échoué sans raison plus précise."/>
@@ -6164,6 +6181,7 @@
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." fr="L&apos;imprimante extrude dans un coin et répète jusqu&apos;à ce que les mesures concordent. Vous ne jugez rien à l&apos;œil."/>
   <translation tag="The printer extrudes slowly, then you measure again" fr="L&apos;imprimante extrude lentement, puis vous mesurez à nouveau"/>
   <translation tag="The printer finishes this measurement on its own." fr="L&apos;imprimante termine cette mesure d&apos;elle-même."/>
+  <translation tag="The printer gave no reading. Try again." fr="L&apos;imprimante n&apos;a donné aucune mesure. Réessayez."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" fr="L&apos;imprimante a arrêté cette impression et ne peut pas la reprendre. Redémarrer depuis le début ?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." fr="L&apos;imprimante n&apos;a pas encore répondu à l&apos;annulation. Elle s&apos;arrête dès que sa séquence de démarrage est terminée."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." fr="L&apos;imprimante n&apos;a pas confirmé le changement. Utilisez l&apos;arrêt d&apos;urgence si la buse est trop basse."/>
@@ -6258,6 +6276,8 @@
   <translation tag="The probe was already triggered before the move started." fr="La sonde était déjà déclenchée avant le début du déplacement."/>
   <translation tag="The probe was used before the printer was homed." fr="La sonde a été utilisée avant la prise d&apos;origine de l&apos;imprimante."/>
   <translation tag="The queue prints this .3mf&apos;s default plate. Print this plate from here instead." fr="La file d&apos;attente imprime la plaque par défaut de ce .3mf. Imprimez cette plaque d&apos;ici."/>
+  <translation tag="The reading did not change. Check that the weight rests on the bed." fr="La mesure n&apos;a pas changé. Vérifiez que le poids repose sur le plateau."/>
+  <translation tag="The reading moved. Set the weight down again and retry." fr="La mesure a bougé. Reposez le poids et réessayez."/>
   <translation tag="The readings contradict each other. Measure the four inside spots again." fr="Les mesures se contredisent. Remesurez les quatre emplacements intérieurs."/>
   <translation tag="The readings contradict each other. Measure the four outside spots again." fr="Les mesures se contredisent. Remesurez les quatre emplacements extérieurs."/>
   <translation tag="The readings typed so far are dropped." fr="Les mesures déjà saisies sont abandonnées."/>
@@ -6631,12 +6651,15 @@
   <translation tag="Too high" fr="Trop haut"/>
   <translation tag="Too high: lines not sticking" fr="Trop haut : n&apos;accroche pas"/>
   <translation tag="Too humid" fr="Trop humide"/>
+  <translation tag="Too light for this printer. Use a heavier weight." fr="Trop léger pour cette imprimante. Utilisez un poids plus lourd."/>
+  <translation tag="Too light for this printer. Use at least {} g." fr="Trop léger pour cette imprimante. Utilisez au moins {} g."/>
   <translation tag="Too little" fr="Trop peu"/>
   <translation tag="Too low" fr="Trop bas"/>
   <translation tag="Too low: scraped, see-through" fr="Trop bas : raclée, translucide"/>
   <translation tag="Too many wrong PINs.&#10;Try again in {}" fr="Trop de PIN incorrects.&#10;Réessayez dans {}"/>
   <translation tag="Too much" fr="Trop"/>
   <translation tag="Too much filament for one move" fr="Trop de filament pour un seul déplacement"/>
+  <translation tag="Too much load: the sensor is at its limit." fr="Charge trop forte : le capteur est à sa limite."/>
   <translation tag="Tool" fr="Outil"/>
   <translation tag="Tool Change Failed" fr="Échec du changement d&apos;outil"/>
   <translation tag="Tool Changer" fr="Changeur d&apos;outils"/>
@@ -7070,6 +7093,7 @@
   <translation tag="Webcam" fr="Webcam"/>
   <translation tag="Website (optional)" fr="Site web (facultatif)"/>
   <translation tag="Week" fr="Semaine"/>
+  <translation tag="Weight" fr="Poids"/>
   <translation tag="Weight data is synced from Spoolman to display remaining filament. Changes are also synced when prints start, pause, or complete." fr="Les données de poids sont synchronisées depuis Spoolman pour afficher le filament restant. Les modifications sont également synchronisées au démarrage, à la pause ou à la fin des impressions."/>
   <translation tag="Welcome to HelixScreen" fr="Bienvenue sur HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." fr="{} dépassée de {:.1f} Hz. Revenez un peu."/>
@@ -7414,6 +7438,7 @@
   <translation tag="needs" fr="nécessite"/>
   <translation tag="needs a caliper" fr="pied à coulisse requis"/>
   <translation tag="needs a caliper and a marker" fr="nécessite un pied à coulisse et un marqueur"/>
+  <translation tag="needs about 1 kg" fr="nécessite environ 1 kg"/>
   <translation tag="needs approval" fr="approbation requise"/>
   <translation tag="needs you" fr="a besoin de vous"/>
   <translation tag="never" fr="jamais"/>

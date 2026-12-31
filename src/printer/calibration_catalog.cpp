@@ -37,6 +37,8 @@ constexpr size_t kBuiltinCount = kStepCount - kRoutineCount;
 
 // clang-format off
 constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
+    {StepKind::LoadCell, "load_cell", TR_NOOP("Load cell"), Tier::OnRequest, 5,
+     false, false, false, true, kPrereqBedClear},
     {StepKind::ZOffset, "z_offset", TR_NOOP("Z offset"), Tier::Recommended, 5,
      false, false, true, false, kPrereqBedClear | kPrereqBuildPlate},
     {StepKind::Heaters, "heaters", TR_NOOP("Heaters"), Tier::Recommended, 10,
@@ -145,6 +147,8 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
         return in.max_flow_test_fits;
     case StepKind::WallSpeed:
         return in.wall_speed_test_fits;
+    case StepKind::LoadCell:
+        return in.load_cell_calibrated.has_value();
     }
     return false;
 }
@@ -277,6 +281,10 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
             if (id == row.id) {
                 s.tier = tier;
             }
+        }
+        // Z will not home on an uncalibrated load cell, whatever the database says.
+        if (row.kind == StepKind::LoadCell && !*in.load_cell_calibrated) {
+            s.tier = Tier::Required;
         }
         if (row.kind == StepKind::Heaters) {
             // Tuning that works needs no new run; only a heater with none does.

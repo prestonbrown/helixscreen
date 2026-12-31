@@ -45,6 +45,7 @@ enum class StepKind : uint8_t {
     TestCube,              ///< a 25 mm cube to measure and look at
     MaxFlow,               ///< the most the hotend melts, read off a test print
     WallSpeed,             ///< the outer wall speeds that show no fine lines, read off a test print
+    LoadCell,              ///< the bed load cell's counts per gram, from a known weight
 };
 
 /// How much a step matters on this printer. Order is significance: Required first.
@@ -104,6 +105,8 @@ using TierOverride = std::pair<std::string, Tier>;
 /// Everything the catalog needs to know about one printer.
 struct CatalogInputs {
     bool has_probe = false;
+    /// A load cell probe's is_calibrated; unset on a printer that reports none.
+    std::optional<bool> load_cell_calibrated;
     bool has_bed_mesh = false;
     bool has_accelerometer = false;
     /// Only the firmware's own routine can measure this printer's input shapers
@@ -161,7 +164,7 @@ struct CatalogInputs {
 /// How many firmware routines calibration_routines.h knows.
 inline constexpr size_t kRoutineCount = 5;
 /// How many steps the catalog knows: the firmware routines, then its own.
-inline constexpr size_t kStepCount = kRoutineCount + 18;
+inline constexpr size_t kStepCount = kRoutineCount + 19;
 /// Every step id the catalog knows, in run order, whatever the printer has.
 [[nodiscard]] const std::array<const char*, kStepCount>& all_step_ids();
 /// The untranslated English name of the step @p id, or nullptr for an unknown id.

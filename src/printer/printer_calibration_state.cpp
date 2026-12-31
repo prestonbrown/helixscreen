@@ -43,6 +43,8 @@ void PrinterCalibrationState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT_VOLATILE(manual_probe_z_position, 0, subjects_, volatile_,
                               register_xml); // Z position in microns
 
+    INIT_SUBJECT_INT(load_cell_calibrated, -1, subjects_, register_xml); // -1 = no load cell
+
     // Motor enabled state (from toolhead.homed_axes - defaults to enabled).
     // NOT Klippy-volatile: right after a Klipper shutdown the steppers are
     // affirmatively de-energized, so a stale 0 is correct, not stale. Resetting
@@ -100,6 +102,12 @@ void PrinterCalibrationState::update_from_status(const nlohmann::json& status) {
             int z_microns = static_cast<int>(z_mm * 1000.0);
             lv_subject_set_int(&manual_probe_z_position_, z_microns);
             spdlog::trace("[PrinterCalibrationState] Manual probe Z: {:.3f}mm", z_mm);
+        }
+    }
+
+    if (const auto* probe = json_util::find_member(status, "load_cell_probe")) {
+        if (const auto calibrated = json_util::read_field<bool>(*probe, "is_calibrated")) {
+            lv_subject_set_int(&load_cell_calibrated_, *calibrated ? 1 : 0);
         }
     }
 

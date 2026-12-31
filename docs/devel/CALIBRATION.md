@@ -53,6 +53,8 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | `include/rotation_distance_flow.h`, `src/calibration/rotation_distance_flow.cpp` | `rotation_distance::Flow`: events in, actions out |
 | `include/rotation_distance_runner.h`, `src/ui/calibration/rotation_distance_runner.cpp` | `RotationDistanceRunner`: applies the flow's actions, owns the heat and the save, publishes `rot_dist_*` |
 | `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `src/ui/calibration/ui_rotation_distance_sketch.cpp` | Calibration -> Rotation distance |
+| `include/load_cell_calibration.h`, `src/calibration/load_cell_flow.cpp` | `load_cell::Flow`: the firmware's two console answers, and events in, actions out |
+| `include/load_cell_runner.h`, `src/ui/calibration/load_cell_runner.cpp`, `src/ui/calibration/ui_load_cell_overlay.cpp`, `ui_xml/load_cell_overlay.xml` | Calibration -> Load cell |
 | `include/skew_ring.h`, `src/calibration/skew_ring.cpp` | Skew ring: the ring's geometry and the arithmetic from eight lengths to skew, shrinkage and wall offset. No LVGL |
 | `include/skew_ring_session.h`, `src/calibration/skew_ring_session.cpp` | The readings: which spot is next, the third reading, what to measure again. Stored as they are typed |
 | `include/toolpath_print.h`, `src/calibration/toolpath_print.cpp` | A shipped toolpath (`toolpath::Model`) adapted to this printer. No LVGL |
@@ -108,6 +110,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `belt_tension` | Belt tension | Recommended | the same |
 | `cutter` | Cutter position | Recommended | the same |
 | `probe_scan_calibration` | Probe scan calibration | Recommended | the same |
+| `load_cell` | Load cell | Required while uncalibrated, else OnRequest | `load_cell_probe` reports `is_calibrated` |
 | `z_offset` | Z offset | Recommended | a probe, the offset would hold (`z_offset_cal_refused()`: not re-applied per head, not dropped by the firmware at the next print), and the tool offset calibration does not already set the reference tool's Z |
 | `heaters` | Heaters | Recommended | always |
 | `bed_mesh` | Bed mesh | Recommended | `HasBedMesh` |
@@ -990,6 +993,19 @@ marked and fed by hand. A tool change during the run ends it, since `G1 E` moves
 extruder.
 
 Each extruder section is measured on its own. The firmware (ESP32) build leaves the screen out.
+
+## Load Cell
+
+Calibration -> Load cell teaches a `[load_cell_probe]` what a weight reads: `TARE` on an empty
+bed, then `CALIBRATE GRAMS=n` with a known weight. Klipper refuses to home Z until it has.
+Nothing on the screen moves an axis or heats. The guided run does not include it.
+
+**Saving.** An accepted value goes through `ACCEPT` and the normal save with restart. Klipper
+refuses a weight that moves the reading less than 1% of the sensor's range, which on a 300 kg
+cell is about 3 kg, though the counts per gram it prints are good far below that. When that is
+the only refusal, the screen reads the weight twice (within 2%) and writes `counts_per_gram` and
+`reference_tare_counts` to the config itself. A sensor with one tare count per channel cannot be
+written from the console's single number, so there the screen names the weight needed.
 
 ## The First-Layer Coach
 

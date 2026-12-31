@@ -494,6 +494,9 @@ src/printer/tip_forming_flow.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/tip_forming_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_tip_forming_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_tip_forming_sketch.cpp  # not in the v1 Core+AMS cut
+src/calibration/load_cell_flow.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/load_cell_runner.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_load_cell_overlay.cpp  # not in the v1 Core+AMS cut
 src/calibration/rotation_distance_flow.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/rotation_distance_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_rotation_distance_overlay.cpp  # not in the v1 Core+AMS cut

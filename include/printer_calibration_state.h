@@ -62,6 +62,9 @@ class PrinterCalibrationState {
     /// deinit_subjects() leaves alone. PrinterState::clear_printer_data() runs it.
     void clear_data() {
         busy_queue_toast_shown_.store(false, std::memory_order_relaxed);
+        if (subjects_initialized_) {
+            lv_subject_set_int(&load_cell_calibrated_, -1);
+        }
         // The debounced view of idle_timeout.printing is not a subject; latched,
         // it makes is_blocking_operation_active() read true for the next printer.
         idle_timeout_busy_.set_printing(false);
@@ -108,6 +111,17 @@ class PrinterCalibrationState {
      */
     lv_subject_t* get_manual_probe_z_position_subject() {
         return &manual_probe_z_position_;
+    }
+
+    /// The load cell probe's is_calibrated: -1 none reported, 0 no, 1 yes.
+    lv_subject_t* get_load_cell_calibrated_subject() {
+        return &load_cell_calibrated_;
+    }
+
+    /// The same value; -1 before the subjects exist. Main thread only.
+    [[nodiscard]] int load_cell_calibrated() const {
+        auto* self = const_cast<PrinterCalibrationState*>(this);
+        return subjects_initialized_ ? lv_subject_get_int(&self->load_cell_calibrated_) : -1;
     }
 
     /**
@@ -251,6 +265,8 @@ class PrinterCalibrationState {
     // Manual probe subjects (for Z-offset calibration)
     helix::Subject manual_probe_active_{};     // 0=inactive, 1=active (PROBE_CALIBRATE running)
     helix::Subject manual_probe_z_position_{}; // Z position * 1000 (for 0.001mm resolution)
+
+    helix::Subject load_cell_calibrated_{}; // -1 none, 0 uncalibrated, 1 calibrated
 
     // Motor enabled state (from idle_timeout.state)
     helix::Subject motors_enabled_{}; // 0=disabled (Idle), 1=enabled (Ready/Printing)

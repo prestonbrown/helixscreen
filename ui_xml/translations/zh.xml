@@ -686,6 +686,7 @@
   <translation tag="Bed heater tuned" zh="热床加热器已调校"/>
   <translation tag="Bed is Level!" zh="热床已水平！"/>
   <translation tag="Bed is clear" zh="热床已清空"/>
+  <translation tag="Bed is empty" zh="热床已清空"/>
   <translation tag="Bed mesh" zh="热床网格"/>
   <translation tag="Bed mesh calibration failed: {}" zh="热床网格校准失败：{}"/>
   <translation tag="Bed mesh operation timed out" zh="热床网格操作超时"/>
@@ -1820,6 +1821,7 @@
   <translation tag="Emergency stop pressed" zh="已按下紧急停止"/>
   <translation tag="Empty" zh="空"/>
   <translation tag="Empty slots disable the associated functionality" zh="空槽位将禁用相关功能"/>
+  <translation tag="Empty the bed" zh="清空热床"/>
   <translation tag="Empty: feed filament to load" zh="空：送入耗材以加载"/>
   <translation tag="Empty: insert filament to load" zh="空：插入耗材以加载"/>
   <translation tag="Enable" zh="启用"/>
@@ -1890,12 +1892,14 @@
   <translation tag="Enter distance" zh="输入距离"/>
   <translation tag="Enter distance to mark" zh="输入到标记的距离"/>
   <translation tag="Enter it again" zh="重新输入"/>
+  <translation tag="Enter its weight" zh="输入它的重量"/>
   <translation tag="Enter network name" zh="输入网络名称"/>
   <translation tag="Enter password" zh="输入密码"/>
   <translation tag="Enter printer IP address first" zh="请先输入打印机 IP 地址"/>
   <translation tag="Enter reading {}" zh="输入读数 {}"/>
   <translation tag="Enter remaining distance" zh="输入剩余距离"/>
   <translation tag="Enter the IP address and port of your Spoolman server." zh="输入 Spoolman 服务器的 IP 地址和端口。"/>
+  <translation tag="Enter weight" zh="输入重量"/>
   <translation tag="Entry" zh="入口"/>
   <translation tag="Entry Sensor" zh="入口传感器"/>
   <translation tag="Entry to Extruder" zh="入口至挤出机"/>
@@ -2368,6 +2372,7 @@
   <translation tag="Follow graph screen" zh="跟随图表屏幕"/>
   <translation tag="Follow your manual to swap the nozzle or hotend." zh="按手册更换喷嘴或热端。"/>
   <translation tag="For a first Z home: claim the tool you put on the head" zh="首次Z轴归零时：登记您装在打印头上的工具"/>
+  <translation tag="For example, a full spool on its side, weighed on a kitchen scale." zh="例如：一卷平放的整盘耗材，用厨房秤称过重量。"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" zh="适用于需要温暖机箱的材料，如 ABS 或 ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." zh="用于{0}时首层为 {1}，之后为 {2}。"/>
   <translation tag="For {0}, it is {1}." zh="用于{0}时为 {1}。"/>
@@ -3196,6 +3201,7 @@
   <translation tag="Load and unload filament at the tool by hand" zh="请在工具上手动装入和卸载耗材"/>
   <translation tag="Load canceled: nozzle target dropped" zh="加载已取消：喷嘴目标温度已降低"/>
   <translation tag="Load canceled: the active tool changed" zh="加载已取消：活动工具已更改"/>
+  <translation tag="Load cell" zh="称重传感器"/>
   <translation tag="Load complete" zh="装载完成"/>
   <translation tag="Load errors" zh="加载错误"/>
   <translation tag="Load failed" zh="装载失败"/>
@@ -3434,6 +3440,7 @@
   <translation tag="Measured offsets, read-only" zh="已测量的偏移，只读"/>
   <translation tag="Measured pressure advance" zh="测得的压力提前"/>
   <translation tag="Measured skew: {}" zh="测得偏斜：{}"/>
+  <translation tag="Measured with {} g. Saving restarts Klipper." zh="使用 {} g 测得。保存后 Klipper 将重启。"/>
   <translation tag="Measured {} · reduces ringing and ghosting" zh="测量于 {} · 减少振纹和重影"/>
   <translation tag="Measurement incomplete. Try again." zh="测量未完成。请重试。"/>
   <translation tag="Measures each line itself, repeating until the readings agree" zh="自动测量每条线，重复直到读数一致"/>
@@ -4180,6 +4187,7 @@
   <translation tag="Place image files (PNG, JPEG, BMP, GIF) in config/custom_images/. Max size: 2048×2048 pixels." zh="将图片文件 (PNG, JPEG, BMP, GIF) 放入 config/custom_images/。最大尺寸: 2048×2048 像素。"/>
   <translation tag="Place the PEI sheet back onto the heated bed." zh="请将 PEI 板放回加热床。"/>
   <translation tag="Place the spools" zh="放置料盘"/>
+  <translation tag="Place the weight" zh="放上重物"/>
   <translation tag="Placed" zh="已放置"/>
   <translation tag="Plain" zh="纯色"/>
   <translation tag="Plate moves and presets lift to this height first" zh="热床上的移动和预设会先抬升到此高度"/>
@@ -4544,6 +4552,7 @@
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
   <translation tag="Push the filament into the lane, then feed until the load sensor reads it." zh="将耗材推入耗材通道，然后送料，直到加载传感器检测到。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
+  <translation tag="Put a known weight in the middle" zh="将已知重量的物体放在中央"/>
   <translation tag="Put it in:" zh="放入："/>
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
@@ -5058,6 +5067,7 @@
   <translation tag="Saved {} mm for {}" zh="已将 {} mm 保存到 {}"/>
   <translation tag="Saved {} mm, {} mm after Save" zh="已保存 {} mm，保存后 {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." zh="已保存，但 Spoolman 离线，因此价格、位置、批次和备注未保存。"/>
+  <translation tag="Saved, but the printer still says the load cell is not calibrated." zh="已保存，但打印机仍报告称重传感器未校准。"/>
   <translation tag="Saved, but your toolhead&apos;s own limit of {} still applies." zh="已保存，但工具头自身的上限 {} 仍然有效。"/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." zh="已保存，但无法清除 {}，它仍显示此料盘。"/>
   <translation tag="Saved. It takes effect at the next Klipper restart." zh="已保存。将在下次 Klipper 重启后生效。"/>
@@ -5090,6 +5100,7 @@
   <translation tag="Saving the configuration" zh="正在保存配置"/>
   <translation tag="Saving the configuration failed." zh="保存配置失败。"/>
   <translation tag="Saving the configuration..." zh="正在保存配置..."/>
+  <translation tag="Saving the load cell calibration..." zh="正在保存称重传感器校准..."/>
   <translation tag="Saving the position and parking the toolhead." zh="正在保存位置并驻留工具头。"/>
   <translation tag="Saving to {}" zh="正在保存到 {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" zh="保存将重启 Klipper 并取消任何正在进行的打印！"/>
@@ -5246,6 +5257,7 @@
   <translation tag="Set by tag reader" zh="由标签读取器设置"/>
   <translation tag="Set duration between 1 and {} minutes" zh="请设置 1 到 {} 分钟之间的时长"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." zh="设置屏幕亮度以及何时休眠。以后可在“设置”中更改。"/>
+  <translation tag="Set it down in the middle of the bed, then enter what it weighs." zh="将它放在热床中央，然后输入它的重量。"/>
   <translation tag="Set local timezone for time display" zh="设置本地时区以显示时间"/>
   <translation tag="Set logging verbosity for troubleshooting" zh="设置日志详细级别以便故障排除"/>
   <translation tag="Set max_accel to your highest." zh="请将 max_accel 设为你的最高值。"/>
@@ -5571,6 +5583,7 @@
   <translation tag="Stepper driver {1} reported a fault" zh="步进驱动 {1} 报告故障"/>
   <translation tag="Stepper driver {} is overheating" zh="步进电机驱动器 {} 过热"/>
   <translation tag="Stepper driver {} overheated and shut down" zh="步进电机驱动器 {} 过热并已关闭"/>
+  <translation tag="Steps" zh="步骤"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." zh="仍在读取打印机的耗材通道记录，请稍后再试。"/>
   <translation tag="Still reading the printer&apos;s lane records" zh="仍在读取打印机的耗材通道记录"/>
   <translation tag="Still reading this file. Try again in a moment." zh="仍在读取此文件，请稍后再试。"/>
@@ -5692,6 +5705,7 @@
   <translation tag="Tab" zh="Tab"/>
   <translation tag="Tag Parts" zh="标记部件"/>
   <translation tag="Tag scan failed" zh="标签扫描失败"/>
+  <translation tag="Take everything off the bed, then leave it alone while the printer reads it." zh="移走热床上的所有物品，打印机读数期间不要触碰。"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." zh="冷却后取下。带字母 F 的一侧为正面。"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." zh="从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。"/>
   <translation tag="Take the build plate off first" zh="先将打印板从热床上取下"/>
@@ -5734,6 +5748,7 @@
   <translation tag="Target Temperature" zh="目标温度"/>
   <translation tag="Target Version" zh="目标版本"/>
   <translation tag="Target humidity" zh="目标湿度"/>
+  <translation tag="Teaches the sensor under the bed what a weight reads, so Z can home." zh="让热床下的传感器记住重量对应的读数，使 Z 轴可以归位。"/>
   <translation tag="Technical" zh="等宽"/>
   <translation tag="Telemetry" zh="遥测"/>
   <translation tag="Telemetry Data" zh="遥测数据"/>
@@ -5912,6 +5927,7 @@
   <translation tag="The configuration needs a missing module" zh="配置需要一个缺失的模块"/>
   <translation tag="The connection dropped while filament was moving. Mark the filament again." zh="耗材移动时连接中断。请重新标记耗材。"/>
   <translation tag="The connection to Klipper was lost" zh="与 Klipper 的连接已断开"/>
+  <translation tag="The connection to the printer dropped." zh="与打印机的连接已断开。"/>
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." zh="控制板跟不上所要求的步进速率，通常是高细分配合高速度，或主机卡顿。"/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." zh="运行 Klipper 的控制板。在系统设置中查看其负载。"/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." zh="冷却行程在蓝色区间内进行，该区间应位于散热器内部。"/>
@@ -6041,6 +6057,7 @@
   <translation tag="The left RFID reader in this CFS unit may need service" zh="此 CFS 单元的左侧 RFID 读取器可能需要维修"/>
   <translation tag="The lever releases the feeder&apos;s grip on the strand." zh="拨杆会松开送料器对耗材的夹持。"/>
   <translation tag="The linked spool says {}." zh="关联的料盘显示为 {}。"/>
+  <translation tag="The load cell is calibrated." zh="称重传感器已校准。"/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." zh="称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。"/>
   <translation tag="The load cell would not zero" zh="称重传感器无法归零"/>
   <translation tag="The load failed without a more specific reason." zh="装载失败，无更具体的原因。"/>
@@ -6156,6 +6173,7 @@
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." zh="打印机在角落挤出并重复，直到读数一致为止。你无需用肉眼判断任何东西。"/>
   <translation tag="The printer extrudes slowly, then you measure again" zh="打印机缓慢挤出，然后重新测量"/>
   <translation tag="The printer finishes this measurement on its own." zh="打印机会自行完成这次测量。"/>
+  <translation tag="The printer gave no reading. Try again." zh="打印机没有给出读数。请重试。"/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" zh="打印机已停止此打印且无法恢复。从头重新开始？"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." zh="打印机尚未响应取消。启动流程完成后会停止。"/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." zh="打印机尚未确认此更改。如果喷嘴太低，请使用紧急停止。"/>
@@ -6250,6 +6268,8 @@
   <translation tag="The probe was already triggered before the move started." zh="移动开始前探针已处于触发状态。"/>
   <translation tag="The probe was used before the printer was homed." zh="在打印机归位前使用了探针。"/>
   <translation tag="The queue prints this .3mf&apos;s default plate. Print this plate from here instead." zh="队列会打印此 .3mf 的默认板。请直接从这里打印此板。"/>
+  <translation tag="The reading did not change. Check that the weight rests on the bed." zh="读数没有变化。请检查重物是否压在热床上。"/>
+  <translation tag="The reading moved. Set the weight down again and retry." zh="读数发生了漂移。请重新放好重物后重试。"/>
   <translation tag="The readings contradict each other. Measure the four inside spots again." zh="读数相互冲突。请重新测量内侧四处。"/>
   <translation tag="The readings contradict each other. Measure the four outside spots again." zh="读数相互冲突。请重新测量外侧四处。"/>
   <translation tag="The readings typed so far are dropped." zh="目前已输入的读数将被丢弃。"/>
@@ -6623,12 +6643,15 @@
   <translation tag="Too high" zh="太高"/>
   <translation tag="Too high: lines not sticking" zh="太高：线条不粘"/>
   <translation tag="Too humid" zh="湿度过高"/>
+  <translation tag="Too light for this printer. Use a heavier weight." zh="对这台打印机来说太轻。请使用更重的物体。"/>
+  <translation tag="Too light for this printer. Use at least {} g." zh="对这台打印机来说太轻。请至少使用 {} g。"/>
   <translation tag="Too little" zh="太少"/>
   <translation tag="Too low" zh="太低"/>
   <translation tag="Too low: scraped, see-through" zh="太低：刮擦、透光"/>
   <translation tag="Too many wrong PINs.&#10;Try again in {}" zh="PIN 错误次数过多。&#10;请在 {} 后重试"/>
   <translation tag="Too much" zh="太多"/>
   <translation tag="Too much filament for one move" zh="单次移动的耗材过多"/>
+  <translation tag="Too much load: the sensor is at its limit." zh="负载过大：传感器已到极限。"/>
   <translation tag="Tool" zh="工具"/>
   <translation tag="Tool Change Failed" zh="工具切换失败"/>
   <translation tag="Tool Changer" zh="换刀器"/>
@@ -7062,6 +7085,7 @@
   <translation tag="Webcam" zh="摄像头"/>
   <translation tag="Website (optional)" zh="网站（可选）"/>
   <translation tag="Week" zh="周"/>
+  <translation tag="Weight" zh="重量"/>
   <translation tag="Weight data is synced from Spoolman to display remaining filament. Changes are also synced when prints start, pause, or complete." zh="重量数据从 Spoolman 同步以显示剩余耗材。打印开始、暂停或完成时也会同步更改。"/>
   <translation tag="Welcome to HelixScreen" zh="欢迎使用 HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." zh="超过 {} {:.1f} Hz。请稍微回调。"/>
@@ -7406,6 +7430,7 @@
   <translation tag="needs" zh="需要"/>
   <translation tag="needs a caliper" zh="需要卡尺"/>
   <translation tag="needs a caliper and a marker" zh="需要卡尺和标记工具"/>
+  <translation tag="needs about 1 kg" zh="需要约 1 kg"/>
   <translation tag="needs approval" zh="需要批准"/>
   <translation tag="needs you" zh="需要您参与"/>
   <translation tag="never" zh="从未"/>

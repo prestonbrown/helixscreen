@@ -12,6 +12,7 @@
 #include "i_moonraker_sub_apis.h"
 #include "moonraker_types.h"
 #include "pid_calibrate_tolerance.h"
+#include "printer_calibration_state.h"
 #include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
@@ -62,6 +63,12 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
 
     CatalogInputs in;
     in.has_probe = has(Capability::HasProbe);
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The firmware's build leaves the load cell screen out.
+    if (const int calibrated = state.calibration_state().load_cell_calibrated(); calibrated >= 0) {
+        in.load_cell_calibrated = calibrated != 0;
+    }
+#endif
     in.has_bed_mesh = has(Capability::HasBedMesh);
     in.has_accelerometer = has(Capability::HasAccelerometer);
     in.routines = available_routine_ids(state.get_discovery());
