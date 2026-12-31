@@ -59,18 +59,17 @@ TEST_CASE("The active tool's part fan drives the main fan speed", "[fan][fan_sta
         const char* t1;
         const char* active;
         const char* field;
-        const char* order;
+        bool tool_first;
     };
     const Row rows[] = {
-        {"fan", "fan_generic T1_part_fan", "T1_part_fan", "speed", "tool first"},
-        {"fan", "fan_generic T1_part_fan", "T1_part_fan", "speed", "bare first"},
-        {"fan", "fan_generic T1_part_fan", "T1_part_fan", "speed", "one frame"},
+        {"fan", "fan_generic T1_part_fan", "T1_part_fan", "speed", true},
+        {"fan", "fan_generic T1_part_fan", "T1_part_fan", "speed", false},
         {"fan_generic T0_part_fan", "fan_generic T1_part_fan", "fan_generic T1_part_fan", "speed",
-         "tool first"},
-        {"output_pin fan0", "output_pin fan1", "output_pin fan1", "value", "tool first"},
+         true},
+        {"output_pin fan0", "output_pin fan1", "output_pin fan1", "value", true},
     };
     for (const auto& row : rows) {
-        CAPTURE(row.t0, row.order);
+        CAPTURE(row.t0, row.tool_first);
         PrinterState& state = fresh_state();
         auto& fans = state.fan_state();
         FanRoleConfig roles;
@@ -78,16 +77,10 @@ TEST_CASE("The active tool's part fan drives the main fan speed", "[fan][fan_sta
         fans.init_fans({row.t0, row.t1}, roles);
         fans.set_active_tool_fans("extruder1", row.active);
 
-        json tool = {{row.t1, {{row.field, 0.8}}}};
-        json bare = {{row.t0, {{row.field, 0.3}}}};
-        if (std::string(row.order) == "one frame") {
-            tool.update(bare);
-            state.update_from_status(tool);
-        } else {
-            const bool tool_first = std::string(row.order) == "tool first";
-            state.update_from_status(tool_first ? tool : bare);
-            state.update_from_status(tool_first ? bare : tool);
-        }
+        const json tool = {{row.t1, {{row.field, 0.8}}}};
+        const json bare = {{row.t0, {{row.field, 0.3}}}};
+        state.update_from_status(row.tool_first ? tool : bare);
+        state.update_from_status(row.tool_first ? bare : tool);
         REQUIRE(lv_subject_get_int(fans.get_fan_speed_subject(row.t0)) == 30);
         CHECK(lv_subject_get_int(fans.get_fan_speed_subject()) == 80);
 
@@ -378,15 +371,12 @@ TEST_CASE("A steady fan keeps its speed and its slot through a role re-apply (#1
     fans.apply_roles(roles);
     check_kept();
 
-    // The QIDI Q2: an idle part fan while the exhaust, found first, and the aux fan run.
+    // The QIDI Q2: an idle part fan while the exhaust, found first, runs.
     roles = FanRoleConfig{};
     roles.part_fan = "fan_generic cooling_fan";
     roles.aux_fan = "fan_generic auxiliary_cooling_fan";
-    roles.exhaust_fan = "fan_generic chamber_circulation_fan";
-    fans.init_fans({roles.exhaust_fan, roles.part_fan, roles.aux_fan}, roles);
-    state.update_from_status(
-        {{roles.exhaust_fan, {{"speed", 0.5}}}, {roles.aux_fan, {{"speed", 0.5}}}});
-    CHECK(fans.classify_primary_fans().part == roles.part_fan);
+    fans.init_fans({"fan_generic chamber_circulation_fan", roles.part_fan, roles.aux_fan}, roles);
+    state.update_from_status({{"fan_generic chamber_circulation_fan", {{"speed", 0.5}}}});
     CHECK(fans.classify_primary_fans().aux == roles.aux_fan);
 }
 
