@@ -3853,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." tr="Geri alınamadı: kanal son kayıttan sonra değişti."/>
   <translation tag="Not undone: the printer changed since that save." tr="Geri alınamadı: yazıcı son kayıttan sonra değişti."/>
   <translation tag="Not undone: {}" tr="Geri alınamadı: {}"/>
+  <translation tag="Not undone: {} changed since that save." tr="Geri alınamadı: {} son kayıttan sonra değişti."/>
   <translation tag="Not while printing" tr="Baskı sırasında kullanılamaz"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" tr="Baskı sırasında olmaz: Creality hizmetlerini başlatmak veya durdurmak baskıyı bozabilir"/>
   <translation tag="Not yet available on this display" tr="Bu ekranda henüz kullanılamıyor"/>

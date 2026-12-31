@@ -1,5 +1,6 @@
 locale: zh
 translations:
+  'Not undone: {} changed since that save.': '未撤销：保存后{}已更改。'
   'Now tap every other band you would accept': '再点选其他可以接受的各段'
   'Only one band is marked': '只标记了一段'
   'Other {}: which material?': '其他 {}：哪种材料？'

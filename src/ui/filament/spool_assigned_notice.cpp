@@ -13,6 +13,7 @@
 #include "lvgl.h"
 #include "spool_assign.h"
 #include "spool_change.h"
+#include "spool_save_queue.h"
 #if HELIX_HAS_LABEL_PRINTER
 #include "ipp_print_modal.h"
 #include "label_printer_settings.h"
@@ -195,9 +196,10 @@ void show_assigned_toast(const AssignedSpool& spool,
                     return;
                 }
                 const bool target = undo->slot_index == AmsEditOverlay::kSpoolTargetSlot;
-                if (undo->slot_index != kExternalSpoolSlot && !target &&
-                    (!backend ||
-                     AmsState::instance().backend_generation() != kept->backend_generation)) {
+                const bool on_lanes =
+                    (undo->slot_index != kExternalSpoolSlot && !target) || undo->moved;
+                if (on_lanes && (!backend || AmsState::instance().backend_generation() !=
+                                                 kept->backend_generation)) {
                     ToastManager::instance().show(
                         ToastSeverity::WARNING,
                         lv_tr("Not undone: the printer changed since that save."), 4000);
@@ -214,6 +216,19 @@ void show_assigned_toast(const AssignedSpool& spool,
                     return;
                 }
                 spdlog::info("[SpoolAssigned] Undo assign on slot {}", undo->slot_index);
+                if (undo->moved) {
+                    SpoolSaveQueue::instance().undo_assignment(
+                        undo->slot_index,
+                        [slot = undo->slot_index, before = undo->before, after = undo->after] {
+                            if (slot == kExternalSpoolSlot) {
+                                AmsState::instance().commit_external_spool_edit(before);
+                                return AmsErrorHelper::success();
+                            }
+                            return AmsState::instance().undo_slot_edit(slot, after, before);
+                        },
+                        *undo->moved);
+                    return;
+                }
                 if (undo->slot_index == kExternalSpoolSlot) {
                     // The external spool has a commit of its own.
                     AmsState::instance().commit_external_spool_edit(undo->before);

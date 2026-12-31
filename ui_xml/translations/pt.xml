@@ -3853,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." pt="Não desfeito: a lane mudou desde esse salvamento."/>
   <translation tag="Not undone: the printer changed since that save." pt="Não desfeito: a impressora mudou desde esse salvamento."/>
   <translation tag="Not undone: {}" pt="Não desfeito: {}"/>
+  <translation tag="Not undone: {} changed since that save." pt="Não desfeito: {} mudou desde esse salvamento."/>
   <translation tag="Not while printing" pt="Não durante a impressão"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" pt="Não durante uma impressão: iniciar ou parar os serviços da Creality pode atrapalhar a impressão"/>
   <translation tag="Not yet available on this display" pt="Ainda não disponível neste display"/>

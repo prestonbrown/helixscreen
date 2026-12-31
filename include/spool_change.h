@@ -34,6 +34,13 @@ enum class SpoolOp {
 
 struct SpoolSaveReport;
 
+/// The lane a move took a spool from, and what it held then.
+struct MovedFrom {
+    int slot = -1;
+    SlotInfo held;
+    std::string name; ///< the lane's name on screen
+};
+
 /**
  * @brief One change the user confirmed in the spool editor, whole.
  *

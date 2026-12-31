@@ -3871,6 +3871,7 @@
   <translation tag="Not undone: the lane changed since that save." sv="Ändringen kunde inte ångras: kanalen har ändrats sedan sparandet."/>
   <translation tag="Not undone: the printer changed since that save." sv="Ändringen kunde inte ångras: skrivaren har ändrats sedan sparandet."/>
   <translation tag="Not undone: {}" sv="Ändringen kunde inte ångras: {}"/>
+  <translation tag="Not undone: {} changed since that save." sv="Ändringen kunde inte ångras: {} har ändrats sedan sparandet."/>
   <translation tag="Not while printing" sv="Inte under utskrift"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" sv="Inte under utskrift: om Crealitys tjänster startas eller stoppas kan utskriften störas"/>
   <translation tag="Not yet available on this display" sv="Ännu inte tillgängligt på den här skärmen"/>

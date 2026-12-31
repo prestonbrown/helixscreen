@@ -1,5 +1,6 @@
 locale: es
 translations:
+  'Not undone: {} changed since that save.': 'No deshecho: {} cambió desde ese guardado.'
   'Now tap every other band you would accept': 'Ahora toca las demás bandas que aceptarías'
   'Only one band is marked': 'Solo hay una banda marcada'
   'Other {}: which material?': 'Otro de {}: ¿qué material?'

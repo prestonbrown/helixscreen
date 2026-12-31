@@ -3853,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." nl="Niet ongedaan gemaakt: de baan is gewijzigd sinds die opslag."/>
   <translation tag="Not undone: the printer changed since that save." nl="Niet ongedaan gemaakt: de printer is gewijzigd sinds die opslag."/>
   <translation tag="Not undone: {}" nl="Niet ongedaan gemaakt: {}"/>
+  <translation tag="Not undone: {} changed since that save." nl="Niet ongedaan gemaakt: {} is gewijzigd sinds die opslag."/>
   <translation tag="Not while printing" nl="Niet tijdens printen"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" nl="Niet tijdens het printen: de Creality-services starten of stoppen kan de print verstoren"/>
   <translation tag="Not yet available on this display" nl="Nog niet beschikbaar op dit scherm"/>

@@ -1,5 +1,6 @@
 locale: ja
 translations:
+  'Not undone: {} changed since that save.': '元に戻せません: 保存後に{}が変更されました。'
   'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
   'Only one band is marked': '1つの帯だけが選択されています'
   'Other {}: which material?': '{} のその他: 材料は？'

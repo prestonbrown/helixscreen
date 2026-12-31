@@ -1,5 +1,6 @@
 locale: pl
 translations:
+  'Not undone: {} changed since that save.': 'Nie cofnięto: {} zmienił się od tego zapisu.'
   'Now tap every other band you would accept': 'Teraz dotknij pozostałych pasów, które są do przyjęcia'
   'Only one band is marked': 'Zaznaczono tylko jeden pas'
   'Other {}: which material?': 'Inny {}: jaki materiał?'

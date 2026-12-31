@@ -1,5 +1,6 @@
 locale: tr
 translations:
+  'Not undone: {} changed since that save.': 'Geri alınamadı: {} son kayıttan sonra değişti.'
   'Now tap every other band you would accept': 'Şimdi kabul edeceğiniz diğer tüm bantlara dokunun'
   'Only one band is marked': 'Yalnızca bir bant işaretli'
   'Other {}: which material?': 'Diğer {}: hangi malzeme?'

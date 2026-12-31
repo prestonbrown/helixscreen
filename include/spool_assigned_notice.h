@@ -4,10 +4,12 @@
 #include "ams_types.h"
 #include "helix_features.h"
 #include "label_outcome_hold.h"
+#include "spool_change.h"
 #include "spoolman_types.h"
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace helix::ui {
@@ -21,6 +23,7 @@ struct AssignedSpool {
     SpoolInfo label;     ///< the spool Print Label prints
     bool created = false;
     bool undoable = false;
+    std::optional<MovedFrom> moved;        ///< the lane the spool left, which Undo gives it back
     std::function<SlotInfo()> read_target; ///< what a target holds now; unset for a lane
     std::function<void()> undo_target;     ///< puts a target back
 };

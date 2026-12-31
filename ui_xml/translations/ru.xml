@@ -3907,6 +3907,7 @@
   <translation tag="Not undone: the lane changed since that save." ru="Не отменено: канал изменился после сохранения."/>
   <translation tag="Not undone: the printer changed since that save." ru="Не отменено: принтер сменился после сохранения."/>
   <translation tag="Not undone: {}" ru="Не отменено: {}"/>
+  <translation tag="Not undone: {} changed since that save." ru="Не отменено: {} изменился после сохранения."/>
   <translation tag="Not while printing" ru="Недоступно во время печати"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" ru="Не во время печати: запуск или остановка служб Creality может помешать печати"/>
   <translation tag="Not yet available on this display" ru="Пока недоступно на этом дисплее"/>

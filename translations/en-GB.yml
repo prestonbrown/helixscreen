@@ -3,6 +3,7 @@
 # "Regional variants").
 locale: en-GB
 translations:
+  'Not undone: {} changed since that save.': ''
   'Now tap every other band you would accept': ''
   'Only one band is marked': ''
   'Other {}: which material?': ''

@@ -11,6 +11,7 @@
 #include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_error.h"
 #include "ams_lane_nouns.h"
@@ -729,14 +730,38 @@ TEST_CASE_METHOD(QueueFixture, "a change waiting for a lane that took another sp
 
 TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is left on it now",
                  "[live_save][ams]") {
+    const std::string from = shown_name(2);
     put_in_lane(2, 9, 640.0f);
     SpoolChange take = change_for(0, SpoolOp::Take);
     take.wanted.spoolman_id = 9;
     take.wanted.remaining_weight_g = 700.0f; // as the spool list read it
-    submit_watched(take);
+    take.announce = true;
+    submit(take);
     settle();
     CHECK(lane(0).spoolman_id == 9);
     CHECK(lane(0).remaining_weight_g == Catch::Approx(640.0f));
+
+    SECTION("Undo gives the old lane its spool once the new one has answered") {
+        lanes->silent_lane = 0;
+        lanes->writes.clear();
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lanes->writes == std::vector<std::pair<int, int>>{{0, 7}});
+        ams::acknowledge_pending(lanes->lane_id(0));
+        settle();
+        CHECK(lane(2).spoolman_id == 9);
+        CHECK(lane(2).remaining_weight_g == Catch::Approx(640.0f));
+    }
+    SECTION("Undo leaves an old lane that was filled since") {
+        describe_lane(2, "PETG");
+        toasts.shown.clear();
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lane(0).spoolman_id == 7);
+        CHECK(lane(2).material == "PETG");
+        REQUIRE(messages().size() == 1);
+        CHECK(messages()[0].find(from) != std::string::npos);
+    }
 }
 
 TEST_CASE_METHOD(QueueFixture, "a printer switch midway through a move names the emptied lane",

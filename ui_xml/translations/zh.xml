@@ -3853,6 +3853,7 @@
   <translation tag="Not undone: the lane changed since that save." zh="未撤销：保存后耗材通道已更改。"/>
   <translation tag="Not undone: the printer changed since that save." zh="未撤销：保存后打印机已更换。"/>
   <translation tag="Not undone: {}" zh="未撤销：{}"/>
+  <translation tag="Not undone: {} changed since that save." zh="未撤销：保存后{}已更改。"/>
   <translation tag="Not while printing" zh="打印时不可用"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" zh="打印期间不可更改：启动或停止 Creality 服务可能影响打印"/>
   <translation tag="Not yet available on this display" zh="此屏幕暂不支持"/>

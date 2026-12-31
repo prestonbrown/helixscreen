@@ -2,6 +2,7 @@
 # Write the apostrophe as ’ (U+2019): the fonts have no U+02BC.
 locale: uk
 translations:
+  'Not undone: {} changed since that save.': ''
   'Now tap every other band you would accept': ''
   'Only one band is marked': ''
   'Other {}: which material?': 'Інший {}: який матеріал?'

@@ -1,5 +1,6 @@
 locale: sv
 translations:
+  'Not undone: {} changed since that save.': 'Ändringen kunde inte ångras: {} har ändrats sedan sparandet.'
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
   'Other {}: which material?': 'Annat {}: vilket material?'

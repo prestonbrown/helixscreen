@@ -1,5 +1,6 @@
 locale: fr
 translations:
+  'Not undone: {} changed since that save.': 'Non annulé : {} a changé depuis cet enregistrement.'
   'Now tap every other band you would accept': 'Touchez maintenant les autres bandes acceptables'
   'Only one band is marked': 'Une seule bande est marquée'
   'Other {}: which material?': 'Autre {} : quel matériau ?'
