@@ -105,7 +105,8 @@ filament amount per tool come only from the plugin.
 
 A file you uploaded a moment ago may not have been read yet; HelixScreen then works it out
 itself. Reading never slows a print: on a printer with a single-core processor it waits until no
-print is running.
+print is running. Printers with less than 128 MB of memory, for example the Centauri Carbon
+and Adventurer 5M, skip it, to leave the memory to the print.
 
 ### Does the file fit this printer?
 

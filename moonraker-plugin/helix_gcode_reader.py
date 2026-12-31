@@ -40,6 +40,7 @@ import collections
 import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -866,6 +867,10 @@ def _apply_gcode_offset(state: ModalState, kv: Dict[bytes, bytes]) -> None:
 # line as MemoryInfo::is_constrained_device (include/memory_utils.h).
 LOW_MEMORY_HOST_KB = 256 * 1024
 
+# Below this much total memory no analysis worker starts at all: it pushes
+# Klipper into swap even with nothing printing.
+ANALYSIS_MIN_HOST_KB = 128 * 1024
+
 
 def host_memory_kb(meminfo: str = "/proc/meminfo") -> Optional[int]:
     """The host's total memory in kB, or None where it cannot be read."""
@@ -1085,6 +1090,23 @@ def worker_nice() -> None:
     try:
         os.nice(19)
     except (AttributeError, OSError):
+        pass
+
+
+def worker_deadline(size: int,
+                    oom_score_path: str = "/proc/self/oom_score_adj") -> None:
+    """Called in a worker process: the kernel ends it after worker_timeout(size),
+    whether or not the parent's timer gets to run, and picks it first when
+    memory runs out."""
+    try:
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(math.ceil(worker_timeout(size)))
+    except (AttributeError, OSError):
+        pass
+    try:
+        with open(oom_score_path, "w", encoding="ascii") as f:
+            f.write("1000")
+    except OSError:
         pass
 
 

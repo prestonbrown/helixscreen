@@ -246,6 +246,7 @@ inline constexpr PluginReasonText kPluginReasonTexts[] = {
     {"needs_file_analysis", TR_NOOP("Needs file analysis, which isn't running.")},
     {"upload_hook_unsupported", TR_NOOP("Needs a newer Moonraker to hold uploads.")},
     {"no_gcodes_dir", TR_NOOP("Moonraker has no G-code folder.")},
+    {"low_memory", TR_NOOP("This printer has too little memory to scan files.")},
     {"python_too_old", TR_NOOP("Moonraker's Python is too old for this feature.")},
     {"no_virtual_sdcard", TR_NOOP("Klipper has no [virtual_sdcard] section.")},
     {"store_unwritable", TR_NOOP("The plugin can't save its recovery data to disk.")},

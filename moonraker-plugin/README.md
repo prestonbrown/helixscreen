@@ -153,7 +153,7 @@ Response:
     "symlink_dir": ".helix_print",
     "cleanup_delay": 86400,
     "active_prints": 0,
-    "version": "1.5.10",
+    "version": "1.5.11",
     "convert_3mf": true,
     "start_3mf_on_upload": true,
     "api": 2,
@@ -609,7 +609,7 @@ JSON-RPC -32601): treat that as "no device-side converter".
 ### File Analysis
 
 Feature `file_analysis` (version 1). It only observes, so it has no switch: it
-runs whenever the plugin is installed and enabled.
+runs whenever the plugin is installed and enabled, on a host with 128 MB or more.
 
 Every G-code file under `gcodes` (dot directories and dot files excepted) gets
 one analysis record, written in the background after it is uploaded, changed or
@@ -618,7 +618,10 @@ run as a script under Moonraker's own Python), one at a time, at nice 19 and
 idle I/O priority where `ionice` exists, so the scan never stalls Moonraker.
 While a print runs, analysis continues only on a multi-core host with at least
 256 MB of memory; on any other the worker is stopped and the file waits for the
-print to end. A worker
+print to end. A host with less than 128 MB of memory runs no analysis (reason
+`low_memory`), because the worker pushes Klipper into swap. The worker ends
+itself at its timeout even if Moonraker stalls, and is the first process the
+kernel kills when memory runs out. A worker
 that crashes or runs past its timeout (10 minutes plus 60 s per MB) is retried
 once; after that the file reads `failed` until it changes, across Moonraker restarts too
 (the `helix_analysis_failures` namespace keeps the failed version's size and mtime).
