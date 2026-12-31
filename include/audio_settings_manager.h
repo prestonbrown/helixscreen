@@ -144,6 +144,12 @@ class AudioSettingsManager {
      */
     void refresh_sound_lists();
 
+    /** @brief Name the Sound page's lists in the new language, once they are filled */
+    void on_language_changed();
+
+    /** @brief Sound theme @p name as the lists show it; "default" is translated */
+    static std::string sound_theme_label(const std::string& name);
+
     // SUBJECT ACCESSORS (for XML binding)
 
     /** @brief Sounds enabled subject (integer: 0=off, 1=on) */
