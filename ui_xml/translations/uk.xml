@@ -2355,6 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it."/>
   <translation tag="Flow calibration not allowed for {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again."/>
+  <translation tag="Flow too high"/>
   <translation tag="Flow type"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes."/>
   <translation tag="FlowGuard"/>
@@ -2466,7 +2467,6 @@
   <translation tag="Good evening"/>
   <translation tag="Good match"/>
   <translation tag="Good morning"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s."/>
   <translation tag="Got it"/>
   <translation tag="Gradient"/>
   <translation tag="Gray"/>
@@ -2785,6 +2785,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder."/>
   <translation tag="Ignore"/>
   <translation tag="Ignore the click that fires when you lift after scrolling"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined."/>
   <translation tag="Ignored: never warns"/>
   <translation tag="Immediately"/>
   <translation tag="Import failed: {}"/>
@@ -3158,6 +3159,7 @@
   <translation tag="Linear rails interval"/>
   <translation tag="Lines from other apps mix with tips"/>
   <translation tag="Lines from other apps replace tips"/>
+  <translation tag="Lines joined"/>
   <translation tag="Link Spools from Tags"/>
   <translation tag="Link a slot to the Spoolman spool its tag names"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag."/>
@@ -4168,6 +4170,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent"/>
   <translation tag="Picking up or parking the head failed while checking its dock position."/>
   <translation tag="Picking up tool"/>
+  <translation tag="Pieces missing"/>
   <translation tag="Pill"/>
   <translation tag="Pin conflict in the configuration"/>
   <translation tag="Pin name not valid for this board"/>
@@ -5715,7 +5718,7 @@
   <translation tag="Tap the bed&apos;s front-left corner"/>
   <translation tag="Tap the bed&apos;s front-right corner"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps"/>
+  <translation tag="Tap the highest number whose lines are still joined"/>
   <translation tag="Tap the light"/>
   <translation tag="Tap the nozzle tip"/>
   <translation tag="Tap the part cooling fan"/>
@@ -6374,6 +6377,7 @@
   <translation tag="These tools have no filament loaded:"/>
   <translation tag="These tools have no matching filament loaded:"/>
   <translation tag="These would explain the result. Saving restarts Klipper."/>
+  <translation tag="Thin lines, dark slits"/>
   <translation tag="Third"/>
   <translation tag="This .3mf has no sliced plate to print."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead."/>

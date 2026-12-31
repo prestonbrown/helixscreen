@@ -92,6 +92,9 @@ inline constexpr double kCharWidth = 0.55;
 [[nodiscard]] double text_width(std::string_view text, double height);
 /// Appends the strokes of @p text (digits and a point) with its lower left corner at (x, y).
 void add_text(std::vector<Stroke>& out, std::string_view text, double x, double y, double height);
+/// Where a stencil of the digit @p c, drawn by add_text() at the same place, keeps a bridge: the
+/// middle of a stroke around each closed part of 0, 6, 8 and 9, which would otherwise come loose.
+[[nodiscard]] std::vector<Point> stencil_bridges(char c, double x, double y, double height);
 [[nodiscard]] double stroke_length(const Stroke& s);
 
 } // namespace helix::tuning

@@ -2355,6 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." nl="Flowkalibratie staat aan voor een filament-nozzlecombinatie die dat niet toestaat."/>
   <translation tag="Flow calibration not allowed for {}" nl="Flowkalibratie niet toegestaan voor {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." nl="Flowwaarden in je slicer zijn afgesteld op de oude waarde. Controleer ze opnieuw."/>
+  <translation tag="Flow too high" nl="Flow te hoog"/>
   <translation tag="Flow type" nl="Flowtype"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." nl="Flow: hoeveel van de toevoer van het tandwiel de extruder afneemt."/>
   <translation tag="FlowGuard" nl="FlowGuard"/>
@@ -2466,7 +2467,6 @@
   <translation tag="Good evening" nl="Goedenavond"/>
   <translation tag="Good match" nl="Goede match"/>
   <translation tag="Good morning" nl="Goedemorgen"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." nl="Goede vlakken zijn gelijkmatig, met lijnen die elkaar raken. Te veel flow geeft gaten of dunne, ruwe lijnen. Negeer de eerste lijnen links. Getallen zijn mm³/s."/>
   <translation tag="Got it" nl="Begrepen"/>
   <translation tag="Gradient" nl="Verloop"/>
   <translation tag="Gray" nl="Grijs"/>
@@ -2785,6 +2785,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." nl="Kloppen ze, dan hoort de overbrengingsverhouding in de configuratie waarschijnlijk bij een andere extruder."/>
   <translation tag="Ignore" nl="Negeren"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" nl="Negeer de klik die volgt als je na het scrollen loslaat"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." nl="Negeer de eerste lijnen links. Twijfel je? Trek een vlak los: goede lijnen blijven aaneen."/>
   <translation tag="Ignored: never warns" nl="Genegeerd: waarschuwt nooit"/>
   <translation tag="Immediately" nl="Direct"/>
   <translation tag="Import failed: {}" nl="Importeren mislukt: {}"/>
@@ -3158,6 +3159,7 @@
   <translation tag="Linear rails interval" nl="Interval lineaire rails"/>
   <translation tag="Lines from other apps mix with tips" nl="Regels van andere apps mengen met tips"/>
   <translation tag="Lines from other apps replace tips" nl="Regels van andere apps vervangen tips"/>
+  <translation tag="Lines joined" nl="Lijnen aaneen"/>
   <translation tag="Link Spools from Tags" nl="Spoelen koppelen via tags"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" nl="Koppel een slot aan de Spoolman-spoel die de tag noemt"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." nl="De tag op {} koppelen aan Spoolman-spoel #{}? De printer herkent de spoel dan wanneer hij de tag leest."/>
@@ -4168,6 +4170,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" nl="Oppakstap geannuleerd; er is niets verzonden"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." nl="Oppakken of parkeren van de kop mislukte bij het controleren van de dockpositie."/>
   <translation tag="Picking up tool" nl="Tool oppakken"/>
+  <translation tag="Pieces missing" nl="Stukken ontbreken"/>
   <translation tag="Pill" nl="Pil"/>
   <translation tag="Pin conflict in the configuration" nl="Pinconflict in de configuratie"/>
   <translation tag="Pin name not valid for this board" nl="Pinnaam ongeldig voor dit board"/>
@@ -5715,7 +5718,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" nl="Tik op de linkervoorhoek van het bed"/>
   <translation tag="Tap the bed&apos;s front-right corner" nl="Tik op de rechtervoorhoek van het bed"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" nl="Tik op het kruisje (punt %1$d van 3) — aanraking %2$d van %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" nl="Tik op het hoogste getal waarvan het vlak geen gaten heeft"/>
+  <translation tag="Tap the highest number whose lines are still joined" nl="Tik op het hoogste getal waarvan de lijnen nog aan elkaar zitten"/>
   <translation tag="Tap the light" nl="Tik op de verlichting"/>
   <translation tag="Tap the nozzle tip" nl="Tik op de punt van de nozzle"/>
   <translation tag="Tap the part cooling fan" nl="Tik op de printkoelventilator"/>
@@ -6374,6 +6377,7 @@
   <translation tag="These tools have no filament loaded:" nl="Deze tools hebben geen filament geladen:"/>
   <translation tag="These tools have no matching filament loaded:" nl="Deze tools hebben geen passend filament geladen:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." nl="Deze zouden het resultaat verklaren. Opslaan herstart Klipper."/>
+  <translation tag="Thin lines, dark slits" nl="Dunne lijnen, donkere spleten"/>
   <translation tag="Third" nl="Derde"/>
   <translation tag="This .3mf has no sliced plate to print." nl="Deze .3mf heeft geen geslicete plaat om te printen."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." nl="Deze .3mf moet eerst naar G-code worden omgezet voordat hij in de wachtrij kan. Print hem in plaats daarvan vanaf hier."/>

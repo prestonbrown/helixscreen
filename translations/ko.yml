@@ -1,5 +1,11 @@
 locale: ko
 translations:
+  'Tap the highest number whose lines are still joined': '선이 아직 붙어 있는 패치 중 가장 큰 숫자를 누르세요'
+  'Lines joined': '선이 붙어 있음'
+  'Flow too high': '유량이 너무 많음'
+  'Thin lines, dark slits': '가는 선, 어두운 틈'
+  'Pieces missing': '빠진 부분 있음'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': '왼쪽 처음 몇 줄은 무시하세요. 잘 모르겠으면 하나를 떼어 보세요. 좋은 선은 붙어 있습니다.'
   Always show E-Stop: 비상 정지 항상 표시
   Keep the button up when nothing is printing: 출력 중이 아니어도 버튼 유지
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '아래에 이 기기의 셸을 표시합니다. 화면을 조작하는 누구나 명령을 실행할 수 있게 됩니다.'
@@ -2603,8 +2609,6 @@ translations:
   Good evening: "좋은 저녁입니다"
   Good match: '양호한 일치'
   Good morning: "좋은 아침입니다"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : '좋은 패치는 고르고 선이 서로 닿아 있습니다. 유량이 너무 많으면 틈이나 얇고 거친 선이 생깁니다. 왼쪽 처음 몇 줄은 무시하세요. 숫자 단위는 mm³/s입니다.'
   Got it: '확인'
   Gradient: '그라데이션'
   Gray: '회색'
@@ -5856,7 +5860,6 @@ translations:
   Tap the bed's front-left corner: '베드의 좌측 전면 모서리를 누르세요'
   Tap the bed's front-right corner: '베드의 우측 전면 모서리를 누르세요'
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: '십자 표시를 누르세요 (지점 %1$d/3) — 터치 %2$d/%3$d'
-  Tap the highest number whose patch has no gaps: '틈이 없는 패치 중 가장 큰 숫자를 누르세요'
   Tap the light: '조명을 누르세요'
   Tap the nozzle tip: '노즐 끝을 누르세요'
   Tap the part cooling fan: '파트 쿨링 팬을 누르세요'

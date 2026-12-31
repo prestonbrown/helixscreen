@@ -1,5 +1,11 @@
 locale: zh
 translations:
+  'Tap the highest number whose lines are still joined': '点选线条仍然连在一起的方块中最大的数字'
+  'Lines joined': '线条相连'
+  'Flow too high': '流量过大'
+  'Thin lines, dark slits': '线条变细，有黑色缝隙'
+  'Pieces missing': '有缺失'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': '请忽略左侧最初的几条线。不确定？取下一块：好的线条会连在一起。'
   Always show E-Stop: 始终显示急停
   Keep the button up when nothing is printing: 未打印时也保留该按钮
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '在下方显示此机器的 Shell。任何在屏幕前的人都可以在其上运行命令。'
@@ -2617,8 +2623,6 @@ translations:
   Good evening: "晚上好"
   Good match: "匹配良好"
   Good morning: "早上好"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : '好的方块平整，线条相互接触。流量过大会留下缝隙或细而粗糙的线条。请忽略左侧最初的几条线。数字单位为 mm³/s。'
   Got it: 知道了
   Gradient: 渐变
   Gray: 灰色
@@ -5885,7 +5889,6 @@ translations:
   Tap the bed's front-left corner: 点击热床的左前角
   Tap the bed's front-right corner: 点击热床的右前角
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 点击十字准星（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d
-  Tap the highest number whose patch has no gaps: '点选没有缝隙的方块中最大的数字'
   Tap the light: 点击灯
   Tap the nozzle tip: 点击喷嘴尖端
   Tap the part cooling fan: 点击零件冷却风扇

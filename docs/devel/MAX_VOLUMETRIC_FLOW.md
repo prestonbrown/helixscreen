@@ -68,6 +68,9 @@ OrcaFilamentLibrary's `Generic <type> @System` profile, else a base template tha
 that `filament_type` (`fdm_filament_pps` for PPS), trying each Orca spelling of the type
 (`ORCA_TYPE_OVERRIDES`, `TYPE_MAP`: "Silk PLA" is Orca's "PLA Silk"). A type neither covers
 carries none and falls back to its family at run time. No number is HelixScreen's own.
+`printer_flow_limits` beside the types holds what the printer packs say per model, from their
+generic profiles for a 0.4 mm nozzle at `ORCA_ID_TAG`; only where it differs from the type's.
+A model Orca names differently is mapped in `ORCA_MODEL_FOR_PRINTER`.
 Examples at v2.4.1: PLA 12, PETG 10, ABS 12, PA 8, TPU 3.2, PHA 6, PPS 4.
 
 PEEK, PEI, PSU and PPSU have no Orca profile and their family's first type (PEEK) has none,
@@ -147,19 +150,24 @@ slow push (`filament_load_fallback_gcode()`, 5 mm/s into the melt zone, not a pu
 ## Measuring it: the max flow test
 
 Calibration > Max flow prints up to eight labeled patches, each at one steady flow, and the user
-taps the highest one without gaps. Saving writes the material's limit, the first source in the
+taps the highest one whose lines are still joined. Saving writes the material's limit, the first source in the
 table above.
 
 | File | Role |
 |---|---|
 | `include/max_flow_test.h`, `src/calibration/max_flow_test.cpp` | The flows, the layout and the print file. Pure |
-| `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml` | The screen; publishes `flow_test_*` |
+| `include/ui_max_flow_test_overlay.h`, `src/ui/calibration/ui_max_flow_test_overlay.cpp`, `ui_xml/max_flow_test_overlay.xml`, `ui_xml/components/flow_test_patch.xml`, `ui_xml/components/flow_test_samples.xml` | The screen; publishes `flow_test_*` |
 | `include/generated_test_print.h`, `include/ui_labeled_test_overlay.h`, `ui_xml/components/labeled_test_setup.xml` | What it shares with the wall speed test: the file's opening, numbers and closing; choosing, printing, following and keeping the print; the setup page. `WALL_SPEED_TEST.md` |
 | `ToolpathPrinter::Request::generate` | Uploads, starts and follows the generated file like any test print |
 
 - **The range** (`flow_test::Range`): the user sets its lowest and highest flow. Until then it goes
   around the limit in use, from the limit / 1.2 to twice it (`range_around()`): stock limits are
-  careful. Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
+  careful. Doubling stops at 35 mm³/s, about the most a hotend not built for high flow melts;
+  a limit already near or above that goes to 1.4 times itself. Where the material's type is all that is known, OrcaSlicer's own profiles for this
+  printer model come first (`filament::printer_max_flow()`): 25 mm³/s for PLA on an Adventurer 5M,
+  against 12 for PLA in general. They only place the range; no print is held to them.
+  They are for a 0.4 mm nozzle, so a finer one keeps the type's range.
+  Around a limit the user saved or a head's own cap it stops at 1.4 times. An unlimited
   material gets a range around 8 mm³/s. `flows_over()` spaces the eight patches by one factor.
 - **The V0 that set the reach**: OrcaSlicer says 12 mm³/s for ASA; its patches were clean at 21
   and had gaps at 22. A range to five times the limit spent half the plate on flows no such hotend
@@ -169,12 +177,19 @@ table above.
 - **Lowest flow first.** A skipping extruder spoils nothing before it, and the user can stop there.
   Lines are as tall as the nozzle and 2.25 times as wide, which keeps the speed moderate at a high
   flow.
-- **Each patch's number prints right before it**, at a safe flow, on the bare plate: on a patch of
-  the same color the strokes along its ridges cannot be seen. A ten-second rest follows, so every
+- **Each patch's number prints right before it**, at a safe flow, as a tag on the patch's front edge
+  (`tag_strokes()`): digits left open, so the plate shows through, since strokes of one color on the
+  patch cannot be seen. The tag's lines run into the patch and both peel off as one piece. The
+  insides of 0, 6, 8 and 9 hang on a one-line bridge. A two-second rest follows, so every
   patch starts from the same melt and a canceled print keeps its numbers. The pick screen shows the
   patches where they lie on the bed, lowest at the back left.
 - **A patch's first lines, on the left, do not count.** They come from what melted during the rest,
   so they look full at any flow; the lines after them show what the hotend keeps up with.
+- **Too much flow looks one of two ways**, and the pick screen shows both beside a good patch
+  (`flow_test_samples`). An extruder that skips leaves pieces missing (the V0). One that keeps
+  gripping lays thinner lines with dark slits between them that pull apart when peeled: a K2 Plus
+  with a 0.6 nozzle held together at 33 mm³/s of PLA, came apart at 36, and looked clean from
+  straight above even at 45.
 - **Pressure advance is left alone.** A print cut short would leave a changed value behind.
   Acceleration is changed, and `ToolpathAccelLimit` puts it back after a cancel too.
 - **No more than the printer can show**: the range stops at the flow its `max_velocity`, its

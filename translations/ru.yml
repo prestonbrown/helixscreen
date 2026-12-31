@@ -1,5 +1,11 @@
 locale: ru
 translations:
+  'Tap the highest number whose lines are still joined': 'Нажмите наибольшее число, линии которого ещё соединены'
+  'Lines joined': 'Линии слились'
+  'Flow too high': 'Слишком большой поток'
+  'Thin lines, dark slits': 'Тонкие линии, тёмные щели'
+  'Pieces missing': 'Не хватает кусков'
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': 'Не учитывайте первые линии слева. Сомневаетесь? Снимите участок: хорошие линии держатся вместе.'
   Always show E-Stop: Всегда показывать аварийную остановку
   Keep the button up when nothing is printing: Кнопка остаётся на экране и без печати
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': 'Показывает ниже командную оболочку этой машины. Любой у экрана сможет выполнять на ней команды.'
@@ -2617,8 +2623,6 @@ translations:
   Good evening: "Добрый вечер"
   Good match: "Хорошее совпадение"
   Good morning: "Доброе утро"
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : 'Хорошие участки ровные, линии соприкасаются. Слишком большой поток оставляет просветы или тонкие неровные линии. Не учитывайте первые линии слева. Числа в мм³/с.'
   Got it: Понятно
   Gradient: Градиент
   Gray: Серый
@@ -5885,7 +5889,6 @@ translations:
   Tap the bed's front-left corner: Нажмите на передний левый угол стола
   Tap the bed's front-right corner: Нажмите на передний правый угол стола
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Нажмите на перекрестие (точка %1$d из 3) — касание %2$d из %3$d
-  Tap the highest number whose patch has no gaps: 'Нажмите наибольшее число, участок которого без просветов'
   Tap the light: Нажмите на подсветку
   Tap the nozzle tip: Нажмите на кончик сопла
   Tap the part cooling fan: Нажмите на вентилятор охлаждения детали

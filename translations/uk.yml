@@ -2,6 +2,12 @@
 # Write the apostrophe as ’ (U+2019): the fonts have no U+02BC.
 locale: uk
 translations:
+  'Tap the highest number whose lines are still joined': ''
+  'Lines joined': ''
+  'Flow too high': ''
+  'Thin lines, dark slits': ''
+  'Pieces missing': ''
+  'Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined.': ''
   Always show E-Stop: ''
   Keep the button up when nothing is printing: ''
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': ''
@@ -2609,8 +2615,6 @@ translations:
   Good evening: ''
   Good match: ''
   Good morning: ''
-  ? Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s.
-  : ''
   Got it: ''
   Gradient: ''
   Gray: ''
@@ -5855,7 +5859,6 @@ translations:
   Tap the bed's front-left corner: ''
   Tap the bed's front-right corner: ''
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: ''
-  Tap the highest number whose patch has no gaps: ''
   Tap the light: ''
   Tap the nozzle tip: ''
   Tap the part cooling fan: ''

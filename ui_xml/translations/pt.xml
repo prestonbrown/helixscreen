@@ -2355,6 +2355,7 @@
   <translation tag="Flow calibration is on for a filament and nozzle pair that does not allow it." pt="A calibração de fluxo está ligada para um par de filamento e bico que não a permite."/>
   <translation tag="Flow calibration not allowed for {}" pt="Calibração de fluxo não permitida para {}"/>
   <translation tag="Flow ratios tuned in your slicer were set on the old value. Check them again." pt="Os fluxos ajustados no fatiador usavam o valor antigo. Verifique-os novamente."/>
+  <translation tag="Flow too high" pt="Fluxo alto demais"/>
   <translation tag="Flow type" pt="Tipo de fluxo"/>
   <translation tag="Flow: how much of the gear&apos;s feed the extruder takes." pt="Fluxo: quanto da alimentação da engrenagem o extrusor consome."/>
   <translation tag="FlowGuard" pt="FlowGuard"/>
@@ -2466,7 +2467,6 @@
   <translation tag="Good evening" pt="Boa noite"/>
   <translation tag="Good match" pt="Boa correspondência"/>
   <translation tag="Good morning" pt="Bom dia"/>
-  <translation tag="Good patches are even, with lines that touch. Too much flow leaves gaps or thin, rough lines. Ignore the first lines on the left. Numbers are mm³/s." pt="As áreas boas são uniformes, com linhas que se tocam. Fluxo demais deixa falhas ou linhas finas e ásperas. Ignore as primeiras linhas à esquerda. Os números são mm³/s."/>
   <translation tag="Got it" pt="Entendi"/>
   <translation tag="Gradient" pt="Gradiente"/>
   <translation tag="Gray" pt="Cinza"/>
@@ -2785,6 +2785,7 @@
   <translation tag="If they are right, the gear ratio in the config probably belongs to another extruder." pt="Se estiverem certas, a relação de engrenagem na configuração provavelmente é de outro extrusor."/>
   <translation tag="Ignore" pt="Ignorar"/>
   <translation tag="Ignore the click that fires when you lift after scrolling" pt="Ignora o clique que ocorre ao soltar após rolagem"/>
+  <translation tag="Ignore the first lines on the left. Unsure? Peel one off: good lines stay joined." pt="Ignore as primeiras linhas à esquerda. Na dúvida, descole uma área: linhas boas continuam unidas."/>
   <translation tag="Ignored: never warns" pt="Ignorado: nunca avisa"/>
   <translation tag="Immediately" pt="Imediatamente"/>
   <translation tag="Import failed: {}" pt="Falha ao importar: {}"/>
@@ -3158,6 +3159,7 @@
   <translation tag="Linear rails interval" pt="Intervalo dos trilhos lineares"/>
   <translation tag="Lines from other apps mix with tips" pt="Linhas de outros apps se misturam às dicas"/>
   <translation tag="Lines from other apps replace tips" pt="Linhas de outros apps substituem as dicas"/>
+  <translation tag="Lines joined" pt="Linhas unidas"/>
   <translation tag="Link Spools from Tags" pt="Vincular carretéis pela etiqueta"/>
   <translation tag="Link a slot to the Spoolman spool its tag names" pt="Vincula um slot ao carretel do Spoolman indicado pela etiqueta"/>
   <translation tag="Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag." pt="Vincular a etiqueta em {} ao carretel #{} do Spoolman? Assim a impressora reconhece o carretel ao ler a etiqueta."/>
@@ -4168,6 +4170,7 @@
   <translation tag="Pick-up step cancelled; nothing was sent" pt="Etapa de coleta cancelada; nada foi enviado"/>
   <translation tag="Picking up or parking the head failed while checking its dock position." pt="Falha ao pegar ou estacionar o cabeçote ao verificar a posição da doca."/>
   <translation tag="Picking up tool" pt="Pegando ferramenta"/>
+  <translation tag="Pieces missing" pt="Faltam pedaços"/>
   <translation tag="Pill" pt="Pílula"/>
   <translation tag="Pin conflict in the configuration" pt="Conflito de pinos na configuração"/>
   <translation tag="Pin name not valid for this board" pt="Nome de pino inválido para esta placa"/>
@@ -5715,7 +5718,7 @@
   <translation tag="Tap the bed&apos;s front-left corner" pt="Toque no canto frontal esquerdo da mesa"/>
   <translation tag="Tap the bed&apos;s front-right corner" pt="Toque no canto frontal direito da mesa"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" pt="Toque na mira (ponto %1$d de 3) — toque %2$d de %3$d"/>
-  <translation tag="Tap the highest number whose patch has no gaps" pt="Toque no maior número cuja área não tem falhas"/>
+  <translation tag="Tap the highest number whose lines are still joined" pt="Toque no maior número cujas linhas ainda estão unidas"/>
   <translation tag="Tap the light" pt="Toque na luz"/>
   <translation tag="Tap the nozzle tip" pt="Toque na ponta do bico"/>
   <translation tag="Tap the part cooling fan" pt="Toque na ventoinha de resfriamento da peça"/>
@@ -6374,6 +6377,7 @@
   <translation tag="These tools have no filament loaded:" pt="Estas ferramentas não têm filamento carregado:"/>
   <translation tag="These tools have no matching filament loaded:" pt="Estas ferramentas não têm filamento correspondente carregado:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." pt="Estes explicariam o resultado. Salvar reinicia o Klipper."/>
+  <translation tag="Thin lines, dark slits" pt="Linhas finas, frestas escuras"/>
   <translation tag="Third" pt="Terceira"/>
   <translation tag="This .3mf has no sliced plate to print." pt="Este .3mf não tem nenhuma placa fatiada para imprimir."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." pt="Este .3mf precisa ser convertido em G-code antes de entrar na fila. Imprima-o daqui."/>

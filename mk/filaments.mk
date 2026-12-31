@@ -27,6 +27,7 @@ regen-filaments:
 		$(if $(ALLOW_ID_TAG_CHANGE),--allow-id-tag-change) \
 		--seed scripts/fixtures/filament_seed.json \
 		--orca-tag $(ORCA_TAG) \
+		--printers assets/config/printer_database.json \
 		--out assets/filaments.json
 	@rm -rf "$(ORCA_TMP)" "$(ORCA_ID_TMP)"
 	@echo "==> Regenerated assets/filaments.json"
