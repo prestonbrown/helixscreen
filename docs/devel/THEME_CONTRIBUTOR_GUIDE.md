@@ -284,7 +284,7 @@ That's it. No C++. No build. No rebuild after merge - the packaging picks up eve
 
 - **Theme picker doesn't show my theme, or shows the default colors** - the JSON is probably malformed. Check the logs (`./build/bin/helix-screen --test -vv` and grep for `[ThemeLoader]`). A JSON syntax error, or neither a `"dark"` nor a `"light"` key, logs an error and loads the built-in HelixScreen theme instead. A theme with only one of the two is treated as dark-only or light-only, and a missing or empty color token logs a warning and takes the HelixScreen default for that token.
 - **Colors look wrong in one mode** - confirm you're editing the right palette (`dark` vs `light`). Easy to edit one and forget the other.
-- **Borders don't show** - check `border_width` (default 1) and `border_opacity` (default 40). Setting either to 0 disables borders entirely.
+- **Borders don't show** - check `border_width` (default 1) and `border_opacity` (default 40). Setting either to 0 hides them; only text fields, dropdowns and progress bars keep a 1 px outline at width 0.
 - **A specific widget looks off** - it may be hardcoded against a token you haven't considered. File an issue with a screenshot and the widget name.
 
 ---
