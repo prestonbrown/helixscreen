@@ -14,6 +14,7 @@
 
 #include "axis_move.h"
 #include "json_fwd.h"
+#include "moonraker_types.h"
 #include "printer_detector.h"
 #include "printer_motion_state.h"
 #include "printer_profile_state.h"
@@ -24,8 +25,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-struct GcodeStoreEntry;
 
 namespace helix {
 class ToolState;

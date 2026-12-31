@@ -3,7 +3,6 @@
 #include "z_offset_calibration_approach.h"
 
 #include "core/text_io.h"
-#include "gcode_ops_detector.h"
 #include "moonraker_types.h"
 #include "motion_presets.h"
 #include "tool_state.h"
@@ -104,9 +103,12 @@ bool z_offset_calibration_started(const std::vector<GcodeStoreEntry>& store) {
         std::string_view rest = entry->message;
         while (!rest.empty()) {
             const auto newline = rest.rfind('\n');
-            const std::string word = helix::text_io::to_upper(gcode::GCodeOpsDetector::command_word(
-                newline == std::string_view::npos ? rest : rest.substr(newline + 1)));
+            std::string_view line =
+                newline == std::string_view::npos ? rest : rest.substr(newline + 1);
             rest = rest.substr(0, newline == std::string_view::npos ? 0 : newline);
+            line.remove_prefix(std::min(line.find_first_not_of(" \t\r"), line.size()));
+            const std::string word =
+                helix::text_io::to_upper(line.substr(0, line.find_first_of(" \t\r;")));
             const auto is = [&word](std::string_view command) { return command == word; };
             if (word.empty() ||
                 std::any_of(std::begin(kBesideTheProbe), std::end(kBesideTheProbe), is)) {
