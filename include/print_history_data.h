@@ -60,6 +60,9 @@ struct PrintHistoryJob {
 
     // Metadata from G-code file
     std::string filament_type; ///< PLA, PETG, ABS, etc.
+    /// Planned weight of each name in filament_type, to split filament_used by.
+    /// Empty: the names share it equally.
+    std::vector<float> filament_shares;
     uint32_t layer_count = 0;
     double layer_height = 0.0;
     double object_height = 0.0; ///< Tallest object in mm (metadata.object_height); 0 when unknown
