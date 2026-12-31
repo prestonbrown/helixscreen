@@ -146,7 +146,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Sovol SV06 / SV08 | Pi build | Tested |
 | Elegoo Centauri Carbon | armv7-a | Tested² |
 | x86 Mini PC (Debian) | x86_64 | Tested |
-| Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta, from the next 1.1 release |
+| Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta |
 | macOS / Linux, built from source | x86_64 / ARM64 | Development / CI |
 | Android phone / tablet | arm64 / x86_64 | Experimental⁴ |
 
