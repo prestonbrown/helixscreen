@@ -1052,6 +1052,7 @@
   <translation tag="Changes not saved" es="Cambios sin guardar"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" es="Primero cambia printer.cfg y reinicia Klipper"/>
   <translation tag="Changing filament" es="Cambiando filamento"/>
+  <translation tag="Changing to the chosen nozzle..." es="Cambiando a la boquilla elegida..."/>
   <translation tag="Check AFC configuration" es="Compruebe la configuración de AFC"/>
   <translation tag="Check Again" es="Verificar de nuevo"/>
   <translation tag="Check Klipper console for details" es="Consulte la consola de Klipper para más detalles"/>
@@ -1695,6 +1696,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." es="Distancia recorrida al tocar un botón de movimiento. Las distribuciones con flechas ofrecen cada distancia como paso."/>
   <translation tag="Distance to the mark" es="Distancia hasta la marca"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." es="No haga extracción en frío en una boquilla con recubrimiento. La extracción se hace en la herramienta activa."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." es="No haga extracción en frío en una boquilla con recubrimiento. La impresora cambia primero a la boquilla elegida."/>
   <translation tag="Do not power off your printer." es="No apague la impresora."/>
   <translation tag="Do not touch the filament until this is done." es="No toques el filamento hasta que termine."/>
   <translation tag="Do not touch the filament yet." es="No toque el filamento todavía."/>
@@ -6310,6 +6312,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." es="El plugin de timelapse está instalado. Para crear vídeos también se necesita ffmpeg, que no está instalado en esta impresora."/>
   <translation tag="The tool change under way finished, and the tool was not parked" es="El cambio de herramienta en curso terminó y la herramienta no se aparcó"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" es="El cambio de herramienta en curso terminó y {} no se volvió a poner en el carro"/>
+  <translation tag="The tool left the carriage." es="La herramienta salió del carro."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." es="La lista de herramientas se lee cuando HelixScreen se conecta. Reinicia ahora para aplicar el cambio."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." es="El mapa de herramientas de la impresora cambió desde que abriste esto. Aplicar lo reemplaza por el tuyo. Recargar empieza de nuevo con el de la impresora."/>
   <translation tag="The toolhead drives into the cutter to find its position" es="El cabezal se desplaza contra el cortador para encontrar su posición"/>

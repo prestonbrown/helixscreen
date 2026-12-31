@@ -48,9 +48,9 @@ struct HeadFilament {
  *  - `_state`, the cell look with the mounted head highlighted, and
  *    `_target_state`, the same with the target tool's head highlighted
  *    (ToolSwitcherCellState);
- *  - `_row` and `_row_graph`, the labels the Filament panel's and the
- *    temperature graph's target rows show, in the display numbering so they
- *    agree with "Nozzle 2" beside them (fit_row_labels());
+ *  - `_row`, `_row_graph` and `_row_cold_pull`, the labels the Filament panel's, the
+ *    temperature graph's and the cold pull's target rows show, in the display numbering so
+ *    they agree with "Nozzle 2" beside them (fit_row_labels());
  *  - `_strip_sub`, the Filament panel head strip's second line;
  *  - `_label`/`_sub` and `_pick`/`_pick_sub`/`_pick_state`, which the Home
  *    widget and the picker fill for their own cells.
@@ -112,7 +112,7 @@ class ToolHeadsModel {
     /// its temperature.
     [[nodiscard]] std::pair<std::string, std::string> target_lines(int i, bool names) const;
 
-    /// Label every head in the row pool @p key ("_row", "_row_graph") for a row
+    /// Label every head in the row pool @p key ("_row", "_row_graph", ...) for a row
     /// @p row_w wide that its cells share: "Tool 2" (or a configured name)
     /// where every head's fits its cell, else "2". A row calls it as it resizes.
     void fit_row_labels(const std::string& key, int row_w);
@@ -170,7 +170,7 @@ class ToolHeadsModel {
     SubjectLifetime printer_lifetime_;
     bool subjects_initialized_ = false;
     /// Each row's last width; the first is the head strip's.
-    int row_w_[2] = {0, 0};
+    int row_w_[3] = {0, 0, 0};
     /// The head strip's least tab width.
     int strip_floor_ = 0;
 

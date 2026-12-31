@@ -1052,6 +1052,7 @@
   <translation tag="Changes not saved"/>
   <translation tag="Changes printer.cfg and restarts Klipper first"/>
   <translation tag="Changing filament"/>
+  <translation tag="Changing to the chosen nozzle..."/>
   <translation tag="Check AFC configuration"/>
   <translation tag="Check Again"/>
   <translation tag="Check Klipper console for details"/>
@@ -1695,6 +1696,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step."/>
   <translation tag="Distance to the mark"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first."/>
   <translation tag="Do not power off your printer."/>
   <translation tag="Do not touch the filament until this is done."/>
   <translation tag="Do not touch the filament yet."/>
@@ -6310,6 +6312,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer."/>
   <translation tag="The tool change under way finished, and the tool was not parked"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage"/>
+  <translation tag="The tool left the carriage."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map."/>
   <translation tag="The toolhead drives into the cutter to find its position"/>

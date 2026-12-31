@@ -1052,6 +1052,7 @@
   <translation tag="Changes not saved" tr="Değişiklikler kaydedilmedi"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" tr="printer.cfg dosyasını değiştirir ve önce Klipper&apos;ı yeniden başlatır"/>
   <translation tag="Changing filament" tr="Filament değiştiriliyor"/>
+  <translation tag="Changing to the chosen nozzle..." tr="Seçilen nozula geçiliyor..."/>
   <translation tag="Check AFC configuration" tr="AFC yapılandırmasını kontrol et"/>
   <translation tag="Check Again" tr="Yeniden Kontrol Et"/>
   <translation tag="Check Klipper console for details" tr="Ayrıntılar için Klipper konsolunu kontrol edin"/>
@@ -1695,6 +1696,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." tr="Hareket düğmesine her dokunuşta gidilen mesafe. Ok düzenlerinde her mesafe ayrı adım olarak bulunur."/>
   <translation tag="Distance to the mark" tr="İşarete olan mesafe"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." tr="Kaplamalı nozula soğuk çekme uygulamayın. İşlem etkin baskı kafasında yapılır."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." tr="Kaplamalı nozula soğuk çekme uygulamayın. Yazıcı önce seçilen nozula geçer."/>
   <translation tag="Do not power off your printer." tr="Yazıcınızı kapatmayın."/>
   <translation tag="Do not touch the filament until this is done." tr="Bitene kadar filamente dokunmayın."/>
   <translation tag="Do not touch the filament yet." tr="Henüz filamente dokunmayın."/>
@@ -6310,6 +6312,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." tr="Hızlandırılmış video eklentisi yüklü. Video oluşturmak için ayrıca ffmpeg gerekir; bu yazıcıda yüklü değil."/>
   <translation tag="The tool change under way finished, and the tool was not parked" tr="Devam eden kafa değişimi tamamlandı ancak kafa park edilmedi"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" tr="Devam eden kafa değişimi tamamlandı ancak {} taşıyıcıya geri yerleştirilmedi"/>
+  <translation tag="The tool left the carriage." tr="Baskı kafası taşıyıcıdan ayrıldı."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." tr="Baskı kafası listesi HelixScreen bağlandığında okunur. Değişikliği uygulamak için şimdi yeniden başlatın."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." tr="Bunu açtığınızdan beri yazıcıdaki araç haritası değişti. Uygula onu sizinkiyle değiştirir. Yeniden yükle, yazıcınınkinden baştan başlar."/>
   <translation tag="The toolhead drives into the cutter to find its position" tr="Baskı kafası, kesicinin konumunu bulmak için kesiciye doğru hareket eder ve temas eder"/>

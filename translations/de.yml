@@ -1842,6 +1842,9 @@ translations:
   Distance moved per jog button tap: Strecke pro Tipp auf eine Bewegungstaste
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'Strecke pro Tipp auf eine Bewegungstaste. Die Pfeil-Layouts bieten jede Strecke als Schritt an.'
   Distance to the mark: 'Abstand zur Markierung'
+  "The tool left the carriage.": "Das Werkzeug wurde vom Schlitten genommen."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Keinen Cold Pull bei beschichteten Düsen durchführen. Der Drucker wechselt zuerst zur gewählten Düse."
+  "Changing to the chosen nozzle...": "Wechsel zur gewählten Düse..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "Keinen Cold Pull bei beschichteten Düsen durchführen. Der Cold Pull läuft auf dem aktiven Werkzeug."
   Do not power off your printer.: Drucker nicht ausschalten.
   Do not touch the filament until this is done.: 'Berühre das Filament nicht, bis dies fertig ist.'

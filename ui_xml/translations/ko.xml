@@ -1052,6 +1052,7 @@
   <translation tag="Changes not saved" ko="변경 사항이 저장되지 않음"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" ko="먼저 printer.cfg를 수정하고 Klipper를 재시작합니다"/>
   <translation tag="Changing filament" ko="필라멘트 교체 중"/>
+  <translation tag="Changing to the chosen nozzle..." ko="선택한 노즐로 교체하는 중..."/>
   <translation tag="Check AFC configuration" ko="AFC 설정을 확인하세요"/>
   <translation tag="Check Again" ko="다시 확인"/>
   <translation tag="Check Klipper console for details" ko="자세한 내용은 Klipper 콘솔을 확인하세요"/>
@@ -1695,6 +1696,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." ko="조그 버튼을 한 번 누를 때 이동하는 거리입니다. 화살표 레이아웃에서는 모든 거리를 단계별로 선택할 수 있습니다."/>
   <translation tag="Distance to the mark" ko="표시까지의 거리"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." ko="코팅된 노즐에는 콜드 풀을 실행하지 마세요. 콜드 풀은 현재 활성화된 툴에서 실행됩니다."/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." ko="코팅된 노즐에는 콜드 풀을 실행하지 마세요. 프린터가 먼저 선택한 노즐로 교체합니다."/>
   <translation tag="Do not power off your printer." ko="프린터 전원을 끄지 마세요."/>
   <translation tag="Do not touch the filament until this is done." ko="끝날 때까지 필라멘트를 만지지 마세요."/>
   <translation tag="Do not touch the filament yet." ko="아직 필라멘트를 만지지 마세요."/>
@@ -6310,6 +6312,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." ko="타임랩스 플러그인은 설치되어 있으나 동영상을 생성하려면 ffmpeg가 필요하며, 현재 이 프린터에 설치되어 있지 않습니다."/>
   <translation tag="The tool change under way finished, and the tool was not parked" ko="진행 중이던 툴 변경이 완료되었으나 툴이 파킹되지 않았습니다"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" ko="진행 중이던 툴 변경이 완료되었으나 {}이(가) 캐리지에 다시 장착되지 않았습니다"/>
+  <translation tag="The tool left the carriage." ko="툴이 캐리지에서 분리되었습니다."/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." ko="툴 목록은 HelixScreen이 연결될 때 읽어옵니다. 변경 사항을 적용하려면 지금 재시작하세요."/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." ko="연 후에 프린터의 툴 맵이 변경되었습니다. 적용하면 내 것으로 교체합니다. 다시 불러오기는 프린터의 맵에서 다시 시작합니다."/>
   <translation tag="The toolhead drives into the cutter to find its position" ko="툴헤드를 커터 위치로 이동시켜 좌표를 찾습니다"/>

@@ -19,6 +19,8 @@ class IMoonrakerAPI;
 
 namespace helix::ui {
 
+class WidgetRef;
+
 /**
  * @brief What a request to mount another tool gets, decided before anything moves.
  *
@@ -104,6 +106,9 @@ struct ToolChangeHooks {
     std::function<void()> on_declined;
     /// Gates the confirmation dialog's callbacks, the change itself included.
     std::optional<LifetimeToken> owner_token;
+    /// Holds the confirmation dialog while it is up, so an owner that goes away can
+    /// close it. Outlives the request.
+    WidgetRef* dialog = nullptr;
     /// The API to change tool through, asked when the change is sent, so a
     /// dialog left open across a reconnect never holds a stale one. Unset
     /// means get_moonraker_api().

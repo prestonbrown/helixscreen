@@ -19,12 +19,24 @@
         <bind_flag_if_not_eq subject="cold_pull_stage" flag="hidden" ref_value="0"/>
         <lv_obj width="100%"
                 flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm" scroll_dir="ver">
+          <!-- Aims the shared target tool: a tap picks the nozzle, only Start moves -->
+          <lv_obj name="cold_pull_nozzle_row"
+                  width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
+                  scrollable="false">
+            <bind_flag_if_eq subject="cold_pull_nozzle_choice" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="cold_pull_changing_tool" state="disabled" ref_value="1"/>
+            <text_small width="100%" text="Nozzle" style_text_color="#text_muted"/>
+            <tool_target_row name="cold_pull_nozzles" labels="_row_cold_pull"/>
+          </lv_obj>
           <text_small width="100%" text="Material" style_text_color="#text_muted"/>
           <lv_obj width="100%"
                   height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs" scrollable="false">
             <choice_button name="btn_cold_pull_pla"
                            flex_grow="1" text="PLA" subject="cold_pull_material" value="0"
                            callback="on_cold_pull_material" user_data="0"/>
+            <choice_button name="btn_cold_pull_petg"
+                           flex_grow="1" text="PETG" subject="cold_pull_material" value="3"
+                           callback="on_cold_pull_material" user_data="3"/>
             <choice_button name="btn_cold_pull_nylon"
                            flex_grow="1" text="Nylon" subject="cold_pull_material" value="1"
                            callback="on_cold_pull_material" user_data="1"/>
@@ -64,7 +76,18 @@
                       long_mode="wrap" style_text_color="#text_muted" text="Leave this off for a clogged nozzle."/>
           <text_small width="100%"
                       long_mode="wrap" style_text_color="#warning"
-                      text="Do not cold pull a coated nozzle. The cold pull runs on the active tool."/>
+                      text="Do not cold pull a coated nozzle. The cold pull runs on the active tool.">
+            <bind_flag_if_eq subject="cold_pull_nozzle_choice" flag="hidden" ref_value="1"/>
+          </text_small>
+          <text_small name="cold_pull_coated_choice"
+                      width="100%" long_mode="wrap" style_text_color="#warning"
+                      text="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.">
+            <bind_flag_if_eq subject="cold_pull_nozzle_choice" flag="hidden" ref_value="0"/>
+          </text_small>
+          <text_small name="cold_pull_changing"
+                      width="100%" long_mode="wrap" style_text_color="#info" text="Changing to the chosen nozzle...">
+            <bind_flag_if_eq subject="cold_pull_changing_tool" flag="hidden" ref_value="0"/>
+          </text_small>
           <text_small name="cold_pull_refused_job"
                       width="100%" long_mode="wrap" style_text_color="#danger" text="A print holds the printer.">
             <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="1"/>
@@ -78,14 +101,18 @@
                       width="100%" long_mode="wrap" style_text_color="#danger" text="The printer is not ready.">
             <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="3"/>
           </text_small>
+          <text_small name="cold_pull_refused_no_tool"
+                      width="100%" long_mode="wrap" style_text_color="#danger" text="No tool is mounted">
+            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="4"/>
+          </text_small>
           <text_small name="cold_pull_refused_no_heater"
                       width="100%" long_mode="wrap" style_text_color="#danger"
                       text="The active tool has no nozzle heater.">
-            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="4"/>
+            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="5"/>
           </text_small>
           <text_small name="cold_pull_refused_running"
                       width="100%" long_mode="wrap" style_text_color="#danger" text="A cold pull is already running.">
-            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="5"/>
+            <bind_flag_if_not_eq subject="cold_pull_refusal" flag="hidden" ref_value="6"/>
           </text_small>
         </lv_obj>
         <lv_obj width="100%"
@@ -94,6 +121,7 @@
             <event_cb trigger="clicked" callback="on_cold_pull_close"/>
           </ui_button>
           <ui_button name="btn_cold_pull_start" flex_grow="2" text="Start" moves_machine="true">
+            <bind_state_if_eq subject="cold_pull_changing_tool" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="on_cold_pull_start"/>
           </ui_button>
         </lv_obj>
@@ -330,6 +358,9 @@
         </text_body>
         <text_body width="90%" style_text_align="center" long_mode="wrap" text="The nozzle target never arrived.">
           <bind_flag_if cond="cold_pull_stage ne 9 or cold_pull_end_reason ne 6" flag="hidden"/>
+        </text_body>
+        <text_body width="90%" style_text_align="center" long_mode="wrap" text="The tool left the carriage.">
+          <bind_flag_if cond="cold_pull_stage ne 9 or cold_pull_end_reason ne 7" flag="hidden"/>
         </text_body>
         <text_body name="cold_pull_reseat_end"
                    width="90%" style_text_align="center" long_mode="wrap" style_text_color="#warning"
