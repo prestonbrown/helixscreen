@@ -594,7 +594,6 @@ TEST_CASE_METHOD(StartFixture, "a start canceled before its table is out leaves 
     late_answer();
     pump();
     CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
-
     // Canceled with its table loaded: emptied, and not sent again when a lane changes.
     scripts.sent.clear();
     print.begin_preparing(helix::PrintJobRef{"benchy.gcode", "", ""});
@@ -637,7 +636,6 @@ TEST_CASE_METHOD(StartFixture, "a held print start runs on the acknowledgment or
     REQUIRE(scripts.sent.size() == 3);
 
     CHECK(started == 0);
-
     SECTION("the table is acknowledged") {
         scripts.unacked.at(0)();
         CHECK(started == 1);
@@ -650,7 +648,6 @@ TEST_CASE_METHOD(StartFixture, "a held print start runs on the acknowledgment or
     }
     CHECK(dropped + started == 1);
     const int ran = started;
-
     // Neither the late acknowledgments nor the wait running out change how it ended.
     for (auto& ack : scripts.unacked) {
         ack();
