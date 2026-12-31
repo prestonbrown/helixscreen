@@ -52,8 +52,9 @@ struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
     int silent_lane = -1;       ///< takes a write and has yet to answer it
     bool one_lane_only = false; ///< refuses a spool another lane holds, as AFC does
     bool records_ready = true;
-    bool take_part = false; ///< saves an edit but for something the firmware cannot hold
-    std::string no_links;   ///< why no spool can be linked at all
+    bool take_part = false;       ///< saves an edit but for something the firmware cannot hold
+    std::string no_links;         ///< why no spool can be linked at all
+    bool clears_to_black = false; ///< reads an emptied lane as black, as Happy Hare does
     std::string link_spool_refusal() const override {
         return no_links;
     }
@@ -70,7 +71,11 @@ struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
         if (silent_lane == slot_index) {
             return AmsErrorHelper::success();
         }
-        AmsError taken = AmsBackendMock::apply_user_edit(slot_index, info);
+        SlotInfo kept = info;
+        if (clears_to_black && info.material.empty() && info.spoolman_id == 0) {
+            kept.color_rgb = 0;
+        }
+        AmsError taken = AmsBackendMock::apply_user_edit(slot_index, kept);
         if (take_part && taken.success()) {
             taken = AmsError(AmsResult::COMMAND_FAILED, "part", "no such color", "Pick another",
                              slot_index);
@@ -731,6 +736,7 @@ TEST_CASE_METHOD(QueueFixture, "a change waiting for a lane that took another sp
 TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is left on it now",
                  "[live_save][ams]") {
     const std::string from = shown_name(2);
+    lanes->clears_to_black = true;
     put_in_lane(2, 9, 640.0f);
     SpoolChange take = change_for(0, SpoolOp::Take);
     take.wanted.spoolman_id = 9;

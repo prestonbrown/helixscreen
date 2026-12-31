@@ -127,7 +127,8 @@ bool made_from(const SpoolInfo& spool, const SpoolInfo& draft) {
 }
 
 /// Whether a lane that held @p was and gave its spool up still reads that way: nothing is
-/// linked there, and any filament it describes is what the spool left behind.
+/// linked there, and any filament it describes is what the spool left behind. A color alone
+/// names no filament: firmware reads an emptied lane as black.
 bool still_let_go(const SlotInfo& now, const SlotInfo& was) {
     if (has_tracked_spool(now)) {
         return false;
@@ -136,7 +137,8 @@ bool still_let_go(const SlotInfo& now, const SlotInfo& was) {
     left.status = was.status;
     const bool own_color =
         !helix::ams::is_declarable_color(now.color_rgb) || now.color_rgb == was.color_rgb;
-    return (now.material.empty() && own_color) || same_filament(left, was);
+    const bool unnamed = now.brand.empty() && now.spool_name.empty();
+    return (now.material.empty() && (unnamed || own_color)) || same_filament(left, was);
 }
 
 /// Give the lane @p from, which a move emptied, the spool in @p held again. False, with nothing
