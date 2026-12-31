@@ -5319,7 +5319,7 @@ translations:
   Section Detail: '섹션 세부 정보'
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: '[{2}] 섹션에 ''{1}'' 설정이 필요하지만 구성에 해당 항목이 없습니다.'
   Security: '보안'
-  See or delete your telemetry data: '원격 분석 데이터 보기 또는 삭제'
+  See exactly what data will be sent: '전송될 데이터 상세 내용 확인'
   See results: '결과 보기'
   See the log: '로그 보기'
   See the quick tour of HelixScreen again: 'HelixScreen 빠른 둘러보기 다시 보기'

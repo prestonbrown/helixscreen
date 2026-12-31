@@ -5167,7 +5167,7 @@
   <translation tag="Section Detail" nl="Sectiedetails"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." nl="Sectie [{2}] vereist de instelling &apos;{1}&apos;, maar die ontbreekt in de configuratie."/>
   <translation tag="Security" nl="Beveiliging"/>
-  <translation tag="See or delete your telemetry data" nl="Je telemetriegegevens bekijken of wissen"/>
+  <translation tag="See exactly what data will be sent" nl="Bekijk precies welke gegevens worden verzonden"/>
   <translation tag="See results" nl="Resultaten bekijken"/>
   <translation tag="See the log" nl="Bekijk het logboek"/>
   <translation tag="See the quick tour of HelixScreen again" nl="Bekijk de korte rondleiding door HelixScreen opnieuw"/>

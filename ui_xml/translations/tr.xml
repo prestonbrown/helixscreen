@@ -5167,7 +5167,7 @@
   <translation tag="Section Detail" tr="Bölüm Ayrıntısı"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." tr="[{2}] bölümünde &apos;{1}&apos; ayarı gerekli; ancak yapılandırmada yok."/>
   <translation tag="Security" tr="Güvenlik"/>
-  <translation tag="See or delete your telemetry data" tr="Telemetri verilerinizi görün veya silin"/>
+  <translation tag="See exactly what data will be sent" tr="Tam olarak hangi verilerin gönderileceğini görün"/>
   <translation tag="See results" tr="Sonuçları gör"/>
   <translation tag="See the log" tr="Günlüğü görüntüle"/>
   <translation tag="See the quick tour of HelixScreen again" tr="HelixScreen hızlı tanıtımını yeniden izle"/>

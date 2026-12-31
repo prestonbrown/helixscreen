@@ -5449,7 +5449,7 @@ translations:
   Section Detail: Avsnittsdetaljer
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Avsnitt [{2}] kräver inställningen '{1}', som saknas i konfigurationen.
   Security: Säkerhet
-  See or delete your telemetry data: 'Visa eller radera dina telemetridata'
+  See exactly what data will be sent: Se exakt vilka data som skickas
   See results: Se resultat
   See the log: Se loggen
   See the quick tour of HelixScreen again: Se HelixScreens snabba rundtur igen

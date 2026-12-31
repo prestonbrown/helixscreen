@@ -5344,7 +5344,7 @@ translations:
   Section Detail: 区域详情
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: 段 [{2}] 需要设置 '{1}'，但配置中没有。
   Security: 安全
-  See or delete your telemetry data: '查看或删除遥测数据'
+  See exactly what data will be sent: 查看将发送的确切数据
   See results: '查看结果'
   See the log: '请查看日志'
   See the quick tour of HelixScreen again: 再次查看 HelixScreen 的快速漫游

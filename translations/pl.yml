@@ -5436,7 +5436,7 @@ translations:
   Section Detail: Szczegóły sekcji
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Sekcja [{2}] wymaga ustawienia „{1}”, a konfiguracja go nie ma.
   Security: Bezpieczeństwo
-  See or delete your telemetry data: 'Zobacz lub usuń dane telemetryczne'
+  See exactly what data will be sent: Zobacz dokładnie, jakie dane zostaną wysłane
   See results: Zobacz wyniki
   See the log: Zobacz log
   See the quick tour of HelixScreen again: Zobacz ponownie krótką wycieczkę po HelixScreen

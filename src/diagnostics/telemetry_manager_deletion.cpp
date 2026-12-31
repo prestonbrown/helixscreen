@@ -135,6 +135,10 @@ void helix::telemetry::move_deletion_requests(const std::string& from_dir,
     }
 }
 
+bool TelemetryManager::deletion_offered() {
+    return kDeletionLive || std::getenv("HELIX_DELETION_URL") != nullptr;
+}
+
 std::string TelemetryManager::deletion_path() const {
     const RuntimeConfig* rc = get_runtime_config();
     const bool test_mode = rc != nullptr && rc->is_test_mode();

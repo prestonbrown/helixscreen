@@ -41,6 +41,7 @@
 #include "printer_state.h"
 #include "system/child_process.h"
 #include "system/helix_paths.h"
+#include "system/telemetry_manager.h"
 #include "temperature_controller.h"
 
 #include <spdlog/spdlog.h>
@@ -86,6 +87,7 @@ static helix::Subject g_show_beta_features_subject;
 static helix::Subject g_home_edit_mode_subject;
 static helix::Subject g_home_edit_page_deletable_subject;
 static helix::Subject g_platform_extras_subject;
+static helix::Subject g_telemetry_deletion_offered_subject;
 static helix::Subject g_screen_power_supported_subject;
 static helix::Subject g_camera_supported_subject;
 static helix::Subject g_console_supported_subject;
@@ -260,6 +262,10 @@ void app_globals_init_subjects() {
     g_platform_extras_subject.init_int(1);
 #endif
     g_subjects.publish("platform_extras_available", &g_platform_extras_subject);
+
+    // Whether Settings offers Delete My Data. Fixed for the run.
+    g_telemetry_deletion_offered_subject.init_int(TelemetryManager::deletion_offered() ? 1 : 0);
+    g_subjects.publish("telemetry_deletion_offered", &g_telemetry_deletion_offered_subject);
 
     // Whether this screen can power its own host; see
     // helix::platform_screen_power_supported(), the single home of the rule.

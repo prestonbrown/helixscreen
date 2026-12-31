@@ -5350,7 +5350,7 @@ translations:
   Section Detail: Détail de section
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: La section [{2}] a besoin du réglage '{1}', et la configuration ne l'a pas.
   Security: Sécurité
-  See or delete your telemetry data: 'Voir ou supprimer vos données de télémétrie'
+  See exactly what data will be sent: Voir exactement quelles données seront envoyées
   See results: 'Voir les résultats'
   See the log: 'Consultez le journal'
   See the quick tour of HelixScreen again: Revoir la visite rapide de HelixScreen

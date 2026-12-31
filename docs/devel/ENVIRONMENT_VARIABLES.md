@@ -1791,7 +1791,8 @@ the crash path would auto-file a live GitHub issue).
 
 ### `HELIX_DELETION_URL`
 
-Repoint the Delete My Data request. For tests and for a run against a local worker
+Repoint the Delete My Data request, and offer the button even while `TelemetryManager::kDeletionLive` is
+false. For tests and for a run against a local worker
 (`wrangler dev`). Without it a mock-printer run (`--test`) sends no deletion request at
 all, and its requests are kept in a file of their own that a real run never reads.
 
