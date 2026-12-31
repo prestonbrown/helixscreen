@@ -101,9 +101,11 @@ Sends anonymous usage data that helps improve HelixScreen. Not shown on the ESP3
 
 ### View Telemetry Data
 
-> Only shown while Share Usage Data is on. Not shown on the ESP32 firmware (the BigTreeTech K-Touch), which keeps no queue of data to show.
+> Not shown on the ESP32 firmware (the BigTreeTech K-Touch), which sends no usage data.
 
 Shows exactly what would be sent, before it's sent.
+
+**Delete My Data** asks our server to delete the usage data and debug bundles this device has sent, and turns sharing off. It works without an account, and with sharing already off. See [what is deleted and what stays](../../TELEMETRY.md#how-to-delete-data-you-have-sent).
 
 ---
 
