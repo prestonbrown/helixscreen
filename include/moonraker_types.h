@@ -377,6 +377,25 @@ struct FileMetadata {
     std::vector<std::string> filament_volume_types;
     uint64_t gcode_start_byte = 0;
     uint64_t gcode_end_byte = 0;
+
+    /// A range of the file's bytes.
+    struct ByteWindow {
+        uint64_t offset = 0;
+        size_t length = 0;
+    };
+
+    /// Where to read a file's first commands, @p after bytes past the start byte.
+    /// Moonraker's start byte is the first G or M line, past any thumbnails, and
+    /// a start call can come a little before it. Unset when the start byte is unknown.
+    [[nodiscard]] std::optional<ByteWindow> start_window(size_t after) const {
+        constexpr uint64_t kLead = 16 * 1024;
+        if (gcode_start_byte == 0) {
+            return std::nullopt;
+        }
+        const uint64_t offset = gcode_start_byte > kLead ? gcode_start_byte - kLead : 0;
+        return ByteWindow{offset, static_cast<size_t>(gcode_start_byte - offset) + after};
+    }
+
     std::string uuid;                      // Slicer-generated UUID (for history matching)
     std::vector<ThumbnailInfo> thumbnails; // Thumbnails with dimensions
     /// A .3mf's sliced plates (`sliced_plates`), as a Moonraker that starts a plate

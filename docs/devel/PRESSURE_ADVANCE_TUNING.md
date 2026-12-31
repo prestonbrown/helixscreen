@@ -154,9 +154,15 @@ copied into Klipper's extras by the plugin (`docs/devel/HELIXPRINT_PLUGIN.md` §
 | 5 | Config | `[extruder] pressure_advance` in printer.cfg | Save to Config | Klipper start; as the table's last fallback | everything above |
 
 A print in progress stops only the app. Mid-print changes are made in Klipper, at the change
-command, so they take effect before the new color's first move. The table is built from the
-file's analysis (plugin feature `file_analysis`), the Spoolman filament Ks and the configured
-Ks. It holds a row for every present lane with a K source, not only the lanes feeding the file's
+command, so they take effect before the new color's first move. The table is built from what the
+file sets, the Spoolman filament Ks and the configured Ks. The plugin's analysis (feature
+`file_analysis`) says what the file sets; where that feature is not Ready, the screen reads the
+last 64 KB of the file (`src/rendering/gcode_footer_summary.cpp#parse_gcode_footer_summary`), and
+only an OrcaSlicer-style config block with pressure advance off and no `SET_PRESSURE_ADVANCE
+ADVANCE=` or `M900` (the machine start template is not looked at) gets a table, and only once the first 64 KB of moves (from metadata's
+`gcode_start_byte`; a calibration print writes its values there) hold neither command either,
+all within the start's 4 seconds. G-code added by post-processing is not seen there. The table
+holds a row for every present lane with a K source, not only the lanes feeding the file's
 tools, so a runout or endless-spool backup has one. It is sent when a print starts from the
 screen or begins elsewhere, as one script (CLEAR and rows together, so no lane change lands
 between them), and a K saved while the job runs resends only its row. A row that arrives for the
