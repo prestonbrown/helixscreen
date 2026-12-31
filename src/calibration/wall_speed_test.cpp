@@ -8,6 +8,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <utility>
@@ -22,9 +23,59 @@ using tuning::Stroke;
 
 namespace {
 
-/// From the middle of the part to a side, and half a side as a part of that.
-const double kApothemMm = kFaceMm * (1.0 + std::sqrt(2.0)) / 2.0;
-const double kHalfSide = std::sqrt(2.0) - 1.0;
+constexpr int kSides = 8;
+/// The side with the numbers, counted from the one right of it: the last one of a loop.
+constexpr int kFrontSide = kSides - 1;
+
+/// The part seen from above, its bounding box centered on (0, 0): a spaceship with the numbers
+/// across its stern, two swept wings and a nose. A side of kFaceMm in every direction judged.
+struct Outline {
+    std::array<Point, kSides> corners; ///< corner i starts side i, counterclockwise
+    std::array<Point, kSides> along;   ///< each side's direction
+    double half_x = 0.0;
+    double half_y = 0.0;
+};
+
+const Outline& outline() {
+    static const Outline made = [] {
+        // Which way each side runs. The front runs along X, left to right, and closes the shape.
+        constexpr std::array<double, kSides> kHeadingDeg{45, 150, 90, 180, 270, 210, 315, 0};
+        Outline o;
+        Point at{0.0, 0.0};
+        Point low = at;
+        Point high = at;
+        for (size_t i = 0; i < kSides; ++i) {
+            const double angle = kHeadingDeg[i] * M_PI / 180.0;
+            o.corners[i] = at;
+            o.along[i] = {std::cos(angle), std::sin(angle)};
+            low = {std::min(low.first, at.first), std::min(low.second, at.second)};
+            high = {std::max(high.first, at.first), std::max(high.second, at.second)};
+            at = {at.first + kFaceMm * o.along[i].first, at.second + kFaceMm * o.along[i].second};
+        }
+        for (Point& c : o.corners) {
+            c = {c.first - (low.first + high.first) / 2.0,
+                 c.second - (low.second + high.second) / 2.0};
+        }
+        o.half_x = (high.first - low.first) / 2.0;
+        o.half_y = (high.second - low.second) / 2.0;
+        return o;
+    }();
+    return made;
+}
+
+/// The corners of the outline moved @p offset into the part.
+std::array<Point, kSides> corners_at(double offset) {
+    const Outline& o = outline();
+    std::array<Point, kSides> out = o.corners;
+    for (size_t i = 0; i < kSides; ++i) {
+        const Point& a = o.along[(i + kSides - 1) % kSides];
+        const Point& b = o.along[i];
+        const double reach = offset / (1.0 + a.first * b.first + a.second * b.second);
+        out[i].first -= (a.second + b.second) * reach;
+        out[i].second += (a.first + b.first) * reach;
+    }
+    return out;
+}
 
 constexpr double kLayerMm = 0.2;
 constexpr double kBrimMm = 5.0;
@@ -66,13 +117,16 @@ constexpr double kLiftMm = 5.0;
 /// A shorter move lays no plastic.
 constexpr double kShortestMoveMm = 0.01;
 
-/// The side with the numbers, counted from the one right of it: the last one of a loop.
-constexpr int kFrontSide = 7;
 /// The outer wall's speed there. At a band's own speed every stroke leaves ripples that fill the
 /// numbers; the side behind it runs the same way and is judged in its place.
 constexpr double kFrontSpeedMmS = 50.0;
 
-/// Part of a side, measured from its middle in reading direction.
+/// The marks that tell the sides apart, notches in the base: one on the side right of the front,
+/// one more on each side after it. From here to here above the bed.
+constexpr double kMarksFromMm = 0.6;
+constexpr double kMarksToMm = 2.4;
+
+/// Part of a side, measured from its middle in the direction it runs.
 struct Span {
     double from = 0.0;
     double to = 0.0;
@@ -131,11 +185,38 @@ double wall_offset_mm(const GeneratedPrint& p, int i) {
     return wall_mm(p) * (0.5 + i * kWallPitch);
 }
 
-/// The widest a number may be: the innermost wall goes around it and still has a line's half
-/// width of its side left before the corner.
-double number_room_mm(const GeneratedPrint& p) {
+/// The widest an engraving on side @p side may be: the innermost wall goes around it and still has
+/// a line's half width of its side left before either corner.
+double engraving_room_mm(const GeneratedPrint& p, size_t side) {
     const double offset = wall_offset_mm(p, inner_walls(p));
-    return 2.0 * ((kApothemMm - offset) * kHalfSide - offset - 0.5 * wall_mm(p));
+    const Outline& o = outline();
+    const auto corners = corners_at(offset);
+    const auto from_middle = [&](const Point& corner) {
+        const double x = corner.first - o.corners[side].first;
+        const double y = corner.second - o.corners[side].second;
+        const Point& u = o.along[side];
+        const Point& next = o.corners[(side + 1) % kSides];
+        const double length =
+            std::hypot(next.first - o.corners[side].first, next.second - o.corners[side].second);
+        return std::abs(x * u.first + y * u.second - length / 2.0);
+    };
+    const double half =
+        std::min(from_middle(corners[side]), from_middle(corners[(side + 1) % kSides]));
+    return 2.0 * (half - offset) - wall_mm(p);
+}
+
+/// The marks of side @p side; none where a wide nozzle leaves them no room.
+std::vector<Span> marks(const GeneratedPrint& p, size_t side) {
+    const double step = kPenMm + kMinStandingWalls * wall_mm(p);
+    const double width = static_cast<double>(side) * step + kPenMm;
+    std::vector<Span> out;
+    if (width <= engraving_room_mm(p, side)) {
+        for (size_t i = 0; i <= side; ++i) {
+            const double from = static_cast<double>(i) * step - width / 2.0;
+            out.push_back({from, from + kPenMm});
+        }
+    }
+    return out;
 }
 
 /// The strokes of @p speed, the middle of its number at (0, 0).
@@ -145,7 +226,7 @@ std::vector<Stroke> number_strokes(const GeneratedPrint& p, double speed) {
     const double standing = kMinStandingWalls * wall_mm(p);
     double width = std::max(kDigitWidthMm, kPenMm + standing);
     double gap = std::max(kDigitGapMm, standing);
-    const double room = number_room_mm(p);
+    const double room = engraving_room_mm(p, kFrontSide);
     if (digits * (width + kPenMm) + (digits - 1.0) * gap > room) {
         // The plastic in and between the digits shares what the pen leaves.
         gap = std::max(0.0, (room - 2.0 * digits * kPenMm) / (2.0 * digits - 1.0));
@@ -193,37 +274,37 @@ std::vector<Span> covered_at(const std::vector<Stroke>& strokes, double y) {
     return joined(std::move(spans), 0.0);
 }
 
-/// One closed loop around the part, @p offset inside its surface, centered on (0, 0). On the front
-/// it follows @p engraved, @p depth further in.
-std::vector<Point> loop_path(double offset, const std::vector<Span>& engraved, double depth,
-                             double wall) {
-    const double h = kApothemMm - offset;
-    const double c = h * kHalfSide;
-    const Point corners[] = {{c, -h}, {h, -c}, {h, c},   {c, h},
-                             {-c, h}, {-h, c}, {-h, -c}, {-c, -h}};
-    // The loop keeps its distance from an engraving's sides as well.
-    std::vector<Span> cut = engraved;
-    for (Span& s : cut) {
-        s.from -= offset;
-        s.to += offset;
-    }
-    cut = joined(std::move(cut), wall);
+/// What is engraved on each side.
+using Engraving = std::array<std::vector<Span>, kSides>;
 
+/// One closed loop around the part, @p offset inside its surface, centered on (0, 0). It follows
+/// @p engraved, @p depth further in.
+std::vector<Point> loop_path(double offset, const Engraving& engraved, double depth, double wall) {
+    const Outline& o = outline();
+    const auto corners = corners_at(offset);
     std::vector<Point> path{corners[0]};
-    for (int side = 0; side < 8; ++side) {
-        const Point& a = corners[side];
-        const Point& b = corners[(side + 1) % 8];
-        if (side == kFrontSide) {
-            const double y = a.second;
-            const double deep = y + depth;
-            for (const Span& s : cut) {
-                path.push_back({s.from, y});
-                path.push_back({s.from, deep});
-                path.push_back({s.to, deep});
-                path.push_back({s.to, y});
-            }
+    for (size_t side = 0; side < kSides; ++side) {
+        const size_t next = (side + 1) % kSides;
+        // The loop keeps its distance from an engraving's sides as well.
+        std::vector<Span> cut = engraved[side];
+        for (Span& s : cut) {
+            s.from -= offset;
+            s.to += offset;
         }
-        path.push_back(b);
+        const Point& u = o.along[side];
+        const Point middle{(o.corners[side].first + o.corners[next].first) / 2.0,
+                           (o.corners[side].second + o.corners[next].second) / 2.0};
+        const auto at = [&](double along, double in) {
+            return Point{middle.first + along * u.first - in * u.second,
+                         middle.second + along * u.second + in * u.first};
+        };
+        for (const Span& s : joined(std::move(cut), wall)) {
+            path.push_back(at(s.from, offset));
+            path.push_back(at(s.from, offset + depth));
+            path.push_back(at(s.to, offset + depth));
+            path.push_back(at(s.to, offset));
+        }
+        path.push_back(corners[next]);
     }
     return path;
 }
@@ -275,8 +356,11 @@ class Part {
         for (const double speed : speeds) {
             numbers_.push_back(number_strokes(p, speed));
         }
+        for (size_t side = 0; side < kFrontSide; ++side) {
+            marks_[side] = marks(p, side);
+        }
         layer_seconds_ = kMinLayerSeconds;
-        for (int n = 1; n < layers(); ++n) {
+        for (int n = base_layers_; n < layers(); ++n) {
             const auto walls = walls_of(n);
             layer_seconds_ =
                 std::max(layer_seconds_, inner_seconds(walls, inner_top_) + outer_seconds(walls));
@@ -319,12 +403,9 @@ class Part {
     }
 
     [[nodiscard]] double seconds(int layer) const {
-        if (layer > 0) {
-            return layer_seconds_ + kLayerChangeSeconds;
-        }
         double total = kLayerChangeSeconds;
-        for (const Loop& l : loops(0)) {
-            total += seconds_of(l, toolpath::kFirstLayerAccelMmS2);
+        for (const Loop& l : loops(layer)) {
+            total += seconds_of(l, layer == 0 ? toolpath::kFirstLayerAccelMmS2 : accel_);
         }
         return total;
     }
@@ -337,14 +418,17 @@ class Part {
         const double w = wall_mm(p_);
         const double depth = kDepth * w;
         double inset = 0.0;
-        std::vector<Span> engraved;
+        Engraving engraved;
         if (band >= 0) {
             const int row = (layer - base_layers_) % band_layers_;
             // The groove closes in steps, so the band's first clean lines have a line to lie on.
             inset = row < groove_layers_ ? depth * (groove_layers_ - row) / groove_layers_ : 0.0;
             const double middle = (kGrooveMm + kBandMm) / 2.0;
             const double y = (row + 0.5) * layer_mm(p_) - middle;
-            engraved = covered_at(numbers_[static_cast<size_t>(band)], y);
+            engraved[kFrontSide] = covered_at(numbers_[static_cast<size_t>(band)], y);
+        } else if (const double z = (layer + 0.5) * layer_mm(p_);
+                   z > kMarksFromMm && z < kMarksToMm) {
+            engraved = marks_;
         }
         std::vector<Loop> out;
         for (int i = inner_walls(p_); i >= 0; --i) {
@@ -386,7 +470,8 @@ class Part {
     int groove_layers_;
     double inner_top_;
     std::vector<std::vector<Stroke>> numbers_;
-    double layer_seconds_ = 0.0;
+    Engraving marks_;
+    double layer_seconds_ = 0.0; ///< every band layer
 };
 
 bool printable(const GeneratedPrint& p, const std::vector<double>& speeds) {
@@ -408,8 +493,11 @@ double filament_mm(const GeneratedPrint& p, const Part& part) {
 
 int total_seconds(const GeneratedPrint& p, const Part& part) {
     const double prime = tuning::prime_seconds(p, p.filament_tool);
-    return static_cast<int>(
-        std::lround(prime + part.seconds(0) + (part.layers() - 1) * part.seconds(1)));
+    double total = prime;
+    for (int n = 0; n < part.layers(); ++n) {
+        total += part.seconds(n);
+    }
+    return static_cast<int>(std::lround(total));
 }
 
 } // namespace
@@ -447,9 +535,9 @@ std::vector<double> speeds_over(const Range& range) {
 }
 
 bool fits(const GeneratedPrint& p) {
-    const double half = kApothemMm + kBrimMm + tuning::line_width_mm(p.nozzle_diameter_mm);
-    return (p.area.x_max - p.area.x_min) / 2.0 >= half + kEdgeMm &&
-           (p.area.y_max - p.area.y_min) / 2.0 >= half + tuning::kFrontRoomMm;
+    const double brim = kBrimMm + tuning::line_width_mm(p.nozzle_diameter_mm);
+    return (p.area.x_max - p.area.x_min) / 2.0 >= outline().half_x + brim + kEdgeMm &&
+           (p.area.y_max - p.area.y_min) / 2.0 >= outline().half_y + brim + tuning::kFrontRoomMm;
 }
 
 std::optional<tuning::PrintPlan> plan(const GeneratedPrint& p, const std::vector<double>& speeds) {

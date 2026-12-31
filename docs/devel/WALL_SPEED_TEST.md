@@ -17,17 +17,32 @@ Tests: `tests/unit/test_wall_speed_test.cpp` (`[wall_speed]`).
 
 ## The part
 
-A hollow octagon with 25 mm sides, 39 mm tall: a 3 mm base and six 6 mm bands, the slowest at the
-bottom, a groove between them. Four sides run along X and Y and four at 45 degrees, where a CoreXY
-moves its belts differently. The speed is engraved on the front only. The outer wall prints that
-side at 50 mm/s: at a band's own speed each stroke leaves ripples that fill the numbers (first real
-print, V0, 2026-12-30). The other seven sides are the ones to judge; the back runs the same way as
-the front.
+A hollow spaceship, 68 by 55 mm and 39 mm tall: a 3 mm base and six 6 mm bands, the slowest at the
+bottom, a groove between them. The stern is the front, 33 mm wide, and the speed is engraved there
+only. The outer wall prints that side at 50 mm/s: at a band's own speed each stroke leaves ripples
+that fill the numbers (first real print, V0, 2026-12-30).
+
+The other seven sides are the ones to judge, each 25 mm long. **Notches in the base number them**,
+one to the right of the numbers and one more on each side after it. They cost the bands no time; a
+wide nozzle leaves out the ones that do not fit. What the motors do on each side, as parts of the
+wall's speed:
+
+| Notches | Direction | CoreXY, motor A / B | X and Y driven apart, X / Y |
+|---|---|---|---|
+| 1 | 45° | 1.41 / 0 | 0.71 / 0.71 |
+| 2 | 150° | 0.37 / 1.37 | 0.87 / 0.50 |
+| 3, 5 | 90° | 1.00 / 1.00 | 0 / 1.00 |
+| 4 | 0° | 1.00 / 1.00 | 1.00 / 0 |
+| 6 | 30° | 1.37 / 0.37 | 0.87 / 0.50 |
+| 7 | 135° | 0 / 1.41 | 0.71 / 0.71 |
+
+On a CoreXY 45° turns one motor alone and 135° the other, so neither stands in for the other. 60°
+and 120° turn its motors at the same speeds as 30° and 150°, and need no sides of their own.
 
 - **An outer wall and two inner ones**, one for a nozzle over 1.0 mm, whose third line leaves the
   numbers no room (`number_room_mm()`), no top, no infill, a 5 mm brim. A line is as wide as the
   nozzle and at most 0.2 mm tall: thin lines need little flow, so the flow limit allows more speed.
-- **Every layer takes the same time**, 6 s or what the slowest needs. The inner walls run at
+- **Every band layer takes the same time**, 6 s or what the slowest needs. The inner walls run at
   whatever speed makes up for the outer one, so cooling looks the same on every band.
 - **One acceleration for all bands**, 7990 mm/s² (`kAccelMmS2`) or the printer's own when that is
   lower. `ToolpathAccelLimit` tells the odd number from a limit the user set and puts the
