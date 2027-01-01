@@ -6239,6 +6239,7 @@ translations:
   The lane did not reach the toolhead: 'El carril no llegó al cabezal'
   The lane did not take the value.: 'El carril no aceptó el valor.'
   The lane forgets this spool. Nothing is unloaded.: 'El carril olvida esta bobina. No se descarga nada.'
+  The lane holds another spool now. Check where it saves, then save again.: 'El carril tiene ahora otra bobina. Comprueba dónde se guarda y vuelve a guardar.'
   The lane is empty and ready for a new spool.: 'El carril está vacío y listo para una bobina nueva.'
   The lane is loaded. Resume the print?: 'El carril está cargado. ¿Reanudar la impresión?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Los ajustes del carril no se cambiaron y la bobina no se guardó. Cambia la bobina de nuevo para guardarla.'

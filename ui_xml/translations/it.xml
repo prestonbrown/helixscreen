@@ -6047,6 +6047,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" it="La corsia non ha cambiato testina, quindi non è stato caricato nulla"/>
   <translation tag="The lane did not take the value." it="La corsia non ha accettato il valore."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." it="La corsia dimentica questa bobina. Non viene scaricato nulla."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." it="La corsia ora contiene un&apos;altra bobina. Controlla dove viene salvato, poi salva di nuovo."/>
   <translation tag="The lane is empty and ready for a new spool." it="La corsia è vuota e pronta per una nuova bobina."/>
   <translation tag="The lane is loaded. Resume the print?" it="La corsia è caricata. Riprendere la stampa?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." it="Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Modifica di nuovo la bobina per salvarla."/>

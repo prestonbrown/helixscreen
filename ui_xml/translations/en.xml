@@ -6047,6 +6047,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" en="The lane did not switch toolheads, so nothing was loaded"/>
   <translation tag="The lane did not take the value." en="The lane did not take the value."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." en="The lane forgets this spool. Nothing is unloaded."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." en="The lane holds another spool now. Check where it saves, then save again."/>
   <translation tag="The lane is empty and ready for a new spool." en="The lane is empty and ready for a new spool."/>
   <translation tag="The lane is loaded. Resume the print?" en="The lane is loaded. Resume the print?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it."/>

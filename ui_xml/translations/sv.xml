@@ -6070,6 +6070,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" sv="Kanalen bytte inte skrivhuvud, så inget matades in"/>
   <translation tag="The lane did not take the value." sv="Kanalen tog inte emot värdet."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." sv="Kanalen glömmer den här spolen. Ingenting matas ut."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." sv="Det sitter en annan spole i kanalen nu. Kontrollera var värdet sparas och spara igen."/>
   <translation tag="The lane is empty and ready for a new spool." sv="Kanalen är tom och redo för en ny spole."/>
   <translation tag="The lane is loaded. Resume the print?" sv="Filament är inmatat i kanalen. Återuppta utskriften?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." sv="Kanalinställningarna ändrades inte och spolen sparades inte. Byt spole igen för att spara den."/>

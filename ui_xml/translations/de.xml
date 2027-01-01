@@ -6047,6 +6047,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" de="Die Spur hat den Werkzeugkopf nicht gewechselt, daher wurde nichts geladen"/>
   <translation tag="The lane did not take the value." de="Die Spur hat den Wert nicht angenommen."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." de="Die Spur vergisst diese Spule. Es wird nichts entladen."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." de="In der Spur steckt jetzt eine andere Spule. Prüfe, wohin gespeichert wird, und speichere dann erneut."/>
   <translation tag="The lane is empty and ready for a new spool." de="Die Spur ist leer und bereit für eine neue Spule."/>
   <translation tag="The lane is loaded. Resume the print?" de="Die Spur ist geladen. Druck fortsetzen?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." de="Die Lane-Einstellungen wurden nicht geändert und die Spule wurde nicht gespeichert. Ändere die Spule erneut, um sie zu speichern."/>

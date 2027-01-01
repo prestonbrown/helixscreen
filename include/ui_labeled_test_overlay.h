@@ -218,6 +218,10 @@ class LabeledTestOverlay : public OverlayBase {
     /// The record's job ended early: its file never reached the line that puts the pressure
     /// advance back.
     void put_back_pressure_advance();
+    void send_put_back();
+    /// The printer's own pressure advance while it still reports a test's value that is being put
+    /// back.
+    [[nodiscard]] std::optional<double> own_while_putting_back(const std::string& extruder) const;
     /// What the newest job of the test's file says about the record. @p jobs: newest first.
     void judge(const std::vector<PrintHistoryJob>& jobs);
     [[nodiscard]] std::optional<Record> parse(const nlohmann::json& doc) const;
@@ -229,6 +233,15 @@ class LabeledTestOverlay : public OverlayBase {
     std::optional<Record> record_;
     /// The print the user said yes to, until the printer reports its job.
     std::optional<Record> next_;
+    /// A pressure advance sent back to the printer. Kept for settle() to send again if it failed.
+    struct PutBack {
+        std::string extruder;
+        double own = 0.0;
+        std::vector<double> values; ///< the test's, one of which the printer was left with
+        bool failed = false;
+        std::optional<uint32_t> done_at; ///< the tick at which the printer had run it
+    };
+    std::optional<PutBack> putting_back_;
     /// The connection has held since the printer was asked to print next_.
     bool start_seen_ = false;
     /// The running job is the record's: seen from its start, or found in the printer's history, on

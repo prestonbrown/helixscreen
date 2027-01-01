@@ -6047,6 +6047,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" pt="A lane não mudou de cabeçote, por isso nada foi carregado"/>
   <translation tag="The lane did not take the value." pt="A lane não aceitou o valor."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." pt="A lane esquece este carretel. Nada é descarregado."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." pt="A lane agora tem outro carretel. Verifique onde o valor será salvo e salve de novo."/>
   <translation tag="The lane is empty and ready for a new spool." pt="A lane está vazia e pronta para um novo carretel."/>
   <translation tag="The lane is loaded. Resume the print?" pt="A lane está carregada. Retomar a impressão?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." pt="As configurações do lane não foram alteradas e o carretel não foi salvo. Altere o carretel novamente para salvá-lo."/>

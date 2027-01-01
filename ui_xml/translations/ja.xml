@@ -6047,6 +6047,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" ja="レーンのツールヘッドが切り替わらなかったため、何もロードしていません"/>
   <translation tag="The lane did not take the value." ja="レーンが値を受け付けませんでした。"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ja="レーンはこのスプールの情報を消去します。排出は行いません。"/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." ja="レーンのスプールが変わりました。保存先を確認してから、もう一度保存してください。"/>
   <translation tag="The lane is empty and ready for a new spool." ja="レーンは空で、新しいスプールを入れられます。"/>
   <translation tag="The lane is loaded. Resume the print?" ja="レーンを装填しました。印刷を再開しますか?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." ja="レーンの設定は変更されず、スプールも保存されませんでした。スプールをもう一度変更して保存してください。"/>

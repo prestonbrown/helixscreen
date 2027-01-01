@@ -6116,6 +6116,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" ru="Канал не переключился на другую печатающую головку, поэтому ничего не загружено"/>
   <translation tag="The lane did not take the value." ru="Канал не принял значение."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ru="Канал забудет эту катушку. Ничего не выгружается."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." ru="В канале теперь другая катушка. Проверьте, куда сохраняется значение, и сохраните снова."/>
   <translation tag="The lane is empty and ready for a new spool." ru="Канал пуст и готов к новой катушке."/>
   <translation tag="The lane is loaded. Resume the print?" ru="Канал загружен. Продолжить печать?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." ru="Настройки канала не изменены, катушка не сохранена. Измените катушку снова, чтобы сохранить её."/>

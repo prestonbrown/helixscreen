@@ -6242,6 +6242,7 @@ translations:
   The lane did not reach the toolhead: 'La voie n''a pas atteint la tête d''outil'
   The lane did not take the value.: 'La voie n''a pas accepté la valeur.'
   The lane forgets this spool. Nothing is unloaded.: 'La voie oublie cette bobine. Rien n''est déchargé.'
+  The lane holds another spool now. Check where it saves, then save again.: 'La voie contient maintenant une autre bobine. Vérifiez où la valeur est enregistrée, puis enregistrez à nouveau.'
   The lane is empty and ready for a new spool.: 'La voie est vide et prête pour une nouvelle bobine.'
   The lane is loaded. Resume the print?: 'La voie est chargée. Reprendre l''impression ?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Les réglages de la voie n''ont pas été modifiés et la bobine n''a pas été enregistrée. Modifiez à nouveau la bobine pour l''enregistrer.'
