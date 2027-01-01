@@ -684,7 +684,6 @@ void PaNonlinearOverlay::refresh_towers() {
     const bool done = proc_->done();
     const helix::pa::NonlinearPass* pass = done ? nullptr : &proc_->current();
     PaTowerModel base;
-    base.banded = false;
     base.height_mm = kTowerHeightMm;
     base.faces = pass ? helix::pa::judged_faces(pass->judge)
                       : std::vector<helix::pa::TowerFace>{helix::pa::TowerFace::Left};

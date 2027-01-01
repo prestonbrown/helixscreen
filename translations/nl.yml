@@ -6763,6 +6763,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: Deze droger kan een lopende cyclus niet wijzigen. Hij stopt en start dan opnieuw op {} gedurende {} u.
   This dryer cannot run while filament from the unit is loaded: Deze droger kan niet draaien zolang er filament uit de unit geladen is
   Failed to start. See the Moonraker log.: Starten mislukt. Zie het Moonraker-log.
+  This extruder can't run a nonlinear model.: "Deze extruder kan geen niet-lineair model gebruiken."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: Deze extruder gebruikt het niet-lineaire model, dus de toren varieert zijn lineaire advance, geen klassieke K.
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': 'Deze extruder gebruikt het niet-lineaire model. Een klassieke K-toren zou een deel ervan overschrijven: gebruik de niet-lineaire tuner.'
   This feature requires different hardware or configuration: Deze functie vereist andere hardware of configuratie

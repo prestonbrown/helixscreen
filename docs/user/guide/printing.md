@@ -409,7 +409,7 @@ Tap **Tune** during a print to open **Print Tuning**. On an ultrawide or tall po
 
 > **Note:** Volumetric flow uses the filament diameter set in your printer's `[extruder]` section, and 1.75 mm when none is set.
 
-**Pressure advance.** This line shows the pressure advance the printer reports for the active extruder and where it came from (the print file, a lane, the filament, the material, the printer default, or set by hand); see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament). Tap it to change it. Like speed and flow, a change lasts until the printer restarts or something else sets it (many slicers set it at the start of each print). While a pressure advance tower for the [nonlinear model](calibration.md#nonlinear-pressure-advance-kalico) is printing, a **Tuner** button on that screen takes you back to the full-screen tuner.
+**Pressure advance.** This line shows the pressure advance the printer reports for the active extruder and where it came from (the print file, a lane, the filament, the material, the printer default, or set by hand); see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament). Tap it to change it. Like speed and flow, a change lasts until the printer restarts or something else sets it (many slicers set it at the start of each print).
 
 **More Z-Offset controls.** Tap the Z-Offset tile anywhere but its buttons for a larger ruler, the saved offset and, on a tool changer, which tool to adjust (see [Z-Offset / Baby Steps](#z-offset--baby-steps)).
 

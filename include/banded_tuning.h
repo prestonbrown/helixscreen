@@ -4,12 +4,12 @@
 #pragma once
 
 // A tuning run that sweeps one printer setting across the bands of a test print
-// and has the user pick the band that came out best: pressure advance by
-// layer, Z offset by strip. HelixScreen sends the setting live as each band
-// starts, so the file itself carries none of it and the user can take over at
-// any moment. What the user finally picks from is the value the printer
-// REPORTED for each band, not the value that was planned, because the printer
-// is the only witness to what was in effect.
+// and has the user pick the band that came out best, such as Z offset by strip.
+// HelixScreen sends the setting live as each band starts, so the file itself
+// carries none of it and the user can take over at any moment. What the user
+// finally picks from is the value the printer REPORTED for each band, not the
+// value that was planned, because the printer is the only witness to what was
+// in effect.
 //
 // The setting is a float in the routine's own unit. The routine supplies the
 // plan (the value per band position), the clamp, and the command that sets the
@@ -30,15 +30,6 @@ inline constexpr float kSameValueEpsilon = 0.00005f;
 
 [[nodiscard]] bool same_value(float a, float b);
 
-/// One run of band positions the printer reported a single value for.
-struct Band {
-    int first = 0;      ///< first 1-based position
-    int last = 0;       ///< last 1-based position
-    float low = 0.0f;   ///< where @c first begins (a routine's own unit, e.g. Z)
-    float high = 0.0f;  ///< where @c last ends
-    float value = 0.0f; ///< the setting in effect
-};
-
 /// The value in effect per position, as reported by the printer.
 class BandLog {
   public:
@@ -49,10 +40,6 @@ class BandLog {
     bool empty() const {
         return entries_.empty();
     }
-    /// Consecutive positions with the same value merged, lowest first.
-    std::vector<Band> bands() const;
-    /// Value reported for the highest recorded position.
-    std::optional<float> last_value() const;
     /// Value reported for @p position, or nullopt when it never printed.
     std::optional<float> value_at(int position) const;
 
@@ -65,11 +52,6 @@ class BandLog {
     };
     std::vector<Entry> entries_;
 };
-
-/// @p bands reduced to at most @p max rows by repeatedly merging the
-/// neighbouring pair whose values differ least; the merged row keeps the value
-/// of the taller part. Late nudges stay pickable, where truncating would drop them.
-std::vector<Band> fit_bands(std::vector<Band> bands, size_t max);
 
 /// What a routine's test print plans, band position by band position.
 struct BandPlan {
@@ -134,22 +116,11 @@ class BandedSession {
     void on_value_reported(float value);
     /// The print ended, by any route. With nothing observed the run is void.
     void on_print_ended();
-    /// Nudge the value by @p delta from what was last asked for. Stops the ramp
-    /// for the rest of the print. False (nothing sent) outside the print or once
-    /// the test is done.
-    bool nudge(float delta);
     /// Hold @p value for the rest of the print. Stops the ramp. False (nothing
     /// sent) outside the print or once the test is done.
     bool hold(float value);
-    /// Pick one of bands(max). Returns false for an index out of range.
-    bool pick_band(int index, size_t max = SIZE_MAX);
     /// Pick @p value as the result and send it. False outside Picking.
     bool pick_value(float value);
-    /// Keep the value the test ended on (the end of the print may have restored
-    /// the original, so it is sent again).
-    void keep_current();
-    /// The value keep_current() would apply.
-    float ending_value() const;
     /// Abandon the run. Asks for the original back when the run changed it and
     /// produced no result.
     void abandon();
@@ -183,9 +154,6 @@ class BandedSession {
     }
     const BandPlan& plan() const {
         return plan_;
-    }
-    std::vector<Band> bands(size_t max = SIZE_MAX) const {
-        return fit_bands(log_.bands(), max);
     }
     std::optional<float> value_at(int position) const {
         return log_.value_at(position);

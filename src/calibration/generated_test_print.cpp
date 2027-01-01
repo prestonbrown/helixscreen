@@ -205,12 +205,8 @@ std::vector<Stroke> hanging_text(std::string_view text, double x_min, double x_m
                 foot = std::max(foot, pt.first);
             }
         }
-        if (c == '4') {
-            leg(x);
-            leg(x + char_w);
-        } else {
-            leg(x + char_w / 2.0);
-        }
+        // A leg in the middle of a 4 would close its open top, and so would one on each side.
+        leg(c == '4' ? x + char_w : x + char_w / 2.0);
         x += char_w;
     }
     return out;

@@ -6457,6 +6457,7 @@
   <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" nl="Dit komt niet overeen met de gekoppelde spoel. Bijwerken, of ontkoppelen en op dit slot houden?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." nl="Deze droger kan een lopende cyclus niet wijzigen. Hij stopt en start dan opnieuw op {} gedurende {} u."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" nl="Deze droger kan niet draaien zolang er filament uit de unit geladen is"/>
+  <translation tag="This extruder can&apos;t run a nonlinear model." nl="Deze extruder kan geen niet-lineair model gebruiken."/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." nl="Deze extruder gebruikt het niet-lineaire model, dus de toren varieert zijn lineaire advance, geen klassieke K."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." nl="Deze extruder gebruikt het niet-lineaire model. Een klassieke K-toren zou een deel ervan overschrijven: gebruik de niet-lineaire tuner."/>
   <translation tag="This feature requires different hardware or configuration" nl="Deze functie vereist andere hardware of configuratie"/>

@@ -6630,6 +6630,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: '이 건조기는 실행 중인 주기를 바로 변경할 수 없습니다. 현재 주기를 중지한 뒤 {} 온도에서 {}시간 동안 다시 시작합니다.'
   This dryer cannot run while filament from the unit is loaded: '유닛의 필라멘트가 로드된 상태에서는 이 건조기를 실행할 수 없습니다'
   Failed to start. See the Moonraker log.: '시작하지 못했습니다. Moonraker 로그를 확인하세요.'
+  This extruder can't run a nonlinear model.: "이 익스트루더는 비선형 모델을 사용할 수 없습니다."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: '이 익스트루더는 비선형 모델을 사용하므로 테스트 타워가 일반 K 값 대신 선형 어드밴스 값을 스윕합니다.'
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': '이 익스트루더는 비선형 모델을 사용합니다. 일반 K 타워를 실행하면 설정 일부가 덮어씌워지므로 비선형 튜너를 사용하세요.'
   This feature requires different hardware or configuration: '이 기능을 사용하려면 다른 하드웨어나 구성이 필요합니다'

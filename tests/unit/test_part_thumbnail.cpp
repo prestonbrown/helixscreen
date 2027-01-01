@@ -3,7 +3,6 @@
 
 #include "../../include/first_layer_coach.h"
 #include "../../include/gcode_parser.h"
-#include "../../include/pa_tuning.h"
 #include "../../include/part_thumbnail.h"
 #include "../helix_test_fixture.h"
 #include "active_material_provider.h"
@@ -122,20 +121,6 @@ int luminance(const uint8_t* px) {
 
 } // namespace
 
-TEST_CASE("the PA tower file carries Orca-size thumbnails the app's reader picks",
-          "[part_thumbnail]") {
-    pa::TestPrintParams p;
-    const std::string gcode =
-        thumbs::with_thumbnails(pa::generate_test_gcode(p), pa::tower_shape(p), 0xD03030);
-    check_thumbnails(gcode);
-
-    const GCodeThumbnail best = get_best_thumbnail_from_content(gcode);
-    CHECK(best.width == 300);
-    CHECK(best.height == 300);
-    const Decoded img = decode_png(std::string(best.png_data.begin(), best.png_data.end()));
-    CHECK(img.width == 300);
-}
-
 TEST_CASE("the First-Layer Coach file carries thumbnails of its strips", "[part_thumbnail]") {
     coach::PrintParams p;
     const auto layout = coach::fit_strips(p);
@@ -143,7 +128,10 @@ TEST_CASE("the First-Layer Coach file carries thumbnails of its strips", "[part_
     const std::string gcode = thumbs::with_thumbnails(coach::generate_gcode(p, *layout),
                                                       coach::strips_shape(p, *layout), 0x3060D0);
     check_thumbnails(gcode);
-    CHECK(get_best_thumbnail_from_content(gcode).width == 300);
+    const GCodeThumbnail best = get_best_thumbnail_from_content(gcode);
+    CHECK(best.width == 300);
+    CHECK(best.height == 300);
+    CHECK(decode_png(std::string(best.png_data.begin(), best.png_data.end())).width == 300);
 }
 
 TEST_CASE("thumbnails go after the leading comments and leave the rest of the file alone",

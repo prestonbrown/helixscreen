@@ -6807,6 +6807,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: Torkaren kan inte ändra en pågående cykel. Den stannar och startar sedan igen vid {} i {} h.
   This dryer cannot run while filament from the unit is loaded: Torkaren kan inte köras medan filament från enheten är inmatat
   Failed to start. See the Moonraker log.: Det gick inte att starta. Se Moonraker-loggen.
+  This extruder can't run a nonlinear model.: "Extrudern kan inte köra en olinjär modell."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: Extrudern kör den olinjära modellen, så tornet sveper dess linear advance, inte ett klassiskt K.
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': Extrudern kör den olinjära modellen. Ett klassiskt K-torn skulle skriva över en del av den. Använd den olinjära justeraren.
   This feature requires different hardware or configuration: Funktionen kräver annan maskinvara eller konfiguration

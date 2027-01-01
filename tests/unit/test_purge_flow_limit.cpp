@@ -18,7 +18,6 @@
 #include "first_layer_coach.h"
 #include "max_flow.h"
 #include "mount_feed_sequence.h"
-#include "pa_tuning.h"
 #include "tuning_test_print.h"
 
 #include <sstream>
@@ -63,16 +62,12 @@ double line_filament(const std::string& gcode) {
 
 } // namespace
 
-TEST_CASE("The generated test prints and their prime line extrude at the flow", "[purge_flow]") {
-    pa::TestPrintParams tower;
+TEST_CASE("A generated test print and its prime line extrude at the flow", "[purge_flow]") {
     coach::PrintParams strips;
     const auto layout = coach::fit_strips(strips);
     REQUIRE(layout);
-    const double tower_full = line_filament(pa::generate_test_gcode(tower));
     const double strips_full = line_filament(coach::generate_gcode(strips, *layout));
-    tower.flow_ratio = strips.flow_ratio = 0.5;
-    CHECK(line_filament(pa::generate_test_gcode(tower)) ==
-          Catch::Approx(tower_full / 2).epsilon(0.001));
+    strips.flow_ratio = 0.5;
     CHECK(line_filament(coach::generate_gcode(strips, *layout)) ==
           Catch::Approx(strips_full / 2).epsilon(0.001));
 }

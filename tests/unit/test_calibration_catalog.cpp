@@ -24,7 +24,6 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_error.h"
-#include "pa_tuning.h"
 #include "printer_calibration_state.h"
 #include "printer_detector.h"
 #include "printer_network_state.h"
@@ -266,10 +265,6 @@ TEST_CASE("pressure advance tuning in the catalog is mostly walk-away",
     const int hands = step_hands_minutes(*pa);
     CHECK(hands > 0);
     CHECK(hands < pa->minutes - hands);
-    // The tower's own estimate, not a fixed guess.
-    CHECK(pa->minutes ==
-          linear_pa_tower_estimate(helix::pa::estimate_print_seconds(helix::pa::TestPrintParams{}))
-              .total_minutes());
 }
 
 TEST_CASE("tuner time estimates scale with the towers and split printing from judging",
@@ -287,11 +282,6 @@ TEST_CASE("tuner time estimates scale with the towers and split printing from ju
     CHECK(dd.total_minutes() <= 110);
     CHECK(nonlinear_pa_run_estimate(4).total_minutes() == 4 * one.total_minutes());
     CHECK(nonlinear_pa_run_estimate(0).total_minutes() == 0);
-
-    // A part minute of printing rounds up.
-    const TimeEstimate lin = linear_pa_tower_estimate(10 * 60 + 1);
-    CHECK(lin.walk_away_minutes == 11 + kPaTowerHeatHomeMinutes);
-    CHECK(lin.hands_minutes == kPaTowerJudgeMinutes);
 }
 
 TEST_CASE("the Calibration screen lists its tiles in the catalog's run order",

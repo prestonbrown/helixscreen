@@ -6664,6 +6664,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Este secador no puede cambiar un ciclo en curso. Se detiene y vuelve a empezar a {} durante {} h.'
   This dryer cannot run while filament from the unit is loaded: 'Este secador no puede funcionar mientras haya filamento de la unidad cargado'
   Failed to start. See the Moonraker log.: "No se pudo iniciar. Consulta el registro de Moonraker."
+  This extruder can't run a nonlinear model.: "Este extrusor no puede usar un modelo no lineal."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "Este extrusor usa el modelo no lineal, así que la torre barre su linear advance, no una K clásica."
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': "Este extrusor usa el modelo no lineal. Una torre K clásica sobrescribiría parte de él: usa el ajuste No lineal."
   This feature requires different hardware or configuration: Esta función requiere otro hardware u otra configuración

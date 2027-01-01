@@ -4,8 +4,7 @@
 <component>
   <!-- Live pressure advance for the active extruder (K, or linear_advance under a nonlinear
        model). The value is the printer's own report, so a step that Klipper refused never shows as
-       applied. The Tuner button appears only while a pressure-advance test print runs, as the way
-       back to the full-screen tuner. -->
+       applied. -->
   <view name="tune_pa_controls"
         extends="lv_obj" width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" flex_flow="column"
         scrollable="false">
@@ -23,10 +22,6 @@
       <text_heading name="pa_display" flex_grow="1" bind_text="tune_pa_display" style_text_font="#font_xl">
         <bind_style_if_eq name="styles.text_tone_changed" subject="tune_pa_changed" ref_value="1"/>
       </text_heading>
-      <ui_button name="btn_pa_tuner" height="#button_height" text="Tuner" icon="gauge" hidden="true">
-        <bind_flag_if_eq subject="tune_pa_session_active" flag="hidden" ref_value="0"/>
-        <event_cb trigger="clicked" callback="on_tune_open_pa_tuner"/>
-      </ui_button>
     </lv_obj>
     <!-- Under a nonlinear model a bare ADVANCE= would replace only part of the model, so the steps
          are disabled; the Nonlinear tuner changes it. They are disabled too while a spool tag

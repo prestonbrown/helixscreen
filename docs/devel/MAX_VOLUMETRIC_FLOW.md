@@ -6,8 +6,7 @@ speeds, and every purge or prime extrusion HelixScreen writes itself runs within
 
 Module: `include/max_flow.h` + `src/printer/max_flow.cpp` (the resolution rule, the flow
 formula, the field text, the per-head cap). Towers: `include/pa_tower_plan.h` +
-`src/printer/pa_tower_plan.cpp` (the firmware tower), `pa::hold_to_flow_limit()` in
-`src/printer/pa_tuning.cpp` (the classic tower). Tests: `tests/unit/test_max_flow.cpp`
+`src/printer/pa_tower_plan.cpp`. Tests: `tests/unit/test_max_flow.cpp`
 (`[max_flow]`), `tests/unit/test_pa_tower.cpp` (`[pa_tower_plan]`), the
 `[material_temps][max_flow]` case in `tests/unit/test_material_temps_edit.cpp`, and the
 importer's cases in `tests/python/test_import_orca_filaments.py`.
@@ -35,7 +34,6 @@ limit uses. The line width is each tower generator's own:
 | Tower | Line width | Source |
 |---|---|---|
 | Firmware tower (`PRINT_PA_TOWER`) | the nozzle diameter | Kalico's `pa_test` module (klippy/extras/pa_test.py in the Kalico repository), `gen_tower()`: `line_width = nozzle` (a band step widens it by `0.6 x nozzle / perimeters`; HelixScreen sends no `STEP_HEIGHT`) |
-| Classic tower (HelixScreen's gcode) | 1.125 x the nozzle diameter | `src/printer/pa_tuning.cpp#line_width` |
 
 The nozzle diameter is `nozzle_size::head_nozzle()` for the tuned head. The issue's Voron 0
 tower, 80 mm/s at 0.2 mm on a 0.4 mm nozzle, is 6.4 mm³/s.
@@ -112,16 +110,11 @@ speed, acceleration ignored. The defaults come to about 29 minutes, against 31.7
 a Voron 0. The setup screen's walk-away time and the tuner's time-left estimate use it,
 plus `kPaTowerHeatHomeMinutes`.
 
-### Classic tower
-
-`pa::hold_to_flow_limit()` lowers the wall speed (100 mm/s) and the first-layer speed to fit
-the limit; it never raises them.
-
 ### The note
 
 The setup screen shows one line under the settings (`pa_tune_flow_note`,
 `pa_tune_flow_state`): a warning when the printer's own speeds are over the limit (the
-firmware tower's configured fast velocity, the classic tower's 100 mm/s walls), naming the
+firmware tower's configured fast velocity), naming the
 flow they need, the limit and whose it is (the material, or the hotend's cap), and the speed
 the tower prints at instead; a muted line when the firmware tower runs faster than
 configured. The smallest screens get a short form.

@@ -6457,6 +6457,7 @@
   <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" ko="연결된 스풀과 일치하지 않습니다. 업데이트할까요, 아니면 연결을 해제하고 이 슬롯에만 유지할까요?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." ko="이 건조기는 실행 중인 주기를 바로 변경할 수 없습니다. 현재 주기를 중지한 뒤 {} 온도에서 {}시간 동안 다시 시작합니다."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" ko="유닛의 필라멘트가 로드된 상태에서는 이 건조기를 실행할 수 없습니다"/>
+  <translation tag="This extruder can&apos;t run a nonlinear model." ko="이 익스트루더는 비선형 모델을 사용할 수 없습니다."/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." ko="이 익스트루더는 비선형 모델을 사용하므로 테스트 타워가 일반 K 값 대신 선형 어드밴스 값을 스윕합니다."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." ko="이 익스트루더는 비선형 모델을 사용합니다. 일반 K 타워를 실행하면 설정 일부가 덮어씌워지므로 비선형 튜너를 사용하세요."/>
   <translation tag="This feature requires different hardware or configuration" ko="이 기능을 사용하려면 다른 하드웨어나 구성이 필요합니다"/>

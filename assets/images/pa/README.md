@@ -6,7 +6,6 @@ the pass judges, with the transition at 45% of the width.
 
 | Files | Pass |
 |---|---|
-| `lin_corner_{right,too_little,too_much}.png` | Linear K: a corner from above |
 | `nl1_left_*.png` | Nonlinear pass 1: medium into slow on the left face |
 | `nl2_*.png` | Nonlinear pass 2: fast into slow (both faces fail the same way) |
 | `nl3_front_lit_*.png` | Nonlinear pass 3: the same, half the size, under a side light |

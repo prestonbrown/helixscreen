@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 
 namespace helix::tuning {
 
@@ -32,26 +31,6 @@ void BandLog::clear() {
     entries_.clear();
 }
 
-std::vector<Band> BandLog::bands() const {
-    std::vector<Band> out;
-    for (const Entry& e : entries_) {
-        if (!out.empty() && same_value(out.back().value, e.value)) {
-            out.back().last = e.position;
-            out.back().high = e.high;
-            continue;
-        }
-        out.push_back(Band{e.position, e.position, e.low, e.high, e.value});
-    }
-    return out;
-}
-
-std::optional<float> BandLog::last_value() const {
-    if (entries_.empty()) {
-        return std::nullopt;
-    }
-    return entries_.back().value;
-}
-
 std::optional<float> BandLog::value_at(int position) const {
     for (const Entry& e : entries_) {
         if (e.position == position) {
@@ -59,34 +38,6 @@ std::optional<float> BandLog::value_at(int position) const {
         }
     }
     return std::nullopt;
-}
-
-std::vector<Band> fit_bands(std::vector<Band> bands, size_t max) {
-    if (max == 0) {
-        return {};
-    }
-    while (bands.size() > max) {
-        size_t best = 0;
-        float best_diff = std::numeric_limits<float>::max();
-        for (size_t i = 0; i + 1 < bands.size(); ++i) {
-            const float diff = std::fabs(bands[i].value - bands[i + 1].value);
-            if (diff < best_diff) {
-                best_diff = diff;
-                best = i;
-            }
-        }
-        Band& lo = bands[best];
-        const Band& hi = bands[best + 1];
-        const int lo_positions = lo.last - lo.first + 1;
-        const int hi_positions = hi.last - hi.first + 1;
-        if (hi_positions > lo_positions) {
-            lo.value = hi.value;
-        }
-        lo.last = hi.last;
-        lo.high = hi.high;
-        bands.erase(bands.begin() + static_cast<std::ptrdiff_t>(best) + 1);
-    }
-    return bands;
 }
 
 // BandedSession
@@ -198,12 +149,6 @@ void BandedSession::on_print_ended() {
     }
 }
 
-bool BandedSession::nudge(float delta) {
-    // The base is what was last asked for, so taps faster than the printer's
-    // report accumulate instead of all starting from the same stale value.
-    return hold(last_sent_.value_or(current_) + delta);
-}
-
 bool BandedSession::hold(float value) {
     if (state_ != State::Printing || plan_done_) {
         return false;
@@ -211,17 +156,6 @@ bool BandedSession::hold(float value) {
     mode_ = Mode::Manual;
     send(value);
     return true;
-}
-
-bool BandedSession::pick_band(int index, size_t max) {
-    if (state_ != State::Picking) {
-        return false;
-    }
-    const auto all = bands(max);
-    if (index < 0 || index >= static_cast<int>(all.size())) {
-        return false;
-    }
-    return pick_value(all[static_cast<size_t>(index)].value);
 }
 
 bool BandedSession::pick_value(float value) {
@@ -232,14 +166,6 @@ bool BandedSession::pick_value(float value) {
     send(*result_);
     state_ = State::Done;
     return true;
-}
-
-float BandedSession::ending_value() const {
-    return log_.last_value().value_or(current_);
-}
-
-void BandedSession::keep_current() {
-    pick_value(ending_value());
 }
 
 void BandedSession::abandon() {

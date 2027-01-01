@@ -6457,6 +6457,7 @@
   <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" tr="Bu, bağlı makarayla eşleşmiyor. Güncellensin mi, yoksa bağlantı kaldırılıp bu yuvada mı tutulsun?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." tr="Bu kurutucu devam eden programı değiştiremez. Durur, ardından {} sıcaklıkta {} saat için yeniden başlar."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" tr="Üniteden gelen filament yüklüyken bu kurutucu çalıştırılamaz"/>
+  <translation tag="This extruder can&apos;t run a nonlinear model." tr="Bu ekstrüder doğrusal olmayan bir model kullanamaz."/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." tr="Bu ekstrüder doğrusal olmayan modeli kullanıyor; bu nedenle kule, klasik K yerine doğrusal advance değerini tarar."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." tr="Bu ekstrüder doğrusal olmayan modeli kullanıyor. Klasik K kulesi modelin bir kısmının üzerine yazabilir; Doğrusal Olmayan Ayarlayıcı&apos;yı kullanın."/>
   <translation tag="This feature requires different hardware or configuration" tr="Bu özellik farklı donanım veya yapılandırma gerektiriyor"/>

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
-#include "ui_overlay_pa_tuning.h"
 #include "ui_pa_tower.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -29,7 +28,6 @@
 using helix::pa::PaTestConfig;
 using helix::pa::plan_tower;
 using namespace helix;
-using helix::ui::PaTuningOverlay;
 using namespace helix::ui;
 
 // Pressure advance towers held to the max volumetric flow: the firmware
@@ -135,36 +133,6 @@ TEST_CASE("Discovery reads the tower's knobs, the firmware's defaults filling th
     CHECK(c.size_x_mm == 50.0f);
 }
 
-TEST_CASE("The classic tower's walls slow to fit the limit", "[pa_tower_plan]") {
-    // 100 mm/s x 0.2 mm x 0.45 mm needs 9 mm³/s.
-    struct Row {
-        float limit; // 0: unknown
-        bool over;
-        float wall;        // 0: not checked
-        bool first_slowed; // below the usual 25 mm/s
-    };
-    for (const Row row : {Row{0.0f, false, 100.0f, false}, Row{12.0f, false, 100.0f, false},
-                          Row{5.0f, true, 55.0f, false},
-                          // No whole speed fits: still counted as over, and nothing changes.
-                          Row{0.05f, true, 100.0f, false}, Row{2.0f, true, 0.0f, true}}) {
-        CAPTURE(row.limit);
-        helix::pa::TestPrintParams p;
-        p.nozzle_diameter_mm = 0.4f;
-        p.max_flow_mm3_s = row.limit;
-        CHECK(helix::pa::hold_to_flow_limit(p) == row.over);
-        if (row.wall > 0) {
-            CHECK(p.wall_speed_mm_s == row.wall);
-        }
-        if (row.limit >= 2.0f) {
-            CHECK(helix::pa::wall_flow_mm3_s(p) <= row.limit + 1e-3f);
-            CHECK((p.first_layer_speed_mm_s < 25.0f) == row.first_slowed);
-        }
-        if (row.limit == 12.0f) {
-            CHECK(helix::pa::wall_flow_mm3_s(p) == Catch::Approx(9.0f));
-        }
-    }
-}
-
 TEST_CASE("The firmware tower's footprint comes from [pa_test] when it sets both",
           "[pa_tower_plan][pa_nonlinear][pa_tower_layout]") {
     helix::PrinterDiscovery hw;
@@ -182,7 +150,7 @@ TEST_CASE("The firmware tower's footprint comes from [pa_test] when it sets both
     }
 }
 
-// What both pressure advance tuners ask before a tower prints: filament in the toolhead,
+// What is asked before a tower prints: filament in the toolhead,
 // and one confirmation that also stands for "the bed is clear".
 
 namespace {
@@ -260,22 +228,6 @@ TEST_CASE_METHOD(TowerStartFixture, "starting a tower asks once, and Start marks
     CHECK(starts == 2);
 }
 
-TEST_CASE_METHOD(TowerStartFixture, "the linear tower's setup asks one question, not two",
-                 "[pa_tune][pa_tower_start][pa_tuner]") {
-    PaTuningOverlay overlay;
-    overlay.init_subjects();
-    overlay.set_api(api());
-    put_part_on_bed();
-
-    overlay.confirm_and_start_for_test();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    answer("btn_primary");
-    // The first answer started the tower, so no "Is the bed clear?" follows it.
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK_FALSE(bed_->state().current().occupied);
-    overlay.cleanup();
-}
-
 TEST_CASE("a tower head is empty only where something reports it so", "[pa_tune][pa_tower_start]") {
     helix::test::RegisteredBackend<HeadAnswerBackend> harness(4);
 
@@ -299,7 +251,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_set_pos(tower, 0, 0);
     lv_obj_set_size(tower, 300, 400);
     PaTowerModel m;
-    m.banded = false;
     m.fill = PaTowerFill::Full;
     m.faces = {helix::pa::TowerFace::Left, helix::pa::TowerFace::Front};
     pa_tower_set_model(tower, m);
@@ -341,41 +292,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(pa_tower_tap_face(tower) == 0);
     CHECK(pa_tower_tap_height(tower) == Catch::Approx(high));
 
-    // The banded tower maps the same way to its own height.
-    PaTowerModel banded;
-    banded.banded = true;
-    banded.height_mm = 31.25f;
-    pa_tower_set_model(tower, banded);
-    CHECK(pa_tower_height_at(tower, a.y1) == Catch::Approx(31.25f).margin(0.01f));
     lv_obj_delete(tower);
     UITest::cleanup();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "pa_tower: a banded tower with no bands yet draws",
-                 "[pa_tuner][pa_tower_widget]") {
-    // The pick before the printer reported a band: the ruler has nothing to mark.
-    lv_obj_t* tower =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "pa_tower", nullptr));
-    REQUIRE(tower != nullptr);
-    lv_obj_set_size(tower, 200, 400);
-    for (auto fill : {PaTowerFill::Preview, PaTowerFill::Outline, PaTowerFill::Live,
-                      PaTowerFill::Full, PaTowerFill::Wall}) {
-        PaTowerModel m;
-        m.banded = true;
-        m.height_mm = 31.25f;
-        m.fill = fill;
-        pa_tower_set_model(tower, m);
-        lv_refr_now(nullptr);
-    }
-    PaTowerModel faces;
-    faces.banded = false;
-    faces.faces = {helix::pa::TowerFace::Left, helix::pa::TowerFace::Front};
-    for (auto fill : {PaTowerFill::Preview, PaTowerFill::Outline, PaTowerFill::Live,
-                      PaTowerFill::Full, PaTowerFill::Wall}) {
-        faces.fill = fill;
-        pa_tower_set_model(tower, faces);
-        lv_refr_now(nullptr);
-    }
-    CHECK(pa_tower_height_at(tower, 0) >= 0.0f);
-    lv_obj_delete(tower);
 }

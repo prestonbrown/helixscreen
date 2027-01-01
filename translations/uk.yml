@@ -6625,6 +6625,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: ''
   This dryer cannot run while filament from the unit is loaded: ''
   Failed to start. See the Moonraker log.: ''
+  This extruder can't run a nonlinear model.: ''
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: ''
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': ''
   This feature requires different hardware or configuration: ''
