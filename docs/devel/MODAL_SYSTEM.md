@@ -779,8 +779,7 @@ Each stack entry may carry a tag: empty for the app's own modals, the plugin id 
 plugin dialog or confirm (`ModalStack::set_tag`). `has_visible_untagged()` answers "is an
 app dialog up", and `top_visible_tag()` names the plugin whose dialog is on top. Plugin
 surfaces wait while any app cover is up, which `include/ui_presentation_gate.h#app_blocked`
-decides (untagged modals, the PIN pad's external cover, the lock screen, the abort and
-busy screens). App code never waits: an app modal always opens on top. The plugin side is
+decides (untagged modals, the lock screen, the abort and busy screens). App code never waits: an app modal always opens on top. The plugin side is
 `PLUGIN_DEVELOPMENT.md` §8, Presentation order.
 
 ### Why the stack records an owner

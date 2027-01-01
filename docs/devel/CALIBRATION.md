@@ -1037,20 +1037,19 @@ written from the console's single number, so there the screen names the weight n
 ## The First-Layer Coach
 
 Calibration -> First-layer coach (#1840) tunes the Z offset by eye and touch on a test
-print. It is the second user of the banded session the pressure advance tuner runs on
-([PRESSURE_ADVANCE_TUNING.md](PRESSURE_ADVANCE_TUNING.md)), with strips instead of layers
-as its positions and the Z offset instead of K as its value. Pure logic:
+print. It runs on a banded session with strips as its positions and the Z offset as its
+value. Pure logic:
 `include/first_layer_coach.h`; the screen: `FirstLayerCoachOverlay`
 (`ui_xml/first_layer_coach_overlay.xml`). Offered on every printer
 (`StepKind::FirstLayerCoach`, OnRequest); the firmware build shows the tile and leaves the
 screen out, as it does for the PA tuner.
 
-**The shared banded session.** `tuning::BandedSession` (`include/banded_tuning.h`) owns the
+**The banded session.** `tuning::BandedSession` (`include/banded_tuning.h`) owns the
 states (Idle, Starting, Printing, Picking, Done), ramp versus manual, the band log of what
-the printer *reported* per position, `fit_bands`, picking, and abandon restoring the
+the printer *reported* per position, picking, and abandon restoring the
 original. A routine supplies a `BandPlan` (positions, the planned value per position, its
 extent) and `ValueRules` (the clamp, and whether the first value goes out when the print
-starts). `pa::TuningSession` derives from it; `coach::Session` owns one and adapts it to
+starts). `coach::Session` owns one and adapts it to
 microns. The test-print plumbing with no K in it (start and end macros, printable area,
 ready and finish lines, the flow hold, the prime line, `is_tuner_print`) is
 `include/tuning_test_print.h`.
