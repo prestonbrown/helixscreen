@@ -68,10 +68,10 @@ def test_recovery_card_fits(size, boot_app):
     row = app.widget("recovery_restart_actions")
     assert row["y"] + row["h"] <= bottom, f"{size}: restart row {row} runs past card {card}"
     # The close X is the only exit when the restart row is hidden.
-    close = app.widget("recovery_dismiss_btn")
+    close = app.widget("btn_close")
     assert close["y"] >= card["y"] and close["x"] + close["w"] <= card["x"] + card["w"], (
         f"{size}: close X {close} leaves card {card}")
-    scroll = app.widget("recovery_message_scroll")
+    scroll = app.widget("dialog_body")
     assert scroll["scrollable"] is True
     assert scroll["scroll"]["bottom"] + scroll["scroll"]["top"] > 0, (
         f"{size}: the message is truncated, not scrollable: {scroll}")

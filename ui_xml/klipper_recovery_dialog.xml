@@ -26,8 +26,8 @@
     <!-- Shown for every reason: with Klippy disconnected both buttons fall back to the
          recovery chain, whose platform script restarts the Klipper service from outside. -->
     <dialog_frame-footer>
-      <modal_button_row secondary_text="Firmware Restart"
-                        secondary_variant="primary" secondary_icon="cog_refresh"
+      <modal_button_row name="recovery_restart_actions"
+                        secondary_text="Firmware Restart" secondary_variant="primary" secondary_icon="cog_refresh"
                         secondary_callback="recovery_firmware_restart_clicked" primary_text="Restart Klipper"
                         primary_icon="refresh" primary_variant="warning"
                         primary_callback="recovery_restart_klipper_clicked"/>

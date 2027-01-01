@@ -150,12 +150,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     lv_obj_t* dialog = lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card");
     REQUIRE(dialog != nullptr);
-    lv_obj_t* title = lv_obj_find_by_name(dialog, "recovery_title");
+    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
     REQUIRE(title != nullptr);
     CHECK(std::string(lv_label_get_text(title)).find("Shutdown") != std::string::npos);
 
     lv_obj_t* restart_row = lv_obj_find_by_name(dialog, "recovery_restart_actions");
-    lv_obj_t* dismiss_btn = lv_obj_find_by_name(dialog, "recovery_dismiss_btn");
+    lv_obj_t* dismiss_btn = lv_obj_find_by_name(dialog, "btn_close");
     REQUIRE(restart_row != nullptr);
     REQUIRE(dismiss_btn != nullptr);
     CHECK(lv_obj_find_by_name(dialog, "btn_primary") != nullptr);
@@ -362,7 +362,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Recovery dialog translates its content exac
 
     lv_obj_t* dialog = lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card");
     REQUIRE(dialog != nullptr);
-    lv_obj_t* title = lv_obj_find_by_name(dialog, "recovery_title");
+    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
     REQUIRE(title != nullptr);
     // One translation lands on the title's own string; two land on "SECOND PASS".
     REQUIRE(std::string(lv_label_get_text(title)) == "Printer Shutdown");

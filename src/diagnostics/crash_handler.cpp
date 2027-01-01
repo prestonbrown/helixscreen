@@ -1177,7 +1177,7 @@ static void crash_signal_handler(int sig, siginfo_t* info, void* ucontext) {
                           sizeof(num_buf));
             // Widget identity (paired hook from patched event_send_core). A bare
             // hex pointer cannot identify the click; these two lines turn
-            // "0x23042e0" into "lv_button (recovery_dismiss_btn)".
+            // "0x23042e0" into "lv_button (btn_close)".
             const char* cls = const_cast<const char*>(s_current_event_target_class);
             if (cls != nullptr) {
                 safe_write(fd, "event_target_class:");

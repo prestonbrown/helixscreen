@@ -202,11 +202,11 @@ TEST_CASE_METHOD(StartupFaultFixture,
     if (row.wording_above)
         CHECK(at > 0);
     if (row.title) {
-        CHECK(recovery_label("recovery_title") == lv_tr(row.title));
+        CHECK(recovery_label("dialog_title") == lv_tr(row.title));
     }
     if (row.worded_title) {
-        CHECK(recovery_label("recovery_title") != lv_tr("Printer Shutdown"));
-        CHECK(recovery_label("recovery_title") != lv_tr("Printer Error"));
+        CHECK(recovery_label("dialog_title") != lv_tr("Printer Shutdown"));
+        CHECK(recovery_label("dialog_title") != lv_tr("Printer Error"));
     }
     if (std::string(row.reported) == kConfigError) {
         CHECK(message.find(lv_tr("Correct the value in the printer's configuration, then "
@@ -239,7 +239,7 @@ TEST_CASE_METHOD(StartupFaultFixture,
 
     process_lvgl(2500);
     REQUIRE(recovery_card() != nullptr);
-    CHECK(recovery_label("recovery_title") == lv_tr("Printer Error"));
+    CHECK(recovery_label("dialog_title") == lv_tr("Printer Error"));
     CHECK(recovery_label("recovery_message").find("Timer too close") == std::string::npos);
 
     MoonrakerClientTestAccess::age_klippy_state_poll(client, std::chrono::seconds(121));
