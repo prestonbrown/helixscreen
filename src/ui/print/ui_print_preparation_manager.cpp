@@ -348,10 +348,30 @@ void PrintPreparationManager::recalculate_estimate(const FileMetadata* file_meta
             : helix::PreprintWindow::HostPreStart;
     const int estimate_s = start_estimator_.seconds(
         *printer_state_, static_cast<float>(file_metadata->first_layer_extr_temp),
-        static_cast<float>(file_metadata->first_layer_bed_temp), window,
-        preprint_phase_overrides());
+        static_cast<float>(file_metadata->first_layer_bed_temp), window, preprint_phase_overrides(),
+        planned_mesh_points(scan));
     lv_subject_set_int(&preprint_estimate_subject_, estimate_s);
     spdlog::debug("[PrintPreparationManager] Pre-print estimate: {}s", estimate_s);
+}
+
+std::optional<int>
+PrintPreparationManager::planned_mesh_points(const gcode::ScanResult* scan) const {
+    if (!scan || !printer_state_) {
+        return std::nullopt;
+    }
+    for (const auto& opt : get_cached_options().options) {
+        if (opt.id == "bed_mesh" && opt.strategy_kind == PrePrintStrategyKind::PreStartGcode &&
+            !helix::skip_wrappers::is_wrapper_option(opt)) {
+            return std::nullopt; // meshes before the file is loaded, so it sees no objects
+        }
+    }
+    std::vector<std::pair<float, float>> outline;
+    for (const auto& object : scan->objects) {
+        for (const auto& p : object.polygon) {
+            outline.emplace_back(p.x, p.y);
+        }
+    }
+    return helix::adaptive_mesh_points(printer_state_->get_discovery().build_volume(), outline);
 }
 
 helix::PreprintPhaseOverrides PrintPreparationManager::preprint_phase_overrides() const {
@@ -1200,7 +1220,9 @@ void PrintPreparationManager::start_print(const std::string& filename,
     // estimate can tell a phase no start ran from one the matcher missed.
     if (auto* mgr = get_moonraker_manager()) {
         if (auto collector = mgr->print_start_collector()) {
-            collector->note_phase_overrides(preprint_phase_overrides());
+            collector->note_phase_overrides(
+                preprint_phase_overrides(),
+                planned_mesh_points(start_scan_ ? &*start_scan_ : nullptr));
         }
     }
 

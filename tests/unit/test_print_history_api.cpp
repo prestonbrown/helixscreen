@@ -158,30 +158,14 @@ TEST_CASE("History numeric fields default on null, missing, negative and garbage
 }
 
 TEST_CASE("Parse completed job correctly", "[history][parsing]") {
-    auto job_json = nlohmann::json::parse(R"({
-        "job_id": "000313",
-        "filename": "Body744_ASA_1h40m.gcode",
-        "status": "completed",
-        "start_time": 1760570869.4063392,
-        "end_time": 1760576647.4602716,
-        "print_duration": 5481.505679905,
-        "total_duration": 5778.059486547,
-        "filament_used": 6170.388689999407,
-        "exists": true,
-        "metadata": {
-            "slicer": "OrcaSlicer",
-            "layer_count": 47,
-            "layer_height": 0.2,
-            "first_layer_extr_temp": 260.0,
-            "first_layer_bed_temp": 90.0,
-            "filament_type": "PLA;PLA;PETG;PETG"
-        }
-    })");
+    auto job_json = nlohmann::json::parse(R"({"job_id": "000313", "filename": "a_1h40m.gcode",
+        "status": "completed", "exists": true,
+        "metadata": {"filament_type": "PLA;PLA;PETG;PETG"}})");
 
     PrintHistoryJob job = parse_history_job(job_json);
 
     REQUIRE(job.job_id == "000313");
-    REQUIRE(job.filename == "Body744_ASA_1h40m.gcode");
+    REQUIRE(job.filename == "a_1h40m.gcode");
     REQUIRE(job.status == PrintJobStatus::COMPLETED);
     REQUIRE(job.filament_type == "PLA;PLA;PETG;PETG"); // no weights
     job_json["metadata"]["filament_weights"] = {32, 0, 0};

@@ -3,13 +3,22 @@
 
 #pragma once
 
+#include "build_volume.h"
 #include "preprint_predictor.h"
 
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace helix {
 
 class PrinterState;
+
+/// Points Klipper's ADAPTIVE=1 mesh probes around @p outline, every (x, y) the
+/// file outlines its objects with, or nullopt when either is unknown.
+[[nodiscard]] std::optional<int>
+adaptive_mesh_points(const BuildVolume& volume,
+                     const std::vector<std::pair<float, float>>& outline);
 
 /// Preparation seconds Moonraker's history gives a start with the bed at
 /// @p bed_temp, or nullopt. History never saw a host-side pre-start block, so
@@ -29,9 +38,11 @@ class StartEstimator {
   public:
     /// @param nozzle_target,bed_target the file's first-layer temperatures, 0 when unknown
     /// @param window Unknown reads every timed start
+    /// @param mesh_points what adaptive_mesh_points() gives the file
     [[nodiscard]] int seconds(PrinterState& state, float nozzle_target, float bed_target,
                               PreprintWindow window = PreprintWindow::Unknown,
-                              const PreprintPhaseOverrides& overrides = {});
+                              const PreprintPhaseOverrides& overrides = {},
+                              std::optional<int> mesh_points = std::nullopt);
 
     /// Re-read the timed starts on the next call: one was added.
     void invalidate() {

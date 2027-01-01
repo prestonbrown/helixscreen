@@ -57,6 +57,9 @@ struct PreprintEntry {
     /// Nozzle+bed heating this start was priced for, in seconds; nullopt when
     /// the start bypassed pricing (legacy entries, a start we did not arm).
     std::optional<int> heating_seconds;
+    /// Points the printer said its adaptive mesh would probe, kept only when
+    /// adaptive_mesh_points() named the same count; nullopt otherwise
+    std::optional<int> mesh_points;
     /// The plan this start declared; nullopt for a start without one
     std::optional<PreprintDeclaredDurations> declared;
 };
@@ -166,6 +169,19 @@ class PreprintPredictor {
      */
     void set_history_total(std::optional<float> seconds) {
         history_total_ = seconds;
+    }
+
+    /**
+     * @brief Points the next start's bed mesh probes if it fits the print
+     *
+     * Used once a recorded start carries mesh_points, which shows that this
+     * printer fits its mesh to the print. nullopt clears it.
+     */
+    void set_planned_mesh_points(std::optional<int> points) {
+        planned_mesh_points_ = points;
+    }
+    [[nodiscard]] std::optional<int> planned_mesh_points() const {
+        return planned_mesh_points_;
     }
 
     /**
@@ -298,6 +314,12 @@ class PreprintPredictor {
     /// Every entry records @p phase as skipped (false when any entry is silent)
     [[nodiscard]] bool every_entry_skipped(int phase) const;
 
+    /// What @p phase averaged across the window, a start without it counting as 0
+    [[nodiscard]] float mean_phase_share(int phase) const;
+
+    /// Seconds the planned mesh takes at the pace of the recorded ones
+    [[nodiscard]] std::optional<float> planned_mesh_seconds() const;
+
     /// @p value per entry, averaged with compute_weights() over the entries it
     /// returns a value for (nullopt skips one); nullopt when it skips them all
     [[nodiscard]] std::optional<double> weighted_entry_mean(
@@ -305,6 +327,7 @@ class PreprintPredictor {
 
     std::vector<PreprintEntry> entries_;
     std::optional<float> history_total_;
+    std::optional<int> planned_mesh_points_;
 };
 
 } // namespace helix

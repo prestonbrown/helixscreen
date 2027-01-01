@@ -497,6 +497,7 @@ void PrintSelectDetailView::set_analysis_dependencies(IMoonrakerAPI* api,
     prep_manager_->set_on_scan_answered([this]() {
         refresh_exclude_objects();
         refresh_fit_check();
+        update_prep_time_label(); // the file's objects size its bed mesh
         notify_print_readiness_changed();
         fire_on_preflight_ready();
     });

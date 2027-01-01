@@ -118,16 +118,9 @@ TEST_CASE("PreprintPredictor: a skipped phase takes off its share of the whole w
 
     // The older start meshed for 120s, the newer one did not; each spent 280s
     // on everything else, so skipping the mesh leaves 280s whatever the weights.
-    PreprintEntry meshed;
-    meshed.total_seconds = 400;
-    meshed.timestamp = 1000;
-    meshed.phase_durations = {{mesh, 120}};
-    PreprintEntry unmeshed;
-    unmeshed.total_seconds = 280;
-    unmeshed.timestamp = 2000;
     PreprintPredictor predictor;
-    predictor.add_entry(meshed);
-    predictor.add_entry(unmeshed);
+    predictor.add_entry({400, 1000, {{mesh, 120}}});
+    predictor.add_entry({280, 2000, {}});
 
     // The newer start weighs more, so the mean sits below the 340 midpoint.
     CHECK(predictor.predicted_total() > 280);
@@ -142,9 +135,7 @@ TEST_CASE("PreprintPredictor: a phase turned on that no start in the window ran 
     const int mesh = static_cast<int>(PrintStartPhase::BED_MESH);
     const float mesh_s = static_cast<float>(PreprintPredictor::generic_phase_durations().at(mesh));
     const auto entry = [](int64_t timestamp, std::optional<std::set<int>> skipped) {
-        PreprintEntry e;
-        e.total_seconds = 300;
-        e.timestamp = timestamp;
+        PreprintEntry e{300, timestamp, {}};
         e.skipped_phases = std::move(skipped);
         return e;
     };
@@ -184,14 +175,14 @@ TEST_CASE("PreprintPredictor: skipped phases and heating round-trip through the 
     struct Row {
         std::optional<std::set<int>> skipped;
         std::optional<int> heating;
+        std::optional<int> points;
     };
-    const Row rows[] = {{std::set<int>{mesh, qgl}, 470}, {std::set<int>{}, std::nullopt}, {}};
+    const Row rows[] = {{std::set<int>{mesh, qgl}, 470, 12}, {std::set<int>{}, {}, {}}, {}};
     for (const Row& row : rows) {
-        PreprintEntry e;
-        e.total_seconds = 300;
-        e.timestamp = 1000;
+        PreprintEntry e{300, 1000, {}};
         e.skipped_phases = row.skipped;
         e.heating_seconds = row.heating;
+        e.mesh_points = row.points;
         PreprintPredictor::append_to_config(e);
     }
 
@@ -201,6 +192,7 @@ TEST_CASE("PreprintPredictor: skipped phases and heating round-trip through the 
         CAPTURE(i);
         CHECK(loaded[i].skipped_phases == rows[i].skipped);
         CHECK(loaded[i].heating_seconds == rows[i].heating);
+        CHECK(loaded[i].mesh_points == rows[i].points);
     }
 }
 

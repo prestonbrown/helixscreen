@@ -253,6 +253,10 @@ std::map<int, int> PreprintPredictor::predicted_phases() const {
         }
     }
 
+    const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
+    if (const auto planned = planned_mesh_seconds(); planned && result.count(mesh_phase) > 0) {
+        result[mesh_phase] = static_cast<int>(std::lround(*planned));
+    }
     return result;
 }
 
@@ -322,11 +326,7 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
                 continue;
             durations.erase(it);
             if (history) {
-                wall_clock_delta -= static_cast<float>(
-                    weighted_entry_mean([p = phase](const PreprintEntry& e) {
-                        const auto d = e.phase_durations.find(p);
-                        return d != e.phase_durations.end() ? static_cast<double>(d->second) : 0.0;
-                    }).value_or(0.0));
+                wall_clock_delta -= mean_phase_share(phase);
             }
         } else if (it == durations.end() && (!history || every_entry_skipped(phase))) {
             if (generic.empty())
@@ -337,6 +337,19 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
                 if (history)
                     wall_clock_delta += static_cast<float>(g->second);
             }
+        }
+    }
+
+    // The recorded starts that meshed are priced at the planned mesh, so a
+    // printer that meshes on some starts only keeps that share.
+    const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
+    if (history && durations.count(mesh_phase) > 0) {
+        if (const auto planned = planned_mesh_seconds()) {
+            const double meshed = weighted_entry_mean([mesh_phase](const PreprintEntry& e) {
+                                      return e.phase_durations.count(mesh_phase) > 0 ? 1.0 : 0.0;
+                                  }).value_or(0.0);
+            wall_clock_delta +=
+                static_cast<float>(meshed) * *planned - mean_phase_share(mesh_phase);
         }
     }
 
@@ -488,6 +501,36 @@ std::optional<float> PreprintPredictor::planned_total(const PreprintDeclaredDura
     return total;
 }
 
+float PreprintPredictor::mean_phase_share(int phase) const {
+    return static_cast<float>(weighted_entry_mean([phase](const PreprintEntry& e) {
+                                  const auto d = e.phase_durations.find(phase);
+                                  return d != e.phase_durations.end()
+                                             ? static_cast<double>(d->second)
+                                             : 0.0;
+                              }).value_or(0.0));
+}
+
+std::optional<float> PreprintPredictor::planned_mesh_seconds() const {
+    if (!planned_mesh_points_) {
+        return std::nullopt;
+    }
+    double seconds = 0.0;
+    double points = 0.0;
+    const auto weights = compute_weights();
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        const auto& e = entries_[i];
+        const auto d = e.phase_durations.find(static_cast<int>(PrintStartPhase::BED_MESH));
+        if (e.mesh_points.value_or(0) > 0 && d != e.phase_durations.end()) {
+            seconds += weights[i] * d->second;
+            points += weights[i] * *e.mesh_points;
+        }
+    }
+    if (points <= 0.0) {
+        return std::nullopt;
+    }
+    return static_cast<float>(seconds / points * *planned_mesh_points_);
+}
+
 bool PreprintPredictor::every_entry_skipped(int phase) const {
     return !entries_.empty() &&
            std::all_of(entries_.begin(), entries_.end(), [phase](const PreprintEntry& e) {
@@ -573,6 +616,7 @@ std::vector<PreprintEntry> PreprintPredictor::load_entries_from_config() {
         if (auto heating = json_util::read_field<int>(ej, "heating")) {
             entry.heating_seconds = *heating;
         }
+        entry.mesh_points = json_util::read_field<int>(ej, "mesh_points");
         if (const auto* skipped_names = json_util::find_array(ej, "skipped")) {
             std::set<int> skipped;
             json_util::for_each_element(*skipped_names, [&](const nlohmann::json& name) {
@@ -646,6 +690,9 @@ json PreprintPredictor::entries_to_json(const std::vector<PreprintEntry>& entrie
         // Omitted when unknown, so an absent field and a zero differ.
         if (e.heating_seconds) {
             entry_json.add("heating", *e.heating_seconds);
+        }
+        if (e.mesh_points) {
+            entry_json.add("mesh_points", *e.mesh_points);
         }
         // Omitted when unknown, so an absent field and an empty list differ.
         if (e.skipped_phases) {

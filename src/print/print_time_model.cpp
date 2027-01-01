@@ -31,6 +31,9 @@ constexpr double kFullSpreadEstimates = 8.0;
 /// The offset shows in short prints and drowns in long ones, so a job counts
 /// for it by one over its length, down to this one.
 constexpr double kShortJobSeconds = 600.0;
+/// A job printed in less than this share of its sliced time did not run its
+/// whole file, objects excluded or a resume partway; only its start counts.
+constexpr double kMinRunShare = 0.5;
 constexpr double kMinScale = 0.75;
 constexpr double kMaxScale = 1.35;
 
@@ -100,10 +103,13 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
     for (size_t i = 0; i < jobs.size() && used.size() < kMaxJobs; ++i) {
         const Job& j = jobs[i];
         if (!j.completed || j.print_duration < kMinPrintSeconds || j.slicer_estimate <= 0.0 ||
-            j.total_duration < j.print_duration || ++per_file[j.filename] > kMaxPerFile) {
+            j.total_duration < j.print_duration || per_file[j.filename] >= kMaxPerFile) {
             continue;
         }
-        used.push_back(&j);
+        if (j.print_duration >= kMinRunShare * j.slicer_estimate) {
+            used.push_back(&j);
+            ++per_file[j.filename];
+        }
 
         Start start;
         start.seconds = static_cast<float>(j.total_duration - j.print_duration);
@@ -128,7 +134,7 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
         model.starts_.push_back(start);
     }
     if (used.size() < kMinJobs) {
-        return {};
+        return model;
     }
 
     std::vector<double> weight(used.size());

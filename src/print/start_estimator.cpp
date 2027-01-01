@@ -12,6 +12,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace helix {
 
@@ -25,8 +26,40 @@ std::optional<float> history_start_seconds(float bed_temp, float bed_target,
                           : std::nullopt);
 }
 
+std::optional<int> adaptive_mesh_points(const BuildVolume& volume,
+                                        const std::vector<std::pair<float, float>>& outline) {
+    const double size_x = volume.plate_x_max - volume.plate_x_min;
+    const double size_y = volume.plate_y_max - volume.plate_y_min;
+    if (outline.empty() || size_x <= 0.0 || size_y <= 0.0 || volume.mesh_x_count <= 0 ||
+        volume.mesh_y_count <= 0) {
+        return std::nullopt;
+    }
+    auto [lo_x, lo_y] = outline.front();
+    auto [hi_x, hi_y] = outline.front();
+    for (const auto& [x, y] : outline) {
+        lo_x = std::min(lo_x, x);
+        lo_y = std::min(lo_y, y);
+        hi_x = std::max(hi_x, x);
+        hi_y = std::max(hi_y, y);
+    }
+    const float margin = volume.mesh_adaptive_margin;
+    const double span_x =
+        std::min(hi_x + margin, volume.plate_x_max) - std::max(lo_x - margin, volume.plate_x_min);
+    const double span_y =
+        std::min(hi_y + margin, volume.plate_y_max) - std::max(lo_y - margin, volume.plate_y_min);
+    int nx = std::max(3, static_cast<int>(std::ceil(volume.mesh_x_count * (span_x / size_x))));
+    int ny = std::max(3, static_cast<int>(std::ceil(volume.mesh_y_count * (span_y / size_y))));
+    // Klipper's bicubic mesh takes no side of 3 beside one over 6.
+    if (std::max(nx, ny) > 6) {
+        nx = std::max(nx, 4);
+        ny = std::max(ny, 4);
+    }
+    return nx * ny;
+}
+
 int StartEstimator::seconds(PrinterState& state, float nozzle_target, float bed_target,
-                            PreprintWindow window, const PreprintPhaseOverrides& overrides) {
+                            PreprintWindow window, const PreprintPhaseOverrides& overrides,
+                            std::optional<int> mesh_points) {
     auto& temps = state.temperature_state();
     const float nozzle_temp = temperature_rules::deci_to_degrees_f(
         lv_subject_get_int(temps.get_active_extruder_temp_subject()));
@@ -48,6 +81,7 @@ int StartEstimator::seconds(PrinterState& state, float nozzle_target, float bed_
         loaded_ = true;
     }
     predictor_.set_history_total(history_start_seconds(bed_temp, bed_target, window));
+    predictor_.set_planned_mesh_points(mesh_points);
 
     const int estimate_s = static_cast<int>(predictor_.estimate(heating, overrides).total_seconds);
     spdlog::trace("[StartEstimator] {}s (nozzle {:.0f}->{:.0f}C, bed {:.0f}->{:.0f}C, {} starts)",

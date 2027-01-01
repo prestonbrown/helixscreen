@@ -44,7 +44,8 @@ class PrintTimeModel {
         int seconds = 0;
     };
 
-    /// Completed jobs needed before the model says anything
+    /// Completed jobs needed before printing time is corrected; a start is
+    /// learned from the first one
     static constexpr size_t kMinJobs = 3;
     /// Newest completed jobs the fit reads
     static constexpr size_t kMaxJobs = 30;
