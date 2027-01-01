@@ -18,6 +18,8 @@ This page is for printers whose Klipper runs on a separate computer with a touch
 4. Finish the setup wizard on the touchscreen: see [First-Time Setup](getting-started.md#first-time-setup).
 5. If the picture is rotated or the touch is off, see [Display Configuration](#display-configuration) and [Touch Calibration](touch-calibration.md).
 
+6. If you use OrcaSlicer, set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
+
 The rest of this page covers each step in detail, the easy installer, service control, displays, updating and removing HelixScreen.
 
 ---

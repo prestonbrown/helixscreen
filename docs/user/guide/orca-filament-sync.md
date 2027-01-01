@@ -12,10 +12,10 @@ This page describes OrcaSlicer 2.5.4. Releases from 2.3.2 on can read the printe
 |------------|----------------------|--------|
 | AFC (Box Turtle and others) | AFC itself | External spool is not sent. Newer AFC lists tools (T0, T1), so a lane with no tool is left out |
 | Happy Hare | Happy Hare itself | External spool is not sent |
-| Creality K2 with CFS | The CFS itself, with Orca's K2 printer profile. HelixScreen's slot records otherwise | With the K2 profile, only what the CFS holds; no external spool |
-| Snapmaker U1 | The U1's firmware, with Orca's U1 printer profile | Four toolheads only. ACE slots added by multiACE are not sent |
-| QIDI printer with a Box | HelixScreen with Orca's **Moonraker** agent, or the Box itself with Orca's **QIDI** agent (the Q2 profile's default) | Only the QIDI agent can pick Box slots when Orca starts the print |
-| QIDI printer without a Box | HelixScreen. Change **Printer Agent** to **Moonraker** | Only the external spool, as a single filament |
+| Creality K1 or K2 with CFS | HelixScreen, with the **Moonraker** agent | With the **CrealityPrint** agent, Orca reads the CFS itself: no external spool, and no product you picked in HelixScreen |
+| Snapmaker U1 | HelixScreen, with the **Moonraker** agent | A multiACE slot shows once you set it. The **Snapmaker** agent reads only the four toolheads |
+| QIDI printer with a Box | HelixScreen, with the **Moonraker** agent | With the **Qidi** agent, Orca reads the Box itself and can pick Box slots when it starts the print |
+| QIDI printer without a Box | HelixScreen, with the **Moonraker** agent | Only the external spool, as a single filament |
 | FlashForge AD5X | HelixScreen | On Kiln OS with plugin API 1.12 or later, Kiln does it, and the external spool is not sent |
 | Tool changers, including MedusaHC, INDX and Creator 5 | HelixScreen | A tool shows once you set it, or the firmware reports its filament. A tool changer running AFC follows the AFC row |
 | ACE | HelixScreen | A slot shows once the ACE reads its material from a tag, you set it, or you link a Spoolman spool |
@@ -27,21 +27,43 @@ Where each system stores its details: [supported printers](supported-printers.md
 
 ---
 
+## Set Printer Agent to Moonraker
+
+**Printer Agent** decides where Orca reads your spools. With HelixScreen, use **Moonraker** on every printer. Most Orca profiles start on something else:
+
+| Your printer | Orca's profile starts on | If you leave it |
+|--------------|--------------------------|-----------------|
+| **Elegoo** Centauri Carbon, Centauri Carbon 2, Neptune 4, OrangeStorm Giga | Orca | No spools sync |
+| **Creality** K1 and K2 families | CrealityPrint | With a CFS, its spools sync without the external spool or the products you picked. Without a CFS, sync already works |
+| **Creality** Ender-3 V3, Ender-5 Max, Hi and other Klipper models | Orca | No spools sync |
+| **Snapmaker** U1 | Snapmaker | The four toolheads sync, without the products you picked |
+| **QIDI** Q2, Plus 4, Plus 5, Max 4 | Qidi | Without a QIDI Box, no spools sync |
+| **QIDI** Q1 Pro, X-Smart 3, X-Plus 3, X-Max 3 | Orca | No spools sync |
+| **FlashForge** Adventurer 5M, 5M Pro, 5X, Creator 5 | Orca | No spools sync |
+| **Anycubic** Kobra, **Sovol**, **Voron**, **RatRig**, **WonderMaker**, Generic Klipper and the rest | Orca | No spools sync |
+
+These are the profiles in OrcaSlicer 2.5.5. A profile from somewhere else, such as the COSMOS one, can differ, so check it too.
+
+**To change it:**
+
+1. In Orca, pick your printer, then click the edit (pencil) icon next to its name.
+2. On the **Basic information** page, turn on **Advanced** if it is off.
+3. In the **Advanced** group, find **Printer Agent**, a few rows below **G-code flavor**. Choose **Moonraker**.
+4. Save the profile. Do the same for each nozzle size you use.
+
+> **Host Type is a different setting.** It is in the connection settings, and it is how Orca sends prints. Setting it to Moonraker does not change where Orca reads your spools, and changing Printer Agent does not change how prints are sent.
+
+**When to keep the maker's own agent:** only if you turned on Orca's experimental **Use printer agents instead of print hosts** and want Orca to pick QIDI Box or CFS slots as it starts a print.
+
+---
+
 ## How to Sync
 
 **Once, to connect:**
 
 1. In OrcaSlicer, pick your printer profile.
-2. Check the profile's **Printer Agent**, which decides where Orca reads your spools:
-   - Click the edit (pencil) icon next to the printer's name.
-   - On the **Basic information** page, turn on **Advanced** if it is off.
-   - Scroll to the **Advanced** group. **Printer Agent** is a few rows below **G-code flavor**.
-   - For most Klipper printers, choose **Moonraker**. Leave the U1 and K2 profiles as they are.
-   - **QIDI Q2 without a QIDI Box:** change **Qidi** to **Moonraker**. The Qidi agent does not see the spool you set on HelixScreen.
-   - Save the profile.
+2. Set its **Printer Agent** to **Moonraker**: see [above](#set-printer-agent-to-moonraker).
 3. Enter your printer's address in the profile's connection settings, plus the API key if your printer asks for one.
-
-> **Host Type is not Printer Agent.** **Host Type**, in the connection settings, is how Orca sends prints. Setting it to Moonraker does not change where Orca reads your spools.
 
 **Each time:**
 
@@ -104,7 +126,7 @@ Most systems keep one record per slot on the printer, called **lane data**. To s
 http://<printer>/server/database/item?namespace=lane_data
 ```
 
-The agents in the U1, K2 and QIDI Q2 profiles mostly read the firmware instead. Not every system writes every field.
+Orca's CrealityPrint, Snapmaker and Qidi agents mostly read the firmware instead. Not every system writes every field.
 
 | Field | Meaning | OrcaSlicer 2.5.4 reads it (Moonraker agent) |
 |-------|---------|------------------------|

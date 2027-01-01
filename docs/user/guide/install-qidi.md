@@ -50,7 +50,7 @@ HelixScreen appears on the printer's screen when the install finishes, and the s
 Then the Home screen appears. Worth doing first:
 
 - **Load filament from HelixScreen.** QIDI's load macro is only the first step of a guided load, and HelixScreen runs the whole thing; see [Loading on a QIDI](filament.md#loading-on-a-qidi-m604).
-- **Using OrcaSlicer without a QIDI Box?** Change your printer profile's **Printer Agent** from **Qidi** to **Moonraker**, or Orca will not see your spool. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#how-to-sync).
+- **Using OrcaSlicer?** Change your printer profile's **Printer Agent** from **Qidi** to **Moonraker**. Without a QIDI Box, Orca sees no spool until you do. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Check the QIDI Box**, if you have one, on the Filament screen; see [Supported Printers: QIDI](supported-printers.md#qidi-plus-4--q2--plus-5--max-4).
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 

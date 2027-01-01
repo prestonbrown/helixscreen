@@ -47,6 +47,7 @@ HelixScreen starts when the installer finishes, and the full setup wizard runs, 
 See [Getting Started](getting-started.md) for each wizard step. Worth doing first:
 
 - **Check that brightness works** in **Settings > Display**. If the slider or screen dimming does nothing, see [Notes](#notes).
+- **Using OrcaSlicer?** Set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 
 ---

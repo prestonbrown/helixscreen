@@ -142,6 +142,7 @@ Then the Home screen appears. Worth doing first:
   ![The Current Version row on the About screen](../../images/user/about-version-row.png)
 
 - **Run a bed mesh** from **Controls > Bed Mesh** (see [Calibration](calibration.md#bed-mesh)).
+- **Using OrcaSlicer with a CFS?** Change your printer profile's **Printer Agent** from **CrealityPrint** to **Moonraker**, so Orca gets your external spool and the exact products you picked. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Have a CFS?** HelixScreen shows it on the Filament screen; see [Filament Management](filament.md).
 
 ---

@@ -46,6 +46,8 @@ If you don't install the fixes, run `PRINT_END` yourself after every print, from
 
 Do the next step before you restart the printer.
 
+If you use OrcaSlicer, also set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
+
 ### Make Klipper Start at Boot
 
 Over SSH, check whether Klipper starts by itself:

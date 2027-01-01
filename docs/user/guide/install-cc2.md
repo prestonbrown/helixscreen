@@ -30,6 +30,7 @@ If HelixScreen doesn't start on the built-in screen, uninstall it as the Centaur
 HelixScreen recognizes a Centauri Carbon 2 on COSMOS by the printer's own COSMOS configuration. If it picks the wrong model, change it in the [Printer Manager](printer-manager.md).
 
 - **Slice with the COSMOS printer profile.** As on the Centauri Carbon, COSMOS stops the printer on Elegoo's stock start G-code.
+- **Using OrcaSlicer?** Set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **CANVAS:** on a Combo with CANVAS turned on in COSMOS, the four lanes appear in the Filament System panel. See [Elegoo CANVAS](filament.md#elegoo-canvas).
 
 ## See Also

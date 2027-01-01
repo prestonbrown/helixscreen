@@ -6,7 +6,7 @@ This page describes what works on those printers. For a one-line status of every
 
 ---
 
-## Two Things Worth Knowing First
+## Three Things Worth Knowing First
 
 **1. You do not have to run it on the printer.** Some printers can run HelixScreen on their own built-in screen (listed below). Because HelixScreen is a Moonraker client, any printer can also be controlled from a separate Raspberry Pi, mini PC or tablet with a touchscreen, over the network. See [Can I run HelixScreen on a separate device?](../FAQ.md#can-i-run-helixscreen-on-a-separate-device-instead-of-on-my-printer) and [Remote Screen Setup](../INSTALL.md#remote-screen-setup-run-on-a-separate-device).
 
@@ -18,6 +18,8 @@ This page describes what works on those printers. For a one-line status of every
 ![The model picker the row opens](../../images/screenshot-type-picker.png)
 
 **Printer-specific install packages.** The packages built for one printer family (for example the Creality K1 or the FlashForge Adventurer 5M) set up that family's profile. The wizard then skips the Identity step, and the printer type comes from the package's family. If such an install shows the wrong printer, for example an Adventurer 5M package on a different machine, install the package built for your hardware, or set the screen up as a remote screen. Picking another model in the Printer Manager changes the printer type, but not the printer the package was built for.
+
+**3. Using OrcaSlicer? Set Printer Agent to Moonraker.** That is how Orca gets your spools from HelixScreen, on every printer below. Elegoo, FlashForge and most other profiles read no spools until you change it. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 
 A printer that is not in the database still works fully through generic detection; see [Every Other Klipper Printer](#every-other-klipper-printer).
 
@@ -144,7 +146,7 @@ The 4-series QIDI printers use the **QIDI Box** filament changer. The Q2, Plus 5
 - **Chamber heater** control on enclosed models
 - **Power-loss recovery** on the Q2, Q1 Pro and Plus 4 with stock firmware: after a power cut the resume dialog offers the printer's own recovery or a clean discard
 - **Print-start tracking** through QIDI's steps (homing, bed heat, nozzle clean, Z tilt, mesh, nozzle heat, chamber heat)
-- **Filament sync with OrcaSlicer**, with or without a Box. Without one, change a setting in Orca first: see [Filament Sync with OrcaSlicer](orca-filament-sync.md#which-systems-sync)
+- **Filament sync with OrcaSlicer**, with or without a Box, once Orca's **Printer Agent** is set to **Moonraker**
 - WiFi setup
 
 **Requirements:** stock firmware works (it runs standard Moonraker); FreeDi and FreeQIDI are supported too. On-printer install is for the Q2, Plus 5 and Max 4 only; everything else is [remote control](../INSTALL.md#remote-screen-setup-run-on-a-separate-device).
