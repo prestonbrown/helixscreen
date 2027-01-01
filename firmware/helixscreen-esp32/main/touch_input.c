@@ -28,15 +28,14 @@ static bool s_available;
 // arrives whole however slow the frame was. The sampler is the only task that
 // talks I2C after init.
 //
-// It outranks the UI task, or it could not run during a long render, and
-// costs one short I2C read per period. Its stack is in PSRAM: it never touches
-// flash, and the I2C interrupt is not IRAM-safe, so nothing writes that stack
-// while the cache is off. Polling alone peaks near 1.9KB of it; the rest is
-// room for the log line a failing read prints (vfprintf), and costs no
-// internal RAM.
+// It outranks the UI task, or it could not run during a long render, and the
+// presenter's bus hold (lvgl_glue.c). It costs one short I2C read per period. Its stack is in
+// PSRAM: it never touches flash, and the I2C interrupt is not IRAM-safe, so nothing writes that
+// stack while the cache is off. Polling alone peaks near 1.9KB of it; the rest is room for the log
+// line a failing read prints (vfprintf), and costs no internal RAM.
 #define TOUCH_SAMPLE_PERIOD_MS 10
 #define TOUCH_SAMPLER_STACK_BYTES 4096
-#define TOUCH_SAMPLER_PRIO 6
+#define TOUCH_SAMPLER_PRIO 7
 #if CONFIG_I2C_ISR_IRAM_SAFE
 #error "an IRAM-safe I2C interrupt can write the touch sampler's PSRAM stack with the cache off"
 #endif

@@ -19,6 +19,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "hal/dma_types.h"
@@ -86,9 +87,6 @@ static bool s_dma;
 static uint8_t* s_fb;
 static SemaphoreHandle_t s_dma_done;
 static SemaphoreHandle_t s_shadow_lock;
-// The UI thread, held by the presenter when a copy runs out of time: a panel build's
-// PSRAM traffic otherwise slows the copy enough for the next frame's scan-out to
-// overtake it.
 static TaskHandle_t s_ui_task;
 static bool s_writer_holds;
 
@@ -588,10 +586,11 @@ static int64_t scan_read_us(int64_t vsync_us, int32_t y, int32_t frame, int32_t 
                100;
 }
 
-// What a row of a blit costs with the UI thread held off the bus, 63us on a quiet
-// board: the worst recent blit, since WiFi and the HTTP lane slow it to 100us and come
-// in bursts. And the time kept spare before the scan-out reaches the last band.
-#define BLIT_ROW_MIN_US 76
+// What a row of a blit costs with the bus held (bus_hold): 64us as a rule, 70 to 100us
+// while thumbnails load. At least 90 is assumed, and more after a blit that took more.
+// BLIT_SPARE_US is kept between the end of a blit and the scan-out reaching its last
+// band: it covers a WiFi burst, which the hold does not stop.
+#define BLIT_ROW_MIN_US 90
 #define BLIT_SPARE_US 5000
 static int32_t s_blit_row_us = BLIT_ROW_MIN_US;
 
@@ -611,16 +610,16 @@ static int64_t last_vsync_us(void) {
 }
 
 // Whether a blit with rows [y1, y2] to go, in the frame that began at vsync_us, ends
-// ahead of the next frame's read if the UI thread is held off the bus from now on. It
-// trails this frame's read wherever that is, so it need not wait for a frame top. The
-// copy is slower than the scan, so its last band is the tightest.
-static bool blit_ends_in_time(int64_t vsync_us, int32_t y1, int32_t y2) {
+// ahead of the next frame's read if the UI thread // ahead of the next frame's read if the bus is
+// held for it from now on. It trails this frame's read wherever that is, so it need not wait for a
+// frame top. The copy is slower than the scan, so its last band is the tightest.
+static bool blit_ends_in_time(int64_t vsync_us, int32_t y1, int32_t y2, int32_t row_us) {
     int64_t start =
         scan_read_us(vsync_us, y1 + UI_BAND_LINES - 1, 0, READ_LEAD_MIN) + TRAIL_GUARD_US;
     const int64_t now = esp_timer_get_time();
     if (start < now)
         start = now;
-    return start + (int64_t)(y2 - y1 + 1) * s_blit_row_us + BLIT_SPARE_US <=
+    return start + (int64_t)(y2 - y1 + 1) * row_us + BLIT_SPARE_US <=
            scan_read_us(vsync_us, y2 - UI_BAND_LINES + 1, 1, READ_LEAD_MAX);
 }
 
@@ -785,12 +784,53 @@ static void splash_free_when_released(void) {
     s_splash_block = NULL;
 }
 
+// Keeps the PSRAM bus for a blit that is short of time: the UI thread drawing and the
+// HTTP lane decoding a thumbnail each slow the copy enough for the next frame's
+// scan-out to overtake it. One task per core spins above those threads (priority 5) and
+// below the touch sampler, lwIP and WiFi. Nothing is suspended, so a thread that owns a
+// mutex the presenter wants (esp_cache_msync has one) inherits the presenter's priority
+// and runs until it gives the mutex back.
+#define BUS_HOLD_PRIO 6
+#define BUS_HOLD_STACK_BYTES 2048
+static volatile bool s_bus_held;
+static TaskHandle_t s_bus_hold[portNUM_PROCESSORS];
+
+static IRAM_ATTR void bus_hold_task(void* arg) {
+    (void)arg;
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        while (s_bus_held) {
+        }
+    }
+}
+
+static void bus_hold_start(void) {
+    for (int core = 0; core < portNUM_PROCESSORS; core++) {
+        if (xTaskCreatePinnedToCoreWithCaps(bus_hold_task, "bus_hold", BUS_HOLD_STACK_BYTES, NULL,
+                                            BUS_HOLD_PRIO, &s_bus_hold[core], core,
+                                            MALLOC_CAP_SPIRAM) != pdPASS) {
+            s_bus_hold[core] = NULL;
+            ESP_LOGW(TAG, "no bus hold on core %d; blits may run late", core);
+        }
+    }
+}
+
+static void bus_hold(void) {
+    s_bus_held = true;
+    for (int core = 0; core < portNUM_PROCESSORS; core++) {
+        if (s_bus_hold[core])
+            xTaskNotifyGive(s_bus_hold[core]);
+    }
+}
+
 // Blit shadow rows [y1, y2] (full width) to the FB. See "Beam-trailing blit".
 static void present_blit(int32_t y1, int32_t y2) {
     const int64_t vsync_us = last_vsync_us();
     int32_t late_y = -1;
     int64_t late_us = 0;
-    bool ui_held = false;
+    bool held = false;
+    int32_t row_us = s_blit_row_us;
+    int64_t copied_us = 0;
     int64_t held_us = 0;
     int32_t held_rows = 0;
     blit_begin();
@@ -808,20 +848,23 @@ static void present_blit(int32_t y1, int32_t y2) {
         if (wait_us > 2000) {
             vTaskDelay(pdMS_TO_TICKS((wait_us - 1000) / 1000));
         }
-        // The UI thread draws on beside the copy for as long as the copy can spare
-        // the bus. Holding it is safe: it cannot hold the shadow lock (we do), heap
-        // locks are spinlocks it cannot be suspended inside, and nothing below takes
-        // a mutex it might own. Resume before logging: the log lock is a mutex.
-        if (!ui_held && s_ui_task && !blit_ends_in_time(vsync_us, by, y2)) {
-            vTaskSuspend(s_ui_task);
-            ui_held = true;
+        // Other threads work on beside the copy for as long as it can spare the bus. A
+        // copy running slower than expected is the first sign of traffic.
+        if (!held && !blit_ends_in_time(vsync_us, by, y2, row_us)) {
+            bus_hold();
+            held = true;
         }
         while (esp_timer_get_time() < start_after) {
         }
         const int64_t copy_us = esp_timer_get_time();
         copy_band(by, bh);
-        if (ui_held) {
-            held_us += esp_timer_get_time() - copy_us;
+        const int64_t band_us = esp_timer_get_time() - copy_us;
+        copied_us += band_us;
+        const int32_t so_far_us = (int32_t)(copied_us / (by + bh - y1));
+        if (so_far_us > row_us)
+            row_us = so_far_us;
+        if (held) {
+            held_us += band_us;
             held_rows += bh;
         }
         const int64_t over = esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
@@ -830,8 +873,8 @@ static void present_blit(int32_t y1, int32_t y2) {
             late_y = by;
         }
     }
-    if (ui_held) {
-        vTaskResume(s_ui_task);
+    if (held) {
+        s_bus_held = false;
         blit_row_cost((int32_t)(held_us / held_rows));
     }
     if (late_y >= 0) {
@@ -896,7 +939,7 @@ static void present_task(void* arg) {
         const int32_t pend_y1 = s_pub_y1;
         const int32_t pend_y2 = s_pub_y2;
         portEXIT_CRITICAL(&s_present_mux);
-        if (!blit_ends_in_time(last_vsync_us(), pend_y1, pend_y2)) {
+        if (!blit_ends_in_time(last_vsync_us(), pend_y1, pend_y2, s_blit_row_us)) {
             xSemaphoreTake(s_vsync_sem, 0);
             xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(100));
         }
@@ -1086,6 +1129,7 @@ static void* ui_thread_main(void* arg) {
     app_boot_set_retained_frame(s_shadow, FB_STRIDE, scroll_move_rows, scroll_claim_rows);
 
     // Presenter task — the only writer of the panel FB.
+    bus_hold_start();
     s_present_parked = xSemaphoreCreateBinary();
     if (xTaskCreate(present_task, "present", PRESENT_STACK_BYTES, NULL, PRESENT_TASK_PRIO, NULL) !=
         pdPASS) {
