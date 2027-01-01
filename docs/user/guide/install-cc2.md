@@ -4,6 +4,8 @@
 
 The Centauri Carbon 2 (and the Centauri Carbon 2 Combo with its CANVAS four-color unit) can run HelixScreen the same way as the original [Centauri Carbon](install-cc1.md): flash the community [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, then install HelixScreen on top of it.
 
+> **Easy installer:** the [easy installer](https://helixscreen.org/installer/) has not been tried on a Centauri Carbon 2. Install from a terminal, as below.
+
 ## Before You Flash COSMOS
 
 - **COSMOS support for the CC2 is new.** It arrived in COSMOS 26.10.0, whose CC2 installers were withdrawn because of a case that could brick the printer; they returned in 26.10.1. Install 26.10.1 or newer, never a withdrawn installer.

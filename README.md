@@ -175,11 +175,17 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 
 ## Installation
 
+There are two ways to install, and both give you the same HelixScreen.
+
+### Easy installer (no terminal)
+
+**[Download the HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app for Windows, macOS and Linux. It finds your printer on the network, checks it, and installs or updates HelixScreen. On some printers it only updates, and a few it doesn't handle: see [what it can do for each printer](docs/user/INSTALL.md#what-the-easy-installer-can-do-for-each-printer).
+
+### From the command line
+
 > **Run these commands on whatever machine will drive the display.**
 > For an on-printer screen, that's your printer's host — SSH into your Raspberry Pi, BTT board, or (for all-in-one printers like Creality K1/K2, Flashforge AD5M/Pro) directly into the printer.
 > For a **remote screen** on a separate device (a spare Pi, mini PC, etc.), run them there instead, then point it at your printer's Moonraker (IP + port `7125`) in the setup wizard. See [Remote screen setup](docs/user/INSTALL.md#remote-screen-setup-run-on-a-separate-device).
-
-**Without a terminal:** the [HelixScreen Installer](https://helixscreen.org/installer/) is a desktop app for Windows, macOS and Linux. It finds your printer on the network and installs or updates HelixScreen on the printers it handles. The [Installation Guide](docs/user/INSTALL.md#easy-installer-desktop-app) lists what it can do for each one.
 
 **One-line install:**
 ```bash

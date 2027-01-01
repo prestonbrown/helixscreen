@@ -4,6 +4,8 @@ How to run HelixScreen on the Creality Sonic Pad, the standalone 7" touchscreen 
 
 > **SonicPad-Debian only.** HelixScreen is tested only on [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), which replaces Creality's stock OpenWrt image with Debian 11 (bullseye). Creality's stock Sonic Pad firmware is a cut-down OpenWrt build that lacks what the installer relies on (systemd, package tools, archive tools). On stock firmware, flash SonicPad-Debian first.
 
+> **Easy installer:** the [easy installer](https://helixscreen.org/installer/) has not been tried on a Sonic Pad. Install from a terminal, as below.
+
 ## What You Need
 
 - A Creality Sonic Pad running [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), on your network.

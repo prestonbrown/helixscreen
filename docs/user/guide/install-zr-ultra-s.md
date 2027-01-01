@@ -6,6 +6,8 @@ The ZR Ultra-S is a four-toolhead printer with a built-in 800x480 touchscreen. H
 
 > **Which version?** The ZR Ultra-S needs HelixScreen **1.2.0-beta.1 or newer**. Version 1.1 runs on it too, but takes it for another printer and can't load or unload filament per toolhead. Until 1.2 is released, install it from the **Beta** update channel. See [Beta Releases](beta-features.md) for what a beta means.
 
+> **Easy installer:** don't use the [easy installer](https://helixscreen.org/installer/) here. It has not been tried on this printer, and a new install with it gets the stable release, not the beta you need. Install from a terminal, as below.
+
 ## Read This First: What the Stock Screen Does in the Background
 
 - **The end of a print.** The stock screen runs the printer's `PRINT_END` macro after each print. It turns off the heaters and fans and moves the toolhead away. Without it the heaters can stay on. See [Prepare the printer](#prepare-the-printer).
