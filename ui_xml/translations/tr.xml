@@ -6062,6 +6062,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" tr="Kanal baskı kafasını değiştirmedi, bu yüzden hiçbir şey yüklenmedi"/>
   <translation tag="The lane did not take the value." tr="Kanal değeri kabul etmedi."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." tr="Kanal bu makaraya ait eşleştirmeyi unutacak. Hiçbir şey boşaltılmaz."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." tr="Kanalda artık başka bir makara var. Nereye kaydedileceğini kontrol edip yeniden kaydedin."/>
   <translation tag="The lane is empty and ready for a new spool." tr="Kanal boş ve yeni makara için hazır."/>
   <translation tag="The lane is loaded. Resume the print?" tr="Kanal yüklendi. Baskı sürdürülsün mü?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." tr="Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin."/>

@@ -301,6 +301,20 @@ bool PaPatternOverlay::same_filament(const std::string& material) const {
            ours.end();
 }
 
+std::optional<pa::LaneTarget> PaPatternOverlay::printed_lane() const {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (!backend || run_.slot < 0) {
+        return std::nullopt;
+    }
+    SlotInfo slot = backend->get_slot_info(run_.slot);
+    slot.global_index = run_.slot;
+    // Another spool may sit there by now.
+    return same_filament(slot.material) && std::max(0, slot.spoolman_id) == run_.spool_id &&
+                   (run_.catalog_id.empty() || slot.catalog_id == run_.catalog_id)
+               ? pa::lane_target(slot)
+               : std::nullopt;
+}
+
 void PaPatternOverlay::find_target() {
     lane_.reset();
     spool_.reset();
@@ -312,17 +326,9 @@ void PaPatternOverlay::find_target() {
     if (run_.values.empty() || !api || (tags_own && lv_subject_get_int(tags_own) == 1)) {
         return;
     }
-    if (const AmsBackend* backend = AmsState::instance().get_backend(); backend && run_.slot >= 0) {
-        SlotInfo slot = backend->get_slot_info(run_.slot);
-        slot.global_index = run_.slot;
-        // Another spool may sit there by now.
-        if (same_filament(slot.material) && std::max(0, slot.spoolman_id) == run_.spool_id &&
-            (run_.catalog_id.empty() || slot.catalog_id == run_.catalog_id)) {
-            lane_ = pa::lane_target(slot);
-        }
-    }
-    if (run_.slot >= 0 && run_.spool_id == 0) {
-        return; // Spoolman's active spool need not be the lane's
+    lane_ = printed_lane();
+    if (run_.spool_id == 0) {
+        return; // the one active in Spoolman now need not be the one it printed from
     }
     finding_ = true;
     pa::find_result_spool(
@@ -435,6 +441,15 @@ void PaPatternOverlay::save() {
         ToastManager::instance().show(ToastSeverity::WARNING,
                                       lv_tr("A print is running. Save the result after it ends."),
                                       5000);
+        return;
+    }
+    if (lane_ && !printed_lane()) {
+        find_target();
+        publish();
+        ToastManager::instance().show(
+            ToastSeverity::WARNING,
+            lv_tr("The lane holds another spool now. Check where it saves, then save again."),
+            6000);
         return;
     }
     const double value = run_.values[static_cast<size_t>(picked_)];

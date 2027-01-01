@@ -6333,6 +6333,7 @@ translations:
   The lane did not reach the toolhead: De baan bereikte de printkop niet
   The lane did not take the value.: 'De baan heeft de waarde niet overgenomen.'
   The lane forgets this spool. Nothing is unloaded.: De baan vergeet deze spoel. Er wordt niets ontladen.
+  The lane holds another spool now. Check where it saves, then save again.: 'Er zit nu een andere spoel in de baan. Controleer waar de waarde wordt opgeslagen en sla opnieuw op.'
   The lane is empty and ready for a new spool.: De baan is leeg en klaar voor een nieuwe spoel.
   The lane is loaded. Resume the print?: De baan is geladen. Print hervatten?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Wijzig de spoel opnieuw om hem op te slaan.'

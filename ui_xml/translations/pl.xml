@@ -6131,6 +6131,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" pl="Tor nie przełączył się na drugą głowicę, więc nic nie załadowano"/>
   <translation tag="The lane did not take the value." pl="Tor nie przyjął wartości."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." pl="Tor zapomina tę szpulę. Nic nie zostaje rozładowane."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." pl="W torze jest teraz inna szpula. Sprawdź, gdzie zostanie zapisana wartość, i zapisz ponownie."/>
   <translation tag="The lane is empty and ready for a new spool." pl="Tor jest pusty i gotowy na nową szpulę."/>
   <translation tag="The lane is loaded. Resume the print?" pl="Tor jest załadowany. Wznowić wydruk?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." pl="Ustawienia toru nie zostały zmienione, a szpula nie została zapisana. Zmień szpulę ponownie, aby ją zapisać."/>

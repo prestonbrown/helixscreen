@@ -6371,6 +6371,7 @@ translations:
   The lane did not reach the toolhead: Filamentet i kanalen nådde inte skrivhuvudet
   The lane did not take the value.: 'Kanalen tog inte emot värdet.'
   The lane forgets this spool. Nothing is unloaded.: Kanalen glömmer den här spolen. Ingenting matas ut.
+  The lane holds another spool now. Check where it saves, then save again.: 'Det sitter en annan spole i kanalen nu. Kontrollera var värdet sparas och spara igen.'
   The lane is empty and ready for a new spool.: Kanalen är tom och redo för en ny spole.
   The lane is loaded. Resume the print?: Filament är inmatat i kanalen. Återuppta utskriften?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: Kanalinställningarna ändrades inte och spolen sparades inte. Byt spole igen för att spara den.

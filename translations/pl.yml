@@ -6325,6 +6325,7 @@ translations:
   The lane did not reach the toolhead: 'Tor nie dotarł do głowicy'
   The lane did not take the value.: 'Tor nie przyjął wartości.'
   The lane forgets this spool. Nothing is unloaded.: 'Tor zapomina tę szpulę. Nic nie zostaje rozładowane.'
+  The lane holds another spool now. Check where it saves, then save again.: 'W torze jest teraz inna szpula. Sprawdź, gdzie zostanie zapisana wartość, i zapisz ponownie.'
   The lane is empty and ready for a new spool.: 'Tor jest pusty i gotowy na nową szpulę.'
   The lane is loaded. Resume the print?: 'Tor jest załadowany. Wznowić wydruk?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Ustawienia toru nie zostały zmienione, a szpula nie została zapisana. Zmień szpulę ponownie, aby ją zapisać.'

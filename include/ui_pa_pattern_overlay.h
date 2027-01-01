@@ -66,6 +66,8 @@ class PaPatternOverlay : public LabeledTestOverlay {
     [[nodiscard]] bool still_feeds() const;
     /// Looks for the lane and the spool that hold the printed filament.
     void find_target();
+    /// The lane the test printed from, while it holds the same spool.
+    [[nodiscard]] std::optional<pa::LaneTarget> printed_lane() const;
     /// How fast the user's own outer walls print, from the newest file they sliced.
     void find_walls();
     void read_walls(const std::vector<std::string>& files, size_t at);

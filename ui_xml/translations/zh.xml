@@ -6062,6 +6062,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" zh="耗材通道未切换工具头，因此未装入任何耗材"/>
   <translation tag="The lane did not take the value." zh="耗材通道未接受该值。"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." zh="耗材通道将忘记此料盘。不会卸载耗材。"/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." zh="耗材通道中的料盘已更换。请检查保存位置，然后再次保存。"/>
   <translation tag="The lane is empty and ready for a new spool." zh="耗材通道已空，可放入新料盘。"/>
   <translation tag="The lane is loaded. Resume the print?" zh="耗材通道已加载。恢复打印?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." zh="料盘通道设置未更改,料盘也未保存。请再次更改料盘以保存。"/>

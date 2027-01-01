@@ -6238,6 +6238,7 @@ translations:
   The lane did not reach the toolhead: 'La corsia non ha raggiunto la testina'
   The lane did not take the value.: 'La corsia non ha accettato il valore.'
   The lane forgets this spool. Nothing is unloaded.: 'La corsia dimentica questa bobina. Non viene scaricato nulla.'
+  The lane holds another spool now. Check where it saves, then save again.: 'La corsia ora contiene un''altra bobina. Controlla dove viene salvato, poi salva di nuovo.'
   The lane is empty and ready for a new spool.: 'La corsia è vuota e pronta per una nuova bobina.'
   The lane is loaded. Resume the print?: 'La corsia è caricata. Riprendere la stampa?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Modifica di nuovo la bobina per salvarla.'

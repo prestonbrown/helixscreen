@@ -6070,6 +6070,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" fr="La voie n&apos;a pas changé de tête d&apos;outil, rien n&apos;a donc été chargé"/>
   <translation tag="The lane did not take the value." fr="La voie n&apos;a pas accepté la valeur."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." fr="La voie oublie cette bobine. Rien n&apos;est déchargé."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." fr="La voie contient maintenant une autre bobine. Vérifiez où la valeur est enregistrée, puis enregistrez à nouveau."/>
   <translation tag="The lane is empty and ready for a new spool." fr="La voie est vide et prête pour une nouvelle bobine."/>
   <translation tag="The lane is loaded. Resume the print?" fr="La voie est chargée. Reprendre l&apos;impression ?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." fr="Les réglages de la voie n&apos;ont pas été modifiés et la bobine n&apos;a pas été enregistrée. Modifiez à nouveau la bobine pour l&apos;enregistrer."/>

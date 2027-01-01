@@ -6238,6 +6238,7 @@ translations:
   The lane did not reach the toolhead: 'Канал не дошёл до печатающей головки'
   The lane did not take the value.: 'Канал не принял значение.'
   The lane forgets this spool. Nothing is unloaded.: 'Канал забудет эту катушку. Ничего не выгружается.'
+  The lane holds another spool now. Check where it saves, then save again.: 'В канале теперь другая катушка. Проверьте, куда сохраняется значение, и сохраните снова.'
   The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
   The lane is loaded. Resume the print?: 'Канал загружен. Продолжить печать?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Настройки канала не изменены, катушка не сохранена. Измените катушку снова, чтобы сохранить её.'
