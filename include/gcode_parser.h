@@ -171,13 +171,6 @@ struct AABB {
 };
 
 /**
- * @brief Single toolpath segment (line segment in 3D space)
- *
- * Represents movement from start to end point. Can be either:
- * - Extrusion move (is_extrusion=true): Plastic is deposited
- * - Travel move (is_extrusion=false): Nozzle moves without extruding
- */
-/**
  * @brief Single layer of toolpath (constant Z-height)
  *
  * Contains all segments at a specific Z coordinate. Layers are indexed

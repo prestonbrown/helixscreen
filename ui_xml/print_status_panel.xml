@@ -46,20 +46,20 @@
     <!-- The strip's filament line, as tall as its sensor glyph (icon_font_sm) or its text:
          a lane change hides the glyph, and a line that shrinks with it resizes the preview,
          which then draws the whole model again. -->
-    <px name="ps_strip_filament_line_micro" value="16"/>
+    <px name="ps_strip_filament_line_micro" value="18"/>
     <px name="ps_strip_filament_line_tiny" value="24"/>
     <px name="ps_strip_filament_line_small" value="24"/>
     <px name="ps_strip_filament_line_medium" value="24"/>
     <px name="ps_strip_filament_line_large" value="26"/>
-    <px name="ps_strip_filament_line_xlarge" value="32"/>
+    <px name="ps_strip_filament_line_xlarge" value="33"/>
     <px name="ps_strip_filament_line_xxlarge" value="48"/>
     <px name="ps_strip_lanes_line_micro" value="20"/>
-    <px name="ps_strip_lanes_line_tiny" value="22"/>
-    <px name="ps_strip_lanes_line_small" value="22"/>
+    <px name="ps_strip_lanes_line_tiny" value="24"/>
+    <px name="ps_strip_lanes_line_small" value="24"/>
     <px name="ps_strip_lanes_line_medium" value="24"/>
     <px name="ps_strip_lanes_line_large" value="26"/>
     <px name="ps_strip_lanes_line_xlarge" value="33"/>
-    <px name="ps_strip_lanes_line_xxlarge" value="46"/>
+    <px name="ps_strip_lanes_line_xxlarge" value="48"/>
     <px name="ps_strip_lanes_w_micro" value="64"/>
     <px name="ps_strip_lanes_w_tiny" value="72"/>
     <px name="ps_strip_lanes_w_small" value="88"/>

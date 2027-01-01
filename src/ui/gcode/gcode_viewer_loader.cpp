@@ -622,15 +622,15 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     // A sidecar belongs to this load whichever path it takes.
     const std::string layer_index_sidecar = std::move(st->layer_index_sidecar_);
     st->layer_index_sidecar_.clear();
+    bool use_streaming = load_streams(st, file_size, /*log_override=*/true);
 #ifdef ENABLE_3D_RENDERER
-    // A mesh the GPU cannot draw is the largest allocation of a load, so find out first. A
-    // file that streams draws 2D and never asks.
-    if (st->render_settings_allow_3d() && st->renderer_ &&
-        (st->streaming_disabled_ || !helix::should_use_gcode_streaming(file_size))) {
-        st->renderer_->ensure_ready();
+    // A mesh the GPU cannot draw is the largest allocation of a full load, so find out before
+    // building one. Without 3D the file may stream after all.
+    if (!use_streaming && st->render_settings_allow_3d() && st->renderer_ &&
+        !st->renderer_->ensure_ready()) {
+        use_streaming = load_streams(st, file_size, /*log_override=*/true);
     }
 #endif
-    const bool use_streaming = load_streams(st, file_size, /*log_override=*/true);
     spdlog::info("[GCode Viewer] File size: {}KB, streaming mode: {}", file_size / 1024,
                  use_streaming ? "ON" : "OFF");
 

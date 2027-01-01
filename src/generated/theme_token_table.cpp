@@ -3969,20 +3969,20 @@ const TokenEntry k_token_table[] = {
     {40122, 132, 1}, // px ps_strip_lanes_h_large
     {40145, 89, 1}, // px ps_strip_lanes_h_xlarge
     {40169, 428, 1}, // px ps_strip_lanes_h_xxlarge
-    {40194, 65, 1}, // px ps_strip_filament_line_micro
+    {40194, 62, 1}, // px ps_strip_filament_line_micro
     {40223, 138, 1}, // px ps_strip_filament_line_tiny
     {40251, 138, 1}, // px ps_strip_filament_line_small
     {40280, 138, 1}, // px ps_strip_filament_line_medium
     {40310, 115, 1}, // px ps_strip_filament_line_large
-    {40339, 20, 1}, // px ps_strip_filament_line_xlarge
+    {40339, 334, 1}, // px ps_strip_filament_line_xlarge
     {40369, 129, 1}, // px ps_strip_filament_line_xxlarge
     {40400, 68, 1}, // px ps_strip_lanes_line_micro
-    {40426, 135, 1}, // px ps_strip_lanes_line_tiny
-    {40451, 135, 1}, // px ps_strip_lanes_line_small
+    {40426, 138, 1}, // px ps_strip_lanes_line_tiny
+    {40451, 138, 1}, // px ps_strip_lanes_line_small
     {40477, 138, 1}, // px ps_strip_lanes_line_medium
     {40504, 115, 1}, // px ps_strip_lanes_line_large
     {40530, 334, 1}, // px ps_strip_lanes_line_xlarge
-    {40557, 544, 1}, // px ps_strip_lanes_line_xxlarge
+    {40557, 129, 1}, // px ps_strip_lanes_line_xxlarge
     {40585, 89, 1}, // px ps_strip_lanes_w_micro
     {40608, 26, 1}, // px ps_strip_lanes_w_tiny
     {40630, 29, 1}, // px ps_strip_lanes_w_small
