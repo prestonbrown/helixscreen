@@ -112,7 +112,7 @@ class LoadCellSession {
     void verified(bool calibrated);
     /// The user left: closes what is open on the printer.
     Actions leave();
-    Actions job_started();
+    virtual Actions job_started();
     Actions connection_lost();
 
   protected:

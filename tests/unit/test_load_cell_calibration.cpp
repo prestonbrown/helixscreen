@@ -174,7 +174,7 @@ TEST_CASE("load cell: a 1% refusal writes the values only where one tare number 
         CHECK_FALSE(f.save().write);
     }
     SECTION("several channels, none in the config yet") {
-        KlipperSession f = at_weight(true, "//     Channel 0: -0.50% (-167379)");
+        KlipperSession f = at_weight(true, "// Channel 0: -0.50% (-167379)");
         f.weigh(1280);
         f.line(kCalibrationLine);
         f.command_done(false, kOnePercent);
@@ -247,7 +247,19 @@ TEST_CASE_METHOD(LoadCellFixture, "load cell run: a print that starts during ACC
     state.update_from_status({{"print_stats", {{"state", "printing"}}}});
     UpdateQueue::instance().drain_until_empty();
     api->answer();
-    // SAVE_CONFIG was not sent, and the result is still there to save later.
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "load_cell_stage")) ==
-          static_cast<int>(Stage::Result));
+    const auto stage = [] {
+        return static_cast<Stage>(
+            lv_subject_get_int(lv_xml_get_subject(nullptr, "load_cell_stage")));
+    };
+    CHECK(stage() == Stage::Result);
+
+    // The result outlives the print, and saves without a second ACCEPT.
+    for (const char* job : {"paused", "printing", "complete"}) {
+        state.update_from_status({{"print_stats", {{"state", job}}}});
+        UpdateQueue::instance().drain_until_empty();
+        CHECK(stage() == Stage::Result);
+    }
+    CHECK(api->sent.back() == "ACCEPT");
+    runner->save();
+    CHECK(api->sent.back() == "SAVE_CONFIG");
 }

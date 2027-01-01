@@ -27,12 +27,10 @@
         </lv_obj>
         <text_small name="load_cell_what"
                     width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                    text="Teaches the sensor under the bed what a weight reads, so Z can home."
-                    translation_tag="Teaches the sensor under the bed what a weight reads, so Z can home."/>
+                    text="Teaches the sensor under the bed what a weight reads, so Z can home."/>
         <text_small name="load_cell_example"
                     width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                    text="For example, a full spool on its side, weighed on a kitchen scale."
-                    translation_tag="For example, a full spool on its side, weighed on a kitchen scale."/>
+                    text="For example, a full spool on its side, weighed on a kitchen scale."/>
         <text_small name="load_cell_refused"
                     width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#danger"
                     bind_text="load_cell_refusal_text">

@@ -102,8 +102,7 @@
           <bind_style_if_eq name="checklist_side" subject="ui_is_portrait" ref_value="0"/>
           <bind_style_if_eq name="checklist_full" subject="ui_is_portrait" ref_value="1"/>
           <calibration_run_prereq_row name="cal_prereq_load_cell"
-                                      prereq="load_cell" label="Calibrate the load cell first."
-                                      label_tag="Calibrate the load cell first."/>
+                                      prereq="load_cell" label="Calibrate the load cell first."/>
           <calibration_run_prereq_row name="cal_prereq_bed_clear" prereq="bed_clear" label="Bed is clear"/>
           <calibration_run_prereq_row name="cal_prereq_build_plate"
                                       prereq="build_plate" label="Your usual build plate is on"/>

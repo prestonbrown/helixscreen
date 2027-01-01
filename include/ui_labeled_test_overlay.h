@@ -170,8 +170,8 @@ class LabeledTestOverlay : public OverlayBase {
     std::string error_text_;
 
     /// The user made @p k the extruder's pressure advance: a test's value still being put back
-    /// gives way to it.
-    void owns_pressure_advance(const std::string& extruder, double k);
+    /// gives way to it, and so does what the record puts back. Returns the value it replaced.
+    std::optional<double> owns_pressure_advance(const std::string& extruder, double k);
 
   private:
     /// The test's last print, as the printer's database holds it. That record says which part is

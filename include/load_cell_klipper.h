@@ -56,6 +56,7 @@ class KlipperSession : public LoadCellSession {
     void line(std::string_view text) override;
     Actions command_done(bool ok, const std::string& error) override;
     Actions save() override;
+    Actions job_started() override;
 
   protected:
     std::string close_command() override;

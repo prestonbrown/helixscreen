@@ -458,10 +458,17 @@ void PaPatternOverlay::save() {
     publish();
     const Target to = target();
     if (to == Target::Config) {
-        owns_pressure_advance(run_.extruder, k);
+        // Before the restart, whose end sends a failed put-back again.
+        const auto failed = [this, before = owns_pressure_advance(run_.extruder, k),
+                             extruder = run_.extruder](const std::string& why) {
+            if (before) {
+                owns_pressure_advance(extruder, *before);
+            }
+            save_failed(why);
+        };
         const bool started = applier_.apply(
             *api, settings_apply::rules::pressure_advance(run_.extruder, k),
-            [this, value](const settings_apply::Result& result) {
+            [this, value, failed](const settings_apply::Result& result) {
                 switch (result.outcome) {
                 case settings_apply::Outcome::Applied:
                     saved(value, lv_tr("Saved to the printer config. It survives a restart."));
@@ -470,12 +477,12 @@ void PaPatternOverlay::save() {
                     saved(value, lv_tr(settings_apply::saved_for_next_restart_message()));
                     break;
                 case settings_apply::Outcome::Failed:
-                    save_failed(result.error);
+                    failed(result.error);
                     break;
                 }
             });
         if (!started) {
-            save_failed(lv_tr("Could not save the result."));
+            failed(lv_tr("Could not save the result."));
         }
         return;
     }

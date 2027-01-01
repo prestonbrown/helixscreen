@@ -19,7 +19,7 @@ namespace {
 
 constexpr const char* kAbort = "ABORT";
 constexpr std::string_view kAlreadyCalibrating = "Already Calibrating";
-constexpr std::string_view kChannelLine = "  Channel ";
+constexpr std::string_view kChannelLine = "// Channel ";
 constexpr std::string_view kUnderOnePercent = "less than 1% different";
 
 /// Consumes @p prefix from the front of @p text.
@@ -274,6 +274,11 @@ Actions KlipperSession::save() {
         return send(Step::Accept, "ACCEPT");
     }
     return a;
+}
+
+Actions KlipperSession::job_started() {
+    // An accepted calibration only waits for its SAVE_CONFIG, which can follow the print.
+    return accepted_ ? Actions{} : LoadCellSession::job_started();
 }
 
 std::string KlipperSession::close_command() {
