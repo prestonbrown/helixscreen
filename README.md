@@ -22,6 +22,9 @@ It runs on hardware you already own: the computer inside your printer, a Raspber
 
 > **This page describes the newest version of HelixScreen.** Some features here may still be in beta and not yet in the stable release. [Beta releases](docs/user/guide/beta-features.md) explains how to try them and how to go back.
 
+> ### Using OrcaSlicer? Set Printer Agent to Moonraker
+> One setting lets Orca load your spools' materials and colors from HelixScreen. Most printer profiles, including Elegoo's and FlashForge's, sync nothing until you change it. [See how, and what your printer starts on](docs/user/guide/orca-filament-sync.md#set-printer-agent-to-moonraker).
+
 Run it right on your printer, or on a separate device — a spare Pi, a mini PC, even your desktop — as a remote screen pointed at your printer's Moonraker over the network. Great for a floor-standing printer with a screen up on your desk.
 
 ---
