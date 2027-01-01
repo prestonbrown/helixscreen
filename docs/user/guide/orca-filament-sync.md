@@ -32,8 +32,16 @@ Where each system stores its details: [supported printers](supported-printers.md
 **Once, to connect:**
 
 1. In OrcaSlicer, pick your printer profile.
-2. Check the profile's **Printer Agent** (printer settings, **Basic information > Advanced**, with Orca's advanced settings on). For most Klipper printers choose **Moonraker**. The U1 and K2 profiles already name their own. The QIDI Q2 profile names **Qidi**, which does not see the spool you set on HelixScreen: without a QIDI Box, change it to **Moonraker**.
+2. Check the profile's **Printer Agent**, which decides where Orca reads your spools:
+   - Click the edit (pencil) icon next to the printer's name.
+   - On the **Basic information** page, turn on **Advanced** if it is off.
+   - Scroll to the **Advanced** group. **Printer Agent** is a few rows below **G-code flavor**.
+   - For most Klipper printers, choose **Moonraker**. Leave the U1 and K2 profiles as they are.
+   - **QIDI Q2 without a QIDI Box:** change **Qidi** to **Moonraker**. The Qidi agent does not see the spool you set on HelixScreen.
+   - Save the profile.
 3. Enter your printer's address in the profile's connection settings, plus the API key if your printer asks for one.
+
+> **Host Type is not Printer Agent.** **Host Type**, in the connection settings, is how Orca sends prints. Setting it to Moonraker does not change where Orca reads your spools.
 
 **Each time:**
 
