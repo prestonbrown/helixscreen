@@ -64,11 +64,12 @@ LowStorageNotice::LowStorageNotice(IMoonrakerClient& client, PrinterState& state
                                                          [this]() { request_read(); });
                                      });
 
-    print_observer_ = ui::observe<int>(
-        state_.print_state().get_print_active_subject(), this,
-        [](LowStorageNotice* self, int active) {
-            const bool ended = self->print_was_active_ && active == 0;
-            self->print_was_active_ = active != 0;
+    print_observer_ = ui::observe_print_lifecycle(
+        state_.print_state().get_print_lifecycle_subject(), this,
+        [](LowStorageNotice* self, PrintState now) {
+            const bool held = job_holds_machine(now);
+            const bool ended = self->job_held_machine_ && !held;
+            self->job_held_machine_ = held;
             if (ended)
                 self->request_read();
         },
@@ -122,9 +123,8 @@ void LowStorageNotice::on_reading(
         total = usage->total_mb * kMiB;
     }
     const int setting = SettingsManager::instance().get_low_storage_warning_mb();
-    const bool printing = lv_subject_get_int(state_.print_state().get_print_active_subject()) != 0;
     const storage::SpaceNotice notice =
-        storage::judge_free_space(free, total, setting, announced_, printing);
+        storage::judge_free_space(free, total, setting, announced_, job_held_machine_);
     announced_ = notice.announced;
 
     const auto level =
@@ -133,7 +133,7 @@ void LowStorageNotice::on_reading(
                 "[LowStorageNotice] free={} MB total={} MB setting={} printing={} announce={} "
                 "announced={}",
                 usage ? static_cast<long long>(usage->free_mb) : -1LL,
-                usage ? static_cast<long long>(usage->total_mb) : -1LL, setting, printing,
+                usage ? static_cast<long long>(usage->total_mb) : -1LL, setting, job_held_machine_,
                 static_cast<int>(notice.announce), static_cast<int>(notice.announced));
     if (notice.announce == storage::SpaceLevel::Ok)
         return;

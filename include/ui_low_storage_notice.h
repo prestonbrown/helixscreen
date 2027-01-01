@@ -19,7 +19,7 @@ class PrinterState;
 /// (storage::judge_free_space). One per printer session; main thread only.
 ///
 /// It reads the volume when asked (after discovery), when a gcodes file is written and
-/// when a print ends, at most once per kMinReadGapMs. It never polls.
+/// when a job ends, at most once per kMinReadGapMs. It never polls.
 class LowStorageNotice {
   public:
     static constexpr uint32_t kMinReadGapMs = 30000;
@@ -39,7 +39,7 @@ class LowStorageNotice {
     IMoonrakerClient& client_;
     PrinterState& state_;
     storage::SpaceLevel announced_ = storage::SpaceLevel::Ok;
-    bool print_was_active_ = false;
+    bool job_held_machine_ = false;
     std::optional<uint32_t> last_read_tick_;
     ui::LvglTimerGuard pending_read_;
     ObserverGuard print_observer_;
