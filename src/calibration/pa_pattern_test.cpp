@@ -128,6 +128,9 @@ void lay_labels(const PrintParams& p, const Layout& at, const std::vector<double
     const double edge = at.y_min - frame_mm(p) / 2.0;
     const double bar_y = edge - kPostMm - w / 2.0;
     const double most = kNumberEvery * at.step_x - 1.5;
+    // The digits from left to right, then what they hang on from right to left, ending where the
+    // frame begins: the nozzle never crosses a number and draws no string over one.
+    std::vector<std::vector<Stroke>> signs;
     for (size_t i = 0; i < values.size(); i += kNumberEvery) {
         const double x = v_middle_x(p, at, i);
         const std::string text = sign_text(values[i]);
@@ -138,7 +141,6 @@ void lay_labels(const PrintParams& p, const Layout& at, const std::vector<double
              tuning::hanging_text(text, left, x + half, bar_y - w / 2.0, kTextMm, w)) {
             lay_stroke(lay, s, w, speed);
         }
-        lay_stroke(lay, {{left + w / 2.0, bar_y}, {x + half - w / 2.0, bar_y}}, w, speed);
         const int lines = std::max(1, static_cast<int>(std::ceil(kPostWidthMm / w - 1e-6)));
         Stroke post;
         for (int k = 0; k < lines; ++k) {
@@ -146,7 +148,12 @@ void lay_labels(const PrintParams& p, const Layout& at, const std::vector<double
             post.emplace_back(line_x, k % 2 == 0 ? bar_y + w / 2.0 : edge);
             post.emplace_back(line_x, k % 2 == 0 ? edge : bar_y + w / 2.0);
         }
-        lay_stroke(lay, post, w, speed);
+        signs.push_back({{{x + half - w / 2.0, bar_y}, {left + w / 2.0, bar_y}}, post});
+    }
+    for (auto sign = signs.rbegin(); sign != signs.rend(); ++sign) {
+        for (const Stroke& s : *sign) {
+            lay_stroke(lay, s, w, speed);
+        }
     }
 }
 
