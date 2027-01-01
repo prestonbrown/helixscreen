@@ -11,6 +11,8 @@
 // detectors), which asserts on a raw FreeRTOS task, so a pthread context is
 // mandatory (proven by the Plan 2 native-audit app slice).
 
+#include "lvgl.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -40,11 +42,12 @@ uint8_t app_boot_supply_cap_percent(void);
 void app_boot_set_backlight(void (*set_percent)(uint8_t percent));
 
 // Hand the display's retained frame to the scroll blit (include/scroll_blit.h):
-// `buf` is the full-screen frame flush_cb writes, `scratch` bounce rows for the
-// copy, and `claim_rows` makes rows [y1, y2] part of the refresh in progress,
-// false when it cannot. A null `buf` turns the blit off.
-void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
-                                 size_t scratch_bytes, bool (*claim_rows)(int32_t, int32_t));
+// `buf` is the full-screen frame flush_cb writes, `move_rows` scrolls the pixels of
+// an area by some rows, and `claim_rows` makes rows [y1, y2] part of the refresh in
+// progress, false when it cannot. A null `buf` turns the blit off.
+void app_boot_set_retained_frame(uint8_t* buf, size_t stride,
+                                 void (*move_rows)(const lv_area_t* area, int32_t dy),
+                                 bool (*claim_rows)(int32_t y1, int32_t y2));
 
 // Hand down the call that lets the first UI frame replace the splash
 // (boot_present_gate.h). app_boot makes it once WiFi's start has returned, or at

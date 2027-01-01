@@ -906,8 +906,8 @@ extern "C" void app_boot_prepare_flash(void) {
     }
 }
 
-extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t* scratch,
-                                            size_t scratch_bytes,
+extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride,
+                                            void (*move_rows)(const lv_area_t*, int32_t),
                                             bool (*claim_rows)(int32_t, int32_t)) {
     if (!buf) {
         helix::scroll_blit_uninstall();
@@ -915,7 +915,7 @@ extern "C" void app_boot_set_retained_frame(uint8_t* buf, size_t stride, uint8_t
     }
     helix::scroll_blit_install(
         lv_display_get_default(),
-        helix::RetainedFrame{buf, stride, scratch, scratch_bytes, claim_rows});
+        helix::RetainedFrame{buf, stride, nullptr, 0, claim_rows, move_rows});
 }
 
 extern "C" void app_boot_print_notifications(void) {

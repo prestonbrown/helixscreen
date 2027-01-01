@@ -6,7 +6,6 @@
 #include "boot_present_gate.h"
 #include "boot_splash_esp.h"
 #include "esp32s3/rom/cache.h"
-#include "esp_async_memcpy.h"
 #include "esp_attr.h"
 #include "esp_cache.h"
 #include "esp_heap_caps.h"
@@ -14,6 +13,7 @@
 #include "esp_lcd_panel_rgb.h"
 #include "esp_log.h"
 #include "esp_private/cache_utils.h"
+#include "esp_private/gdma.h"
 #include "esp_private/periph_ctrl.h"
 #include "esp_pthread.h"
 #include "esp_system.h"
@@ -21,6 +21,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "hal/dma_types.h"
 #include "hal/lcd_ll.h"
 #include "ktouch.h"
 #include "lvgl.h"
@@ -99,8 +100,10 @@ static uint8_t* s_shadow; // full-frame PSRAM shadow (LVGL chunks land here)
 static uint8_t* s_band;   // internal-DRAM two-hop staging band (NULL => direct blit)
 // GDMA copy of shadow bands straight into the scan-out FB. A CPU copy between two
 // PSRAM buffers thrashes the shared cache and runs slower than the scan; the DMA
-// path bypasses the cache. NULL => the two-hop CPU copy below.
-static async_memcpy_handle_t s_dma;
+// path bypasses the cache. False => the two-hop CPU copy below.
+static gdma_channel_handle_t s_dma_tx;
+static gdma_channel_handle_t s_dma_rx;
+static bool s_dma;
 static uint8_t* s_fb;
 static SemaphoreHandle_t s_dma_done;
 static SemaphoreHandle_t s_shadow_lock;
@@ -375,6 +378,80 @@ LV_ATTRIBUTE_MEM_ALIGN static uint8_t s_draw_buf1[UI_DRAW_BUF_BYTES];
 #define PRESENT_STACK_BYTES 4096
 #define PRESENT_TASK_PRIO 10
 
+// The list that scrolls. Its rows are kept rotated in the shadow: screen row y1 + i
+// lies in row y1 + (i + top) % h, in columns [x1, x2] only, so a scroll changes `top`
+// and copies nothing. Everything that reads or writes the shadow goes through
+// shadow_runs(). h = 0: every row lies in its own place. Changed by the UI thread
+// while it holds the shadow.
+static struct {
+    int32_t x1, x2, y1, h, top;
+} s_ring;
+
+typedef struct {
+    uint8_t* p;
+    size_t bytes;
+} shadow_run;
+
+static uint8_t* shadow_px(int32_t x, int32_t y) {
+    return s_shadow + (size_t)y * FB_STRIDE + (size_t)x * FB_BPP;
+}
+
+// Where screen pixels [x1, x2] of row y lie in the shadow, left to right.
+static int shadow_runs(int32_t x1, int32_t x2, int32_t y, shadow_run out[3]) {
+    int n = 0;
+    const int32_t i = y - s_ring.y1;
+    if (s_ring.top == 0 || i < 0 || i >= s_ring.h || x2 < s_ring.x1 || x1 > s_ring.x2) {
+        out[n++] = (shadow_run){shadow_px(x1, y), (size_t)(x2 - x1 + 1) * FB_BPP};
+        return n;
+    }
+    if (x1 < s_ring.x1) {
+        out[n++] = (shadow_run){shadow_px(x1, y), (size_t)(s_ring.x1 - x1) * FB_BPP};
+        x1 = s_ring.x1;
+    }
+    const int32_t in_x2 = x2 < s_ring.x2 ? x2 : s_ring.x2;
+    out[n++] = (shadow_run){shadow_px(x1, s_ring.y1 + (i + s_ring.top) % s_ring.h),
+                            (size_t)(in_x2 - x1 + 1) * FB_BPP};
+    if (x2 > in_x2)
+        out[n++] = (shadow_run){shadow_px(in_x2 + 1, y), (size_t)(x2 - in_x2) * FB_BPP};
+    return n;
+}
+
+// Puts the list's rows back in their own places, each copied once. UI thread, holding
+// the shadow.
+static void ring_straighten(void) {
+    const int32_t h = s_ring.h, top = s_ring.top;
+    if (top != 0) {
+        uint8_t held[FB_STRIDE];
+        const size_t bytes = (size_t)(s_ring.x2 - s_ring.x1 + 1) * FB_BPP;
+        for (int32_t first = 0, moved = 0; moved < h; first++) {
+            memcpy(held, shadow_px(s_ring.x1, s_ring.y1 + first), bytes);
+            int32_t to = first;
+            for (int32_t from; (from = (to + top) % h) != first; to = from, moved++)
+                memcpy(shadow_px(s_ring.x1, s_ring.y1 + to), shadow_px(s_ring.x1, s_ring.y1 + from),
+                       bytes);
+            memcpy(shadow_px(s_ring.x1, s_ring.y1 + to), held, bytes);
+            moved++;
+        }
+    }
+    s_ring.h = s_ring.top = 0;
+}
+
+// Scrolls the pixels of `area` by dy rows (app_boot_set_retained_frame).
+static void scroll_move_rows(const lv_area_t* area, int32_t dy) {
+    const int32_t h = area->y2 - area->y1 + 1;
+    if (s_ring.x1 != area->x1 || s_ring.x2 != area->x2 || s_ring.y1 != area->y1 || s_ring.h != h) {
+        ring_straighten();
+        s_ring.x1 = area->x1;
+        s_ring.x2 = area->x2;
+        s_ring.y1 = area->y1;
+        s_ring.h = h;
+    }
+    s_ring.top = ((s_ring.top - dy) % h + h) % h;
+    // The update screen's band is read straight from the shadow's rows.
+    if (s_quiet)
+        ring_straighten();
+}
+
 // Refresh-cycle cost tripwire: chunk count / staged px / first-to-last-chunk ms
 // for each completed LVGL refresh cycle, logged only when the cycle is
 // expensive (a slow cycle delays every tap queued behind it, so slow cycles
@@ -434,9 +511,13 @@ static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map)
     s_cyc_px += (uint64_t)w * (uint64_t)h;
     size_t row_bytes = (size_t)w * FB_BPP;
     for (int32_t r = 0; r < h; r++) {
-        uint8_t* dst = s_shadow + (size_t)(area->y1 + r) * FB_STRIDE + (size_t)area->x1 * FB_BPP;
         const uint8_t* src = px_map + (size_t)r * row_bytes;
-        memcpy(dst, src, row_bytes);
+        shadow_run runs[3];
+        const int n = shadow_runs(area->x1, area->x2, area->y1 + r, runs);
+        for (int i = 0; i < n; i++) {
+            memcpy(runs[i].p, src, runs[i].bytes);
+            src += runs[i].bytes;
+        }
     }
 
     if (lv_display_flush_is_last(disp)) {
@@ -536,55 +617,141 @@ static bool blit_fits_this_frame(int32_t y1, int32_t y2) {
            scan_read_us(vsync_us, y2 - UI_BAND_LINES + 1, 1, READ_LEAD_MAX);
 }
 
-static bool dma_done_cb(async_memcpy_handle_t mcp, async_memcpy_event_t* event, void* arg) {
-    (void)mcp;
+static bool dma_done_cb(gdma_channel_handle_t chan, gdma_event_data_t* event, void* arg) {
+    (void)chan;
     (void)event;
     BaseType_t woken = pdFALSE;
     xSemaphoreGiveFromISR((SemaphoreHandle_t)arg, &woken);
     return woken == pdTRUE;
 }
 
+// The most a descriptor carries in whole 64-byte bursts.
+#define DMA_NODE_BYTES 4032
+// A band is one block of the FB, gathered from wherever its rows lie in the shadow.
+// Between two rows of the scrolled list, the pixels right of it and those left of it
+// on the next row are one run, so a row takes two nodes; the band's first takes three.
+static DMA_ATTR dma_descriptor_align4_t s_dma_to[UI_BAND_BYTES / DMA_NODE_BYTES + 1];
+static DMA_ATTR dma_descriptor_align4_t s_dma_from[2 * UI_BAND_LINES + 1];
+
+static void dma_node(dma_descriptor_align4_t* nodes, int i, uint8_t* p, size_t bytes, bool gather) {
+    nodes[i] = (dma_descriptor_align4_t){
+        .dw0 = {.size = bytes, .length = gather ? bytes : 0, .owner = 1}, .buffer = p};
+    if (i > 0)
+        nodes[i - 1].next = &nodes[i];
+}
+
+// One memory-to-memory GDMA pair for the blit. The async_memcpy driver takes one
+// contiguous source per transfer and ~60us to set each up.
+static bool dma_init(void) {
+    const gdma_channel_alloc_config_t tx = {.direction = GDMA_CHANNEL_DIRECTION_TX,
+                                            .flags.reserve_sibling = 1};
+    if (gdma_new_ahb_channel(&tx, &s_dma_tx) != ESP_OK)
+        return false;
+    const gdma_channel_alloc_config_t rx = {.direction = GDMA_CHANNEL_DIRECTION_RX,
+                                            .sibling_chan = s_dma_tx};
+    if (gdma_new_ahb_channel(&rx, &s_dma_rx) != ESP_OK)
+        return false;
+    uint32_t free_ids = 0;
+    gdma_get_free_m2m_trig_id_mask(s_dma_tx, &free_ids);
+    if (!free_ids)
+        return false;
+    gdma_trigger_t m2m = GDMA_MAKE_TRIGGER(GDMA_TRIG_PERIPH_M2M, 0);
+    m2m.instance_id = __builtin_ctz(free_ids);
+    const gdma_strategy_config_t strategy = {
+        .owner_check = true, .auto_update_desc = true, .eof_till_data_popped = true};
+    const gdma_transfer_config_t transfer = {.max_data_burst_size = 64, .access_ext_mem = true};
+    gdma_rx_event_callbacks_t cbs = {.on_recv_eof = dma_done_cb};
+    return gdma_connect(s_dma_rx, m2m) == ESP_OK && gdma_connect(s_dma_tx, m2m) == ESP_OK &&
+           gdma_apply_strategy(s_dma_tx, &strategy) == ESP_OK &&
+           gdma_apply_strategy(s_dma_rx, &strategy) == ESP_OK &&
+           gdma_config_transfer(s_dma_tx, &transfer) == ESP_OK &&
+           gdma_config_transfer(s_dma_rx, &transfer) == ESP_OK &&
+           gdma_register_rx_event_callbacks(s_dma_rx, &cbs, s_dma_done) == ESP_OK;
+}
+
 // Copy shadow rows [by, by+bh) into the FB by DMA. The shadow is written through
-// the cache by flush_cb, so its lines are written back first; the bounce ISR
+// the cache by flush_cb, and blit_begin has written its lines back; the bounce ISR
 // reads the FB through the cache, so the rows just written are invalidated after.
 static bool dma_copy_band(int32_t by, int32_t bh) {
-    uint8_t* src = s_shadow + (size_t)by * FB_STRIDE;
-    uint8_t* dst = s_fb + (size_t)by * FB_STRIDE;
-    size_t n = (size_t)bh * FB_STRIDE;
-    esp_cache_msync(src, n, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
-    if (esp_async_memcpy(s_dma, dst, src, n, dma_done_cb, s_dma_done) != ESP_OK) {
+    uint8_t* const dst = s_fb + (size_t)by * FB_STRIDE;
+    const size_t bytes = (size_t)bh * FB_STRIDE;
+    int n_to = 0;
+    for (size_t at = 0; at < bytes; at += DMA_NODE_BYTES) {
+        const size_t left = bytes - at;
+        dma_node(s_dma_to, n_to++, dst + at, left < DMA_NODE_BYTES ? left : DMA_NODE_BYTES, false);
+    }
+    int n_from = 0;
+    shadow_run cur = {0};
+    for (int32_t y = by; y < by + bh; y++) {
+        shadow_run runs[3];
+        const int n = shadow_runs(0, BOARD_LCD_H_RES - 1, y, runs);
+        for (int i = 0; i < n; i++) {
+            if (cur.p + cur.bytes == runs[i].p && cur.bytes + runs[i].bytes <= DMA_NODE_BYTES) {
+                cur.bytes += runs[i].bytes;
+                continue;
+            }
+            if (cur.bytes)
+                dma_node(s_dma_from, n_from++, cur.p, cur.bytes, true);
+            cur = runs[i];
+        }
+    }
+    dma_node(s_dma_from, n_from++, cur.p, cur.bytes, true);
+    s_dma_from[n_from - 1].dw0.suc_eof = 1;
+
+    xSemaphoreTake(s_dma_done, 0);
+    if (gdma_start(s_dma_rx, (intptr_t)s_dma_to) != ESP_OK ||
+        gdma_start(s_dma_tx, (intptr_t)s_dma_from) != ESP_OK ||
+        xSemaphoreTake(s_dma_done, pdMS_TO_TICKS(50)) != pdTRUE) {
+        gdma_stop(s_dma_tx);
+        gdma_stop(s_dma_rx);
+        gdma_reset(s_dma_tx);
+        gdma_reset(s_dma_rx);
         return false;
     }
-    if (xSemaphoreTake(s_dma_done, pdMS_TO_TICKS(50)) != pdTRUE) {
-        return false;
-    }
-    esp_cache_msync(dst, n, ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_INVALIDATE);
+    esp_cache_msync(dst, bytes, ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_INVALIDATE);
     return true;
 }
 
-// CPU copy of @p rows full-width rows into the FB at row @p y, written back
-// from the cache at once: a dirty line evicted later would overwrite what the
-// GDMA path (dma_copy_band) has since written there.
-static void fb_write_rows(int32_t y, int32_t rows, const uint8_t* src) {
-    uint8_t* dst = s_fb + (size_t)y * FB_STRIDE;
-    const size_t n = (size_t)rows * FB_STRIDE;
-    memcpy(dst, src, n);
-    esp_cache_msync(dst, n, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+// Before a blit's bands: the shadow's dirty cache lines go to PSRAM, where the DMA
+// reads them. Nothing writes the shadow until the blit ends.
+static void blit_begin(void) {
+    if (s_dma)
+        esp_cache_msync(s_shadow, SHADOW_BYTES, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
 }
 
-// Copy shadow rows [by, by+bh) into the FB: by DMA, else two-hop through the
-// internal band buffer, else direct.
-static void copy_band(int32_t by, int32_t bh) {
-    if (s_dma && dma_copy_band(by, bh))
-        return;
-    if (s_band) {
-        // hop 1: shadow(PSRAM) -> internal band (sequential read)
-        memcpy(s_band, s_shadow + (size_t)by * FB_STRIDE, (size_t)bh * FB_STRIDE);
-        // hop 2: internal band -> FB(PSRAM) (cache-buffered write)
-        fb_write_rows(by, bh, s_band);
-    } else {
-        fb_write_rows(by, bh, s_shadow + (size_t)by * FB_STRIDE);
+// CPU copy of shadow rows [y, y+rows) to dst, full-width rows.
+static void shadow_read_rows(int32_t y, int32_t rows, uint8_t* dst) {
+    for (int32_t r = 0; r < rows; r++) {
+        shadow_run runs[3];
+        const int n = shadow_runs(0, BOARD_LCD_H_RES - 1, y + r, runs);
+        for (int i = 0; i < n; i++) {
+            memcpy(dst, runs[i].p, runs[i].bytes);
+            dst += runs[i].bytes;
+        }
     }
+}
+
+// CPU copy of shadow rows [by, by+bh) into the FB, two-hop through the internal band
+// buffer when there is one. Written back from the cache at once: a dirty line evicted
+// later would overwrite what the GDMA path (dma_copy_band) has since written there.
+static void cpu_copy_band(int32_t by, int32_t bh) {
+    uint8_t* const dst = s_fb + (size_t)by * FB_STRIDE;
+    const size_t bytes = (size_t)bh * FB_STRIDE;
+    if (s_band && bytes <= UI_BAND_BYTES) {
+        // hop 1: shadow(PSRAM) -> internal band (sequential read)
+        shadow_read_rows(by, bh, s_band);
+        // hop 2: internal band -> FB(PSRAM) (cache-buffered write)
+        memcpy(dst, s_band, bytes);
+    } else {
+        shadow_read_rows(by, bh, dst);
+    }
+    esp_cache_msync(dst, bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+}
+
+// Copy shadow rows [by, by+bh) into the FB: by DMA, else by the CPU.
+static void copy_band(int32_t by, int32_t bh) {
+    if (!s_dma || !dma_copy_band(by, bh))
+        cpu_copy_band(by, bh);
 }
 
 // The first UI frame, while the refill still draws the splash from internal RAM:
@@ -594,6 +761,7 @@ static void copy_band(int32_t by, int32_t bh) {
 // Returns once the refill has switched (or a stalled panel let three waits pass), so
 // the next present trails a beam that reads the FB.
 static void splash_hand_over(void) {
+    blit_begin();
     for (int32_t by = 0; by < BOARD_LCD_V_RES; by += UI_BAND_LINES) {
         const int32_t left = BOARD_LCD_V_RES - by;
         copy_band(by, left < UI_BAND_LINES ? left : UI_BAND_LINES);
@@ -629,6 +797,7 @@ static void present_blit(int32_t y1, int32_t y2) {
         if (s_ui_task) {
             vTaskSuspend(s_ui_task);
         }
+        blit_begin();
         for (int32_t by = y1; by <= y2; by += UI_BAND_LINES) {
             int32_t bh = y2 - by + 1;
             if (bh > UI_BAND_LINES)
@@ -664,7 +833,7 @@ static void present_blit(int32_t y1, int32_t y2) {
                      (long)late_y, (long long)late_us, (long)(y2 - y1 + 1));
         }
     } else {
-        fb_write_rows(y1, y2 - y1 + 1, s_shadow + (size_t)y1 * FB_STRIDE);
+        cpu_copy_band(y1, y2 - y1 + 1);
     }
 }
 
@@ -900,14 +1069,10 @@ static void* ui_thread_main(void* arg) {
     }
 
     {
-        async_memcpy_config_t mcfg = ASYNC_MEMCPY_DEFAULT_CONFIG();
-        mcfg.backlog = 2;
-        mcfg.dma_burst_size = 64;
         s_dma_done = xSemaphoreCreateBinary();
-        if (!s_dma_done || esp_async_memcpy_install_gdma_ahb(&mcfg, &s_dma) != ESP_OK) {
-            s_dma = NULL;
-            ESP_LOGW(TAG, "async memcpy unavailable; CPU blit");
-        }
+        s_dma = s_dma_done && dma_init();
+        if (!s_dma)
+            ESP_LOGW(TAG, "no GDMA pair for the blit; CPU blit");
     }
 
     lv_display_t* disp = lv_display_create(BOARD_LCD_H_RES, BOARD_LCD_V_RES);
@@ -923,10 +1088,8 @@ static void* ui_thread_main(void* arg) {
     app_boot_set_backlight(board_display_backlight_available() ? board_display_backlight : NULL);
     app_boot_set_first_present_release(release_first_present);
 
-    // Scrolls move the shadow's pixels and render only what scrolled in. The
-    // copy runs row to row: the band is the presenter's, whose fallback copy
-    // can run while a timed-out writer still holds rows.
-    app_boot_set_retained_frame(s_shadow, FB_STRIDE, NULL, 0, scroll_claim_rows);
+    // Scrolls move the shadow's pixels and render only what scrolled in.
+    app_boot_set_retained_frame(s_shadow, FB_STRIDE, scroll_move_rows, scroll_claim_rows);
 
     // Presenter task — the only writer of the panel FB.
     s_present_parked = xSemaphoreCreateBinary();
@@ -997,6 +1160,15 @@ static void* ui_thread_main(void* arg) {
     return NULL;
 }
 
+// Every row of the shadow in its own place, for a reader that walks it straight.
+// UI thread, outside a refresh.
+static void straighten_shadow(void) {
+    const bool locked = xSemaphoreTake(s_shadow_lock, pdMS_TO_TICKS(SHADOW_LOCK_WAIT_MS)) == pdTRUE;
+    ring_straighten();
+    if (locked)
+        xSemaphoreGive(s_shadow_lock);
+}
+
 void lvgl_glue_set_update_screen(bool up) {
     if (up == s_quiet)
         return;
@@ -1019,6 +1191,7 @@ void lvgl_glue_set_update_screen(bool up) {
             return;
         }
         s_quiet_next = NULL;
+        straighten_shadow();
         s_quiet = true;
         // The band shows once the presenter has converted a frame of it.
         lv_obj_invalidate(lv_screen_active());
@@ -1061,6 +1234,7 @@ const uint8_t* lvgl_glue_frame(uint32_t* w, uint32_t* h, size_t* stride) {
     *w = BOARD_LCD_H_RES;
     *h = BOARD_LCD_V_RES;
     *stride = FB_STRIDE;
+    straighten_shadow();
     return s_shadow;
 }
 

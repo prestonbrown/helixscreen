@@ -448,8 +448,11 @@ void apply_shifts() {
     for (int i = 0; i < n; i++) {
         const State::Shift& sh = s_state.shifts[i];
         if (s_state.frame.claim_rows(sh.region.y1, sh.region.y2)) {
-            shift_rows(s_state.frame.buf, s_state.frame.stride, px_bytes, sh.region, sh.dy,
-                       s_state.frame.scratch, s_state.frame.scratch_bytes);
+            if (s_state.frame.move_rows)
+                s_state.frame.move_rows(&sh.region, sh.dy);
+            else
+                shift_rows(s_state.frame.buf, s_state.frame.stride, px_bytes, sh.region, sh.dy,
+                           s_state.frame.scratch, s_state.frame.scratch_bytes);
         } else {
             s_state.repairs[s_state.n_repairs++] = sh;
         }
