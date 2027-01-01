@@ -3429,7 +3429,6 @@
     },
     {
       "id": "creality_ender_3_v2",
-      "toolhead_style": "ender3",
       "name": "Creality Ender-3 V2",
       "aliases": [
         "Ender 3 V2",
@@ -3437,13 +3436,6 @@
         "Creality Ender 3 V2"
       ],
       "manufacturer": "Creality",
-      "heater_power": {
-        "extruder": {
-          "watts": 40,
-          "source": "https://www.3djake.com/creality-3d-printers-spare-parts/cartridge-heater-kit",
-          "confidence": "medium"
-        }
-      },
       "image": "creality-ender-3-v2.png",
       "heuristics": [
         {
