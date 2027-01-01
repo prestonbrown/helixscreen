@@ -25,6 +25,7 @@
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klippy_state.h"
+#include "load_cell_runner.h"
 #include "observe_language.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -508,6 +509,11 @@ void CalibrationRunOverlay::open() {
 
 void CalibrationRunOverlay::on_activate() {
     OverlayBase::on_activate();
+    // Back from the load cell page: what the steps still need may have changed.
+    if (!run_) {
+        candidates_ =
+            calibration::guided_run_steps(calibration::current_printer_steps(get_printer_state()));
+    }
     // Back from the Z offset screen, or reopened while a run waits.
     publish();
 }
@@ -946,6 +952,11 @@ void CalibrationRunOverlay::toggle_heaters_bed() {
 }
 
 void CalibrationRunOverlay::toggle_prereq(const std::string& prereq_id) {
+    // Not the owner's to tick: its row opens the page that satisfies it.
+    if (prereq_id == "load_cell") {
+        open_load_cell_overlay();
+        return;
+    }
     for (size_t i = 0; i < kPrereqs; ++i) {
         if (prereq_id == kRunPrereqIds[i] && !lv_subject_get_int(&prereq_detected_[i])) {
             ticked_[i] = !ticked_[i];

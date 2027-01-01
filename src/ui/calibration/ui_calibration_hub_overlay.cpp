@@ -23,6 +23,7 @@
 #include "ui_test_cube_overlay.h"
 #include "ui_wall_speed_test_overlay.h"
 
+#include "load_cell_runner.h"
 #include "rotation_distance_runner.h"
 #include "skew_ring_runner.h"
 #include "tip_forming_runner.h"
@@ -60,6 +61,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::RotationDistance:
     case StepKind::SkewRing:
     case StepKind::TestCube:
+    case StepKind::LoadCell:
         break;
     }
     return false;
@@ -192,9 +194,15 @@ void CalibrationHubOverlay::refresh() {
             continue;
         }
         const auto found = in_config.find(step->id);
+        const calibration::HistoryEntry* last =
+            is_pa_tile ? latest_pa_history(history) : history.entry(step->id);
+        // A past run says nothing while the printer reports the load cell uncalibrated.
+        if (step->kind == calibration::StepKind::LoadCell &&
+            step->tier == calibration::Tier::Required) {
+            last = nullptr;
+        }
         TileStatus status =
-            tile_status(*step, is_pa_tile ? latest_pa_history(history) : history.entry(step->id),
-                        found != in_config.end() ? &found->second : nullptr);
+            tile_status(*step, last, found != in_config.end() ? &found->second : nullptr);
         // A routine stopped for a power cycle: its tile opens where it stopped.
         if (history.resume() && history.resume()->routine == step->id) {
             status = {lv_tr("Waiting to continue"), TileTone::Due};
@@ -250,6 +258,12 @@ void init_calibration_hub_row_handler() {
          [](lv_event_t*) {
 #if !defined(HELIX_PLATFORM_ESP32)
              open_rotation_distance_overlay();
+#endif
+         }},
+        {"on_load_cell_clicked",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             open_load_cell_overlay();
 #endif
          }},
         {"on_skew_ring_clicked",

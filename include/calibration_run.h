@@ -63,8 +63,8 @@ struct PrereqLine {
 
 /// Every prerequisite, in the order prereq_lines() lists them.
 inline constexpr Prereq kPrereqOrder[] = {
-    kPrereqBedClear,       kPrereqBuildPlate, kPrereqToolheadUnloaded,
-    kPrereqFilamentLoaded, kPrereqPaper,      kPrereqAccelerometer};
+    kPrereqLoadCell,       kPrereqBedClear, kPrereqBuildPlate,   kPrereqToolheadUnloaded,
+    kPrereqFilamentLoaded, kPrereqPaper,    kPrereqAccelerometer};
 
 /// The run's last act: one save of everything the steps staged, or one restart
 /// that drops it. Main thread.

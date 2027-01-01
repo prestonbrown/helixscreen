@@ -2720,6 +2720,9 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
     // Probe objects (the same ones populate_capabilities() lists)
     // (assigned, not merge_patch'd: a patch drops the null fields they carry).
     initial_status.update(helix::sim::mock_probe_status(printer_type_));
+    if (has_load_cell_probe()) {
+        initial_status["load_cell_probe"].update(load_cell_status());
+    }
 
     // Chamber backend diagnostics + filter pin (e.g. dragonbreath trio via
     // HELIX_MOCK_OBJECTS). Tail of the builder; keys are distinct from every
@@ -3326,6 +3329,10 @@ void MoonrakerClientMock::Impl::commit_pending_config() {
         return;
     }
     for (const auto& [section, options] : pending) {
+        if (section == "load_cell_probe") {
+            commit_load_cell(options);
+            continue;
+        }
         // "tool T<n>" is the only section anything here stages. Others are
         // accepted and cleared without a durable store, which is enough to
         // model the pending flag for features that only care a save is owed.
@@ -4327,6 +4334,7 @@ void MoonrakerClientMock::Impl::trigger_restart(bool is_firmware) {
     deliver_klippy_notification("notify_klippy_disconnected");
     klippy_state_.store(KlippyState::STARTUP);
     motor_confirm_axes_.clear();
+    load_cell_session_ = false;
     apply_written_config();
 
     // Clear any active print state

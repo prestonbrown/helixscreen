@@ -1649,6 +1649,10 @@ int MoonrakerClientMock::Impl::gcode_script_body(const std::string& raw_gcode) {
     if (has_token(g, "MPC_CALIBRATE") && (r = gcode_mpc_calibrate(g))) {
         return *r;
     }
+    // Ahead of the manual probe: its ACCEPT and ABORT are the session's while one is open.
+    if ((r = gcode_load_cell(g))) {
+        return *r;
+    }
     if (has_token(g, "SAVE_CONFIG") && (r = gcode_save_config(g))) {
         return *r;
     }

@@ -687,6 +687,7 @@
   <translation tag="Bed heater tuned" ja="ベッドヒーターを調整しました"/>
   <translation tag="Bed is Level!" ja="ベッドが水平です！"/>
   <translation tag="Bed is clear" ja="ベッドに物がない"/>
+  <translation tag="Bed is empty" ja="ベッドは空です"/>
   <translation tag="Bed mesh" ja="ベッドメッシュ"/>
   <translation tag="Bed mesh calibration failed: {}" ja="ベッドメッシュのキャリブレーションに失敗しました: {}"/>
   <translation tag="Bed mesh operation timed out" ja="ベッドメッシュ操作がタイムアウトしました"/>
@@ -872,6 +873,7 @@
   <translation tag="Calibrate nozzle" ja="ノズルをキャリブレート"/>
   <translation tag="Calibrate part fan" ja="パーツファンを校正"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset" ja="エクストルーダーモーターのエンコーダーを、次にオフセットをキャリブレート"/>
+  <translation tag="Calibrate the load cell first." ja="先にロードセルをキャリブレーションしてください。"/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero" ja="スキャンプローブをノズルプローブのZゼロに合わせてキャリブレート"/>
   <translation tag="Calibrate this printer, step by step" ja="このプリンターを順番にキャリブレーション"/>
   <translation tag="Calibrate tool offsets?" ja="ツールオフセットをキャリブレートしますか？"/>
@@ -1824,6 +1826,7 @@
   <translation tag="Empty" ja="空"/>
   <translation tag="Empty slots disable the associated functionality" ja="空のスロットは関連機能を無効にします"/>
   <translation tag="Empty spool (g)" ja="空スプール (g)"/>
+  <translation tag="Empty the bed" ja="ベッドを空にする"/>
   <translation tag="Empty: feed filament to load" ja="空です: フィラメントを送って装填"/>
   <translation tag="Empty: insert filament to load" ja="空です: フィラメントを挿入して装填"/>
   <translation tag="Enable" ja="有効化"/>
@@ -1894,12 +1897,14 @@
   <translation tag="Enter distance" ja="距離を入力"/>
   <translation tag="Enter distance to mark" ja="印までの距離を入力"/>
   <translation tag="Enter it again" ja="入力し直す"/>
+  <translation tag="Enter its weight" ja="その重さを入力する"/>
   <translation tag="Enter network name" ja="ネットワーク名を入力"/>
   <translation tag="Enter password" ja="パスワードを入力"/>
   <translation tag="Enter printer IP address first" ja="先にプリンターのIPアドレスを入力してください"/>
   <translation tag="Enter reading {}" ja="読み値 {} を入力"/>
   <translation tag="Enter remaining distance" ja="残りの距離を入力"/>
   <translation tag="Enter the IP address and port of your Spoolman server." ja="Spoolman サーバーのIPアドレスとポートを入力してください。"/>
+  <translation tag="Enter weight" ja="重さを入力"/>
   <translation tag="Entry" ja="入口"/>
   <translation tag="Entry Sensor" ja="入口センサー"/>
   <translation tag="Entry to Extruder" ja="入口からエクストルーダーまで"/>
@@ -2370,6 +2375,7 @@
   <translation tag="Follow graph screen" ja="グラフ画面に追従"/>
   <translation tag="Follow your manual to swap the nozzle or hotend." ja="マニュアルに従ってノズルまたはホットエンドを交換します。"/>
   <translation tag="For a first Z home: claim the tool you put on the head" ja="初回のZホーミング用：ヘッドに取り付けたツールを登録"/>
+  <translation tag="For example, a full spool on its side, weighed on a kitchen scale." ja="例: 寝かせた満杯のスプールをキッチンスケールで量ったもの。"/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" ja="ABSやASAなど、暖かいエンクロージャーが必要な材料向け"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." ja="{0}では最初の層が{1}、その後{2}です。"/>
   <translation tag="For {0}, it is {1}." ja="{0}では{1}です。"/>
@@ -3202,6 +3208,7 @@
   <translation tag="Load and unload filament at the tool by hand" ja="フィラメントはツールで手動でロード・アンロードしてください"/>
   <translation tag="Load canceled: nozzle target dropped" ja="装填をキャンセル: ノズルの目標温度が下がりました"/>
   <translation tag="Load canceled: the active tool changed" ja="ロードをキャンセルしました：アクティブなツールが変わりました"/>
+  <translation tag="Load cell" ja="ロードセル"/>
   <translation tag="Load complete" ja="ロード完了"/>
   <translation tag="Load errors" ja="装填エラー"/>
   <translation tag="Load failed" ja="装填に失敗しました"/>
@@ -4187,6 +4194,7 @@
   <translation tag="Place image files (PNG, JPEG, BMP, GIF) in config/custom_images/. Max size: 2048×2048 pixels." ja="画像ファイル (PNG, JPEG, BMP, GIF) を config/custom_images/ に配置してください。最大サイズ: 2048×2048 ピクセル。"/>
   <translation tag="Place the PEI sheet back onto the heated bed." ja="PEIシートを加熱ベッドに戻してください。"/>
   <translation tag="Place the spools" ja="スプールを置く"/>
+  <translation tag="Place the weight" ja="重りを置く"/>
   <translation tag="Placed" ja="配置済み"/>
   <translation tag="Plain" ja="標準"/>
   <translation tag="Plate moves and presets lift to this height first" ja="ベッド上の移動とプリセットはまずこの高さまで上昇します"/>
@@ -4551,6 +4559,7 @@
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ja="エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。"/>
   <translation tag="Push the filament into the lane, then feed until the load sensor reads it." ja="フィラメントをレーンに差し込み、ロードセンサーが検出するまで送ってください。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ja="フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。"/>
+  <translation tag="Put a known weight in the middle" ja="重さの分かる物を中央に置く"/>
   <translation tag="Put it in:" ja="入れる場所:"/>
   <translation tag="Put the build plate back on the bed." ja="ビルドプレートをベッドに戻してください。"/>
   <translation tag="Put the build plate back on, aligned, then retry." ja="ビルドプレートを位置を合わせて戻してから、再試行してください。"/>
@@ -5066,6 +5075,7 @@
   <translation tag="Saved {} mm for {}" ja="{} mm を {} に保存しました"/>
   <translation tag="Saved {} mm, {} mm after Save" ja="保存値 {} mm、保存後 {} mm"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t." ja="保存しましたが、Spoolmanがオフラインのため、価格、場所、ロット、メモは保存されていません。"/>
+  <translation tag="Saved, but the printer still says the load cell is not calibrated." ja="保存しましたが、プリンターはロードセルが未キャリブレーションのままと報告しています。"/>
   <translation tag="Saved, but your toolhead&apos;s own limit of {} still applies." ja="保存しましたが、ツールヘッド自体の上限 {} が引き続き適用されます。"/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool." ja="保存しましたが、{} をクリアできず、このスプールが表示されたままです。"/>
   <translation tag="Saved. It takes effect at the next Klipper restart." ja="保存しました。次回の Klipper 再起動後に反映されます。"/>
@@ -5099,6 +5109,7 @@
   <translation tag="Saving the configuration" ja="設定を保存中"/>
   <translation tag="Saving the configuration failed." ja="設定の保存に失敗しました。"/>
   <translation tag="Saving the configuration..." ja="設定を保存中..."/>
+  <translation tag="Saving the load cell calibration..." ja="ロードセルのキャリブレーションを保存中..."/>
   <translation tag="Saving the position and parking the toolhead." ja="位置を保存し、ツールヘッドを退避しています。"/>
   <translation tag="Saving to {}" ja="{}に保存中"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ja="保存すると Klipper が再起動し、アクティブな印刷がキャンセルされます！"/>
@@ -5256,6 +5267,7 @@
   <translation tag="Set by tag reader" ja="タグリーダーが設定"/>
   <translation tag="Set duration between 1 and {} minutes" ja="時間は 1〜{} 分にしてください"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings." ja="画面の明るさと休止するタイミングを設定します。すべて後で「設定」から変更できます。"/>
+  <translation tag="Set it down in the middle of the bed, then enter what it weighs." ja="ベッドの中央に置いてから、重さを入力してください。"/>
   <translation tag="Set local timezone for time display" ja="時刻表示用のローカルタイムゾーンを設定"/>
   <translation tag="Set logging verbosity for troubleshooting" ja="トラブルシューティング用のログの詳細レベルを設定"/>
   <translation tag="Set max_accel to your highest." ja="max_accel を最も高い値に設定してください。"/>
@@ -5585,6 +5597,7 @@
   <translation tag="Stepper driver {1} reported a fault" ja="ステッピングドライバー {1} が異常を報告しました"/>
   <translation tag="Stepper driver {} is overheating" ja="ステッピングモータードライバー {} が過熱しています"/>
   <translation tag="Stepper driver {} overheated and shut down" ja="ステッピングモータードライバー {} が過熱して停止しました"/>
+  <translation tag="Steps" ja="手順"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment." ja="プリンターのレーン記録をまだ読み込んでいます。少し待ってからもう一度お試しください。"/>
   <translation tag="Still reading the printer&apos;s lane records" ja="プリンターのレーン情報を読み込み中です"/>
   <translation tag="Still reading this file. Try again in a moment." ja="ファイルを読み込み中です。少し待ってからお試しください。"/>
@@ -5706,6 +5719,7 @@
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
   <translation tag="Tag scan failed" ja="タグのスキャンに失敗しました"/>
+  <translation tag="Take everything off the bed, then leave it alone while the printer reads it." ja="ベッドの上の物をすべて取り除き、測定が終わるまで触れないでください。"/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front." ja="冷めたら取り外してください。文字Fのある側が手前です。"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ja="PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。"/>
   <translation tag="Take the build plate off first" ja="先にビルドプレートをベッドから外す"/>
@@ -5749,6 +5763,7 @@
   <translation tag="Target Temperature" ja="目標温度"/>
   <translation tag="Target Version" ja="目標バージョン"/>
   <translation tag="Target humidity" ja="目標湿度"/>
+  <translation tag="Teaches the sensor under the bed what a weight reads, so Z can home." ja="ベッド下のセンサーに重さの読み値を覚えさせ、Zの原点出しを可能にします。"/>
   <translation tag="Technical" ja="テクニカル"/>
   <translation tag="Telemetry" ja="テレメトリー"/>
   <translation tag="Telemetry Data" ja="テレメトリデータ"/>
@@ -5926,6 +5941,7 @@
   <translation tag="The configuration needs a missing module" ja="設定に必要なモジュールがありません"/>
   <translation tag="The connection dropped while filament was moving. Mark the filament again." ja="フィラメントの移動中に接続が切れました。もう一度印を付けてください。"/>
   <translation tag="The connection to Klipper was lost" ja="Klipperとの接続が切れました"/>
+  <translation tag="The connection to the printer dropped." ja="プリンターとの接続が切れました。"/>
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled." ja="制御ボードが要求されたステップレートに追いつけませんでした。通常、高いマイクロステップと高速の組み合わせ、またはホストの処理停止が原因です。"/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings." ja="Klipperが動作するコントローラーボード。負荷はシステム設定で確認できます。"/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." ja="冷却ストロークはブルーの範囲で行われます。ヒートシンクの内側に収めてください。"/>
@@ -6057,6 +6073,7 @@
   <translation tag="The left RFID reader in this CFS unit may need service" ja="この CFS ユニットの左側 RFID リーダーは修理が必要な可能性があります"/>
   <translation tag="The lever releases the feeder&apos;s grip on the strand." ja="レバーでフィーダーのフィラメント保持が解除されます。"/>
   <translation tag="The linked spool says {}." ja="リンクされたスプールの情報: {}"/>
+  <translation tag="The load cell is calibrated." ja="ロードセルはキャリブレーション済みです。"/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." ja="ロードセルがベッドで {1} g を検出しました: ノズルが造形物に当たったか、部品が外れました。印刷中はファームウェアがプリンターを停止します。"/>
   <translation tag="The load cell would not zero" ja="ロードセルのゼロ点を設定できません"/>
   <translation tag="The load failed without a more specific reason." ja="詳しい理由なしに装填が失敗しました。"/>
@@ -6173,6 +6190,7 @@
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." ja="プリンターは隅で押出しを行い、測定値が一致するまで繰り返します。目視での判断は不要です。"/>
   <translation tag="The printer extrudes slowly, then you measure again" ja="プリンターがゆっくり押し出した後、もう一度測る"/>
   <translation tag="The printer finishes this measurement on its own." ja="この測定はプリンターが最後まで行います。"/>
+  <translation tag="The printer gave no reading. Try again." ja="プリンターから測定値がありません。もう一度お試しください。"/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?" ja="プリンターはこの印刷を停止し、再開できません。最初からやり直しますか？"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes." ja="プリンターからキャンセルの応答がまだありません。開始シーケンスが終わると停止します。"/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low." ja="プリンターが変更を確認していません。ノズルが低すぎる場合は非常停止を使ってください。"/>
@@ -6267,6 +6285,8 @@
   <translation tag="The probe was already triggered before the move started." ja="移動開始前からプローブが反応していました。"/>
   <translation tag="The probe was used before the printer was homed." ja="プリンターのホーミング前にプローブが使用されました。"/>
   <translation tag="The queue prints this .3mf&apos;s default plate. Print this plate from here instead." ja="キューはこの .3mf のデフォルトのプレートを印刷します。このプレートはここから印刷してください。"/>
+  <translation tag="The reading did not change. Check that the weight rests on the bed." ja="測定値が変わりません。重りがベッドに載っているか確認してください。"/>
+  <translation tag="The reading moved. Set the weight down again and retry." ja="測定値がずれました。重りを置き直して再試行してください。"/>
   <translation tag="The readings contradict each other. Measure the four inside spots again." ja="読み値が互いに合いません。内側の4か所をもう一度測ってください。"/>
   <translation tag="The readings contradict each other. Measure the four outside spots again." ja="読み値が互いに合いません。外側の4か所をもう一度測ってください。"/>
   <translation tag="The readings typed so far are dropped." ja="これまでに入力した読み値は破棄されます。"/>
@@ -6648,12 +6668,15 @@
   <translation tag="Too high" ja="高すぎ"/>
   <translation tag="Too high: lines not sticking" ja="高すぎ: 線が定着しない"/>
   <translation tag="Too humid" ja="湿度が高すぎます"/>
+  <translation tag="Too light for this printer. Use a heavier weight." ja="このプリンターには軽すぎます。もっと重いものを使ってください。"/>
+  <translation tag="Too light for this printer. Use at least {} g." ja="このプリンターには軽すぎます。{} g以上を使ってください。"/>
   <translation tag="Too little" ja="少なすぎ"/>
   <translation tag="Too low" ja="低すぎ"/>
   <translation tag="Too low: scraped, see-through" ja="低すぎ: 削れている、透ける"/>
   <translation tag="Too many wrong PINs.&#10;Try again in {}" ja="PIN の誤りが多すぎます。&#10;{} 後に再試行してください"/>
   <translation tag="Too much" ja="多すぎ"/>
   <translation tag="Too much filament for one move" ja="1 回の移動のフィラメント量が多すぎます"/>
+  <translation tag="Too much load: the sensor is at its limit." ja="荷重が大きすぎます。センサーが上限です。"/>
   <translation tag="Tool" ja="ツール"/>
   <translation tag="Tool Change Failed" ja="ツール変更に失敗しました"/>
   <translation tag="Tool Changer" ja="ツールチェンジャー"/>
@@ -7089,6 +7112,7 @@
   <translation tag="Webcam" ja="ウェブカメラ"/>
   <translation tag="Website (optional)" ja="ウェブサイト（オプション）"/>
   <translation tag="Week" ja="週"/>
+  <translation tag="Weight" ja="重さ"/>
   <translation tag="Weight data is synced from Spoolman to display remaining filament. Changes are also synced when prints start, pause, or complete." ja="残りのフィラメントを表示するために、重量データが Spoolman から同期されます。印刷の開始、一時停止、完了時にも変更が同期されます。"/>
   <translation tag="Welcome to HelixScreen" ja="HelixScreen へようこそ"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little." ja="{}を{:.1f} Hz超えました。少し戻してください。"/>
@@ -7649,6 +7673,7 @@
   <translation tag="{} firmware updates are managed by its own tools." ja="{} のファームウェア更新は専用のツールで管理されます。"/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." ja="{} のファームウェア {} が利用可能です。設定 &gt; システム &gt; ファームウェア更新 からインストールしてください。"/>
   <translation tag="{} free of {}" ja="空き {} / {}"/>
+  <translation tag="{} g. Saving restarts Klipper." ja="{} g。保存するとKlipperが再起動します。"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." ja="{} には行が追加されません。これを使うようにスライスしたファイルは、この変更なしで印刷されます。"/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." ja="{} に1行追加されます。Klipper は1回再起動し、戻らなかった場合は元のファイルに復元されます。"/>
   <translation tag="{} h" ja="{} 時間"/>
@@ -7693,6 +7718,7 @@
   <translation tag="{} kept changing while saving" ja="{} が保存中に変更され続けました"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" ja="{} で画面のクラッシュが繰り返されました。接続するプリンターを選んでください"/>
   <translation tag="{} kept crashing the panel; switched back to {}" ja="{} で画面のクラッシュが繰り返されたため、{} に戻しました"/>
+  <translation tag="{} kg or more" ja="{} kg以上"/>
   <translation tag="{} left" ja="残り {}"/>
   <translation tag="{} left to check" ja="残り{}項目"/>
   <translation tag="{} lines in helixscreen.env were ignored" ja="helixscreen.env の{}行が無視されました"/>

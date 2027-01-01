@@ -30,6 +30,7 @@
 #include "layer_pause.h"
 #include "led/led_controller.h"
 #include "led/light_hold.h"
+#include "load_cell_calibration.h"
 #include "macro_executor.h"
 #include "macro_fan_analyzer.h"
 #include "macro_manager.h"
@@ -2014,6 +2015,10 @@ json MoonrakerDiscoverySequence::build_subscription_objects(const PrinterDiscove
     // A spool tag source's whole object.
     subscription_objects = helix::merge_subscription_objects(
         subscription_objects, helix::spool_tags::required_status_objects(hw));
+
+    // Whether the bed load cell is calibrated (include/load_cell_calibration.h).
+    subscription_objects = helix::merge_subscription_objects(
+        subscription_objects, helix::load_cell::required_status_objects(hw));
 
     // Power-loss recovery and the structured pause cause: each module owns
     // which fields its firmwares need, including fields on the core objects

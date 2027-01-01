@@ -7908,6 +7908,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} ist auf diesem Gerät nicht verfügbar. Die Originaldatei wird gedruckt.'
   '{} is not heating': '{} heizt nicht'
   '{} is not set up on this printer': '{} ist auf diesem Drucker nicht eingerichtet'
+  '{} kg or more': "mindestens {} kg"
   '{} left': 'noch {}'
   '{} left to check': 'noch {} zu prüfen'
   '{} lines in helixscreen.env were ignored': '{} Zeilen in helixscreen.env wurden ignoriert'
@@ -8120,3 +8121,28 @@ translations:
   : Der Drucker referenziert und fährt das Bett von der Düse weg. Spulen können in der Hitze weich werden. Hier bewegt sich nichts, bis du bestätigst, dass die Spulen vom Bett sind. Drucke und Makros vom Computer werden nicht blockiert.
   "Switching toolheads took too long, so nothing was loaded": "Der Wechsel des Werkzeugkopfs hat zu lange gedauert, daher wurde nichts geladen"
   "The lane did not switch toolheads, so nothing was loaded": "Die Spur hat den Werkzeugkopf nicht gewechselt, daher wurde nichts geladen"
+  "Too much load: the sensor is at its limit.": "Zu viel Last: Der Sensor ist am Anschlag."
+  "The reading did not change. Check that the weight rests on the bed.": "Der Messwert hat sich nicht geändert. Prüfe, ob das Gewicht auf dem Bett liegt."
+  "Too light for this printer. Use at least {} g.": "Zu leicht für diesen Drucker. Nimm mindestens {} g."
+  "Too light for this printer. Use a heavier weight.": "Zu leicht für diesen Drucker. Nimm ein schwereres Gewicht."
+  "The reading moved. Set the weight down again and retry.": "Der Messwert hat sich verschoben. Stelle das Gewicht neu ab und versuche es erneut."
+  "The printer gave no reading. Try again.": "Der Drucker hat keinen Messwert geliefert. Versuche es erneut."
+  "Saved, but the printer still says the load cell is not calibrated.": "Gespeichert, aber der Drucker meldet die Wägezelle weiterhin als nicht kalibriert."
+  "Saving the load cell calibration...": "Wägezellen-Kalibrierung wird gespeichert..."
+  "Empty the bed": "Bett leeren"
+  "Take everything off the bed, then leave it alone while the printer reads it.": "Nimm alles vom Bett und fasse es nicht an, während der Drucker misst."
+  "Bed is empty": "Bett ist leer"
+  "Place the weight": "Gewicht auflegen"
+  "Set it down in the middle of the bed, then enter what it weighs.": "Stelle es in die Mitte des Betts und gib dann sein Gewicht ein."
+  "Enter weight": "Gewicht eingeben"
+  "{} g. Saving restarts Klipper.": "{} g. Beim Speichern startet Klipper neu."
+  "The load cell is calibrated.": "Die Wägezelle ist kalibriert."
+  "The connection to the printer dropped.": "Die Verbindung zum Drucker wurde unterbrochen."
+  "Weight": "Gewicht"
+  "Load cell": "Wägezelle"
+  "Steps": "Schritte"
+  "Teaches the sensor under the bed what a weight reads, so Z can home.": "Bringt dem Sensor unter dem Bett bei, wie sich ein Gewicht liest, damit Z homen kann."
+  "For example, a full spool on its side, weighed on a kitchen scale.": "Zum Beispiel eine volle Spule, flach hingelegt, auf einer Küchenwaage gewogen."
+  "Put a known weight in the middle": "Bekanntes Gewicht in die Mitte stellen"
+  "Enter its weight": "Sein Gewicht eingeben"
+  "Calibrate the load cell first.": "Zuerst die Wägezelle kalibrieren."

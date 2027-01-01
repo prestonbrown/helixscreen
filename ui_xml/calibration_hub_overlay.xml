@@ -82,6 +82,9 @@
         <calibration_hub_tile name="cal_tile_probe_scan_calibration"
                               step="probe_scan_calibration" icon="magnify_scan" icon_hidden="false"
                               label="Probe scan calibration" callback="on_firmware_routine_clicked"/>
+        <calibration_hub_tile name="cal_tile_load_cell"
+                              step="load_cell" icon="weight" icon_hidden="false" label="Load cell"
+                              callback="on_load_cell_clicked"/>
         <calibration_hub_tile name="cal_tile_z_offset"
                               step="z_offset" glyph="Z" label="Z offset" callback="on_zoffset_row_clicked"/>
         <calibration_hub_tile name="cal_tile_heaters"

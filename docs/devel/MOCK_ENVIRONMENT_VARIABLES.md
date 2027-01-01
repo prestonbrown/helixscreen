@@ -2261,7 +2261,13 @@ HELIX_MOCK_PROBE_TYPE=bltouch ./build/bin/helix-screen --test -vv
 HELIX_MOCK_PROBE_TYPE=none ./build/bin/helix-screen --test -vv
 ```
 
+Setting `load_cell_probe` here also starts the load cell uncalibrated, so Calibration -> Load cell is Required and `LOAD_CELL_CALIBRATE` / `TARE` / `CALIBRATE GRAMS=n` / `ACCEPT` / `ABORT` answer as Klipper does, refusing a weight under about 3100 g with the 1% rule. A persona that ships the probe reports it calibrated.
+
 Unrecognized values are not rejected — they land in the generic `probe` bucket and are logged as `Mock probe: <value> (as generic probe)`.
+
+### `HELIX_MOCK_LOAD_CELL_TARE_LIST`
+
+`1` gives the load cell one `reference_tare_counts` per channel, so a light weight cannot be written to the config directly.
 
 ### `HELIX_MOCK_KINEMATICS`
 

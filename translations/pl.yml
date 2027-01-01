@@ -8016,6 +8016,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} jest niedostępne na tym urządzeniu. Drukowanie oryginalnego pliku.'
   '{} is not heating': '{} nie grzeje'
   '{} is not set up on this printer': '{} nie jest skonfigurowany na tej drukarce'
+  '{} kg or more': "{} kg lub więcej"
   '{} left': Pozostało {}
   '{} left to check': 'Do sprawdzenia: {}'
   '{} lines in helixscreen.env were ignored': 'Zignorowane linie w helixscreen.env: {}'
@@ -8208,3 +8209,28 @@ translations:
   : Drukarka bazuje i odsuwa płytę od dyszy. Niektóre szpule miękną i odkształcają się pod wpływem ciepła. Z tego ekranu nic się nie poruszy, dopóki nie potwierdzisz, że szpule są zdjęte ze stołu. Wydruki i makra wysłane z komputera nie są blokowane.
   "Switching toolheads took too long, so nothing was loaded": "Przełączanie głowicy trwało zbyt długo, więc nic nie załadowano"
   "The lane did not switch toolheads, so nothing was loaded": "Tor nie przełączył się na drugą głowicę, więc nic nie załadowano"
+  "Too much load: the sensor is at its limit.": "Zbyt duże obciążenie: czujnik jest na granicy zakresu."
+  "The reading did not change. Check that the weight rests on the bed.": "Odczyt się nie zmienił. Sprawdź, czy ciężar leży na stole."
+  "Too light for this printer. Use at least {} g.": "Zbyt lekkie dla tej drukarki. Użyj co najmniej {} g."
+  "Too light for this printer. Use a heavier weight.": "Zbyt lekkie dla tej drukarki. Użyj cięższego przedmiotu."
+  "The reading moved. Set the weight down again and retry.": "Odczyt się przesunął. Postaw ciężar ponownie i spróbuj jeszcze raz."
+  "The printer gave no reading. Try again.": "Drukarka nie podała odczytu. Spróbuj ponownie."
+  "Saved, but the printer still says the load cell is not calibrated.": "Zapisano, ale drukarka nadal zgłasza nieskalibrowany czujnik nacisku."
+  "Saving the load cell calibration...": "Zapisywanie kalibracji czujnika nacisku..."
+  "Empty the bed": "Opróżnij stół"
+  "Take everything off the bed, then leave it alone while the printer reads it.": "Zdejmij wszystko ze stołu i nie dotykaj go podczas odczytu."
+  "Bed is empty": "Stół jest pusty"
+  "Place the weight": "Postaw ciężar"
+  "Set it down in the middle of the bed, then enter what it weighs.": "Postaw go na środku stołu, a potem wpisz, ile waży."
+  "Enter weight": "Wpisz wagę"
+  "{} g. Saving restarts Klipper.": "{} g. Zapis uruchomi Klipper ponownie."
+  "The load cell is calibrated.": "Czujnik nacisku jest skalibrowany."
+  "The connection to the printer dropped.": "Utracono połączenie z drukarką."
+  "Weight": "Waga"
+  "Load cell": "Czujnik nacisku"
+  "Steps": "Kroki"
+  "Teaches the sensor under the bed what a weight reads, so Z can home.": "Uczy czujnik pod stołem, jak odczytuje ciężar, aby oś Z mogła się bazować."
+  "For example, a full spool on its side, weighed on a kitchen scale.": "Na przykład pełna szpula położona płasko, zważona na wadze kuchennej."
+  "Put a known weight in the middle": "Postaw znany ciężar na środku"
+  "Enter its weight": "Wpisz jego wagę"
+  "Calibrate the load cell first.": "Najpierw skalibruj czujnik nacisku."

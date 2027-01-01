@@ -7869,6 +7869,7 @@ translations:
   '{} is not available on this device. Printing original file.': '이 기기에서는 {}을(를) 사용할 수 없습니다. 원본 파일을 출력합니다.'
   '{} is not heating': '{}이(가) 가열되지 않습니다'
   '{} is not set up on this printer': '이 프린터에는 {}이(가) 설정되어 있지 않습니다'
+  '{} kg or more': "{} kg 이상"
   '{} left': '{} 남음'
   '{} left to check': '확인할 항목 {}개 남음'
   '{} lines in helixscreen.env were ignored': 'helixscreen.env의 {}줄이 무시되었습니다'
@@ -8061,3 +8062,28 @@ translations:
   : 프린터가 원점 복귀 후 플레이트를 노즐에서 멀리 이동합니다. 일부 스풀은 열에 물러져 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않습니다. 컴퓨터에서 보낸 출력과 매크로는 차단되지 않습니다.
   "Switching toolheads took too long, so nothing was loaded": "툴헤드 전환이 너무 오래 걸려 아무것도 로드하지 않았습니다"
   "The lane did not switch toolheads, so nothing was loaded": "레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"
+  "Too much load: the sensor is at its limit.": "하중이 너무 큽니다. 센서가 한계에 도달했습니다."
+  "The reading did not change. Check that the weight rests on the bed.": "측정값이 변하지 않았습니다. 추가 베드에 놓였는지 확인하세요."
+  "Too light for this printer. Use at least {} g.": "이 프린터에는 너무 가볍습니다. {} g 이상을 사용하세요."
+  "Too light for this printer. Use a heavier weight.": "이 프린터에는 너무 가볍습니다. 더 무거운 것을 사용하세요."
+  "The reading moved. Set the weight down again and retry.": "측정값이 움직였습니다. 추를 다시 내려놓고 재시도하세요."
+  "The printer gave no reading. Try again.": "프린터에서 측정값이 오지 않았습니다. 다시 시도하세요."
+  "Saved, but the printer still says the load cell is not calibrated.": "저장했지만 프린터는 로드셀이 여전히 보정되지 않았다고 보고합니다."
+  "Saving the load cell calibration...": "로드셀 보정 저장 중..."
+  "Empty the bed": "베드 비우기"
+  "Take everything off the bed, then leave it alone while the printer reads it.": "베드 위의 모든 것을 치우고 프린터가 측정하는 동안 건드리지 마세요."
+  "Bed is empty": "베드 비움"
+  "Place the weight": "추 올리기"
+  "Set it down in the middle of the bed, then enter what it weighs.": "베드 가운데에 내려놓은 다음 무게를 입력하세요."
+  "Enter weight": "무게 입력"
+  "{} g. Saving restarts Klipper.": "{} g. 저장하면 Klipper가 재시작됩니다."
+  "The load cell is calibrated.": "로드셀이 보정되었습니다."
+  "The connection to the printer dropped.": "프린터와의 연결이 끊어졌습니다."
+  "Weight": "무게"
+  "Load cell": "로드셀"
+  "Steps": "단계"
+  "Teaches the sensor under the bed what a weight reads, so Z can home.": "베드 아래 센서에 무게가 어떻게 읽히는지 알려 주어 Z 원점을 잡을 수 있게 합니다."
+  "For example, a full spool on its side, weighed on a kitchen scale.": "예: 눕힌 새 스풀을 주방 저울로 잰 것."
+  "Put a known weight in the middle": "무게를 아는 물체를 가운데에 놓기"
+  "Enter its weight": "그 무게 입력하기"
+  "Calibrate the load cell first.": "먼저 로드셀을 보정하세요."

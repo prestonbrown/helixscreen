@@ -10,6 +10,7 @@
 #include "printer_calibration_state.h"
 
 #include "json_utils.h"
+#include "load_cell_calibration.h"
 #include "state/subject_macros.h"
 #include "unit_conversions_json.h"
 
@@ -42,6 +43,8 @@ void PrinterCalibrationState::init_subjects(bool register_xml) {
                               register_xml); // 0=inactive, 1=active
     INIT_SUBJECT_INT_VOLATILE(manual_probe_z_position, 0, subjects_, volatile_,
                               register_xml); // Z position in microns
+
+    INIT_SUBJECT_INT(load_cell_calibrated, -1, subjects_, register_xml); // -1 = no load cell
 
     // Motor enabled state (from toolhead.homed_axes - defaults to enabled).
     // NOT Klippy-volatile: right after a Klipper shutdown the steppers are
@@ -101,6 +104,10 @@ void PrinterCalibrationState::update_from_status(const nlohmann::json& status) {
             lv_subject_set_int(&manual_probe_z_position_, z_microns);
             spdlog::trace("[PrinterCalibrationState] Manual probe Z: {:.3f}mm", z_mm);
         }
+    }
+
+    if (const auto calibrated = helix::load_cell::read_calibrated(status)) {
+        lv_subject_set_int(&load_cell_calibrated_, *calibrated ? 1 : 0);
     }
 
     // Update idle_timeout "Printing" busy flag. Klipper reports idle_timeout.state

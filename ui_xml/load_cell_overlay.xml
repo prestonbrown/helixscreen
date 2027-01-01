@@ -1,0 +1,90 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Guided load cell calibration. LoadCellRunner owns the run and every load_cell_* subject.
+     load_cell_stage: 0 setup, 1 empty the bed, 2 place the weight, 3 result, 4 saving,
+     5 saved, 6 ended. -->
+<component>
+  <view name="load_cell_overlay"
+        extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
+        style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
+        flex_flow="column">
+    <header_bar name="overlay_header" title="Load cell"/>
+    <lv_obj name="load_cell_setup"
+            width="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+      <bind_flag_if_not_eq subject="load_cell_stage" flag="hidden" ref_value="0"/>
+      <calibration_intro name="load_cell_intro"
+                         settings_micro_hidden_cond="0" left_label="Now" right_label="Steps"
+                         primary_name="btn_load_cell_start" primary_text="Start" primary_callback="on_load_cell_start"
+                         primary_moves_machine="true">
+        <lv_obj name="load_cell_now_card"
+                width="100%" height="content" style_radius="#border_radius" style_bg_color="#elevated_bg"
+                style_bg_opa="24%" style_border_width="0" style_pad_hor="#space_md" style_pad_ver="#space_sm"
+                scrollable="false">
+          <text_small name="load_cell_now_value"
+                      width="100%" bind_text="load_cell_now" style_text_font="#cal_font_name_bold"
+                      style_text_color="#text"/>
+        </lv_obj>
+        <text_small name="load_cell_what"
+                    width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                    text="Teaches the sensor under the bed what a weight reads, so Z can home."
+                    translation_tag="Teaches the sensor under the bed what a weight reads, so Z can home."/>
+        <text_small name="load_cell_example"
+                    width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
+                    text="For example, a full spool on its side, weighed on a kitchen scale."
+                    translation_tag="For example, a full spool on its side, weighed on a kitchen scale."/>
+        <text_small name="load_cell_refused"
+                    width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#danger"
+                    bind_text="load_cell_refusal_text">
+          <bind_flag_if_eq subject="load_cell_has_refusal" flag="hidden" ref_value="0"/>
+        </text_small>
+        <calibration_intro-settings>
+          <cal_intro_step name="load_cell_step_0" number="1" text="Empty the bed"/>
+          <cal_intro_step name="load_cell_step_1" number="2" text="Put a known weight in the middle"/>
+          <cal_intro_step name="load_cell_step_2" number="3" text="Enter its weight"/>
+        </calibration_intro-settings>
+        <calibration_intro-badges>
+          <cal_intro_badge name="load_cell_badge_weight" bind="load_cell_weight">
+            <bind_flag_if_eq subject="load_cell_has_weight" flag="hidden" ref_value="0"/>
+          </cal_intro_badge>
+        </calibration_intro-badges>
+      </calibration_intro>
+    </lv_obj>
+    <lv_obj name="load_cell_run"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+            flex_flow="column" scrollable="false">
+      <bind_flag_if_eq subject="load_cell_stage" flag="hidden" ref_value="0"/>
+      <lv_obj name="load_cell_body"
+              width="100%" height="0" flex_grow="1" style_pad_left="#cal_page_pad_x" style_pad_right="#cal_page_pad_x"
+              style_pad_top="#space_sm" style_pad_bottom="#space_sm" style_pad_gap="#space_sm" style_bg_opa="0"
+              style_border_width="0" flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center"
+              style_flex_track_place="center" scrollable="false">
+        <icon name="load_cell_art" src="weight" size="xl" variant="primary">
+          <bind_flag_if_not_eq subject="load_cell_stage" flag="hidden" ref_value="2"/>
+        </icon>
+        <icon name="load_cell_saved_art" src="check_circle" size="xl" variant="success">
+          <bind_flag_if_not_eq subject="load_cell_stage" flag="hidden" ref_value="5"/>
+        </icon>
+        <text_heading name="load_cell_title_text"
+                      width="100%" bind_text="load_cell_title" long_mode="wrap" style_text_align="center"/>
+        <text_body name="load_cell_detail_text"
+                   width="100%" bind_text="load_cell_detail" long_mode="wrap" style_text_align="center"
+                   style_text_font="#cal_font_detail" style_text_color="#text_muted"/>
+        <text_body name="load_cell_problem_text"
+                   width="100%" bind_text="load_cell_problem" long_mode="wrap" style_text_align="center"
+                   style_text_font="#cal_font_detail" style_text_color="#danger">
+          <bind_flag_if_eq subject="load_cell_has_problem" flag="hidden" ref_value="0"/>
+        </text_body>
+        <spinner name="load_cell_spinner" size="md">
+          <bind_flag_if_eq subject="load_cell_busy" flag="hidden" ref_value="0"/>
+        </spinner>
+      </lv_obj>
+      <wizard_frame_footer name="load_cell_footer"
+                           back_subject="load_cell_back" back_callback="on_load_cell_back"
+                           back_name="btn_load_cell_back" back_hide_subject="load_cell_back_hidden"
+                           primary_subject="load_cell_primary" primary_callback="on_load_cell_primary"
+                           primary_name="btn_load_cell_primary" primary_hide_subject="load_cell_primary_hidden"
+                           primary_disabled_cond="load_cell_busy" primary_needs_printer="0"/>
+    </lv_obj>
+  </view>
+</component>

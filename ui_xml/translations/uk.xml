@@ -687,6 +687,7 @@
   <translation tag="Bed heater tuned"/>
   <translation tag="Bed is Level!"/>
   <translation tag="Bed is clear"/>
+  <translation tag="Bed is empty" uk="Стіл порожній"/>
   <translation tag="Bed mesh"/>
   <translation tag="Bed mesh calibration failed: {}"/>
   <translation tag="Bed mesh operation timed out"/>
@@ -872,6 +873,7 @@
   <translation tag="Calibrate nozzle"/>
   <translation tag="Calibrate part fan"/>
   <translation tag="Calibrate the extruder motor&apos;s encoder, then its offset"/>
+  <translation tag="Calibrate the load cell first." uk="Спочатку відкалібруйте тензодатчик."/>
   <translation tag="Calibrate the scanning probe against the nozzle probe&apos;s Z zero"/>
   <translation tag="Calibrate this printer, step by step"/>
   <translation tag="Calibrate tool offsets?"/>
@@ -1824,6 +1826,7 @@
   <translation tag="Empty"/>
   <translation tag="Empty slots disable the associated functionality"/>
   <translation tag="Empty spool (g)" uk="Порожня котушка (г)"/>
+  <translation tag="Empty the bed" uk="Звільніть стіл"/>
   <translation tag="Empty: feed filament to load"/>
   <translation tag="Empty: insert filament to load"/>
   <translation tag="Enable"/>
@@ -1894,12 +1897,14 @@
   <translation tag="Enter distance"/>
   <translation tag="Enter distance to mark"/>
   <translation tag="Enter it again"/>
+  <translation tag="Enter its weight" uk="Введіть його вагу"/>
   <translation tag="Enter network name"/>
   <translation tag="Enter password"/>
   <translation tag="Enter printer IP address first"/>
   <translation tag="Enter reading {}"/>
   <translation tag="Enter remaining distance"/>
   <translation tag="Enter the IP address and port of your Spoolman server."/>
+  <translation tag="Enter weight" uk="Ввести вагу"/>
   <translation tag="Entry"/>
   <translation tag="Entry Sensor"/>
   <translation tag="Entry to Extruder"/>
@@ -2370,6 +2375,7 @@
   <translation tag="Follow graph screen"/>
   <translation tag="Follow your manual to swap the nozzle or hotend."/>
   <translation tag="For a first Z home: claim the tool you put on the head"/>
+  <translation tag="For example, a full spool on its side, weighed on a kitchen scale." uk="Наприклад, повна котушка плазом, зважена на кухонних вагах."/>
   <translation tag="For materials that need a warm enclosure, like ABS or ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}."/>
   <translation tag="For {0}, it is {1}."/>
@@ -3202,6 +3208,7 @@
   <translation tag="Load and unload filament at the tool by hand"/>
   <translation tag="Load canceled: nozzle target dropped"/>
   <translation tag="Load canceled: the active tool changed"/>
+  <translation tag="Load cell" uk="Тензодатчик"/>
   <translation tag="Load complete"/>
   <translation tag="Load errors"/>
   <translation tag="Load failed"/>
@@ -4187,6 +4194,7 @@
   <translation tag="Place image files (PNG, JPEG, BMP, GIF) in config/custom_images/. Max size: 2048×2048 pixels."/>
   <translation tag="Place the PEI sheet back onto the heated bed."/>
   <translation tag="Place the spools"/>
+  <translation tag="Place the weight" uk="Поставте вантаж"/>
   <translation tag="Placed"/>
   <translation tag="Plain"/>
   <translation tag="Plate moves and presets lift to this height first"/>
@@ -4551,6 +4559,7 @@
   <translation tag="Push the filament into the head until the extruder grabs it, then try again."/>
   <translation tag="Push the filament into the lane, then feed until the load sensor reads it."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again."/>
+  <translation tag="Put a known weight in the middle" uk="Поставте вантаж відомої ваги в центр"/>
   <translation tag="Put it in:"/>
   <translation tag="Put the build plate back on the bed."/>
   <translation tag="Put the build plate back on, aligned, then retry."/>
@@ -5066,6 +5075,7 @@
   <translation tag="Saved {} mm for {}"/>
   <translation tag="Saved {} mm, {} mm after Save"/>
   <translation tag="Saved, but Spoolman is offline, so price, location, lot and notes weren&apos;t."/>
+  <translation tag="Saved, but the printer still says the load cell is not calibrated." uk="Збережено, але принтер досі вважає тензодатчик некаліброваним."/>
   <translation tag="Saved, but your toolhead&apos;s own limit of {} still applies."/>
   <translation tag="Saved, but {} could not be cleared and still shows this spool."/>
   <translation tag="Saved. It takes effect at the next Klipper restart."/>
@@ -5099,6 +5109,7 @@
   <translation tag="Saving the configuration"/>
   <translation tag="Saving the configuration failed."/>
   <translation tag="Saving the configuration..."/>
+  <translation tag="Saving the load cell calibration..." uk="Збереження калібрування тензодатчика..."/>
   <translation tag="Saving the position and parking the toolhead."/>
   <translation tag="Saving to {}"/>
   <translation tag="Saving will restart Klipper and CANCEL any active print!"/>
@@ -5256,6 +5267,7 @@
   <translation tag="Set by tag reader"/>
   <translation tag="Set duration between 1 and {} minutes"/>
   <translation tag="Set how bright the screen is and when it rests. You can change any of these later in Settings."/>
+  <translation tag="Set it down in the middle of the bed, then enter what it weighs." uk="Поставте його в центр столу та введіть його вагу."/>
   <translation tag="Set local timezone for time display"/>
   <translation tag="Set logging verbosity for troubleshooting"/>
   <translation tag="Set max_accel to your highest."/>
@@ -5585,6 +5597,7 @@
   <translation tag="Stepper driver {1} reported a fault"/>
   <translation tag="Stepper driver {} is overheating"/>
   <translation tag="Stepper driver {} overheated and shut down"/>
+  <translation tag="Steps" uk="Кроки"/>
   <translation tag="Still reading the printer&apos;s lane record. Try again in a moment."/>
   <translation tag="Still reading the printer&apos;s lane records"/>
   <translation tag="Still reading this file. Try again in a moment."/>
@@ -5706,6 +5719,7 @@
   <translation tag="Tab"/>
   <translation tag="Tag Parts"/>
   <translation tag="Tag scan failed"/>
+  <translation tag="Take everything off the bed, then leave it alone while the printer reads it." uk="Приберіть усе зі столу й не чіпайте його, поки принтер знімає покази."/>
   <translation tag="Take it off when it is cool. The side with the letter F is the front."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed."/>
   <translation tag="Take the build plate off first"/>
@@ -5749,6 +5763,7 @@
   <translation tag="Target Temperature"/>
   <translation tag="Target Version"/>
   <translation tag="Target humidity"/>
+  <translation tag="Teaches the sensor under the bed what a weight reads, so Z can home." uk="Навчає датчик під столом, скільки показує вага, щоб вісь Z могла паркуватися."/>
   <translation tag="Technical"/>
   <translation tag="Telemetry"/>
   <translation tag="Telemetry Data"/>
@@ -5926,6 +5941,7 @@
   <translation tag="The configuration needs a missing module"/>
   <translation tag="The connection dropped while filament was moving. Mark the filament again."/>
   <translation tag="The connection to Klipper was lost"/>
+  <translation tag="The connection to the printer dropped." uk="Зв&apos;язок із принтером перервано."/>
   <translation tag="The controller board could not keep up with the step rate it was asked for, usually because high microsteps meet a high speed, or the host stalled."/>
   <translation tag="The controller boards Klipper runs on. See their load in the system settings."/>
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink."/>
@@ -6057,6 +6073,7 @@
   <translation tag="The left RFID reader in this CFS unit may need service"/>
   <translation tag="The lever releases the feeder&apos;s grip on the strand."/>
   <translation tag="The linked spool says {}."/>
+  <translation tag="The load cell is calibrated." uk="Тензодатчик відкалібровано."/>
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer."/>
   <translation tag="The load cell would not zero"/>
   <translation tag="The load failed without a more specific reason."/>
@@ -6173,6 +6190,7 @@
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye."/>
   <translation tag="The printer extrudes slowly, then you measure again"/>
   <translation tag="The printer finishes this measurement on its own."/>
+  <translation tag="The printer gave no reading. Try again." uk="Принтер не видав показів. Спробуйте ще раз."/>
   <translation tag="The printer halted this print and cannot resume it. Restart from the beginning?"/>
   <translation tag="The printer has not answered the cancel yet. It stops once its start sequence finishes."/>
   <translation tag="The printer has not confirmed the change. Use the emergency stop if the nozzle is too low."/>
@@ -6267,6 +6285,8 @@
   <translation tag="The probe was already triggered before the move started."/>
   <translation tag="The probe was used before the printer was homed."/>
   <translation tag="The queue prints this .3mf&apos;s default plate. Print this plate from here instead."/>
+  <translation tag="The reading did not change. Check that the weight rests on the bed." uk="Покази не змінилися. Перевірте, що вантаж лежить на столі."/>
+  <translation tag="The reading moved. Set the weight down again and retry." uk="Покази змістилися. Поставте вантаж знову й повторіть."/>
   <translation tag="The readings contradict each other. Measure the four inside spots again."/>
   <translation tag="The readings contradict each other. Measure the four outside spots again."/>
   <translation tag="The readings typed so far are dropped."/>
@@ -6648,12 +6668,15 @@
   <translation tag="Too high"/>
   <translation tag="Too high: lines not sticking"/>
   <translation tag="Too humid"/>
+  <translation tag="Too light for this printer. Use a heavier weight." uk="Залегко для цього принтера. Візьміть важчий вантаж."/>
+  <translation tag="Too light for this printer. Use at least {} g." uk="Залегко для цього принтера. Потрібно щонайменше {} г."/>
   <translation tag="Too little"/>
   <translation tag="Too low"/>
   <translation tag="Too low: scraped, see-through"/>
   <translation tag="Too many wrong PINs.&#10;Try again in {}"/>
   <translation tag="Too much"/>
   <translation tag="Too much filament for one move"/>
+  <translation tag="Too much load: the sensor is at its limit." uk="Завелике навантаження: датчик на межі."/>
   <translation tag="Tool"/>
   <translation tag="Tool Change Failed"/>
   <translation tag="Tool Changer"/>
@@ -7089,6 +7112,7 @@
   <translation tag="Webcam"/>
   <translation tag="Website (optional)"/>
   <translation tag="Week"/>
+  <translation tag="Weight" uk="Вага"/>
   <translation tag="Weight data is synced from Spoolman to display remaining filament. Changes are also synced when prints start, pause, or complete."/>
   <translation tag="Welcome to HelixScreen"/>
   <translation tag="Went past {} by {:.1f} Hz. Back it off a little."/>
@@ -7649,6 +7673,7 @@
   <translation tag="{} firmware updates are managed by its own tools."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it."/>
   <translation tag="{} free of {}"/>
+  <translation tag="{} g. Saving restarts Klipper." uk="{} г. Збереження перезапустить Klipper."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back."/>
   <translation tag="{} h"/>
@@ -7693,6 +7718,7 @@
   <translation tag="{} kept changing while saving"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect"/>
   <translation tag="{} kept crashing the panel; switched back to {}"/>
+  <translation tag="{} kg or more"/>
   <translation tag="{} left"/>
   <translation tag="{} left to check"/>
   <translation tag="{} lines in helixscreen.env were ignored"/>

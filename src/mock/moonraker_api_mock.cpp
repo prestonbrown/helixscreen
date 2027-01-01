@@ -118,6 +118,9 @@ MoonrakerAPIMock::MoonrakerAPIMock(MoonrakerClient& client, PrinterState& state)
                !heater.empty()) {
         files_mock().set_config_files(heater);
         transfers_mock().set_config_files(heater);
+    } else if (auto cell = MoonrakerClientMock::Impl::load_cell_config_files(); !cell.empty()) {
+        files_mock().set_config_files(cell);
+        transfers_mock().set_config_files(cell);
     }
 }
 

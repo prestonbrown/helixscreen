@@ -35,6 +35,7 @@ namespace helix::ui {
 class FilamentOpHeater;
 class ColdPullRunner;
 #if !defined(HELIX_PLATFORM_ESP32)
+class LoadCellRunner;
 class RotationDistanceRunner;
 class SkewRingRunner;
 class ToolpathAccelLimit;
@@ -182,6 +183,7 @@ class SubjectInitializer {
     std::unique_ptr<helix::ui::TipFormRunner> m_tip_form_runner;
     /// The rotation distance calibration: the overlay can close with the nozzle hot.
     std::unique_ptr<helix::ui::RotationDistanceRunner> m_rotation_distance_runner;
+    std::unique_ptr<helix::ui::LoadCellRunner> m_load_cell_runner;
     /// The skew ring calibration: its print and its readings outlive the overlay.
     std::unique_ptr<helix::ui::SkewRingRunner> m_skew_ring_runner;
     std::unique_ptr<helix::ui::ToolpathAccelLimit> m_toolpath_accel_limit;

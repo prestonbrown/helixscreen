@@ -7868,6 +7868,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} is not available on this device. Printing original file.'
   '{} is not heating': '{} is not heating'
   '{} is not set up on this printer': '{} is not set up on this printer'
+  '{} kg or more': "{} kg or more"
   '{} left': '{} left'
   '{} left to check': '{} left to check'
   '{} lines in helixscreen.env were ignored': '{} lines in helixscreen.env were ignored'
@@ -8058,3 +8059,28 @@ translations:
   : The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   "Switching toolheads took too long, so nothing was loaded": "Switching toolheads took too long, so nothing was loaded"
   "The lane did not switch toolheads, so nothing was loaded": "The lane did not switch toolheads, so nothing was loaded"
+  "Too much load: the sensor is at its limit.": "Too much load: the sensor is at its limit."
+  "The reading did not change. Check that the weight rests on the bed.": "The reading did not change. Check that the weight rests on the bed."
+  "Too light for this printer. Use at least {} g.": "Too light for this printer. Use at least {} g."
+  "Too light for this printer. Use a heavier weight.": "Too light for this printer. Use a heavier weight."
+  "The reading moved. Set the weight down again and retry.": "The reading moved. Set the weight down again and retry."
+  "The printer gave no reading. Try again.": "The printer gave no reading. Try again."
+  "Saved, but the printer still says the load cell is not calibrated.": "Saved, but the printer still says the load cell is not calibrated."
+  "Saving the load cell calibration...": "Saving the load cell calibration..."
+  "Empty the bed": "Empty the bed"
+  "Take everything off the bed, then leave it alone while the printer reads it.": "Take everything off the bed, then leave it alone while the printer reads it."
+  "Bed is empty": "Bed is empty"
+  "Place the weight": "Place the weight"
+  "Set it down in the middle of the bed, then enter what it weighs.": "Set it down in the middle of the bed, then enter what it weighs."
+  "Enter weight": "Enter weight"
+  "{} g. Saving restarts Klipper.": "{} g. Saving restarts Klipper."
+  "The load cell is calibrated.": "The load cell is calibrated."
+  "The connection to the printer dropped.": "The connection to the printer dropped."
+  "Weight": "Weight"
+  "Load cell": "Load cell"
+  "Steps": "Steps"
+  "Teaches the sensor under the bed what a weight reads, so Z can home.": "Teaches the sensor under the bed what a weight reads, so Z can home."
+  "For example, a full spool on its side, weighed on a kitchen scale.": "For example, a full spool on its side, weighed on a kitchen scale."
+  "Put a known weight in the middle": "Put a known weight in the middle"
+  "Enter its weight": "Enter its weight"
+  "Calibrate the load cell first.": "Calibrate the load cell first."

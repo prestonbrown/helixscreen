@@ -8072,6 +8072,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} är inte tillgängligt på denna enhet. Skriver ut originalfilen.'
   '{} is not heating': '{} värms inte upp'
   '{} is not set up on this printer': '{} är inte konfigurerat på denna skrivare'
+  '{} kg or more': "{} kg eller mer"
   '{} left': '{} kvar'
   '{} left to check': '{} kvar att kontrollera'
   '{} lines in helixscreen.env were ignored': '{} rader i helixscreen.env ignorerades'
@@ -8262,3 +8263,28 @@ translations:
   "The lane did not switch toolheads, so nothing was loaded": "Kanalen bytte inte skrivhuvud, så inget matades in"
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
   : Skrivaren referenskörs och flyttar plattan bort från munstycket. Vissa spolar mjuknar och deformeras av värmen. Inget rör sig från denna skärm förrän du bekräftar att spolarna är borta från bädden. Utskrifter och makron som skickas från en dator blockeras inte.
+  "Too much load: the sensor is at its limit.": "För stor belastning: sensorn är vid sin gräns."
+  "The reading did not change. Check that the weight rests on the bed.": "Avläsningen ändrades inte. Kontrollera att vikten vilar på bädden."
+  "Too light for this printer. Use at least {} g.": "För lätt för den här skrivaren. Använd minst {} g."
+  "Too light for this printer. Use a heavier weight.": "För lätt för den här skrivaren. Använd en tyngre vikt."
+  "The reading moved. Set the weight down again and retry.": "Avläsningen flyttade sig. Ställ ner vikten igen och försök på nytt."
+  "The printer gave no reading. Try again.": "Skrivaren gav ingen avläsning. Försök igen."
+  "Saved, but the printer still says the load cell is not calibrated.": "Sparat, men skrivaren uppger fortfarande att lastcellen inte är kalibrerad."
+  "Saving the load cell calibration...": "Sparar lastcellens kalibrering..."
+  "Empty the bed": "Töm bädden"
+  "Take everything off the bed, then leave it alone while the printer reads it.": "Ta bort allt från bädden och rör den inte medan skrivaren läser av."
+  "Bed is empty": "Bädden är tom"
+  "Place the weight": "Placera vikten"
+  "Set it down in the middle of the bed, then enter what it weighs.": "Ställ den mitt på bädden och ange sedan vad den väger."
+  "Enter weight": "Ange vikt"
+  "{} g. Saving restarts Klipper.": "{} g. När du sparar startas Klipper om."
+  "The load cell is calibrated.": "Lastcellen är kalibrerad."
+  "The connection to the printer dropped.": "Anslutningen till skrivaren bröts."
+  "Weight": "Vikt"
+  "Load cell": "Lastcell"
+  "Steps": "Steg"
+  "Teaches the sensor under the bed what a weight reads, so Z can home.": "Lär sensorn under bädden vad en vikt visar, så att Z kan nollställas."
+  "For example, a full spool on its side, weighed on a kitchen scale.": "Till exempel en full spole på sidan, vägd på en köksvåg."
+  "Put a known weight in the middle": "Ställ en känd vikt i mitten"
+  "Enter its weight": "Ange dess vikt"
+  "Calibrate the load cell first.": "Kalibrera lastcellen först."

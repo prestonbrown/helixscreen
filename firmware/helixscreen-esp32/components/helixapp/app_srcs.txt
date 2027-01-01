@@ -279,6 +279,7 @@ src/printer/lane_status_parse.cpp
 src/printer/lane_tags.cpp
 src/printer/local_spool_ref.cpp
 src/printer/lane_translation.cpp
+src/printer/load_cell_providers.cpp
 src/printer/lane_binding.cpp
 src/printer/bed_dimensions.cpp
 src/printer/capability_chip_text.cpp
