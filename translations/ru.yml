@@ -8136,7 +8136,7 @@ translations:
   "Place the weight": "Поставьте груз"
   "Set it down in the middle of the bed, then enter what it weighs.": "Поставьте его в центр стола и введите его вес."
   "Enter weight": "Ввести вес"
-  "Measured with {} g. Saving restarts Klipper.": "Измерено с грузом {} г. Сохранение перезапустит Klipper."
+  "{} g. Saving restarts Klipper.": "{} г. Сохранение перезапустит Klipper."
   "The load cell is calibrated.": "Тензодатчик откалиброван."
   "The connection to the printer dropped.": "Связь с принтером прервалась."
   "Weight": "Вес"

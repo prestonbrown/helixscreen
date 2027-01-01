@@ -8136,7 +8136,7 @@ translations:
   "Place the weight": "Gewicht auflegen"
   "Set it down in the middle of the bed, then enter what it weighs.": "Stelle es in die Mitte des Betts und gib dann sein Gewicht ein."
   "Enter weight": "Gewicht eingeben"
-  "Measured with {} g. Saving restarts Klipper.": "Mit {} g gemessen. Beim Speichern startet Klipper neu."
+  "{} g. Saving restarts Klipper.": "{} g. Beim Speichern startet Klipper neu."
   "The load cell is calibrated.": "Die Wägezelle ist kalibriert."
   "The connection to the printer dropped.": "Die Verbindung zum Drucker wurde unterbrochen."
   "Weight": "Gewicht"

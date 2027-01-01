@@ -3448,7 +3448,6 @@
   <translation tag="Measured offsets, read-only" de="Gemessene Versätze, nur lesbar"/>
   <translation tag="Measured pressure advance" de="Gemessener Pressure Advance"/>
   <translation tag="Measured skew: {}" de="Gemessene Schräglage: {}"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." de="Mit {} g gemessen. Beim Speichern startet Klipper neu."/>
   <translation tag="Measured {} · reduces ringing and ghosting" de="Gemessen {} · verringert Ringing und Ghosting"/>
   <translation tag="Measurement incomplete. Try again." de="Messung unvollständig. Bitte erneut versuchen."/>
   <translation tag="Measures each line itself, repeating until the readings agree" de="Misst jede Linie selbst und wiederholt, bis die Werte übereinstimmen"/>
@@ -7675,6 +7674,7 @@
   <translation tag="{} firmware updates are managed by its own tools." de="Updates der {}-Firmware werden über deren eigene Werkzeuge verwaltet."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." de="{}-Firmware {} ist verfügbar. Öffne Einstellungen &gt; System &gt; Firmware-Update, um sie zu installieren."/>
   <translation tag="{} free of {}" de="{} frei von {}"/>
+  <translation tag="{} g. Saving restarts Klipper." de="{} g. Beim Speichern startet Klipper neu."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." de="{} bekommt keine Zeile. Eine Datei, die beim Slicen darauf zugreift, druckt ohne diese Änderung."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." de="{} bekommt eine Zeile. Klipper startet einmal neu, und die alte Datei wird wiederhergestellt, falls er nicht zurückkommt."/>
   <translation tag="{} h" de="{} Std"/>

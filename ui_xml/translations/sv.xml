@@ -3466,7 +3466,6 @@
   <translation tag="Measured offsets, read-only" sv="Uppmätta förskjutningar, skrivskyddade"/>
   <translation tag="Measured pressure advance" sv="Uppmätt tryckkompensation"/>
   <translation tag="Measured skew: {}" sv="Uppmätt skevhet: {}"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." sv="Uppmätt med {} g. När du sparar startas Klipper om."/>
   <translation tag="Measured {} · reduces ringing and ghosting" sv="Uppmätt {} · minskar ringning och skuggbilder"/>
   <translation tag="Measurement incomplete. Try again." sv="Mätningen är ofullständig. Försök igen."/>
   <translation tag="Measures each line itself, repeating until the readings agree" sv="Mäter själv varje linje och upprepar tills värdena stämmer överens"/>
@@ -7701,6 +7700,7 @@
   <translation tag="{} firmware updates are managed by its own tools." sv="Uppdateringar av den fasta programvaran för {} hanteras av dess egna verktyg."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." sv="{}: fast programvara {} är tillgänglig. Öppna Inställningar &gt; System &gt; Uppdatering av fast programvara för att installera den."/>
   <translation tag="{} free of {}" sv="{} ledigt av {}"/>
+  <translation tag="{} g. Saving restarts Klipper." sv="{} g. När du sparar startas Klipper om."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." sv="{} får ingen rad. En fil som skivats för att anropa den skrivs ut utan denna ändring."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." sv="{} får en rad. Klipper startar om en gång och den gamla filen återställs om Klipper inte kommer igång igen."/>
   <translation tag="{} h" sv="{} h"/>

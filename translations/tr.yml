@@ -8074,7 +8074,7 @@ translations:
   "Place the weight": "Ağırlığı koyun"
   "Set it down in the middle of the bed, then enter what it weighs.": "Tablanın ortasına koyun, sonra ağırlığını girin."
   "Enter weight": "Ağırlık gir"
-  "Measured with {} g. Saving restarts Klipper.": "{} g ile ölçüldü. Kaydetmek Klipper'ı yeniden başlatır."
+  "{} g. Saving restarts Klipper.": "{} g. Kaydetmek Klipper'ı yeniden başlatır."
   "The load cell is calibrated.": "Yük hücresi kalibre edildi."
   "The connection to the printer dropped.": "Yazıcıyla bağlantı koptu."
   "Weight": "Ağırlık"

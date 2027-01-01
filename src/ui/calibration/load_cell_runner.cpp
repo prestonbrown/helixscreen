@@ -457,8 +457,7 @@ void LoadCellRunner::publish() {
         break;
     case Stage::Result:
         title = lv_tr("Measured");
-        detail = fmt::format(fmt::runtime(lv_tr("Measured with {} g. Saving restarts Klipper.")),
-                             flow_->grams());
+        detail = fmt::format(fmt::runtime(lv_tr("{} g. Saving restarts Klipper.")), flow_->grams());
         primary = lv_tr("Save");
         back = lv_tr("Close");
         break;

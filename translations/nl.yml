@@ -8236,7 +8236,7 @@ translations:
   "Place the weight": "Plaats het gewicht"
   "Set it down in the middle of the bed, then enter what it weighs.": "Zet het midden op het bed en voer dan in wat het weegt."
   "Enter weight": "Gewicht invoeren"
-  "Measured with {} g. Saving restarts Klipper.": "Gemeten met {} g. Opslaan herstart Klipper."
+  "{} g. Saving restarts Klipper.": "{} g. Opslaan herstart Klipper."
   "The load cell is calibrated.": "De loadcell is gekalibreerd."
   "The connection to the printer dropped.": "De verbinding met de printer viel weg."
   "Weight": "Gewicht"

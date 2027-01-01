@@ -120,7 +120,6 @@
   <translation tag="Manual Bed Leveling" en-GB="Manual Bed Levelling"/>
   <translation tag="Map to closest colors with matching material" en-GB="Map to closest colours with matching material"/>
   <translation tag="Material not recognized" en-GB="Material not recognised"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." en-GB="Measured with {} g. Saving restarts Klipper."/>
   <translation tag="Moonraker warning" en-GB="Moonraker warning"/>
   <translation tag="Multi-Color" en-GB="Multi-Colour"/>
   <translation tag="My Spools" en-GB="My Spools"/>
@@ -265,6 +264,7 @@
   <translation tag="{:.0f}% similar" en-GB="{:.0f}% similar"/>
   <translation tag="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}." en-GB="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}."/>
   <translation tag="{} did not switch to {}. The print is still paused." en-GB="{} did not switch to {}. The print is still paused."/>
+  <translation tag="{} g. Saving restarts Klipper." en-GB="{} g. Saving restarts Klipper."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." en-GB="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back."/>
   <translation tag="{} holds the same filament, and the printer uses that one." en-GB="{} holds the same filament, and the printer uses that one."/>
   <translation tag="{} now holds {}; your changes to {} were not saved." en-GB="{} now holds {}; your changes to {} were not saved."/>

@@ -8072,7 +8072,7 @@ translations:
   "Place the weight": "Поставте вантаж"
   "Set it down in the middle of the bed, then enter what it weighs.": "Поставте його в центр столу та введіть його вагу."
   "Enter weight": "Ввести вагу"
-  "Measured with {} g. Saving restarts Klipper.": "Виміряно з вантажем {} г. Збереження перезапустить Klipper."
+  "{} g. Saving restarts Klipper.": "{} г. Збереження перезапустить Klipper."
   "The load cell is calibrated.": "Тензодатчик відкалібровано."
   "The connection to the printer dropped.": "Зв'язок із принтером перервано."
   "Weight": "Вага"

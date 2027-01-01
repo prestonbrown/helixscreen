@@ -3448,7 +3448,6 @@
   <translation tag="Measured offsets, read-only" en="Measured offsets, read-only"/>
   <translation tag="Measured pressure advance" en="Measured pressure advance"/>
   <translation tag="Measured skew: {}" en="Measured skew: {}"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." en="Measured with {} g. Saving restarts Klipper."/>
   <translation tag="Measured {} · reduces ringing and ghosting" en="Measured {} · reduces ringing and ghosting"/>
   <translation tag="Measurement incomplete. Try again." en="Measurement incomplete. Try again."/>
   <translation tag="Measures each line itself, repeating until the readings agree" en="Measures each line itself, repeating until the readings agree"/>
@@ -7675,6 +7674,7 @@
   <translation tag="{} firmware updates are managed by its own tools." en="{} firmware updates are managed by its own tools."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." en="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it."/>
   <translation tag="{} free of {}" en="{} free of {}"/>
+  <translation tag="{} g. Saving restarts Klipper." en="{} g. Saving restarts Klipper."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." en="{} gets no line. A file sliced to call it prints without this change."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." en="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back."/>
   <translation tag="{} h" en="{} h"/>

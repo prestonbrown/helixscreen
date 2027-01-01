@@ -3502,7 +3502,6 @@
   <translation tag="Measured offsets, read-only" ru="Измеренные смещения, только чтение"/>
   <translation tag="Measured pressure advance" ru="Измеренный Pressure Advance"/>
   <translation tag="Measured skew: {}" ru="Измеренный перекос: {}"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." ru="Измерено с грузом {} г. Сохранение перезапустит Klipper."/>
   <translation tag="Measured {} · reduces ringing and ghosting" ru="Измерено {} · уменьшает звон и двоение"/>
   <translation tag="Measurement incomplete. Try again." ru="Измерение не завершено. Повторите попытку."/>
   <translation tag="Measures each line itself, repeating until the readings agree" ru="Сам измеряет каждую линию и повторяет, пока показания не совпадут"/>
@@ -7753,6 +7752,7 @@
   <translation tag="{} firmware updates are managed by its own tools." ru="Обновления прошивки {} управляются её собственными инструментами."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." ru="Доступна прошивка {} {}. Откройте Настройки &gt; Система &gt; Обновление прошивки, чтобы установить её."/>
   <translation tag="{} free of {}" ru="{} свободно из {}"/>
+  <translation tag="{} g. Saving restarts Klipper." ru="{} г. Сохранение перезапустит Klipper."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." ru="{} остаётся без строки. Файл, нарезанный с его вызовом, напечатается без этого изменения."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." ru="В {} будет добавлена одна строка. Klipper перезапустится один раз, а старый файл вернётся, если он не запустится."/>
   <translation tag="{} h" ru="{} ч"/>

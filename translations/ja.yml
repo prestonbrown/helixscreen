@@ -8136,7 +8136,7 @@ translations:
   "Place the weight": "重りを置く"
   "Set it down in the middle of the bed, then enter what it weighs.": "ベッドの中央に置いてから、重さを入力してください。"
   "Enter weight": "重さを入力"
-  "Measured with {} g. Saving restarts Klipper.": "{} gで測定しました。保存するとKlipperが再起動します。"
+  "{} g. Saving restarts Klipper.": "{} g。保存するとKlipperが再起動します。"
   "The load cell is calibrated.": "ロードセルはキャリブレーション済みです。"
   "The connection to the printer dropped.": "プリンターとの接続が切れました。"
   "Weight": "重さ"

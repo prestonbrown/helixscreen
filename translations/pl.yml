@@ -8224,7 +8224,7 @@ translations:
   "Place the weight": "Postaw ciężar"
   "Set it down in the middle of the bed, then enter what it weighs.": "Postaw go na środku stołu, a potem wpisz, ile waży."
   "Enter weight": "Wpisz wagę"
-  "Measured with {} g. Saving restarts Klipper.": "Zmierzono przy {} g. Zapis uruchomi Klipper ponownie."
+  "{} g. Saving restarts Klipper.": "{} g. Zapis uruchomi Klipper ponownie."
   "The load cell is calibrated.": "Czujnik nacisku jest skalibrowany."
   "The connection to the printer dropped.": "Utracono połączenie z drukarką."
   "Weight": "Waga"

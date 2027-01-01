@@ -8278,7 +8278,7 @@ translations:
   "Place the weight": "Placera vikten"
   "Set it down in the middle of the bed, then enter what it weighs.": "Ställ den mitt på bädden och ange sedan vad den väger."
   "Enter weight": "Ange vikt"
-  "Measured with {} g. Saving restarts Klipper.": "Uppmätt med {} g. När du sparar startas Klipper om."
+  "{} g. Saving restarts Klipper.": "{} g. När du sparar startas Klipper om."
   "The load cell is calibrated.": "Lastcellen är kalibrerad."
   "The connection to the printer dropped.": "Anslutningen till skrivaren bröts."
   "Weight": "Vikt"

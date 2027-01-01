@@ -8077,7 +8077,7 @@ translations:
   "Place the weight": "Place the weight"
   "Set it down in the middle of the bed, then enter what it weighs.": "Set it down in the middle of the bed, then enter what it weighs."
   "Enter weight": "Enter weight"
-  "Measured with {} g. Saving restarts Klipper.": "Measured with {} g. Saving restarts Klipper."
+  "{} g. Saving restarts Klipper.": "{} g. Saving restarts Klipper."
   "The load cell is calibrated.": "The load cell is calibrated."
   "The connection to the printer dropped.": "The connection to the printer dropped."
   "Weight": "Weight"

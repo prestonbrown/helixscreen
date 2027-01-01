@@ -8136,7 +8136,7 @@ translations:
   "Place the weight": "放上重物"
   "Set it down in the middle of the bed, then enter what it weighs.": "将它放在热床中央，然后输入它的重量。"
   "Enter weight": "输入重量"
-  "Measured with {} g. Saving restarts Klipper.": "使用 {} g 测得。保存后 Klipper 将重启。"
+  "{} g. Saving restarts Klipper.": "{} g。保存后 Klipper 将重启。"
   "The load cell is calibrated.": "称重传感器已校准。"
   "The connection to the printer dropped.": "与打印机的连接已断开。"
   "Weight": "重量"

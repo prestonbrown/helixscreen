@@ -8077,7 +8077,7 @@ translations:
   "Place the weight": "추 올리기"
   "Set it down in the middle of the bed, then enter what it weighs.": "베드 가운데에 내려놓은 다음 무게를 입력하세요."
   "Enter weight": "무게 입력"
-  "Measured with {} g. Saving restarts Klipper.": "{} g으로 측정했습니다. 저장하면 Klipper가 재시작됩니다."
+  "{} g. Saving restarts Klipper.": "{} g. 저장하면 Klipper가 재시작됩니다."
   "The load cell is calibrated.": "로드셀이 보정되었습니다."
   "The connection to the printer dropped.": "프린터와의 연결이 끊어졌습니다."
   "Weight": "무게"

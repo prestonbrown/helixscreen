@@ -3448,7 +3448,6 @@
   <translation tag="Measured offsets, read-only" it="Offset misurati, sola lettura"/>
   <translation tag="Measured pressure advance" it="Pressure Advance misurato"/>
   <translation tag="Measured skew: {}" it="Fuorisquadro misurato: {}"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." it="Misurato con {} g. Il salvataggio riavvia Klipper."/>
   <translation tag="Measured {} · reduces ringing and ghosting" it="Misurato {} · riduce ringing e ghosting"/>
   <translation tag="Measurement incomplete. Try again." it="Misurazione incompleta. Riprova."/>
   <translation tag="Measures each line itself, repeating until the readings agree" it="Misura da solo ogni linea, ripetendo finché le letture concordano"/>
@@ -7675,6 +7674,7 @@
   <translation tag="{} firmware updates are managed by its own tools." it="Gli aggiornamenti del firmware {} sono gestiti dai suoi strumenti."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." it="Il firmware {} {} è disponibile. Apri Impostazioni &gt; Sistema &gt; Aggiornamento firmware per installarlo."/>
   <translation tag="{} free of {}" it="{} liberi su {}"/>
+  <translation tag="{} g. Saving restarts Klipper." it="{} g. Il salvataggio riavvia Klipper."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." it="{} non riceve righe. Un file preparato per chiamarla viene stampato senza questa modifica."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." it="{} riceve una riga. Klipper si riavvia una volta e il vecchio file viene ripristinato se non torna."/>
   <translation tag="{} h" it="{} h"/>

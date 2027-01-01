@@ -3448,7 +3448,6 @@
   <translation tag="Measured offsets, read-only" nl="Gemeten offsets, alleen-lezen"/>
   <translation tag="Measured pressure advance" nl="Gemeten pressure advance"/>
   <translation tag="Measured skew: {}" nl="Gemeten scheefstand: {}"/>
-  <translation tag="Measured with {} g. Saving restarts Klipper." nl="Gemeten met {} g. Opslaan herstart Klipper."/>
   <translation tag="Measured {} · reduces ringing and ghosting" nl="Gemeten {} · vermindert ringing en ghosting"/>
   <translation tag="Measurement incomplete. Try again." nl="Meting onvolledig. Probeer opnieuw."/>
   <translation tag="Measures each line itself, repeating until the readings agree" nl="Meet elke lijn zelf en herhaalt tot de metingen overeenkomen"/>
@@ -7675,6 +7674,7 @@
   <translation tag="{} firmware updates are managed by its own tools." nl="Updates van {}-firmware worden door de eigen tools beheerd."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." nl="{}-firmware {} is beschikbaar. Open Instellingen &gt; Systeem &gt; Firmware-update om te installeren."/>
   <translation tag="{} free of {}" nl="{} van {} vrij"/>
+  <translation tag="{} g. Saving restarts Klipper." nl="{} g. Opslaan herstart Klipper."/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." nl="{} krijgt geen regel. Een bestand dat dit aanroept, print zonder deze wijziging."/>
   <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." nl="{} krijgt één regel. Klipper herstart één keer en het oude bestand wordt teruggezet als hij niet terugkomt."/>
   <translation tag="{} h" nl="{} u"/>
