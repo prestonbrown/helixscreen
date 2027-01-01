@@ -446,6 +446,11 @@ void PrintStartCollector::note_host_side_pre_start(const std::string& dispatched
     // now that we know which population this run belongs to. Cheap, and it
     // happens once, milliseconds after arming.
     load_prediction_history();
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        last_remaining_ = 0; // the other population's total is no anchor
+    }
+    compute_predicted_weights();
 }
 
 void PrintStartCollector::note_phase_overrides(helix::PreprintPhaseOverrides overrides) {
@@ -795,7 +800,7 @@ void PrintStartCollector::check_fallback_completion() {
         wait_shown = heater_wait_shown_;
         print_start_was_detected = print_start_detected_;
         start_time = printing_state_start_;
-        predicted_total = predicted_total_seconds_;
+        predicted_total = deadline_total_seconds_;
         held_for = held_for_;
         paused = paused_since_.has_value();
         paused_for = paused_for_;
@@ -3573,6 +3578,9 @@ void PrintStartCollector::compute_predicted_weights() {
             }
         }
         predicted_total_seconds_ = estimate.total_seconds;
+        deadline_total_seconds_ = predictor_.has_predictions()
+                                      ? estimate.total_seconds
+                                      : std::max(estimate.total_seconds, durations_sum);
     }
 
     // Track targets and rates used so we can detect changes and recompute

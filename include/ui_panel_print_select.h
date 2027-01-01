@@ -1082,6 +1082,8 @@ class PrintSelectPanel : public PanelBase {
     bool refresh_card_times();
 
     helix::StartEstimator start_estimator_;
+    /// Preparation seconds per (nozzle, bed) temperature since the last refresh
+    std::map<std::pair<float, float>, int> card_starts_;
 
     void apply_sort();
 

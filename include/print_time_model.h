@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 /**
@@ -39,7 +38,7 @@ class PrintTimeModel {
     };
 
     /// A start this app timed itself: when preparation ended and how long it
-    /// took from the printer's own print-start edge
+    /// took, any block the app ran ahead of the job included
     struct TimedStart {
         int64_t ended_at = 0;
         int seconds = 0;
@@ -53,23 +52,25 @@ class PrintTimeModel {
     /// A model that knows nothing: print_seconds() returns its input.
     PrintTimeModel() = default;
 
-    /// @param jobs in any order; unfinished ones only tell how warm the bed was left
+    /// @param jobs in any order; unfinished ones only tell how warm the bed was
+    ///        left and how much preparation ran on the print clock
     [[nodiscard]] static PrintTimeModel fit(std::vector<Job> jobs,
                                             const std::vector<TimedStart>& starts = {});
 
     /**
      * @brief Seconds of printing a slicer estimate comes to on this printer
      *
-     * Excludes the part of preparation that runs on the print clock (a purge
-     * after the first extrusion) as far as the timed starts show it, because
-     * the preparation estimate already counts it.
+     * Excludes the preparation that runs on the print clock (a purge after the
+     * first extrusion) as far as the timed starts show it: start_seconds()
+     * holds it, and so does a start this app timed. Below the shortest job
+     * learned from, the correction shrinks in proportion.
      *
      * @return @p slicer_seconds itself when nothing was learned or it is not positive
      */
     [[nodiscard]] int print_seconds(int slicer_seconds) const;
 
     /**
-     * @brief Seconds from job start to first extrusion, from the most similar starts
+     * @brief Seconds a start takes, from the most similar ones in history
      *
      * @param bed_climb Degrees the bed still has to heat; nullopt when its
      *        target is unknown, which takes the median of every start
@@ -85,8 +86,14 @@ class PrintTimeModel {
   private:
     double scale_ = 1.0;
     double offset_s_ = 0.0;
-    /// (degrees the bed had to climb, seconds to first extrusion), newest first
-    std::vector<std::pair<float, float>> starts_;
+    double shortest_s_ = 0.0;            ///< Shortest slicer estimate learned from
+    double prep_on_print_clock_s_ = 0.0; ///< Preparation after the first extrusion
+
+    struct Start {
+        std::optional<float> bed_climb; ///< Degrees; nullopt when the job named no bed target
+        float seconds = 0.0f;           ///< To the first extrusion
+    };
+    std::vector<Start> starts_; ///< Newest first
 };
 
 /// The connected printer's model, from PrintHistoryManager; one that knows

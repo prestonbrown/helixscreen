@@ -40,8 +40,8 @@ constexpr size_t kSimilarStarts = 5;
 constexpr double kClimbScaleC = 25.0;
 constexpr double kAgeScaleJobs = 25.0;
 
-/// More than this on the print clock is a pause or a mismatched job.
-constexpr double kMaxPrepOnPrintClock = 300.0;
+/// Distance of a past start whose bed climb is unknown.
+constexpr double kUnknownClimbDistance = 2.0;
 
 using Weighted = std::vector<std::pair<double, double>>; // value, weight
 
@@ -64,19 +64,19 @@ double weighted_median(Weighted v) {
 
 /// Seconds of preparation that ran after the first extrusion, where this app
 /// timed the same start Moonraker recorded.
-double prep_on_print_clock(const std::vector<const PrintTimeModel::Job*>& jobs,
+double prep_on_print_clock(const std::vector<PrintTimeModel::Job>& jobs,
                            const std::vector<PrintTimeModel::TimedStart>& starts) {
     Weighted overlaps;
     for (const auto& s : starts) {
-        for (const auto* j : jobs) {
-            const auto at = static_cast<double>(s.ended_at);
-            if (at < j->start_time || at > j->start_time + j->total_duration) {
+        const auto at = static_cast<double>(s.ended_at);
+        for (const auto& j : jobs) {
+            if (at < j.start_time || at > j.start_time + j.total_duration) {
                 continue;
             }
-            const double overlap = s.seconds - (j->total_duration - j->print_duration);
-            if (std::abs(overlap) <= kMaxPrepOnPrintClock) {
-                overlaps.emplace_back(std::max(0.0, overlap), 1.0);
-            }
+            // A block the app ran ahead of the job is in its timing only.
+            const double in_job = std::min(static_cast<double>(s.seconds), at - j.start_time);
+            const double overlap = in_job - (j.total_duration - j.print_duration);
+            overlaps.emplace_back(std::clamp(overlap, 0.0, std::max(0.0, j.print_duration)), 1.0);
             break;
         }
     }
@@ -100,19 +100,24 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
         }
         used.push_back(&j);
 
-        // History has no temperatures, so the bed is taken to have cooled
-        // since the job before, finished or not.
-        double bed_was = kRoomC;
-        if (i + 1 < jobs.size()) {
-            const Job& before = jobs[i + 1];
-            const double ended =
-                before.end_time > 0.0 ? before.end_time : before.start_time + before.total_duration;
-            const double gap = std::max(0.0, j.start_time - ended);
-            bed_was +=
-                std::max(0.0, before.bed_target - kRoomC) * std::exp(-gap / kBedCoolingSeconds);
+        Start start;
+        start.seconds = static_cast<float>(j.total_duration - j.print_duration);
+        if (j.bed_target > 0.0) {
+            // History has no temperatures, so the bed is taken to have cooled
+            // since the job before, finished or not.
+            double bed_was = kRoomC;
+            if (i + 1 < jobs.size()) {
+                const Job& before = jobs[i + 1];
+                const double ended = before.end_time > 0.0
+                                         ? before.end_time
+                                         : before.start_time + before.total_duration;
+                const double gap = std::max(0.0, j.start_time - ended);
+                bed_was +=
+                    std::max(0.0, before.bed_target - kRoomC) * std::exp(-gap / kBedCoolingSeconds);
+            }
+            start.bed_climb = static_cast<float>(std::max(0.0, j.bed_target - bed_was));
         }
-        model.starts_.emplace_back(static_cast<float>(std::max(0.0, j.bed_target - bed_was)),
-                                   static_cast<float>(j.total_duration - j.print_duration));
+        model.starts_.push_back(start);
     }
     if (used.size() < kMinJobs) {
         return {};
@@ -125,6 +130,8 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
         weight[i] = std::exp2(-static_cast<double>(i) / kHalfLifeJobs);
         weight_sum += weight[i];
         estimates.insert(std::lround(used[i]->slicer_estimate / 60.0));
+        model.shortest_s_ = i == 0 ? used[i]->slicer_estimate
+                                   : std::min(model.shortest_s_, used[i]->slicer_estimate);
     }
 
     // Theil-Sen: the median slope over pairs of jobs, so a print that sat
@@ -153,7 +160,8 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
         offsets.emplace_back(used[i]->print_duration - model.scale_ * used[i]->slicer_estimate,
                              weight[i] / std::max(used[i]->slicer_estimate, kShortJobSeconds));
     }
-    model.offset_s_ = weighted_median(std::move(offsets)) - prep_on_print_clock(used, starts);
+    model.offset_s_ = weighted_median(std::move(offsets));
+    model.prep_on_print_clock_s_ = prep_on_print_clock(jobs, starts);
     return model;
 }
 
@@ -161,9 +169,11 @@ int PrintTimeModel::print_seconds(int slicer_seconds) const {
     if (slicer_seconds <= 0) {
         return slicer_seconds;
     }
-    // The offset comes from ordinary jobs; on a tiny one it may not eat more
-    // than half of what the slicer says.
-    const double fitted = scale_ * slicer_seconds + offset_s_;
+    // No job this short taught the model anything, so a fixed part learned on
+    // longer ones is not taken at face value.
+    const double learned_at = std::max<double>(slicer_seconds, shortest_s_);
+    const double correction = (scale_ - 1.0) * learned_at + offset_s_ - prep_on_print_clock_s_;
+    const double fitted = slicer_seconds + correction * (slicer_seconds / learned_at);
     return static_cast<int>(std::lround(std::max(fitted, slicer_seconds / 2.0)));
 }
 
@@ -173,10 +183,13 @@ std::optional<float> PrintTimeModel::start_seconds(std::optional<float> bed_clim
     }
     Weighted ranked; // distance, seconds
     for (size_t i = 0; i < starts_.size(); ++i) {
-        const double climb_gap =
-            bed_climb ? std::abs(static_cast<double>(starts_[i].first) - *bed_climb) : 0.0;
-        ranked.emplace_back(climb_gap / kClimbScaleC + static_cast<double>(i) / kAgeScaleJobs,
-                            starts_[i].second);
+        double distance = 0.0;
+        if (bed_climb) {
+            distance = starts_[i].bed_climb
+                           ? std::abs(*starts_[i].bed_climb - *bed_climb) / kClimbScaleC
+                           : kUnknownClimbDistance;
+        }
+        ranked.emplace_back(distance + static_cast<double>(i) / kAgeScaleJobs, starts_[i].seconds);
     }
     std::sort(ranked.begin(), ranked.end());
     if (bed_climb && ranked.size() > kSimilarStarts) {
@@ -186,7 +199,7 @@ std::optional<float> PrintTimeModel::start_seconds(std::optional<float> bed_clim
     for (const auto& [_, s] : ranked) {
         seconds.emplace_back(s, 1.0);
     }
-    return static_cast<float>(weighted_median(std::move(seconds)));
+    return static_cast<float>(weighted_median(std::move(seconds)) + prep_on_print_clock_s_);
 }
 
 } // namespace helix

@@ -403,8 +403,8 @@ ratio learned on short prints wrecks long ones.
 
 **Who uses what.** The starts this app timed always win for preparation, because they know phases
 and temperatures. Until the first one, `history_start_seconds()` gives `estimate()` its total through
-`set_history_total()` and the defaults keep the phase shape. Overrides take a skipped phase's default
-off that total, and it never drops below the heating the start owes. A declared plan and a
+`set_history_total()` and the defaults keep the phase shape. A toggle does not move that total, since past
+starts mostly ran with the same toggles, and it never drops below the heating the start owes. A declared plan and a
 `HostPreStart` window ignore it: history saw neither. The printing half is
 `PrinterPrintState::get_expected_print_time()`, which feeds the time left until the observed rate
 takes over at 15%. The completion summary and the cost estimate keep the slicer's own number, and
@@ -412,7 +412,13 @@ another printer's peek card does too, since the model is the connected printer's
 
 **The purge is counted once.** The print clock starts at the first extrusion, so a purge line sits on
 it, while the app's own start timing runs to the end of the purge. Where the app timed a start that
-history also recorded, the difference is taken out of `offset`.
+history also recorded, the difference moves from the printing half to history's start, so both
+sources of a start mean the same thing.
+
+**Nothing is carried past the jobs it came from.** Below the shortest job learned from, the correction
+shrinks in proportion, so a printer that only ran five-hour jobs does not add their minutes to a
+ten-minute file. `check_fallback_completion()`'s deadline never uses a history total shorter than the
+phase durations: history stops at the first extrusion, and a start can go on preparing after it.
 
 ## Real-Time Remaining Calculation
 

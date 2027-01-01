@@ -50,16 +50,37 @@ TEST_CASE("PrintTimeModel: printing and start are learned apart, outliers and al
     CHECK(*model.start_seconds(35.0f) == Catch::Approx(440).margin(5));
 }
 
-TEST_CASE("PrintTimeModel: a purge on the print clock is not counted twice",
-          "[print][time_model]") {
-    const auto jobs = cold_jobs(20);
+TEST_CASE("PrintTimeModel: preparation on the print clock is counted once", "[print][time_model]") {
+    const int purge = GENERATE(40, 600);
+    const int host_block = GENERATE(0, 200);
+    auto jobs = cold_jobs(20);
     std::vector<PrintTimeModel::TimedStart> starts;
-    for (size_t i = 15; i < jobs.size(); ++i) { // this app's own clock stops after the purge
-        const int prep = static_cast<int>(jobs[i].total_duration - jobs[i].print_duration) + 40;
-        starts.push_back({static_cast<int64_t>(jobs[i].start_time) + prep, prep});
+    for (size_t i = 0; i < jobs.size(); ++i) {
+        jobs[i].print_duration += purge - 40;
+        jobs[i].total_duration += purge - 40;
+        if (i >= 15) { // this app's own clock stops after the purge
+            const int prep =
+                static_cast<int>(jobs[i].total_duration - jobs[i].print_duration) + purge;
+            starts.push_back({static_cast<int64_t>(jobs[i].start_time) + prep, prep + host_block});
+        }
     }
-    const int without = PrintTimeModel::fit(jobs).print_seconds(3600);
-    CHECK(PrintTimeModel::fit(jobs, starts).print_seconds(3600) == without - 40);
+    const auto before = PrintTimeModel::fit(jobs);
+    const auto after = PrintTimeModel::fit(jobs, starts);
+    CHECK(after.print_seconds(3600) == Catch::Approx(before.print_seconds(3600) - purge).margin(1));
+    CHECK(*after.start_seconds(75.0f) == Catch::Approx(*before.start_seconds(75.0f) + purge));
+}
+
+TEST_CASE("PrintTimeModel: long prints do not put their minutes on a short file",
+          "[print][time_model]") {
+    auto jobs = cold_jobs(3); // three runs of one length, 10% slow: no slope to see
+    for (auto& j : jobs) {
+        j.slicer_estimate = 18000.0;
+        j.print_duration = 19800.0;
+        j.total_duration = 20100.0;
+    }
+    const auto model = PrintTimeModel::fit(jobs);
+    CHECK(model.print_seconds(18000) == Catch::Approx(19800).margin(5));
+    CHECK(model.print_seconds(600) == Catch::Approx(660).margin(5));
 }
 
 TEST_CASE("PreprintPredictor: history sets the total until the app has timed a start",

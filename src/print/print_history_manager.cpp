@@ -689,10 +689,7 @@ const helix::PrintTimeModel& PrintHistoryManager::time_model() {
         }
         std::vector<helix::PrintTimeModel::TimedStart> starts;
         for (const auto& e : helix::PreprintPredictor::load_entries_from_config()) {
-            if (helix::PreprintPredictor::entry_matches_window(
-                    e, helix::PreprintWindow::PrinterEdge)) {
-                starts.push_back({e.timestamp, e.total_seconds});
-            }
+            starts.push_back({e.timestamp, e.total_seconds});
         }
         const auto began = std::chrono::steady_clock::now();
         time_model_ = helix::PrintTimeModel::fit(std::move(jobs), starts);

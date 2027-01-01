@@ -919,13 +919,19 @@ std::string PrintSelectPanel::card_time(int print_time_minutes, float nozzle_tem
     if (print_time_minutes <= 0) {
         return format_print_time(print_time_minutes);
     }
-    const int seconds = helix::active_time_model().print_seconds(print_time_minutes * 60) +
-                        start_estimator_.seconds(printer_state_, nozzle_temp, bed_temp);
+    // A list holds hundreds of files at a handful of temperatures.
+    const auto [start, added] = card_starts_.try_emplace({nozzle_temp, bed_temp}, 0);
+    if (added) {
+        start->second = start_estimator_.seconds(printer_state_, nozzle_temp, bed_temp);
+    }
+    const int seconds =
+        helix::active_time_model().print_seconds(print_time_minutes * 60) + start->second;
     return format_print_time((seconds + 30) / 60);
 }
 
 bool PrintSelectPanel::refresh_card_times() {
     start_estimator_.invalidate();
+    card_starts_.clear();
     bool changed = false;
     for (auto& file : file_list_) {
         if (file.metadata_fetched) { // otherwise its metadata formats it

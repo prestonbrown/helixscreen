@@ -314,14 +314,12 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
     // joins them.
     const bool history = has_predictions();
     float wall_clock_delta = 0.0f;
-    float skipped_defaults = 0.0f;
     std::map<int, int> generic;
     for (const auto& [phase, runs] : overrides) {
         const auto it = durations.find(phase);
         if (!runs) {
             if (it == durations.end())
                 continue;
-            skipped_defaults += it->second;
             durations.erase(it);
             if (history) {
                 wall_clock_delta -= static_cast<float>(
@@ -366,7 +364,7 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
         // A plan says what this start does; a past start without it does not.
         if (history_total_ && declared.empty()) {
             const float heating_now = heating.nozzle_seconds + heating.bed_seconds;
-            result.total_seconds = std::max(*history_total_ - skipped_defaults, heating_now);
+            result.total_seconds = std::max(*history_total_, heating_now);
         }
         return result;
     }

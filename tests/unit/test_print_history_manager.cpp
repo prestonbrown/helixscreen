@@ -714,3 +714,22 @@ TEST_CASE_METHOD(
         CHECK_FALSE(manager_->get_jobs().front().exists);
     }
 }
+
+TEST_CASE_METHOD(HistoryManagerTestFixture, "The time model follows the cached jobs",
+                 "[history][time_model]") {
+    std::vector<PrintHistoryJob> jobs;
+    for (int i = 0; i < 5; ++i) {
+        const json row = {{"job_id", std::to_string(i)},
+                          {"filename", "f" + std::to_string(i) + ".gcode"},
+                          {"status", "completed"},
+                          {"start_time", 1.7e9 - 86400.0 * i},
+                          {"print_duration", 4000.0},
+                          {"total_duration", 4300.0},
+                          {"metadata", {{"estimated_time", 3600.0}}}};
+        jobs.push_back(helix::parse_history_job(row));
+    }
+    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, std::move(jobs));
+    CHECK(manager_->time_model().print_seconds(3600) == 4000);
+    manager_->forget_printer(); // the next printer starts knowing nothing
+    CHECK(manager_->time_model().print_seconds(3600) == 3600);
+}
