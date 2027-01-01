@@ -27,8 +27,8 @@ namespace helix::ui {
 
 using load_cell::Actions;
 using load_cell::EndReason;
-using load_cell::Flow;
 using load_cell::Problem;
+using load_cell::Session;
 using load_cell::Stage;
 
 namespace {
@@ -48,7 +48,7 @@ const char* refusal_message(LoadCellRefusal refusal) {
     return "";
 }
 
-std::string problem_message(const Flow& f) {
+std::string problem_message(const Session& f) {
     switch (f.problem()) {
     case Problem::None:
         break;
@@ -102,12 +102,14 @@ void LoadCellRunner::init_subjects() {
     UI_MANAGED_SUBJECT_INT(stage_, 0, "load_cell_stage", subjects_);
     UI_MANAGED_SUBJECT_INT(busy_, 0, "load_cell_busy", subjects_);
     UI_MANAGED_SUBJECT_INT(has_problem_, 0, "load_cell_has_problem", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_weight_, 0, "load_cell_has_weight", subjects_);
     UI_MANAGED_SUBJECT_INT(has_refusal_, 0, "load_cell_has_refusal", subjects_);
     UI_MANAGED_SUBJECT_INT(primary_hidden_, 0, "load_cell_primary_hidden", subjects_);
     UI_MANAGED_SUBJECT_INT(back_hidden_, 0, "load_cell_back_hidden", subjects_);
     UI_MANAGED_SUBJECT_STRING(now_.subject, now_.buf, "", "load_cell_now", subjects_);
     UI_MANAGED_SUBJECT_STRING(refusal_text_.subject, refusal_text_.buf, "",
                               "load_cell_refusal_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(weight_.subject, weight_.buf, "", "load_cell_weight", subjects_);
     UI_MANAGED_SUBJECT_STRING(title_.subject, title_.buf, "", "load_cell_title", subjects_);
     UI_MANAGED_SUBJECT_STRING(detail_.subject, detail_.buf, "", "load_cell_detail", subjects_);
     UI_MANAGED_SUBJECT_STRING(problem_text_.subject, problem_text_.buf, "", "load_cell_problem",
@@ -146,6 +148,7 @@ void LoadCellRunner::prepare_setup() {
     refusal_text_.set(refusal_message(refusal));
     lv_subject_set_int(&has_refusal_, refusal == LoadCellRefusal::Ok ? 0 : 1);
     publish();
+    read_suggested_weight();
 }
 
 LoadCellRefusal LoadCellRunner::start() {
@@ -159,12 +162,18 @@ LoadCellRefusal LoadCellRunner::start() {
         spdlog::info("{} Start refused ({})", kLogTag, static_cast<int>(refusal));
         return refusal;
     }
+    IMoonrakerAPI* api = get_moonraker_api();
+    auto session = api ? load_cell::make_session(api->hardware()) : nullptr;
+    if (!session) {
+        spdlog::warn("{} No load cell to calibrate", kLogTag);
+        return LoadCellRefusal::NotReady;
+    }
     ++flow_gen_;
-    flow_.emplace();
+    flow_ = std::move(session);
     flow_->begin();
     watch(true);
     publish();
-    read_tare_config();
+    read_config();
     return refusal;
 }
 
@@ -207,8 +216,8 @@ void LoadCellRunner::leave() {
 }
 
 void LoadCellRunner::step(const Actions& a) {
-    if (a.abort) {
-        send_abort();
+    if (!a.cancel.empty()) {
+        send_cancel(a.cancel);
     }
     if (!a.command.empty()) {
         send(a.command);
@@ -222,10 +231,10 @@ void LoadCellRunner::step(const Actions& a) {
     publish();
 }
 
-void LoadCellRunner::send_abort() {
+void LoadCellRunner::send_cancel(const std::string& command) {
     if (IMoonrakerAPI* api = get_moonraker_api()) {
-        spdlog::info("{} ABORT", kLogTag);
-        api->execute_gcode("ABORT", nullptr, nullptr, /*timeout_ms=*/0, /*silent=*/true);
+        spdlog::info("{} {}", kLogTag, command);
+        api->execute_gcode(command, nullptr, nullptr, /*timeout_ms=*/0, /*silent=*/true);
     }
 }
 
@@ -279,39 +288,46 @@ void LoadCellRunner::stop_listening() {
     listening_on_ = nullptr;
 }
 
-void LoadCellRunner::read_tare_config() {
+void LoadCellRunner::query(const nlohmann::json& objects, const char* what,
+                           std::function<void(const nlohmann::json*)> done) {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
+        done(nullptr);
         return;
     }
     api->get_client().send_jsonrpc(
-        "printer.objects.query",
-        nlohmann::json{
-            {"objects",
-             {{"configfile", json_util::string_array({"settings"})},
-              {load_cell::kSection, json_util::string_array({"reference_tare_counts"})}}}},
-        lifetime_.bg_cb("LoadCellRunner::tare_config",
-                        [this, gen = flow_gen_](const nlohmann::json& response) {
-                            const auto* settings = json_util::find_path(
-                                response, "result", "status", "configfile", "settings");
-                            if (!flow_ || gen != flow_gen_ || !settings) {
-                                return;
-                            }
-                            const auto single = [](const nlohmann::json* section) {
-                                const auto* value =
-                                    section
-                                        ? json_util::find_member(*section, "reference_tare_counts")
-                                        : nullptr;
-                                return !value || load_cell::holds_single_tare(*value);
-                            };
-                            flow_->set_single_tare_config(
-                                single(json_util::find_member(*settings, load_cell::kSection)) &&
-                                single(json_util::find_path(response, "result", "status",
-                                                            load_cell::kSection)));
+        "printer.objects.query", json_util::objects_params(objects),
+        lifetime_.bg_cb(what,
+                        [done](const nlohmann::json& response) {
+                            done(json_util::find_path(response, "result", "status"));
                         }),
-        lifetime_.bg_cb("LoadCellRunner::tare_config_error", [](const MoonrakerError& e) {
-            spdlog::warn("{} Could not read the config: {}", kLogTag, e.message);
+        lifetime_.bg_cb(what, [done, what](const MoonrakerError& e) {
+            spdlog::warn("{} {} failed: {}", kLogTag, what, e.message);
+            done(nullptr);
         }));
+}
+
+void LoadCellRunner::read_suggested_weight() {
+    query(load_cell::all_status_objects(), "LoadCellRunner::suggested_weight",
+          [this](const nlohmann::json* status) {
+              const int grams = status ? load_cell::suggested_grams(*status) : 0;
+              weight_.set(grams > 0 ? fmt::format(fmt::runtime(lv_tr("{} kg or more")),
+                                                  fmt::format("{:g}", grams / 1000.0))
+                                    : std::string());
+              lv_subject_set_int(&has_weight_, grams > 0 ? 1 : 0);
+          });
+}
+
+void LoadCellRunner::read_config() {
+    const nlohmann::json objects = flow_->config_objects();
+    if (objects.empty()) {
+        return;
+    }
+    query(objects, "LoadCellRunner::config", [this, gen = flow_gen_](const nlohmann::json* status) {
+        if (flow_ && gen == flow_gen_ && status) {
+            flow_->read_config(*status);
+        }
+    });
 }
 
 void LoadCellRunner::save_config() {
@@ -330,18 +346,17 @@ void LoadCellRunner::save_config() {
         });
 }
 
-void LoadCellRunner::write_config(const load_cell::DirectWrite& write) {
+void LoadCellRunner::write_config(const load_cell::ConfigWrite& write) {
     using system::ConfigEdit;
-    const std::string per_gram = fmt::format("{:.5f}", write.counts_per_gram);
-    const std::string tare = fmt::format("{}", write.reference_tare_counts);
-    spdlog::info("{} Writing counts_per_gram {}, reference_tare_counts {}", kLogTag, per_gram,
-                 tare);
-    auto change = settings_apply::rules::restart_only(
-        load_cell::kSection,
-        {{ConfigEdit::Type::ADD_KEY, "counts_per_gram", per_gram},
-         {ConfigEdit::Type::ADD_KEY, "reference_tare_counts", tare}},
-        {{load_cell::kSection, "counts_per_gram", per_gram},
-         {load_cell::kSection, "reference_tare_counts", tare}});
+    std::vector<ConfigEdit> edits;
+    std::vector<system::ExpectedSetting> expected;
+    for (const auto& [key, value] : write.values) {
+        spdlog::info("{} Writing [{}] {} {}", kLogTag, write.section, key, value);
+        edits.push_back({ConfigEdit::Type::ADD_KEY, key, value});
+        expected.push_back({write.section, key, value});
+    }
+    auto change =
+        settings_apply::rules::restart_only(write.section, std::move(edits), std::move(expected));
     auto done = [this, gen = flow_gen_](const settings_apply::Result& r) {
         if (!flow_ || gen != flow_gen_) {
             return;
@@ -376,30 +391,16 @@ void LoadCellRunner::verify() {
         stop_listening();
         publish();
     };
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        answer(false);
-        return;
-    }
-    api->get_client().send_jsonrpc(
-        "printer.objects.query",
-        nlohmann::json{
-            {"objects", {{load_cell::kSection, json_util::string_array({"is_calibrated"})}}}},
-        lifetime_.bg_cb("LoadCellRunner::verify",
-                        [answer](const nlohmann::json& response) {
-                            const auto* probe = json_util::find_path(response, "result", "status",
-                                                                     load_cell::kSection);
-                            answer(probe && json_util::safe_bool(*probe, "is_calibrated", false));
-                        }),
-        lifetime_.bg_cb("LoadCellRunner::verify_error",
-                        [answer](const MoonrakerError&) { answer(false); }));
+    query(load_cell::all_status_objects(), "LoadCellRunner::verify",
+          [answer](const nlohmann::json* status) {
+              answer(status && load_cell::read_calibrated(*status).value_or(false));
+          });
 }
 
 void LoadCellRunner::record_history() const {
     if (IMoonrakerAPI* api = get_moonraker_api()) {
         calibration::CalibrationHistory::instance().record(
-            *api, "load_cell", fmt::format("{} g", flow_->grams()),
-            {{"counts_per_gram", fmt::format("{:.5f}", flow_->counts_per_gram())}});
+            *api, "load_cell", fmt::format("{} g", flow_->grams()), flow_->measured());
     }
 }
 

@@ -8029,6 +8029,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} is niet beschikbaar op dit apparaat. Origineel bestand wordt geprint.'
   '{} is not heating': '{} warmt niet op'
   '{} is not set up on this printer': '{} is niet ingesteld op deze printer'
+  '{} kg or more': "{} kg of meer"
   '{} left': nog {}
   '{} left to check': nog {} te controleren
   '{} lines in helixscreen.env were ignored': '{} regels in helixscreen.env zijn genegeerd'
@@ -8245,5 +8246,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "Bijvoorbeeld een volle spoel op zijn kant, gewogen op een keukenweegschaal."
   "Put a known weight in the middle": "Zet een bekend gewicht in het midden"
   "Enter its weight": "Voer het gewicht in"
-  "needs about 1 kg": "ongeveer 1 kg nodig"
   "Calibrate the load cell first.": "Kalibreer eerst de loadcell."

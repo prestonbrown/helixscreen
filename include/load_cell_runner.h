@@ -3,9 +3,9 @@
 
 // Runs one load cell calibration against the printer. App-lifetime, owned by
 // SubjectInitializer, so a save and its restart finish whether or not the screen is open.
-// load_cell::Flow decides; this class sends what it returns, saves through SaveConfigWatch
-// (ACCEPT) or SettingApplier (a direct write), and publishes the load_cell_* subjects that
-// load_cell_overlay.xml binds.
+// load_cell::Session decides; this class sends what it returns, saves through SaveConfigWatch
+// (the firmware's own save) or SettingApplier (a direct write), and publishes the load_cell_*
+// subjects that load_cell_overlay.xml binds.
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
@@ -17,7 +17,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
+#include <functional>
+#include <memory>
 #include <string>
 
 namespace helix {
@@ -52,12 +53,12 @@ class LoadCellRunner {
     void bed_is_empty();
     void weigh(int grams);
     void save();
-    /// The screen is gone: ABORT an open session.
+    /// The screen is gone: closes an open session.
     void leave();
 
     /// The live or last run; null before the first start.
-    [[nodiscard]] const load_cell::Flow* flow() const {
-        return flow_ ? &*flow_ : nullptr;
+    [[nodiscard]] const load_cell::Session* flow() const {
+        return flow_.get();
     }
     [[nodiscard]] settings_apply::SettingApplier& applier() {
         return applier_;
@@ -66,12 +67,17 @@ class LoadCellRunner {
   private:
     void step(const load_cell::Actions& a);
     void send(const std::string& command);
-    void send_abort();
+    void send_cancel(const std::string& command);
     void save_config();
-    void write_config(const load_cell::DirectWrite& write);
-    /// Asks what reference_tare_counts the config and Klipper hold.
-    void read_tare_config();
-    /// After a save: whether Klipper now calls the load cell calibrated.
+    void write_config(const load_cell::ConfigWrite& write);
+    /// Asks the printer for @p objects; @p done gets the status, or null without an answer.
+    void query(const nlohmann::json& objects, const char* what,
+               std::function<void(const nlohmann::json*)> done);
+    /// Asks which weight to fetch, for the setup page.
+    void read_suggested_weight();
+    /// Asks the printer for what the session wants to know of the config.
+    void read_config();
+    /// After a save: whether the printer now calls the load cell calibrated.
     void verify();
     void record_history() const;
     void listen();
@@ -81,7 +87,7 @@ class LoadCellRunner {
     void publish();
 
     PrinterState& state_;
-    std::optional<load_cell::Flow> flow_;
+    std::unique_ptr<load_cell::Session> flow_;
     /// Counts flows, so a reply that lands after a new start is ignored.
     uint32_t flow_gen_ = 0;
     IMoonrakerAPI* listening_on_ = nullptr;
@@ -107,10 +113,12 @@ class LoadCellRunner {
     helix::Subject busy_{};
     helix::Subject has_problem_{};
     helix::Subject has_refusal_{};
+    helix::Subject has_weight_{};
     helix::Subject primary_hidden_{};
     helix::Subject back_hidden_{};
     Text<64> now_;
     Text<160> refusal_text_;
+    Text<32> weight_;
     Text<64> title_;
     Text<256> detail_;
     Text<256> problem_text_;

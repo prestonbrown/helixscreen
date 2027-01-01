@@ -7909,6 +7909,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} n''est pas disponible sur cet appareil. Impression du fichier original.'
   '{} is not heating': '{} ne chauffe pas'
   '{} is not set up on this printer': "{} n'est pas configuré sur cette imprimante"
+  '{} kg or more': "{} kg ou plus"
   '{} left': '{} restant'
   '{} left to check': '{} à vérifier'
   '{} lines in helixscreen.env were ignored': '{} lignes de helixscreen.env ont été ignorées'
@@ -8145,5 +8146,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "Par exemple, une bobine pleine à plat, pesée sur une balance de cuisine."
   "Put a known weight in the middle": "Posez un poids connu au centre"
   "Enter its weight": "Saisissez son poids"
-  "needs about 1 kg": "nécessite environ 1 kg"
   "Calibrate the load cell first.": "Calibrez d'abord la cellule de charge."

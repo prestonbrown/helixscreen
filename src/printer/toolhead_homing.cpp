@@ -6,6 +6,7 @@
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "load_cell_calibration.h"
 #include "moonraker_error.h"
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
@@ -31,7 +32,7 @@ bool all_axes_homed(const std::string& axes) {
 }
 
 /// Why the printer is not homed after a G28 it answered without an error, from the
-/// `toolhead` and `load_cell_probe` status in @p response; empty when it is homed or the
+/// `toolhead` and load cell status in @p response; empty when it is homed or the
 /// answer does not say.
 std::string unhomed_reason(const nlohmann::json& response) {
     const auto* toolhead = json_util::find_path(response, "result", "status", "toolhead");
@@ -40,8 +41,8 @@ std::string unhomed_reason(const nlohmann::json& response) {
     if (!axes || all_axes_homed(*axes)) {
         return {};
     }
-    const auto* probe = json_util::find_path(response, "result", "status", "load_cell_probe");
-    if (probe && json_util::read_field<bool>(*probe, "is_calibrated") == false) {
+    const auto* status = json_util::find_path(response, "result", "status");
+    if (status && load_cell::read_calibrated(*status) == false) {
         return lv_tr("The printer's load cell is not calibrated, so Z cannot home. Calibrate it, "
                      "then try again.");
     }
@@ -69,9 +70,10 @@ void proceed(const helix::SharedCallback<void()>& then) {
 void proceed_if_homed(IMoonrakerAPI* api, AsyncLifetimeGuard& guard,
                       const helix::SharedCallback<void()>& then,
                       const helix::SharedCallback<void(const MoonrakerError&)>& on_error) {
+    nlohmann::json objects = load_cell::all_status_objects();
+    objects["toolhead"] = nullptr;
     api->get_client().send_jsonrpc(
-        "printer.objects.query",
-        json_util::objects_params(json_util::null_object({"toolhead", "load_cell_probe"})),
+        "printer.objects.query", json_util::objects_params(std::move(objects)),
         guard.bg_cb("ensure_homed_then::homed",
                     [then, on_error](const nlohmann::json& response) {
                         const std::string reason = unhomed_reason(response);

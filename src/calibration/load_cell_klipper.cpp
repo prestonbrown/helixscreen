@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "load_cell_klipper.h"
+
 #include "core/text_io.h"
 #include "json_utils.h"
-#include "load_cell_calibration.h"
-#include "printer_discovery.h"
 
 #include <spdlog/fmt/fmt.h>
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "hv/json.hpp"
 
-namespace helix::load_cell {
+namespace helix::load_cell::klipper {
 
 namespace {
 
+constexpr const char* kAbort = "ABORT";
 constexpr std::string_view kAlreadyCalibrating = "Already Calibrating";
 constexpr std::string_view kUnderOnePercent = "less than 1% different";
 
@@ -62,15 +64,6 @@ std::optional<TareReply> eat_reading(std::string_view& text) {
 
 } // namespace
 
-nlohmann::json required_status_objects(const PrinterDiscovery& hw) {
-    nlohmann::json objects = nlohmann::json::object();
-    const auto& all = hw.printer_objects();
-    if (std::find(all.begin(), all.end(), kSection) != all.end()) {
-        objects[kSection] = json_util::string_array({"is_calibrated"});
-    }
-    return objects;
-}
-
 std::optional<TareReply> parse_tare_reply(std::string_view line) {
     if (!eat(line, "// Load cell tare value: ")) {
         return std::nullopt;
@@ -102,25 +95,20 @@ bool holds_single_tare(const nlohmann::json& value) {
     return value.is_null() || value.is_number();
 }
 
-Actions Flow::send(Step step, std::string command) {
+Actions KlipperSession::send(Step step, std::string command) {
     step_ = step;
+    waiting_ = true;
     Actions a;
     a.command = std::move(command);
     return a;
 }
 
-Actions Flow::weigh_command(Step step) {
+Actions KlipperSession::weigh_command(Step step) {
     reply_.reset();
     return send(step, fmt::format("CALIBRATE GRAMS={}", grams_));
 }
 
-void Flow::begin() {
-    if (stage_ == Stage::Setup) {
-        stage_ = Stage::Empty;
-    }
-}
-
-Actions Flow::bed_is_empty() {
+Actions KlipperSession::bed_is_empty() {
     if (stage_ != Stage::Empty || busy()) {
         return {};
     }
@@ -134,7 +122,7 @@ Actions Flow::bed_is_empty() {
     return send(Step::Start, "LOAD_CELL_CALIBRATE");
 }
 
-Actions Flow::weigh(int grams) {
+Actions KlipperSession::weigh(int grams) {
     if (stage_ != Stage::Place || busy()) {
         return {};
     }
@@ -144,7 +132,10 @@ Actions Flow::weigh(int grams) {
     return weigh_command(Step::Weigh);
 }
 
-void Flow::line(std::string_view text) {
+void KlipperSession::line(std::string_view text) {
+    if (!waiting_) {
+        return;
+    }
     if (step_ == Step::Tare) {
         if (auto tare = parse_tare_reply(text)) {
             tare_ = tare;
@@ -156,7 +147,7 @@ void Flow::line(std::string_view text) {
     }
 }
 
-void Flow::refused(const std::string& error) {
+void KlipperSession::refused(const std::string& error) {
     if (error.find("saturated") != std::string::npos) {
         problem_ = Problem::Saturated;
     } else if (error.find("are the same") != std::string::npos) {
@@ -167,12 +158,14 @@ void Flow::refused(const std::string& error) {
     error_ = error;
 }
 
-Actions Flow::command_done(bool ok, const std::string& error) {
+Actions KlipperSession::command_done(bool ok, const std::string& error) {
+    // A late answer to a run that ended.
+    if (!waiting_) {
+        return {};
+    }
+    waiting_ = false;
     const Step step = step_;
-    step_ = Step::Idle;
     switch (step) {
-    case Step::Idle:
-        break;
     case Step::Start:
     case Step::Restart:
         if (ok) {
@@ -181,7 +174,7 @@ Actions Flow::command_done(bool ok, const std::string& error) {
         // Another screen or the console left a session open: close it, once.
         if (step == Step::Start && error.find(kAlreadyCalibrating) != std::string::npos) {
             Actions a = send(Step::Restart, "LOAD_CELL_CALIBRATE");
-            a.abort = true;
+            a.cancel = kAbort;
             return a;
         }
         session_open_ = false;
@@ -227,7 +220,7 @@ Actions Flow::command_done(bool ok, const std::string& error) {
     return {};
 }
 
-Actions Flow::too_light() {
+Actions KlipperSession::too_light() {
     const double value = reply_->counts_per_gram;
     const double change = tare_ ? std::fabs(reply_->percent - tare_->percent) : 0.0;
     // Noise on an empty bed also prints a positive value, and two of them can agree.
@@ -256,16 +249,17 @@ Actions Flow::too_light() {
     return {};
 }
 
-Actions Flow::save() {
+Actions KlipperSession::save() {
     if (stage_ != Stage::Result || busy()) {
         return {};
     }
     problem_ = Problem::None;
     Actions a;
     if (direct_) {
-        a.abort = session_open_;
-        session_open_ = false;
-        a.write = DirectWrite{counts_per_gram_, *tare_->counts};
+        a.cancel = close_command();
+        a.write = ConfigWrite{kSection,
+                              {{"counts_per_gram", fmt::format("{:.5f}", counts_per_gram_)},
+                               {"reference_tare_counts", fmt::format("{}", *tare_->counts)}}};
         stage_ = Stage::Saving;
     } else if (accepted_) {
         a.save_config = true;
@@ -277,54 +271,31 @@ Actions Flow::save() {
     return a;
 }
 
-void Flow::saved(bool ok, const std::string& error) {
-    if (stage_ != Stage::Saving || ok) {
+std::string KlipperSession::close_command() {
+    return std::exchange(session_open_, false) ? kAbort : "";
+}
+
+nlohmann::json KlipperSession::config_objects() const {
+    return {{"configfile", json_util::string_array({"settings"})},
+            {kSection, json_util::string_array({"reference_tare_counts"})}};
+}
+
+void KlipperSession::read_config(const nlohmann::json& status) {
+    const auto* settings = json_util::find_path(status, "configfile", "settings");
+    if (!settings) {
         return;
     }
-    stage_ = Stage::Result;
-    problem_ = Problem::SaveFailed;
-    error_ = error;
+    const auto single = [](const nlohmann::json* section) {
+        const auto* value =
+            section ? json_util::find_member(*section, "reference_tare_counts") : nullptr;
+        return !value || holds_single_tare(*value);
+    };
+    single_tare_config_ = single(json_util::find_member(*settings, kSection)) &&
+                          single(json_util::find_member(status, kSection));
 }
 
-void Flow::verified(bool calibrated) {
-    if (stage_ != Stage::Saving) {
-        return;
-    }
-    stage_ = calibrated ? Stage::Saved : Stage::Result;
-    problem_ = calibrated ? Problem::None : Problem::StillUncalibrated;
+nlohmann::json KlipperSession::measured() const {
+    return {{"counts_per_gram", fmt::format("{:.5f}", counts_per_gram_)}};
 }
 
-Actions Flow::leave() {
-    // A save under way finishes on its own: ACCEPT's reply still has to ask for SAVE_CONFIG.
-    if (stage_ == Stage::Saving) {
-        return {};
-    }
-    Actions a;
-    a.abort = session_open_;
-    session_open_ = false;
-    step_ = Step::Idle;
-    return a;
-}
-
-Actions Flow::end(EndReason reason) {
-    // A save under way owns the outcome; Klipper restarts during it.
-    if (stage_ == Stage::Saving || stage_ == Stage::Saved || stage_ == Stage::Ended) {
-        return {};
-    }
-    stage_ = Stage::Ended;
-    end_reason_ = reason;
-    return leave();
-}
-
-Actions Flow::job_started() {
-    return end(EndReason::JobStarted);
-}
-
-Actions Flow::connection_lost() {
-    Actions a = end(EndReason::Interrupted);
-    // Klipper's session does not outlive it, and nothing can be sent.
-    a.abort = false;
-    return a;
-}
-
-} // namespace helix::load_cell
+} // namespace helix::load_cell::klipper

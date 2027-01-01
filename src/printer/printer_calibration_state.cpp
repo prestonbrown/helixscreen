@@ -10,6 +10,7 @@
 #include "printer_calibration_state.h"
 
 #include "json_utils.h"
+#include "load_cell_calibration.h"
 #include "state/subject_macros.h"
 #include "unit_conversions_json.h"
 
@@ -105,10 +106,8 @@ void PrinterCalibrationState::update_from_status(const nlohmann::json& status) {
         }
     }
 
-    if (const auto* probe = json_util::find_member(status, "load_cell_probe")) {
-        if (const auto calibrated = json_util::read_field<bool>(*probe, "is_calibrated")) {
-            lv_subject_set_int(&load_cell_calibrated_, *calibrated ? 1 : 0);
-        }
+    if (const auto calibrated = helix::load_cell::read_calibrated(status)) {
+        lv_subject_set_int(&load_cell_calibrated_, *calibrated ? 1 : 0);
     }
 
     // Update idle_timeout "Printing" busy flag. Klipper reports idle_timeout.state

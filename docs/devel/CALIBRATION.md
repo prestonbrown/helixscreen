@@ -55,7 +55,9 @@ distance, skew and shrinkage and the test cube have sections below. The end-user
 | `include/rotation_distance_flow.h`, `src/calibration/rotation_distance_flow.cpp` | `rotation_distance::Flow`: events in, actions out |
 | `include/rotation_distance_runner.h`, `src/ui/calibration/rotation_distance_runner.cpp` | `RotationDistanceRunner`: applies the flow's actions, owns the heat and the save, publishes `rot_dist_*` |
 | `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `src/ui/calibration/ui_rotation_distance_sketch.cpp` | Calibration -> Rotation distance |
-| `include/load_cell_calibration.h`, `src/calibration/load_cell_flow.cpp` | `load_cell::Flow`: the firmware's two console answers, and events in, actions out |
+| `include/load_cell_calibration.h`, `src/calibration/load_cell_session.cpp` | `load_cell::Session`: one run as events in, actions out, for any firmware |
+| `src/printer/load_cell_providers.cpp` | One row per firmware that calibrates a load cell: its status object and the weight to fetch |
+| `include/load_cell_klipper.h`, `src/calibration/load_cell_klipper.cpp` | `KlipperSession`: Klipper's commands, its two console answers, and the direct write |
 | `include/load_cell_runner.h`, `src/ui/calibration/load_cell_runner.cpp`, `src/ui/calibration/ui_load_cell_overlay.cpp`, `ui_xml/load_cell_overlay.xml` | Calibration -> Load cell |
 | `include/skew_ring.h`, `src/calibration/skew_ring.cpp` | Skew ring: the ring's geometry and the arithmetic from eight lengths to skew, shrinkage and wall offset. No LVGL |
 | `include/skew_ring_session.h`, `src/calibration/skew_ring_session.cpp` | The readings: which spot is next, the third reading, what to measure again. Stored as they are typed |
@@ -1011,6 +1013,12 @@ Each extruder section is measured on its own. The firmware (ESP32) build leaves 
 Calibration -> Load cell teaches a `[load_cell_probe]` what a weight reads: `TARE` on an empty
 bed, then `CALIBRATE GRAMS=n` with a known weight. Klipper refuses to home Z until it has.
 Nothing on the screen moves an axis or heats.
+
+**Firmwares.** Only Klipper's and Kalico's `[load_cell_probe]` has a row today. Another one is a
+`Provider` row plus a `Session` subclass; the runner, the screen, homing and the catalog ask
+`load_cell::` and never name a firmware. FlashForge's AD5M and AD5X have no row: their load cell
+sits behind its own controller (`H1` tares it, and `H2 S500` calibrates it with a fixed 500 g over
+the AD5X's serial line), and the AD5M mods (Forge-X, zmod) show no command that sends the second from Klipper.
 
 **The guided run** does not run it. While the step is Required, `guided_run_steps()` marks every
 step with `kPrereqLoadCell`: "Before you start" shows a row nobody can tick, which opens this

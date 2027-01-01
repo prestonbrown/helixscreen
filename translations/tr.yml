@@ -7775,6 +7775,7 @@ translations:
   "{} is not available on this device. Printing original file.": "{} bu cihazda kullanılamıyor. Özgün dosya yazdırılıyor."
   "{} is not heating": "{} ısınmıyor"
   "{} is not set up on this printer": "{} bu yazıcıda yapılandırılmamış"
+  '{} kg or more': "{} kg veya daha fazla"
   "{} left": "{} kaldı"
   "{} left to check": "Kontrol edilecek {} kaldı"
   "{} lines in helixscreen.env were ignored": "helixscreen.env içindeki {} satır yok sayıldı"
@@ -8083,5 +8084,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "Örneğin yan yatırılmış, mutfak terazisinde tartılmış dolu bir makara."
   "Put a known weight in the middle": "Ortaya ağırlığı bilinen bir şey koyun"
   "Enter its weight": "Ağırlığını girin"
-  "needs about 1 kg": "yaklaşık 1 kg gerekir"
   "Calibrate the load cell first.": "Önce yük hücresini kalibre edin."

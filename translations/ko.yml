@@ -7870,6 +7870,7 @@ translations:
   '{} is not available on this device. Printing original file.': '이 기기에서는 {}을(를) 사용할 수 없습니다. 원본 파일을 출력합니다.'
   '{} is not heating': '{}이(가) 가열되지 않습니다'
   '{} is not set up on this printer': '이 프린터에는 {}이(가) 설정되어 있지 않습니다'
+  '{} kg or more': "{} kg 이상"
   '{} left': '{} 남음'
   '{} left to check': '확인할 항목 {}개 남음'
   '{} lines in helixscreen.env were ignored': 'helixscreen.env의 {}줄이 무시되었습니다'
@@ -8086,5 +8087,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "예: 눕힌 새 스풀을 주방 저울로 잰 것."
   "Put a known weight in the middle": "무게를 아는 물체를 가운데에 놓기"
   "Enter its weight": "그 무게 입력하기"
-  "needs about 1 kg": "약 1 kg 필요"
   "Calibrate the load cell first.": "먼저 로드셀을 보정하세요."

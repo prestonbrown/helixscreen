@@ -63,12 +63,8 @@
   <translation tag="%s uses %s, which has filament but no material set. A calibration this print runs needs it." zh="%s 使用 %s，该位置有耗材但未设置材料。本次打印的校准需要它。"/>
   <translation tag="%s: %.0fg of %.0fg needed" zh="%s：%.0fg / 需要 %.0fg"/>
   <translation tag="%u layers" zh="%u 层"/>
-  <translation tag="%zu Spool" zh="%zu 个线轴"/>
-  <translation tag="%zu Spools" zh="%zu 个线轴"/>
   <translation tag="%zu events queued" zh="%zu 个事件已排队"/>
   <translation tag="%zu plugins failed to load" zh="%zu 个插件加载失败"/>
-  <translation tag="%zu/%zu Spool" zh="%zu/%zu 个线轴"/>
-  <translation tag="%zu/%zu Spools" zh="%zu/%zu 个线轴"/>
   <translation tag="&apos;{}&apos; already exists. Replace the stored mesh?" zh="&apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="&apos;{}&apos; and &apos;{}&apos; already exist. Replace the stored meshes?" zh="&apos;{}&apos; 和 &apos;{}&apos; 已存在。替换已保存的网格？"/>
   <translation tag="(Auto: {})" zh="（自动：{}）"/>
@@ -87,13 +83,15 @@
   <translation tag="+ Add Preset" zh="+ 添加预设"/>
   <translation tag="+ Add Printer" zh="+ 添加打印机"/>
   <translation tag="+ New" zh="+ 新建"/>
+  <translation tag="+ New &quot;{}&quot;" zh="+ 新建“{}”"/>
+  <translation tag="+ New Brand" zh="+ 新品牌"/>
+  <translation tag="+ New Filament" zh="+ 新耗材"/>
   <translation tag="+1 tool" zh="+1 个工具"/>
   <translation tag="+{} more" zh="还有 {} 个"/>
   <translation tag="+{} tools" zh="+{} 个工具"/>
   <translation tag=", also {}" zh="，另有 {}"/>
   <translation tag="- Check [resonance_tester] in printer.cfg" zh="- 检查 printer.cfg 中的 [resonance_tester]"/>
   <translation tag="- Ensure ADXL345 is connected" zh="- 确保 ADXL345 已连接"/>
-  <translation tag="- Try Measure Noise first" zh="- 先尝试测量噪声"/>
   <translation tag="-- A" zh="-- A"/>
   <translation tag="-- V" zh="-- V"/>
   <translation tag="-- W" zh="-- W"/>
@@ -272,6 +270,7 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." zh="此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。"/>
   <translation tag="A print is running. Apply the result after it ends." zh="正在打印。请在打印结束后应用结果。"/>
   <translation tag="A print is running. Restart Klipper after it ends." zh="正在打印。结束后请重启 Klipper。"/>
+  <translation tag="A print is running. Save the result after it ends." zh="正在打印。请在打印结束后保存结果。"/>
   <translation tag="A print is running. Try again when it ends." zh="正在打印。请在结束后重试。"/>
   <translation tag="A print started" zh="打印已开始"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." zh="在料盘仍标记为放在热床上时开始了打印。如果料盘还在，请立即用紧急停止停下打印机。"/>
@@ -529,6 +528,8 @@
   <translation tag="App Background" zh="应用背景"/>
   <translation tag="App startup encountered an error. Some features may be unavailable." zh="应用程序启动时遇到错误。某些功能可能不可用。"/>
   <translation tag="Appearance" zh="外观"/>
+  <translation tag="Applied for now. Save it, or the next print goes back to the old height." zh="已暂时应用。请保存，否则下次打印会恢复到原来的高度。"/>
+  <translation tag="Applied for now. The next print goes back to the old height." zh="已暂时应用。下次打印会恢复到原来的高度。"/>
   <translation tag="Applied for this session only: {}" zh="仅本次会话生效：{}"/>
   <translation tag="Applied to {} as linear_advance, the nonlinear model&apos;s high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder&apos;s config section." zh="已作为 linear_advance 应用到 {}，即非线性模型的高速斜率。Klipper 重启后会丢失该值：请在挤出机配置段中将 {} 填为 linear_advance。"/>
   <translation tag="Applied to {}. Klipper forgets it on restart: enter {} as Pressure advance in your slicer&apos;s filament profile, or save it to the spool." zh="已应用到{}。Klipper重启后会丢失: 请在切片软件的耗材配置中将压力提前设为{},或保存到料盘。"/>
@@ -565,7 +566,6 @@
   <translation tag="Ask if it&apos;s the same spool" zh="询问是否为同一料盘"/>
   <translation tag="Asked for" zh="要求"/>
   <translation tag="Assign" zh="分配"/>
-  <translation tag="Assign Spool" zh="分配料盘"/>
   <translation tag="Assign a role to enable sensor monitoring" zh="分配角色以启用传感器监控"/>
   <translation tag="Assign a slot first" zh="请先分配槽位"/>
   <translation tag="Assign to next load failed" zh="分配给下次加载失败"/>
@@ -605,6 +605,7 @@
   <translation tag="Auto-lock" zh="自动锁定"/>
   <translation tag="Auto-probe or manually check screw heights" zh="自动探测或手动检查螺丝高度"/>
   <translation tag="Auto-render video" zh="自动渲染视频"/>
+  <translation tag="Auto-render video is now off: this printer is low on memory." zh="已关闭“自动渲染视频”：此打印机内存不足。"/>
   <translation tag="Auto-tuning Shapers..." zh="正在自动校准整形器..."/>
   <translation tag="Auto-uninstall only works on local Moonraker" zh="自动卸载仅适用于本地 Moonraker"/>
   <translation tag="Automatic" zh="自动"/>
@@ -740,7 +741,6 @@
   <translation tag="Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed." zh="用大步进直到纸张开始有阻力，再用 0.01。切勿把喷嘴压向热床。"/>
   <translation tag="Big steps: keep a finger on Back up one step." zh="步进较大：请把手指放在“后退一步”上。"/>
   <translation tag="Black" zh="黑色"/>
-  <translation tag="Blade change and parking" zh="刀片更换与停放"/>
   <translation tag="Blob" zh="熔块"/>
   <translation tag="Block top to heatsink top" zh="加热块顶部到散热器顶部"/>
   <translation tag="Blocked" zh="已阻塞"/>
@@ -785,7 +785,6 @@
   <translation tag="Brother QL (Bluetooth)" zh="Brother QL（蓝牙）"/>
   <translation tag="Browse and play recorded timelapses" zh="浏览和播放录制的延时摄影"/>
   <translation tag="Browse and run your Klipper macros" zh="浏览并运行 Klipper 宏"/>
-  <translation tag="Browse catalog..." zh="浏览目录..."/>
   <translation tag="Browse guides, configuration references, and troubleshooting resources for HelixScreen." zh="浏览 HelixScreen 的指南、配置参考和故障排除资源。"/>
   <translation tag="Brush filament dust out of the extruder gears" zh="刷除挤出机齿轮中的耗材粉尘"/>
   <translation tag="Brush nozzle" zh="刷洗喷嘴"/>
@@ -1037,7 +1036,6 @@
   <translation tag="Change LED color based on printer state" zh="根据打印机状态更改 LED 颜色"/>
   <translation tag="Change PIN" zh="更改 PIN"/>
   <translation tag="Change Printer Host" zh="更改打印机主机"/>
-  <translation tag="Change Spool" zh="更换料盘"/>
   <translation tag="Change Tool" zh="切换工具"/>
   <translation tag="Change Tool While Paused" zh="暂停时切换工具"/>
   <translation tag="Change distance" zh="更改距离"/>
@@ -1054,6 +1052,7 @@
   <translation tag="Changes not saved" zh="更改未保存"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" zh="先修改 printer.cfg 并重启 Klipper"/>
   <translation tag="Changing filament" zh="正在更换耗材"/>
+  <translation tag="Changing to the chosen nozzle..." zh="正在切换到所选喷嘴..."/>
   <translation tag="Check AFC configuration" zh="请检查 AFC 配置"/>
   <translation tag="Check Again" zh="重新检查"/>
   <translation tag="Check Klipper console for details" zh="详情请查看 Klipper 控制台"/>
@@ -1157,13 +1156,12 @@
   <translation tag="Choose Filament" zh="选择耗材"/>
   <translation tag="Choose Layer" zh="选择层"/>
   <translation tag="Choose Model" zh="选择型号"/>
-  <translation tag="Choose a Spool" zh="选择料盘"/>
+  <translation tag="Choose Spool" zh="选择料盘"/>
   <translation tag="Choose a color to save this." zh="选择颜色以保存。"/>
   <translation tag="Choose a discovered printer" zh="选择发现的打印机"/>
   <translation tag="Choose a filament to save this." zh="选择耗材以保存。"/>
   <translation tag="Choose a lane" zh="选择耗材通道"/>
   <translation tag="Choose a material to save this." zh="请选择材料以保存。"/>
-  <translation tag="Choose an existing filament, or tap + New to create one." zh="选择已有耗材，或点击 + 新建来创建。"/>
   <translation tag="Choose both axes or one, then tap Measure resonances." zh="选择两个轴或一个轴，然后点按“测量共振”。"/>
   <translation tag="Choose display language" zh="选择显示语言"/>
   <translation tag="Choose head" zh="选择打印头"/>
@@ -1495,6 +1493,7 @@
   <translation tag="Could not save the limit." zh="无法保存上限。"/>
   <translation tag="Could not save the mesh as &apos;{}&apos;: {}" zh="无法将网格保存为 &apos;{}&apos;：{}"/>
   <translation tag="Could not save the printer image tags" zh="保存打印机图片标记失败"/>
+  <translation tag="Could not save the request. Nothing was deleted." zh="无法保存请求。未删除任何内容。"/>
   <translation tag="Could not save the result." zh="无法保存结果。"/>
   <translation tag="Could not set the WiFi country" zh="无法设置 WiFi 地区"/>
   <translation tag="Could not set the material: {}" zh="无法设置材料：{}"/>
@@ -1613,6 +1612,8 @@
   <translation tag="Degraded" zh="退化"/>
   <translation tag="Delete" zh="删除"/>
   <translation tag="Delete File?" zh="删除文件？"/>
+  <translation tag="Delete My Data" zh="删除我的数据"/>
+  <translation tag="Delete My Data?" zh="删除我的数据？"/>
   <translation tag="Delete Print Record" zh="删除打印记录"/>
   <translation tag="Delete Profile?" zh="删除配置？"/>
   <translation tag="Delete Spool?" zh="删除料盘？"/>
@@ -1624,6 +1625,8 @@
   <translation tag="Delete the layer indexes? Previews read each file again until it is analyzed again." zh="删除图层索引？在文件重新分析之前，预览会重新读取每个文件。"/>
   <translation tag="Delete the rotated logs? The logs in use are kept, and debug bundles still work." zh="删除已轮转的旧日志？正在使用的日志会保留，调试捆绑包仍可使用。"/>
   <translation tag="Delete {}?" zh="删除 {}?"/>
+  <translation tag="Deletion requested on {}" zh="已于 {} 请求删除"/>
+  <translation tag="Deletion requested, waiting for a connection" zh="已请求删除，正在等待连接"/>
   <translation tag="Delta:" zh="差值："/>
   <translation tag="Density" zh="密度"/>
   <translation tag="Deny" zh="拒绝"/>
@@ -1697,6 +1700,7 @@
   <translation tag="Distance moved per jog button tap. The arrow layouts offer every distance as a step." zh="每按一次移动按钮移动的距离。方向键布局将每个距离作为步进提供。"/>
   <translation tag="Distance to the mark" zh="到标记的距离"/>
   <translation tag="Do not cold pull a coated nozzle. The cold pull runs on the active tool." zh="请勿对涂层喷嘴进行冷拉清理。冷拉清理在当前工具上运行。"/>
+  <translation tag="Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first." zh="请勿对涂层喷嘴进行冷拉清理。打印机会先切换到所选喷嘴。"/>
   <translation tag="Do not power off your printer." zh="请勿关闭打印机电源。"/>
   <translation tag="Do not touch the filament until this is done." zh="完成前请勿触碰耗材。"/>
   <translation tag="Do not touch the filament yet." zh="请暂时不要触碰耗材。"/>
@@ -1822,6 +1826,7 @@
   <translation tag="Emergency stop pressed" zh="已按下紧急停止"/>
   <translation tag="Empty" zh="空"/>
   <translation tag="Empty slots disable the associated functionality" zh="空槽位将禁用相关功能"/>
+  <translation tag="Empty spool (g)" zh="空料盘 (g)"/>
   <translation tag="Empty the bed" zh="清空热床"/>
   <translation tag="Empty: feed filament to load" zh="空：送入耗材以加载"/>
   <translation tag="Empty: insert filament to load" zh="空：插入耗材以加载"/>
@@ -2034,9 +2039,6 @@
   <translation tag="Failed to connect to WiFi network &apos;{}&apos;: {}" zh="无法连接到 WiFi 网络 &apos;{}&apos;: {}"/>
   <translation tag="Failed to connect: %s" zh="连接失败：%s"/>
   <translation tag="Failed to cool down: {}" zh="冷却失败: {}"/>
-  <translation tag="Failed to create filament:" zh="创建耗材失败:"/>
-  <translation tag="Failed to create spool:" zh="创建线轴失败:"/>
-  <translation tag="Failed to create vendor:" zh="创建供应商失败:"/>
   <translation tag="Failed to delete file" zh="删除文件失败"/>
   <translation tag="Failed to delete profile" zh="删除配置文件失败"/>
   <translation tag="Failed to delete spool" zh="删除料盘失败"/>
@@ -2162,6 +2164,7 @@
   <translation tag="Fast sections print at {}, {} of the {} limit of {}." zh="快速段以 {} 打印,{}({}上限 {})。"/>
   <translation tag="Fast: {}, {}." zh="快速:{},{}。"/>
   <translation tag="Fat and ribbed" zh="粗且有条纹"/>
+  <translation tag="Fat tip" zh="尖端粗大"/>
   <translation tag="Favorites" zh="收藏"/>
   <translation tag="Feature not available" zh="功能不可用"/>
   <translation tag="Features: " zh="特性: "/>
@@ -2191,7 +2194,6 @@
   <translation tag="Filament Humidity" zh="耗材湿度"/>
   <translation tag="Filament In The Toolhead" zh="工具头处有耗材"/>
   <translation tag="Filament Jam" zh="耗材堵塞"/>
-  <translation tag="Filament Management" zh="耗材管理"/>
   <translation tag="Filament Mapping" zh="耗材映射"/>
   <translation tag="Filament Mapping at print start" zh="打印开始时的耗材映射"/>
   <translation tag="Filament Mapping cannot rewrite this .3mf. Print it without remapping." zh="耗材映射无法改写此 .3mf。请不重新映射直接打印。"/>
@@ -2205,7 +2207,6 @@
   <translation tag="Filament Sensors" zh="耗材传感器"/>
   <translation tag="Filament System Error" zh="耗材系统错误"/>
   <translation tag="Filament Used" zh="已用耗材"/>
-  <translation tag="Filament already exists" zh="耗材已存在"/>
   <translation tag="Filament buffer failure during feed" zh="送料时耗材缓冲器故障"/>
   <translation tag="Filament buffer position against its target" zh="耗材缓冲器相对目标的位置"/>
   <translation tag="Filament buffer stopped moving" zh="耗材缓冲器停止移动"/>
@@ -2296,6 +2297,7 @@
   <translation tag="Filename" zh="文件名"/>
   <translation tag="Files" zh="文件"/>
   <translation tag="Fill it yourself" zh="自行添加"/>
+  <translation tag="Filled to the tip" zh="填充到尖端"/>
   <translation tag="Filter" zh="滤网"/>
   <translation tag="Filter Fan" zh="过滤风扇"/>
   <translation tag="Find the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
@@ -2306,6 +2308,7 @@
   <translation tag="Finds outer wall speeds that print without fine vertical lines." zh="找出不留细竖线的外墙速度。"/>
   <translation tag="Finds the filament cutter&apos;s position" zh="确定耗材切刀的位置"/>
   <translation tag="Finds the speeds that leave fine vertical lines" zh="找出会留下细竖纹的速度"/>
+  <translation tag="Finds the value that keeps corners sharp with this filament." zh="找出使用此耗材时能保持拐角清晰的值。"/>
   <translation tag="Fine" zh="细调"/>
   <translation tag="Fine Inner" zh="细调内圈"/>
   <translation tag="Fine Outer" zh="细调外圈"/>
@@ -2377,6 +2380,7 @@
   <translation tag="For materials that need a warm enclosure, like ABS or ASA" zh="适用于需要温暖机箱的材料，如 ABS 或 ASA"/>
   <translation tag="For {0}, it is {1} for the first layer, then {2}." zh="用于{0}时首层为 {1}，之后为 {2}。"/>
   <translation tag="For {0}, it is {1}." zh="用于{0}时为 {1}。"/>
+  <translation tag="For {}" zh="给 {}"/>
   <translation tag="For: {}" zh="用于：{}"/>
   <translation tag="Force the MMU fans off or on, or follow Fan Control" zh="强制关闭或开启 MMU 风扇，或跟随风扇控制"/>
   <translation tag="Force/weight sensors" zh="力/重量传感器"/>
@@ -2434,6 +2438,7 @@
   <translation tag="Front: the edges of the slow middle, the pause and the slow spot." zh="前面：慢速中段的边缘、暂停和慢速点。"/>
   <translation tag="Front: where do the marked spots look cleanest?" zh="前面：标记的点在哪里看起来最干净？"/>
   <translation tag="Full" zh="完整"/>
+  <translation tag="Full spool of" zh="整盘规格"/>
   <translation tag="G-code Console" zh="G-code 控制台"/>
   <translation tag="G-code Preview" zh="G-code 预览"/>
   <translation tag="G-code commands will appear here" zh="G-code 命令将显示在此处"/>
@@ -2743,6 +2748,7 @@
   <translation tag="Hub &amp; Cutter" zh="集线器与切刀"/>
   <translation tag="Hub Bowden Length" zh="集线器波顿管长度"/>
   <translation tag="Hub Cutter" zh="集线器切刀"/>
+  <translation tag="Hub cutter, Bowden distances and retraction" zh="集线器切刀、波顿管长度和回抽"/>
   <translation tag="Hub output" zh="集线器出口"/>
   <translation tag="Hub: clear" zh="集线器: 空闲"/>
   <translation tag="Hub: filament" zh="集线器: 有耗材"/>
@@ -2932,6 +2938,7 @@
   <translation tag="Joining Wi-Fi disconnects the wired network." zh="加入 WiFi 会断开有线网络连接。"/>
   <translation tag="Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small." zh="评判正面，即快速侧。记下它看起来最干净的高度；从侧面打光，差别很小。"/>
   <translation tag="Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest." zh="评判左侧，即测试塔在慢速和快速之间切换的位置。记下这些变化看起来最干净的高度。"/>
+  <translation tag="Judge the printed Vs" zh="评判已打印的 V 形"/>
   <translation tag="Judge the printed part" zh="评判已打印的零件"/>
   <translation tag="Just now" zh="刚刚"/>
   <translation tag="Just queued" zh="刚刚加入队列"/>
@@ -3053,7 +3060,7 @@
   <translation tag="Lane" zh="耗材通道"/>
   <translation tag="Lane Settings" zh="耗材通道设置"/>
   <translation tag="Lane name contains invalid characters" zh="耗材通道名称包含无效字符"/>
-  <translation tag="Lane tests and motor resets" zh="耗材通道测试与电机重置"/>
+  <translation tag="Lane tests, blade change, parking and brush cleaning" zh="通道测试、更换刀片、停放和清洁刷子"/>
   <translation tag="Lane {1}&apos;s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller." zh="耗材通道 {1} 的电机在转动，但运动传感器检测不到移动：料盘缠绕、PTFE 管弯折，或驱动轮打滑。"/>
   <translation tag="Lane {1}&apos;s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor." zh="耗材通道 {1} 的传感器在送料时失去了耗材：料盘已空、耗材断裂，或耗材从未越过传感器。"/>
   <translation tag="Lane {}" zh="耗材通道 {}"/>
@@ -3490,7 +3497,7 @@
   <translation tag="Moonraker has no G-code folder." zh="Moonraker 没有 G-code 文件夹。"/>
   <translation tag="Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it." zh="此打印机上的 Moonraker 已停止，HelixScreen 无法在此重启它。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect." zh="此打印机上的 Moonraker 已停止，因此 HelixScreen 无法连接 Klipper。重启它以重新连接。"/>
-  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在耗材管理界面浏览。"/>
+  <translation tag="Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen." zh="Moonraker 已连接 Spoolman,它会记录你的料盘和剩余耗材量。在我的耗材盘界面浏览。"/>
   <translation tag="Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started." zh="Moonraker 在 {} 无响应。它运行在这台打印机上，请检查 Klipper 和 Moonraker 服务是否已启动。"/>
   <translation tag="Moonraker isn&apos;t running on {}. Restart it on that machine, or turn the printer off and on again." zh="{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。"/>
   <translation tag="Moonraker keeps a queue of prints to run one after another. View it in the job queue." zh="Moonraker 维护一个依次执行的打印队列。在任务队列中查看。"/>
@@ -3610,9 +3617,9 @@
   <translation tag="Never run · required" zh="从未运行 · 必需"/>
   <translation tag="Never sleeps" zh="从不休眠"/>
   <translation tag="New" zh="新"/>
+  <translation tag="New Filament" zh="新耗材"/>
   <translation tag="New Spool" zh="新料盘"/>
   <translation tag="New Spool: Step 1 of 3" zh="新料盘：步骤 1 / 3"/>
-  <translation tag="New Spool: Step {} of {}" zh="新线轴: 第 {} 步,共 {} 步"/>
   <translation tag="New Version Available" zh="发现新版本"/>
   <translation tag="New fan name" zh="新风扇名称"/>
   <translation tag="New hardware found" zh="发现新硬件"/>
@@ -3624,6 +3631,7 @@
   <translation tag="New spool" zh="新线轴"/>
   <translation tag="Next" zh="下一步"/>
   <translation tag="Next Layer" zh="下一层"/>
+  <translation tag="Next Load" zh="下次进料"/>
   <translation tag="Next Zone" zh="下一区间"/>
   <translation tag="Next Zone (~{} min)" zh="下一区间(约 {} 分钟)"/>
   <translation tag="Next load: #{}" zh="下次加载：#{}"/>
@@ -3766,7 +3774,6 @@
   <translation tag="No spools match your search" zh="没有符合搜索条件的料盘"/>
   <translation tag="No spools match. Add it as a new spool below." zh="没有匹配的料盘。请在下方添加为新料盘。"/>
   <translation tag="No spools placed" zh="未放置料盘"/>
-  <translation tag="No spools to show. Add it as a new spool below." zh="没有可显示的料盘。请在下方添加为新料盘。"/>
   <translation tag="No start macro was found. Add these lines yourself." zh="未找到开始宏。请自行添加以下行。"/>
   <translation tag="No step finished" zh="没有步骤完成"/>
   <translation tag="No tape detected in printer" zh="打印机中未检测到标签带"/>
@@ -3800,6 +3807,7 @@
   <translation tag="None of these" zh="都不是"/>
   <translation tag="Nonlinear" zh="非线性"/>
   <translation tag="Nonlinear Pressure Advance" zh="非线性压力提前"/>
+  <translation tag="Nonlinear model" zh="非线性模型"/>
   <translation tag="Nonlinear offset" zh="非线性偏移"/>
   <translation tag="Nonlinear pressure advance saved" zh="非线性压力提前已保存"/>
   <translation tag="Normal" zh="正常"/>
@@ -3860,6 +3868,7 @@
   <translation tag="Not undone: the lane changed since that save." zh="未撤销：保存后耗材通道已更改。"/>
   <translation tag="Not undone: the printer changed since that save." zh="未撤销：保存后打印机已更换。"/>
   <translation tag="Not undone: {}" zh="未撤销：{}"/>
+  <translation tag="Not undone: {} changed since that save." zh="未撤销：保存后{}已更改。"/>
   <translation tag="Not while printing" zh="打印时不可用"/>
   <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" zh="打印期间不可更改：启动或停止 Creality 服务可能影响打印"/>
   <translation tag="Not yet available on this display" zh="此屏幕暂不支持"/>
@@ -4032,7 +4041,6 @@
   <translation tag="Orrery" zh="太阳系仪"/>
   <translation tag="Oscillating... cycle %d/%d" zh="振荡中... 循环 %d/%d"/>
   <translation tag="Other" zh="其他"/>
-  <translation tag="Other…" zh="其他…"/>
   <translation tag="Outcome" zh="结果"/>
   <translation tag="Outline" zh="线框"/>
   <translation tag="Output Device" zh="输出设备"/>
@@ -4286,8 +4294,8 @@
   <translation tag="Preset ID: {}" zh="预设 ID: {}"/>
   <translation tag="Presets" zh="预设"/>
   <translation tag="Presets come from the WLED device. Edit them in the WLED app." zh="预设来自 WLED 设备。请在 WLED 应用中编辑。"/>
-  <translation tag="Press Abort to stop" zh="按“中止”停止"/>
   <translation tag="Press Scan to search" zh="按扫描搜索"/>
+  <translation tag="Press Stop to end the test" zh="按“停止”结束测试"/>
   <translation tag="Press {}&apos;s lever and pull the filament out." zh="按下{}的拨杆，然后拉出耗材。"/>
   <translation tag="Press {}&apos;s lever on {} and pull the filament out." zh="按下{}上{}的拨杆，然后拉出耗材。"/>
   <translation tag="Pressed" zh="按下"/>
@@ -4310,7 +4318,6 @@
   <translation tag="Previous IPv4 settings restored" zh="已恢复之前的 IPv4 设置"/>
   <translation tag="Price" zh="价格"/>
   <translation tag="Price per kWh" zh="每千瓦时价格"/>
-  <translation tag="Price, location, lot, notes" zh="价格、位置、批次、备注"/>
   <translation tag="Price: {}" zh="价格：{}"/>
   <translation tag="Primary" zh="主要"/>
   <translation tag="Priming nozzle..." zh="正在预挤喷嘴..."/>
@@ -4347,8 +4354,8 @@
   <translation tag="Print Tuning" zh="打印调优"/>
   <translation tag="Print Was Terminated" zh="打印已终止"/>
   <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." zh="打印一个平整圆环并用卡尺测量。可得出打印机的偏斜和耗材的收缩率。"/>
+  <translation tag="Print a test instead" zh="改为打印测试"/>
   <translation tag="Print a test tower and tune K by eye" zh="打印测试塔并目测调整K值"/>
-  <translation tag="Print a test tower instead" zh="改为打印测试塔"/>
   <translation tag="Print again" zh="再次打印"/>
   <translation tag="Print canceled" zh="打印已取消"/>
   <translation tag="Print complete" zh="打印完成"/>
@@ -4385,6 +4392,7 @@
   <translation tag="Print the cube?" zh="打印方块？"/>
   <translation tag="Print the first-layer test?" zh="打印首层测试？"/>
   <translation tag="Print the max flow test?" zh="打印最大流量测试？"/>
+  <translation tag="Print the pressure advance test?" zh="打印压力提前测试？"/>
   <translation tag="Print the ring" zh="打印圆环"/>
   <translation tag="Print the ring again?" zh="再次打印圆环？"/>
   <translation tag="Print the ring?" zh="打印圆环？"/>
@@ -4745,6 +4753,7 @@
   <translation tag="Rename failed at load step" zh="重命名在加载步骤失败"/>
   <translation tag="Rename failed at remove step" zh="重命名在删除步骤失败"/>
   <translation tag="Render Now" zh="立即渲染"/>
+  <translation tag="Rendering can freeze this low-memory printer. Render Now renders later." zh="渲染可能使这台低内存打印机卡死。可稍后使用“立即渲染”。"/>
   <translation tag="Rendering timelapse..." zh="正在渲染延时摄影..."/>
   <translation tag="Repeat" zh="重复"/>
   <translation tag="Repeated probe readings differed more than allowed." zh="多次探针读数差异超出允许范围。"/>
@@ -4798,6 +4807,7 @@
   <translation tag="Reset tags" zh="重置标记"/>
   <translation tag="Reset this counter to 0? Do this after servicing the part." zh="将此计数器重置为 0？请在维护该部件后执行。"/>
   <translation tag="Reset to Default" zh="重置为默认"/>
+  <translation tag="Reset to Tag" zh="恢复为标签值"/>
   <translation tag="Reset to defaults" zh="重置为默认值"/>
   <translation tag="Reset to original values" zh="重置为原始值"/>
   <translation tag="Reset to tag" zh="恢复标签值"/>
@@ -5039,13 +5049,12 @@
   <translation tag="Save to Config and Discard both restart Klipper." zh="“保存到配置”和“丢弃”都会重启 Klipper。"/>
   <translation tag="Save to Config keeps Klipper running. Discard restarts it." zh="“保存到配置”不会中断 Klipper。“丢弃”会重启它。"/>
   <translation tag="Save to Config writes it to the extruder section; Klipper keeps it after a restart." zh="保存到配置会将其写入挤出机配置段；重启后 Klipper 仍会保留。"/>
-  <translation tag="Save to Config writes them to the extruder section and restarts Klipper." zh="保存到配置会将其写入挤出机配置段并重启 Klipper。"/>
   <translation tag="Save to Spool" zh="保存到料盘"/>
   <translation tag="Save to Spoolman" zh="保存到 Spoolman"/>
   <translation tag="Save to the printer config?" zh="保存到打印机配置？"/>
   <translation tag="Save writes the print&apos;s material; off, it saves one offset for every print" zh="保存会写入本次打印的材料；关闭时为所有打印保存同一个偏移"/>
   <translation tag="Save writes the shaper to your printer." zh="点按“保存”将整形器写入打印机。"/>
-  <translation tag="Save writes these values to the extruder&apos;s config section and restarts Klipper. Keep runs them until the next restart." zh="保存会将这些值写入挤出机配置段并重启 Klipper。保留则使用这些值直到下次重启。"/>
+  <translation tag="Save writes these values to the extruder&apos;s config section. Keep runs them until the next restart." zh="保存会将这些值写入挤出机配置段。保留则使用这些值直到下次重启。"/>
   <translation tag="Save {}" zh="保存 {}"/>
   <translation tag="Save {} mm for {}? Other materials keep their own offsets." zh="保存 {} mm 到 {}？其他材料保持各自的偏移。"/>
   <translation tag="Saved" zh="已保存"/>
@@ -5080,6 +5089,7 @@
   <translation tag="Saves to Klipper config and restarts Klipper." zh="保存到 Klipper 配置并重启 Klipper。"/>
   <translation tag="Saves to Klipper config and restarts firmware." zh="保存到 Klipper 配置并重启固件。"/>
   <translation tag="Saves to Spoolman spool #{}" zh="保存到 Spoolman 料盘 #{}"/>
+  <translation tag="Saves to the printer config, for every filament." zh="保存到打印机配置，适用于所有耗材。"/>
   <translation tag="Saves to {}." zh="将保存到{}。"/>
   <translation tag="Saves when the filament operation finishes." zh="耗材操作完成后保存。"/>
   <translation tag="Saves when the filament operation on {} finishes." zh="{} 的耗材操作完成后保存。"/>
@@ -5149,12 +5159,15 @@
   <translation tag="Scroll Buttons" zh="滚动按钮"/>
   <translation tag="Scroll Engage Distance" zh="滚动触发距离"/>
   <translation tag="Scroll Guard" zh="滚动保护"/>
+  <translation tag="Search %zu spool..." zh="搜索 %zu 个料盘..."/>
+  <translation tag="Search %zu spools..." zh="搜索 %zu 个料盘..."/>
   <translation tag="Search brand or product..." zh="搜索品牌或产品..."/>
   <translation tag="Search filename..." zh="搜索文件名..."/>
   <translation tag="Search printers..." zh="搜索打印机..."/>
   <translation tag="Search spools..." zh="搜索料盘..."/>
   <translation tag="Search vendors..." zh="搜索供应商…"/>
   <translation tag="Search widgets..." zh="搜索小组件..."/>
+  <translation tag="Searching SpoolmanDB..." zh="正在搜索 SpoolmanDB..."/>
   <translation tag="Searching..." zh="搜索中..."/>
   <translation tag="Seat" zh="装上"/>
   <translation tag="Seat a tool by hand" zh="手动安装工具"/>
@@ -5170,7 +5183,7 @@
   <translation tag="Section Detail" zh="区域详情"/>
   <translation tag="Section [{2}] needs the setting &apos;{1}&apos;, and the configuration does not have it." zh="段 [{2}] 需要设置 &apos;{1}&apos;，但配置中没有。"/>
   <translation tag="Security" zh="安全"/>
-  <translation tag="See exactly what data will be sent" zh="查看将发送的确切数据"/>
+  <translation tag="See or delete your telemetry data" zh="查看或删除遥测数据"/>
   <translation tag="See results" zh="查看结果"/>
   <translation tag="See the log" zh="请查看日志"/>
   <translation tag="See the quick tour of HelixScreen again" zh="再次查看 HelixScreen 的快速漫游"/>
@@ -5181,7 +5194,6 @@
   <translation tag="Select Sensor" zh="选择传感器"/>
   <translation tag="Select Sensors" zh="选择传感器"/>
   <translation tag="Select Slot" zh="选择槽位"/>
-  <translation tag="Select Spool" zh="选择料盘"/>
   <translation tag="Select a filament slot to load" zh="选择要加载的耗材槽位"/>
   <translation tag="Select a valid number" zh="请选择有效编号"/>
   <translation tag="Select a valid number ({}-{})" zh="请选择有效编号（{}-{}）"/>
@@ -5246,7 +5258,6 @@
   <translation tag="Session Start" zh="会话开始"/>
   <translation tag="Set " zh="设置 "/>
   <translation tag="Set %s to %s" zh="将 %s 设置为 %s"/>
-  <translation tag="Set Active" zh="设为活动"/>
   <translation tag="Set PIN" zh="设置 PIN"/>
   <translation tag="Set Up WiFi" zh="设置 WiFi"/>
   <translation tag="Set a drying temperature and a duration, then start again." zh="请设置烘干温度和时长，然后重新开始。"/>
@@ -5273,7 +5284,7 @@
   <translation tag="Set up" zh="设置"/>
   <translation tag="Set up your label printer in Settings" zh="在设置中配置标签打印机"/>
   <translation tag="Set what is really selected and loaded. Nothing moves." zh="设置实际选择和加载的状态。不会移动任何部件。"/>
-  <translation tag="Sets the default for every filament on this extruder, and restarts Klipper." zh="设置此挤出机上所有耗材的默认值，并重启Klipper。"/>
+  <translation tag="Sets the default for every filament on this extruder." zh="设置此挤出机上所有耗材的默认值。"/>
   <translation tag="Sets the default for every filament on this extruder. A spool&apos;s or lane&apos;s saved value replaces it while that spool is loaded." zh="设置此挤出机上所有耗材的默认值。料盘或耗材通道已保存的值会在该料盘装载期间取代它。"/>
   <translation tag="Sets the printer up for work by hand.&#10;&#10;- The chamber light turns on and stays on.&#10;- Heaters turn off and the motors are released.&#10;- The toolhead stays powered: switch the printer off before unplugging anything.&#10;- Tap Service Mode again to leave." zh="为手动作业准备打印机。&#10;&#10;- 腔体灯打开并保持常亮。&#10;- 加热器关闭，电机释放。&#10;- 工具头仍然通电：拔出任何部件前请先关闭打印机电源。&#10;- 再次点按检修模式即可退出。"/>
   <translation tag="Setting the nozzle height" zh="正在设置喷嘴高度"/>
@@ -5350,6 +5361,7 @@
   <translation tag="Single object" zh="单个对象"/>
   <translation tag="Single toggle macro. State is not tracked." zh="单个切换宏。不跟踪状态。"/>
   <translation tag="Size" zh="大小"/>
+  <translation tag="Size, empty weight, price, location, lot, notes" zh="规格、空盘重量、价格、位置、批次、备注"/>
   <translation tag="Skew" zh="偏斜"/>
   <translation tag="Skew and shrinkage" zh="偏斜与收缩"/>
   <translation tag="Skew correction may be different" zh="偏斜校正可能不同"/>
@@ -5458,7 +5470,6 @@
   <translation tag="Spool Tag Reader" zh="料盘标签读卡器"/>
   <translation tag="Spool Weight (g)" zh="料盘重量（克）"/>
   <translation tag="Spool archived" zh="料盘已归档"/>
-  <translation tag="Spool created successfully" zh="料盘创建成功"/>
   <translation tag="Spool deleted" zh="料盘已删除"/>
   <translation tag="Spool detected: {}" zh="检测到料盘：{}"/>
   <translation tag="Spool is empty, archive it" zh="料盘已空，归档"/>
@@ -5467,6 +5478,7 @@
   <translation tag="Spool motor" zh="料盘电机"/>
   <translation tag="Spool saved" zh="料盘已保存"/>
   <translation tag="Spool scanned" zh="已扫描料盘"/>
+  <translation tag="Spool size (g)" zh="料盘规格 (g)"/>
   <translation tag="Spool switching per tool and lane" zh="按工具和耗材通道切换料盘"/>
   <translation tag="Spool tag read: {}" zh="已读取料盘标签：{}"/>
   <translation tag="Spool wt (g)" zh="料盘重量 (g)"/>
@@ -5485,6 +5497,8 @@
   <translation tag="Spoolman is offline, so brand and material can&apos;t be saved." zh="Spoolman 离线，无法保存品牌和材料。"/>
   <translation tag="Spoolman is offline. Brand and material can change once it&apos;s back." zh="Spoolman 离线。恢复后可更改品牌和材料。"/>
   <translation tag="Spoolman is set up through your printer&apos;s firmware, not on this screen." zh="Spoolman 通过打印机固件设置，而不是在此屏幕上设置。"/>
+  <translation tag="Spoolman kept the new brand; a retry reuses it." zh="新品牌已保留在 Spoolman 中；重试时会复用。"/>
+  <translation tag="Spoolman kept the new filament; a retry reuses it." zh="新耗材已保留在 Spoolman 中；重试时会复用。"/>
   <translation tag="Spoolman needs a brand for this filament." zh="Spoolman 需要该耗材的品牌。"/>
   <translation tag="Spoolman needs a color for this filament." zh="Spoolman 需要该耗材的颜色。"/>
   <translation tag="Spoolman needs a material for this filament." zh="Spoolman 需要该耗材的材料。"/>
@@ -5493,6 +5507,7 @@
   <translation tag="Spoolman support is off in Happy Hare" zh="Happy Hare 中的 Spoolman 支持已关闭"/>
   <translation tag="Spoolman unavailable — filament weights may be stale" zh="Spoolman不可用 — 耗材重量可能已过期"/>
   <translation tag="Spoolman was not configured." zh="Spoolman 未配置。"/>
+  <translation tag="SpoolmanDB did not answer." zh="SpoolmanDB 未响应。"/>
   <translation tag="SpoolmanDB search failed" zh="SpoolmanDB 搜索失败"/>
   <translation tag="Spools" zh="料盘"/>
   <translation tag="Spools Used on This Printer" zh="本打印机用过的料盘"/>
@@ -5735,6 +5750,7 @@
   <translation tag="Tap the bed&apos;s front-right corner" zh="点击热床的右前角"/>
   <translation tag="Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d" zh="点击十字准星（第 %1$d 个点，共 3 个）— 触摸 %2$d / %3$d"/>
   <translation tag="Tap the highest number whose lines are still joined" zh="点选线条仍然连在一起的方块中最大的数字"/>
+  <translation tag="Tap the last V that is filled to its tip" zh="点击最后一个填充到尖端的 V 形"/>
   <translation tag="Tap the light" zh="点击灯"/>
   <translation tag="Tap the nozzle tip" zh="点击喷嘴尖端"/>
   <translation tag="Tap the part cooling fan" zh="点击零件冷却风扇"/>
@@ -5776,7 +5792,6 @@
   <translation tag="Temporary adjustment for this print" zh="此打印的临时调整"/>
   <translation tag="Temporary adjustment for this print, unless saved on Controls panel" zh="此打印的临时调整，除非在控制面板上保存"/>
   <translation tag="Temporary for this print; a tool change resets it" zh="仅限此打印的临时调整；换工具会将其重置"/>
-  <translation tag="Temps" zh="温度"/>
   <translation tag="Tension Belts" zh="张紧皮带"/>
   <translation tag="Tensioner: {}" zh="张紧器：{}"/>
   <translation tag="Tensioning belts..." zh="正在张紧皮带..."/>
@@ -6039,6 +6054,7 @@
   <translation tag="The heater will cycle on and off several times." zh="加热器将多次开关循环。"/>
   <translation tag="The height where the left side is cleanest, then where the front is." zh="左侧最干净的高度，然后是前面最干净的高度。"/>
   <translation tag="The helper macros are installed and activate after Klipper restarts." zh="帮助宏已安装，将在 Klipper 重启后启用。"/>
+  <translation tag="The highest patch is clean, and the test cannot go higher on this printer." zh="最高的一块也很好，但此打印机无法测试更高的值。"/>
   <translation tag="The highest patch is clean, so the real limit may be higher. Print again to test above it." zh="最高的一块也很好，实际上限可能更高。请再次打印以测试更高的值。"/>
   <translation tag="The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream." zh="主机未能及时向控制板发送移动指令，通常是因为负载过高：CPU 或交换空间占用高、SD 卡太慢、电源不稳，或正在推送摄像头视频流。"/>
   <translation tag="The host heard nothing from this board for several seconds: a loose or failed USB or CAN cable, the board losing power, or a CAN bus without termination." zh="主机已有数秒未收到此主板的任何消息：USB 或 CAN 线缆松动或损坏、主板断电，或 CAN 总线缺少终端电阻。"/>
@@ -6046,6 +6062,7 @@
   <translation tag="The label didn&apos;t print: {}" zh="标签未打印：{}"/>
   <translation tag="The lane did not reach the toolhead" zh="耗材通道未到达工具头"/>
   <translation tag="The lane did not switch toolheads, so nothing was loaded" zh="耗材通道未切换工具头，因此未装入任何耗材"/>
+  <translation tag="The lane did not take the value." zh="耗材通道未接受该值。"/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." zh="耗材通道将忘记此料盘。不会卸载耗材。"/>
   <translation tag="The lane is empty and ready for a new spool." zh="耗材通道已空，可放入新料盘。"/>
   <translation tag="The lane is loaded. Resume the print?" zh="耗材通道已加载。恢复打印?"/>
@@ -6170,6 +6187,7 @@
   <translation tag="The printer did not say whether it is printing. Try again." zh="打印机未报告是否正在打印。请重试。"/>
   <translation tag="The printer did not start the print." zh="打印机未开始打印。"/>
   <translation tag="The printer did not start the tower." zh="打印机未启动测试塔。"/>
+  <translation tag="The printer does not report its pressure advance." zh="打印机未报告其压力提前值。"/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." zh="打印机不认识此材料，因此无限料盘无法为其配对。"/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." zh="打印机在角落挤出并重复，直到读数一致为止。你无需用肉眼判断任何东西。"/>
   <translation tag="The printer extrudes slowly, then you measure again" zh="打印机缓慢挤出，然后重新测量"/>
@@ -6335,6 +6353,7 @@
   <translation tag="The timelapse plugin is installed. Making videos also needs ffmpeg, which is not installed on this printer." zh="延时摄影插件已安装。生成视频还需要 ffmpeg，但此打印机上没有安装它。"/>
   <translation tag="The tool change under way finished, and the tool was not parked" zh="正在进行的换工具已完成，工具未停放"/>
   <translation tag="The tool change under way finished, and {} was not put back on the carriage" zh="正在进行的换工具已完成，{}未放回打印头"/>
+  <translation tag="The tool left the carriage." zh="工具已离开滑车。"/>
   <translation tag="The tool list is read when HelixScreen connects. Restart now to apply the change." zh="工具列表在 HelixScreen 连接时读取。立即重启以应用更改。"/>
   <translation tag="The tool map on the printer changed since you opened this. Apply replaces it with yours. Reload starts over from the printer&apos;s map." zh="打开后打印机上的工具映射已更改。应用会用你的替换它。重新加载会从打印机的映射重新开始。"/>
   <translation tag="The toolhead drives into the cutter to find its position" zh="工具头移动到切刀处以确定其位置"/>
@@ -6376,6 +6395,8 @@
   <translation tag="The updater couldn&apos;t download or verify the release. Try again later." zh="更新程序无法下载或验证该版本。请稍后重试。"/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." zh="更新程序无法连接 WiFi。WiFi 恢复后请重试。"/>
   <translation tag="The updater stopped. Try the update again." zh="更新程序已停止。请重新尝试更新。"/>
+  <translation tag="The usual range for direct drive" zh="直驱的常用范围"/>
+  <translation tag="The usual range with a Bowden tube" zh="使用 Bowden 管的常用范围"/>
   <translation tag="The usual speeds for outer walls" zh="外墙的常用速度"/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." zh="重量已保存到耗材通道，但未保存到料盘注册表。"/>
   <translation tag="The {0} motor was not measured: {1}." zh="{0} 电机未测量：{1}。"/>
@@ -6403,6 +6424,7 @@
   <translation tag="These tools have no matching filament loaded:" zh="以下工具未加载匹配的耗材："/>
   <translation tag="These would explain the result. Saving restarts Klipper." zh="这些可以解释该结果。保存会重启 Klipper。"/>
   <translation tag="Thin lines, dark slits" zh="线条变细，有黑色缝隙"/>
+  <translation tag="Thin slits at the tip" zh="尖端有细缝"/>
   <translation tag="Third" zh="第三次"/>
   <translation tag="This .3mf has no sliced plate to print." zh="此 .3mf 中没有可打印的已切片板。"/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." zh="此 .3mf 需要先转换为 G-code 才能加入队列。请直接从这里打印。"/>
@@ -6426,6 +6448,7 @@
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." zh="此检查会沿每条皮带路径运行 Klipper 的共振测试，并比较两个响应。平衡的皮带会给出形状相同、峰值位于相同频率的曲线。&#10;&#10;每次扫频需要几分钟并会移动工具头；运行期间请远离打印机。"/>
   <translation tag="This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again." zh="这会清除所有无限料盘备用设置。在重新设置无限料盘之前，耗材用尽时打印将停止。"/>
   <translation tag="This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand." zh="本次冷拉清理使用此工具头中已装载的耗材。挤出机及耗材路径顶部必须能用手够到。"/>
+  <translation tag="This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard&apos;s copy expires within 90 days. Public crash reports and totals with no device ID stay. This can&apos;t be undone." zh="这会删除本设备发送过的遥测数据和调试包，并关闭共享。仪表板上的副本会在 90 天内过期。公开的崩溃报告和不含设备 ID 的数据会保留。此操作无法撤销。"/>
   <translation tag="This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen." zh="此设备没有有线网络连接。关闭 WiFi 后，只能在此界面重新开启。"/>
   <translation tag="This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a &quot;Timer Too Close&quot; error or restart mid-test. Continue anyway?" zh="此设备仅有 {} MB 内存。共振校准会占用大量内存，可能导致打印机固件报告 &quot;Timer Too Close&quot; 错误或在测试中途重启。仍要继续吗？"/>
   <translation tag="This device has very little RAM. Resonance calibration is memory-intensive and may cause a &quot;Timer Too Close&quot; error. Continue anyway?" zh="此设备内存极少。共振校准会占用大量内存，可能导致 &quot;Timer Too Close&quot; 错误。仍要继续吗？"/>
@@ -6494,10 +6517,12 @@
   <translation tag="This printer has no timelapse recording" zh="此打印机没有延时摄影录制功能"/>
   <translation tag="This printer has no timezone, so its clock reads UTC. Pick yours." zh="此打印机未设置时区，时钟显示的是 UTC。请选择您的时区。"/>
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." zh="此打印机没有 {} 命令，因此无法保存 Z 偏移。"/>
+  <translation tag="This printer has too little memory to scan files." zh="此打印机内存太小，无法扫描文件。"/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." zh="这台打印机会自行保存 Z 偏移：无需保存。"/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." zh="此打印机看起来是 {}（置信度 {}%），但当前设置为 {}。错误的类型会应用不正确的打印前选项和预设。"/>
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." zh="此打印机看起来是 {}（置信度 {}%）。选择型号后会启用其打印前选项和预设。"/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." zh="此打印机使用非线性 Pressure advance 模型，经典 K 值测试塔会覆盖其中一部分。请使用非线性调校。"/>
+  <translation tag="This printer runs a nonlinear pressure advance model, which this test would overwrite." zh="此打印机使用非线性压力提前模型，本测试会将其覆盖。"/>
   <translation tag="This printer sets the active spool itself" zh="此打印机自行设置当前料盘"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" zh="此打印机的 INDX 宏缺少：{}"/>
   <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." zh="此打印机的 Klipper 版本无法安全地恢复打印。"/>
@@ -6563,6 +6588,7 @@
   <translation tag="This will reset all settings to defaults. This action cannot be undone." zh="这将把所有设置重置为默认值。此操作无法撤销。"/>
   <translation tag="This will restart Klipper firmware. Any active operations will be interrupted." zh="将重启Klipper固件。所有正在进行的操作将被中断。"/>
   <translation tag="This will restart Klipper." zh="这将重启 Klipper。"/>
+  <translation tag="This will restart Klipper. The running print will be lost." zh="这将重启 Klipper。正在进行的打印将会丢失。"/>
   <translation tag="This will restore the default jog step distances for all three modes." zh="这将把全部三种模式的移动步进距离恢复为默认值。"/>
   <translation tag="This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect." zh="这将保存 Z 偏移并重启 Klipper 以写入配置。打印机将短暂断开连接。"/>
   <translation tag="This writes the tool offsets to the printer&apos;s config and restarts Klipper, which takes a few seconds. Until then they apply only to this session." zh="这会将工具偏移写入打印机配置并重启 Klipper，需要几秒钟。在此之前，它们仅在本次会话中生效。"/>
@@ -6950,9 +6976,10 @@
   <translation tag="Use Android native keyboard for text input" zh="使用 Android 原生键盘进行文本输入"/>
   <translation tag="Use Another Toolhead" zh="使用另一个工具头"/>
   <translation tag="Use DHCP" zh="使用 DHCP"/>
+  <translation tag="Use Filament" zh="使用此耗材"/>
   <translation tag="Use G10/G11 firmware retraction" zh="使用 G10/G11 固件回抽"/>
   <translation tag="Use Hyperlapse" zh="使用超延时"/>
-  <translation tag="Use Measured Color" zh="使用实测颜色"/>
+  <translation tag="Use Measured" zh="使用实测值"/>
   <translation tag="Use New Address" zh="使用新地址"/>
   <translation tag="Use Scan" zh="使用扫描"/>
   <translation tag="Use Settings Instead" zh="改用设置"/>
@@ -6961,7 +6988,7 @@
   <translation tag="Use an existing spool?" zh="使用现有线轴？"/>
   <translation tag="Use as bypass" zh="用作旁路"/>
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
-  <translation tag="Use for Next Load" zh="用于下次加载"/>
+  <translation tag="Use for {}" zh="用于 {}"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
   <translation tag="Use the default" zh="使用默认值"/>
   <translation tag="Use the home layout set on the printer&apos;s own screen" zh="使用打印机自身屏幕上设置的主屏幕布局"/>
@@ -6969,6 +6996,8 @@
   <translation tag="Use {0} / {1}" zh="使用 {0} / {1}"/>
   <translation tag="Use {:.1f} mm" zh="使用 {:.1f} mm"/>
   <translation tag="Use {}" zh="使用 {}"/>
+  <translation tag="Use {} in" zh="将{}用于"/>
+  <translation tag="Use..." zh="使用..."/>
   <translation tag="Used for spools without a price in Spoolman. Set the same currency Spoolman uses." zh="用于 Spoolman 中没有价格的料盘。请设置与 Spoolman 相同的货币。"/>
   <translation tag="Used when a material has no entry" zh="材料没有条目时使用"/>
   <translation tag="User Guide" zh="用户指南"/>
@@ -6989,7 +7018,6 @@
   <translation tag="Velocity and acceleration limits" zh="速度和加速度限制"/>
   <translation tag="Vendor" zh="供应商"/>
   <translation tag="Vendor Name" zh="供应商名称"/>
-  <translation tag="Vendor already exists" zh="供应商已存在"/>
   <translation tag="Vendor:" zh="供应商："/>
   <translation tag="Verify" zh="验证"/>
   <translation tag="Verifying SHA256 checksum..." zh="正在验证 SHA256 校验和..."/>
@@ -7396,6 +7424,7 @@
   <translation tag="helixscreen.env ignored: untrusted symlink chain" zh="已忽略 helixscreen.env：符号链接链不受信任"/>
   <translation tag="helixscreen.env ignored: writable by other users" zh="已忽略 helixscreen.env：其他用户可写入"/>
   <translation tag="helixscreen.env ignored: {}" zh="已忽略 helixscreen.env：{}"/>
+  <translation tag="here now" zh="当前在此"/>
   <translation tag="homes, then moves fast" zh="先回零，再快速移动"/>
   <translation tag="homes, then probes" zh="先回零，再探测"/>
   <translation tag="hotend" zh="热端"/>
@@ -7431,7 +7460,6 @@
   <translation tag="needs" zh="需要"/>
   <translation tag="needs a caliper" zh="需要卡尺"/>
   <translation tag="needs a caliper and a marker" zh="需要卡尺和标记工具"/>
-  <translation tag="needs about 1 kg" zh="需要约 1 kg"/>
   <translation tag="needs approval" zh="需要批准"/>
   <translation tag="needs you" zh="需要您参与"/>
   <translation tag="never" zh="从未"/>
@@ -7470,6 +7498,7 @@
   <translation tag="printer.cfg could not be read, so the start macro was not checked." zh="无法读取 printer.cfg，因此未检查启动宏。"/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." zh="无法读取 printer.cfg。请检查 config 文件夹，然后重试。"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" zh="printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"/>
+  <translation tag="printing" zh="打印中"/>
   <translation tag="prints" zh="打印次数"/>
   <translation tag="pulling..." zh="张紧中..."/>
   <translation tag="range {:.3f} mm" zh="范围 {:.3f} mm"/>
@@ -7558,6 +7587,7 @@
   <translation tag="{2}" zh="{2}"/>
   <translation tag="{:.0f} g left" zh="剩余 {:.0f} g"/>
   <translation tag="{:.0f} g of {} · {}%" zh="{:.0f} g / {} · {}%"/>
+  <translation tag="{:.0f} of {:.0f} g" zh="{:.0f} / {:.0f} g"/>
   <translation tag="{:.0f}% similar" zh="相似度 {:.0f}%"/>
   <translation tag="{:.0f}-{:.0f} Hz sweep" zh="{:.0f}-{:.0f} Hz 扫频"/>
   <translation tag="{:.0f}-{:.0f} Hz · about {} min" zh="{:.0f}-{:.0f} Hz · 约 {} 分钟"/>
@@ -7689,6 +7719,7 @@
   <translation tag="{} kept changing while saving" zh="{} 在保存过程中一直在变化"/>
   <translation tag="{} kept crashing the panel; pick a printer to connect" zh="{} 反复导致屏幕崩溃，请选择要连接的打印机"/>
   <translation tag="{} kept crashing the panel; switched back to {}" zh="{} 反复导致屏幕崩溃，已切换回 {}"/>
+  <translation tag="{} kg or more" zh="{} kg 或以上"/>
   <translation tag="{} left" zh="剩余 {}"/>
   <translation tag="{} left to check" zh="还剩 {} 项待确认"/>
   <translation tag="{} lines in helixscreen.env were ignored" zh="helixscreen.env 中有 {} 行被忽略"/>
@@ -7809,6 +7840,9 @@
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." zh="±{:.2f} mm。数值太小，无法与测量误差区分。"/>
   <translation tag="· changed" zh="· 已更改"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." zh="• 警告色：读数与耗材应在的位置不符。"/>
+  <translation tag="• At {}, from your last sliced print&apos;s walls." zh="• {}，取自你上次切片打印的外墙。"/>
+  <translation tag="• At {}, the most this filament&apos;s max flow allows." zh="• {}，此耗材最大流量允许的上限。"/>
+  <translation tag="• At {}: no sliced print to take a speed from." zh="• {}：没有可参考速度的切片打印。"/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." zh="• 低于 100%：挤出机拉入的少于齿轮送出的。"/>
   <translation tag="• Clicking near the end is normal. You can cancel then and still pick." zh="• 接近结束时有跳齿声是正常的。此时可以取消，仍可选择。"/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." zh="• 已禁用：在重新启用前将被忽略，固件会记住此设置。"/>
@@ -7818,8 +7852,10 @@
   <translation tag="• Look for fine, even vertical lines." zh="• 查找细而均匀的竖线。"/>
   <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." zh="• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。"/>
   <translation tag="• Numbers are mm/s, as on the part." zh="• 数字单位为 mm/s，与零件上一致。"/>
+  <translation tag="• Prints a row of Vs, each at its own value. You tap the one with the best tip." zh="• 打印一排 V 形，每个使用不同的值。点击尖端最好的那个。"/>
   <translation tag="• Prints labeled patches, each at a higher flow. You tap the best one." zh="• 打印带标签的方块，流量依次提高。点选最好的一块。"/>
   <translation tag="• Prints one part with six labeled bands, each at its own speed. You tap the clean ones." zh="• 打印一个有六段标签区域的零件，每段速度不同。点选干净的。"/>
   <translation tag="• Ripples right after a corner do not count." zh="• 转角后紧接着的波纹不算。"/>
+  <translation tag="• Turn the sides without numbers in the light. Lines show only at some angles." zh="• 在光线下转动没有数字的侧面。纹路只在某些角度可见。"/>
   <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." zh="• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。"/>
 </translations>

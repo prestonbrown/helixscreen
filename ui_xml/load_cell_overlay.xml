@@ -44,7 +44,9 @@
           <cal_intro_step name="load_cell_step_2" number="3" text="Enter its weight"/>
         </calibration_intro-settings>
         <calibration_intro-badges>
-          <cal_intro_badge name="load_cell_badge_weight" text="needs about 1 kg"/>
+          <cal_intro_badge name="load_cell_badge_weight" bind="load_cell_weight">
+            <bind_flag_if_eq subject="load_cell_has_weight" flag="hidden" ref_value="0"/>
+          </cal_intro_badge>
         </calibration_intro-badges>
       </calibration_intro>
     </lv_obj>

@@ -7909,6 +7909,7 @@ translations:
   '{} is not available on this device. Printing original file.': '此设备不支持{}。将打印原始文件。'
   '{} is not heating': '{} 未加热'
   '{} is not set up on this printer': '{} 未在此打印机上设置'
+  '{} kg or more': "{} kg 或以上"
   '{} left': '剩余 {}'
   '{} left to check': '还剩 {} 项待确认'
   '{} lines in helixscreen.env were ignored': 'helixscreen.env 中有 {} 行被忽略'
@@ -8145,5 +8146,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "例如：一卷平放的整盘耗材，用厨房秤称过重量。"
   "Put a known weight in the middle": "将已知重量的物体放在中央"
   "Enter its weight": "输入它的重量"
-  "needs about 1 kg": "需要约 1 kg"
   "Calibrate the load cell first.": "请先校准称重传感器。"

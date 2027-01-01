@@ -7869,6 +7869,7 @@ translations:
   '{} is not available on this device. Printing original file.': '{} is not available on this device. Printing original file.'
   '{} is not heating': '{} is not heating'
   '{} is not set up on this printer': '{} is not set up on this printer'
+  '{} kg or more': "{} kg or more"
   '{} left': '{} left'
   '{} left to check': '{} left to check'
   '{} lines in helixscreen.env were ignored': '{} lines in helixscreen.env were ignored'
@@ -8083,5 +8084,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "For example, a full spool on its side, weighed on a kitchen scale."
   "Put a known weight in the middle": "Put a known weight in the middle"
   "Enter its weight": "Enter its weight"
-  "needs about 1 kg": "needs about 1 kg"
   "Calibrate the load cell first.": "Calibrate the load cell first."

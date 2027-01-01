@@ -7909,6 +7909,7 @@ translations:
   '{} is not available on this device. Printing original file.': 'このデバイスでは {} を利用できません。元のファイルを印刷します。'
   '{} is not heating': '{} が加熱していません'
   '{} is not set up on this printer': '{} はこのプリンターで設定されていません'
+  '{} kg or more': "{} kg以上"
   '{} left': '残り {}'
   '{} left to check': '残り{}項目'
   '{} lines in helixscreen.env were ignored': 'helixscreen.env の{}行が無視されました'
@@ -8145,5 +8146,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "例: 寝かせた満杯のスプールをキッチンスケールで量ったもの。"
   "Put a known weight in the middle": "重さの分かる物を中央に置く"
   "Enter its weight": "その重さを入力する"
-  "needs about 1 kg": "約1 kgが必要"
   "Calibrate the load cell first.": "先にロードセルをキャリブレーションしてください。"

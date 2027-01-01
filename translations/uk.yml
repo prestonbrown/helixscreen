@@ -7864,6 +7864,7 @@ translations:
   '{} is not available on this device. Printing original file.': ''
   '{} is not heating': ''
   '{} is not set up on this printer': ''
+  '{} kg or more': ''
   '{} left': ''
   '{} left to check': ''
   '{} lines in helixscreen.env were ignored': ''
@@ -8081,5 +8082,4 @@ translations:
   "For example, a full spool on its side, weighed on a kitchen scale.": "Наприклад, повна котушка плазом, зважена на кухонних вагах."
   "Put a known weight in the middle": "Поставте вантаж відомої ваги в центр"
   "Enter its weight": "Введіть його вагу"
-  "needs about 1 kg": "потрібно близько 1 кг"
   "Calibrate the load cell first.": "Спочатку відкалібруйте тензодатчик."
