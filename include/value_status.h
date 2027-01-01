@@ -44,9 +44,6 @@ constexpr ValueStatus maintenance_status(double used_fraction) {
                                    : ValueStatus::Normal;
 }
 
-/// Free space on the gcodes disk below which the host is Warn.
-constexpr int kDiskLowFreeMb = 500;
-
 /// What the host-health judgement reads. A reading the printer does not report stays at
 /// its default, and a metric at its default is never judged.
 struct HostHealthInput {
@@ -57,7 +54,7 @@ struct HostHealthInput {
     int mcu_max_load_pct = -1; ///< the busiest MCU's load, -1 = none reported
     /// Some MCU's cumulative retransmit count is higher than at the previous sample.
     bool mcu_retransmits_rose = false;
-    int disk_free_mb = -1; ///< free space on the gcodes disk, -1 = not reported
+    bool disk_low = false; ///< the gcodes disk is short of space (storage::space_level)
 };
 
 /// The metric that put the host at its status; None while everything is Normal.
@@ -82,8 +79,8 @@ constexpr uint32_t kThrottleSinceBootMask = 0x000F0000;
 
 /// Worst of the host and MCU rules: load >= 70% Warn and >= 90% Danger for the host CPU
 /// and for each MCU, CPU temperature >= 70 C Warn and >= 80 C Danger, a throttle "now"
-/// bit Danger and an "occurred since boot" bit Warn, any MCU retransmit rise Warn, disk
-/// free below kDiskLowFreeMb Warn. When metrics tie at the worst status the one earlier
+/// bit Danger and an "occurred since boot" bit Warn, any MCU retransmit rise Warn, a low
+/// gcodes disk Warn. When metrics tie at the worst status the one earlier
 /// in HealthCause order wins, so the answer does not flicker between them.
 constexpr HostHealthStatus host_health_status(const HostHealthInput& in) {
     HostHealthStatus worst;
@@ -112,9 +109,7 @@ constexpr HostHealthStatus host_health_status(const HostHealthInput& in) {
     consider(by_load(in.mcu_max_load_pct), HealthCause::McuLoad);
     consider(in.mcu_retransmits_rose ? ValueStatus::Warn : ValueStatus::Normal,
              HealthCause::McuRetransmit);
-    consider(in.disk_free_mb >= 0 && in.disk_free_mb < kDiskLowFreeMb ? ValueStatus::Warn
-                                                                      : ValueStatus::Normal,
-             HealthCause::DiskFree);
+    consider(in.disk_low ? ValueStatus::Warn : ValueStatus::Normal, HealthCause::DiskFree);
     return worst;
 }
 

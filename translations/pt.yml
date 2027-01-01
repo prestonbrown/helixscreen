@@ -199,6 +199,7 @@ translations:
   0 slots: '{0} Slots'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm direct drive, 4-6mm bowden'
   '0°': '0°'
+  1 GB: '1 GB'
   1 Hardware Issue: '1 problema de hardware'
   1 Issue Detected: '1 problema detectado'
   '1 day ago': 'há 1 dia'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 segundos
   180°: 180°
   180° Upside Down: 180° invertido
+  2 GB: '2 GB'
   2 min: '2 min'
   2 minutes: 2 minutos
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. No PRINT_START, depois do homing e da sondagem e antes do seu próprio passo de malha, adicione esta linha:"
@@ -256,6 +258,7 @@ translations:
   24 Hour: 24 horas
   24-hour: 24 horas
   24H: '24 H'
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° no sentido horário
   2D Heatmap: Mapa de calor 2D
@@ -276,8 +279,10 @@ translations:
   3MF conversions: 'Conversões 3MF'
   4. Paper should move but with resistance: 4. O papel deve se mover, mas com resistência
   4. Repeat until bed is level: 4. Repita até a mesa estar nivelada
+  5 GB: '5 GB'
   5 min: '5 min'
   5 minutes: 5 minutos
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60 segundos
@@ -3472,6 +3477,7 @@ translations:
   Loud at times.: Barulhento às vezes.
   Low: "Baixa"
   Low Memory: Pouca Memória
+  Low storage warning: 'Aviso de pouco armazenamento'
   Lower: Descer
   Lower bed: "Baixar mesa"
   Lower belt: "Correia inferior"
@@ -4634,6 +4640,8 @@ translations:
   Printer recognized: "Impressora reconhecida"
   Printer reconnected before the save finished: 'A impressora reconectou-se antes de terminar de guardar'
   Printer status unknown: 'Status da impressora desconhecido'
+  'Printer storage is almost full: {} free': 'Armazenamento da impressora quase cheio: {} livres'
+  'Printer storage is low: {} free': 'Pouco armazenamento na impressora: {} livres'
   Printer type mismatch: Tipo de impressora incompatível
   'Printer:': 'Impressora:'
   'Printer: ': 'Impressora: '
@@ -7310,6 +7318,7 @@ translations:
   Warn if a door is open: Avisar se uma porta estiver aberta
   Warning: Aviso
   Warnings & errors: 'Avisos e erros'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Avisa quando o espaço livre está acabando. Automático: 500 MB, ou 10% em armazenamento pequeno.'
   Watch: 'Observar'
   Watch and control this screen from a browser: 'Ver e controlar esta tela a partir de um navegador'
   Watch it on the print status screen. This screen comes back when it ends.: Acompanhe na tela de status da impressão. Esta tela volta quando terminar.

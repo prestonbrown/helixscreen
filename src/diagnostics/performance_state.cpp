@@ -55,6 +55,7 @@ void PerformanceState::init_subjects() {
     UI_MANAGED_SUBJECT_INT(s_host_mem_free_mb_, 0, "perf_host_mem_free_mb", subjects_);
     UI_MANAGED_SUBJECT_INT(s_host_mem_pct_used_, 0, "perf_host_mem_pct_used", subjects_);
     UI_MANAGED_SUBJECT_INT(s_host_mem_present_, 0, "perf_host_mem_present", subjects_);
+    UI_MANAGED_SUBJECT_INT(s_host_disk_total_mb_, 0, "perf_host_disk_total_mb", subjects_);
     UI_MANAGED_SUBJECT_INT(s_host_disk_free_mb_, 0, "perf_host_disk_free_mb",
                            subjects_); // SUBJECT_OK: read by name in HostHealthWidget
     UI_MANAGED_SUBJECT_INT(s_host_disk_present_, 0, "perf_host_disk_present", subjects_);
@@ -180,6 +181,9 @@ void PerformanceState::apply_sample(const PerfSample& s) {
     set_present(s_host_mem_present_,
                 s.host_mem_free_mb.has_value() && s.host_mem_pct_used.has_value());
 
+    if (s.host_disk_total_mb) {
+        lv_subject_set_int(&s_host_disk_total_mb_, static_cast<int>(*s.host_disk_total_mb));
+    }
     if (s.host_disk_free_mb) {
         lv_subject_set_int(&s_host_disk_free_mb_, static_cast<int>(*s.host_disk_free_mb));
         lv_subject_set_string(&s_host_disk_free_text_,

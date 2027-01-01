@@ -3,9 +3,14 @@
   <translation tag="+ New &quot;{}&quot;" en-GB="+ New &quot;{}&quot;"/>
   <translation tag="+ New Brand" en-GB="+ New Brand"/>
   <translation tag="+ New Filament" en-GB="+ New Filament"/>
+  <translation tag="1 GB" en-GB="1 GB"/>
+  <translation tag="2 GB" en-GB="2 GB"/>
   <translation tag="2. Jog X and Y until the nozzle is centered over the chute opening" en-GB="2. Jog X and Y until the nozzle is centred over the chute opening"/>
   <translation tag="2. Jog Y until the nozzle is centered over the chute opening" en-GB="2. Jog Y until the nozzle is centred over the chute opening"/>
   <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" en-GB="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:"/>
+  <translation tag="250 MB" en-GB="250 MB"/>
+  <translation tag="5 GB" en-GB="5 GB"/>
+  <translation tag="500 MB" en-GB="500 MB"/>
   <translation tag="A spool needs a color." en-GB="A spool needs a colour."/>
   <translation tag="ASA" en-GB="ASA"/>
   <translation tag="Add It for Me" en-GB="Add It for Me"/>
@@ -114,6 +119,7 @@
   <translation tag="Load canceled: the active tool changed" en-GB="Load cancelled: the active tool changed"/>
   <translation tag="Load cell" en-GB="Load cell"/>
   <translation tag="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings." en-GB="Local network access is off: allow HelixScreen&apos;s Nearby devices permission in Android settings."/>
+  <translation tag="Low storage warning" en-GB="Low storage warning"/>
   <translation tag="MOTION &amp; LEVELING" en-GB="MOTION &amp; LEVELLING"/>
   <translation tag="Macro for physical bed leveling (QGL/Z-Tilt)" en-GB="Macro for physical bed levelling (QGL/Z-Tilt)"/>
   <translation tag="Make color, material and spool changes in Spoolman." en-GB="Make colour, material and spool changes in Spoolman."/>
@@ -155,6 +161,8 @@
   <translation tag="Print canceled" en-GB="Print cancelled"/>
   <translation tag="Printer is not ready. Please wait for initialization." en-GB="Printer is not ready. Please wait for initialisation."/>
   <translation tag="Printer power" en-GB="Printer power"/>
+  <translation tag="Printer storage is almost full: {} free" en-GB="Printer storage is almost full: {} free"/>
+  <translation tag="Printer storage is low: {} free" en-GB="Printer storage is low: {} free"/>
   <translation tag="Probe the screws" en-GB="Probe the screws"/>
   <translation tag="Put a known weight in the middle" en-GB="Put a known weight in the middle"/>
   <translation tag="Put this preset back to its default filament?" en-GB="Put this preset back to its default filament?"/>
@@ -245,6 +253,7 @@
   <translation tag="Vertical Artifact Check" en-GB="Vertical Artefact Check"/>
   <translation tag="Vertical Artifact Compensation" en-GB="Vertical Artefact Compensation"/>
   <translation tag="Waiting for the hub&apos;s bowden length" en-GB="Waiting for the hub&apos;s bowden length"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." en-GB="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage."/>
   <translation tag="Weight" en-GB="Weight"/>
   <translation tag="Which analog clock to show" en-GB="Which analogue clock to show"/>
   <translation tag="WiFi initialization failed: {}" en-GB="WiFi initialisation failed: {}"/>

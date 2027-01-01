@@ -104,6 +104,7 @@
   <translation tag="0 slots" it="{0} Slot"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" it="0,4-2mm direct drive, 4-6mm bowden"/>
   <translation tag="0°" it="0°"/>
+  <translation tag="1 GB" it="1 GB"/>
   <translation tag="1 Hardware Issue" it="1 problema hardware"/>
   <translation tag="1 Issue Detected" it="1 problema rilevato"/>
   <translation tag="1 day ago" it="1 giorno fa"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" it="15 secondi"/>
   <translation tag="180°" it="180°"/>
   <translation tag="180° Upside Down" it="180° capovolto"/>
+  <translation tag="2 GB" it="2 GB"/>
   <translation tag="2 min" it="2 min"/>
   <translation tag="2 minutes" it="2 minuti"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" it="2. In PRINT_START, dopo l&apos;homing e la tastatura e prima del tuo passo di mesh, aggiungi questa riga:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" it="24 ore"/>
   <translation tag="24-hour" it="24 ore"/>
   <translation tag="24H" it="24 H"/>
+  <translation tag="250 MB" it="250 MB"/>
   <translation tag="270°" it="270°"/>
   <translation tag="270° Clockwise" it="270° in senso orario"/>
   <translation tag="2D Heatmap" it="Mappa termica 2D"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" it="Conversioni 3MF"/>
   <translation tag="4. Paper should move but with resistance" it="4. La carta dovrebbe muoversi ma con resistenza"/>
   <translation tag="4. Repeat until bed is level" it="4. Ripetere fino a quando il piano è livellato"/>
+  <translation tag="5 GB" it="5 GB"/>
   <translation tag="5 min" it="5 min"/>
   <translation tag="5 minutes" it="5 minuti"/>
+  <translation tag="500 MB" it="500 MB"/>
   <translation tag="50W" it="50W"/>
   <translation tag="5V" it="5V"/>
   <translation tag="60 seconds" it="60 secondi"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." it="A tratti rumoroso."/>
   <translation tag="Low" it="Bassa"/>
   <translation tag="Low Memory" it="Memoria insufficiente"/>
+  <translation tag="Low storage warning" it="Avviso spazio in esaurimento"/>
   <translation tag="Lower" it="Abbassa"/>
   <translation tag="Lower bed" it="Abbassa piano"/>
   <translation tag="Lower belt" it="Cinghia inferiore"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" it="Stampante riconosciuta"/>
   <translation tag="Printer reconnected before the save finished" it="La stampante si è ricollegata prima che il salvataggio finisse"/>
   <translation tag="Printer status unknown" it="Stato della stampante sconosciuto"/>
+  <translation tag="Printer storage is almost full: {} free" it="Archiviazione della stampante quasi piena: {} liberi"/>
+  <translation tag="Printer storage is low: {} free" it="Spazio in esaurimento sulla stampante: {} liberi"/>
   <translation tag="Printer type mismatch" it="Tipo stampante non corrispondente"/>
   <translation tag="Printer:" it="Stampante:"/>
   <translation tag="Printer: " it="Stampante: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" it="Avviso"/>
   <translation tag="Warnings &amp; errors" it="Avvisi ed errori"/>
   <translation tag="Warns if a file is for another plate" it="Avvisa quando un file è stato preparato per un altro piatto"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." it="Avvisa quando lo spazio libero scarseggia. Automatico: 500 MB, o il 10% se la memoria è piccola."/>
   <translation tag="Watch" it="Osserva"/>
   <translation tag="Watch and control this screen from a browser" it="Visualizza e controlla questo schermo da un browser"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." it="Seguila nella schermata Stato stampa. Questa schermata torna alla fine."/>

@@ -21,8 +21,10 @@
 #include "performance_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "src/ui/panel_widgets/content_chrome.h"
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
+#include "storage_report.h"
 #include "subject_managed_panel.h"
 #include "system/subject_registry.h"
 #include "text_measure.h"
@@ -171,6 +173,8 @@ struct HostHealthWidget::Sample {
     int cpu_temp_c10 = -1;
     int mem_pct = -1;
     int disk_free_mb = -1;
+    int disk_total_mb = -1;
+    bool disk_low = false;
     uint32_t throttle_bits = 0;
     int mcu_max_load = -1;
     bool retransmits_rose = false;
@@ -228,12 +232,32 @@ void HostHealthWidget::refresh_mcu_names() {
     prev_retransmits_.clear();
 }
 
+namespace {
+
+/// The tile warns at the same limit as the low-storage notice; with the notice Off it
+/// still warns, at Automatic.
+bool disk_is_low(int free_mb, int total_mb) {
+    if (free_mb < 0 || total_mb < 0)
+        return false;
+    constexpr uint64_t kMiB = 1024ULL * 1024;
+    int setting = SettingsManager::instance().get_low_storage_warning_mb();
+    if (setting == storage::kLowSpaceOff)
+        setting = storage::kLowSpaceAutomatic;
+    return storage::space_level(static_cast<uint64_t>(free_mb) * kMiB,
+                                static_cast<uint64_t>(total_mb) * kMiB,
+                                setting) != storage::SpaceLevel::Ok;
+}
+
+} // namespace
+
 HostHealthWidget::Sample HostHealthWidget::read_sample() {
     Sample s;
     s.cpu_pct = perf_reading("perf_host_cpu_pct", "perf_host_cpu_pct_present");
     s.cpu_temp_c10 = perf_reading("perf_host_cpu_temp_c10", "perf_host_cpu_temp_present");
     s.mem_pct = perf_reading("perf_host_mem_pct_used", "perf_host_mem_present");
     s.disk_free_mb = perf_reading("perf_host_disk_free_mb", "perf_host_disk_present");
+    s.disk_total_mb = perf_reading("perf_host_disk_total_mb", "perf_host_disk_present");
+    s.disk_low = disk_is_low(s.disk_free_mb, s.disk_total_mb);
     s.throttle_bits = static_cast<uint32_t>(std::max(0, perf_int("perf_host_throttle_state", 0)));
 
     refresh_mcu_names();
@@ -408,7 +432,7 @@ void HostHealthWidget::publish_status(const Sample& sample) {
     in.throttle_bits = sample.throttle_bits;
     in.mcu_max_load_pct = sample.mcu_max_load;
     in.mcu_retransmits_rose = sample.retransmits_rose;
-    in.disk_free_mb = sample.disk_free_mb;
+    in.disk_low = sample.disk_low;
     const auto verdict = status::host_health_status(in);
     set_int_if_changed(subj_.status, static_cast<int>(verdict.status));
     set_int_if_changed(subj_.cause, static_cast<int>(verdict.cause));
@@ -427,9 +451,8 @@ void HostHealthWidget::publish_status(const Sample& sample) {
     set_int_if_changed(subj_.throttle_status, alone([&](status::HostHealthInput& i) {
                            i.throttle_bits = sample.throttle_bits;
                        }));
-    set_int_if_changed(subj_.disk_status, alone([&](status::HostHealthInput& i) {
-                           i.disk_free_mb = sample.disk_free_mb;
-                       }));
+    set_int_if_changed(subj_.disk_status,
+                       alone([&](status::HostHealthInput& i) { i.disk_low = sample.disk_low; }));
 }
 
 void HostHealthWidget::publish_texts(const Sample& sample) {

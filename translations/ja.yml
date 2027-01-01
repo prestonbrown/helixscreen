@@ -199,6 +199,7 @@ translations:
   0 slots: '{0} スロット'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm ダイレクトドライブ、4-6mm ボーデン'
   '0°': '0°'
+  1 GB: '1 GB'
   1 Hardware Issue: 'ハードウェアの問題 1 件'
   1 Issue Detected: '問題を 1 件検出'
   '1 day ago': '1日前'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15秒
   180°: 180°
   180° Upside Down: 180° 上下反転
+  2 GB: '2 GB'
   2 min: '2分'
   2 minutes: 2分
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. PRINT_START で、ホーミングとプローブの後、独自のメッシュ処理の前に次の行を追加します:"
@@ -256,6 +258,7 @@ translations:
   24 Hour: 24時間
   24-hour: 24時間制
   24H: '24時間'
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° 時計回り
   2D Heatmap: 2Dヒートマップ
@@ -276,8 +279,10 @@ translations:
   3MF conversions: '3MF変換'
   4. Paper should move but with resistance: 4. 紙が抵抗を感じながら動く状態が適切です
   4. Repeat until bed is level: 4. ベッドが水平になるまで繰り返してください
+  5 GB: '5 GB'
   5 min: '5分'
   5 minutes: 5分
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60秒
@@ -3472,6 +3477,7 @@ translations:
   Loud at times.: ときどき大きな音がします。
   Low: "低"
   Low Memory: メモリ不足
+  Low storage warning: '空き容量の警告'
   Lower: 下げる
   Lower bed: "ベッドを下げる"
   Lower belt: "下ベルト"
@@ -4634,6 +4640,8 @@ translations:
   Printer recognized: "プリンターを認識しました"
   Printer reconnected before the save finished: '保存が終わる前にプリンターが再接続しました'
   Printer status unknown: 'プリンターの状態が不明です'
+  'Printer storage is almost full: {} free': 'プリンターのストレージがほぼ満杯です: 空き {}'
+  'Printer storage is low: {} free': 'プリンターのストレージが残り少なくなっています: 空き {}'
   Printer type mismatch: プリンタータイプの不一致
   'Printer:': 'プリンター:'
   'Printer: ': 'プリンター: '
@@ -7310,6 +7318,7 @@ translations:
   Warn if a door is open: ドアが開いていたら警告
   Warning: 警告
   Warnings & errors: '警告とエラー'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': '空き容量が少なくなると警告します。自動: 500 MB、小さいストレージでは 10%。'
   Watch: '監視'
   Watch and control this screen from a browser: 'ブラウザからこの画面を表示・操作'
   Watch it on the print status screen. This screen comes back when it ends.: '印刷ステータス画面で確認できます。終了するとこの画面に戻ります。'

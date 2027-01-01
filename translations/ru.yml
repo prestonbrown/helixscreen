@@ -199,6 +199,7 @@ translations:
   0 slots: '0 слотов'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2мм для директа, 4-6мм для боудена'
   '0°': '0°'
+  1 GB: '1 ГБ'
   1 Hardware Issue: '1 проблема с оборудованием'
   1 Issue Detected: 'Обнаружена 1 проблема'
   '1 day ago': '1 день назад'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 секунд
   180°: 180°
   180° Upside Down: 180° вверх ногами
+  2 GB: '2 ГБ'
   2 min: '2 мин'
   2 minutes: 2 минуты
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. В PRINT_START после парковки и зондирования, но до вашего шага построения сетки, добавьте строку:"
@@ -256,6 +258,7 @@ translations:
   24 Hour: 24-часовой
   24-hour: 24-часовой
   24H: '24 Ч'
+  250 MB: '250 МБ'
   270°: 270°
   270° Clockwise: 270° по часовой стрелке
   2D Heatmap: 2D тепловая карта
@@ -276,8 +279,10 @@ translations:
   3MF conversions: 'Преобразования 3MF'
   4. Paper should move but with resistance: 4. Бумага должна двигаться, но с сопротивлением
   4. Repeat until bed is level: 4. Повторяйте, пока стол не выровняется
+  5 GB: '5 ГБ'
   5 min: '5 мин'
   5 minutes: 5 минут
+  500 MB: '500 МБ'
   50W: 50W
   5V: 5V
   60 seconds: 60 секунд
@@ -3472,6 +3477,7 @@ translations:
   Loud at times.: Временами громко.
   Low: "Низкая"
   Low Memory: Мало памяти
+  Low storage warning: 'Предупреждать о нехватке места'
   Lower: Опустить
   Lower bed: "Опустить стол"
   Lower belt: "Нижний ремень"
@@ -4634,6 +4640,8 @@ translations:
   Printer recognized: "Принтер распознан"
   Printer reconnected before the save finished: 'Принтер переподключился до завершения сохранения'
   Printer status unknown: 'Состояние принтера неизвестно'
+  'Printer storage is almost full: {} free': 'Память принтера почти заполнена: свободно {}'
+  'Printer storage is low: {} free': 'В памяти принтера мало места: свободно {}'
   Printer type mismatch: Несоответствие типа принтера
   'Printer:': 'Принтер:'
   'Printer: ': 'Принтер: '
@@ -7310,6 +7318,7 @@ translations:
   Warn if a door is open: Предупреждать, если дверь открыта
   Warning: Предупреждение
   Warnings & errors: 'Предупреждения и ошибки'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Предупреждает, когда заканчивается свободное место. Авто: 500 МБ или 10 % небольшого хранилища.'
   Watch: 'Следить'
   Watch and control this screen from a browser: 'Просмотр и управление этим экраном из браузера'
   Watch it on the print status screen. This screen comes back when it ends.: Следите на экране состояния печати. Этот экран вернётся по окончании.

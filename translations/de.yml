@@ -199,6 +199,7 @@ translations:
   0 slots: 0 Slots
   '0.4-2mm direct drive, 4-6mm bowden': '0,4-2mm Direct Drive, 4-6mm Bowden'
   '0°': '0°'
+  1 GB: '1 GB'
   1 Hardware Issue: '1 Hardware-Problem'
   1 Issue Detected: '1 Problem erkannt'
   '1 day ago': 'vor 1 Tag'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 Sekunden
   180°: 180°
   180° Upside Down: 180° kopfüber
+  2 GB: '2 GB'
   2 min: '2 Min'
   2 minutes: 2 Minuten
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. Füge in PRINT_START nach dem Referenzieren und Abtasten und vor deinem eigenen Bettnetz-Schritt diese Zeile ein:"
@@ -256,6 +258,7 @@ translations:
   24 Hour: 24 Stunden
   24-hour: 24-Stunden
   24H: '24 STD'
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° im Uhrzeigersinn
   2D Heatmap: 2D-Heatmap
@@ -276,8 +279,10 @@ translations:
   3MF conversions: '3MF-Konvertierungen'
   4. Paper should move but with resistance: 4. Papier sollte sich bewegen, aber mit Widerstand
   4. Repeat until bed is level: 4. Wiederholen bis das Bett nivelliert ist
+  5 GB: '5 GB'
   5 min: '5 Min'
   5 minutes: 5 Minuten
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60 Sekunden
@@ -3472,6 +3477,7 @@ translations:
   Loud at times.: Zeitweise laut.
   Low: "Niedrig"
   Low Memory: Wenig Speicher
+  Low storage warning: 'Warnung bei wenig Speicher'
   Lower: Senken
   Lower bed: "Heizbett senken"
   Lower belt: "Riemen unten"
@@ -4634,6 +4640,8 @@ translations:
   Printer recognized: "Drucker erkannt"
   Printer reconnected before the save finished: 'Drucker hat sich neu verbunden, bevor das Speichern fertig war'
   Printer status unknown: 'Druckerstatus unbekannt'
+  'Printer storage is almost full: {} free': 'Druckerspeicher fast voll: {} frei'
+  'Printer storage is low: {} free': 'Wenig Druckerspeicher: {} frei'
   Printer type mismatch: Druckertypabweichung
   'Printer:': 'Drucker:'
   'Printer: ': 'Drucker: '
@@ -7310,6 +7318,7 @@ translations:
   Warn if a door is open: Warnen, wenn eine Tür offen ist
   Warning: Warnung
   Warnings & errors: 'Warnungen & Fehler'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Warnt, wenn der freie Speicher knapp wird. Automatisch: 500 MB oder 10 % bei kleinem Speicher.'
   Watch: 'Beobachten'
   Watch and control this screen from a browser: 'Diesen Bildschirm im Browser ansehen und bedienen'
   Watch it on the print status screen. This screen comes back when it ends.: Verfolge ihn im Druckstatus-Bildschirm. Dieser Bildschirm kehrt zurück, wenn er endet.

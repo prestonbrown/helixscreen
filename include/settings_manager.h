@@ -1242,6 +1242,15 @@ class SettingsManager {
         settings_.set(Key::HostTerminalWarningSeen, seen);
     }
 
+    /// Free space in MB under which the gcodes volume is warned about, or
+    /// storage::kLowSpaceAutomatic (default) / storage::kLowSpaceOff.
+    int get_low_storage_warning_mb() const {
+        return settings_.get(Key::LowStorageWarningMb);
+    }
+    void set_low_storage_warning_mb(int setting) {
+        settings_.set(Key::LowStorageWarningMb, setting);
+    }
+
     // BARCODE SCANNER (owned by SettingsManager — manual device selection)
 
     /** @brief Get configured scanner vendor:product ID (empty = auto-detect) */
@@ -1342,6 +1351,7 @@ class SettingsManager {
         HostTerminalWarningSeen,
         SpoolTagPickHere,
         WarnOtherPrinterFiles,
+        LowStorageWarningMb,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;

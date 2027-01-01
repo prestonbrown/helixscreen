@@ -104,6 +104,7 @@
   <translation tag="0 slots"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden"/>
   <translation tag="0°"/>
+  <translation tag="1 GB" uk="1 ГБ"/>
   <translation tag="1 Hardware Issue"/>
   <translation tag="1 Issue Detected"/>
   <translation tag="1 day ago"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds"/>
   <translation tag="180°"/>
   <translation tag="180° Upside Down"/>
+  <translation tag="2 GB" uk="2 ГБ"/>
   <translation tag="2 min"/>
   <translation tag="2 minutes"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour"/>
   <translation tag="24-hour"/>
   <translation tag="24H"/>
+  <translation tag="250 MB" uk="250 МБ"/>
   <translation tag="270°"/>
   <translation tag="270° Clockwise"/>
   <translation tag="2D Heatmap"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions"/>
   <translation tag="4. Paper should move but with resistance"/>
   <translation tag="4. Repeat until bed is level"/>
+  <translation tag="5 GB" uk="5 ГБ"/>
   <translation tag="5 min"/>
   <translation tag="5 minutes"/>
+  <translation tag="500 MB" uk="500 МБ"/>
   <translation tag="50W"/>
   <translation tag="5V"/>
   <translation tag="60 seconds"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times."/>
   <translation tag="Low"/>
   <translation tag="Low Memory"/>
+  <translation tag="Low storage warning" uk="Попередження про брак місця"/>
   <translation tag="Lower"/>
   <translation tag="Lower bed"/>
   <translation tag="Lower belt"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized"/>
   <translation tag="Printer reconnected before the save finished"/>
   <translation tag="Printer status unknown"/>
+  <translation tag="Printer storage is almost full: {} free" uk="Пам&apos;ять принтера майже заповнена: вільно {}"/>
+  <translation tag="Printer storage is low: {} free" uk="У пам&apos;яті принтера мало місця: вільно {}"/>
   <translation tag="Printer type mismatch"/>
   <translation tag="Printer:"/>
   <translation tag="Printer: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning"/>
   <translation tag="Warnings &amp; errors"/>
   <translation tag="Warns if a file is for another plate"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." uk="Попереджає, коли закінчується вільне місце. Авто: 500 МБ або 10 % невеликого сховища."/>
   <translation tag="Watch"/>
   <translation tag="Watch and control this screen from a browser"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends."/>

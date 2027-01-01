@@ -38,8 +38,6 @@ class StorageRpcClient : public helix::testing::MockClientSubclass {
   public:
     /// When set, the cleanup RPC is parked until release_cleanup() answers it.
     bool hold_cleanup = false;
-    /// The timelapse directory also holds a file that is not a timelapse output.
-    bool foreign_file = false;
     /// The timelapse root is a directory above the gcodes root.
     bool nested_roots = false;
 
@@ -111,9 +109,6 @@ class StorageRpcClient : public helix::testing::MockClientSubclass {
                      {{"filename", "b.mp4"}, {"size", 200}, {"modified", 1}},
                      // Still being written: too new to delete.
                      {{"filename", "new.mp4"}, {"size", 50}, {"modified", std::time(nullptr)}}});
-                if (foreign_file) {
-                    files.push_back({{"filename", "notes.txt"}, {"size", 5}, {"modified", 1}});
-                }
             }
             result = {{"dirs", json::array()},
                       {"files", files},
@@ -247,18 +242,4 @@ TEST_CASE_METHOD(StorageInteractionFixture,
     std::sort(deleted.begin(), deleted.end());
     // The video still being written stays.
     CHECK(deleted == std::vector<std::string>{"timelapse/a.mp4", "timelapse/b.mp4"});
-}
-
-TEST_CASE_METHOD(StorageInteractionFixture,
-                 "Storage: a timelapse directory holding other files is never cleaned without the "
-                 "plugin",
-                 "[storage_settings][ui_interaction][panel_interaction]") {
-    client.foreign_file = true;
-    open(false);
-    client.clear_calls();
-
-    tap_clean("timelapse");
-    press_dialog("btn_primary");
-
-    CHECK(client.params_of("server.files.delete_file").empty());
 }

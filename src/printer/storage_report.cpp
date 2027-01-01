@@ -253,6 +253,43 @@ CleanupMessage cleanup_message(const CleanupOutcome& outcome) {
     return outcome.freed > 0 ? CleanupMessage::Freed : CleanupMessage::NothingToFree;
 }
 
+uint64_t low_space_limit(int setting, uint64_t total) {
+    constexpr uint64_t kMiB = 1024ULL * 1024;
+    if (setting == kLowSpaceAutomatic) {
+        return std::min(kAutoLowSpaceBytes, total / 10);
+    }
+    return static_cast<uint64_t>(std::max(setting, 0)) * kMiB;
+}
+
+SpaceLevel space_level(uint64_t free, uint64_t total, int setting) {
+    if (setting == kLowSpaceOff) {
+        return SpaceLevel::Ok;
+    }
+    if (free < kFreeSpaceFloorBytes) {
+        return SpaceLevel::Critical;
+    }
+    return free < low_space_limit(setting, total) ? SpaceLevel::Low : SpaceLevel::Ok;
+}
+
+SpaceNotice judge_free_space(std::optional<uint64_t> free, uint64_t total, int setting,
+                             SpaceLevel announced, bool print_active) {
+    if (!free || setting == kLowSpaceOff) {
+        return {SpaceLevel::Ok, announced};
+    }
+    const auto recovered = [&free](uint64_t limit) { return *free >= limit + limit / 10; };
+    if (announced == SpaceLevel::Critical && recovered(kFreeSpaceFloorBytes)) {
+        announced = SpaceLevel::Low;
+    }
+    if (announced == SpaceLevel::Low && recovered(low_space_limit(setting, total))) {
+        announced = SpaceLevel::Ok;
+    }
+    const SpaceLevel level = space_level(*free, total, setting);
+    if (print_active || level <= announced) {
+        return {SpaceLevel::Ok, announced};
+    }
+    return {level, level};
+}
+
 UploadSpace upload_space(std::optional<uint64_t> free_bytes, uint64_t size) {
     if (!free_bytes) {
         return UploadSpace::Unknown;

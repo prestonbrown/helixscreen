@@ -199,6 +199,7 @@ translations:
   0 slots: '{0} 个槽位'
   '0.4-2mm direct drive, 4-6mm bowden': '直驱 0.4-2mm，远程挤出 4-6mm'
   '0°': '0°'
+  1 GB: '1 GB'
   1 Hardware Issue: '1 个硬件问题'
   1 Issue Detected: '检测到 1 个问题'
   '1 day ago': '1天前'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 秒
   180°: 180°
   180° Upside Down: 180° 上下颠倒
+  2 GB: '2 GB'
   2 min: '2分钟'
   2 minutes: 2 分钟
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. 在 PRINT_START 中，归零和探测之后、你自己的网格步骤之前，添加这一行："
@@ -256,6 +258,7 @@ translations:
   24 Hour: 24 小时
   24-hour: 24小时制
   24H: '24小时'
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 顺时针 270°
   2D Heatmap: 2D 热图
@@ -276,8 +279,10 @@ translations:
   3MF conversions: '3MF转换'
   4. Paper should move but with resistance: 4. 纸张应能移动但有阻力
   4. Repeat until bed is level: 4. 重复直到热床水平
+  5 GB: '5 GB'
   5 min: '5分钟'
   5 minutes: 5 分钟
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60 秒
@@ -3472,6 +3477,7 @@ translations:
   Loud at times.: 有时噪音大。
   Low: "低"
   Low Memory: 内存不足
+  Low storage warning: '存储空间不足警告'
   Lower: 降低
   Lower bed: "降低热床"
   Lower belt: "下皮带"
@@ -4634,6 +4640,8 @@ translations:
   Printer recognized: "已识别打印机"
   Printer reconnected before the save finished: '保存完成前打印机已重新连接'
   Printer status unknown: '打印机状态未知'
+  'Printer storage is almost full: {} free': '打印机存储空间即将用完：剩余 {}'
+  'Printer storage is low: {} free': '打印机存储空间不足：剩余 {}'
   Printer type mismatch: 打印机类型不匹配
   'Printer:': '打印机:'
   'Printer: ': '打印机: '
@@ -7310,6 +7318,7 @@ translations:
   Warn if a door is open: 门打开时发出警告
   Warning: 警告
   Warnings & errors: '警告与错误'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': '可用空间不足时发出警告。自动：500 MB，小容量存储为 10%。'
   Watch: '监视'
   Watch and control this screen from a browser: '从浏览器查看和控制此屏幕'
   Watch it on the print status screen. This screen comes back when it ends.: '请在打印状态界面查看。结束后会返回此界面。'

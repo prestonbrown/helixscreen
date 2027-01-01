@@ -183,7 +183,7 @@ A reading turns amber, then red, as it gets worse:
 | Host CPU temperature | 70 C | 80 C |
 | CPU throttling | It happened since the last boot | Happening now |
 | MCU communication | Retransmits are climbing | None |
-| Free disk space for G-code files | Under 500 MB | None |
+| Free disk space for G-code files | Under the [low storage warning](settings/system.md#storage) limit | None |
 
 ---
 

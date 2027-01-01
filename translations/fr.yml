@@ -240,6 +240,7 @@ translations:
   0 slots: 0 emplacements
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm entraînement direct, 4-6mm bowden'
   '0°': '0°'
+  1 GB: '1 Go'
   1 Hardware Issue: '1 problème matériel'
   1 Issue Detected: '1 problème détecté'
   '1 day ago': 'il y a 1 jour'
@@ -280,6 +281,7 @@ translations:
   15 seconds: 15 secondes
   180°: 180°
   180° Upside Down: 180° à l'envers
+  2 GB: '2 Go'
   2 min: '2 min'
   2 minutes: 2 minutes
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. Dans PRINT_START, après la mise à l'origine et le palpage et avant votre propre étape de maillage, ajoutez cette ligne :"
@@ -297,6 +299,7 @@ translations:
   24 Hour: 24 heures
   24-hour: 24 heures
   24H: '24 H'
+  250 MB: '250 Mo'
   270°: 270°
   270° Clockwise: 270° dans le sens horaire
   2D Heatmap: Carte thermique 2D
@@ -317,8 +320,10 @@ translations:
   3MF conversions: 'Conversions 3MF'
   4. Paper should move but with resistance: 4. Le papier doit bouger mais avec résistance
   4. Repeat until bed is level: 4. Répétez jusqu'à ce que le plateau soit niveau
+  5 GB: '5 Go'
   5 min: '5 min'
   5 minutes: 5 minutes
+  500 MB: '500 Mo'
   50W: 50W
   5V: 5V
   60 seconds: 60 secondes
@@ -3493,6 +3498,7 @@ translations:
   Loud at times.: Bruyant par moments.
   Low: "Faible"
   Low Memory: Mémoire faible
+  Low storage warning: 'Alerte de stockage faible'
   Lower: Descendre
   Lower bed: "Abaisser le plateau"
   Lower belt: "Courroie du bas"
@@ -4643,6 +4649,8 @@ translations:
   Printer recognized: "Imprimante reconnue"
   Printer reconnected before the save finished: 'L''imprimante s''est reconnectée avant la fin de l''enregistrement'
   Printer status unknown: 'État de l''imprimante inconnu'
+  'Printer storage is almost full: {} free': 'Stockage de l''imprimante presque plein : {} libres'
+  'Printer storage is low: {} free': 'Stockage de l''imprimante faible : {} libres'
   Printer type mismatch: Type d'imprimante incompatible
   'Printer:': 'Imprimante :'
   'Printer: ': 'Imprimante : '
@@ -7312,6 +7320,7 @@ translations:
   Warn if a door is open: Avertir si une porte est ouverte
   Warning: Avertissement
   Warnings & errors: 'Avertissements et erreurs'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Avertit quand l''espace libre devient faible. Automatique : 500 Mo, ou 10 % d''un petit stockage.'
   Watch: 'Surveiller'
   Watch and control this screen from a browser: 'Voir et contrôler cet écran depuis un navigateur'
   Watch it on the print status screen. This screen comes back when it ends.: Suivez-la sur l'écran d'état de l'impression. Cet écran revient à la fin.

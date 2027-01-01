@@ -104,6 +104,7 @@
   <translation tag="0 slots" tr="0 yuva"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" tr="0,4–2 mm doğrudan tahrik, 4–6 mm Bowden"/>
   <translation tag="0°" tr="0°"/>
+  <translation tag="1 GB" tr="1 GB"/>
   <translation tag="1 Hardware Issue" tr="1 Donanım Sorunu"/>
   <translation tag="1 Issue Detected" tr="1 Sorun Algılandı"/>
   <translation tag="1 day ago" tr="1 gün önce"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" tr="15 saniye"/>
   <translation tag="180°" tr="180°"/>
   <translation tag="180° Upside Down" tr="180° Ters"/>
+  <translation tag="2 GB" tr="2 GB"/>
   <translation tag="2 min" tr="2 dk"/>
   <translation tag="2 minutes" tr="2 dakika"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" tr="2. PRINT_START makrosunda eksen referanslama ve prob ölçümünden sonra, kendi tabla haritası adımınızdan önce şu satırı ekleyin:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" tr="24 Saat"/>
   <translation tag="24-hour" tr="24 saatlik"/>
   <translation tag="24H" tr="24H"/>
+  <translation tag="250 MB" tr="250 MB"/>
   <translation tag="270°" tr="270°"/>
   <translation tag="270° Clockwise" tr="270° Saat Yönünde"/>
   <translation tag="2D Heatmap" tr="2B Isı Haritası"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" tr="3MF dönüştürmeleri"/>
   <translation tag="4. Paper should move but with resistance" tr="4. Kâğıt direnç hissedilerek hareket edebilmelidir"/>
   <translation tag="4. Repeat until bed is level" tr="4. Tabla seviyelenene kadar tekrarlayın"/>
+  <translation tag="5 GB" tr="5 GB"/>
   <translation tag="5 min" tr="5 dk"/>
   <translation tag="5 minutes" tr="5 dakika"/>
+  <translation tag="500 MB" tr="500 MB"/>
   <translation tag="50W" tr="50W"/>
   <translation tag="5V" tr="5V"/>
   <translation tag="60 seconds" tr="60 saniye"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." tr="Zaman zaman gürültülü olabilir."/>
   <translation tag="Low" tr="Düşük"/>
   <translation tag="Low Memory" tr="Yetersiz Bellek"/>
+  <translation tag="Low storage warning" tr="Az depolama uyarısı"/>
   <translation tag="Lower" tr="Alt"/>
   <translation tag="Lower bed" tr="Tablayı indir"/>
   <translation tag="Lower belt" tr="Alt kayış"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" tr="Yazıcı tanındı"/>
   <translation tag="Printer reconnected before the save finished" tr="Kaydetme bitmeden yazıcı yeniden bağlandı"/>
   <translation tag="Printer status unknown" tr="Yazıcı durumu bilinmiyor"/>
+  <translation tag="Printer storage is almost full: {} free" tr="Yazıcı depolaması neredeyse dolu: {} boş"/>
+  <translation tag="Printer storage is low: {} free" tr="Yazıcı depolaması azaldı: {} boş"/>
   <translation tag="Printer type mismatch" tr="Yazıcı türü uyuşmuyor"/>
   <translation tag="Printer:" tr="Yazıcı:"/>
   <translation tag="Printer: " tr="Yazıcı: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" tr="Uyarı"/>
   <translation tag="Warnings &amp; errors" tr="Uyarılar ve hatalar"/>
   <translation tag="Warns if a file is for another plate" tr="Dosya başka bir plaka için dilimlendiyse uyarır"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." tr="Boş alan azaldığında uyarır. Otomatik: 500 MB veya küçük depolamada %10."/>
   <translation tag="Watch" tr="İzle"/>
   <translation tag="Watch and control this screen from a browser" tr="Bu ekranı tarayıcıdan izleyin ve kontrol edin"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." tr="Baskı Durumu ekranından izleyin. Bitince bu ekran geri gelir."/>

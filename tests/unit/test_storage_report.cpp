@@ -36,10 +36,7 @@ constexpr uint64_t kMb = 1024ULL * 1024ULL;
 
 } // namespace
 
-// Where the report comes from
-
 // The plugin's report
-
 TEST_CASE("A plugin storage report parses per consumer", "[plugin_storage]") {
     const json result = {
         {"volume", {{"total", 1000 * kMb}, {"used", 600 * kMb}, {"free", 400 * kMb}}},
@@ -91,7 +88,6 @@ TEST_CASE("A reply that is not a storage report is refused", "[plugin_storage]")
 }
 
 // File-API fallback
-
 TEST_CASE("The fallback sorts gcodes files into the plugin's consumers", "[plugin_storage]") {
     gcode::set_plugin_link_dir("");
     CHECK(classify_gcodes_path(".helix_temp/x.gcode") == consumer_at("helix_temp"));
@@ -167,6 +163,40 @@ TEST_CASE("A cleanup says what it freed and what failed", "[plugin_storage]") {
     CHECK(cleanup_message({0, 2, false}) == CleanupMessage::NothingFreed);
     CHECK(cleanup_message({0, 0, true}) == CleanupMessage::NothingFreed);
     CHECK(cleanup_message({0, 0, false}) == CleanupMessage::NothingToFree);
+}
+
+TEST_CASE("Low storage is announced once per level", "[plugin_storage]") {
+    constexpr auto Ok = SpaceLevel::Ok, Low = SpaceLevel::Low, Full = SpaceLevel::Critical;
+    constexpr int kAuto = kLowSpaceAutomatic;
+    struct Row {
+        int64_t free_mb; // negative: unreadable
+        uint64_t total_mb;
+        int setting;
+        SpaceLevel before;
+        bool printing;
+        SpaceLevel announce, after;
+    };
+    for (const Row& r : std::initializer_list<Row>{
+             {500, 8000, kAuto, Ok, false, Ok, Ok},       {499, 8000, kAuto, Ok, false, Low, Low},
+             {205, 2048, kAuto, Ok, false, Ok, Ok},       {204, 2048, kAuto, Ok, false, Low, Low},
+             {249, 8000, 250, Ok, false, Low, Low},       {5000, 30000, 5120, Ok, false, Low, Low},
+             {400, 8000, kAuto, Low, false, Ok, Low},     {99, 8000, kAuto, Low, false, Full, Full},
+             {99, 8000, kAuto, Full, false, Ok, Full},    {549, 8000, kAuto, Low, false, Ok, Low},
+             {550, 8000, kAuto, Low, false, Ok, Ok},      {109, 8000, kAuto, Full, false, Ok, Full},
+             {110, 8000, kAuto, Full, false, Ok, Low},    {400, 8000, kAuto, Ok, true, Ok, Ok},
+             {50, 8000, kAuto, Low, true, Ok, Low},       {-1, 8000, kAuto, Low, false, Ok, Low},
+             {50, 8000, kLowSpaceOff, Ok, false, Ok, Ok}, {101, 600, kAuto, Ok, false, Ok, Ok},
+             {99, 600, kAuto, Ok, false, Full, Full},
+         }) {
+        CAPTURE(r.free_mb, r.total_mb, r.setting, static_cast<int>(r.before), r.printing);
+        std::optional<uint64_t> free;
+        if (r.free_mb >= 0)
+            free = static_cast<uint64_t>(r.free_mb) * kMb;
+        const SpaceNotice got =
+            judge_free_space(free, r.total_mb * kMb, r.setting, r.before, r.printing);
+        CHECK(got.announce == r.announce);
+        CHECK(got.announced == r.after);
+    }
 }
 
 // The service
@@ -296,44 +326,30 @@ const json kOldVideos = json::array({{{"filename", "benchy.mp4"}, {"size", 5}}})
 
 TEST_CASE_METHOD(LVGLTestFixture, "The fallback cleanup deletes only old timelapse renders",
                  "[plugin_storage]") {
+    const bool fails = GENERATE(false, true);
+    CAPTURE(fails);
     test::FakeMoonrakerClient client;
     StorageReportService service(&client);
-    const auto pump = [] { helix::ui::UpdateQueue::instance().drain(); };
     const auto got = fallback_fetch(client, service, true, "/home/pi/timelapse", kOldVideos);
     REQUIRE(got.has_value());
     CHECK(got->consumers[consumer_at("timelapse")].cleanable);
-
     std::optional<CleanupOutcome> outcome;
     service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
                     [&](const CleanupOutcome& o) { outcome = o; });
     auto del = take_call(client, "server.files.delete_file");
     CHECK(del.params == json{{"path", "timelapse/benchy.mp4"}});
     CHECK(del.timeout_ms == kCleanupRpcTimeoutMs);
-    del.success_cb(json{{"result", json::object()}});
-    pump();
+    if (fails)
+        del.error_cb(MoonrakerError::unknown("Method Not Allowed", "server.files.delete_file"));
+    else
+        del.success_cb(json{{"result", json::object()}});
+    helix::ui::UpdateQueue::instance().drain();
     CHECK(client.rpc_calls.empty());
     REQUIRE(outcome.has_value());
-    CHECK(outcome->freed == 5u);
-    CHECK(outcome->errors == 0u);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A fallback delete that fails is counted, not reported freed",
-                 "[plugin_storage]") {
-    test::FakeMoonrakerClient client;
-    StorageReportService service(&client);
-    const auto pump = [] { helix::ui::UpdateQueue::instance().drain(); };
-    fallback_fetch(client, service, true, "/home/pi/timelapse", kOldVideos);
-
-    std::optional<CleanupOutcome> outcome;
-    service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
-                    [&](const CleanupOutcome& o) { outcome = o; });
-    take_call(client, "server.files.delete_file")
-        .error_cb(MoonrakerError::unknown("Method Not Allowed", "server.files.delete_file"));
-    pump();
-    REQUIRE(outcome.has_value());
-    CHECK(outcome->freed == 0u);
-    CHECK(outcome->errors == 1u);
-    CHECK(cleanup_message(*outcome) == CleanupMessage::NothingFreed);
+    CHECK(outcome->freed == (fails ? 0u : 5u));
+    CHECK(outcome->errors == (fails ? 1u : 0u));
+    CHECK(cleanup_message(*outcome) ==
+          (fails ? CleanupMessage::NothingFreed : CleanupMessage::Freed));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin print copies and old logs are never deleted",

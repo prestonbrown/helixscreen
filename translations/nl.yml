@@ -195,6 +195,7 @@ translations:
   0 slots: 0 slots
   0.4-2mm direct drive, 4-6mm bowden: 0,4-2 mm direct drive, 4-6 mm bowden
   0°: 0°
+  1 GB: '1 GB'
   1 Hardware Issue: 1 hardwareprobleem
   1 Issue Detected: 1 probleem gevonden
   1 day ago: 1 dag geleden
@@ -235,6 +236,7 @@ translations:
   15 seconds: 15 seconden
   180°: 180°
   180° Upside Down: 180° ondersteboven
+  2 GB: '2 GB'
   2 min: 2 min
   2 minutes: 2 minuten
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': '2. Voeg in PRINT_START, na homen en proben en vóór je eigen mesh-stap, deze regel toe:'
@@ -251,6 +253,7 @@ translations:
   24 Hour: 24-uurs
   24-hour: 24-uurs
   24H: 24U
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° rechtsom
   2D Heatmap: 2D-heatmap
@@ -270,8 +273,10 @@ translations:
   3MF conversions: 3MF-conversies
   4. Paper should move but with resistance: 4. Het papier moet kunnen bewegen, maar met weerstand
   4. Repeat until bed is level: 4. Herhaal tot het bed vlak is
+  5 GB: '5 GB'
   5 min: 5 min
   5 minutes: 5 minuten
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60 seconden
@@ -3514,6 +3519,7 @@ translations:
   Loud at times.: Soms luid.
   Low: "Laag"
   Low Memory: Weinig geheugen
+  Low storage warning: 'Waarschuwing bij weinig opslag'
   Lower: Verlagen
   Lower bed: Bed omlaag
   Lower belt: Onderste riem
@@ -4723,6 +4729,8 @@ translations:
   Printer recognized: "Printer herkend"
   Printer reconnected before the save finished: Printer maakte opnieuw verbinding voordat het opslaan klaar was
   Printer status unknown: Printerstatus onbekend
+  'Printer storage is almost full: {} free': 'Opslag van de printer bijna vol: {} vrij'
+  'Printer storage is low: {} free': 'Weinig opslag op de printer: {} vrij'
   Printer type mismatch: Printertype komt niet overeen
   'Printer:': 'Printer:'
   'Printer: ': 'Printer: '
@@ -7429,6 +7437,7 @@ translations:
   Warn if a door is open: Waarschuwen als een deur open is
   Warning: Waarschuwing
   Warnings & errors: Waarschuwingen & fouten
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Waarschuwt als de vrije ruimte opraakt. Automatisch: 500 MB, of 10% bij kleine opslag.'
   Watch: Bewaken
   Watch and control this screen from a browser: Bekijk en bedien dit scherm vanuit een browser
   Watch it on the print status screen. This screen comes back when it ends.: Volg hem op het printstatusscherm. Dit scherm komt terug als de print klaar is.

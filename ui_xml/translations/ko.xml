@@ -104,6 +104,7 @@
   <translation tag="0 slots" ko="슬롯 0개"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" ko="직결식(Direct drive) 0.4-2mm, 보우덴(Bowden) 4-6mm"/>
   <translation tag="0°" ko="0°"/>
+  <translation tag="1 GB" ko="1 GB"/>
   <translation tag="1 Hardware Issue" ko="하드웨어 문제 1건"/>
   <translation tag="1 Issue Detected" ko="문제 1건 감지됨"/>
   <translation tag="1 day ago" ko="1일 전"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" ko="15초"/>
   <translation tag="180°" ko="180°"/>
   <translation tag="180° Upside Down" ko="180° 상하 반전"/>
+  <translation tag="2 GB" ko="2 GB"/>
   <translation tag="2 min" ko="2분"/>
   <translation tag="2 minutes" ko="2분"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" ko="2. PRINT_START에서 원점 복귀 및 프로빙 후, 기존 메시 단계 전에 다음 줄을 추가하세요:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" ko="24시간제"/>
   <translation tag="24-hour" ko="24시간제"/>
   <translation tag="24H" ko="24시간"/>
+  <translation tag="250 MB" ko="250 MB"/>
   <translation tag="270°" ko="270°"/>
   <translation tag="270° Clockwise" ko="시계 방향 270°"/>
   <translation tag="2D Heatmap" ko="2D 히트맵"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" ko="3MF 변환"/>
   <translation tag="4. Paper should move but with resistance" ko="4. 종이가 약간의 저항감을 느끼며 움직여야 합니다"/>
   <translation tag="4. Repeat until bed is level" ko="4. 베드 수평이 맞을 때까지 반복하세요"/>
+  <translation tag="5 GB" ko="5 GB"/>
   <translation tag="5 min" ko="5분"/>
   <translation tag="5 minutes" ko="5분"/>
+  <translation tag="500 MB" ko="500 MB"/>
   <translation tag="50W" ko="50W"/>
   <translation tag="5V" ko="5V"/>
   <translation tag="60 seconds" ko="60초"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." ko="간헐적으로 시끄러움"/>
   <translation tag="Low" ko="낮음"/>
   <translation tag="Low Memory" ko="메모리 부족"/>
+  <translation tag="Low storage warning" ko="저장 공간 부족 경고"/>
   <translation tag="Lower" ko="내리기"/>
   <translation tag="Lower bed" ko="베드 내리기"/>
   <translation tag="Lower belt" ko="하단 벨트"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" ko="프린터 인식됨"/>
   <translation tag="Printer reconnected before the save finished" ko="저장이 완료되기 전에 프린터가 다시 연결되었습니다"/>
   <translation tag="Printer status unknown" ko="프린터 상태 알 수 없음"/>
+  <translation tag="Printer storage is almost full: {} free" ko="프린터 저장 공간이 거의 가득합니다: {} 남음"/>
+  <translation tag="Printer storage is low: {} free" ko="프린터 저장 공간이 부족합니다: {} 남음"/>
   <translation tag="Printer type mismatch" ko="프린터 유형 불일치"/>
   <translation tag="Printer:" ko="프린터:"/>
   <translation tag="Printer: " ko="프린터: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" ko="경고"/>
   <translation tag="Warnings &amp; errors" ko="경고 및 오류"/>
   <translation tag="Warns if a file is for another plate" ko="다른 플레이트용으로 슬라이싱된 파일을 경고합니다"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." ko="여유 공간이 부족해지면 경고합니다. 자동: 500 MB, 작은 저장 공간은 10%."/>
   <translation tag="Watch" ko="관찰"/>
   <translation tag="Watch and control this screen from a browser" ko="브라우저에서 이 화면 보기 및 제어"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." ko="출력 상태 화면에서 확인하세요. 끝나면 이 화면으로 돌아옵니다."/>
