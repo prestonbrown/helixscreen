@@ -30,6 +30,7 @@
 
 #include <cstring>
 #include <memory>
+#include <string>
 
 namespace helix {
 
@@ -41,16 +42,23 @@ namespace {
 // WebSocket has reconnected within this window, the host is clearly still up.
 constexpr uint32_t kVerificationWindowMs = 20000;
 
+// The printer is named, not pointed to: a printer switch inside the window destroys the API
+// the command went through.
 struct VerifyCtx {
-    IMoonrakerAPI* api;
+    std::string printer_id;
     bool is_reboot;
 };
 
+std::string active_printer_id() {
+    const Config* config = Config::get_instance();
+    return config ? config->get_active_printer_id() : std::string();
+}
+
 void verify_host_down_timer_cb(lv_timer_t* timer) {
     std::unique_ptr<VerifyCtx> ctx(static_cast<VerifyCtx*>(lv_timer_get_user_data(timer)));
-    lv_timer_delete(timer);
 
-    if (!ctx || !ctx->api || !ctx->api->is_connected()) {
+    const IMoonrakerAPI* api = get_moonraker_api();
+    if (!ctx || !api || !api->is_connected() || active_printer_id() != ctx->printer_id) {
         return;
     }
 
@@ -65,13 +73,11 @@ void verify_host_down_timer_cb(lv_timer_t* timer) {
 
 // Invoked from Moonraker WebSocket (background) thread. Creating an lv_timer
 // is not thread-safe, so hop to the main thread via queue_update.
-void schedule_host_down_verification(IMoonrakerAPI* api, bool is_reboot) {
-    if (!api) {
-        return;
-    }
-    helix::ui::queue_update("ShutdownDialog::verify", [api, is_reboot]() {
-        auto* ctx = new VerifyCtx{api, is_reboot};
-        lv_timer_create(verify_host_down_timer_cb, kVerificationWindowMs, ctx);
+void schedule_host_down_verification(const std::string& printer_id, bool is_reboot) {
+    helix::ui::queue_update("ShutdownDialog::verify", [printer_id, is_reboot]() {
+        auto* ctx = new VerifyCtx{printer_id, is_reboot};
+        lv_timer_set_repeat_count(
+            lv_timer_create(verify_host_down_timer_cb, kVerificationWindowMs, ctx), 1);
     });
 }
 
@@ -127,9 +133,9 @@ void execute_printer_shutdown(IMoonrakerAPI* api, bool allow_local_fallback = fa
         return;
     spdlog::info("[ShutdownDialog] Executing machine shutdown");
     api->machine_shutdown(
-        [api]() {
+        [printer_id = active_printer_id()]() {
             spdlog::info("[ShutdownDialog] Machine shutdown command sent successfully");
-            schedule_host_down_verification(api, /*is_reboot=*/false);
+            schedule_host_down_verification(printer_id, /*is_reboot=*/false);
         },
         [allow_local_fallback](const MoonrakerError& err) {
             queue_machine_power_failure(err, /*is_reboot=*/false, allow_local_fallback);
@@ -141,9 +147,9 @@ void execute_printer_reboot(IMoonrakerAPI* api, bool allow_local_fallback = fals
         return;
     spdlog::info("[ShutdownDialog] Executing machine reboot");
     api->machine_reboot(
-        [api]() {
+        [printer_id = active_printer_id()]() {
             spdlog::info("[ShutdownDialog] Machine reboot command sent successfully");
-            schedule_host_down_verification(api, /*is_reboot=*/true);
+            schedule_host_down_verification(printer_id, /*is_reboot=*/true);
         },
         [allow_local_fallback](const MoonrakerError& err) {
             queue_machine_power_failure(err, /*is_reboot=*/true, allow_local_fallback);
@@ -204,9 +210,9 @@ void execute_both_shutdown(IMoonrakerAPI* api, AsyncLifetimeGuard& lifetime) {
     spdlog::info("[ShutdownDialog] Executing both shutdown — printer first, screen on ack");
     auto tok = lifetime.token();
     api->machine_shutdown(
-        [tok, api]() {
+        [tok, printer_id = active_printer_id()]() {
             spdlog::info("[ShutdownDialog] Printer shutdown ack'd — now shutting down screen");
-            schedule_host_down_verification(api, /*is_reboot=*/false);
+            schedule_host_down_verification(printer_id, /*is_reboot=*/false);
             tok.defer([]() { execute_screen_shutdown(); });
         },
         [tok](const MoonrakerError& err) {
@@ -226,9 +232,9 @@ void execute_both_reboot(IMoonrakerAPI* api, AsyncLifetimeGuard& lifetime) {
     spdlog::info("[ShutdownDialog] Executing both reboot — printer first, screen on ack");
     auto tok = lifetime.token();
     api->machine_reboot(
-        [tok, api]() {
+        [tok, printer_id = active_printer_id()]() {
             spdlog::info("[ShutdownDialog] Printer reboot ack'd — now rebooting screen");
-            schedule_host_down_verification(api, /*is_reboot=*/true);
+            schedule_host_down_verification(printer_id, /*is_reboot=*/true);
             tok.defer([]() { execute_screen_reboot(); });
         },
         [tok](const MoonrakerError& err) {
