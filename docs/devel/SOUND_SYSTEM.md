@@ -411,7 +411,7 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
 
 ## All Sound Names
 
-These are the 13 standard sound names recognized by the system. Theme files may include any subset.
+These are the 14 standard sound names recognized by the system. Theme files may include any subset.
 
 | Sound Name | Default Priority | Category | When Played |
 |------------|------------------|----------|-------------|
@@ -421,6 +421,7 @@ These are the 13 standard sound names recognized by the system. Theme files may 
 | `nav_forward` | UI | Navigation | Panel switch, overlay push |
 | `nav_back` | UI | Navigation | Overlay close |
 | `dropdown_open` | UI | Interaction | Reserved (not currently hooked) |
+| `print_start` | EVENT | Print Status | A new print begins, wherever it was started. Silent on a resume and for a print already running when the app connects (`should_play_print_start()`). Not in the minimal theme |
 | `print_complete` | EVENT | Print Status | Print job completed successfully |
 | `print_cancelled` | EVENT | Print Status | Print job canceled |
 | `error_alert` | EVENT | Error | Repeated urgent alert |

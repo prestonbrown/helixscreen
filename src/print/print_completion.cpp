@@ -106,6 +106,11 @@ bool should_notify_print_ended(PrintState prev, PrintState current, PrintOutcome
     return prev == PrintState::Preparing && outcome != PrintOutcome::NONE;
 }
 
+bool should_play_print_start(PrintState prev, PrintState current, int elapsed_s) {
+    constexpr int kFreshJobSeconds = 15;
+    return began_new_job(prev, current) && elapsed_s < kFreshJobSeconds;
+}
+
 PreparingExitAction decide_preparing_exit_action(PreparingExit reason) {
     PreparingExitAction action;
     switch (reason) {
@@ -163,6 +168,11 @@ static void on_print_state_changed_for_notification(lv_observer_t* observer,
     // not level: a fault raised once this job began belongs to it and stays.
     if (began_new_job(prev_lifecycle, lifecycle)) {
         publish_ui_request({UiRequestKind::DismissStaleFaultModals});
+    }
+    if (should_play_print_start(
+            prev_lifecycle, lifecycle,
+            lv_subject_get_int(get_printer_state().print_state().get_print_elapsed_subject()))) {
+        SoundManager::instance().play("print_start", SoundPriority::EVENT);
     }
 
     if (should_notify_print_ended(prev_lifecycle, lifecycle, outcome)) {

@@ -87,6 +87,17 @@
         {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"}
       ]
     },
+    "print_start": {
+      "description": "A latch closes and the carriage sets off",
+      "steps": [
+        {"freq": 1700, "dur": 14, "wave": "square", "vel": 0.9, "env": {"a": 0.5, "d": 12.6, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 800, "dur": 260, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 1500}, "output": "buzzer"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"pause": 60},
+        {"freq": 150, "dur": 300, "wave": "saw", "vel": 0.42, "env": {"a": 20, "d": 30, "s": 0.85, "r": 80}, "sweep": {"target": "freq", "end": 262}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 1700}, "lfo": {"target": "amplitude", "rate": 46, "depth": 0.16}, "output": "speaker"}
+      ]
+    },
     "print_complete": {
       "description": "Carriage runs home, slows, and locks twice",
       "steps": [

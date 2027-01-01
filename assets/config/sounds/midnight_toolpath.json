@@ -46,6 +46,14 @@
         {"notes": ["G4", "C4"], "dur": 80, "wave": "square", "vel": 0.7, "env": {"a": 3, "d": 24, "s": 0.65, "r": 32}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 1900}}
       ]
     },
+    "print_start": {
+      "description": "A short run up to an open chord",
+      "steps": [
+        {"note": "C4", "dur": 72, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 22, "s": 0.65, "r": 29}, "filter": {"type": "lowpass", "cutoff": 800, "sweep_to": 1400}},
+        {"note": "G4", "dur": 72, "wave": "square", "vel": 0.68, "env": {"a": 3, "d": 22, "s": 0.65, "r": 29}, "filter": {"type": "lowpass", "cutoff": 1000, "sweep_to": 1900}},
+        {"notes": ["C5", "G4", "C4"], "dur": 420, "wave": "saw", "vel": 0.85, "env": {"a": 3, "d": 150, "s": 0.5, "r": 200}, "filter": {"type": "lowpass", "cutoff": 2600, "sweep_to": 700}}
+      ]
+    },
     "print_complete": {
       "description": "The arpeggio runs up, then three chords climb home",
       "steps": [

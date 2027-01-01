@@ -55,6 +55,16 @@
         {"freq": 330, "dur": 60, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 57, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 693.0}, "output": "speaker"}
       ]
     },
+    "print_start": {
+      "description": "Two bubbles and one sonar ping",
+      "steps": [
+        {"freq": 380, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 798}},
+        {"pause": 18},
+        {"freq": 520, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1092}},
+        {"pause": 30},
+        {"notes": [880, 883.5], "dur": 800, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 760, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
     "print_complete": {
       "description": "Bubbles, then two sonar pings",
       "steps": [

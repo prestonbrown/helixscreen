@@ -93,6 +93,15 @@ bool should_notify_print_ended(PrintState prev, PrintState current, PrintOutcome
 [[nodiscard]] bool began_new_job(PrintState prev, PrintState current);
 
 /**
+ * @brief Should the "print is starting" sound play on this transition?
+ *
+ * Connecting to a printer that is already printing looks like a new job, but
+ * its clock is past the first seconds: @p elapsed_s is print_stats.total_duration,
+ * which PrinterPrintState writes before it moves the lifecycle.
+ */
+[[nodiscard]] bool should_play_print_start(PrintState prev, PrintState current, int elapsed_s);
+
+/**
  * @brief What to do when a job stops being prepared
  *
  * A start can die before the printer ever reports a print, so nothing
