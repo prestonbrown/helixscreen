@@ -800,7 +800,7 @@ void PrintStartCollector::check_fallback_completion() {
         wait_shown = heater_wait_shown_;
         print_start_was_detected = print_start_detected_;
         start_time = printing_state_start_;
-        predicted_total = deadline_total_seconds_;
+        predicted_total = std::max(predicted_total_seconds_, deadline_floor_seconds_);
         held_for = held_for_;
         paused = paused_since_.has_value();
         paused_for = paused_for_;
@@ -3578,9 +3578,8 @@ void PrintStartCollector::compute_predicted_weights() {
             }
         }
         predicted_total_seconds_ = estimate.total_seconds;
-        deadline_total_seconds_ = predictor_.has_predictions()
-                                      ? estimate.total_seconds
-                                      : std::max(estimate.total_seconds, durations_sum);
+        deadline_floor_seconds_ =
+            history_total && !predictor_.has_predictions() ? durations_sum : 0.0f;
     }
 
     // Track targets and rates used so we can detect changes and recompute
