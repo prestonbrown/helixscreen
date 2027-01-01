@@ -6239,7 +6239,7 @@ translations:
   The lane did not reach the toolhead: '耗材通道未到达工具头'
   The lane did not take the value.: '耗材通道未接受该值。'
   The lane forgets this spool. Nothing is unloaded.: '耗材通道将忘记此料盘。不会卸载耗材。'
-  The lane holds another spool now. Check where it saves, then save again.: '耗材通道中的料盘已更换。请确认保存位置，然后重新保存。'
+  The lane holds another spool now. Check where it saves, then save again.: '耗材通道中的料盘已更换。请检查保存位置，然后再次保存。'
   The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane is loaded. Resume the print?: '耗材通道已加载。恢复打印?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: '料盘通道设置未更改,料盘也未保存。请再次更改料盘以保存。'

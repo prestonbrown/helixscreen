@@ -6047,7 +6047,7 @@
   <translation tag="The lane did not switch toolheads, so nothing was loaded" ko="레인의 툴헤드가 전환되지 않아 아무것도 로드하지 않았습니다"/>
   <translation tag="The lane did not take the value." ko="레인이 값을 받아들이지 않았습니다."/>
   <translation tag="The lane forgets this spool. Nothing is unloaded." ko="레인에서 이 스풀 정보를 해제합니다. 언로드는 하지 않습니다."/>
-  <translation tag="The lane holds another spool now. Check where it saves, then save again." ko="레인의 스풀이 바뀌었습니다. 저장 위치를 확인한 다음 다시 저장하세요."/>
+  <translation tag="The lane holds another spool now. Check where it saves, then save again." ko="이제 레인에 다른 스풀이 있습니다. 저장 위치를 확인한 다음 다시 저장하세요."/>
   <translation tag="The lane is empty and ready for a new spool." ko="레인이 비어 있으며 새 스풀을 장착할 수 있습니다."/>
   <translation tag="The lane is loaded. Resume the print?" ko="레인이 로드되었습니다. 출력을 재개할까요?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." ko="레인 설정이 변경되지 않았고 스풀도 저장되지 않았습니다. 스풀을 다시 변경하여 저장하세요."/>
