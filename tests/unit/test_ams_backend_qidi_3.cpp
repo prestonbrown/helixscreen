@@ -508,7 +508,11 @@ TEST_CASE("QIDI Box slots nobody edited reach lane_data", "[ams][qidi_box]") {
     // A Box that states it is gone leaves no copy behind.
     poll({{"slot0", 1}});
     REQUIRE(lane1().is_object());
+    printer.client.mock_db_set("lane_data", "other", {{"lane", "0"}, {"material", "PETG"}});
     poll({{"box_count", 0}});
+    CHECK(printer.client.mock_db_get("lane_data", "other").is_object()); // another tool's
+    printer.client.mock_db_set("lane_data", "other", nullptr);
+    poll(json::object());
     CHECK(lane1().is_null());
     poll({{"box_count", 1}});
 
@@ -531,17 +535,17 @@ TEST_CASE("QIDI Box a copy from the last run stands until its id can be looked u
         helix::ams::to_lane_data_record(0, helix::ams::firmware_copy_record("ABS", 0xFF362D)));
     helix::test::RegisteredWired<AmsBackendQidi> box(&printer.api);
     QidiBoxTestAccess::start_load(*box);
-    const auto poll = [&](const json& vars) {
-        fire_vars(*box, vars);
+    const auto poll = [&] {
         QidiBoxTestAccess::poll_lane_records(*box);
         helix::ui::UpdateQueue::instance().drain_until_empty();
     };
-    const json tag{{"slot0", 1}, {"filament_slot0", 99}, {"color_slot0", 18}};
-    poll(tag);
+    const int id = GENERATE(11, 99); // the table explains 11 alone
+    fire_vars(*box, {{"slot0", 1}, {"filament_slot0", id}, {"color_slot0", 18}});
+    poll();
     CHECK(lane1().is_object());
     QidiBoxTestAccess::apply_filas_list(*box, kStockFilasExcerpt);
-    poll(tag);
-    CHECK(lane1().is_null());
+    poll();
+    CHECK(lane1().is_object() == (id == 11));
 }
 
 // A start opens a new lane record store, which frees the one before it. The
