@@ -390,6 +390,8 @@ bool helix::gcode_viewer::apply_gles_failure_fallback(gcode_viewer_state_t* st, 
                  : st->renderer_->too_slow()  ? "too slow to rotate"
                                               : "fatal GL draw error");
     st->budget_forced_2d_ = true;
+    // Only the next load can go back to 3D, and it builds its own mesh.
+    st->renderer_->release_geometry();
     // Seed the 2D renderer now so the next frame renders immediately. The lazy
     // init in the 2D draw branch cannot: a renderer already exists by the time
     // it runs, so its colour chain never fires.
