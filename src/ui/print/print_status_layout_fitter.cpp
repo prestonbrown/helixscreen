@@ -68,7 +68,8 @@ int32_t strip_text_height(lv_obj_t* progress, bool up_next) {
 
 /// The height the lane bars add to the filament line beside them (its
 /// min_height in components/print_status_strip.xml): 0 while they do not show.
-/// The line without them is as tall as its tallest part, and gone with none.
+/// The line without them is as tall as its tallest part, at least its own min_height, and
+/// gone with none.
 int32_t lane_bars_extra_height(lv_obj_t* progress) {
     lv_subject_t* tray = lv_xml_get_subject(nullptr, "ps_lane_tray");
     lv_obj_t* line = progress ? lv_obj_find_by_name(progress, "filament_ams_status_row") : nullptr;
@@ -82,6 +83,9 @@ int32_t lane_bars_extra_height(lv_obj_t* progress) {
         if (!lv_obj_is_hidden(part)) {
             parts = std::max(parts, lv_obj_get_height(part));
         }
+    }
+    if (parts > 0) {
+        parts = std::max(parts, theme_manager_get_spacing("ps_strip_filament_line"));
     }
     const int32_t gap = parts == 0 ? lv_obj_get_style_pad_row(progress, LV_PART_MAIN) : 0;
     return std::max<int32_t>(0, lv_obj_get_height(line) + gap - parts);

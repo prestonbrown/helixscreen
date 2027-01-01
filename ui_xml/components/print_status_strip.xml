@@ -15,6 +15,7 @@
          The filament line keeps its height even when empty, and alone stands
          as tall as the bars. -->
     <style name="beside_lanes" margin_right="#ps_strip_lanes_w"/>
+    <style name="filament_line" min_height="#ps_strip_filament_line"/>
     <style name="lanes_two_lines" min_height="#ps_strip_lanes_line"/>
     <style name="lanes_one_line" min_height="#ps_strip_lanes_h"/>
     <style name="strip_row" layout="flex" flex_flow="row" flex_cross_place="center"/>
@@ -100,6 +101,7 @@
       <!-- Filament: the runout glyph, or the active lane with an AMS, and tool changes. -->
       <print_status_filament_row width="100%">
         <bind_style_if_eq name="beside_lanes" subject="ps_lane_tray" ref_value="3"/>
+        <bind_style_if name="filament_line" cond="ps_lane_tray ne 3"/>
         <bind_style_if name="lanes_two_lines" cond="ps_lane_tray eq 3 and job_queue_count gt 0"/>
         <bind_style_if name="lanes_one_line" cond="ps_lane_tray eq 3 and job_queue_count eq 0"/>
       </print_status_filament_row>
