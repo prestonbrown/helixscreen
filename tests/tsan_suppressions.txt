@@ -71,3 +71,10 @@ thread:helix::WiFiManager::request_scan
 # Wayland) installs a tick callback, lv_tick_get() is a plain call to it and
 # writes nothing, so this entry matches nothing the app does.
 race:lv_tick_get
+
+# libdbus's own lock order.
+#
+# SDL talks to the session bus when a window opens and closes, and libdbus takes two of
+# its internal locks in opposite orders there, both times on the main thread. Scoped to
+# lock-order reports whose stack is inside libdbus.
+deadlock:libdbus-1.so
