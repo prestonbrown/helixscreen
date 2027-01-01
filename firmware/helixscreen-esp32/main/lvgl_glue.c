@@ -461,6 +461,9 @@ static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map)
             s_writer_holds = false;
             xSemaphoreGive(s_shadow_lock);
         }
+        // Wakes the presenter now: left to the next vsync, it finds the shadow taken
+        // again by the next cycle's render, and this frame is never shown.
+        xSemaphoreGive(s_vsync_sem);
 
         int64_t cyc_ms = (esp_timer_get_time() - s_cyc_t0_us) / 1000;
         if (cyc_ms >= CYCLE_LOG_MS) {
@@ -502,6 +505,35 @@ static int64_t scan_read_us(int64_t vsync_us, int32_t y, int32_t frame, int32_t 
            ((int64_t)(BOARD_LCD_VSYNC_PW + BOARD_LCD_VSYNC_BP + y - lead + frame * FRAME_LINES) *
             LINE_US_X100) /
                100;
+}
+
+// What a blit may cost per row, with room over the measured 66us, and the time kept
+// spare before the scan-out comes round to the last band.
+#define BLIT_ROW_US 72
+#define BLIT_SPARE_US 1500
+
+static int64_t last_vsync_us(void) {
+    // Two words, written by an ISR.
+    int64_t a, b = s_vsync_isr_us;
+    do {
+        a = b;
+        b = s_vsync_isr_us;
+    } while (a != b);
+    return a;
+}
+
+// Whether a blit of rows [y1, y2] started now still ends ahead of the next frame's
+// read. It trails this frame's read wherever that is, so it need not wait for a
+// frame top. The copy is slower than the scan, so its last band is the tightest.
+static bool blit_fits_this_frame(int32_t y1, int32_t y2) {
+    const int64_t vsync_us = last_vsync_us();
+    int64_t start =
+        scan_read_us(vsync_us, y1 + UI_BAND_LINES - 1, 0, READ_LEAD_MIN) + TRAIL_GUARD_US;
+    const int64_t now = esp_timer_get_time();
+    if (start < now)
+        start = now;
+    return start + (int64_t)(y2 - y1 + 1) * BLIT_ROW_US + BLIT_SPARE_US <=
+           scan_read_us(vsync_us, y2 - UI_BAND_LINES + 1, 1, READ_LEAD_MAX);
 }
 
 static bool dma_done_cb(async_memcpy_handle_t mcp, async_memcpy_event_t* event, void* arg) {
@@ -588,7 +620,7 @@ static void splash_free_when_released(void) {
 // band buffer when available (see the s_band comment); direct otherwise.
 static void present_blit(int32_t y1, int32_t y2) {
     if (s_band) {
-        const int64_t vsync_us = s_vsync_isr_us;
+        const int64_t vsync_us = last_vsync_us();
         int32_t late_y = -1;
         int64_t late_us = 0;
         // Safe: the UI thread cannot hold the shadow lock (we do), heap locks are
@@ -636,8 +668,8 @@ static void present_blit(int32_t y1, int32_t y2) {
     }
 }
 
-// Presenter task: blits completed shadow frames to the FB, each aligned to a
-// fresh vsync so the copy starts at frame top and outruns the beam.
+// Presenter task: blits completed shadow frames to the FB, each as soon as it can
+// trail the scan-out to the end without the next frame's read catching it.
 static void present_task(void* arg) {
     (void)arg;
     int64_t first_ready_us = 0;
@@ -675,16 +707,24 @@ static void present_task(void* arg) {
             first_held_ms = (now_us - first_ready_us) / 1000;
         }
 
-        // Take the shadow before the vsync wait, so the blit still starts at
+        // Take the shadow before any vsync wait, so the blit still starts at
         // frame top; this also holds off a half-staged next cycle.
         bool locked = xSemaphoreTake(s_shadow_lock, pdMS_TO_TICKS(SHADOW_LOCK_WAIT_MS)) == pdTRUE;
         if (!locked)
             s_tears++;
 
-        // Align the blit to a FRESH frame top: drop any stale token, then wait
-        // the next vsync (bounded so a stalled panel can't wedge the presenter).
-        xSemaphoreTake(s_vsync_sem, 0);
-        xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(100));
+        // Too late in this frame to finish the blit ahead of the next one's read:
+        // align it to a FRESH frame top. Drop any stale token, then wait the next
+        // vsync (bounded so a stalled panel can't wedge the presenter). The rows
+        // are stable: only a render holding the shadow publishes more.
+        portENTER_CRITICAL(&s_present_mux);
+        const int32_t pend_y1 = s_pub_y1;
+        const int32_t pend_y2 = s_pub_y2;
+        portEXIT_CRITICAL(&s_present_mux);
+        if (!blit_fits_this_frame(pend_y1, pend_y2)) {
+            xSemaphoreTake(s_vsync_sem, 0);
+            xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(100));
+        }
 
         // Consume the pending union (may have merged more since we peeked).
         int32_t y1, y2;
