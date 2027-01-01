@@ -136,7 +136,7 @@ What must be internal, and why:
 
 - **The UI thread's 40KB stack** (`firmware/helixscreen-esp32/main/lvgl_glue.c#UI_THREAD_STACK_BYTES`): it writes
   settings to flash, which cannot run from a PSRAM stack.
-- **The two 32KB RGB bounce buffers** and the presenter's 16KB staging band: DMA and the refill ISR read them.
+- **The two 32KB RGB bounce buffers**: DMA and the refill ISR read them.
 - **The boot splash, about 21KB run-length encoded** (`components/helixapp/boot_splash_rle.h`), only until the
   first UI frame replaces it: the refill ISR draws it with the cache off.
 - **The update screen's two 16KB bands**, only while an OTA install or asset recovery is on screen: the refill ISR
@@ -221,7 +221,7 @@ splits the heap for the next one. The order is chosen so the large, unavoidable 
    (`firmware/helixscreen-esp32/main/app_main.c#app_main`). The UI pthread's 40KB stack is the first sizeable
    internal allocation; the log line `heap before pthread` is the gate.
 2. The UI thread runs `board_display_init()`, which allocates the bounce buffers (the second gate, logged as
-   `internal heap before rgb panel`), then `lv_init()` and `lv_xml_init()`, the PSRAM shadow, the staging band, the
+   `internal heap before rgb panel`), then `lv_init()` and `lv_xml_init()`, the PSRAM shadow, the
    display, touch, and the presenter task (`firmware/helixscreen-esp32/main/lvgl_glue.c#ui_thread_main`).
 3. `app_boot_ui()` mirrors the desktop ladder ([`11-startup-shutdown.md`](11-startup-shutdown.md)) with the same
    ordering constraints: asset root and Config, the boot crash guard, the `UpdateQueue`, fonts before `globals.xml`

@@ -74,19 +74,12 @@ static void (*s_ui_tick)(void);
 #define FB_STRIDE ((size_t)BOARD_LCD_H_RES * FB_BPP)
 #define SHADOW_BYTES ((size_t)BOARD_LCD_V_RES * FB_STRIDE)
 
-// Two-hop staging band, INTERNAL DRAM. UI_BAND_LINES full-width rows, half the
-// 20-line RGB bounce buffer (board_display.c). Allocated at display init AFTER the two
-// boot heap gates (40KB UI stack, 32KB bounce) have already passed, so it can't
-// threaten them; a failed alloc falls back to the direct PSRAM->PSRAM blit.
-// Drop to 8 lines if internal DRAM proves tight.
+// Rows per step of a blit: half the 20-line RGB bounce buffer (board_display.c).
 #define UI_BAND_LINES 10
 #define UI_BAND_BYTES ((size_t)UI_BAND_LINES * FB_STRIDE)
 
 static uint8_t* s_shadow; // full-frame PSRAM shadow (LVGL chunks land here)
-static uint8_t* s_band;   // internal-DRAM two-hop staging band (NULL => direct blit)
-// GDMA copy of shadow bands straight into the scan-out FB. A CPU copy between two
-// PSRAM buffers thrashes the shared cache and runs slower than the scan; the DMA
-// path bypasses the cache. False => the two-hop CPU copy below.
+// The blit's GDMA pair; s_dma = false when there was none to have, and the CPU copies.
 static gdma_channel_handle_t s_dma_tx;
 static gdma_channel_handle_t s_dma_rx;
 static bool s_dma;
@@ -745,21 +738,15 @@ static void shadow_read_rows(int32_t y, int32_t rows, uint8_t* dst) {
     }
 }
 
-// CPU copy of shadow rows [by, by+bh) into the FB, two-hop through the internal band
-// buffer when there is one. Written back from the cache at once: a dirty line evicted
-// later would overwrite what the GDMA path (dma_copy_band) has since written there.
+// CPU copy of shadow rows [by, by+bh) into the FB, for a board without a free GDMA
+// pair or a transfer that failed: slower than the scan, so it can tear. Written back
+// from the cache at once: a dirty line evicted later would overwrite what the GDMA
+// path has since written there.
 static void cpu_copy_band(int32_t by, int32_t bh) {
     uint8_t* const dst = s_fb + (size_t)by * FB_STRIDE;
-    const size_t bytes = (size_t)bh * FB_STRIDE;
-    if (s_band && bytes <= UI_BAND_BYTES) {
-        // hop 1: shadow(PSRAM) -> internal band (sequential read)
-        shadow_read_rows(by, bh, s_band);
-        // hop 2: internal band -> FB(PSRAM) (cache-buffered write)
-        memcpy(dst, s_band, bytes);
-    } else {
-        shadow_read_rows(by, bh, dst);
-    }
-    esp_cache_msync(dst, bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    shadow_read_rows(by, bh, dst);
+    esp_cache_msync(dst, (size_t)bh * FB_STRIDE,
+                    ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 }
 
 // Copy shadow rows [by, by+bh) into the FB: by DMA, else by the CPU.
@@ -798,67 +785,61 @@ static void splash_free_when_released(void) {
     s_splash_block = NULL;
 }
 
-// Blit shadow rows [y1, y2] (full width) to the FB. Two-hop through the internal
-// band buffer when available (see the s_band comment); direct otherwise.
+// Blit shadow rows [y1, y2] (full width) to the FB. See "Beam-trailing blit".
 static void present_blit(int32_t y1, int32_t y2) {
-    if (s_band) {
-        const int64_t vsync_us = last_vsync_us();
-        int32_t late_y = -1;
-        int64_t late_us = 0;
-        bool ui_held = false;
-        int64_t held_us = 0;
-        int32_t held_rows = 0;
-        blit_begin();
-        for (int32_t by = y1; by <= y2; by += UI_BAND_LINES) {
-            int32_t bh = y2 - by + 1;
-            if (bh > UI_BAND_LINES)
-                bh = UI_BAND_LINES;
-            // Trail the reader: this band's last line must already be read.
-            // Only the first bands ever wait; the copy is slower than the scan.
-            const int64_t start_after =
-                scan_read_us(vsync_us, by + bh - 1, 0, READ_LEAD_MIN) + TRAIL_GUARD_US;
-            // Sleep through most of a long wait (a band low on the screen waits
-            // up to a frame); spin only the last stretch, for timing.
-            const int64_t wait_us = start_after - esp_timer_get_time();
-            if (wait_us > 2000) {
-                vTaskDelay(pdMS_TO_TICKS((wait_us - 1000) / 1000));
-            }
-            // The UI thread draws on beside the copy for as long as the copy can spare
-            // the bus. Holding it is safe: it cannot hold the shadow lock (we do), heap
-            // locks are spinlocks it cannot be suspended inside, and nothing below takes
-            // a mutex it might own. Resume before logging: the log lock is a mutex.
-            if (!ui_held && s_ui_task && !blit_ends_in_time(vsync_us, by, y2)) {
-                vTaskSuspend(s_ui_task);
-                ui_held = true;
-            }
-            while (esp_timer_get_time() < start_after) {
-            }
-            const int64_t copy_us = esp_timer_get_time();
-            copy_band(by, bh);
-            if (ui_held) {
-                held_us += esp_timer_get_time() - copy_us;
-                held_rows += bh;
-            }
-            const int64_t over =
-                esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
-            if (over > late_us) {
-                late_us = over;
-                late_y = by;
-            }
+    const int64_t vsync_us = last_vsync_us();
+    int32_t late_y = -1;
+    int64_t late_us = 0;
+    bool ui_held = false;
+    int64_t held_us = 0;
+    int32_t held_rows = 0;
+    blit_begin();
+    for (int32_t by = y1; by <= y2; by += UI_BAND_LINES) {
+        int32_t bh = y2 - by + 1;
+        if (bh > UI_BAND_LINES)
+            bh = UI_BAND_LINES;
+        // Trail the reader: this band's last line must already be read.
+        // Only the first bands ever wait; the copy is slower than the scan.
+        const int64_t start_after =
+            scan_read_us(vsync_us, by + bh - 1, 0, READ_LEAD_MIN) + TRAIL_GUARD_US;
+        // Sleep through most of a long wait (a band low on the screen waits
+        // up to a frame); spin only the last stretch, for timing.
+        const int64_t wait_us = start_after - esp_timer_get_time();
+        if (wait_us > 2000) {
+            vTaskDelay(pdMS_TO_TICKS((wait_us - 1000) / 1000));
         }
+        // The UI thread draws on beside the copy for as long as the copy can spare
+        // the bus. Holding it is safe: it cannot hold the shadow lock (we do), heap
+        // locks are spinlocks it cannot be suspended inside, and nothing below takes
+        // a mutex it might own. Resume before logging: the log lock is a mutex.
+        if (!ui_held && s_ui_task && !blit_ends_in_time(vsync_us, by, y2)) {
+            vTaskSuspend(s_ui_task);
+            ui_held = true;
+        }
+        while (esp_timer_get_time() < start_after) {
+        }
+        const int64_t copy_us = esp_timer_get_time();
+        copy_band(by, bh);
         if (ui_held) {
-            vTaskResume(s_ui_task);
-            blit_row_cost((int32_t)(held_us / held_rows));
+            held_us += esp_timer_get_time() - copy_us;
+            held_rows += bh;
         }
-        if (late_y >= 0) {
-            s_late_presents++;
-            ESP_LOGW(TAG,
-                     "[present] late blit: band y=%ld finished %lldus after the next frame "
-                     "read it, %ld-line blit",
-                     (long)late_y, (long long)late_us, (long)(y2 - y1 + 1));
+        const int64_t over = esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
+        if (over > late_us) {
+            late_us = over;
+            late_y = by;
         }
-    } else {
-        cpu_copy_band(y1, y2 - y1 + 1);
+    }
+    if (ui_held) {
+        vTaskResume(s_ui_task);
+        blit_row_cost((int32_t)(held_us / held_rows));
+    }
+    if (late_y >= 0) {
+        s_late_presents++;
+        ESP_LOGW(TAG,
+                 "[present] late blit: band y=%ld finished %lldus after the next frame "
+                 "read it, %ld-line blit",
+                 (long)late_y, (long long)late_us, (long)(y2 - y1 + 1));
     }
 }
 
@@ -1083,22 +1064,10 @@ static void* ui_thread_main(void* arg) {
     memset(s_shadow, 0, SHADOW_BYTES);
     s_shadow_lock = xSemaphoreCreateMutex();
 
-    // Two-hop blit staging band (INTERNAL DRAM). Allocated HERE — after the boot
-    // heap gates (40KB UI stack, 32KB bounce) have already passed — so it cannot
-    // push them over. Non-fatal: on failure present_blit falls back to the direct
-    // PSRAM->PSRAM blit (slower, but correct).
-    s_band = heap_caps_aligned_alloc(16, UI_BAND_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!s_band) {
-        ESP_LOGW(TAG, "no internal for %uB band; direct blit (largest=%u)", (unsigned)UI_BAND_BYTES,
-                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    }
-
-    {
-        s_dma_done = xSemaphoreCreateBinary();
-        s_dma = s_dma_done && dma_init();
-        if (!s_dma)
-            ESP_LOGW(TAG, "no GDMA pair for the blit; CPU blit");
-    }
+    s_dma_done = xSemaphoreCreateBinary();
+    s_dma = s_dma_done && dma_init();
+    if (!s_dma)
+        ESP_LOGW(TAG, "no GDMA pair for the blit; CPU blit");
 
     lv_display_t* disp = lv_display_create(BOARD_LCD_H_RES, BOARD_LCD_V_RES);
     lv_display_set_buffers(disp, s_draw_buf1, NULL, UI_DRAW_BUF_BYTES,
