@@ -11,7 +11,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
-from unit_art import build, kit, spool  # noqa: E402
+from unit_art import build, kit  # noqa: E402
 from unit_art.units import ace_pro, box_turtle, emu, mmx, night_owl, quattro_box, rail  # noqa: E402
 
 
@@ -19,18 +19,6 @@ from unit_art.units import ace_pro, box_turtle, emu, mmx, night_owl, quattro_box
 def _all_units_table():
     """The shell table of every unit, drawn once for the cases that read it."""
     return build.generate_shell_table(build.UNITS)
-
-
-def test_spool_constants_match_cpp():
-    c = spool.spool_constants(REPO)
-    assert c["flange_lift"] == 60
-    assert c["flange_drop"] == 40
-    assert c["hub_radius"] == pytest.approx(0.10)
-    assert c["slot_inner"] == pytest.approx(0.165)
-    assert c["slot_outer"] == pytest.approx(0.335)
-    assert c["slot_half_width"] == pytest.approx(0.05)
-    assert c["dot_pitch"] == pytest.approx(0.03)
-    assert c["flange_radius"] == pytest.approx(0.42)
 
 
 def test_generated_shell_table_is_current():

@@ -5,6 +5,90 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.9] - 2026-12-31
+
+This beta adds a wall speed test, a new pressure advance test, one spool list, a new form for adding spools, and a choice of nozzle for cold pull. The restart buttons no longer end a running print by accident, and the user guide is up to date for 1.2.
+
+### Added
+
+- **Wall speed test** - prints one part with six labeled bands, each with its outer wall at a different speed. Tap the best band, then every other one that looks good. The best speed and the speeds to avoid are stored for slicer profiles.
+- **Pressure advance test** - prints a flat row of labeled Vs instead of a tower, in about 7 minutes plus heating. Tap the last V that is filled to its tip, and the value is saved to the lane, the Spoolman filament, the material or the printer config. It prints at your own outer wall speed when it finds a sliced file. Kalico's nonlinear model still uses the tower.
+- **New Spool form** - adding a spool to a lane or to My Spools happens on one page, which replaces the step-by-step wizard. Pick the filament from a list that starts with the material, then the color from a row of recent ones or the full palette, then the weight of a full spool. The list has your favorites, Spoolman's own brands and a search of SpoolmanDB, and New Filament covers whatever is missing. Two-color, coaxial and translucent spools can be entered too.
+- **Z-offset started elsewhere** - when you start a Z-offset calibration from Mainsail, Fluidd or a console, its page opens by itself so you can finish on the screen. Leaving the page does not stop the calibration.
+- **Cold pull, any nozzle** - a printer with several heads lets you choose which nozzle to clean, and mounts it first. PETG can be used for the pull.
+- **Number keypad for printer prompts** - a prompt that asks for a number opens a keypad.
+- **Delete My Data** - View Telemetry Data can ask our server to delete the usage data and debug bundles this device sent. No account needed.
+- **Lights fade** on and off over half a second, where the light can dim.
+- **Acceleration limit** (#2488) - the speed shown during a print also names the acceleration limit in force.
+
+### Fixed
+
+**Prints**
+
+- **Restart buttons** - Restart Klipper and Firmware Restart ask first while Klipper is running, and name the print you would lose. Before, one tap ended it.
+- A start macro that pauses and resumes no longer looks like the print has already begun.
+- **Print History** (#2490) counts only the filament a print used, not every profile in the file.
+- **Spool labels** (#2489) - a label printed right after a spool is assigned waits for the full spool record, so its details are no longer missing.
+- **Printers under 128 MB** (#2492) - HelixPrint no longer scans G-code files on models such as the Centauri Carbon and Adventurer 5M, which leaves the memory to the print. Contributed by @peepsnet.
+- **High Flow warning** (#2489) - no longer shown when the slicer profile has no High Flow option to pick.
+- **Timelapse on printers under 128 MB** (#2494) - Auto-render video is switched off once, because turning the frames into a video could run the printer out of memory and freeze the screen. You can switch it back on, and Render Now still works.
+
+**Calibration**
+
+- **First-Layer Coach** - saving stores the height you picked. On the Snapmaker U1, the WonderMaker ZR Ultra and printers whose start macro sets a height per material, it could store a nozzle that was too low. If you saved a result there with an earlier version, check your first layer.
+- **First-Layer Coach on Creator 5 with Z-Mod** is refused, because that firmware could keep the wrong height afterward.
+- **Cold pull** never heats a head that is not mounted.
+- **Touch calibration** - Cancel and Skip work while the screen waits for your taps, and a wrong stored calibration can always be redone.
+- **Max flow test** - a test canceled before its first patch keeps your last result. The range starts from OrcaSlicer's limit for your printer and reaches higher, and each patch has its flow in solid digits that peel off with it. The next range builds only on a result from the same nozzle size, and the screen says when the printer cannot go higher.
+- **Test prints** pass the bed and nozzle temperatures to start macros that hand their parameters on to another macro. Before, such a printer could start cold.
+- **Input shaper charts** show the vibration Klipper uses for its result. With a sensor mounted sideways, the main peak could be missing before.
+- **Pressure advance test** - a loaded ASA spool picks ABS/ASA instead of PLA temperatures.
+- **Bed mesh** - with no bed heat picked, the nozzle stays cold too, unless it touches the bed to probe.
+- **Input shaper** and other tests that home first stop and show the printer's reason when homing is refused.
+- Test prints no longer draw a second purge line after a start macro that purges, and they ask for the filament when none matches what is loaded.
+
+**Filament**
+
+- **Snapmaker U1** - a lane says loaded only while filament is there, and an unload no longer brings up a false runout warning.
+- **Pressure advance per lane** also works on printers too small for HelixPrint's file scan.
+- **External spool** - putting its spool in a lane clears it from the external spool, and Undo restores both.
+- Tapping a lane's material name opens the lane.
+
+**Screens and themes**
+
+- **Wi-Fi password** - the keyboard opens with the dialog. On some printers, such as the QIDI Q2, you had to tap the field first.
+- **Text fields and dropdowns** have an outline again in Bamboo and Cupertino, where they were invisible in a dialog.
+- **Progress bars** show their full length, not only the finished part.
+- **Switch and slider handles** use the theme's own color. In about half of the themes they could be another one, such as blue in Bamboo.
+- **Toasts** have an outline that shows against the cards behind them.
+- **"Connection to printer lost"** no longer appears when HelixScreen itself restarts Moonraker, for example after connecting to Spoolman.
+
+**Fans**
+
+- **Fan tile** - the Aux row shows your printer's aux fan. On the QIDI Q2 and others it could show the exhaust fan, and a running aux fan could take the Part row.
+
+**Lights**
+
+- A light your printer does not have leaves the settings.
+- Lights with run-together names such as `caseled` are found again.
+- The chamber light also goes off under a screensaver or a dimmed screen, never during a print, and comes back on waking even if the app restarted or the printer was disconnected meanwhile.
+
+**iPhone and iPad**
+
+- The home screen fills the screen on models that left space empty, and the iPad Pro 13 shows all four lanes.
+
+### Changed
+
+- **My Spools** is the one spool list, and choosing a spool for a lane, the external spool or a dryer happens there too. Tapping a spool opens its menu, and each row has a Use button that asks where the spool goes. It replaces Set Active.
+- **Moving a spool** from one lane to another empties the old lane, and Undo puts both lanes back.
+- **A new spool** takes its price, location, lot, notes, size and empty weight along to Spoolman.
+- **Spool editor** - favorites sit in a row of their own, with a star on every product. Reset to Tag and Use Measured are on the spool's page.
+- **Less work in the background** on printers whose Wi-Fi is run by NetworkManager.
+- **Printer texts** - "Home" now reads as homing the printer in Spanish, Portuguese, Polish, Swedish, Russian and Turkish.
+- **User guide** - every page and picture is brought up to 1.2, and it names the community firmwares HelixScreen runs on.
+
+Several of these fixes started with djvalic and Hunter Laux of Kiln OS. Thank you!
+
 ## [1.2.0-beta.8] - 2026-12-30
 
 This beta adds a max flow test, an emergency stop button that can stay on screen all the time, and Swedish. Bambu AMS, ACE and BMCU units on AFC work better, and the Settings pages are shorter.
@@ -12150,6 +12234,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.9]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.8...v1.2.0-beta.9
 [1.2.0-beta.8]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.6...v1.2.0-beta.8
 [1.2.0-beta.6]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.5...v1.2.0-beta.6
 [1.2.0-beta.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.5

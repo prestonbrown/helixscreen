@@ -75,6 +75,11 @@ struct ui_keypad_config_t {
     /// Quick values shown as buttons above the keys (at most helix::ui::kMaxKeypadPresets). A tap
     /// types the value and confirms it as Set does: a single choice saves at once.
     std::vector<float> presets;
+    /// A line over the presets saying what they set.
+    const char* presets_label = nullptr;
+    /// What a preset tap does when it means more than typing its value: called in place of
+    /// `callback` and `on_confirm`.
+    std::function<void(float)> on_preset;
     /// Open with `initial_value` in the display, replaced by the first key typed. Off, the
     /// display starts empty.
     bool show_initial = false;

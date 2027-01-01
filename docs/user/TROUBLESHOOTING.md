@@ -9,7 +9,7 @@ Find the symptom you see, then open the page for it. Each page is organized by w
 | What you see | Page |
 |--------------|------|
 | "Cannot connect", **Moonraker Isn't Running**, **Login Required**, disconnects during a print, WiFi will not join or lists no networks, a recovery dialog after a Klipper error (and what its wording means) | [Connection and network problems](troubleshooting/connection.md) |
-| Black or rotated screen, wrong size or colors, brightness does nothing, touch does not respond or lands in the wrong place, a Home widget vanished | [Screen and touch problems](troubleshooting/display-touch.md) |
+| Frozen, black or rotated screen, wrong size or colors, brightness does nothing, touch does not respond or lands in the wrong place, a Home widget vanished | [Screen and touch problems](troubleshooting/display-touch.md) |
 | Start Print does nothing, **Preparing Print** drags on, wrong layer count or time remaining, no timelapse video, **Homing lost contact between boards**, a power cut, a calibration that fails | [Printing and calibration problems](troubleshooting/printing.md) |
 | No slots on the filament panel, load or unload fails, a filament system error dialog (QIDI Box Retry, Snapmaker U1 toolhead switch), OrcaSlicer or Spoolman shows the wrong spools | [Filament system and Spoolman problems](troubleshooting/filament-systems.md) |
 | Settings do not save, the wizard keeps returning, wrong printer model, a feature is missing, you want to start over | [Settings, setup wizard and printer model problems](troubleshooting/settings-config.md) |
@@ -87,10 +87,6 @@ Older links and bookmarks land on this page. Each entry below points to where th
 
 <a id="cfs-shows-no-slots-creality-k2"></a>
 - CFS shows no slots (Creality K2): [filament-systems](troubleshooting/filament-systems.md#the-cfs-shows-no-slots-creality-k2)
-
-## Moved sections
-
-Links to the headings of the old single-page guide land here and point to the page that now holds the content.
 
 <a id="quick-debugging-guide"></a>
 - Quick Debugging Guide: [diagnostics](troubleshooting/diagnostics.md)

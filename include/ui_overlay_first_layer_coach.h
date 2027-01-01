@@ -210,6 +210,11 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// The coach left the stack by the user's hand, not to be raised again.
     void on_left();
     void send_adjustment(const helix::coach::Session::Adjustment& a);
+    /// Leave unsaved what was unsaved before the run, plus what the pick changed.
+    void settle_adjustment();
+    /// Why an offset for the head that printed the strips must not go out now that
+    /// the test print is over, or nullptr.
+    const char* blocked_after_print() const;
     /// Warn once the printer has reported an offset other than the one the run
     /// asked for for longer than kUnconfirmedMs.
     void check_confirmation(uint32_t now_ms);
@@ -248,6 +253,10 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// The run's strip height, which bounds how far its passes reach down.
     float run_layer_mm_ = 0.2f;
     std::optional<helix::coach::Refinement> refinement_;
+    /// The offset and the unsaved adjustment when the print was requested.
+    int offset_before_ = 0;
+    int pending_before_ = 0;
+    int run_tool_ = -1; ///< the head that printed the strips, -1 when unknown
     int judged_ = 0;
     /// What the printer last reported, which the running screen shows.
     std::optional<int> reported_microns_;
@@ -309,7 +318,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject before_offset_{};
     char before_offset_buf_[24] = {};
     helix::Subject result_note_{};
-    char result_note_buf_[192] = {};
+    char result_note_buf_[320] = {};
     helix::Subject refine_text_{};
     char refine_text_buf_[48] = {};
     helix::Subject save_note_{};

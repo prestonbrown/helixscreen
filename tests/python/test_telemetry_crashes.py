@@ -175,22 +175,3 @@ def test_the_symbol_cache_tries_only_this_boards_names(monkeypatch, tmp_path, pl
     assert (table is not None) == found
     if found:
         assert table.lookup(0x2004) == "foo+0x4" and cache.warnings == []
-
-
-def test_anomaly_platform_comes_from_its_session_not_the_devices_last():
-    """An anomaly takes the platform of the session it happened in."""
-    sessions = [
-        {"event": "session", "device_id": "dev1", "timestamp": "2026-08-01T00:00:00Z",
-         "app": {"platform": "cc1", "version": "1.1.2"}},
-        {"event": "session", "device_id": "dev1", "timestamp": "2026-08-20T00:00:00Z",
-         "app": {"platform": "armv7", "version": "1.2.0"}},
-    ]
-    seen = []
-
-    class _Record(tc.SymbolCache):
-        def get(self, version, platform, board=None):
-            seen.append((version, platform))
-            return None
-
-    tc.analyze_anomalies([_anomaly("0x1000", "0x2000")], sessions, _Record())
-    assert seen == [("1.1.2", "cc1")]

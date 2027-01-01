@@ -169,7 +169,8 @@ void SoundPreviewOverlay::populate_themes() {
             continue;
         }
         if (lv_obj_t* label = lv_obj_find_by_name(item, rows ? "option_label" : "chip_label")) {
-            lv_label_set_text(label, helix::prettify_name(themes_[i]).c_str());
+            lv_label_set_text(label,
+                              helix::AudioSettingsManager::sound_theme_label(themes_[i]).c_str());
         }
         if (static_cast<int>(i) == lv_subject_get_int(&theme_subject_)) {
             lv_obj_update_layout(list);

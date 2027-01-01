@@ -73,6 +73,7 @@ enum class ColdPullEndReason : int {
     JobStarted,
     Disconnected,
     TargetNeverLanded,
+    ToolNotMounted,
 };
 
 /// Everything the flow fixes at start.
@@ -175,6 +176,7 @@ class ColdPullFlow {
     [[nodiscard]] ColdPullActions command_finished(uint32_t command_id, bool ok, TimePoint now);
     [[nodiscard]] ColdPullActions job_started();
     [[nodiscard]] ColdPullActions disconnected();
+    [[nodiscard]] ColdPullActions tool_unmounted(); ///< The head left the carriage
     [[nodiscard]] ColdPullActions tick(TimePoint now);
 
     /// The cleanup every ending applies: heater off when this flow holds it, part fan

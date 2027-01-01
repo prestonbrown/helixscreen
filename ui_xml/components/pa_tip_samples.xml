@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What the pressure advance test's tips look like up close, for judging them by eye: a blob on the
+     tip (too low), filled (the one to pick), and thin slits running into it (too high). -->
+<component>
+  <styles>
+    <style name="cell" width="0" height="content" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+    <style name="words" width="0" height="content" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
+  </styles>
+  <view extends="lv_obj"
+        width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_all="0"
+        style_pad_gap="#space_md" flex_flow="row" scrollable="false" clickable="false">
+    <lv_obj name="pa_tip_low"
+            flex_flow="row" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+            clickable="false">
+      <style name="cell"/>
+      <pa_tip width="#button_height" height="#button_height_sm" look="low"/>
+      <lv_obj flex_flow="column" style_pad_gap="0" scrollable="false" clickable="false">
+        <style name="words"/>
+        <text_small width="100%"
+                    text="Too low" long_mode="wrap" style_text_color="#warning" style_text_font="#cal_font_name_bold"/>
+        <text_small width="100%"
+                    text="Fat tip" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"/>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="pa_tip_good"
+            flex_flow="row" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+            clickable="false">
+      <style name="cell"/>
+      <pa_tip width="#button_height" height="#button_height_sm" look="good"/>
+      <lv_obj flex_flow="column" style_pad_gap="0" scrollable="false" clickable="false">
+        <style name="words"/>
+        <text_small width="100%"
+                    text="Good" long_mode="wrap" style_text_color="#success" style_text_font="#cal_font_name_bold"/>
+        <text_small width="100%"
+                    text="Filled to the tip" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="pa_tip_high"
+            flex_flow="row" style_pad_gap="#space_sm" style_flex_cross_place="center" scrollable="false"
+            clickable="false">
+      <style name="cell"/>
+      <pa_tip width="#button_height" height="#button_height_sm" look="high"/>
+      <lv_obj flex_flow="column" style_pad_gap="0" scrollable="false" clickable="false">
+        <style name="words"/>
+        <text_small width="100%"
+                    text="Too high" long_mode="wrap" style_text_color="#warning" style_text_font="#cal_font_name_bold"/>
+        <text_small width="100%"
+                    text="Thin slits at the tip" long_mode="wrap" style_text_font="#cal_font_detail"
+                    style_text_color="#text_muted"/>
+      </lv_obj>
+    </lv_obj>
+  </view>
+</component>

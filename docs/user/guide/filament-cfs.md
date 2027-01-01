@@ -36,9 +36,9 @@ CFS units have built-in RFID readers that automatically detect Creality filament
 - Remaining filament length is tracked automatically
 - If a spool isn't recognized, a generic entry is shown: you can identify it manually
 
-**What HelixScreen gets from a tag.** The CFS reads the tag itself and reports a material code, a color and the remaining length; HelixScreen turns the code into the material, brand and nozzle temperature range from Creality's filament list. You can change any of these in the slot's **Edit Spool** editor, and the NFC button at the end of the editor's Filament row puts the tag's values back. A change you make goes to the CFS's own record of the slot, so Creality's screen shows it too; HelixScreen has no way to write to the tag itself. Only what the CFS reports reaches HelixScreen, so extra data stored on a tag (in its spare bytes, for example) is not shown.
+**What HelixScreen gets from a tag.** The CFS reads the tag itself and reports a material code, a color and the remaining length; HelixScreen turns the code into the material, brand and nozzle temperature range from Creality's filament list. You can change these in the slot's **Edit Spool** editor. A material or color you change is also written to the CFS's own record of the slot, so Creality's screen shows it too. HelixScreen has no way to write to the tag itself. Only what the CFS reports reaches HelixScreen, so extra data stored on a tag (in its spare bytes, for example) is not shown.
 
-**Tags and Spoolman.** A tag written with a phone app such as CFTag can carry a Spoolman spool number in its serial number. When you put a spool with such a tag in a slot, HelixScreen links the slot to that Spoolman spool, just as if you had picked it with **Select Spool**, and a short notice says so. A few things to know:
+**Tags and Spoolman.** A tag written with a phone app such as CFTag can carry a Spoolman spool number in its serial number. When you put a spool with such a tag in a slot, HelixScreen links the slot to that Spoolman spool, just as if you had picked it with **Choose Spool**, and a short notice says so. A few things to know:
 
 - If the number doesn't match a spool in your Spoolman, a notice says so and the slot is left as it was.
 - If you pick a different spool for the slot while the same spool stays in it, your pick is kept. The tag is read again only when a spool is put in.
@@ -48,7 +48,7 @@ CFS units have built-in RFID readers that automatically detect Creality filament
 
 **Putting a different spool in a slot.** HelixScreen recognizes a new spool by a change in the tag's material code or color. When either changes, it drops what it remembered about the old spool on that slot (your edits, the Spoolman link, the remaining weight), so they don't follow the wrong spool. Two cases are not noticed, and in both the slot keeps the old spool's Spoolman link and details until you change them yourself:
 
-- **Same material and same color.** Swapping one Creality spool for another of the identical filament and color looks unchanged. Pick the new spool for that slot with **Select Spool**. A tag that carries a Spoolman spool number is the exception: the new tag's number links the slot to the new spool.
+- **Same material and same color.** Swapping one Creality spool for another of the identical filament and color looks unchanged. Pick the new spool for that slot with **Choose Spool**. A tag that carries a Spoolman spool number is the exception: the new tag's number links the slot to the new spool.
 - **Spools without a tag.** There is nothing to compare, so a swap is not noticed. Update the slot by hand.
 
 > **Tip:** If a slot shows incorrect info, remove and re-seat the spool to trigger a fresh RFID read.

@@ -29,6 +29,7 @@
 #include "printer_network_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "probe_sensor_manager.h"
 #include "standard_macros.h"
 #include "temperature_controller.h"
 #include "thermal_rate_model.h"
@@ -262,26 +263,6 @@ TEST_CASE_METHOD(CalibrationCollectorFixture, "a probed point is reported to the
 
 // Panel: the name comes first, and decides what is sent
 
-TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a calibration that cannot start shows why",
-                 "[bed_mesh_flow]") {
-    use_printer("");
-    BedMeshPanel panel; // no API
-    panel.init_subjects();
-    lv_subject_t* error = lv_xml_get_subject(nullptr, "bed_mesh_error_message");
-    REQUIRE(error != nullptr);
-    // The error label redraws only on a notification of its subject.
-    int notes = 0;
-    ObserverGuard guard = helix::ui::observe<const char*>(
-        error, &notes, [](int* n, const char*) { ++*n; }, subject_never_freed(),
-        helix::ui::Dispatch::Immediate);
-    notes = 0;
-
-    calibrate_as(panel, "default");
-
-    CHECK(notes > 0);
-    CHECK(std::string(lv_subject_get_string(error)).find("API") != std::string::npos);
-}
-
 // The sequence preheats and homes itself, so nothing goes out ahead of it.
 TEST_CASE("a self-preparing mesh sequence is sent alone, at the bed temperature it needs",
           "[bed_mesh_flow][cc1]") {
@@ -330,6 +311,31 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a bed temperature picked on the intro
     }
 
     SECTION("a cold bed is neither heated nor waited for") {
+        // The nozzle warms only when it may touch the bed, and an unknown probe may.
+        const char* probe = nullptr;
+        double x_offset = 0.0;
+        bool nozzle_heats = true;
+        SECTION("no known probe") {}
+        SECTION("a probe that never touches the bed with the nozzle") {
+            probe = "bltouch";
+            nozzle_heats = false;
+        }
+        SECTION("a load cell under the nozzle") {
+            probe = "load_cell_probe";
+        }
+        SECTION("a plain probe beside the nozzle") {
+            probe = "probe";
+            x_offset = -25.0;
+            nozzle_heats = false;
+        }
+        SECTION("a plain probe with no offset") {
+            probe = "probe";
+        }
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(probe ? json::array({probe}) : json::array());
+        hw.parse_probe_xy_offset({{"probe", {{"x_offset", x_offset}}}});
+        helix::sensors::ProbeSensorManager::instance().discover(hw);
+        get_printer_state().set_hardware(hw);
         use_printer("");
         ScopedTemperatureController heaters(get_printer_state(), &api);
         set_nozzle(0.0);
@@ -339,9 +345,12 @@ TEST_CASE_METHOD(BedMeshPanelFlowFixture, "a bed temperature picked on the intro
         client.force_next_gcode_dropped_response("TEMPERATURE_WAIT");
         calibrate_as(panel, "default");
 
-        REQUIRE(any_sent(sent(), "TEMPERATURE_WAIT SENSOR=extruder"));
+        CHECK(any_sent(sent(), "TEMPERATURE_WAIT SENSOR=extruder") == nozzle_heats);
+        CHECK(any_sent(sent(), "HEATER=extruder TARGET=150") == nozzle_heats);
         CHECK_FALSE(any_sent(sent(), "TEMPERATURE_WAIT SENSOR=heater_bed"));
         CHECK_FALSE(any_sent(sent(), "HEATER=heater_bed TARGET=6"));
+        helix::sensors::ProbeSensorManager::instance().discover(helix::PrinterDiscovery{});
+        get_printer_state().set_hardware(helix::PrinterDiscovery{});
     }
 }
 

@@ -58,8 +58,8 @@ Tap a button to switch modes. The printer sets the chamber fans for that mode, a
 
 Two printers have it today:
 
-- **FlashForge Creator 5 Pro running Z-Mod.** The buttons run the printer's `AIR_CIRCULATION_INTERNAL`, `AIR_CIRCULATION_EXTERNAL` and `AIR_CIRCULATION_STOP` macros. The buttons do not stay highlighted, because the printer does not report which mode is active once its fans have been changed.
-- **Snapmaker U1 with the Top Cover fitted.** The printer reports its active mode, so the matching button stays highlighted. The exhaust and recirculation fans appear as dials on the same screen, and HelixScreen keeps the fan that the active mode drives at 10% or above and refuses to turn on the fan that the mode keeps off. With the cover off, the row is hidden and nothing is offered, because the firmware ignores the commands.
+- **FlashForge Creator 5 Pro running Z-Mod.** The buttons run the printer's `AIR_CIRCULATION_INTERNAL`, `AIR_CIRCULATION_EXTERNAL` and `AIR_CIRCULATION_STOP` macros. The buttons do not stay highlighted, because the printer does not report which mode is active.
+- **Snapmaker U1 with the Top Cover fitted.** The printer reports its active mode, so the matching button stays highlighted. The exhaust and recirculation fans appear as dials on the same screen, and HelixScreen keeps the fan that the active mode drives at 10% or above and refuses to turn on the fan that the mode keeps off. With the cover off, the row is hidden and nothing is offered, because the firmware ignores the commands. If the printer reports a minimum speed for the active mode, lowering that fan below it first asks **Lower fan speed?**.
 
 #### Top Cover Notices and Targets (Snapmaker U1)
 

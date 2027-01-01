@@ -932,8 +932,7 @@ void ThemeEditorOverlay::show_save_as_dialog() {
         lv_textarea_set_text(input, suggested_name.c_str());
         lv_textarea_set_cursor_pos(input, LV_TEXTAREA_CURSOR_LAST);
 
-        // Register with keyboard manager for on-screen keyboard
-        helix::ui::modal_register_keyboard(save_as_dialog_, input);
+        helix::ui::modal_open_keyboard(save_as_dialog_, input);
     }
 
     spdlog::debug("[{}] Showing Save As dialog", get_name());

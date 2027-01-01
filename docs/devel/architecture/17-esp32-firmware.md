@@ -69,9 +69,17 @@ flowchart TB
 records each file left out with its reason. What stays out is the Linux shell around the app (`Application`,
 `DisplayManager`'s display backends and `init()`, `PrinterSession`, `main.cpp`, the libhv `MoonrakerClient`, crash handling, mDNS, Bluetooth,
 remote screen and the ctl server) and the subsystems the panel cannot afford or has no hardware for. Those
-subsystems compile out through the definitions in `components/helixapp/CMakeLists.txt`: `HELIX_HAS_CAMERA`,
-`GCODE_VIEWER`, `BED_MESH_3D`, `LABEL_PRINTER`, `PLUGINS`, `TIMELAPSE_VIEWER`, `BELT_TUNER`, `HIDPI_FONTS`,
-`TOOLHEAD_WIDGET` (the home Toolhead widget; the Motion panel stays), `IMAGE_TAGGER`, `SIDE_BAND` (the ultrawide side band; the panel is never ultrawide) and `CJK` are 0, and
+subsystems compile out through the definitions in `components/helixapp/CMakeLists.txt`. These `HELIX_HAS_*` gates
+are 0:
+
+- No hardware or no room for it: `CAMERA`, `GCODE_VIEWER`, `BED_MESH_3D`, `LABEL_PRINTER`, `PLUGINS`,
+  `IMAGE_ICONS`, `TIMELAPSE_VIEWER`, `BELT_TUNER`, `IMAGE_TAGGER`, `HIDPI_FONTS`, `SIDE_BAND` (the panel is never
+  ultrawide), `CJK` and `HOST_TERMINAL` (no shell on the firmware).
+- Kept off the 4.3-inch panel: `CONSOLE`, `SNAKE_GAME`, `LAYOUT_TEMPLATES` and `TOOLHEAD_WIDGET` (the home
+  Toolhead widget; the Motion panel stays).
+- AMS extras left out for image size: `PATH_SENSORS`, `AMS_STATISTICS`, `PAUSE_COUNTDOWN`, `AMS_DEVICE_EXTRAS`
+  and `TOOL_MAP_EDITOR`.
+
 `HELIX_ENABLE_SCREENSAVER` is 0. Every other gate, the filament backends (`CFS`, `IFS`, `ACE`, `QIDI`,
 `SNAPMAKER`) among them, keeps its default from `include/helix_features.h`, which `lvgl_pch.h` brings into every
 source. `HELIX_HAS_SOUND` is a presence flag and is left undefined, so the sound paths compile to their stubs. Shared code that needs a
@@ -109,6 +117,7 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 | `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |
 | `esp_littlefs` | joltwallet's LittleFS component, vendored at 1.23.1 (`VENDORED.md`). It skips the erase of a block that already reads erased, and `esp_littlefs_erase_ahead()` erases free blocks ahead of time: `helixapp/cfg_erase_ahead.cpp` runs it on `cfg` while the display sleeps, so a settings save erases nothing while the screen shows (#1866) |
 | `plain_tcp_transport` | The TCP transport under the websocket and HTTP clients. IDF's own builds TCP on esp-tls, which links the TLS stack (about 68 KB); the firmware speaks no TLS, so this one uses plain sockets |
+| `recovery_handoff` | What the app shares with the recovery app in `factory` (`firmware/helixscreen-recovery`): the install request left in NVS and the switch into recovery, the trusted release keys, the HTTP image source and the WiFi setup portal pieces |
 | `main` | Board bring-up, LVGL glue, touch, storage mount, OTA confirm, serial console, font registration |
 
 The dependency runs one way: `main` requires `helixapp`, which requires `helixcore` and `helixnet`. When `main` has
@@ -253,7 +262,7 @@ panel holds steady through every flash write. The boot splash is drawn the same 
 internal RAM, until the first UI frame: the presenter fills the whole framebuffer while nothing reads it, and the
 refill switches to it at a frame top, so the panel goes from a whole splash frame to a whole UI frame. Two framebuffers with a pointer flip is
 ruled out on this hardware: with bounce buffers the driver loses track of which buffer feeds scan-out and the panel
-drops into its colour-cycling test pattern. Direct PSRAM scan-out without bounce buffers desyncs under redraw
+drops into its color-cycling test pattern. Direct PSRAM scan-out without bounce buffers desyncs under redraw
 bandwidth. So tearing is solved in software (`main/lvgl_glue.c`, its header comment is the full account):
 
 - LVGL renders `PARTIAL` into the internal draw buffer. `flush_cb` copies each chunk into a full-frame PSRAM
@@ -352,7 +361,7 @@ Moonraker's HTTP `Date` header on a LAN with no internet (`wall_clock_esp.h`).
 ### Storage, settings and printers
 
 `storage_mount()` mounts two filesystems. `/assets` is the read-only `storage` partition, a packed frogfs container
-mmapped from flash: minified `ui_xml/` for every language but `tr`, `ja` and `zh` (`FIRMWARE_OMITTED_LOCALES` and `CJK_LOCALES` in `scripts/esp32_stage_assets.py`; the Settings and wizard language lists end before them), config JSON, a curated set of printer pictures at 200px
+mmapped from flash: minified `ui_xml/` for every language but `ja`, `zh` and `ko` (`CJK_LOCALES` in `scripts/esp32_stage_assets.py`; the Settings and wizard language lists end before them), config JSON, a curated set of printer pictures at 200px
 (`scripts/esp32_printer_images.py`), and every font face except LVGL's built-in `montserrat_14`. `/config` is the
 128KB `cfg` LittleFS partition, formatted on a failed mount. `app_boot_ui()` points `set_asset_root()`,
 `HELIX_DATA_DIR` and `HELIX_CONFIG_DIR` at them and injects Config storage with `ConfigFootprint::Small`

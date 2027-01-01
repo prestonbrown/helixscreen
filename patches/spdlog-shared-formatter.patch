@@ -1,0 +1,39 @@
+--- a/include/spdlog/logger.h
++++ b/include/spdlog/logger.h
+@@ -320,12 +320,27 @@
+         if (!log_enabled && !traceback_enabled) {
+             return;
+         }
++        log_args_(loc, lvl, fmt, fmt_lib::make_format_args(args...), log_enabled,
++                  traceback_enabled);
++    }
++
++    // What log_() does whatever the types of its arguments: one copy per program, where
++    // log_() itself is compiled once per combination of argument types.
++#if defined(__GNUC__) || defined(__clang__)
++    __attribute__((noinline))
++#endif
++    void log_args_(source_loc loc,
++                   level::level_enum lvl,
++                   string_view_t fmt,
++                   fmt_lib::format_args args,
++                   bool log_enabled,
++                   bool traceback_enabled) {
+         SPDLOG_TRY {
+             memory_buf_t buf;
+ #ifdef SPDLOG_USE_STD_FORMAT
+-            fmt_lib::vformat_to(std::back_inserter(buf), fmt, fmt_lib::make_format_args(args...));
++            fmt_lib::vformat_to(std::back_inserter(buf), fmt, args);
+ #else
+-            fmt::vformat_to(fmt::appender(buf), fmt, fmt::make_format_args(args...));
++            fmt::vformat_to(fmt::appender(buf), fmt, args);
+ #endif
+ 
+             details::log_msg log_msg(loc, name_, lvl, string_view_t(buf.data(), buf.size()));
+@@ -375,5 +390,5 @@
+ }  // namespace spdlog
+ 
+ #ifdef SPDLOG_HEADER_ONLY
+-    #include "logger-inl.h"
++    #include <spdlog/logger-inl.h>
+ #endif

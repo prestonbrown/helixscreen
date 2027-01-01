@@ -7,10 +7,20 @@
 
 #include "spoolman_types.h"
 
+#include <functional>
 #include <lvgl.h>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace helix::ui {
+
+/// What a row of a list opened to fill a place says about its spool.
+struct SpoolRowChoice {
+    bool current = false; ///< the place holds it: "Current" instead of Use
+    bool refused = false; ///< it cannot go there now: Use is gray
+    std::string held_in;  ///< "in Lane 2" where another place holds it
+};
 
 /**
  * @file ui_spoolman_list_view.h
@@ -19,24 +29,11 @@ namespace helix::ui {
  * The rows of a VirtualRowList: builds and fills a spool row.
  *
  * ## Click Handling:
- * Rows use XML event callbacks (on_spoolman_spool_row_clicked), not internal handlers.
- * configure_row() sets user_data to the spool ID for each recycled row.
+ * Rows are `spool_assign_row`; configure_row() sets each recycled row's user_data to its
+ * spool ID. A tap runs on_spoolman_spool_row_clicked, Use on_spoolman_use_clicked.
  */
 class SpoolmanListView {
   public:
-    /// Cached child widget pointers for a pool row (avoids lv_obj_find_by_name per scroll)
-    struct RowWidgets {
-        lv_obj_t* root = nullptr;
-        lv_obj_t* canvas = nullptr;
-        lv_obj_t* id_label = nullptr;
-        lv_obj_t* name_label = nullptr;
-        lv_obj_t* vendor_label = nullptr;
-        lv_obj_t* weight_label = nullptr;
-        lv_obj_t* percent_label = nullptr;
-        lv_obj_t* low_stock_icon = nullptr;
-        lv_obj_t* active_indicator = nullptr;
-    };
-
     SpoolmanListView() = default;
     ~SpoolmanListView();
 
@@ -75,12 +72,16 @@ class SpoolmanListView {
      */
     void update_visible(const std::vector<SpoolInfo>& spools, int active_spool_id);
 
-    /**
-     * @brief Update only active indicators on visible rows
-     * @param spools Spool data vector (for spool ID lookup)
-     * @param active_spool_id Currently active spool ID
-     */
-    void update_active_indicators(const std::vector<SpoolInfo>& spools, int active_spool_id);
+    /// Where each loaded spool is, by spool id ("Lane 2"); read by the rows filled after.
+    void set_places(std::unordered_map<int, std::string> places) {
+        places_ = std::move(places);
+    }
+
+    /// Set while the list fills a place: each row offers Use as @p choice says. Unset, the
+    /// rows show the active spool and where each is loaded.
+    void set_choosing(std::function<SpoolRowChoice(const SpoolInfo&)> choice) {
+        choice_ = std::move(choice);
+    }
 
     // State Queries
 
@@ -98,10 +99,11 @@ class SpoolmanListView {
     }
 
   private:
-    void configure_row(RowWidgets& rw, const SpoolInfo& spool, int active_spool_id);
+    void configure_row(lv_obj_t* row, const SpoolInfo& spool, int active_spool_id);
 
     VirtualRowList list_;
-    std::vector<RowWidgets> row_widgets_; ///< By list slot
+    std::unordered_map<int, std::string> places_;
+    std::function<SpoolRowChoice(const SpoolInfo&)> choice_;
 };
 
 } // namespace helix::ui

@@ -241,7 +241,7 @@ include automatic backup/failover (`variable_backup`). Stock zMod also has its o
 **before any plugin is loaded** — `ANALOG_PRUTOK` (`zmod_ifs.py:cmd_ANALOG_PRUTOK`), wired
 to `head_switch_sensor`'s `runout_gcode` in `ad5x_display_off.cfg:39-44`. zmod's user-facing
 name for it is **"Infinite Spool Mode"**. The match rule is identical across all three paths
-(stock zMod, bambufy, lessWaste): exact material AND exact colour AND port-present.
+(stock zMod, bambufy, lessWaste): exact material AND exact color AND port-present.
 
 ### Stock zMod (no plugin)
 - `ANALOG_PRUTOK` runs always-on; no toggle. Confirmed from zmod 1.7.1 source and on-device
@@ -251,12 +251,12 @@ name for it is **"Infinite Spool Mode"**. The match rule is identical across all
 - **Repo**: [function3d/bambufy](https://github.com/function3d/bambufy)
 - IFS macro package, 4 tools (T0-T3)
 - **Backup/failover**: `variable_backup` (**default on** = `1`); `_RUNOUT_HEAD` performs the
-  slot swap. Same type+colour+present match as stock zMod.
+  slot swap. Same type+color+present match as stock zMod.
 - Overrides stock `head_switch_sensor` runout_gcode with its own `_RUNOUT_HEAD` (the only
   sensible design — running both paths in parallel would double-handle every runout).
 - `PAUSE REASON` values emitted: `jam`, `broken`, `runout`, `empty`, `backup`, `nobackup`,
   `loading` (`nobackup` is bambufy-only — `bambufy.cfg:149`, on a backup-enabled runout with
-  no same-type+colour match).
+  no same-type+color match).
 
 ### lessWaste (Enhanced Fork)
 - **Repo**: [Hrybmo/lessWaste](https://github.com/Hrybmo/lesswaste)
@@ -324,7 +324,7 @@ Zmod has an option to rename slots from 0-indexed (0,1,2,3) to 1-indexed (1,2,3,
 ## 10. Open Questions
 
 1. ~~What does the Moonraker object state actually look like for `zmod_ifs_*` objects?~~ **Answered**: on stock ZMOD 1.7.2 both `zmod_ifs` and `zmod_color` answer `objects/query` with empty status. With the `get_status()` patch (Q2) they expose the same keys as `IFS_STATUS` / `GET_ZCOLOR SILENT=1` (`FLASHFORGE_AD5X_RESEARCH.md` § "2026-08-24 Update").
-2. ~~Does `zmod_ifs` expose any Klipper object status attributes (like `get_status()` in the Python module)?~~ **Answered (2026-08-24)**: No — neither `zmod_ifs` nor `zmod_color` implemented `get_status()` on 1.7.2, which is why every alt-UI polls macros. We wrote one, validated it on our rig, and it was merged upstream as **ghzserg/z_ad5x#12** (ZMOD 1.7.3 and later carry it): same keys as `IFS_STATUS` / `GET_ZCOLOR SILENT=1`, mtime-cached FFMInfo, exception-free by construction. The same patch fixes `IFS_STATUS` raising `AttributeError` in the boot window (init typo `LastResponseRaw` vs `lastResponseRaw`). This backend subscribes to `zmod_ifs` / `zmod_color` whenever `objects/list` carries them (`src/printer/ams_backend_ad5x_ifs.cpp#apply_zmod_status_objects`); the macro and `Adventurer5M.json` polls still run alongside, and retiring them is tracked in [#1344](https://github.com/prestonbrown/helixscreen/issues/1344). See `FLASHFORGE_AD5X_PLATFORM_NOTES.md` § "Restart mechanics + get_status patch validation".
+2. ~~Does `zmod_ifs` expose any Klipper object status attributes (like `get_status()` in the Python module)?~~ **Answered (2026-08-24)**: No — neither `zmod_ifs` nor `zmod_color` implemented `get_status()` on 1.7.2, which is why every alt-UI polls macros. We wrote one, validated it on our rig, and it was merged upstream as **ghzserg/z_ad5x#12** (ZMOD 1.7.3 and later carry it): same keys as `IFS_STATUS` / `GET_ZCOLOR SILENT=1`, mtime-cached FFMInfo, exception-free by construction. The same patch fixes `IFS_STATUS` raising `AttributeError` in the boot window (init typo `LastResponseRaw` vs `lastResponseRaw`). This backend subscribes to `zmod_ifs` / `zmod_color` whenever `objects/list` carries them (`src/printer/ams_backend_ad5x_ifs_status.cpp#apply_zmod_status_objects`); the macro and `Adventurer5M.json` polls still run alongside, and retiring them is tracked in [#1344](https://github.com/prestonbrown/helixscreen/issues/1344). See `FLASHFORGE_AD5X_PLATFORM_NOTES.md` § "Restart mechanics + get_status patch validation".
 3. ~~What does `zmod_color` expose?~~ **Answered**: Source at `github.com/ghzserg/zmod_ff5x` branch `1.6`, file `.shell/zmod_color.py`. Re-reads `Adventurer5M.json` on every G-code command (no cache). When display is OFF (HelixScreen case), reads/writes file directly. Colors use `#` prefix in the file.
 4. How does the `file.json` tool mapping interact with multi-color prints? (Slicer outputs T0/T1/etc., mapping resolves to physical ports)
 
@@ -426,7 +426,7 @@ Everywhere an *authoritative* empty head is required, the code uses the switch p
 head_switch_seen_ ? !head_switch_present_ : !head_filament_
 ```
 
-Positive switch evidence is required to claim "empty", because the errors are not symmetric. A false *empty* sends seated, un-cut filament to the cold `IFS_F11` retract and grinds it (raza616 #981; `5HR3HHS6` is the same hazard reached via the dropped active pointer). A false *loaded* only reaches `_IFS_REMOVE_CURRENT_PRUTOK`, which early-returns on the extruder sensor — "homes and nothing happens", annoying and harmless. `head_filament_`'s known failure mode (the motion-sensor false negative) produces the dangerous direction, so it can no longer claim "empty" by itself. On motion-only firmware `head_switch_seen_` stays false and the fallback is exactly the historical `!head_filament_` — no silent behaviour change on a device that never publishes a switch. Bundle `7AC4SDEX` (switch empty, motion present) still routes to the cold eject, now for a stronger reason: switch-absent is authoritative regardless of what motion says.
+Positive switch evidence is required to claim "empty", because the errors are not symmetric. A false *empty* sends seated, un-cut filament to the cold `IFS_F11` retract and grinds it (raza616 #981; `5HR3HHS6` is the same hazard reached via the dropped active pointer). A false *loaded* only reaches `_IFS_REMOVE_CURRENT_PRUTOK`, which early-returns on the extruder sensor — "homes and nothing happens", annoying and harmless. `head_filament_`'s known failure mode (the motion-sensor false negative) produces the dangerous direction, so it can no longer claim "empty" by itself. On motion-only firmware `head_switch_seen_` stays false and the fallback is exactly the historical `!head_filament_` — no silent behavior change on a device that never publishes a switch. Bundle `7AC4SDEX` (switch empty, motion present) still routes to the cold eject, now for a stronger reason: switch-absent is authoritative regardless of what motion says.
 
 All three sites share the one predicate by necessity: the router hands an empty-head unload to `eject_lane()`, so a refusal keyed on a different notion of "empty" would bounce the very call the router just made ("Unload from toolhead first" in answer to an unload). `can_unload_from_toolhead()` deliberately stays on `head_filament_` — it decides only whether the Unload affordance is *offered*, and its dangerous direction is the opposite one (a false "empty" hides the #995 recovery affordance while filament is physically seated).
 

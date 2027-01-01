@@ -33,17 +33,18 @@ constexpr int kW = 64;
 constexpr int kH = 48;
 
 /// An SDL window on the software renderer, the one the dummy driver has. The
-/// driver installs SDL's clock as LVGL's, so teardown puts the test clock back.
+/// driver installs SDL's clock as LVGL's, but only after it started its event timer: set
+/// first here, or that start can lie ahead of SDL's time and pump() finds the timer not due.
 class SdlWindow {
   public:
     SdlWindow() : previous_(lv_display_get_default()) {
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+        lv_tick_set_cb(SDL_GetTicks);
         display = lv_sdl_window_create(kW, kH);
+        REQUIRE(display != nullptr);
     }
     ~SdlWindow() {
-        if (display != nullptr) {
-            lv_display_delete(display);
-        }
+        lv_display_delete(display);
         lv_sdl_quit();
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, nullptr); // SDL_ResetHint needs SDL 2.24
         lv_tick_set_cb(nullptr);
@@ -80,7 +81,6 @@ class SdlWindow {
 TEST_CASE_METHOD(LVGLTestFixture, "SDL window: a lost render device shows the frame again",
                  "[display][sdl]") {
     SdlWindow window;
-    REQUIRE(window.display != nullptr);
     lv_obj_t* screen = lv_display_get_screen_active(window.display);
     lv_obj_set_style_bg_color(screen, lv_color_hex(0xC02040), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
@@ -109,7 +109,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "SDL window: a lost render device shows the fr
 TEST_CASE_METHOD(LVGLTestFixture, "SDL window: a renderer that could not be remade is retried",
                  "[display][sdl]") {
     SdlWindow window;
-    REQUIRE(window.display != nullptr);
     lv_obj_t* screen = lv_display_get_screen_active(window.display);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_refr_now(window.display);

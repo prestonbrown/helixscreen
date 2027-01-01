@@ -70,7 +70,7 @@ Format is `file:line:col: severity: message [check-type]`.
 2. **Linting** — Validates XML files against the schema, checking for unknown attributes, invalid enum values, unknown widgets, and more.
 3. **Cross-references** — Validates references between XML elements (constants, styles, subjects, events).
 
-The bundled schema targets LVGL 9.5 / helix-xml as used by helixscreen. When helix-xml updates, re-run `extract-schema` against the new C sources to regenerate `schema/schema.json`.
+The bundled schema describes `lib/helix-xml` as HelixScreen uses it. When the engine changes, run `make regen-xml-schema` to regenerate `schema/schema.json`; `make check-xml-schema` reports a stale one.
 
 ## Checks
 

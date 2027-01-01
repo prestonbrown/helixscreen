@@ -1263,6 +1263,7 @@ void PrinterDiscovery::clear() {
     os_version_.clear();
     os_codename_.clear();
     cpu_arch_.clear();
+    host_memory_kb_ = 0;
     kinematics_.clear();
     build_volume_ = BuildVolume{};
     mcu_.clear();

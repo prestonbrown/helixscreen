@@ -53,6 +53,9 @@ struct SpoolListing {
     std::vector<SpoolInfo> spools;
     /// The active spool's id, -1 for none.
     int active_id = -1;
+    /// The catalog product each spool names, by its place in spools; only the lane history
+    /// fills it.
+    std::vector<std::string> catalog_ids;
 };
 
 class ISpoolSource {

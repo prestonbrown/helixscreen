@@ -53,6 +53,11 @@ bool only_weight_differs(const SlotInfo& a, const SlotInfo& b) {
     return !contents_differ(weighed, b);
 }
 
+bool adds_same_spool(const SlotInfo& a, const SlotInfo& b) {
+    return a.color_mode == b.color_mode && a.translucent == b.translucent &&
+           (!contents_differ(a, b) || only_weight_differs(a, b));
+}
+
 bool same_description(const SlotInfo& a, const SlotInfo& b) {
     return helix::text_io::equals_ignore_case(a.material, b.material) &&
            helix::text_io::equals_ignore_case(a.brand, b.brand) && a.color_rgb == b.color_rgb;

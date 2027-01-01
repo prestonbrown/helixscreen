@@ -23,6 +23,7 @@
 #include "max_flow.h"
 #include "max_flow_test.h"
 #include "nozzle_size.h"
+#include "pa_pattern_test.h"
 #include "pa_tower_start.h"
 #include "panel_widget_manager.h"
 #include "preset_materials.h"
@@ -60,7 +61,7 @@ constexpr const char* kAccelLogTag = "[ToolpathAccelLimit]";
 /// Whether a test print sets @p accel for its own moves.
 bool is_test_accel(double accel) {
     return toolpath::is_print_accel(accel) || std::fabs(accel - flow_test::kAccelMmS2) < 1.0 ||
-           std::fabs(accel - wall_test::kAccelMmS2) < 1.0;
+           std::fabs(accel - wall_test::kAccelMmS2) < 1.0 || pa_pattern::is_pattern_accel(accel);
 }
 
 constexpr const char* kAccelDbNamespace = "helix-screen";
@@ -115,7 +116,8 @@ bool ToolpathAccelLimit::names_toolpath_print() const {
     return file.find(test_cube::kUploadFilename) != std::string::npos ||
            file.find(skew_ring::upload_filename()) != std::string::npos ||
            file.find(flow_test::upload_filename()) != std::string::npos ||
-           file.find(wall_test::upload_filename()) != std::string::npos;
+           file.find(wall_test::upload_filename()) != std::string::npos ||
+           file.find(pa_pattern::upload_filename()) != std::string::npos;
 }
 
 void ToolpathAccelLimit::load(IMoonrakerAPI& api) {
@@ -410,7 +412,7 @@ float ToolpathPrinter::nozzle_mm() const {
         nozzle_size::nozzle_on_extruder(state_, extruder).value_or(nozzle_size::kDefaultNozzleMm));
 }
 
-ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
+ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath, bool any_diameter) const {
     if (job_holds()) {
         return ToolpathRefusal::JobHoldsMachine;
     }
@@ -427,7 +429,8 @@ ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
     if (!has_toolpath) {
         return ToolpathRefusal::NoToolpath;
     }
-    if (std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
+    if (!any_diameter &&
+        std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
         return ToolpathRefusal::Filament;
     }
     if (!test_print_start_refusal(machine_setup().macros).empty()) {
@@ -739,7 +742,7 @@ void pick_toolpath_lane(lv_obj_t* trigger, const std::vector<helix::AvailableSlo
     FilamentSlotPicker::Options options;
     options.highlight_trigger = false;
     if (extra_choice) {
-        options.extra_choice = extra_choice;
+        options.extra_choices = {{extra_choice}};
     }
     options.cancel_choice = lv_tr("Cancel");
     picker->show(

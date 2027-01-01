@@ -207,23 +207,25 @@ The runtime target is set by precedence (highest → lowest):
 
 ### Per-Sink Log Patterns
 
-Each sink gets its **own** spdlog pattern (applied via `sink->set_pattern()` right after construction — not a global `spdlog::set_pattern()`, since the formats differ). The pattern strings come from the pure helper `helix::logging::pattern_for_sink(SinkKind)` in `logging_init.h`, so the format decision is unit-testable without constructing real sinks (`tests/unit/test_log_capture.cpp`, tag `[logging][pattern]`).
+Each sink gets its **own** formatter (installed with `make_formatter(SinkKind)` right after construction, not a global `spdlog::set_pattern()`, since the formats differ). The pattern strings come from the pure helper `helix::logging::pattern_for_sink(SinkKind)` in `logging_init.h`. The `[logging][pattern]` cases in `tests/unit/test_log_capture.cpp` cover the monotonic column and clock-step annotation through the ring sink.
 
 | Sink (`SinkKind`) | Pattern | Notes |
 |---|---|---|
-| Console (`stdout_color_sink`) | `[%H:%M:%S.%e] [%^%l%$] [%t] %v` | ms timestamp, colored level, thread id |
-| File (`rotating_file_sink`) | `[%H:%M:%S.%e] [%^%l%$] [%t] %v` | same string — `%^…%$` are no-ops on the non-color file sink |
-| journald (`systemd_sink`) | `[%l] [%t] %v` | **no time token** — journald stamps its own time |
-| syslog (`syslog_sink`) | `[%l] [%t] %v` | **no time token** — syslog stamps its own; `%l` kept for grep-ability of `/var/log/messages` |
-| Android (`android_sink`) | `[%t] %v` | logcat adds its own timestamp/level/tag metadata |
-| Crash breadcrumb (`CrashErrorLogSink`) | `[%H:%M:%S.%e] [%l] [%t] %v` | feeds crash context; the ring actually stores `msg.payload`, so this pattern is for any other consumer of the stream |
+| Console (`stdout_color_sink`) | `[%H:%M:%S.%e] [%*] [%^%l%$] [%t] %v` | ms timestamp, uptime, colored level, thread id |
+| File (`rotating_file_sink`) | `[%Y-%m-%d %H:%M:%S.%e] [%*] [%^%l%$] [%t] %v` | as Console plus the date; `%^…%$` are no-ops on the non-color file sink |
+| journald (`systemd_sink`) | `[%*] [%l] [%t] %v` | **no wall-clock token** (journald stamps its own time) |
+| syslog (`syslog_sink`) | `[%*] [%l] [%t] %v` | **no wall-clock token** (syslog stamps its own); `%l` kept for grep-ability of `/var/log/messages` |
+| Android (`android_sink`) | `[%*] [%t] %v` | logcat adds its own timestamp/level/tag metadata |
+| Crash breadcrumb (`CrashErrorLogSink`) | `[%H:%M:%S.%e] [%*] [%l] [%t] %v` | feeds crash context; the ring actually stores `msg.payload`, so this pattern is for any other consumer of the stream |
 
-**Why the thread id (`%t`) is on every sink:** the worst crash family in this codebase (L081 / async-delete) is about main-thread-vs-background-thread (WebSocket / HTTP worker) confusion. Knowing which thread emitted a line is the single highest-value field for diagnosing it. The `[logging][pattern]` test fails if `%t` is dropped from any sink or if a time token is added to the system sinks (which would double-stamp the journal/syslog clock).
+**`%*` is a custom flag:** seconds since process start from `CLOCK_MONOTONIC`, plus `CLOCK_STEP+…s` on a line the wall clock jumped across. It stays truthful when the printer's clock is set or stepped. A sink using it needs `make_formatter()`; a plain `set_pattern()` prints `%*` literally.
 
-A console/file line now looks like:
+**Why the thread id (`%t`) is on every sink:** the worst crash family in this codebase (L081 / async-delete) is about main-thread-vs-background-thread (WebSocket / HTTP worker) confusion. Knowing which thread emitted a line is the single highest-value field for diagnosing it.
+
+A console line looks like this (the file sink adds the date):
 
 ```
-[14:32:07.918] [debug] [140351827234560] [PrinterState] Initialized 6 fans (version 1)
+[14:32:07.918] [+00042.137] [debug] [140351827234560] [PrinterState] Initialized 6 fans (version 1)
 ```
 
 ### Ring-Buffer Sink Lifecycle
@@ -371,18 +373,20 @@ compiled in," not "not reached." See BUILD_SYSTEM.md § Patch Gotchas.
 
 `LOGFILE` is chosen at script-start by `config/helixscreen.init`:
 
-1. Probe `/var/log` — writable AND its backing filesystem (from `/proc/mounts`) isn't `tmpfs` or `ramfs` → `LOGFILE="/var/log/helixscreen/launcher.log"` (the FHS-conforming location).
-2. Otherwise (tmpfs/ramfs `/var/log`, or `/var/log` not writable) → `LOGFILE="${DAEMON_DIR}/logs/launcher.log"` where `DAEMON_DIR` is the install directory (always persistent ext4 on supported targets).
+1. `/var/log`, when it is writable and its backing filesystem (from `/proc/mounts`) isn't `tmpfs` or `ramfs` → `/var/log/helixscreen/launcher.log` (the FHS-conforming location).
+2. Otherwise the first existing, writable state folder → `<state folder>/logs/launcher.log` (`/mnt/UDISK/helixscreen-state`, `/data/.helixscreen`, `/usr/data/helixscreen-state`, `/user-resource/helixscreen-state`, `/userdata/helixscreen-state`, `/srv/helixscreen-state`, `/opt/config/mod_data/helixscreen-state`).
+3. Otherwise `.helixscreen/logs/launcher.log` beside the install folder.
+4. Last resort: `<install dir>/logs/launcher.log`, which an update replaces.
 
 | Platform | Resolved path |
 |---|---|
 | Raspberry Pi | `/var/log/helixscreen/launcher.log` (systemd platforms don't use this script — uses `ExecStart` via systemd journal instead) |
 | Snapmaker U1 | `/var/log/helixscreen/launcher.log` (overlay's upperdir is persistent ext4) |
-| AD5M Forge-X/KMod | `/opt/helixscreen/logs/launcher.log` (`/var/log` is tmpfs on BusyBox) |
-| K1 / K1C | `/usr/data/helixscreen/logs/launcher.log` |
-| K2 | `/mnt/UDISK/helixscreen/logs/launcher.log` |
+| AD5M Forge-X/KMod | `/data/.helixscreen/logs/launcher.log` (`/var/log` is tmpfs on BusyBox) |
+| K1 / K1C | `/usr/data/helixscreen-state/logs/launcher.log` |
+| K2 | `/mnt/UDISK/helixscreen-state/logs/launcher.log` |
 | AD5X (ZMOD) | `/opt/config/mod_data/log/helixscreen.log` — ghzserg ships their own fork of the init script with `LOGFILE` hardcoded, so the `/var/log` probe above never runs. `INSTALL_DIR` is `/srv/helixscreen`, not `/usr/data/helixscreen`. The **app** log is a separate file, `/opt/config/mod_data/log/helix.log` (see below) |
-| CC1 / COSMOS | `/user-resource/helixscreen/logs/launcher.log` |
+| CC1 / COSMOS | `/user-resource/helixscreen-state/logs/launcher.log` |
 
 Size is capped at 5 MB at every `start` (the init script truncates if larger). This is belt-and-suspenders; the file shouldn't grow that big now that the console sink is gated off in daemon mode.
 
@@ -417,7 +421,7 @@ Precedence: `--log-*` CLI flag > `HELIX_LOG_*` env > `/log_*` in `settings.json`
 
 The env tier is enforced in C++ (`Application::init_logging()` → `helix::logging::log_env_override()` / `resolve_log_setting()`), not just by the launcher's flag translation, so it holds however the binary was started. Validation is shared with the CLI parser (`is_valid_log_target()` / `is_valid_log_level()` in `logging_init.h`) so the accepted sets cannot drift, but the two disagree on what to do with a bad value on purpose: a bad **flag** is fatal (the user is at a prompt and can retry), a bad **env value** logs a warning and falls through to the next tier (a typo in `helixscreen.env` must not turn every boot of an appliance into a crash-loop).
 
-Note the platform hooks are the real source of `HELIX_LOG_DEST` / `HELIX_LOG_FILE` on most embedded targets — six of the seven `assets/config/platform/hooks-*.sh` export them from `platform_pre_start`. `helix-launcher.sh` therefore resolves `LOG_DEST`/`LOG_FILE`/`LOG_LEVEL`/`DEBUG_MODE` **after** sourcing the hooks; resolving before them read unset variables (#1249).
+Note the platform hooks are the real source of `HELIX_LOG_DEST` / `HELIX_LOG_FILE` on most embedded targets: most of the `assets/config/platform/hooks-*.sh` files export them from `platform_pre_start`. `helix-launcher.sh` therefore resolves `LOG_DEST`/`LOG_FILE`/`LOG_LEVEL`/`DEBUG_MODE` **after** sourcing the hooks; resolving before them read unset variables (#1249).
 
 ### Runtime (in-app)
 
@@ -429,7 +433,7 @@ On Klipper-based platforms (Pi, AD5M, K1, K2, Snapmaker U1, etc.), `setup_config
 
 ## Debug Bundles
 
-`DebugBundleCollector::collect()` (`src/diagnostics/debug_bundle_collector.cpp`) assembles a debug bundle on user request (Settings → Help & About → Upload Debug Bundle, or the `helix_debug` Moonraker shell command), reading the on-disk log cascade through `src/diagnostics/log_collector.cpp`. It captures:
+`DebugBundleCollector::collect()` (`src/diagnostics/debug_bundle_collector.cpp`) assembles a debug bundle on user request (Settings → Help & About → Upload Debug Bundle, or `HELIX_DEBUG_BUNDLE` typed in the printer's console), reading the on-disk log cascade through `src/diagnostics/log_collector.cpp`. It captures:
 
 - `log_tail` - the structured app log, read from the in-memory ring rather than from disk (`src/diagnostics/debug_bundle_collector_logs.cpp`), so it is always the live process and always fresh. Because the ring is installed in `init_early()` it reaches back past Phase 2 config load; see "Ring-Buffer Sink Lifecycle". The companion `log_meta` field records the active sink target, the level the persistent sinks were configured at (which the ring may have been more verbose than), and whether the tail came from the live ring or the on-disk fallback
 - `launcher_log` - the last `kLauncherLogMaxLines` (300) lines, at most `kLauncherLogMaxBytes` (64 KB), of the freshest launcher capture among `helix::logs::launcher_log_paths()` (`/var/log/helixscreen/launcher.log`, the running install's `logs/launcher.log`, every known install and state root, and the AD5X mod tree's `helixscreen.log`). It opens with the file's path and age and passes through `sanitize_text_block()`. It is the record of each helix-screen exit code; systemd hosts log the launcher to the journal and carry no file
@@ -459,8 +463,8 @@ On Klipper-based platforms (Pi, AD5M, K1, K2, Snapmaker U1, etc.), `setup_config
 Klipper re-dumps `printer.cfg` into `klippy.log` on every start, so the log tail used to carry it
 for free. It no longer does: every line of a config is a unique shape, so it survived
 `condense_klipper_log()`'s shape-collapse intact and spent the whole line budget on config —
-84/63/58% of `klipper_log` on AD5X bundles `4QA7SZAM` / `LYGVE39Y` / `XSNN7PX5`. `ce4f21914` added
-`strip_klipper_config_dumps()` to elide it so the incident window survives.
+84/63/58% of `klipper_log` on AD5X bundles `4QA7SZAM` / `LYGVE39Y` / `XSNN7PX5`. `strip_klipper_config_dumps()`
+elides it so the incident window survives.
 
 Fetching the files into a separate field gives the content back without putting it back in
 competition with the incident, and beats the log copy anyway — that one arrives head-truncated
@@ -479,7 +483,7 @@ config in the bundle. Line granularity still catches what actually turns up in a
 notification macros carrying Pushover/Telegram tokens, camera and Spoolman URLs with embedded
 credentials, emails, MACs.
 
-### IP addresses: private kept, routable tokenised
+### IP addresses: private kept, routable tokenized
 
 `sanitize_value()` finishes by running `helix::redact::ips_in_text()` (`include/core/log_redact.h`),
 the same helper the WiFi log call sites use, so the log path and the bundle path share one

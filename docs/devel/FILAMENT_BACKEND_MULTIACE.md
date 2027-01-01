@@ -263,8 +263,9 @@ the stored record, the only place they live.
 `MoonrakerClientMock` lists the U1 feed objects plus the plain `ace` object and serves
 engine-shaped `ace` frames from `HELIX_MOCK_MULTIACE_MODE` (head default, multi),
 `HELIX_MOCK_MULTIACE_UNITS` (1-4), `HELIX_MOCK_MULTIACE_KINDS` (each unit's kind and the model
-a real rig of that kind reports) and `HELIX_MOCK_MULTIACE_FEEDER_HEADS` (heads on their side
-feeder), so real discovery builds this backend and runs against them. In head mode the units wire the heads 1:1 (head h to unit h) and the heads past the
+a real rig of that kind reports), `HELIX_MOCK_MULTIACE_FEEDER_HEADS` (heads on their side
+feeder) and `HELIX_MOCK_MULTIACE_ENGINE` (`current`, or `legacy` for an engine without
+`head_loading`), so real discovery builds this backend and runs against them. In head mode the units wire the heads 1:1 (head h to unit h) and the heads past the
 unit count are side-feeder heads; the first head the units feed starts routed and loaded. `ACE_LOAD_HEAD` /
 `ACE_UNLOAD_HEAD` answer by routing (or clearing) and walking the head's channel_state, an
 unload parking at `preload_finish`; a feeder head loads from its side port (no route) and

@@ -13,11 +13,14 @@ Android included.
 source trees into the APK's asset directory:
 
 ```groovy
-task copyAssets(type: Copy) {
+task copyAssets(type: Copy, dependsOn: [genTranslationPacks, genThirdPartyNotices]) {
     doFirst {
         stagedAssetDirs.each { it.deleteDir() }
     }
-    from('../../ui_xml') { into 'ui_xml' }
+    from('../../ui_xml') {
+        into 'ui_xml'
+        exclude unshippedTranslationXml
+    }
     from('../../assets') {
         into 'assets'
         exclude mockOnlyAssets + mockOnlyAssets.collect { "${it}/**" }
@@ -27,6 +30,9 @@ task copyAssets(type: Copy) {
         into 'config'
         exclude nonShippableConfig
         exclude hostOnlyConfig
+    }
+    from(files('../../LICENSE', '../../LICENSE-EXCEPTIONS.md', '../../COPYRIGHT', noticesFile)) {
+        into 'licenses'
     }
     into 'src/main/assets'
 }

@@ -4,13 +4,10 @@
 #include "ui_new_filament_overlay.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_color_picker_page.h"
-#include "ui_swatch.h"
 #include "ui_toast_manager.h"
 
-#include "color_recents.h"
-#include "color_utils.h"
 #include "core/temperature_units.h"
+#include "core/text_io.h"
 #include "filament_database.h"
 
 #include <spdlog/spdlog.h>
@@ -51,14 +48,17 @@ void set_temp_field(lv_obj_t* root, const char* name, int celsius) {
 NewFilamentOverlay::NewFilamentOverlay() = default;
 NewFilamentOverlay::~NewFilamentOverlay() = default;
 
-bool NewFilamentOverlay::open(lv_obj_t* parent, AddCallback on_add) {
+bool NewFilamentOverlay::open(lv_obj_t* parent, std::string brand, std::string material,
+                              std::vector<std::string> materials, AddCallback on_add) {
+    materials_ = std::move(materials);
+    opening_brand_ = std::move(brand);
+    opening_material_ = std::move(material);
     on_add_ = std::move(on_add);
     return show(parent);
 }
 
 void NewFilamentOverlay::init_subjects() {
-    UI_MANAGED_SUBJECT_INT(material_error_subject_, 0, "new_filament_material_error", subjects_);
-    UI_MANAGED_SUBJECT_INT(color_error_subject_, 0, "new_filament_color_error", subjects_);
+    UI_MANAGED_SUBJECT_INT(brand_error_subject_, 0, "new_filament_brand_error", subjects_);
 }
 
 void NewFilamentOverlay::register_callbacks() {
@@ -67,11 +67,6 @@ void NewFilamentOverlay::register_callbacks() {
          [](lv_event_t* e) {
              if (auto* self = from_event<NewFilamentOverlay>(e))
                  self->handle_material_changed();
-         }},
-        {"new_filament_pick_color_cb",
-         [](lv_event_t* e) {
-             if (auto* self = from_event<NewFilamentOverlay>(e))
-                 self->handle_pick_color();
          }},
         {"new_filament_save_cb",
          [](lv_event_t* e) {
@@ -83,28 +78,31 @@ void NewFilamentOverlay::register_callbacks() {
 
 void NewFilamentOverlay::before_show() {
     FormPanelOverlay::before_show();
-    lv_subject_set_int(&material_error_subject_, 0);
-    lv_subject_set_int(&color_error_subject_, 0);
-    color_hex_.clear();
-    color_name_.clear();
+    lv_subject_set_int(&brand_error_subject_, 0);
     density_ = 0;
+    lv_obj_t* root = get_root();
+    if (lv_obj_t* brand = field_in(root, "new_filament_brand")) {
+        lv_textarea_set_text(brand, opening_brand_.c_str());
+    }
 
-    // The material list comes from the filament database; the first entry is the default,
-    // and picking one fills the temperatures and density.
-    const auto names = filament::get_all_material_names();
-    lv_obj_t* dropdown = field_in(get_root(), "material_dropdown");
+    // Picking a material the filament database knows fills the temperatures and density.
+    const auto& names = materials_;
+    lv_obj_t* dropdown = field_in(root, "material_dropdown");
+    material_.clear();
     if (dropdown && !names.empty()) {
         std::string options;
+        uint32_t selected = 0;
         for (size_t i = 0; i < names.size(); ++i) {
             if (i > 0)
                 options += '\n';
             options += names[i];
+            if (helix::text_io::equals_ignore_case(names[i], opening_material_)) {
+                selected = static_cast<uint32_t>(i);
+            }
         }
         lv_dropdown_set_options(dropdown, options.c_str());
-        lv_dropdown_set_selected(dropdown, 0);
-        apply_material(names[0]);
-    } else {
-        material_.clear();
+        lv_dropdown_set_selected(dropdown, selected);
+        apply_material(names[selected]);
     }
     baseline_ = read_form();
 }
@@ -112,17 +110,14 @@ void NewFilamentOverlay::before_show() {
 NewFilamentDraft NewFilamentOverlay::read_form() const {
     lv_obj_t* root = get_root();
     NewFilamentDraft d;
+    d.brand = helix::text_io::trim(field_text_of(root, "new_filament_brand"));
+    d.name = helix::text_io::trim(field_text_of(root, "new_filament_name"));
     d.material = material_;
-    d.name = field_text_of(root, "new_filament_name");
-    d.color_hex = color_hex_;
-    d.color_name = color_name_;
     d.nozzle_min = celsius_of(root, "nozzle_temp_min");
     d.nozzle_max = celsius_of(root, "nozzle_temp_max");
     d.bed_min = celsius_of(root, "bed_temp_min");
     d.bed_max = celsius_of(root, "bed_temp_max");
     d.density = density_;
-    d.weight = std::atof(field_text_of(root, "filament_weight").c_str());
-    d.spool_weight = std::atof(field_text_of(root, "filament_spool_weight").c_str());
     return d;
 }
 
@@ -137,24 +132,12 @@ void NewFilamentOverlay::apply_material(const std::string& material) {
         spdlog::debug("[{}] Material '{}' not in the database, no auto-fill", get_name(), material);
         return;
     }
-    density_ = static_cast<double>(info->density_g_cm3);
+    density_ = info->density_g_cm3;
     lv_obj_t* root = get_root();
     set_temp_field(root, "nozzle_temp_min", info->nozzle_min);
     set_temp_field(root, "nozzle_temp_max", info->nozzle_max);
     set_temp_field(root, "bed_temp_min", info->bed_temp);
     set_temp_field(root, "bed_temp_max", info->bed_temp);
-    spdlog::debug("[{}] Auto-filled {}: nozzle {}-{}, bed {}, density {:.2f}", get_name(), material,
-                  info->nozzle_min, info->nozzle_max, info->bed_temp, density_);
-}
-
-void NewFilamentOverlay::set_color(const std::string& hex, const std::string& name) {
-    color_hex_ = hex;
-    color_name_ = name;
-    lv_subject_set_int(&color_error_subject_, 0);
-    const auto rgb = helix::parse_hex_color(hex);
-    if (lv_obj_t* swatch = field_in(get_root(), "filament_color_swatch"); swatch && rgb) {
-        apply_swatch_color(swatch, *rgb, "");
-    }
 }
 
 void NewFilamentOverlay::handle_material_changed() {
@@ -164,34 +147,16 @@ void NewFilamentOverlay::handle_material_changed() {
         return;
     lv_dropdown_get_selected_str(dropdown, buf, sizeof(buf));
     apply_material(buf);
-    lv_subject_set_int(&material_error_subject_, 0);
-}
-
-void NewFilamentOverlay::handle_pick_color() {
-    if (!color_picker_) {
-        color_picker_ = std::make_unique<ColorPickerPanel>();
-    }
-    color_picker_->set_color_callback([this](uint32_t rgb, const std::string& name) {
-        char hex[8];
-        std::snprintf(hex, sizeof(hex), "%06X", rgb);
-        set_color(hex, name);
-    });
-    const uint32_t initial = helix::parse_hex_color(color_hex_).value_or(0x808080);
-    color_picker_->show_with_color(lv_obj_get_screen(get_root()), initial);
 }
 
 void NewFilamentOverlay::handle_save() {
     if (!begin_save())
         return;
-    NewFilamentDraft draft = read_form();
+    const NewFilamentDraft draft = read_form();
 
-    // A missing required field turns its label red.
-    const bool material_missing = draft.material.empty();
-    const bool color_missing = draft.color_hex.empty();
-    lv_subject_set_int(&material_error_subject_, material_missing ? 1 : 0);
-    lv_subject_set_int(&color_error_subject_, color_missing ? 1 : 0);
-    if (material_missing || color_missing) {
-        spdlog::warn("[{}] Cannot create filament: missing required fields", get_name());
+    // A missing brand turns its label red.
+    lv_subject_set_int(&brand_error_subject_, draft.brand.empty() ? 1 : 0);
+    if (draft.brand.empty()) {
         ToastManager::instance().show(ToastSeverity::WARNING,
                                       lv_tr("Please fill in the highlighted fields"));
         end_save();

@@ -91,8 +91,9 @@ other-tools chip and "Nozzle T1" spell the tool "T0", "T1" instead of "1", "2"
 `traits().tool_number_style`). It takes `has_tool_changer()`: discovery invents `T<n>` names
 for a multi-extruder printer with no `[tool]` sections, and those say nothing about the
 machine. One configured name (`[tool Left]`) keeps the whole rig 1-based, as does any machine
-a provider in `toolchanger_addon.cpp` claims (MedusaHC, the Z-Mod Creator 5), whose labeling
-is not known to be `T<n>`. The per-printer Tool Numbers setting overrides the answer
+a provider in `toolchanger_addon.cpp` claims (MedusaHC, the Z-Mod Creator 5, among others),
+whose labeling is not known to be `T<n>`. A provider row that sets `labeled_by_gcode` (the
+Sovol M1D) is the exception. The per-printer Tool Numbers setting overrides the answer
 (`docs/devel/TOOL_ABSTRACTION.md` § "Names and labels").
 
 **Per-tool** (`tool T{n}`):

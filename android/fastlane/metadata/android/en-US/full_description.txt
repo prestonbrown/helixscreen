@@ -5,7 +5,9 @@ Features:
 - 11 filament systems: AFC, Happy Hare, ACE, AD5X IFS, Creality CFS, Snapmaker U1, QIDI Box, OpenAMS, Bondtech INDX (early support), any Lane Status producer and tool changers
 - Exclude objects mid-print: tap the failing part on an overhead map
 - Over 100 printer models auto-detected with a first-run wizard
-- Calibration suite: input shaper, PID tuning, Z-offset, firmware retraction
+- Guided calibration: Z offset, bed mesh, input shaper, PID, pressure advance, max flow, belts, skew and more
+- Several printers on one dashboard
+- A home screen you arrange yourself
 - Themes with light/dark mode
 - Translated into many languages
 

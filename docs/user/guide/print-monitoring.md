@@ -17,14 +17,19 @@ The checks run in this order:
 | [File Will Stop the Printer](#file-will-stop-the-printer) | The file calls a command your printer treats as an emergency stop | No |
 | [File Does Not Fit This Printer](#file-does-not-fit-this-printer) | The file moves past the printer's travel, heats past its limits or needs a tool the printer lacks | No |
 | [Sliced for a Different Setup](#file-does-not-fit-this-printer) | The file was sliced for a different nozzle size | Yes |
+| [Sliced for Another Plate](settings/printing.md#bed-plate) | The file was sliced for another build plate than your **Bed plate** setting, and the bed temperatures differ | Yes |
 | [Mixed-Temperature Materials](#the-mixed-temperature-materials-dialog) | The file prints two materials that need very different temperatures | Yes |
 | [Not Enough Filament](#the-not-enough-filament-dialog) | The spool, or a mapped slot, holds less filament than the file needs | Yes |
 | [Bypass Is Active](#printing-from-bypass) | The file needs several slots but bypass is engaged | Yes |
 | [Filament In The Toolhead](#the-filament-in-the-toolhead-dialog) | Filament sits in the toolhead that no slot reports loaded | Yes |
 | [No Filament Detected](#the-no-filament-detected-dialog) | The filament system or the runout sensor reports no filament for the print | Yes |
+| Two Tools on One Toolhead | Two tools in the filament mapping would print from the same toolhead | No: change the mapping |
 | [Color Mismatch](#the-color-mismatch-dialog) | A tool the file uses has no slot assigned | Yes |
 | [Material Mismatch](#the-material-mismatch-and-filament-grade-mismatch-dialogs) and Filament Grade Mismatch | The loaded material or grade differs from what the file was sliced for | Yes |
+| Filament System Error | Your filament system still reports an error, and no earlier check explains it | Yes, with **Print Anyway** |
 | Door Open | A door sensor reports an open door on a material that wants a closed enclosure (see [Printing](printing.md)) | Yes |
+| Wall Speed Shakes This Printer | The file's outer walls print at a speed your [Vertical Artifact Check](calibration.md#vertical-artifact-check) found shaky | Yes |
+| No Timelapse Frames | Timelapse is on in layer mode and the file never calls `TIMELAPSE_TAKE_FRAME` | Yes: **Print Anyway**, **Use Hyperlapse** or **Off for This Print** |
 
 The filament checks need something to compare against. On a printer with a multi-slot filament system (AMS, CFS, IFS, Box Turtle, Happy Hare and so on), HelixScreen compares each tool with the slot mapped to it. On a printer without one, the [No Filament Detected](#the-no-filament-detected-dialog) check uses your runout sensor instead.
 
@@ -200,6 +205,10 @@ While the print is paused the dialog offers:
 | **Resume Print** | Continues the print once filament is loaded. |
 | **Cancel Print** | Cancels the print. |
 
+You don't have to decide at once. Close the dialog by tapping outside it, and the print stays paused. Where a **Filament Runout** notice stays on screen, tap it to open the dialog again.
+
+Where your filament system can finish the print on a different toolhead (the Snapmaker U1), the dialog also offers **Use Another Toolhead**. See [Continuing on Another Toolhead](filament-tool-changers.md#continuing-on-another-toolhead).
+
 Outside a pause, for instance when you tap the Filament Sensor tile on the home screen, the dialog shows **Load**, **Unload**, **Purge** and **Close** instead. While a print is running, Load, Unload and Purge are hidden and only **Close** remains, because they would ruin the print.
 
 On the **Snapmaker U1**, which feeds the next filament by itself when you resume, the dialog has one button for both steps: **Load & Resume**. It names the toolhead that ran out and the feeder to refill. Push the new filament into that feeder, and **Load & Resume** becomes available: tap it, and the printer heats, loads and carries on with the print. If the feeder never ran empty, the dialog says **Motion sensor stuck: filament is still at the feeder. Resume to feed it.** A toolhead you feed by hand, past its feeder, gets the full set of buttons and asks you to push the filament in.
@@ -230,7 +239,7 @@ On other printers the detection settings stay hidden.
 Under **Settings > Safety & Alerts**:
 
 - **Spaghetti Detection** ("Watch the camera during a print for failed prints") switches detection on or off. It is on by default. On a K2, the first time HelixScreen runs it copies the printer's own AI detection switch and pause choice, so detection stays off if you had it off in Creality's settings. After that, HelixScreen's switches are the ones that count. On a Snapmaker U1 the switch also turns the printer's own detection on or off, so with it off the U1 stops pausing prints for spaghetti. HelixScreen sets the printer to match the switch each time it connects.
-- **Pause on Detection** ("Pause the print when a failure is seen (off = warn only)") decides whether a detection pauses the print or only warns you. It is greyed out while Spaghetti Detection is off, and hidden on the U1, which always pauses by itself.
+- **Pause on Detection** ("Pause the print when a failure is seen (off = warn only)") decides whether a detection pauses the print or only warns you. It is grayed out while Spaghetti Detection is off, and hidden on the U1, which always pauses by itself.
 - **Bed Clear Check** ("Camera checks the bed is empty before each print") appears on the Snapmaker U1 only. See below.
 
 On a K2, the pre-print options of a file can also include an **AI detection** tile ("Monitor for print abnormalities"), which is off by default. It appears only when the printer has Creality's own AI start macro.
@@ -238,7 +247,7 @@ On a K2, the pre-print options of a file can also include an **AI detection** ti
 ![The detection switches under Settings, Safety & Alerts](../../images/user/detection-settings.png)
 
 1. Spaghetti Detection, the main switch.
-2. Pause on Detection, which is greyed out while detection is off.
+2. Pause on Detection, which is grayed out while detection is off.
 
 ### What happens on a detection
 
@@ -264,7 +273,7 @@ Before a print, the U1's camera looks over the bed. If it thinks something is on
 | **Cancel print** | Cancels the job. |
 | **Turn off bed check** | Switches the check off for later prints. Only shown while the check is on. |
 
-Turn the check off or back on any time with **Settings > Safety & Alerts > Bed Clear Check**. The row is greyed out when the printer's detection module is off.
+Turn the check off or back on any time with **Settings > Safety & Alerts > Bed Clear Check**. The row is grayed out when the printer's detection module is off.
 
 ### Detection sensitivity (Snapmaker U1)
 

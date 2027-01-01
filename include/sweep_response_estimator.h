@@ -85,11 +85,18 @@ struct SweepPoint {
     [[nodiscard]] float psd_xyz() const;
 };
 
+/**
+ * @brief The factor Klipper puts on a sweep's power before it fits a shaper
+ *
+ * The sweep drives harder as the frequency rises, so the power is divided by
+ * the frequency, and noise below 10 Hz is faded out
+ * (shaper_calibrate.py#normalize_to_frequencies). Its CSV already has it.
+ */
+[[nodiscard]] float shaper_power_weight(float freq_hz);
+
 /// Which CSV column a consumer reads; the preview must read the same one.
 enum class SweepColumn {
-    XYZ,      ///< belt paths
-    X,        ///< input shaper, X axis
-    Y,        ///< input shaper, Y axis
+    XYZ,      ///< input shaper and belt paths
     IN_PLANE, ///< psd_x + psd_y: the belt tuning loop's curves
 };
 

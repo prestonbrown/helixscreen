@@ -4,12 +4,14 @@
 #include "chamber_light_sleep_wiring.h"
 
 #include "app_globals.h"
+#include "config.h"
 #include "connection_state.h"
 #include "core/observer_factory.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "json_utils.h"
 #include "led/chamber_light_sleep.h"
 #include "led/led_controller.h"
 #include "led/light_hold.h"
@@ -26,6 +28,9 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
+
+#include "hv/json.hpp"
 
 namespace helix {
 
@@ -64,6 +69,25 @@ bool chamber_light_off() {
     return !light.empty() && leds.device_state(light).power == led::PowerState::Off;
 }
 
+/// Per printer: the light switched off for sleep and not given back yet, with its look.
+constexpr const char* kOwedLightPath = "leds/sleep_owed";
+
+void save_owed_light(const std::string& light, const led::LightLook& look) {
+    Config* cfg = Config::get_instance();
+    nlohmann::json owed;
+    if (!light.empty()) {
+        json_util::ObjectBuilder builder;
+        builder.add("light", light);
+        if (look.has_color) {
+            builder.add("r", look.r).add("g", look.g).add("b", look.b).add("w", look.w);
+        }
+        builder.add_strings("effects", look.effects);
+        owed = builder.build();
+    }
+    cfg->set(cfg->df() + kOwedLightPath, owed);
+    cfg->save();
+}
+
 /// The firmware's own sleep handling (light_hold::SleepReporter) and the follower with its
 /// one-shot LVGL timer, which exists only from the screen leaving use until it returns or
 /// the light goes off, so a screen in use wakes the main loop for nothing.
@@ -90,7 +114,14 @@ class ChamberLightSleepWiring {
 
     void bind(PrinterState& state, const std::string& printer_id) {
         feed_.reset();
-        feed_.emplace(reporter_, state, printer_id);
+        bound_config_ = Config::get_instance()->df();
+        owe_saved_light();
+        feed_.emplace(reporter_, state, printer_id, [this] { follower_.on_printer_update(); });
+        auto& leds = led::LedController::instance();
+        light_state_observer_ = ui::observe<int>(
+            leds.get_led_state_version_subject(), this,
+            [](ChamberLightSleepWiring* self, int) { self->follower_.on_printer_update(); },
+            leds.get_subjects_lifetime());
     }
 
     [[nodiscard]] bool follows(PrinterState& state) const {
@@ -98,6 +129,23 @@ class ChamberLightSleepWiring {
     }
 
   private:
+    void owe_saved_light() {
+        Config* cfg = Config::get_instance();
+        const nlohmann::json* owed = cfg->try_get_json(cfg->df() + kOwedLightPath);
+        std::string light;
+        led::LightLook look;
+        if (owed != nullptr && owed->is_object()) {
+            light = json_util::safe_string(*owed, "light");
+            look.has_color = json_util::find_member(*owed, "w") != nullptr;
+            look.r = json_util::safe_double(*owed, "r");
+            look.g = json_util::safe_double(*owed, "g");
+            look.b = json_util::safe_double(*owed, "b");
+            look.w = json_util::safe_double(*owed, "w");
+            look.effects = cfg->get_string_array(cfg->df() + kOwedLightPath + "/effects");
+        }
+        follower_.owe(light, look);
+    }
+
     static light_hold::SleepReporter::Ports reporter_ports() {
         return {
             [](bool sleeping) -> std::string {
@@ -150,13 +198,16 @@ class ChamberLightSleepWiring {
             [] { return light_held(); },
             [leds] { return leds().chamber_light(); },
             [leds](const std::string& id) { return leds().device_state(id).power; },
+            // Between a printer switch and the next bind() the owed light is the other printer's.
+            [this] { return takes_gcode_now() && Config::get_instance()->df() == bound_config_; },
             [leds](const std::string& id) { return leds().capture_look(id); },
             [leds](const std::string& id) {
                 leds().set_power({id}, false, /*silent=*/true, /*fade=*/true);
             },
-            [leds](const std::string& id, const led::LightLook& look) {
-                leds().restore_look(id, look, /*silent=*/true, /*fade=*/true);
+            [leds](const std::string& id, const led::LightLook& look, bool fade) {
+                leds().restore_look(id, look, /*silent=*/true, fade);
             },
+            &save_owed_light,
             [this](uint32_t delay_ms) {
                 cancel_timer();
                 timer_ = lv_timer_create(&ChamberLightSleepWiring::on_timer, delay_ms, this);
@@ -183,7 +234,9 @@ class ChamberLightSleepWiring {
     light_hold::SleepReporter reporter_;
     led::ChamberLightSleepFollower follower_;
     lv_timer_t* timer_ = nullptr;
+    std::string bound_config_; ///< config path of the printer last bound
     ObserverGuard setting_observer_;
+    ObserverGuard light_state_observer_;
     std::optional<SleepReportFeed> feed_;
 };
 
@@ -201,8 +254,9 @@ bool printer_takes_gcode(PrinterState& state) {
 }
 
 SleepReportFeed::SleepReportFeed(light_hold::SleepReporter& reporter, PrinterState& state,
-                                 const std::string& printer_id)
-    : reporter_(reporter), state_(state), lifetime_(state.get_subjects_lifetime()) {
+                                 const std::string& printer_id, std::function<void()> on_ready)
+    : reporter_(reporter), state_(state), on_ready_(std::move(on_ready)),
+      lifetime_(state.get_subjects_lifetime()) {
     reporter_.on_printer_changed(printer_id);
     // Both observers fire once on registration, which pays a wake owed to this printer.
     auto& net = state.network_state();
@@ -226,6 +280,9 @@ void SleepReportFeed::on_change() {
     }
     if (printer_takes_gcode(state_)) {
         reporter_.on_printer_ready();
+        if (on_ready_) {
+            on_ready_();
+        }
     }
 }
 

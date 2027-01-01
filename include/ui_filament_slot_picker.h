@@ -3,6 +3,7 @@
 
 #include "ui_widget_ref.h"
 
+#include "ams_types.h"
 #include "filament_mapper.h"
 
 #include <cstddef>
@@ -33,8 +34,9 @@ class FilamentSlotPicker {
         int slot_index = -1;
         int backend_index = -1;
         bool is_auto = false;
-        /// The row Options::extra_choice added was tapped, not a slot.
+        /// A row of Options::extra_choices was tapped, not a slot.
         bool is_extra = false;
+        int extra_index = -1; ///< which one
     };
 
     using SelectCallback = std::function<void(const Selection&)>;
@@ -42,6 +44,15 @@ class FilamentSlotPicker {
     /// Slot rows the picker has subjects for. Above any backend's lane count;
     /// slots past it are not listed.
     static constexpr std::size_t kMaxPickerRows = 32;
+    /// Rows naming no slot: room for every lane as such a row, and two more answers.
+    static constexpr std::size_t kMaxExtraRows = helix::kAmsMaxSlots + 2;
+
+    /// An answer that names no slot.
+    struct Choice {
+        std::string text;
+        std::string note;      ///< muted, on the right; empty for none
+        bool disabled = false; ///< gray, and takes no tap
+    };
 
     FilamentSlotPicker() = default;
     ~FilamentSlotPicker();
@@ -70,9 +81,8 @@ class FilamentSlotPicker {
         /// Outline the trigger while open. Meant for a swatch trigger, whose
         /// resting border hide() restores; leave it off for a button.
         bool highlight_trigger = true;
-        /// Text of one more row after the slots, an answer that names no
-        /// slot (Selection::is_extra); empty adds none.
-        std::string extra_choice;
+        /// Rows after the slots that name no slot (Selection::is_extra).
+        std::vector<Choice> extra_choices;
         /// Text of a last row that closes the picker like a backdrop tap,
         /// answering nothing; empty adds none.
         std::string cancel_choice;
@@ -83,6 +93,9 @@ class FilamentSlotPicker {
         std::vector<std::string> reasons; ///< parallel to order
         /// Offer an Auto row first (Selection::is_auto).
         bool offer_auto = false;
+        /// Put the card in the middle of the screen, sized to its rows, instead of at
+        /// the trigger. For a question asked about a whole row of a list.
+        bool centered = false;
     };
 
     /// @copydoc show(lv_obj_t*, lv_obj_t*, int, const std::string&, const

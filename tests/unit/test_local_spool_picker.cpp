@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The lane editor on a printer without Spoolman: its spool list is the local registry's, a
-// pick links the spool and tells the owner, a spool in another lane moves, and a spool added
-// by hand lands in the registry, against the contract's producer (LanetagMockProducer).
+// My Spools filling a place, on a printer without Spoolman: the list is the local registry's,
+// Use links the spool in that place alone and tells the owner, a spool in another lane moves,
+// a refused place is not written, and a spool added by hand lands in the registry, against the
+// contract's producer (LanetagMockProducer).
 
 #include "ui_panel_spoolman.h"
 
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/modal_answer.h"
+#include "../test_helpers/spoolman_panel_test_access.h"
 #include "../test_helpers/toast_log.h"
+#include "external_spool_slot.h"
 #include "local_spool_links.h"
 #include "mock/lanetag_mock_producer.h"
 #include "spool_source_registry.h"
@@ -59,26 +62,69 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
             root && NavigationManager::instance().is_panel_in_stack(root)) {
             close_editor_overlay();
         }
+        if (list_open()) {
+            helix::nav::go_back();
+            settle();
+        }
         helix::detach_local_spool_links();
         helix::detach_registry_source();
         st::controller().detach();
     }
 
-    /// Open the editor on lane @p slot at its spool list.
-    bool open_picker(int slot) {
-        auto& overlay = get_ams_edit_overlay();
-        const bool shown =
-            overlay.show_for_slot(test_screen(), slot, backend->get_slot_info(slot), nullptr,
-                                  /*open_on_picker=*/true);
-        UpdateQueue::instance().drain();
-        process_lvgl(10);
+    static SpoolmanPanel& list() {
+        return get_global_spoolman_panel();
+    }
+    static bool list_open() {
+        return list().get_panel() &&
+               NavigationManager::instance().is_panel_in_stack(list().get_panel());
+    }
+    /// Open My Spools to fill @p place.
+    bool open_list(helix::ui::SpoolPlace place) {
+        const bool shown = list().show_for_place(test_screen(), std::move(place));
+        settle();
         return shown;
+    }
+    bool open_list(int slot) {
+        return open_list(helix::ui::lane_place(slot));
+    }
+    lv_obj_t* row_of(int id) {
+        lv_obj_t* row = SpoolmanPanelTestAccess::row(list(), id);
+        REQUIRE(row);
+        return row;
+    }
+    void tap(lv_obj_t* under, const char* name) {
+        lv_obj_t* target = lv_obj_find_by_name(under, name);
+        REQUIRE(target);
+        lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
+        settle();
+    }
+    void use(int id) {
+        tap(row_of(id), "row_use");
+    }
+    /// Spool @p id's menu, opened as a tap on its row does.
+    void open_menu(int id) {
+        lv_obj_send_event(row_of(id), LV_EVENT_CLICKED, nullptr);
+        settle();
+    }
+    /// Open My Spools to browse, and ask where spool @p id goes.
+    void ask_where(int id) {
+        REQUIRE(list().show(test_screen()));
+        settle();
+        open_menu(id);
+        tap(lv_screen_active(), "btn_use");
     }
     void settle() {
         for (int i = 0; i < 4; ++i) {
             UpdateQueue::instance().drain();
             process_lvgl(10);
         }
+    }
+    /// Registry spool @p id as the source holds it.
+    SpoolInfo registry_spool(int id) {
+        helix::registry_spool_source()->list([](helix::SpoolListing) {}, [](const std::string&) {});
+        const auto* record = helix::registry_spool_source()->held().find(id);
+        REQUIRE(record != nullptr);
+        return record->info;
     }
     /// The registry spool lane @p slot holds, 0 for none.
     int local_spool_in(int slot) {
@@ -92,55 +138,145 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
         }
         return n;
     }
-    /// The picker row of registry spool @p id.
-    size_t row_of(AmsEditOverlayViewTestAccess& access, const std::string& id) {
-        for (size_t i = 0; i < access.picker_row_count(); ++i) {
-            if (access.picker_row_detail(i).find("#" + id) == 0) {
-                return i;
-            }
-        }
-        FAIL("spool #" << id << " is not listed");
-        return 0;
-    }
 };
 
 } // namespace
 
 TEST_CASE_METHOD(RegistryEditorFixture,
-                 "a spool another lane holds is shown there, and picking it moves it",
+                 "a spool another lane holds is shown there, and Use moves it",
                  "[local_spools][ams_edit_overlay]") {
-    {
-        REQUIRE(open_picker(0));
-        AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-        access.call_row_use(row_of(access, "3"));
-        settle();
-        REQUIRE(local_spool_in(0) == 3);
-    }
-    REQUIRE(open_picker(3));
-    AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    const size_t row = row_of(access, "3");
-    // The row names the lane that holds the spool.
-    CHECK(access.picker_row_detail(row).find("in ") != std::string::npos);
-
-    access.call_row_use(row);
+    REQUIRE(helix::ui::assign_spool(helix::ui::lane_place(0), {registry_spool(3), ""}, nullptr,
+                                    nullptr));
     settle();
+    REQUIRE(open_list(3));
+    const std::string detail = lv_label_get_text(lv_obj_find_by_name(row_of(3), "row_detail"));
+    CHECK(detail.find("in ") != std::string::npos);
+
+    use(3);
     CHECK(local_spool_in(3) == 3);
     CHECK(local_spool_in(0) == 0);
+    CHECK(local_spool_in(1) == 0);
     CHECK(producer.registry()["lanes"].value(helix::registry_lane_name(3), "") == "3");
     CHECK(producer.registry()["lanes"].value(helix::registry_lane_name(0), "") == "");
+    CHECK_FALSE(list_open());
+
+    // The place's own spool leads the next list, as Current in place of Use.
+    REQUIRE(open_list(3));
+    CHECK(SpoolmanPanelTestAccess::listed_ids(list()).front() == 3);
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(row_of(3), "row_use")));
+    helix::nav::go_back();
+    settle();
+}
+
+TEST_CASE_METHOD(RegistryEditorFixture, "Use for in a row's menu fills the place with that spool",
+                 "[local_spools][ams_edit_overlay]") {
+    const bool browsing = GENERATE(false, true);
+    CAPTURE(browsing);
+    if (browsing) {
+        ask_where(4);
+        tap(lv_screen_active(), "extra_choice_1");
+    } else {
+        REQUIRE(open_list(1));
+        open_menu(4);
+        CHECK(local_spool_in(1) == 0); // the tap only opens the menu
+        tap(lv_screen_active(), "btn_use");
+    }
+    CHECK(local_spool_in(1) == 4);
+    CHECK(list_open() == browsing);
+    for (int slot : {0, 2, 3}) {
+        CHECK(local_spool_in(slot) == 0);
+    }
+}
+
+TEST_CASE_METHOD(RegistryEditorFixture,
+                 "Use writes nothing once the spool feeds a print or the printer changed",
+                 "[local_spools][ams_edit_overlay]") {
+    REQUIRE(helix::ui::assign_spool(helix::ui::lane_place(0), {registry_spool(3), ""}, nullptr,
+                                    nullptr));
+    settle();
+    REQUIRE(backend->slot_is_actively_loaded(0));
+    const bool printing = GENERATE(true, false);
+    CAPTURE(printing);
+    const bool asked = GENERATE(false, true);
+    CAPTURE(asked);
+    if (asked) {
+        ask_where(3);
+    } else {
+        REQUIRE(open_list(2));
+    }
+    const json lanes = producer.registry()["lanes"];
+    // Both happen with Use offered: in the row, or in the question already up.
+    if (printing) {
+        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+    } else {
+        auto next = std::make_unique<AmsBackendMock>(4);
+        backend = next.get();
+        helix::AmsState::instance().set_backend(std::move(next));
+    }
+    settle();
+    asked ? tap(lv_screen_active(), "extra_choice_2") : use(3);
+    CHECK(producer.registry()["lanes"] == lanes);
+    CHECK(local_spool_in(2) == 0);
+    // A refused spool leaves its list up to pick another, and so does a browsed list; a list
+    // filling a place of a printer that is gone closes.
+    CHECK(list_open() == (printing || asked));
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+    if (list_open()) {
+        helix::nav::go_back();
+        settle();
+    }
+}
+
+TEST_CASE_METHOD(RegistryEditorFixture, "the question offers no lane that feeds the print",
+                 "[local_spools][ams_edit_overlay]") {
+    REQUIRE(backend->slot_is_actively_loaded(0));
+    const bool asked_first = GENERATE(false, true);
+    CAPTURE(asked_first);
+    const auto print = [this] {
+        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+        settle();
+    };
+    if (!asked_first) {
+        print();
+    }
+    ask_where(4);
+    if (asked_first) {
+        print();
+    }
+    // Asked during the print the row is gray and takes no tap; asked before it, the tap is
+    // refused.
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "filament_picker_extra_0_off")) ==
+          (asked_first ? 0 : 1));
+    tap(lv_screen_active(), "extra_choice_0");
+    CHECK(local_spool_in(0) == 0);
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+}
+
+TEST_CASE_METHOD(RegistryEditorFixture, "Use on the external spool's list and Undo",
+                 "[local_spools][ams_edit_overlay]") {
+    const SlotInfo before =
+        helix::AmsState::instance().get_external_spool_info().value_or(SlotInfo{});
+    REQUIRE(open_list(helix::ui::external_place()));
+    use(2);
+    CHECK(
+        helix::AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).local_spool_id ==
+        2);
+    for (int slot = 0; slot < 4; ++slot) {
+        CHECK(local_spool_in(slot) == 0);
+    }
+    REQUIRE(helix::ui::fire_last_toast_action());
+    settle();
+    CHECK(
+        helix::AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).local_spool_id ==
+        before.local_spool_id);
 }
 
 TEST_CASE_METHOD(RegistryEditorFixture,
                  "Clear Lane on a registry spool offers to archive it there, and only on a tick",
                  "[local_spools][ams_edit_overlay][clear_spool]") {
-    {
-        REQUIRE(open_picker(2));
-        AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-        access.call_row_use(row_of(access, "3"));
-        settle();
-        REQUIRE(local_spool_in(2) == 3);
-        close_editor_overlay();
-    }
+    REQUIRE(open_list(2));
+    use(3);
+    REQUIRE(local_spool_in(2) == 3);
     const bool archive = GENERATE(false, true);
     CAPTURE(archive);
 
@@ -172,30 +308,30 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(RegistryEditorFixture, "closing the editor while its spool list is out is safe",
+TEST_CASE_METHOD(RegistryEditorFixture, "closing the spool list while its load is out is safe",
                  "[local_spools][ams_edit_overlay]") {
     hold = true;
-    REQUIRE(open_picker(1));
+    REQUIRE(open_list(1));
     REQUIRE_FALSE(held.empty());
-    close_editor_overlay();
-    // The list answers after the editor went away.
+    helix::nav::go_back();
+    settle();
+    // The list answers after the screen went away.
     hold = false;
     for (auto& run : std::exchange(held, {})) {
         run();
     }
     settle();
-    SUCCEED();
+    CHECK(local_spool_in(1) == 0);
 }
 
 TEST_CASE_METHOD(RegistryEditorFixture,
                  "a spool added by hand is made in the registry and linked to the lane",
                  "[local_spools][ams_edit_overlay]") {
-    REQUIRE(open_picker(1));
+    REQUIRE(open_list(1));
+    tap(list().get_panel(), "btn_add_spool");
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    access.call_add_new_spool();
-    settle();
     REQUIRE(access.is_new());
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     SlotInfo form = access.working_info();
     // Without a color nothing is written.
     form.color_rgb = kAmsDefaultSlotColor;
@@ -253,7 +389,7 @@ TEST_CASE_METHOD(RegistryEditorFixture, "the spool panel adds a registry spool t
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
     REQUIRE(access.is_new());
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     SlotInfo form = access.working_info();
     form.color_rgb = 0x2E7BE6;
     access.set_working_info(form);
@@ -279,15 +415,8 @@ namespace {
 struct LocalLaneEditor : RegistryEditorFixture {
     int lane = 2;
     void hold_spool(int id) {
-        const auto* record = helix::registry_spool_source()->held().find(id);
-        if (record == nullptr) {
-            helix::registry_spool_source()->list([](helix::SpoolListing) {},
-                                                 [](const std::string&) {});
-            record = helix::registry_spool_source()->held().find(id);
-        }
-        REQUIRE(record != nullptr);
         REQUIRE(helix::AmsState::instance()
-                    .link_spool_to_slot(lane, record->info, helix::SlotEditOrigin::User)
+                    .link_spool_to_slot(lane, registry_spool(id), helix::SlotEditOrigin::User)
                     .error.success());
         settle();
         REQUIRE(local_spool_in(lane) == id);
@@ -311,7 +440,7 @@ TEST_CASE_METHOD(LocalLaneEditor,
     hold_spool(1);
     REQUIRE(open_editor());
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.pick_filament("PETG");
     settle();
     access.call_handle_save();
     settle();

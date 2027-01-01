@@ -19,6 +19,7 @@
 #include "runtime_config.h"
 #include "theme_manager.h"
 #include "timelapse_recorder.h"
+#include "timelapse_small_host.h"
 #include "timelapse_state.h"
 #include "ui/ui_widget_helpers.h"
 
@@ -91,8 +92,10 @@ lv_obj_t* TimelapseSettingsOverlay::create(lv_obj_t* parent) {
 void TimelapseSettingsOverlay::init_subjects() {
     // The macro card's subjects exist before create() binds the component to them.
     helix::ui::timelapse_macro_card().init_subjects();
-    init_subjects_guarded(
-        [this]() { UI_MANAGED_SUBJECT_INT(mode_index_, 0, "timelapse_settings_mode", subjects_); });
+    init_subjects_guarded([this]() {
+        UI_MANAGED_SUBJECT_INT(mode_index_, 0, "timelapse_settings_mode", subjects_);
+        UI_MANAGED_SUBJECT_INT(small_host_, 0, "timelapse_settings_small_host", subjects_);
+    });
 }
 
 void TimelapseSettingsOverlay::register_callbacks() {
@@ -111,11 +114,11 @@ void TimelapseSettingsOverlay::register_callbacks() {
              auto& self = get_global_timelapse_settings();
              const char* mode = (index == 1) ? "hyperlapse" : "layermacro";
              spdlog::debug("[{}] Mode changed: {} (index {})", self.get_name(), mode, index);
-             self.current_settings_.mode = mode;
              // The user's pick wins over a Hyperlapse-for-this-print switch-back.
              helix::TimelapseState::instance().forget_mode_restore();
              self.update_mode_info(index);
-             self.save_settings();
+             self.save_value("mode", mode,
+                             [mode]() { helix::TimelapseState::instance().set_mode(mode); });
          }},
         {"on_timelapse_mode_info",
          [](lv_event_t*) {
@@ -137,16 +140,15 @@ void TimelapseSettingsOverlay::register_callbacks() {
              int framerate = index_to_framerate(index);
              spdlog::debug("[{}] Framerate changed: {} fps (index {})", self.get_name(), framerate,
                            index);
-             self.current_settings_.output_framerate = framerate;
-             self.save_settings();
+             self.save_value("output_framerate", std::to_string(framerate));
          }},
         {"on_timelapse_autorender_changed",
          [](lv_event_t* e) {
              bool autorender = helix::ui::event_checked(e);
              auto& self = get_global_timelapse_settings();
              spdlog::debug("[{}] Autorender changed: {}", self.get_name(), autorender);
-             self.current_settings_.autorender = autorender;
-             self.save_settings();
+             helix::timelapse::note_autorender_choice();
+             self.save_value("autorender", autorender ? "True" : "False");
          }},
     });
 }
@@ -154,6 +156,12 @@ void TimelapseSettingsOverlay::register_callbacks() {
 void TimelapseSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     spdlog::debug("[{}] on_activate() - fetching current settings", get_name());
+    auto& state = get_printer_state();
+    const size_t host_kb =
+        api_ ? helix::timelapse::moonraker_host_kb(api_->hardware(), state.moonraker_locality())
+             : 0;
+    lv_subject_set_int(&small_host_,
+                       host_kb > 0 && host_kb < helix::timelapse::kSmallHostKb ? 1 : 0);
     fetch_settings();
     refresh_macro_card();
 }
@@ -174,8 +182,6 @@ void TimelapseSettingsOverlay::fetch_settings() {
     }
     if (!api_) {
         spdlog::debug("[{}] No API available, using defaults", get_name());
-        current_settings_ = TimelapseSettings{};
-        settings_loaded_ = true;
         if (mode_dropdown_) {
             lv_dropdown_set_selected(mode_dropdown_, 0); // Layer Macro
         }
@@ -199,8 +205,6 @@ void TimelapseSettingsOverlay::fetch_settings() {
                              get_name(), settings.enabled, settings.mode, settings.output_framerate,
                              settings.autorender);
 
-                current_settings_ = settings;
-                settings_loaded_ = true;
                 helix::TimelapseState::instance().set_mode(settings.mode);
 
                 get_printer_state().set_timelapse_plugin_enabled(settings.enabled);
@@ -229,34 +233,28 @@ void TimelapseSettingsOverlay::fetch_settings() {
             tok.defer([this, error]() {
                 spdlog::error("[{}] Failed to fetch timelapse settings: {}", get_name(),
                               error.message);
-                settings_loaded_ = false;
             });
         });
 }
 
-void TimelapseSettingsOverlay::save_settings() {
+void TimelapseSettingsOverlay::save_value(const char* key, const std::string& value,
+                                          std::function<void()> on_saved) {
     if (!api_) {
         spdlog::debug("[{}] No API available, not saving", get_name());
         return;
     }
 
-    spdlog::debug("[{}] Saving timelapse settings: enabled={} mode={} fps={} autorender={}",
-                  get_name(), current_settings_.enabled, current_settings_.mode,
-                  current_settings_.output_framerate, current_settings_.autorender);
-
-    api_->timelapse().set_timelapse_settings(
-        current_settings_,
-        lifetime_.bg_cb(
-            "TimelapseSettingsOverlay::save_settings",
-            [this, enabled = current_settings_.enabled, mode = current_settings_.mode]() {
-                spdlog::info("[{}] Timelapse settings saved successfully", get_name());
-                helix::TimelapseState::instance().set_mode(mode);
-                // The pre-print toggle writes this setting back at print start.
-                get_printer_state().set_timelapse_plugin_enabled(enabled);
-            }),
-        lifetime_.bg_cb("TimelapseSettingsOverlay::save_settings_error",
-                        [this](const MoonrakerError& error) {
-                            spdlog::error("[{}] Failed to save timelapse settings: {}", get_name(),
+    api_->timelapse().set_timelapse_values(
+        {{key, value}},
+        lifetime_.bg_cb("TimelapseSettingsOverlay::save_value",
+                        [on_saved = std::move(on_saved)]() {
+                            if (on_saved) {
+                                on_saved();
+                            }
+                        }),
+        lifetime_.bg_cb("TimelapseSettingsOverlay::save_value_error",
+                        [this, key](const MoonrakerError& error) {
+                            spdlog::error("[{}] Failed to save timelapse {}: {}", get_name(), key,
                                           error.message);
                         }));
 }
@@ -269,8 +267,6 @@ void TimelapseSettingsOverlay::request_recording(bool on) {
         show_recording(lv_subject_get_int(reported) != 0);
         return;
     }
-    // The plugin's other settings go out whole, so they carry the new value.
-    current_settings_.enabled = on;
     helix::timelapse::set_recording(
         *api_, state, on, nullptr,
         lifetime_.bg_cb("TimelapseSettingsOverlay::request_recording_error",
@@ -284,7 +280,6 @@ void TimelapseSettingsOverlay::request_recording(bool on) {
 }
 
 void TimelapseSettingsOverlay::show_recording(bool on) {
-    current_settings_.enabled = on;
     if (!enable_switch_) {
         return;
     }

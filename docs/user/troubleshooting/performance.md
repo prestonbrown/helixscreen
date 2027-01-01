@@ -32,6 +32,7 @@ ps aux | grep helix-screen
 |-------|-----|
 | Verbose logging left on | Set **Settings > System > Log Level** back to **Info**. A `HELIX_LOG_LEVEL=debug` line in `helixscreen.env` or a `--debug` flag in a service file keeps it on |
 | Animations on slow hardware | Turn off **Settings > Appearance > Animations** |
+| Heavy 3D preview | Set **Settings > Appearance > G-code Preview** to **2D Layers** or **Thumbnail Only** |
 | Too many G-code files | Large directories with thumbnails use more RAM |
 | Other processes hogging CPU | Check `top` for culprits |
 | Swapping to SD card | Reduce memory usage or add swap to USB |
@@ -48,16 +49,14 @@ ps aux | grep helix-screen
 
 **Solutions:**
 
+If HelixScreen says it was closed to free memory, the system stopped it to get memory back. Send a [debug bundle](diagnostics.md#sending-a-debug-bundle): it records what was using the memory.
+
 **Check memory usage:**
 ```bash
 free -h
 ```
 
-**Limit print history:**
-```ini
-[history]
-max_job_count: 100
-```
+**Free memory:** turn off the camera stream if you do not need it, and stop other services you do not use.
 
 ---
 

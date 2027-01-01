@@ -156,6 +156,9 @@ make package-k2
 
 ### Quick Install
 
+End users run the one-line installer ([install guide](../../user/guide/install-k2.md)). From a
+checkout:
+
 ```bash
 # 1. Build the K2 binary (Docker — works on any host OS)
 make k2-docker
@@ -261,7 +264,7 @@ For desktop development, `HELIX_MOCK_DETECTION_CAPABLE=1` forces the capability 
 ## CFS (Creality Filament System)
 
 The CFS is a multi-material system on RS-485: four spools per unit, up to four units chained for
-16 colours. All protocol logic lives in Creality's closed Cython module `box_wrapper.cpython-39.so`;
+16 colors. All protocol logic lives in Creality's closed Cython module `box_wrapper.cpython-39.so`;
 Klipper exposes it as the `box` object (plus `filament_rack` and `motor_control`). HelixScreen's
 backend is described in [FILAMENT_BACKEND_CFS.md](../FILAMENT_BACKEND_CFS.md#cfs-creality-filament-system).
 
@@ -312,7 +315,7 @@ The sequences follow the port's [calibration guide](https://jacob10383.github.io
 The Kalico commands come from the port's own source
 ([`Jacob10383/k2-plus-custom-firmware`](https://github.com/Jacob10383/k2-plus-custom-firmware)):
 [belt_mdl.py](https://github.com/Jacob10383/k2-plus-custom-firmware/blob/main/extras/belt_mdl.py) registers `BELT_TENSION_SET AXIS=X|Y`, which runs `G28 X Y`, settles
-the belt around the bed centre, adjusts it and releases the motors; the port's
+the belt around the bed center, adjusts it and releases the motors; the port's
 `macros.cfg` (in its rootfs image, not the repo) `BELT_TENSION` calls it at 140 for each axis in `AXES` (default `XY`).
 [motor_control.py](https://github.com/Jacob10383/k2-plus-custom-firmware/blob/main/extras/motor_control.py)'s `CALIBRATE_CUT_POS` runs `HOME_IF_NEEDED AXIS=XY`, refuses with
 filament loaded, and stores `cut_pos_x` under `[box]`. Neither needs HelixScreen to home

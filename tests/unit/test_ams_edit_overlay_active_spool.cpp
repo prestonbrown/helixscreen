@@ -94,13 +94,8 @@ class AmsEditOverlayTestAccess {
     AmsEditOverlay& overlay_;
 };
 
-// OverlayCommitFixture — the backend/API wiring of CommitFixture
-// (test_ams_state_commit_slot.cpp) plus the temp-config isolation of
-// ExternalSpoolCommitFixture (test_external_spool.cpp). The completion
-// consumers commit through AmsState::commit_slot_edit /
-// commit_external_spool_edit now, so an overlay save in these tests must
-// reach a mock backend AND a mock Spoolman API without contaminating the
-// real config.
+// A mock backend AND a mock Spoolman API, over a temp config: an overlay save
+// commits through AmsState, and must not touch the real config.
 
 struct OverlayCommitFixture : LVGLTestFixture {
     MoonrakerClientMock client;
@@ -123,13 +118,11 @@ struct OverlayCommitFixture : LVGLTestFixture {
         auto& ams = AmsState::instance();
         ams.clear_backends();
         ams.deinit_subjects();
-        // AmsState::init_subjects observes PrinterState's print-state subject;
-        // it must exist first or the observer attaches to nothing.
+        // AmsState::init_subjects observes PrinterState's print-state subject: that goes first.
         get_printer_state().init_subjects(false);
         ams.init_subjects(false);
 
-        // A previous test file's SpoolmanManager::deinit_subjects() may have
-        // latched its shutdown flag — unlatch it (see CommitFixture).
+        // An earlier file's SpoolmanManager::deinit_subjects() latches its shutdown flag.
         SpoolmanManager::instance().init_subjects();
         SpoolmanManager::clear_identity_cache();
 
@@ -137,13 +130,11 @@ struct OverlayCommitFixture : LVGLTestFixture {
     }
 
     ~OverlayCommitFixture() override {
-        // Detach the mocks BEFORE members are destroyed and while LVGL still
-        // runs (base-class teardown has not happened yet).
+        // Detach the mocks before members are destroyed, while LVGL still runs.
         auto& ams = AmsState::instance();
         ams.set_moonraker_api(nullptr);
         ams.clear_backends();
-        // Drain while AmsState's subjects are still alive; queued backend-event
-        // syncs from this test must not leak into the next one.
+        // Drain while AmsState's subjects live: queued syncs must not reach the next test.
         UpdateQueue::instance().drain();
         ams.deinit_subjects();
         SpoolmanManager::clear_identity_cache();
@@ -207,13 +198,11 @@ TEST_CASE("unlinking as a different filament drops the link and the weights not 
     }
 }
 
-// Tests: a spool created from the editor becomes active only through the
-// commit's rule (the loaded lane, and only where nothing else switches it)
+// A spool created in the editor becomes active only on the loaded lane (the commit's rule).
 
 namespace {
 
-/// Create a Spoolman spool from the editor for @p slot (unlinked, complete
-/// identity) and commit it the way the AMS panels do; the created id.
+/// Create and commit a Spoolman spool from the editor for @p slot; the created id.
 int add_new_spool_from_editor(OverlayCommitFixture& f, int slot) {
     f.client.spoolman_mock().get_mock_spools().clear();
     f.client.spoolman_mock().add_vendor(7, "Polymaker");
@@ -284,21 +273,9 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     UpdateQueue::instance().drain();
     CHECK(client.spoolman_mock().get_mock_active_spool_id() == 5);
     CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
-
-    INFO("the server-first form writes the store without the server round trip");
-    bool committed = false;
-    SlotInfo relinked;
-    relinked.spoolman_id = 43;
-    AmsState::instance().commit_external_spool_edit(
-        relinked, [&] { committed = true; }, [](const MoonrakerError&) {});
-    UpdateQueue::instance().drain();
-    CHECK(committed);
-    CHECK(client.spoolman_mock().get_mock_active_spool_id() == 5);
-    CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 43);
 }
 
-// Tests: the external spool sets or clears the active spool only while it is
-// what feeds (no lane loaded, or the bypass engaged)
+// The external spool sets or clears the active spool only while it is what feeds.
 
 namespace {
 
@@ -321,14 +298,10 @@ class FeedingMock : public AmsBackendMock {
     bool bypass_;
 };
 
-void link_external(int spool_id, bool server_first) {
+void link_external(int spool_id) {
     SlotInfo info;
     info.spoolman_id = spool_id;
-    if (server_first) {
-        AmsState::instance().commit_external_spool_edit(info, [] {}, [](const MoonrakerError&) {});
-    } else {
-        AmsState::instance().commit_external_spool_edit(info);
-    }
+    AmsState::instance().commit_external_spool_edit(info);
     UpdateQueue::instance().drain();
 }
 
@@ -340,38 +313,33 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     auto& spoolman = client.spoolman_mock();
     AmsState::instance().set_backend(std::make_unique<FeedingMock>(2, /*bypass=*/false));
     spoolman.set_active_spool_id(7);
-    for (const bool server_first : {false, true}) {
-        INFO("a lane feeds; server-first form: " << server_first);
-        link_external(42, server_first);
-        CHECK(spoolman.get_mock_active_spool_id() == 7);
-        CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id ==
-              42);
-        // Its unlink does not clear the lane's spool either.
-        spoolman.set_active_spool_id(42);
-        link_external(0, server_first);
-        CHECK(spoolman.get_mock_active_spool_id() == 42);
-        spoolman.set_active_spool_id(7);
-    }
+    INFO("a lane feeds");
+    link_external(42);
+    CHECK(spoolman.get_mock_active_spool_id() == 7);
+    CHECK(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
+    // Its unlink does not clear the lane's spool either.
+    spoolman.set_active_spool_id(42);
+    link_external(0);
+    CHECK(spoolman.get_mock_active_spool_id() == 42);
+    spoolman.set_active_spool_id(7);
 
     INFO("the bypass feeds");
     AmsState::instance().set_backend(std::make_unique<FeedingMock>(2, /*bypass=*/true));
-    link_external(42, /*server_first=*/false);
+    link_external(42);
     CHECK(spoolman.get_mock_active_spool_id() == 42);
-    link_external(0, /*server_first=*/false);
+    link_external(0);
     CHECK(spoolman.get_mock_active_spool_id() == 0);
 
     INFO("no filament system: an unlink clears only its own spool");
     AmsState::instance().clear_backends();
-    link_external(42, /*server_first=*/false);
+    link_external(42);
     REQUIRE(spoolman.get_mock_active_spool_id() == 42);
     spoolman.set_active_spool_id(55);
-    link_external(0, /*server_first=*/false);
+    link_external(0);
     CHECK(spoolman.get_mock_active_spool_id() == 55);
 }
 
-// A label asked for with a new Spoolman spool: the save's closing toast
-// reports that print, but never waits long on it, and a label whose editor
-// closed without a toast still reports on its own.
+// The save's toast reports a new spool's label without waiting long; else it reports alone.
 
 namespace {
 AssignedSpool new_external_spool() {
@@ -422,6 +390,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a label's answer rides in the save's toast or
     alone->settle(true, "");
     REQUIRE(toasts.shown.size() == 1);
     CHECK_FALSE(toasts.shown[0].message.empty());
+
+    // Tapped before the record arrived: the label says what the record says.
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api(client, get_printer_state());
+    client.spoolman_mock().get_mock_spools().front().comment = "Dried";
+    SpoolInfo lane;
+    lane.id = 1;
+    std::optional<SpoolInfo> said;
+    fetch_label_record(api, lane, [&](const auto& record) { said = record; });
+    UpdateQueue::instance().drain();
+    REQUIRE(said);
+    CHECK_FALSE(said->color_hex.empty());
+    CHECK(said->comment == "Dried");
+    CHECK(said->remaining_length_m > 0);
 }
 
 namespace {
@@ -565,7 +547,7 @@ TEST_CASE_METHOD(MeasuredRowFixture,
     CHECK(static_cast<uint32_t>(subject_int("ams_edit_measured_color")) == 0x3FC9B8u);
     CHECK(subject_text("ams_edit_measured_text") == "TD 1.8");
 
-    access.click("btn_use_measured");
+    access.click("btn_summary_use_measured");
     REQUIRE(access.draft_colors().size() == 1);
     CHECK(access.draft_colors()[0] == 0x3FC9B8u);
 }

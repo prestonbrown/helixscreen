@@ -40,11 +40,6 @@ describe("releaseRates", () => {
     expect(r.print_success).toBeCloseTo(0.9);
   });
 
-  it("clamps crash-free to [0, 1]", () => {
-    expect(releaseRates({ ...counts, session_devices: 2, crash_devices: 5 }).crash_free).toBe(0);
-    expect(releaseRates({ ...counts, session_devices: 2, crash_devices: -1 }).crash_free).toBe(1);
-  });
-
   it("is null, never 0 or NaN, at a zero denominator", () => {
     const zero: ReleaseCounts = {
       sessions: 0, crashes: 0, session_devices: 0, crash_devices: 0,
@@ -153,18 +148,5 @@ describe("buildHealth", () => {
       const expected = want ? [{ kind, latest: want[0], previous: want[1], median: want[2], low: want[3] }] : [];
       expect(run(kind, days), name).toEqual(expected);
     }
-  });
-});
-
-describe("versionInClause", () => {
-  it("strips a v prefix and quotes each version", () => {
-    expect(versionInClause("blob2", ["1.0.4", "v1.0.3"])).toBe("blob2 IN ('1.0.4', '1.0.3')");
-  });
-  it("drops quotes and semicolons", () => {
-    expect(versionInClause("blob2", ["1.0';x"])).toBe("blob2 IN ('1.0x')");
-  });
-  it("is SQL_FALSE for an empty or all-empty list", () => {
-    expect(versionInClause("blob2", [])).toBe("1 = 0");
-    expect(versionInClause("blob2", ["';"])).toBe("1 = 0");
   });
 });

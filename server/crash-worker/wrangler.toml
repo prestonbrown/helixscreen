@@ -8,6 +8,8 @@ GITHUB_REPO = "prestonbrown/helixscreen"
 GITHUB_APP_ID = "2892859"
 NOTIFICATION_EMAIL = "pbrown+helixscreen@brown-house.net"
 EMAIL_FROM = "HelixScreen <noreply@helixscreen.org>"
+# Deleting a device's bundles (POST /v1/debug-bundle/delete) is refused unless "true".
+DELETIONS_ENABLED = "true"
 
 # Secrets (set via wrangler secret put):
 # INGEST_API_KEY          - matches key baked into HelixScreen binary

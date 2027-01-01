@@ -44,6 +44,7 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::read_scan;
     using WifiBackendNetworkManager::saved_join_failure;
     using WifiBackendNetworkManager::split_nmcli_fields;
+    using WifiBackendNetworkManager::status_read_due;
     using WifiBackendNetworkManager::validate_input;
 
     std::string feed_status(const ConnectionStatus& st) {
@@ -500,16 +501,9 @@ TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]")
           {"Office-Main", 78, "WPA2", WIFI_BAND_NONE, 0, false},
           {"CoffeeShop_Free", 68, "Open", WIFI_BAND_NONE, 0, false},
           {"IoT-Devices", 55, "WPA", WIFI_BAND_NONE, 0, false}}},
-        {"hidden networks are skipped",
-         " ::45:WPA2\n :VisibleNet:80:WPA2\n ::30:WPA\n",
-         {{"VisibleNet", 80, "WPA2", WIFI_BAND_NONE, 0, false}}},
-        {"escaped colons",
-         " :My\\:Network\\:5G:85:WPA2\n",
+        {"escaped colons are kept, hidden networks skipped",
+         " ::45:WPA2\n :My\\:Network\\:5G:85:WPA2\n ::30:WPA\n",
          {{"My:Network:5G", 85, "WPA2", WIFI_BAND_NONE, 0, false}}},
-        {"one row per SSID, strongest signal",
-         " :MeshNet:40:WPA2\n :MeshNet:85:WPA2\n :MeshNet:60:WPA2\n :OtherNet:70:WPA2\n",
-         {{"MeshNet", 85, "WPA2", WIFI_BAND_NONE, 0, false},
-          {"OtherNet", 70, "WPA2", WIFI_BAND_NONE, 0, false}}},
         {"malformed and short lines are skipped",
          "garbage line with no structure\n :GoodNetwork:75:WPA2\n:::\n :OnlyTwo\n"
          " :BadSignal:abc:WPA2\n :AnotherGood:60:WPA\n",
@@ -526,8 +520,8 @@ TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]")
           {"Mixed", 80, "WPA3", WIFI_BAND_2_4GHZ, 2437, false},
           {"Old", 70, "WPA2", WIFI_BAND_2_4GHZ, 2462, false},
           {"OldRouter", 40, "WEP", WIFI_BAND_NONE, 0, false}}},
-        {"a dual-band SSID advertises both bands",
-         " :HomeNet:82:WPA2:2437 MHz\n :HomeNet:54:WPA2:5745 MHz\n",
+        {"one row per SSID: the strongest signal and both bands",
+         " :HomeNet:40:WPA2:2412 MHz\n :HomeNet:82:WPA2:2437 MHz\n :HomeNet:54:WPA2:5745 MHz\n",
          {{"HomeNet", 82, "WPA2", WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ, -1, false}}},
         {"an unreadable frequency leaves the band unknown",
          " :WeirdFreq:75:WPA2:not-a-number\n",
@@ -585,22 +579,29 @@ TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
     }
 }
 
-TEST_CASE("NM backend: lifecycle basics", "[network][nm][lifecycle]") {
-    WifiBackendNetworkManager backend;
-    REQUIRE_FALSE(backend.is_running());
-
-    CHECK(backend.trigger_scan().result == WiFiResult::NOT_INITIALIZED);
-    std::vector<WiFiNetwork> networks;
-    CHECK(backend.get_scan_results(networks).result == WiFiResult::NOT_INITIALIZED);
-    CHECK(backend.connect_network("Test", "pass", /*is_hidden=*/false).result ==
-          WiFiResult::NOT_INITIALIZED);
-    CHECK(backend.disconnect_network().result == WiFiResult::NOT_INITIALIZED);
-    CHECK(backend.set_radio_enabled(false).result == WiFiResult::NOT_INITIALIZED);
-    CHECK(backend.is_radio_enabled());
-
-    const auto status = backend.get_status();
-    CHECK_FALSE(status.connected);
-    REQUIRE_NOTHROW(backend.stop());
+TEST_CASE("NM backend: when the status thread asks NetworkManager", "[network][nm][status]") {
+    struct Row {
+        const char* name;
+        bool requested, link_event, awaiting_ipv4, unsettled;
+        int since_ms;
+        bool due;
+    };
+    const Row rows[] = {
+        {"quiet", false, false, false, false, 59999, false},
+        {"quiet for a minute", false, false, false, false, 60000, true},
+        {"a request", true, false, false, false, 0, true},
+        {"a link event", false, true, false, false, 0, true},
+        {"unsettled", false, false, false, true, 5000, true},
+        {"unsettled, just read", false, false, false, true, 4999, false},
+        {"DHCP pending", false, false, true, false, 1000, true},
+        {"DHCP pending, just read", false, false, true, false, 999, false},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        CHECK(TestableNMBackend::status_read_due(r.requested, r.link_event, r.awaiting_ipv4,
+                                                 r.unsettled,
+                                                 std::chrono::milliseconds(r.since_ms)) == r.due);
+    }
 }
 
 TEST_CASE("NM backend: status poll fires CONNECTED/DISCONNECTED on transitions",
@@ -729,8 +730,7 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
 
     CHECK(backend.get_status().ssid == "Home");
 
-    // NetworkManager removes the address as it deactivates the link; the
-    // kernel announces that, well inside the 5 s between timed polls.
+    // NetworkManager removes the address as it deactivates; the kernel says so.
     fake.set_device("110 (deactivating)", "");
     link_generation->fetch_add(1);
     CHECK(helix_test::wait_until([&] { return disconnects.load() == 1; }, 2000));

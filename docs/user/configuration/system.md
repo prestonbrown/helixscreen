@@ -31,6 +31,14 @@ These two keys are at the top level of the `console` section and are **per scree
 
 ---
 
+## Host Terminal
+
+| Key | Default | What it does |
+|-----|---------|--------------|
+| `host_terminal.enabled` (top level `host_terminal` section) | `false` | Offers a shell on the machine HelixScreen runs on. It is the **Host Terminal** switch on the Advanced panel. Anyone at the screen can then run commands. |
+
+---
+
 ## Updates
 
 The update channel is in the `update` section. **Settings > Updates > Update Channel** changes it.

@@ -12,6 +12,7 @@
 #include "core/operation_timeout_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
+#include "json_fwd.h"
 #include "lvgl/lvgl.h"
 #include "overlay_base.h"
 #include "save_config_restart.h"
@@ -211,6 +212,11 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// test also needs the user's hands, so the screen stays awake through it.
     [[nodiscard]] static helix::calibration::StageNeeds stage_needs(State state);
 
+    /// Whether this page's Accept is right for a manual probe something else started:
+    /// true where it sends Klipper's ACCEPT, which finishes whatever is probing. A
+    /// firmware-managed Accept writes an offset of its own instead.
+    [[nodiscard]] bool accept_suits_any_probe() const;
+
   private:
     helix::calibration::StageHolds holds_;
     void on_ui_destroyed() override;
@@ -374,6 +380,17 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// calibrate command put the nozzle there.
     std::optional<int> session_start_microns_;
     bool session_from_probe_ = false;
+    /// The adjust session is a manual probe this page found already running, so
+    /// leaving the page is not a request to stop it.
+    bool session_external_ = false;
+    /// What was already staged for SAVE_CONFIG when the page took that probe over.
+    std::optional<std::string> staged_before_;
+    void take_over_session();
+    /// For a probe taken over: whether its ACCEPT staged no new Z offset, as for a
+    /// bed mesh point or MANUAL_PROBE. The page then goes back to the probe.
+    bool accept_staged_nothing(const nlohmann::json& pending);
+    /// Runs @p then on the main thread with configfile's pending items, null if unread.
+    void with_pending_items(std::function<void(const nlohmann::json&)> then);
     void begin_adjust_session(bool from_probe);
     void refresh_guide();
     void set_run_mode(bool on);

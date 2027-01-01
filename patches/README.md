@@ -90,6 +90,32 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | `lvgl_obj_flag_screen_parent_null_guard.patch` | `lv_obj.c`, `include/lvgl/core/lv_obj.h` | NULL-parent guards on the layout-dirty calls in `lv_obj_add_flag`/`lv_obj_remove_flag`, so a screen (no parent) can be hidden and unhidden; `ScreenHideHold` unhides the active screen after a screensaver or software sleep. `lv_obj.h` gains `HELIX_LV_OBJ_FLAG_SCREEN_PARENT_GUARD`, and `display_manager.cpp` refuses to compile without it | Upstream bug, not yet submitted |
 | `lvgl_event_crash_hook.patch` | `lv_obj_event.c` | Weak-linked `helix_crash_note_event()` call at top of `event_send_core` — records innermost dispatch target+code for crash diagnostic reports | Project-specific |
 
+### Guards, Crash Diagnostics and Memory
+
+All project-specific.
+
+| Patch | File(s) | Purpose |
+|-------|---------|---------|
+| `lvgl_async_del_crumb.patch` | `lv_obj_tree.c` | Records sync and async widget deletes in the crash breadcrumb ring (#840, #906) |
+| `lvgl_obj_delete_async_dedup.patch` | `lv_obj_tree.c` | A second async delete of one object is reported and ignored |
+| `lvgl_obj_get_screen_cycle_guard.patch` | `lv_obj_tree.c` | Caps the parent walk at 128, so a cyclic parent chain cannot hang it |
+| `lvgl_obj_event_null_guards.patch` | `lv_obj_event.c` | A NULL object bails and is reported to telemetry |
+| `lvgl_obj_pos_null_guards.patch` | `lv_obj_pos.c`, `lv_obj_style.c` | NULL guards in the blur walk and layout update |
+| `lvgl_style_null_guards.patch` | `lv_obj.c`, `lv_obj_style.c` | NULL style pointers in transitions and the style cache |
+| `lvgl_observer_null_guards.patch` | `lv_observer.c` | NULL subject guards; a string subject without a buffer is safe to read |
+| `lvgl_grid_update_guard.patch` | `lv_grid.c` | Validates grid track descriptors before the update walks them (#983) |
+| `lvgl_event_dispatch_cb_guard.patch` | `lv_obj_event.c`, `lv_event.c` | Checks an event callback pointer against the binary's text bounds and names the widget |
+| `lvgl_event_dispatch_depth_guard.patch` | `lv_event.c` | Pairs a depth counter with the event chain and corrects a stale head (#906) |
+| `lvgl_event_mark_deleted_defensive.patch` | `lv_event.c` | Bails on a corrupt event chain in `lv_event_mark_deleted()` |
+| `lvgl_event_pop_unwind_safe.patch` | `lv_obj_event.c`, `lv_event.c`, `lv_event_private.h` | Pops the event on every scope exit, C++ unwinding included |
+| `lvgl_event_stack_array.patch` | `lv_global.h`, `lv_event.c`, `lv_event_private.h` | An array-backed event stack in place of the linked list (#907) |
+| `lvgl_lodepng_variable_sniff_guard.patch` | `lv_lodepng.c` | Only a source that declares itself encoded is sniffed as PNG (#1673) |
+| `lvgl_lodepng_inflate_slack.patch` | `lodepng.c` | A PNG decode does not end with a 1.5x reallocation |
+| `lvgl-image-cache-oversize-uncached.patch` | `lv_bin_decoder.c`, `lv_lodepng.c` | An image larger than the whole image cache draws uncached instead of vanishing |
+| `lvgl_observer_obj_hold.patch` | `lv_observer.c`, `lv_observer.h`, `lv_observer_private.h` | Holds a widget's observers, so a sleeping display updates nothing (#2037) |
+| `lvgl_layout_dirty_refr_request_once.patch` | `lv_obj_pos.c` | One refresh request per layout pass |
+| `lvgl_translation_warn_once.patch` | `lv_translation.c` | A missing language pack warns once per language |
+
 ### Project-Specific (not submitted upstream)
 
 | Patch | File(s) | Purpose |
@@ -99,7 +125,7 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | `lvgl_translation_tail_packs.patch` | `lv_translation.c`, `include/lvgl/core/lv_translation.h` (after `lvgl_translation_threadsafe.patch`) | `lv_translation_set_new_packs_at_tail()`: while set, dynamic packs are appended to the END of the lookup order, so plugin packs only supply tags the app does not translate | Project-specific |
 | `lvgl_check_arg_site_logger.patch` | `include/lvgl/config/lv_conf_internal.h`, `include/lvgl/debugging/lv_check_arg.h`, `lv_log.c` | `LV_CHECK_ARG_LOG_MODE_SITE`: every failed check logs through one cold `lv_check_arg_failed_at(file, line)`, so a check site costs a call instead of its strings. The ESP32 firmware selects it; the desktop stays VERBOSE, whose text `lvgl_log_handler.cpp` matches |
 | `lvgl_sdl_window.patch` | `lv_sdl_window.c`, `lv_sdl_private.h` | Resizable desktop window (272x272 minimum), multi-display positioning, Android support (LVGL draws at the native surface size; the UI scale supplies the density's layout scale), macOS crash fix, a new renderer on `SDL_RENDER_DEVICE_RESET` (the backend's `reset_renderer`) |
-| `lvgl_draw_sdl_stride_fix.patch` | `lv_draw_sdl.c` | Four `lv_draw_sdl` fixes: real stride for `SDL_UpdateTexture`, zero the full aligned buffer, normalise polyline points, decline canvas targets in evaluate |
+| `lvgl_draw_sdl_stride_fix.patch` | `lv_draw_sdl.c` | Four `lv_draw_sdl` fixes: real stride for `SDL_UpdateTexture`, zero the full aligned buffer, normalize polyline points, decline canvas targets in evaluate |
 | `lvgl_sdl_sw.patch` | `lv_sdl_sw.c` | Uploads only the flushed rows to the texture, times the upload, copy and present (`lv_sdl_sw_update_times`), `SDL_BLENDMODE_NONE` for the framebuffer texture (Android GLES promotes RGB888 to RGBA), `posix_memalign` draw buffers on Android, `reset_renderer` for a lost GL context, and a NULL guard in `deinit_display` for a failed init |
 | `lvgl_sdl_keyboard_select.patch` | `lv_sdl_keyboard.c` | Maps `SDLK_SELECT`, a TV remote's OK (Android `DPAD_CENTER`), to `LV_KEY_ENTER`, and finds its keyboard by a registry rather than its read callback, which the key navigator wraps; without it every SDL key is dropped (#1871) |
 | `lvgl_theme_breakpoints.patch` | `lv_theme_default.c` | Custom breakpoint tuning for 480-800px |
@@ -165,6 +191,15 @@ The `release/v9.6` backports do what these did:
 | `libhv-websocket-open-install-once.patch` | Install the TcpClient-level channel callbacks exactly once in the constructor — `open()` reassigned those `std::function` members from the caller's thread, freeing the closure's heap storage under a concurrently running callback |
 | `libhv-websocket-dial-on-loop-thread.patch` | `WebSocketClient::open()` resolves the host on the caller's thread and posts the dial to the loop thread, so `createsocket()` (the socket, the io slot, the channel pointer, the remote address) never runs while the loop thread's own `startConnect()` reads them (#1293); the dial replaces the previous session without touching the reconnect setting, and a channel closed on request re-arms no retry of its own, so the caller's `setReconnect()` calls around a close stand; every `send()` queues its message on the loop thread, which alone frames and writes it, on a counted copy of the channel; `reconn_setting` reads in the handshake take `reconn_mtx`, and `connect_timeout` / `ping_interval` are atomic |
 | `libhv-websocket-upgrade-deadline.patch` | The upgrade reply gets the connect timeout, floored at 10 s, as a read deadline, cleared once the socket opens, so a peer that accepts TCP and never answers closes the channel and the normal reconnect and backoff run |
+| `libhv-http-truncated-body-error.patch` | A connection that closes before the body reaches its Content-Length or final chunk is an error, not a success with a cut-off body |
+| `libhv-recv-idle-timeout.patch` | A sync request can set an idle timeout on receive, and a cancel lands within one wait slice |
+| `libhv-outbound-socket-hook.patch` | One hook sees every outbound TCP socket before `connect()`, so the Android app can route LAN sockets over a Wi-Fi with no internet |
+
+## libnl Patches
+
+| Patch | Purpose |
+|-------|---------|
+| `libnl-socket-time-include.patch` | `lib/socket.c` includes `<time.h>` (GCC 14+). `libnl-build` in `mk/deps.mk` applies it, not `mk/patches.mk` |
 
 ## Retired at libhv 7ed167ce83
 
@@ -176,6 +211,16 @@ Upstream master now does what these did:
 | `libhv-connect-timeout-poll.patch` | ada9e70 (ithewei/libhv#800): `ConnectFDTimeout` waits in `poll()` on every Unix |
 | `libhv-hloop-preallocate-ios.patch` | f7b8cd2 (ithewei/libhv#900): `hloop_init()` allocates `loop->ios` |
 | `libhv-hloop-status-atomic.patch` | 7ed167c (ithewei/libhv#942): the loop's status and thread id are `hatomic_t` |
+
+## spdlog Patches
+
+`lib/spdlog` is one checkout for every worktree, so it is never patched in place: the build copies
+the header into `build/generated/spdlog-overlay/`, patches the copy and finds it first
+(`SPDLOG_OVERLAY` in the `Makefile`, the rule in `mk/patches.mk`).
+
+| Patch | Purpose |
+|-------|---------|
+| `spdlog-shared-formatter.patch` | `logger::log_()` is compiled once per combination of argument types; formatting, building the message and catching errors move into one shared function, about 800 KB less program on x86 |
 
 ## Lua Patches
 

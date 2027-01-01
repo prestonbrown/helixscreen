@@ -69,8 +69,8 @@ With no --field, prints KEY=value lines suitable for \$GITHUB_OUTPUT:
   signing=main
 
 Channel mapping (the declared channel first, then the channels following it):
-  stable -> stable beta     (full GitHub release, triggers docs deploy; Beta
-                             never trails Stable)
+  stable -> stable beta     (full GitHub release; Beta never trails
+                             Stable)
   beta   -> beta dev        (GitHub prerelease; dev tracks the devel line)
   dev    -> dev             (GitHub prerelease; bleeding edge only)
 

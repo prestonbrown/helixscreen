@@ -8,6 +8,7 @@
 #include "ui_ams_sidebar.h"
 #include "ui_error_reporting.h"
 #include "ui_overlay_qr_scanner.h"
+#include "ui_panel_spoolman.h"
 
 #include "ams_backend.h"
 #include "ams_state.h"
@@ -17,6 +18,7 @@
 #include "lvgl.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "spool_place.h"
 #include "spoolman_types.h"
 
 #include <spdlog/spdlog.h>
@@ -25,30 +27,13 @@
 
 namespace helix::ui {
 
-namespace {
-
-/// Open the external-spool editor. It needs only a parent screen and the global
-/// API, so it belongs beside the menu that raises it rather than in every
-/// surface that shows the menu.
-void show_external_spool_editor(lv_obj_t* parent_screen, const ExternalSpoolMenuHooks& hooks,
-                                bool open_on_picker) {
-    if (hooks.on_edit) {
-        hooks.on_edit(open_on_picker);
-        return;
-    }
-    open_external_spool_editor(parent_screen, open_on_picker);
-}
-
-} // namespace
-
-void open_external_spool_editor(lv_obj_t* parent_screen, bool open_on_picker) {
+void open_external_spool_editor(lv_obj_t* parent_screen) {
     if (!parent_screen) {
         return;
     }
 
     get_ams_edit_overlay().show_for_place(parent_screen, external_place(), get_moonraker_api(),
-                                          open_on_picker ? EditorEvent::Entry::List
-                                                         : EditorEvent::Entry::Holder);
+                                          EditorEvent::Entry::Holder);
 }
 
 ExternalSpoolMenuHooks sidebar_external_spool_hooks(AmsOperationSidebar* sidebar) {
@@ -147,11 +132,11 @@ void show_external_spool_menu(lv_obj_t* parent_screen, lv_obj_t* anchor_widget,
             break;
 
         case AmsContextMenu::MenuAction::EDIT:
-            show_external_spool_editor(parent_screen, h, /*open_on_picker=*/false);
+            open_external_spool_editor(parent_screen);
             break;
 
         case AmsContextMenu::MenuAction::SPOOLMAN:
-            show_external_spool_editor(parent_screen, h, /*open_on_picker=*/true);
+            get_global_spoolman_panel().show_for_place(parent_screen, external_place());
             break;
 
         case AmsContextMenu::MenuAction::SCAN_QR: {
@@ -159,9 +144,9 @@ void show_external_spool_menu(lv_obj_t* parent_screen, lv_obj_t* anchor_widget,
     HELIX_PLATFORM_ESP32) // the ESP32 build has no QR scanner overlay; its button stays hidden
             auto& scanner = get_qr_scanner_overlay();
             scanner.show_for_active_spool(parent_screen, [](const SpoolInfo& spool) {
-                SlotInfo info;
-                apply_spool_to_slot(info, spool);
-                helix::AmsState::instance().commit_external_spool_edit(info);
+                if (!assign_spool(external_place(), {spool, ""}, get_moonraker_api(), nullptr)) {
+                    return;
+                }
                 spdlog::info("[ExternalSpoolMenu] QR scan assigned spool #{} to external spool",
                              spool.id);
             });

@@ -221,7 +221,7 @@ HelixScreen has a **read-only state mirror** and a **gated write-path** for the 
 
 **What works today:**
 
-- **Detection** — `PrinterDiscovery` recognises `box_stepper slot<N>` Klipper objects and registers `AmsType::QIDI_BOX`. Slot count derives from how many `box_stepper slot<N>` sections exist (4/8/12/16). Happy Hare takes priority if both are present.
+- **Detection**: `PrinterDiscovery` recognizes `box_stepper slot<N>` Klipper objects and registers `AmsType::QIDI_BOX`. Slot count derives from how many `box_stepper slot<N>` sections exist (4/8/12/16). Happy Hare takes priority if both are present.
 - **State mirror** — subscribes to `notify_status_update` and parses `save_variables.variables`:
   - `enable_box` → unit connected/disconnected
   - `box_count` → resizes the slot vector (4 per box, up to 16)
@@ -245,6 +245,15 @@ Full context and references to the `qidi-community/Plus4-Wiki` open-source reimp
 Bunny Box sets `mmu_vendor: Other`, so Happy Hare reports nothing that names the hardware. HelixScreen recognizes it by the `[led qidi_slot_<n>]` sections Bunny Box's config defines and draws the unit as a QIDI Box (`src/printer/happy_hare_status_parse.cpp#other_unit_family`); Happy Hare still runs it as "Other". An install without those sections gets the same drawing when the unit's Happy Hare display name contains "QIDI".
 
 The Q2 preset (`assets/config/presets/qidi_q2.json`) names stock hardware only, so a Q2 running Happy Hare (e.g. Bunny Box) uses the same one: the MMU and its sensors come from discovery. The Q2 install and WiFi were confirmed working by a community user; HelixScreen owns no QIDI hardware, so the Q2 path is community-validated rather than team-tested (prestonbrown/helixscreen#997).
+
+## Chamber light and screen sleep
+
+QIDI's stock firmware switches the chamber light and status LEDs off when the screen reports
+that it is asleep (`gcode_macro SMART_STATUS`), so HelixScreen sends `SMART_STATUS SCREEN=0`
+when the display sleeps and the matching wake report afterwards. A sleep is reported only
+while the printer is idle, the light is on and nothing holds it
+(`include/led/light_hold.h#"class SleepReporter {"`). QIDI's manual light mode leaves the light alone.
+The provider row is in `src/led/light_hold.cpp`; see [`../LED_CONTROL.md`](../LED_CONTROL.md).
 
 ## Z Offset
 

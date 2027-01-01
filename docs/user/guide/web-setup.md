@@ -6,7 +6,7 @@ Web Setup is HelixScreen's own setup page, opened in a browser on your computer.
 
 Web Setup comes with [Screen Sharing](screen-sharing.md): when **Share Screen** is on, Web Setup is on too. There is nothing else to turn on.
 
-> Web Setup isn't available in the Android app or on the BigTreeTech K-Touch.
+> Web Setup isn't available in the Android app, on the BigTreeTech K-Touch, or where the printer's own firmware already shares the screen (such as the Snapmaker U1 with its stock screen page).
 
 ---
 
@@ -48,7 +48,7 @@ If the printer's screen is locked with a PIN (**Settings > System > Security**),
 |-----|--------------|
 | [**Layout**](web-setup/layout.md) | Arrange the home screen: add, move, resize and remove widgets, add pages, export and import layouts |
 | [**Settings**](web-setup/settings-tab.md) | Change HelixScreen's settings, material temperatures, Z offset by material, fan names and sensor roles, [LED settings and the label printer](web-setup/leds-and-labels.md), and themes |
-| [**Files**](web-setup/files.md) | Read and download HelixScreen's log, turn plugins on and off, add sound themes, see [calibration results and hardware health](web-setup/history.md), and make a debug bundle |
+| [**Files**](web-setup/files.md) | Read and download HelixScreen's log, turn plugins on and off, add sound themes and custom icons, see [calibration results and hardware health](web-setup/history.md), and make a debug bundle |
 
 The **Layout** tab also shows **On the screen now**: the printer's real screen, refreshed after every change you apply. Click it to see it full size.
 

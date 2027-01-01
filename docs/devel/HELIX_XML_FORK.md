@@ -129,6 +129,11 @@ Practical consequences:
 - A worktree gets its own checkout of `lib/helix-xml` (and of `lib/lvgl`, `lib/libhv` and `lib/lua`), so
   engine changes made in one stay in that branch. The remaining `lib/` submodules are
   symlinked to the main tree and editing one there edits the main checkout.
+- The app's objects do not track helix-xml headers. `lib/` is on `-isystem`, which `-MMD`
+  leaves out of the `.d` files, and the third-party ABI stamp does not hash them.
+  `src/xml_registration.cpp`, `src/application/xml_hot_reloader.cpp` and
+  `src/remote/remote_control_server.cpp` include `lv_xml_component_private.h`: after changing
+  a struct layout there, `touch` them so they rebuild.
 
 ### Engine constraints a new construct must respect
 

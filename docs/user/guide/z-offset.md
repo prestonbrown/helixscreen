@@ -38,10 +38,12 @@ HelixScreen picks the right save method for your printer automatically: probe, e
 
 | Place | What you get |
 |-------|--------------|
-| **Advanced > Calibration > Z offset** | The guided calibration, for setting the offset from scratch. Also reachable as **Z-Offset Cal** in the Probe Management overlay, and as a **Z Calibration** button on the Controls panel. |
+| **Advanced > Calibration > Z offset** | The guided calibration, for setting the offset from scratch. Also reachable as **Z-Offset** in Probe Management, and as a **Z Calibration** button on the Controls panel. |
 | **Tune** on the print screen | Baby steps during a print. See [Print Tune Overlay](printing.md#print-tune-overlay). |
 | **Z-Offset** row on the **Controls** panel | The current offset, the same baby-step controls, and the **Save Z-Offset** button once you have an unsaved change. |
 | **Z-Offset** home widget | The offset, the baby-step buttons and **Save** on the home screen. See [Z-Offset widget](home-widgets-print.md#z-offset-widget). |
+
+**No Z offset to calibrate?** Some printers set the nozzle height themselves on every home and print: those with Creality's PRTouch nozzle sensor, and those set to find Z by touching the bed (for example a Cartographer in touch mode). HelixScreen hides the **Z offset** tile there. Adjust the first-layer squish with **Tune** during a print instead.
 
 Next to the offset, the Print Tune overlay can show a line such as "Saved 0.150 mm", the value stored in your printer config, or "Saved 0.150 mm, 0.200 mm after Save" when saving now would change it. The "after Save" number moves opposite to your baby steps, because saving folds the adjustment into the stored value. The line is left out where it would mislead: on firmware-managed printers, when saving is turned off, on tool changers with per-tool offsets, and on probes (such as Cartographer and Beacon) that keep their offset in their own calibration instead of in a simple config value.
 
@@ -51,11 +53,13 @@ Next to the offset, the Print Tune overlay can show a line such as "Saved 0.150 
 
 Use calibration when you first set up a printer, after changing a nozzle, probe or build plate, or whenever the first layer is far off and baby steps are not enough. The panel opens at **Advanced > Calibration > Z offset**.
 
+It also opens by itself when a Z offset calibration is started elsewhere (for example `PROBE_CALIBRATE` from Mainsail). A manual bed mesh or `MANUAL_PROBE` does not open it, and neither does a macro, even one that runs `PROBE_CALIBRATE`: open the page by hand for that. Leaving the page does not stop the calibration; **Abort** does. On a firmware-managed printer it does not open.
+
 1. Make sure nothing is on the bed and the nozzle is clean. HelixScreen asks **Is the bed clear?** first if your last print may still be on the plate.
 2. Optionally turn on **Warm Bed**. The bed heats to 45 degrees C before calibrating, which accounts for thermal expansion. Leave it off if you only ever print with a cold bed.
-3. Tap **Start**. The printer homes if needed, moves over the center of the plate, and starts the calibration.
-4. Do the paper test. Slide a sheet of paper under the nozzle and use the **+/-** buttons until the paper drags slightly but still moves. Smaller steps are available for the last fine adjustments.
-5. Tap **Accept** when the paper test feels right, or **Abort** to cancel without changing anything.
+3. Tap **Start Calibration**. The printer homes if needed, moves over the center of the plate, and starts the calibration.
+4. Do the paper test. Slide a sheet of paper under the nozzle and use **Raise nozzle** and **Lower nozzle** until the paper drags slightly but still moves. Smaller steps are available for the last fine adjustments.
+5. Tap **Paper drags: done** when the paper test feels right, or **Abort** to cancel without changing anything.
 6. A result page shows **Z offset found** with the value before and after. Nothing is saved yet: choose **Save to Config** to keep it (for most printers this restarts Klipper, so the screen disconnects briefly and then reconnects), **Keep for Now** to hold it until the next restart or config save, or **Discard** to drop it. See [The Result Page](calibration.md#the-result-page). On a firmware-managed printer there is no result page: HelixScreen applies the offset and the firmware stores it.
 
 Calibrate at your normal printing temperatures if you can. A hot nozzle and a heated bed expand, so a paper test on a cold machine can leave you a little off at print temperature. A bed warm-up is the quick way to close most of that gap.
@@ -64,7 +68,7 @@ Calibrate at your normal printing temperatures if you can. A hot nozzle and a he
 
 HelixScreen looks at your printer and picks one of these. The screen you see is the same in each case.
 
-| Your printer | What HelixScreen runs | What Accept saves |
+| Your printer | What HelixScreen runs | What it saves |
 |--------------|-----------------------|-------------------|
 | A standard probe (BLTouch, inductive, Klicky and similar) | `PROBE_CALIBRATE` | The probe's Z offset |
 | A **Cartographer** | `CARTOGRAPHER_SCAN_CALIBRATE` | The probe's own calibration |
@@ -80,7 +84,7 @@ A printer is treated as using an endstop when its Z stepper has a numeric positi
 
 These calibrate differently from a touch probe, and the difference matters:
 
-- The calibration starts with the paper test at the **nozzle**, then the printer moves the sensor over the same spot and runs its own scan. Accept can take noticeably longer than on other probes, because the probe sweeps after you accept.
+- The calibration starts with the paper test at the **nozzle**, then the printer moves the sensor over the same spot and runs its own scan. After **Paper drags: done** the wait can be noticeably longer than on other probes, because the probe sweeps then.
 - The result lives in the probe's own calibration model, not in a single Z-offset number. That is why the "Saved ... mm" line does not appear for these probes.
 - On a printer whose firmware otherwise manages the offset (see [below](#printers-whose-firmware-keeps-the-offset-itself)), a scanning probe still gets its own calibration, because that calibration is the probe's own measurement and saving it never adds your gcode offset on top.
 - If your printer uses **one shared probe on a tool changer**, the probe's offset belongs to one tool. HelixScreen asks you to confirm before calibrating with a different tool mounted, and does not change tools for you. See [Per-tool offsets on tool changers](#per-tool-offsets-on-tool-changers).
@@ -183,7 +187,7 @@ Printers with several toolheads have a separate Z offset for each tool, on top o
 | State | Effect |
 |-------|--------|
 | **On** | The Save button shows on the Controls panel, the Z-Offset home widget and the header whenever there is an unsaved change, and the calibration's result page offers **Save to Config**. |
-| **Off** | Every Save button is gone. Calibration still runs, but Accept stages the result without a result page or any save: Klipper holds it until the next config save from anywhere (for example, from Mainsail), and the completion screen says so. Baby steps still adjust the current session. |
+| **Off** | Every Save button is gone. Calibration still runs, but **Paper drags: done** stages the result without a result page or any save: Klipper holds it until the next config save from anywhere (for example, from Mainsail), and the completion screen says so. Baby steps still adjust the current session. |
 
 The default depends on the printer: **on** for ordinary printers, **off** on tool changers where each tool keeps its own Z offset. Switching it writes an explicit choice for that printer, and the choice is never reset to the default. The row does not appear on firmware-managed printers, because there is no save to turn off.
 
@@ -201,7 +205,7 @@ Different build surfaces and materials often want a slightly different first-lay
 
 - **An unsaved baby step is lost.** The adjustment is a temporary gcode offset. It disappears when Klipper restarts (including after any config save from another interface or a firmware restart), and on some printers it does not outlast the print. Save it from Controls after the print if you want to keep it.
 - **Save restarts Klipper.** It runs `SAVE_CONFIG`. Expect a brief disconnect, an interrupted view of the print screen, and a reconnect. It is blocked while a print is running or paused, for that reason. HelixScreen asks you to confirm each time. The exception is [Z offset by material](z-offset-by-material.md): when that is on, Save stores the offset for the print's material only, without restarting Klipper, and it works during a print.
-- **Save may be hidden, grayed out or behave differently.** It is hidden on firmware-managed printers, when **Save Z-Offset Buttons** is off (the default on tool changers), and when there is nothing to save. It is grayed out during a print, unless Z offset by material is on, and while a filament system is loading, unloading or otherwise busy. The header's Save (a green check mark) never appears on the filament screens, such as the lane editor or the spool wizard, where it could be mistaken for that screen's own confirm.
+- **Save may be hidden, grayed out or behave differently.** It is hidden on firmware-managed printers, when **Save Z-Offset Buttons** is off (the default on tool changers), and when there is nothing to save. It is grayed out during a print, unless Z offset by material is on, and while a filament system is loading, unloading or otherwise busy. The header's Save (a green check mark) never appears on the filament screens, such as the lane editor, where it could be mistaken for that screen's own confirm.
 - **Your start macro can override your offset.** If your `PRINT_START` (or the slicer's start G-code) calls `SET_GCODE_OFFSET Z=...`, or loads a stored value, it can replace what you dialed in. The same applies to a baby step made during the pre-print steps, which the start macro may overwrite. Adjust once the print has begun, and keep one source of truth for the offset.
 - **Scanning probes calibrate differently.** Cartographer, Beacon and eddy-current probes run their own calibration with a scan after you accept, and they keep their result in the probe's own model. The "Saved" line does not apply, and a plain Z-offset number in your config may not exist at all.
 - **Firmware-managed printers show the stored offset, not Klipper's.** Mainsail and Fluidd can show 0.000 while idle. That is the firmware clearing its live copy, not a lost offset.

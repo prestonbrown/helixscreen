@@ -32,7 +32,7 @@ overlap, which is why the conclusions below are worth acting on.
 Source B has since been **checked against A on every command claim in this document and found
 accurate** — including the parameter lists, the tn_data.json field names (`vender`
 misspelling and all), and four separate runout give-up literals. That is a strong signal for
-the parts of B we cannot verify directly, but it is not a licence to skip verification: B's
+the parts of B we cannot verify directly, but it is not a license to skip verification: B's
 behavioral claims (sequencing, retry counts, timeouts) are still decompiler-derived.
 
 ### Reproducing the extraction
@@ -102,7 +102,7 @@ like firmware bugs.
 | `BOX_NOZZLE_CLEAN` | — | Wipe/fan sequence. [A][B] |
 | `BOX_MOVE_TO_SAFE_POS` | — | Parks at `safe_pos_y` if XY is homed. [A][B] |
 | `BOX_SAVE_FAN` / `BOX_RESTORE_FAN` | — | Suppress and restore part-cooling around the whole operation. Present on K1 [A]; added to the K1 envelope for #1278. |
-| `BOX_MODIFY_TN` | `T1A=T2C` | Remap table write; persists all 16 keys, prints nothing. Applies to the slicer's `T0`-`T15`, not to our `TNN=` primitives — see [Tool remap](#tool-remap-box_modify_tn---corrected-no-defect). [A][B] |
+| `BOX_MODIFY_TN` | `T1A=T2C` | Remap table write; persists all 16 keys, prints nothing. Applies to the slicer's `T0`-`T15`, not to our `TNN=` primitives — see [Tool remap](#tool-remap-box_modify_tn--corrected-no-defect). [A][B] |
 | `BOX_MODIFY_TN_DATA` | `ADDR=` `PART=` `[NUM=]` `DATA=` | Live state edit. `PART` names match tn_data.json field names. [B] |
 | `BOX_ENABLE_AUTO_REFILL` | `ENABLE=<0\|1>` | Runtime flag only; **separate from** the persisted `BOX_ENABLE_CFS_PRINT`. [B] |
 
@@ -116,7 +116,7 @@ capped at 200 and `TEMP` outside 180–300 silently falls back to the configured
 
 | Command | Parameters | Why it matters |
 |---------|-----------|----------------|
-| `BOX_MATERIAL_CHANGE_FLUSH` | `[LAST_TNN=]` `[TNN=]` | The **color-aware** flush, used by the internal `T*` path. Deliberately not adopted — see [Flush](#flush-two-legitimate-choices-and-we-make-the-vendors). |
+| `BOX_MATERIAL_CHANGE_FLUSH` | `[LAST_TNN=]` `[TNN=]` | The **color-aware** flush, used by the internal `T*` path. Deliberately not adopted — see [Flush](#flush-two-legitimate-choices-and-we-make-the-vendors--open-not-a-defect). |
 | `BOX_TNN_RETRY_PROCESS` | — | The firmware's own recovery entrypoint. We only ever offer `BOX_ERROR_CLEAR`. |
 | `BOX_EXTRUSION_ALL_MATERIALS` | — | Purges "ending material" left in the path after a runout or cut. |
 | `BOX_SHOW_TNN_INNER_DATA` | — | Dumps live box state — a diagnostic we could surface in debug bundles. |
@@ -155,7 +155,7 @@ redirecting it.
 
 What *is* genuinely K1-specific is the absence of an echo: the K1 box status publishes no
 `map` field, so no frame confirming a remap ever arrives. That is why
-`reports_firmware_tool_mapping()` returns false on K1, and that behaviour was always right —
+`reports_firmware_tool_mapping()` returns false on K1, and that behavior was always right —
 only its stated reason was wrong. Both have been corrected in
 `src/printer/ams_backend_cfs.cpp`.
 
@@ -204,7 +204,7 @@ else:
     times flush_multiplier
 ```
 
-**Why we are staying on the bare flush.** Our K1 swap is modelled on the firmware's own
+**Why we are staying on the bare flush.** Our K1 swap is modeled on the firmware's own
 `BOX_LOAD_MATERIAL_WITH_MATERIAL` macro — the thing Creality ships for a user-initiated
 material change — and that macro calls `BOX_MATERIAL_FLUSH` **bare**, verified in all 11
 shipped `box.cfg` files [A]. So our current emission matches vendor guidance for this
@@ -214,7 +214,7 @@ tool changes, which is a different operation with a different caller.
 Switching would mean a purge-length change on hardware nobody here owns: potentially much
 longer purges into a finite waste chute, plus the segmented-flush path's measuring-wheel
 blockage detection (`diff_length`) introducing a "nozzle blocked" failure mode the bare flush
-does not have. The upside is only cosmetic (less colour bleed on dark→light swaps). That
+does not have. The upside is only cosmetic (less color bleed on dark→light swaps). That
 trade needs a K1 + CFS to settle (report on [#968](https://github.com/prestonbrown/helixscreen/issues/968)),
 and is tracked on its own row in [Open questions](#open-questions) on [A] evidence.
 
@@ -288,7 +288,7 @@ aimed at a *recovery* flow, which this is not.
 
 **Not wiring `BOX_TNN_RETRY_PROCESS` as a button.** It can move axes, heat, flush, and
 **resume a paused print** on success. A "Retry" button on a load-failed modal that might also
-restart the user's job is a surprising amount of behaviour to hang on one tap, on hardware
+restart the user's job is a surprising amount of behavior to hang on one tap, on hardware
 nobody here can test. The natural retry — tapping Load again — already re-runs the whole
 envelope from a clean state.
 
@@ -573,7 +573,7 @@ enable flag. Everything the K2 screen does to the box happens on `/dev/ttyS5`.
 5. **The K1 "Insert Filament" flow validates our load envelope.** The screen's sequence
    is `M104 S%d` → `BOX_EXTRUDE_MATERIAL TNN=` → `BOX_EXTRUDER_EXTRUDE TNN=` →
    `BOX_MATERIAL_FLUSH` — the same primitive chain HelixScreen's K1 `load_gcode`
-   assembles (which was modelled on the shipped `box.cfg` macro of the same shape).
+   assembles (which was modeled on the shipped `box.cfg` macro of the same shape).
 
 ### Inventory addendum — commands the `BOX_*` regex missed
 
@@ -628,12 +628,12 @@ y: <v>" sweep lines are `gcode:<lambda>` log lines and do not reliably reach the
 | 4 | `BOX_CUSTOM_COMMAND CMD=COORDINATES_ADJUST_SAVE_POS` | none | Reads the LIVE toolhead position; replies `cmd_save_extrude_pos x=184.50 y=304.00`, `MODIFY_BOX_CFG: success, extrude_pos_x=184.5,`, `SAVE_BOX_CFG ok: extrude_pos_x=184.5,extrude_pos_y=304.0` |
 | 5 | `BOX_CUSTOM_COMMAND CMD=Y_SAFE` | instant | Parks Y |
 
-Cancel/abort behaviour of the stock screen is unknown (never captured); HelixScreen sends
+Cancel/abort behavior of the stock screen is unknown (never captured); HelixScreen sends
 `CMD=Y_SAFE` on leaving the jog step, the conservative unwind.
 
 HelixScreen also offers X jogging, which the stock screen does not. The capture never moved X
 before a save, so SAVE_POS writing a jogged X is read from its "reads the live position"
-behaviour and not yet seen on a machine, and nothing is recorded about what clears the head
+behavior and not yet seen on a machine, and nothing is recorded about what clears the head
 at other X positions past `safe_pos_y`, where the chute and cutter sit. `ChuteJogGuard`
 (`include/chute_jog_guard.h`) therefore lets Y pass the park position only with X within 2 mm of
 park, moves X past park only by single 0.1 mm taps inside that same 2 mm, and otherwise keeps X
@@ -672,7 +672,7 @@ purge-chute jog calibration exists there. This is why the calibration section ga
 |----------|--------------|---------------------|
 | `material_type` value domain | **Settled [D]**: 6-char code = brand-prefix digit + 5-char catalog id (`000001` Generic PLA, `000003` Generic PETG on a live K1C; K2 `101001` = Creality `01001`). Matches the `cfs` scheme in `assets/filaments.json`. Writeback shipped — see "What this settles for material-type writeback". | Echo confirmation on a write (`BOX_MODIFY_TN_DATA PART=material_type` echoed back in box status) |
 | Does K2's module read `Tnn_map` the same way? | This page is K1-only. The K1 answer is now settled (it does, via `T*`), but K2 ships a different module generation. | Symbol-grep the K2 `.so`, or a live K2 remap test |
-| Should swaps use `BOX_MATERIAL_CHANGE_FLUSH`? | Command and params verified present [A]; the trade is purge length + a new blockage failure mode vs. colour bleed | K1 + CFS hardware |
+| Should swaps use `BOX_MATERIAL_CHANGE_FLUSH`? | Command and params verified present [A]; the trade is purge length + a new blockage failure mode vs. color bleed | K1 + CFS hardware |
 | Bed-area shrink (~5 mm Y) for the rear-mount upgrade | Not applied via printer database. One K1 Max + CFS reports Y `position_max=307.5`, `gcode_position_max=295` (see [Machine geometry](#machine-geometry-from-the-same-log)); the same values from a K1 / K1C without CFS are not captured, so the shrink attributable to the CFS is unknown | `[stepper_y]` from a K1 / K1C with and without CFS, reported on [#968](https://github.com/prestonbrown/helixscreen/issues/968) |
 
 The command surface is settled from the artifact. Calibration choreography and the

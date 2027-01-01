@@ -4,6 +4,8 @@ How to run HelixScreen on the built-in 4.3" touchscreen of a FlashForge Adventur
 
 > **Easy installer:** once ZMOD 1.7.5 or newer is on the printer, the [HelixScreen easy installer](https://helixscreen.org/installer/) turns HelixScreen on and updates it for you: see [With the Easy Installer](#with-the-easy-installer). It does not install ZMOD itself.
 
+> **On Kiln OS?** HelixScreen is already there. See [Kiln OS](#kiln-os); the rest of this page is for ZMOD.
+
 ## What You Need
 
 - A FlashForge Adventurer 5X on your network.
@@ -41,11 +43,12 @@ To go back to the stock screen, run `DISPLAY_ON`.
 After the reboot, HelixScreen appears on the touchscreen and a short setup wizard runs:
 
 1. **Language**, if none is set yet.
-2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
-3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
-4. **Printer Identification:** confirm the Adventurer 5X. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
-5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
+2. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+3. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
+4. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
+5. **Identity:** confirm the Adventurer 5X. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
+6. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+7. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 
@@ -111,6 +114,14 @@ cp /srv/helixscreen/install.sh /tmp/install.sh && sh /tmp/install.sh --uninstall
 To keep the printer's stock screen without uninstalling, `DISPLAY_ON` from the Fluidd or Mainsail console is enough.
 
 ---
+
+## Kiln OS
+
+[Kiln OS](https://github.com/kilnos-labs/kiln-os) is another community firmware for the Adventurer 5X. It replaces the whole system on the printer and comes with HelixScreen, so there is nothing to install from this page. Follow [Kiln's install guide](https://github.com/kilnos-labs/kiln-os/blob/main/docs/install.md).
+
+- **It is Kiln's own build**, with changes made for this printer. Its version can differ from the newest HelixScreen release, and some screens differ from this guide.
+- **Updates come with Kiln OS.** Don't run the HelixScreen installer on it.
+- **Something wrong?** Report it to [Kiln OS](https://github.com/kilnos-labs/kiln-os/issues) first.
 
 ## Notes
 

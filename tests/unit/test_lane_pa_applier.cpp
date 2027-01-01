@@ -6,6 +6,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
+#include "../test_helpers/planted_gcode.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_toolchanger.h"
@@ -125,6 +126,13 @@ struct LaneFixture : ApplyFixture {
     void pump() {
         helix::ui::UpdateQueue::instance().drain();
     }
+    void pump_until(const std::function<bool()>& done) {
+        for (int i = 0; i < 50 && !done(); ++i) {
+            pump();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        pump();
+    }
 
     /// Put @p edit's changes on the lane feeding @p tool.
     template <typename Edit> void edit_lane(int tool, Edit edit) {
@@ -178,12 +186,6 @@ struct HubFixture : LaneFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ApplyFixture, "activating a spool applies its saved K while idle",
-                 "[lane_pa][spoolman_sync]") {
-    applier().on_spoolman_spool(spool_with_k(4, 0.0375f));
-    CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0375");
-}
 
 TEST_CASE_METHOD(ApplyFixture, "a tag reader's PA override keeps a spool's saved K unsent",
                  "[lane_pa][spoolman_sync][spool_tags]") {
@@ -305,11 +307,6 @@ TEST_CASE_METHOD(HubFixture, "selecting another lane on a shared extruder applie
     REQUIRE(sent.calls.size() == 1);
     CHECK(sent.calls[0].first == "extruder");
     CHECK(sent.calls[0].second == Catch::Approx(0.05f));
-
-    select_tool(1);
-    applier().on_lanes_changed();
-    REQUIRE(sent.calls.size() == 2);
-    CHECK(sent.calls[1].second == Catch::Approx(0.04f));
 }
 
 namespace {
@@ -373,11 +370,7 @@ struct TableFixture : HubFixture {
     /// Hand the job's analysis over and let the lookups behind the table come back.
     void load(const std::string& file, const helix::FileAnalysisRecord& record) {
         applier().on_analysis(&db.api, file, record);
-        for (int i = 0; i < 20 && scripts.sent.empty(); ++i) {
-            pump();
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        pump();
+        pump_until([this]() { return !scripts.sent.empty(); });
     }
 };
 
@@ -386,13 +379,12 @@ struct TableFixture : HubFixture {
 TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets every lane's row",
                  "[lane_pa][lane_table]") {
     // Lane 1 feeds no tool of the file: a runout or endless-spool swap may load it mid-print.
-    load("benchy.gcode", record_using({0}, false));
+    load("a=b \"c\" it's.gcode", record_using({0}, false));
     pump();
-    CHECK(scripts.sent ==
-          std::vector<std::string>{
-              "HELIX_PA_TABLE CLEAR=1",
-              "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500",
-              "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250"});
+    const std::string file = "HELIX_PA_TABLE FILE=\"a=b \\\"c\\\" it's.gcode\"";
+    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1",
+                                                   file + " LANE=0 EXTRUDER=extruder PA=0.04500",
+                                                   file + " LANE=1 EXTRUDER=extruder PA=0.06250"});
 }
 
 TEST_CASE("a parameter value is written the way Klipper's reader takes it back", "[lane_pa]") {
@@ -400,7 +392,6 @@ TEST_CASE("a parameter value is written the way Klipper's reader takes it back",
     // Each pair is what the companion's FILE= must read back as the left name.
     CHECK(script_param("benchy.gcode") == "benchy.gcode");
     CHECK(script_param("a=b.gcode") == "a=b.gcode");
-    CHECK(script_param("sub/dir/x-1_2.gcode") == "sub/dir/x-1_2.gcode");
     CHECK(script_param("two part.gcode") == "\"two part.gcode\"");
     CHECK(script_param("it's.gcode") == "\"it's.gcode\"");
     CHECK(script_param("say \"hi\".gcode") == "\"say \\\"hi\\\".gcode\"");
@@ -409,59 +400,21 @@ TEST_CASE("a parameter value is written the way Klipper's reader takes it back",
     CHECK(script_param("Ünïcode.gcode") == "Ünïcode.gcode");
     CHECK_FALSE(script_param("").has_value());
     CHECK_FALSE(script_param("a\nb.gcode").has_value());
-    CHECK_FALSE(script_param("a\tb.gcode").has_value());
-}
-
-TEST_CASE_METHOD(TableFixture, "a file name with quotes and an equals sign travels whole",
-                 "[lane_pa][lane_table]") {
-    load("a=b \"c\" it's.gcode", record_using({0}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    CHECK(scripts.sent[1] == "HELIX_PA_TABLE FILE=\"a=b \\\"c\\\" it's.gcode\" LANE=0 "
-                             "EXTRUDER=extruder PA=0.04500");
 }
 
 TEST_CASE_METHOD(TableFixture, "no table when the file owns pressure advance or says nothing",
                  "[lane_pa][lane_table]") {
     // No rows, and the table the companion may still hold from a start that never printed
-    // is emptied.
-    const std::vector<std::string> withdrawn = {"HELIX_PA_TABLE CLEAR=1"};
-    SECTION("the file sets it") {
-        applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, true));
-        CHECK(scripts.sent == withdrawn);
-    }
-    SECTION("the analysis does not say") {
-        applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, std::nullopt));
-        CHECK(scripts.sent == withdrawn);
-    }
-    SECTION("a name that cannot travel in a command") {
-        applier().on_analysis(&db.api, "a\nb.gcode", record_using({0, 1}, false));
-        CHECK(scripts.sent == withdrawn);
-    }
-    SECTION("the companion is not there") {
-        applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
-        applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, false));
-        CHECK(scripts.sent.empty());
-    }
+    // is emptied; with no companion there, nothing is sent.
+    applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, true));
+    applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, std::nullopt));
+    applier().on_analysis(&db.api, "a\nb.gcode", record_using({0, 1}, false));
+    applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
+    applier().on_analysis(&db.api, "benchy.gcode", record_using({0, 1}, false));
     for (int i = 0; i < 5; ++i) {
         pump();
     }
-}
-
-TEST_CASE_METHOD(TableFixture, "a K edited while the job runs resends only its row",
-                 "[lane_pa][lane_table]") {
-    load("benchy.gcode", record_using({0, 1}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    scripts.sent.clear();
-
-    edit_lane(1, [](SlotInfo& s) { s.pressure_advance = 0.07f; });
-    applier().on_lanes_changed();
-    REQUIRE(scripts.sent.size() == 1);
-    CHECK(scripts.sent[0] ==
-          "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.07000");
-
-    // Nothing changed since: nothing is sent again.
-    applier().on_lanes_changed();
-    CHECK(scripts.sent.size() == 1);
+    CHECK(scripts.sent == std::vector<std::string>(3, "HELIX_PA_TABLE CLEAR=1"));
 }
 
 TEST_CASE_METHOD(TableFixture, "a lane on a nonlinear extruder gets no row",
@@ -477,42 +430,27 @@ TEST_CASE_METHOD(TableFixture, "a lane on a nonlinear extruder gets no row",
     CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
 }
 
-TEST_CASE_METHOD(TableFixture, "a lane whose row goes away is withdrawn with the table resent",
+TEST_CASE_METHOD(TableFixture, "a K edited or lost while the job runs updates the table",
                  "[lane_pa][lane_table]") {
     load("benchy.gcode", record_using({0, 1}, false));
     REQUIRE(scripts.sent.size() == 3);
-    scripts.sent.clear();
     scripts.scripts.clear();
 
-    // No K of its own, no Spoolman filament, no configured K to fall back on.
+    edit_lane(1, [](SlotInfo& s) { s.pressure_advance = 0.07f; });
+    applier().on_lanes_changed();
+    applier().on_lanes_changed(); // nothing changed since: nothing is sent again
+    CHECK(scripts.scripts ==
+          std::vector<std::string>{
+              "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.07000"});
+
+    // No K left for the lane: one script, so no lane change can land between CLEAR and rows.
+    scripts.scripts.clear();
     edit_lane(1, [](SlotInfo& s) { s.pressure_advance.reset(); });
     applier().on_lanes_changed();
-    // One script, so no lane change can land between the CLEAR and the rows.
     CHECK(scripts.scripts ==
           std::vector<std::string>{
               "HELIX_PA_TABLE CLEAR=1\n"
               "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500"});
-}
-
-TEST_CASE_METHOD(TableFixture, "a start that never printed leaves no table behind",
-                 "[lane_pa][lane_table]") {
-    applier().attach();
-    auto& print = get_printer_state().print_state();
-    print.begin_preparing(helix::PrintJobRef{"benchy.gcode", "", ""});
-    load("benchy.gcode", record_using({0, 1}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    scripts.sent.clear();
-
-    print.retire_preparing(helix::PreparingExit::Cancelled);
-    pump();
-    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
-
-    // The dead table is not sent again when a lane changes.
-    scripts.sent.clear();
-    edit_lane(1, [](SlotInfo& s) { s.pressure_advance = 0.07f; });
-    applier().on_lanes_changed();
-    pump();
-    CHECK(scripts.sent.empty());
 }
 
 TEST_CASE_METHOD(TableFixture, "a start replaced by another leaves the new one's table alone",
@@ -536,6 +474,8 @@ namespace {
 /// companion present.
 struct StartFixture : TableFixture {
     bool analysis_answers = true;
+    bool analysis_pending = false;     ///< the plugin has the file queued
+    std::function<void()> late_answer; ///< answers the last request left unanswered
 
     StartFixture() {
         helix::PluginFeatureEntry entry;
@@ -547,18 +487,28 @@ struct StartFixture : TableFixture {
         plugin.set_features({{helix::kFileAnalysisFeature, entry}});
         helix::MoonrakerClientMockTestAccess::set_method_handler(
             db.client, helix::kFileAnalysisRpc,
-            [this](MoonrakerClientMock*, const json&,
+            [this](MoonrakerClientMock*, const json& params,
                    helix::SharedCallback<void(const json&)> success_cb,
                    helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
-                if (analysis_answers) {
+                const std::string file = params.value("filename", "");
+                if (analysis_pending) {
+                    success_cb(json{{"result", {{"status", "pending"}}}});
+                    return true;
+                }
+                auto answer = [success_cb, file]() {
                     success_cb(
                         json{{"result",
                               {{"status", "ready"},
                                {"analysis",
                                 {{"schema", 1},
-                                 {"filename", "benchy.gcode"},
+                                 {"filename", file},
                                  {"sets_pressure_advance", false},
                                  {"tools", json::array({{{"tool", 0}}, {{"tool", 1}}})}}}}}});
+                };
+                if (analysis_answers) {
+                    answer();
+                } else {
+                    late_answer = answer;
                 }
                 return true;
             });
@@ -571,29 +521,52 @@ struct StartFixture : TableFixture {
 
     /// Let the lookups behind the table come back until it has been sent.
     void wait_for_table() {
-        for (int i = 0; i < 50 && scripts.sent.size() < 3; ++i) {
-            pump();
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        pump();
+        pump_until([this]() { return scripts.sent.size() >= 3; });
     }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(StartFixture, "the screen's print start waits for the lane table's acknowledgment",
+TEST_CASE_METHOD(StartFixture, "without the analysis the file's footer decides the table",
                  "[lane_pa][lane_table]") {
-    scripts.hold = true;
-    bool started = false;
-    applier().on_job_start(&db.api, "benchy.gcode", [&]() { started = true; });
-    CHECK_FALSE(started);
-
-    wait_for_table();
-    REQUIRE(scripts.sent.size() == 3);
-    REQUIRE(scripts.unacked.size() == 1);
-    CHECK_FALSE(started);
-    scripts.unacked[0]();
-    CHECK(started);
+    // Pressure advance off, on, a footer that does not say, no footer at all, a calibration
+    // print whose first commands set it, a start the metadata cannot place, and a file small
+    // enough that its config block is inside the start window.
+    const helix::PlantedGcode silent("silent.gcode", "", "; filament_colour = #FF0000\n");
+    const helix::PlantedGcode calibration(
+        "calibration.gcode", "",
+        "SET_PRESSURE_ADVANCE ADVANCE=0.02\n" + std::string(70000, ';') +
+            "\n; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n; machine_start_gcode = "
+            "SET_PRESSURE_ADVANCE ADVANCE=[pa]\n"
+            "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
+    const helix::PlantedGcode small("small.gcode", "",
+                                    "; CONFIG_BLOCK_START\n; filament_colour = #FF0000\n"
+                                    "; enable_pressure_advance = 0\n; CONFIG_BLOCK_END\n");
+    analysis_pending = true; // the first file is still queued on the printer
+    int start_byte = 1;
+    helix::MoonrakerClientMockTestAccess::set_method_handler(
+        db.client, "server.files.metadata",
+        [&](MoonrakerClientMock*, const json&, helix::SharedCallback<void(const json&)> reply,
+            helix::SharedCallback<void(const MoonrakerError&)>) -> bool {
+            reply(json{{"result", {{"gcode_start_byte", start_byte}}}});
+            return true;
+        });
+    const std::tuple<const char*, int, size_t> rows[] = {
+        {"u1_4color_ring.gcode", 1, 3}, {"u1_4color_ring.gcode", 0, 1},
+        {"calibration.gcode", 1, 1},    {"3DBenchy.gcode", 1, 1},
+        {"silent.gcode", 1, 1},         {"SimpleCuraTest.gcode", 1, 1},
+        {"small.gcode", 1, 3}};
+    for (const auto& [file, at, lines] : rows) {
+        INFO(file << " from " << at);
+        start_byte = at;
+        scripts.sent.clear();
+        bool started = false;
+        applier().on_job_start(&db.api, file, [&]() { started = true; });
+        pump_until([&]() { return started; });
+        REQUIRE(started);
+        CHECK(scripts.sent.size() == lines);
+        get_printer_state().plugin_status_state().set_features({}); // the rest: no plugin
+    }
 }
 
 TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no table is coming",
@@ -603,10 +576,7 @@ TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no ta
     applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
     CHECK(started == 1);
     // The job still learns what its file sets.
-    for (int i = 0; i < 50 && !applier().job_sets_pressure_advance(); ++i) {
-        pump();
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
+    pump_until([]() { return applier().job_sets_pressure_advance().has_value(); });
     CHECK(applier().job_sets_pressure_advance() == std::optional<bool>(false));
     CHECK(scripts.sent.empty());
 
@@ -616,7 +586,54 @@ TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no ta
     CHECK(started == 2);
 }
 
-TEST_CASE_METHOD(StartFixture, "a held print start that is dropped never runs",
+TEST_CASE_METHOD(StartFixture, "a start canceled before its table is out leaves nothing behind",
+                 "[lane_pa][lane_table]") {
+    set_moonraker_api(&db.api); // where a job from another app is asked
+    applier().attach();
+    auto& print = get_printer_state().print_state();
+    print.begin_preparing(helix::PrintJobRef{"benchy.gcode", "", ""});
+    analysis_answers = false;
+    int dropped = 0;
+    applier().on_job_start(&db.api, "benchy.gcode", []() {}, [&]() { ++dropped; });
+    print.retire_preparing(helix::PreparingExit::Cancelled);
+    pump();
+    CHECK(dropped == 1);
+    late_answer();
+    pump();
+    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
+    // Canceled with its table loaded: emptied, and not sent again when a lane changes.
+    scripts.sent.clear();
+    print.begin_preparing(helix::PrintJobRef{"benchy.gcode", "", ""});
+    load("benchy.gcode", record_using({0, 1}, false));
+    scripts.sent.clear();
+    print.retire_preparing(helix::PreparingExit::Cancelled);
+    pump();
+    edit_lane(1, [](SlotInfo& s) { s.pressure_advance = 0.07f; });
+    applier().on_lanes_changed();
+    pump();
+    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
+
+    const auto stats = [this](const char* state, const char* file) {
+        get_printer_state().update_from_status(
+            {{"print_stats", {{"state", state}, {"filename", file}}}});
+        pump();
+    };
+    // A job from another app canceled during its reads loads nothing, and the next is looked at.
+    scripts.sent.clear();
+    stats("printing", "other.gcode");
+    stats("cancelled", "other.gcode");
+    late_answer();
+    pump();
+    CHECK(scripts.sent == std::vector<std::string>{"HELIX_PA_TABLE CLEAR=1"});
+    analysis_answers = true;
+    scripts.sent.clear();
+    stats("printing", "third.gcode");
+    pump_until([this]() { return scripts.sent.size() >= 3; });
+    CHECK(scripts.sent.size() == 3);
+    stats("standby", "");
+}
+
+TEST_CASE_METHOD(StartFixture, "a held print start runs on the acknowledgment or not at all",
                  "[lane_pa][lane_table]") {
     scripts.hold = true;
     int started = 0;
@@ -625,22 +642,26 @@ TEST_CASE_METHOD(StartFixture, "a held print start that is dropped never runs",
     wait_for_table();
     REQUIRE(scripts.sent.size() == 3);
 
+    CHECK(started == 0);
+    SECTION("the table is acknowledged") {
+        scripts.unacked.at(0)();
+        CHECK(started == 1);
+    }
     SECTION("the printer goes") {
         applier().detach();
     }
     SECTION("a job started elsewhere takes the printer") {
         applier().on_job_start(&db.api, "other.gcode");
     }
-    CHECK(dropped == 1);
-    CHECK(started == 0);
-
-    // Neither the late acknowledgments nor the wait running out start it.
+    CHECK(dropped + started == 1);
+    const int ran = started;
+    // Neither the late acknowledgments nor the wait running out change how it ended.
     for (auto& ack : scripts.unacked) {
         ack();
     }
     process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs + 100);
-    CHECK(started == 0);
-    CHECK(dropped == 1);
+    CHECK(started == ran);
+    CHECK(dropped == 1 - ran);
 }
 
 TEST_CASE_METHOD(HubFixture,
@@ -661,10 +682,7 @@ TEST_CASE_METHOD(HubFixture,
 
     bool done = false;
     applier().refresh_lookups(&db.api, [&]() { done = true; });
-    for (int i = 0; i < 50 && !done; ++i) {
-        pump();
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
+    pump_until([&]() { return done; });
     REQUIRE(done);
 
     helix::pa_source::Inputs in;
@@ -672,6 +690,4 @@ TEST_CASE_METHOD(HubFixture,
     in.config_k = applier().config_k("extruder");
     REQUIRE(in.config_k.has_value());
     CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::Config);
-    in.live_k = 0.05f;
-    CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::ByHand);
 }

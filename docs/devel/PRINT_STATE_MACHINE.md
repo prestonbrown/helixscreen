@@ -4,6 +4,10 @@
 
 `PrintLifecycleState` is a pure-logic state machine (no LVGL dependencies) that maps
 Moonraker's raw `PrintJobState` + `PrintOutcome` into UI-level `PrintState` values.
+It guards against Moonraker race conditions where zeroed progress/layer/duration
+values arrive after a print has already reached a terminal state (Complete, Cancelled,
+Error). The UI layer consumes `StateChangeResult` structs to react to transitions
+without embedding widget logic in the state machine.
 
 **It is not the app-wide authority, and it is not the only consumer of this
 question.** The instance lives as a private member of `PrintStatusPanel`
@@ -21,10 +25,6 @@ PrintState derive_print_state(PrintJobState job_state, int start_phase);
 A live pre-print phase outranks the job state, **except** for `PAUSED` - a pause is
 user-visible and must not be masked by a phase left set when the printer stopped
 mid-`PRINT_START` (a runout during the purge line, an `M600`).
-It guards against Moonraker race conditions where zeroed progress/layer/duration
-values arrive after a print has already reached a terminal state (Complete, Cancelled,
-Error). The UI layer consumes `StateChangeResult` structs to react to transitions
-without embedding widget logic in the state machine.
 
 **Files:**
 - `include/print_lifecycle_state.h` -- enum, result struct, class declaration
@@ -80,21 +80,25 @@ Key points:
 | From | To | Moonraker Trigger | Side-Effects |
 |------|----|-------------------|--------------|
 | Any | Idle | STANDBY | `print_ended=true`, `should_show_viewer=false` (gcode_loaded is cleared internally) |
-| Idle / Preparing | Printing | PRINTING | `should_reset_progress_bar=true`, `should_clear_excluded_objects=true`, `should_show_viewer` (if gcode loaded) |
+| Any but Paused | Printing | PRINTING | `should_reset_progress_bar=true`, `should_clear_excluded_objects=true`, `should_show_viewer` (if gcode loaded) |
 | Paused | Printing | PRINTING | (resume -- no reset, no clear) |
 | Printing | Paused | PAUSED | `should_show_viewer` preserved |
-| Any active | Complete | COMPLETE | `should_freeze_complete=true`: progress forced to 100, layer forced to total, remaining forced to 0, elapsed frozen. `should_show_viewer` preserved |
-| Any active | Cancelled | CANCELLED | `should_animate_cancelled=true`, `should_show_viewer` preserved |
-| Any active | Error | ERROR | `should_animate_error=true`, `should_show_viewer` preserved |
+| Any | Complete | COMPLETE | `should_freeze_complete=true`: progress forced to 100, layer forced to total, remaining forced to 0, elapsed frozen. `should_show_viewer` preserved |
+| Any | Cancelled | CANCELLED | `should_animate_cancelled=true`, `should_show_viewer` preserved |
+| Any | Error | ERROR | `should_animate_error=true`, `should_show_viewer` preserved |
+
+`on_job_state_changed()` also takes the current `start_phase`. With a live phase, any
+job state but PAUSED lands on Preparing instead of the row above.
 
 ### Transitions from `on_start_phase_changed()`
 
 | From | To | Trigger | Notes |
 |------|----|---------|-------|
-| Any | Preparing | `phase != 0` | Resets `preprint_elapsed` and `preprint_remaining` to 0 |
+| Any | Preparing | `phase != 0`, `job_state != PAUSED` | Resets `preprint_elapsed` and `preprint_remaining` to 0 |
 | Preparing | Printing | `phase == 0`, `job_state == PRINTING` | Restores state from current Moonraker job_state |
 | Preparing | Paused | `phase == 0`, `job_state == PAUSED` | (unlikely but handled) |
-| Preparing | Idle | `phase == 0`, `job_state == other` | Fallback |
+| Preparing | Complete / Cancelled / Error | `phase == 0`, terminal `job_state` | The job ended during preparation |
+| Preparing | Idle | `phase == 0`, `job_state == STANDBY` | |
 
 ---
 
@@ -135,7 +139,8 @@ PRINTING window. That holds when `PRINT_START` owns the work; it does not when a
 host-side pre-start block runs before the printer is handed the job, because
 `print_stats` keeps the previous job's terminal state for the whole duration
 (measured at 455s on a K2 Plus running `BED_MESH_CALIBRATE_START_PRINT`). So both
-guards yield to a live preparing job.
+guards yield to a live preparing job. The phase-update guard also yields to a start the
+printer announced itself (`set_printer_side_pre_start()`).
 
 ### Reconciliation
 
@@ -252,9 +257,9 @@ transition from `PrinterPrintState` and keeps no latch of its own.
 
 The state machine rejects stale updates that Moonraker sends after a print ends.
 
-### Terminal state guards (Complete, Cancelled, Error)
+### Inactive state guards (Idle, Complete, Cancelled, Error)
 
-These methods return `false` and discard the update:
+Outside Printing, Paused and Preparing, these methods return `false` and discard the update:
 - `on_progress_changed()` -- prevents progress resetting to 0
 - `on_layer_changed()` -- prevents layer count resetting to 0
 - `on_duration_changed()` -- prevents elapsed time resetting

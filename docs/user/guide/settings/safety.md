@@ -68,7 +68,7 @@ Keep it on if you have macros that move the toolhead, heat the printer or do any
 | **On** (default) | Before a test print starts, HelixScreen says whose macros it follows and asks |
 | **Off** | The test print starts straight away |
 
-Test prints are the test cube, the skew ring, the pressure advance towers and the first-layer test. With the setting off, HelixScreen still asks when the last print may be on the bed. A printer's maker can have it start off. Your own choice always stands.
+Test prints are the test cube, the skew ring, the pressure advance towers and the first-layer test. With the setting off, HelixScreen still asks when the last print may be on the bed. A printer's maker can have it start off. Your own choice always stands. This row is not shown on the ESP32 firmware (the BigTreeTech K-Touch).
 
 ---
 
@@ -128,6 +128,12 @@ After that, the switches in this page are the ones that count.
 
 **On a Snapmaker U1, the switch controls the printer itself.** The U1 detects spaghetti in its own firmware and pauses the print on its own. Turning Spaghetti Detection off here turns the printer's detection off, so the U1 stops pausing prints for spaghetti. Turning it on turns the printer's detection back on. HelixScreen also sets the printer to match this switch every time it connects, so a change made on the printer's own screen is undone at the next connection. Only the spaghetti check follows this switch; the [Bed Clear Check](#bed-clear-check) below has its own.
 
+### Spaghetti sensitivity
+
+> Only shown on a Snapmaker U1.
+
+**High** flags a problem sooner than **Low**. The row shows what the printer itself has set, and changing it changes the printer.
+
 ### Pause on Detection
 
 | Setting | What happens |
@@ -153,6 +159,12 @@ Before each print, the U1's camera checks that the bed is empty. The row's descr
 | **Off** | The printer starts without the check |
 
 The switch shows and sets the printer's own setting. It is grayed out while the printer's detection module is switched off as a whole, because the check cannot run then. If the printer refuses the change, the switch goes back to where it was and a message says "The printer did not change its bed check". See [Print Monitoring](../print-monitoring.md#bed-clear-check-snapmaker-u1) for the dialog a failed check opens.
+
+### Bed check sensitivity
+
+> Only shown on a Snapmaker U1.
+
+**High** flags objects on the bed sooner than **Low**. It is the printer's own setting, and it is grayed out together with the switch above.
 
 ---
 

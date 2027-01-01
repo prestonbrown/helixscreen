@@ -1142,13 +1142,7 @@ void WizardWifiStep::show_password_modal(const char* ssid) {
     lv_obj_t* password_input = lv_obj_find_by_name(password_modal_, "password_input");
     if (password_input) {
         lv_textarea_set_text(password_input, "");
-        helix::ui::modal_register_keyboard(password_modal_, password_input);
-
-        lv_group_t* group = lv_group_get_default();
-        if (group) {
-            lv_group_focus_obj(password_input);
-            spdlog::debug("[{}] Focused password input via group", get_name());
-        }
+        helix::ui::modal_open_keyboard(password_modal_, password_input);
     }
 
     spdlog::info("[{}] Password modal shown for SSID: {}", get_name(), helix::redact::ssid(ssid));

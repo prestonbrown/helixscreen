@@ -9,6 +9,7 @@ export type FindingKind =
   | 'release_regression'
   | 'data_health'
   | 'printer'
+  | 'deletion_stuck'
 
 const MARKER_RE = /<!--\s*telemetry-fp:\s*(.+?)\s*-->/
 

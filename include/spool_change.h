@@ -34,6 +34,13 @@ enum class SpoolOp {
 
 struct SpoolSaveReport;
 
+/// The place a move took a spool from, a lane or the external spool, and what it held then.
+struct MovedFrom {
+    int slot = -1;
+    SlotInfo held;
+    std::string name; ///< the place's name on screen
+};
+
 /**
  * @brief One change the user confirmed in the spool editor, whole.
  *
@@ -68,12 +75,16 @@ struct SpoolChange {
     /// The user answered "Different filament?" with "update the spool".
     bool update_record = false;
 
+    /// For an add: the spool an earlier try added for this same draft without the lane taking
+    /// it. It goes in, corrected, in place of another new one.
+    LinkedSpool already_added;
+
     // The spool record's own fields (price, location, lot, notes)
     nlohmann::json details_patch;
     /// The fields changed but Spoolman is away: they are not written, and the report says so.
     bool details_held_back = false;
 
-    /// A spool going in from Assign Spool: once it is in, the lane's history takes it and a
+    /// A spool going in from My Spools: once it is in, the lane's history takes it and a
     /// toast names it and offers Undo, whether or not the editor is still open.
     bool announce = false;
     std::optional<SpoolInfo> listed; ///< the picked spool's record, for its label
@@ -83,6 +94,10 @@ struct SpoolChange {
     std::vector<uint32_t> picked_colors; ///< join the recents once the change is saved
     /// The Spoolman filament record whose color chip the user picked, 0 for none.
     int chosen_filament_id = 0;
+    /// The name and density a new Spoolman filament takes from a picked database entry,
+    /// empty and 0 for the ones derived from the slot.
+    std::string record_name;
+    float record_density = 0;
     /// Shows the outcome in the editor that confirmed the change. False when that editor is
     /// gone or has nothing left to show it on; the queue then tells the user itself.
     std::function<bool(const SpoolSaveReport&)> on_settled;
@@ -121,6 +136,10 @@ namespace spool_change {
 
 /// Whether @p a and @p b are one spool with, at most, a different amount left on it.
 [[nodiscard]] bool only_weight_differs(const SlotInfo& a, const SlotInfo& b);
+
+/// Whether two adds describe one spool. Its weight does not count: filament is used, and the
+/// size corrected, between two tries.
+[[nodiscard]] bool adds_same_spool(const SlotInfo& a, const SlotInfo& b);
 
 /// Whether @p a and @p b describe the same filament: material, brand and color agree.
 [[nodiscard]] bool same_description(const SlotInfo& a, const SlotInfo& b);

@@ -547,7 +547,7 @@ saves to `auto` by default and creates exactly what the handoff path reloads.
 Copying the stock profile across with `BED_MESH_PROFILE SAVE=auto` also silences
 the errors and costs no probe cycle, but hands ZMOD a mesh produced by a
 different routine without its nozzle clean — and ZMOD's `MESH_TEST` validates the
-saved mesh against a fresh centre probe and re-levels on a >=0.3 mm discrepancy.
+saved mesh against a fresh center probe and re-levels on a >=0.3 mm discrepancy.
 Prefer letting ZMOD generate the mesh it expects to own.
 
 There is no setting to point the handoff path at a different profile name;
@@ -694,6 +694,6 @@ this machine's probe-offset convention, not a fault — stock sits in the same p
 Bed flatness spread is what matters and the two agree to within 0.06mm.
 
 **Our side: still not building `firmware_expected_mesh_profile()`.** The reasoning
-above stands and is stronger now — the upstream behaviour is correct once
+above stands and is stronger now — the upstream behavior is correct once
 bootstrapped, so there is no capability for us to detect. If anything is ever worth
 doing here it is a first-run hint, not a provider table.

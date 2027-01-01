@@ -16,9 +16,9 @@
 
 /**
  * @file lane_spool_history.h
- * @brief The spools this printer's lanes have held, for Assign Spool without Spoolman
+ * @brief The spools this printer's lanes have held, for My Spools without Spoolman
  *
- * Without Spoolman there is no spool list to pick from, so Assign Spool lists
+ * Without Spoolman there is no spool list to pick from, so My Spools lists
  * the filaments previously assigned to this printer's lanes, most recent
  * first. Kept in the printer's own Moonraker database (namespace
  * kDbNamespace, key kDbKey), so it follows the printer across screen

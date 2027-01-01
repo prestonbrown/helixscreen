@@ -313,10 +313,10 @@ class PrinterFanState {
     /// candidate. "Has run" = ever_ran || currently spinning.
     std::string resolve_part_fan(const std::string& configured) const;
 
-    /// Resolve the aux slot, preferring a user-commandable fan (fan_generic /
-    /// output_pin) over an auto-controlled one (controller_fan / temperature_fan)
-    /// — the commandable fan is the one worth glancing at in the compact row.
-    /// Excludes the already-assigned part and hotend fans (#1124).
+    /// Resolve the aux slot: the configured aux fan, else preferring a user-commandable fan
+    /// (fan_generic / output_pin) over an auto-controlled one (controller_fan / temperature_fan) —
+    /// the commandable fan is the one worth glancing at in the compact row. Excludes the
+    /// already-assigned part and hotend fans (#1124).
     std::string resolve_aux_fan(const std::string& part, const std::string& hotend) const;
 
     /// Recompute classify_primary_fans() and bump primary_fans_version_ if the

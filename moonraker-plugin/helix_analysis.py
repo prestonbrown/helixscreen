@@ -40,8 +40,9 @@ fields still reads the record:
       "header": {
         "printer_model": "Voron 2.4 350" | null,
         "nozzle_diameters": [0.4, 0.4],      # [] when the file declares none
-        "nozzle_volume_types": ["Standard", "High Flow"],  # as written, by extruder;
-                                                           # [] when the file declares none
+        "nozzle_volume_types": ["Standard", "High Flow"],  # as written, by extruder, ""
+                                    # for a Standard with no High Flow to choose;
+                                    # [] when the file declares none
         "bed": {"min": [0, 0], "max": [350, 350], "max_height": 340 | null} | null,
         "filament_types": ["PLA", "PETG"]    # [] when the file declares none
       },
@@ -90,6 +91,11 @@ backfill and print policy stay in Moonraker: while a print runs, analysis runs
 only on a multi-core host with enough memory
 (helix_gcode_reader.whole_file_analysis_allowed), and a print starting on any
 other host kills the worker and queues its file again.
+
+A host under helix_gcode_reader.ANALYSIS_MIN_HOST_KB runs no analysis at all
+(reason "low_memory"): the worker pushes Klipper into swap even with nothing
+printing, and killing it as a print starts leaves the first homing move waiting
+for those pages ("Timer too close").
 """
 
 from __future__ import annotations
@@ -118,7 +124,8 @@ ANALYSIS_FEATURE = "file_analysis"
 ANALYSIS_FEATURE_VERSION = 1
 RECORD_SCHEMA = 1
 # 2: `bed`
-RECORD_REVISION = 2
+# 3: a flow type the slicer profile could not choose is ""
+RECORD_REVISION = 3
 DB_NAMESPACE = "helix_analysis"
 # A file version that failed MAX_ATTEMPTS times, by path: [size, mtime, attempts].
 # Kept across restarts, so a file that crashes the worker is not retried at
@@ -206,7 +213,7 @@ PLATE_KEYS = ("curr_bed_type", "support_multi_bed_types") + tuple(
 CONFIG_KEYS = frozenset(PLATE_KEYS + (
     "filament used [mm]", "filament used [g]", "filament_colour", "filament_color",
     "extruder_colour", "extruder_color", "filament_type", "nozzle_diameter",
-    "nozzle_volume_type",
+    "nozzle_volume_type", "extruder_variant_list",
     "printer_model", "bed_shape", "printable_area",
     "max_print_height", "printable_height",
 ))
@@ -324,6 +331,19 @@ def _shape_bounds(value: Optional[str]) -> Optional[Tuple[List[float], List[floa
     return [min(xs), min(ys)], [max(xs), max(ys)]
 
 
+def _chosen_flow_types(config: Dict[str, str]) -> List[str]:
+    """nozzle_volume_type by extruder, with "" for a Standard the slicer had no
+    other choice than: its extruder_variant_list entry offers no High Flow."""
+    flow = config.get("nozzle_volume_type")
+    types = _split_list(flow) if flow else []
+    variants = config.get("extruder_variant_list")
+    offered = variants.split(";") if variants else []
+    for i, (name, entry) in enumerate(zip(types, offered)):
+        if name.lower() == "standard" and "high flow" not in entry.lower():
+            types[i] = ""
+    return types
+
+
 def header_from_config(config: Dict[str, str]) -> Dict[str, Any]:
     # The slicer's printer model only: a preset name is the user's label for a
     # profile and says nothing about which machine it targets.
@@ -342,9 +362,9 @@ def header_from_config(config: Dict[str, str]) -> Dict[str, Any]:
         bed = {"min": shape[0], "max": shape[1],
                "max_height": height[0] if height and height[0] else None}
     types = [t for t in _split_list(config.get("filament_type"), ";") if t]
-    flow = config.get("nozzle_volume_type")
+    flow = _chosen_flow_types(config)
     return {"printer_model": model, "nozzle_diameters": nozzles,
-            "nozzle_volume_types": _split_list(flow) if flow else [],
+            "nozzle_volume_types": flow,
             "bed": bed, "filament_types": types}
 
 
@@ -1288,6 +1308,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write("usage: helix_analysis.py GCODES_ROOT RELPATH < metadata.json\n")
         return 2
     reader.worker_nice()
+    try:
+        size = os.stat(os.path.join(args[0], args[1])).st_size
+    except OSError:
+        size = 0  # analyze_file reports the missing file
+    reader.worker_deadline(size)
     raw = sys.stdin.read()
     metadata = json.loads(raw) if raw.strip() else {}
     out = analyze_file(Path(args[0]), args[1], metadata if isinstance(metadata, dict) else {})
@@ -1340,6 +1365,8 @@ class HelixAnalysis(file_queue.FileTracker):
     def availability(self) -> Tuple[bool, Optional[str]]:
         if self.gc_path is None:
             return False, "no_gcodes_dir"
+        if self.memory_kb is not None and self.memory_kb < reader.ANALYSIS_MIN_HOST_KB:
+            return False, "low_memory"
         return True, None
 
     def register(self) -> None:
@@ -1353,7 +1380,13 @@ class HelixAnalysis(file_queue.FileTracker):
             register(READY_EVENT)
 
     async def start(self) -> None:
-        """Load records, read whether a print runs, and backfill."""
+        """Load records, read whether a print runs, and backfill. Where
+        analysis cannot run, only drop the layer indexes nothing reads."""
+        if not self.availability()[0]:
+            if self.gc_path is not None:
+                await self._run_in_thread(reader.prune_layer_indexes, self.gc_path,
+                                          self.protected_indexes())
+            return
         self._resume = asyncio.Event()
         self._resume.set()
         await self._load_records()

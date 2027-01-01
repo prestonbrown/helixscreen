@@ -15,9 +15,9 @@ The steps below start from the printer image, but every one of them works the sa
 1. Tap the **printer image** on the Home Panel to open the Printer Manager
 2. Tap the **printer name** (shown with a pencil icon). It becomes an editable text field
 3. Type your new name (e.g., "Workshop Voron", "Printer #2")
-4. Press **Enter** to save, or **Escape** to cancel
+4. Press **Enter** to save, or **Escape** to cancel. Tapping elsewhere on the screen also saves
 
-The name defaults to "My Printer" if left empty. It's saved to your config file and persists across restarts.
+The name is saved to your config file and persists across restarts. An empty field leaves the name as it was. Until you set a name, HelixScreen shows the printer model, then the printer's address, then "My Printer".
 
 > **Auto-import:** If you've already named your printer in Mainsail or Fluidd, HelixScreen automatically picks up that name on first connection, no need to re-enter it.
 
@@ -44,7 +44,7 @@ The list is filtered to your printer's motion type, the same way the setup wizar
 2. Tap the **printer image** again (marked with a pencil badge) to open the Image Picker
 3. The **Printer Image** picker shows a scrollable list on the left and a live preview on the right
 4. Choose from one of three sources:
-   - **Auto-Detect** (default; the row reads "Use printer type to select image"), HelixScreen selects an image based on your printer type reported by Klipper. Some printers have a second picture for optional hardware: a Creality K2 with a CFS connected shows the K2 with the CFS on top. The picture switches on its own once the CFS reports in, and back if it is disconnected. An image you pick yourself always stays in place
+   - **Auto-Detect** (default; the row reads "Use printer type to select image"), HelixScreen selects an image based on your printer type reported by Klipper. Some printers have a second picture for optional hardware: a Creality K2 with a CFS connected shows the K2 with the CFS on top, and a Snapmaker U1 with its top cover or chamber heater shows the covered U1. The picture switches on its own once the printer reports the hardware, and back if it goes away. An image you pick yourself always stays in place
    - **SHIPPED IMAGES**: the printer pictures HelixScreen ships (over 80), covering Voron, Creality, FlashForge, Anycubic, RatRig, FLSUN and more
    - **CUSTOM IMAGES**: your own images (see below)
 5. Tap an image to select it, your choice takes effect immediately
@@ -61,9 +61,9 @@ While the printer is working, small chips on the printer image show what each pa
 
 The picture also glows where the printer is warm. The bed's build plate glows orange, brighter the hotter it is. A heated chamber casts a red wash through the enclosure's glass, stronger as the chamber warms, and both pulse gently while they are still heating up. On printers whose pictures know where the windows are, the glow stays inside the glass and leaves the frame, panels and any screen in front of the glass alone; on your own photos it does the same once you tag the window (see [Tagging the Printer's Parts](#tagging-the-printers-parts)).
 
-Tap a heater chip for its temperature graph or the fan chip for the fan controls. **Tap the light bulb to switch the light on or off.** Press and hold it to open the light's page in the LEDs overlay instead.
+Tap a heater chip for its temperature graph or the fan chip for the fan controls. **Tap the light bulb to switch the light on or off.** Press and hold it to open the light's page in the LEDs overlay instead. To choose which lights the bulb switches, use [Configure in Edit Mode](home-edit-mode.md#configuring-a-widget).
 
-On the most common printers the shipped pictures know where each part is, so each chip points at its part: beside the picture with a line to it on a wide tile, or on top of it on a small one. On other pictures, including your own photos, the chips sit along the edge of the picture until you tag its parts.
+On the most common printers the shipped pictures know where each part is, so each chip points at its part: beside the picture with a line to it on a wide tile, or on top of it on a small one. On other pictures, including your own photos, the chips sit along the edge of the picture until you tag its parts. A widget that takes a single grid cell shows only the picture.
 
 ### Spool Colors on the Printer Image
 
@@ -97,7 +97,7 @@ You can use your own printer photo or rendering:
 |----------|----------------------|
 | MainsailOS (Pi) | `~/helixscreen/config/custom_images/` |
 | AD5M Forge-X | `/opt/config/mod_data/helixscreen/config/custom_images/` |
-| AD5M Klipper Mod | `/root/printer_software/helixscreen/config/custom_images/` |
+| AD5M Klipper Mod | `/root/printer_software/helixscreen/config/custom_images/` (v00.05 and older), `/opt/helixscreen/config/custom_images/` (v00.06 and newer) |
 | K1 Simple AF | `/usr/data/helixscreen/config/custom_images/` |
 
 Copy a PNG, JPEG, BMP or GIF file into the directory, then open the Image Picker. HelixScreen converts the file when the picker opens, and your image appears under **CUSTOM IMAGES**. A file that is too large or has the wrong dimensions appears grayed out and cannot be selected.
@@ -129,7 +129,7 @@ If the deleted image was active, HelixScreen falls back to auto-detect.
 
 ### Software Versions
 
-Under **SOFTWARE** the Printer Manager shows the current versions of Klipper, Moonraker and HelixScreen, with update indicators when newer versions are available.
+Under **SOFTWARE** the Printer Manager shows the current versions of Klipper, Moonraker and HelixScreen. To check for HelixScreen updates, see [Updates](settings/updates.md).
 
 On a printer running Kalico, the Klipper row is labeled **Kalico**.
 
@@ -144,9 +144,9 @@ Many chips carry a detail after the name, so you can check that HelixScreen iden
 | Kinematics | CoreXY | How your printer moves, from your Klipper config |
 | Build volume | 350×350×340 | The travel HelixScreen read from your stepper limits, in mm |
 | Probe | Probe · Beacon | Which probe type was recognized |
-| Filament system | Happy Hare · 8 | Each multi-material system and its slot count |
+| Filament system | Happy Hare · 8 gates | Each multi-material system and its slot count |
 | Tool changer | Tool Changer · 4 Tools | Toolheads on a tool changer, or **2 Extruders** on an IDEX or other multi-extruder printer |
-| MCUs | 2 MCUs | How many controller boards Klipper reports (one board shows its chip name) |
+| MCUs | MCUs · 2 | How many controller boards Klipper reports (one board shows its chip name) |
 | Counts | Fans · 2, Power · 4 | How many of that item were found. Fans counts the fans you can control, other than part cooling |
 
 A chip that says **set manually** (for example **QGL · set manually**) is one you turned on yourself with a [capability override](../CONFIGURATION.md#capability-overrides) even though HelixScreen did not detect it on the printer.
@@ -161,7 +161,7 @@ If something you know is on your printer is missing from this list, HelixScreen 
 
 One HelixScreen can know several printers and connect to one at a time. Each printer keeps its own settings, home layout and name.
 
-The Printer Manager always has a **Manage Printers** button in its top bar (a printer icon on a portrait screen). It opens the same **Manage Printers** screen as **Settings > Connection > Printers**, where you add, switch and remove printers.
+The Printer Manager always has a **Manage Printers** button in its top bar (only a printer icon on small screens). It opens the same **Manage Printers** screen as **Settings > Connection > Printers**, where you add, switch and remove printers.
 
 ### The printer switcher in the navigation bar
 
@@ -204,7 +204,7 @@ The picture on a tile is the printer's live camera frame when it has a camera. W
 
 The wizard's connection step shows an **API Key (if Moonraker requires a login)** field when the new printer's Moonraker asks for one.
 
-On the BTT K-Touch, **+ Add Printer** opens an **Add Printer** dialog instead of the wizard. Enter the printer's **Host** and **Port**, or pick one from **Discovered Printers**, and enter its **API Key** if its Moonraker requires a login. The key is saved with the new printer. If you type an address that is already in your list, HelixScreen switches to that printer and updates its key only when you entered one. **Test Connection** checks the address first, and if the printer cannot be reached, HelixScreen asks whether to save it anyway.
+On the BTT K-Touch, **+ Add Printer** opens an **Add Printer** page instead of the wizard. Enter the printer's **Host** and **Port**, or pick one from **Discovered Printers**, and enter its **API Key** if its Moonraker requires a login. The key is saved with the new printer. If you type an address that is already in your list, HelixScreen switches to that printer and updates its key only when you entered one. **Test Connection** checks the address, and **Save** adds the printer. If you did not test it, or the test failed, HelixScreen asks **Can't reach this printer. Save anyway?**
 
 ### Switching printers
 

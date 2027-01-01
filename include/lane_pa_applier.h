@@ -18,6 +18,7 @@
 
 namespace helix {
 class AmsBackend;
+class FileStartFactsLoader;
 struct SlotInfo;
 struct FileAnalysisRecord;
 class IMoonrakerAPI;
@@ -65,8 +66,9 @@ class LanePaApplier {
 
     /// The screen is starting @p filename (gcodes-relative): load the job's lane table into the
     /// Klipper companion so each lane's K applies at its change. Nothing is loaded when the
-    /// companion is missing, the file sets pressure advance itself, or its analysis is not
-    /// there to say. Rows are a table only: loading one changes no K.
+    /// companion is missing, the file sets pressure advance itself, or nothing says it does
+    /// not: the plugin's analysis where it has the file's record, else the file's own bytes. Rows
+    /// are a table only: loading one changes no K.
     ///
     /// @p proceed is the screen's print start. It runs once, on the main thread, after the
     /// table's last script is acknowledged, so the companion's rows are in before PRINT_START
@@ -108,7 +110,8 @@ class LanePaApplier {
     [[nodiscard]] std::map<std::string, std::pair<std::string, float>> sent_rows() const;
 
   private:
-    LanePaApplier() = default;
+    LanePaApplier();
+    ~LanePaApplier();
 
     /// What feeds one extruder: the representative tool and its lane's spool link.
     struct Feeding {
@@ -121,6 +124,18 @@ class LanePaApplier {
                    local_spool_id == o.local_spool_id;
         }
     };
+
+    /// Ask the end of @p filename what it sets, and load the table or drop it on the answer.
+    /// @p asked is the tick the job's start first asked what the file sets.
+    void read_footer(IMoonrakerAPI* api, const std::string& filename, uint32_t asked);
+
+    /// The footer's @p record leaves pressure advance to the printer. The file's first commands
+    /// must not say otherwise (a calibration print writes its values there) before it is used.
+    /// An answer more than kTableWaitMs past @p asked loads nothing.
+    void read_start(IMoonrakerAPI* api, const std::string& filename,
+                    const FileAnalysisRecord& record, uint32_t asked);
+    /// No table for @p filename: empty the companion's and release the held start.
+    void skip_table(const std::string& filename, const char* why);
 
     /// Decide and send. @p may_fetch lets a lane with a Spoolman spool and no K of its own
     /// fetch the filament's once.
@@ -177,6 +192,7 @@ class LanePaApplier {
     };
     std::shared_ptr<StartGate> start_gate_;
 
+    std::unique_ptr<FileStartFactsLoader> footer_reader_;
     ObserverGuard slots_observer_;
     ObserverGuard tool_observer_;
     ObserverGuard state_observer_;
@@ -188,6 +204,7 @@ class LanePaApplier {
     /// The file on_job_start last looked at, until its job ends: a resume does not look again.
     std::string considered_file_;
     std::optional<bool> job_sets_pa_;
+    bool reads_out_ = false; ///< what the file sets has been asked and not yet answered
     uint64_t job_generation_ = 0;
     ScriptSender script_sender_;
     std::map<std::string, Feeding> seen_;

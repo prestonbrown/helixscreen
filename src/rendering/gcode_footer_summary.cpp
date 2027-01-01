@@ -80,6 +80,40 @@ std::set<int> used_indices_from_grams(const std::vector<double>& grams) {
     return used;
 }
 
+// A command that gives pressure advance a value. SET_PRESSURE_ADVANCE without
+// ADVANCE= only tunes the smoothing.
+bool is_pa_command(std::string_view text) {
+    const std::string lower = helix::text_io::to_lower(text);
+    constexpr std::string_view kSet = "set_pressure_advance";
+    const size_t set = lower.find(kSet);
+    return lower.find("m900") != std::string::npos ||
+           (set != std::string::npos &&
+            lower.find("advance=", set + kSet.size()) != std::string::npos);
+}
+
+// A slicer's G-code setting holds its lines on one line, joined by a literal `\n`.
+bool gcode_setting_sets_pa(std::string_view value) {
+    while (true) {
+        const size_t sep = value.find("\\n");
+        if (is_pa_command(value.substr(0, sep))) {
+            return true;
+        }
+        if (sep == std::string_view::npos) {
+            return false;
+        }
+        value.remove_prefix(sep + 2);
+    }
+}
+
+// `enable_pressure_advance` holds one 0 or 1 per filament. nullopt when empty.
+std::optional<bool> any_filament_enables(std::string_view values) {
+    values = helix::text_io::trim(values);
+    if (values.empty()) {
+        return std::nullopt;
+    }
+    return values.find_first_not_of("0, ") != std::string_view::npos;
+}
+
 } // namespace
 
 GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
@@ -92,6 +126,13 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
     std::optional<float> wall_speed;
     std::optional<float> wall_percent;
     std::optional<float> perimeter_speed;
+    std::optional<float> wall_accel;
+    bool wall_accel_percent = false;
+    std::optional<float> default_accel;
+    bool pa_command = false;
+    bool config_opened = false;
+    bool config_closed = false;
+    std::optional<bool> pa_enabled;
 
     while (!tail.empty()) {
         const size_t nl = tail.find('\n');
@@ -104,8 +145,21 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
 
         // Only comments carry slicer metadata; skip the moves cheaply.
         const std::string_view body = helix::text_io::trim(line);
-        if (body.empty() || body.front() != ';') {
+        if (body.empty()) {
             continue;
+        }
+        if (body.front() != ';') {
+            // Only S and M words can be a pressure advance command; Klipper takes either case.
+            const char word = body.front();
+            if (word == 'S' || word == 's' || word == 'M' || word == 'm') {
+                pa_command = pa_command || is_pa_command(body.substr(0, body.find(';')));
+            }
+            continue;
+        }
+        if (body == "; CONFIG_BLOCK_START") {
+            config_opened = true;
+        } else if (body == "; CONFIG_BLOCK_END") {
+            config_closed = config_opened;
         }
         const size_t eq = body.find('=');
         if (eq == std::string_view::npos) {
@@ -113,7 +167,14 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
         }
 
         const std::string key = comment_key(body, eq);
-        if (key == "filament used [g]") {
+        if (key == "enable_pressure_advance") {
+            pa_enabled = any_filament_enables(body.substr(eq + 1));
+        } else if (key.find("gcode") != std::string::npos && key != "machine_start_gcode") {
+            // The machine start template is conditional on the setting in shipped profiles.
+            // A false answer from this parser is always followed by a read of the file's
+            // expanded start G-code, which is where its commands are judged.
+            pa_command = pa_command || gcode_setting_sets_pa(body.substr(eq + 1));
+        } else if (key == "filament used [g]") {
             // Last occurrence wins: on a windowed read the earliest match may
             // be from an older per-object block, and the file's final summary
             // is the one that describes the whole print.
@@ -130,6 +191,13 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
                 wall_speed = v;
                 wall_percent.reset();
             }
+        } else if (key == "outer_wall_acceleration" || key == "external_perimeter_acceleration") {
+            const std::string_view value = helix::text_io::trim(body.substr(eq + 1));
+            wall_accel = helix::text_io::parse_leading<float>(value);
+            wall_accel_percent = !value.empty() && value.back() == '%';
+        } else if (key == "default_acceleration") {
+            default_accel =
+                helix::text_io::parse_leading<float>(helix::text_io::trim(body.substr(eq + 1)));
         } else if (key == "perimeter_speed") {
             perimeter_speed =
                 helix::text_io::parse_leading<float>(helix::text_io::trim(body.substr(eq + 1)));
@@ -154,6 +222,19 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
     }
     if (wall_speed && *wall_speed > 0.0f) {
         summary.outer_wall_speed_mm_s = wall_speed;
+    }
+    if (wall_accel_percent && wall_accel) {
+        wall_accel = *wall_accel * default_accel.value_or(0.0f) / 100.0f;
+    }
+    if (const float accel =
+            wall_accel.value_or(0.0f) > 0.0f ? *wall_accel : default_accel.value_or(0.0f);
+        accel > 0.0f) {
+        summary.outer_wall_accel_mm_s2 = accel;
+    }
+    if (pa_command || pa_enabled == true) {
+        summary.sets_pressure_advance = true;
+    } else if (config_closed && pa_enabled == false) {
+        summary.sets_pressure_advance = false;
     }
     return summary;
 }

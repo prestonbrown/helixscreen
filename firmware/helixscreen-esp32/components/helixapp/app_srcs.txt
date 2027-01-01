@@ -124,6 +124,9 @@ src/led/light_fade.cpp
 # The app menus that take plugin items call these; with plugins compiled out the menu API answers empty.
 src/plugin/plugin_menu.cpp
 src/plugin/plugin_menu_context.cpp
+src/spoolman/spool_source_history.cpp
+src/ui/filament/ui_panel_spoolman.cpp
+src/ui/filament/ui_spoolman_list_view.cpp
 src/ui/plugin/ui_plugin_menu_rows.cpp
 src/ui/plugin/ui_plugin_items_menu.cpp
 src/print/active_print_media_manager.cpp
@@ -748,6 +751,7 @@ src/ui/filament/spool_assign.cpp
 src/ui/filament/spool_change.cpp
 src/ui/filament/spool_editor.cpp
 src/ui/filament/spool_form.cpp
+src/ui/filament/spool_place.cpp
 src/ui/filament/spool_assigned_notice.cpp
 src/ui/filament/spool_save_queue.cpp
 src/ui/filament/ui_ams_slot_spin.cpp
@@ -858,7 +862,6 @@ src/ui/ui_work_counter.cpp
 src/ui/printers/ui_nav_printer_badge.cpp
 src/ui/components/ui_navbar_button.cpp
 src/ui/filament/ui_new_filament_overlay.cpp
-src/ui/filament/ui_new_vendor_overlay.cpp
 src/ui/notify/ui_notification.cpp
 src/ui/notify/ui_notification_badge.cpp
 src/ui/notify/ui_notification_history.cpp
@@ -976,7 +979,7 @@ src/ui/components/ui_split_button.cpp
 src/ui/filament/spool_vents.cpp
 src/ui/filament/ui_spool_canvas.cpp
 src/ui/filament/ui_spool_drawing.cpp
-src/ui/filament/ui_spool_wizard.cpp
+src/ui/filament/ui_spool_row.cpp
 src/spoolman/spoolman_catalog_search.cpp
 src/spoolman/spool_tag_pairings.cpp
 src/spoolman/spoolman_types.cpp

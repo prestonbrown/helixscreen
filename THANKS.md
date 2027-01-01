@@ -45,6 +45,11 @@ atomic `.old` swaps, Moonraker extraction. That machinery has been rewritten and
 many times over since, and is now mostly other hands - but somebody had to build the
 first one that worked, and he did.
 
+### Justin Hayes - [@justinh-rahb](https://github.com/justinh-rahb)
+Built the first version of the **480x272 layouts** (compact controls, theme preview and
+overlays) and of small-portrait detection. He also sorted out the K1's static libraries and
+Ender-3 V3 KE detection, and still sends QIDI reports that turn into fixes.
+
 ### RNGIllSkillz — [@RNGIllSkillz](https://github.com/RNGIllSkillz)
 Hardened the **release download path** (timeouts and speed limits), added `enP*`
 network-interface naming support, and tuned SDL display performance (#116).
@@ -155,7 +160,7 @@ Two independent takes on hardware control for multi-tool machines:
 [topi314/MedusaHC](https://github.com/topi314/MedusaHC) and
 [Irbis3D/MedusaHC-Python-Controller](https://github.com/Irbis3D/MedusaHC-Python-Controller).
 They expose different config surfaces, and HelixScreen detects between them rather
-than picking a favourite. Irbis3D also builds [Duender](https://github.com/Irbis3D/Duender).
+than picking a favorite. Irbis3D also builds [Duender](https://github.com/Irbis3D/Duender).
 
 ### The alternative K2 firmware crowd
 [jamincollins/k2-improvements](https://github.com/jamincollins/k2-improvements),
@@ -185,7 +190,7 @@ HelixScreen running.
   hypothesis worth checking. Notification flooding, discretionary G-code never draining,
   a part-cooling readout that fell to 0% after a re-bind, overlay widths that did not
   match the nav dock.
-- **adamcstorm** - AFC and multi-tool behaviour, found by running it: a toolchange count
+- **adamcstorm** - AFC and multi-tool behavior, found by running it: a toolchange count
   off by one, Spoolman data that would not clear on a lane, lane remapping, and the
   target-temperature readouts on the home widgets.
 - **TMTYD** - caught the setup script writing a legacy zMod path into the Moonraker

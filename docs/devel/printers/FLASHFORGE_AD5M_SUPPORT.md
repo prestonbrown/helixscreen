@@ -57,7 +57,7 @@ The last row comes from the printer database: both AD5M entries set
 `"z_offset_calibration_strategy": "probe_calibrate"`. The AD5M homes Z on a Z-max switch, so
 its config has a numeric `position_endstop` and the generic rule would pick the endstop, but
 its bed mesh has no zero reference and the nozzle probe sets Z0: an endstop save would be
-cancelled by the next `BED_MESH_CALIBRATE`. Forge-X also wraps `SET_GCODE_OFFSET`, which is
+canceled by the next `BED_MESH_CALIBRATE`. Forge-X also wraps `SET_GCODE_OFFSET`, which is
 why its persistence row sits above the Helper-Script row that keys on that wrapper.
 
 ### Z-Mod on the 5M Pro: the stock preset's fans
@@ -207,7 +207,7 @@ ioctls `SET_BRIGHTNESS` (0x102), `GET_BRIGHTNESS` (0x103), `BACKLIGHT_ENABLE` (0
 
 - **Inverted PWM.** The DISP2 driver can land in a state where higher values are dimmer. The
   backend's constructor cycles DISABLE, then ENABLE plus full brightness, which clears it. The
-  reset is skipped on the Sonic Pad (R818), where it destabilises the display, and when
+  reset is skipped on the Sonic Pad (R818), where it destabilizes the display, and when
   `/display/backlight_enable_ioctl` is false (the Centauri Carbon's opt-out).
   By hand: `chroot /data/.mod/.forge-x /root/printer_data/py/backlight.py 0`, then `90`.
 - **Forge-X dims the screen behind our back.** Its `S99root` needs a `backlight 100` to bring

@@ -8,16 +8,14 @@
   <!-- Full-screen backdrop overlay - tap to dismiss -->
   <view name="context_backdrop" extends="context_menu_backdrop">
     <!-- Context menu card - positioned by C++. The header carries the spool's
-         vendor and material (e.g. "Polymaker PLA"); the filament-name subtitle sits
-         between it and the rule, so the card's own rule is suppressed. -->
-    <context_menu_card width="240"
+         name and the list row's detail line sits between it and the rule, so the
+         card's own rule is suppressed. -->
+    <context_menu_card width="300"
                        title_subject="spoolman_menu_header" title_name="spool_header" title_grow="1"
                        title_long_mode="dots" hide_divider="true">
-      <!-- Filament name (e.g., "PLA Matte Charcoal"), hidden when Spoolman has none -->
-      <text_small name="spool_color_label"
-                  width="100%" bind_text="spoolman_menu_filament" long_mode="dots" style_text_color="#text_muted">
-        <bind_flag_if_eq subject="spoolman_menu_filament_shown" flag="hidden" ref_value="0"/>
-      </text_small>
+      <!-- "#18 · 300 g · 30% · Shelf A" -->
+      <text_small name="spool_detail_label"
+                  width="100%" bind_text="spoolman_menu_detail" long_mode="dots" style_text_color="#text_muted"/>
       <!-- Price in Spoolman's currency (e.g., "Price: €24.99"), hidden when there is none -->
       <text_small name="spool_price_label"
                   width="100%" bind_text="spoolman_menu_price" long_mode="dots" style_text_color="#text_muted">
@@ -26,25 +24,19 @@
       <!-- Header Divider -->
       <lv_obj width="100%"
               height="1" style_bg_color="#text_muted" style_bg_opa="38" style_pad_all="0" scrollable="false"/>
-      <!-- Set Active Button -->
-      <ui_button name="btn_set_active"
-                 width="100%" height="#button_height_sm" icon="check_circle" text="Set Active" variant="ghost"
-                 clickable="true" focusable="false" style_flex_main_place="start">
-        <bind_flag_if_eq subject="spoolman_menu_set_active_shown" flag="hidden" ref_value="0"/>
-        <event_cb trigger="clicked" callback="spoolman_context_set_active_cb"/>
+      <!-- Use: "Use for <place>" filling one, "Use..." browsing. 2 is refused now, with the reason under it. -->
+      <ui_button name="btn_use"
+                 width="100%" height="#button_height_sm" icon="check_circle" bind_text="spoolman_menu_use_text"
+                 long_mode="dots" label_align="start" variant="ghost" clickable="true" focusable="false"
+                 style_flex_main_place="start">
+        <bind_flag_if_eq subject="spoolman_menu_use" flag="hidden" ref_value="0"/>
+        <bind_state_if_eq subject="spoolman_menu_use" state="disabled" ref_value="2"/>
+        <event_cb trigger="clicked" callback="spoolman_context_use_cb"/>
       </ui_button>
-      <!-- Use for Next Load: offered when the filament system takes it -->
-      <ui_button name="btn_next_load"
-                 width="100%" height="#button_height_sm" icon="download" text="Use for Next Load" long_mode="dots"
-                 label_align="start" variant="ghost" clickable="true" focusable="false" style_flex_main_place="start">
-        <bind_flag_if_eq subject="spoolman_menu_next_load" flag="hidden" ref_value="0"/>
-        <bind_state_if_eq subject="spoolman_menu_next_load" state="disabled" ref_value="2"/>
-        <event_cb trigger="clicked" callback="spoolman_context_next_load_cb"/>
-      </ui_button>
-      <text_tiny name="next_load_reason"
-                 width="100%" bind_text="spoolman_menu_next_load_reason" long_mode="wrap" style_text_color="#text_muted"
+      <text_tiny name="use_reason"
+                 width="100%" bind_text="spoolman_menu_use_reason" long_mode="wrap" style_text_color="#text_muted"
                  style_pad_left="#space_md">
-        <bind_flag_if_not_eq subject="spoolman_menu_next_load" flag="hidden" ref_value="2"/>
+        <bind_flag_if_not_eq subject="spoolman_menu_use" flag="hidden" ref_value="2"/>
       </text_tiny>
       <!-- Edit Button -->
       <ui_button name="btn_edit"

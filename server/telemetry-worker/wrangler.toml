@@ -24,6 +24,8 @@ GITHUB_APP_ID = "2892859"
 NOTIFICATION_EMAIL = "pbrown+helixscreen@brown-house.net"
 EMAIL_FROM = "HelixScreen <noreply@helixscreen.org>"
 DASHBOARD_URL = "https://helixscreen-analytics.pages.dev"
+# Self-service deletion (src/deletions.ts): requests and deletes are refused unless "true".
+DELETIONS_ENABLED = "true"
 
 [[routes]]
 pattern = "telemetry.helixscreen.org/*"
@@ -47,4 +49,12 @@ name = "INGEST_LIMITER"
 namespace_id = "1001"
 [ratelimits.simple]
 limit = 10
+period = 60
+
+# Deletion requests: its own limit, so they neither use up nor wait on the event intake's.
+[[ratelimits]]
+name = "DELETIONS_LIMITER"
+namespace_id = "1004"
+[ratelimits.simple]
+limit = 5
 period = 60

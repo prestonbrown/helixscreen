@@ -1,6 +1,6 @@
 # Installing HelixScreen on the Creality K1 Series
 
-How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: get root access, add community firmware that brings Moonraker, install HelixScreen, then update or remove it later. HelixScreen replaces the printer's screen program only. Creality's backend services keep running, so Creality Print and Creality Cloud still reach the printer.
+How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: get root access, add community firmware that brings Moonraker, install HelixScreen, then update or remove it later. HelixScreen replaces the printer's screen program only. On stock firmware the installer asks whether to keep Creality Print and Creality Cloud working. Simple AF has already removed both.
 
 **Time required:** about 20 minutes, most of it the community firmware install.
 
@@ -87,10 +87,12 @@ The K1's `wget` can't download over HTTPS, so this address uses plain HTTP. The 
 On your computer, open the [latest release page](https://github.com/prestonbrown/helixscreen/releases/latest) and download `helixscreen-k1.zip` and `install.sh` from its Assets. Then copy both to the printer and run the installer:
 
 ```bash
-scp helixscreen-k1.zip install.sh root@<PRINTER_IP>:/usr/data/
+scp -O helixscreen-k1.zip install.sh root@<PRINTER_IP>:/usr/data/
 ssh root@<PRINTER_IP>
 sh /usr/data/install.sh --local /usr/data/helixscreen-k1.zip
 ```
+
+If your `scp` does not know `-O`, leave it out, or use WinSCP with the protocol set to **SCP**.
 
 ### What the installer does
 
@@ -126,11 +128,12 @@ The [easy installer](https://helixscreen.org/installer/) works on a K1, K1C or K
 HelixScreen starts by itself when the install finishes; a reboot is sometimes needed before the screen changes. The first time, a short setup wizard runs:
 
 1. **Language**, if none is set yet.
-2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
-3. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
-4. **Printer Identification:** confirm your model (the K1, K1C and K1 Max are all in HelixScreen's printer list). HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
-5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
+2. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+3. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
+4. **Connection:** HelixScreen connects to the printer's own Moonraker by itself and skips this step. If it can't reach it yet, the step appears: the address `127.0.0.1` and port `7125` are right, so tap **Test Connection**, then continue.
+5. **Identity:** confirm your model (the K1, K1C and K1 Max are all in HelixScreen's printer list). HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
+6. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+7. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 

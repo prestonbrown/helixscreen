@@ -89,12 +89,22 @@ class LabeledTestOverlay : public OverlayBase {
         /// When its job started by the printer's history, Unix seconds; 0: not known. With the
         /// file name it is what tells the job from every other one.
         double job_start = 0.0;
+        /// The nozzle heater it prints with.
+        std::string extruder;
+        /// That extruder's pressure advance from before the test, for a test that sets one: owed
+        /// back until its job ends well.
+        std::optional<double> own_pressure_advance;
+        double nozzle_mm = 0.0; ///< 0: not known
+        /// The filament system's lane it printed from; -1: none.
+        int slot = -1;
+        /// The Spoolman spool it printed from; 0: not known.
+        int spool_id = 0;
     };
     /// What the keypad takes for one end of the range.
     struct Typing {
         double min = 0.0;
         double max = 0.0;
-        bool tenths = false;
+        int decimals = 0;
         const char* unit = "";
     };
 
@@ -117,6 +127,10 @@ class LabeledTestOverlay : public OverlayBase {
     [[nodiscard]] virtual std::string source_text() const = 0;
     [[nodiscard]] virtual const char* confirm_title() const = 0;
     [[nodiscard]] virtual const char* confirm_message() const = 0;
+    /// Adds what only this test's print needs to @p p, which has everything else.
+    virtual void complete(tuning::GeneratedPrint& p) const {
+        (void)p;
+    }
     /// Why plan() has no print for the range.
     [[nodiscard]] virtual std::string no_plan_text() const;
     /// The print ended too soon to judge.
@@ -134,6 +148,8 @@ class LabeledTestOverlay : public OverlayBase {
     [[nodiscard]] tuning::ValueRange range() const;
     /// The filament's flow limit on the head that prints the test.
     [[nodiscard]] max_flow::Limit flow_limit() const;
+    /// run_ printed with the head and nozzle size that would print now.
+    [[nodiscard]] bool run_is_this_hotend() const;
     /// The printer and the filament as they are now; no area while the printer reports none.
     [[nodiscard]] tuning::GeneratedPrint params() const;
     /// Asks, then prints @p values. @p is_range: they are the range on the screen, and nothing
@@ -160,6 +176,8 @@ class LabeledTestOverlay : public OverlayBase {
         Run run;
         /// Its job completed, or laid the first piece of a test that allows `partial`.
         bool judgeable = false;
+        /// Never to be judged. Kept while its job lasts, for the pressure advance it owes.
+        bool spoiled = false;
         /// The first piece is laid after both: the time extruding, and the file read.
         struct Partial {
             int seconds = 0;
@@ -197,6 +215,9 @@ class LabeledTestOverlay : public OverlayBase {
     /// job end and reconnect. A read that fails changes nothing.
     void settle();
     void look_up_job();
+    /// The record's job ended early: its file never reached the line that puts the pressure
+    /// advance back.
+    void put_back_pressure_advance();
     /// What the newest job of the test's file says about the record. @p jobs: newest first.
     void judge(const std::vector<PrintHistoryJob>& jobs);
     [[nodiscard]] std::optional<Record> parse(const nlohmann::json& doc) const;

@@ -308,9 +308,9 @@ Shipped themes live in `assets/config/sounds/{name}.json`. The parser is lenient
 
 ```jsonc
 {
-  "name": "theme_name",           // Required: displayed in settings dropdown
-  "description": "...",            // Required: human-readable description
-  "version": 1,                    // Required: schema version (currently 1)
+  "name": "theme_name",           // Optional: displayed in settings dropdown
+  "description": "...",            // Optional: human-readable description
+  "version": 1,                    // Optional: schema version (currently 1)
 
   "defaults": {                    // Optional: applied when steps omit fields
     "wave": "square",              // square | saw | triangle | sine | noise
@@ -422,7 +422,7 @@ These are the 13 standard sound names recognized by the system. Theme files may 
 | `nav_back` | UI | Navigation | Overlay close |
 | `dropdown_open` | UI | Interaction | Reserved (not currently hooked) |
 | `print_complete` | EVENT | Print Status | Print job completed successfully |
-| `print_cancelled` | EVENT | Print Status | Print job cancelled |
+| `print_cancelled` | EVENT | Print Status | Print job canceled |
 | `error_alert` | EVENT | Error | Repeated urgent alert |
 | `error_tone` | EVENT | Error | Error severity toast shown |
 | `alarm_urgent` | ALARM | Critical | Critical failure alarm |
@@ -442,7 +442,7 @@ The list of UI sounds is defined in `SoundManager::is_ui_sound()` in `sound_mana
 1. Create assets/config/sounds/mytheme.json
 2. Include any subset of the 13 standard sound names (missing sounds just won't play)
 3. Set `name`, `description`, `version` fields at the top level
-4. Theme appears automatically in Settings > Sound Theme dropdown
+4. Theme appears automatically in the Settings > Sound > Sound Theme dropdown
 5. No code changes or rebuild needed -- `get_available_themes()` scans for `.json` files at runtime
 
 ### User drop-in themes (end users)
@@ -452,6 +452,8 @@ Users can create custom themes without modifying the installation:
 1. Create `~/helixscreen/config/sounds/mytheme.json` on the device
 2. The theme appears in the Sound Theme dropdown immediately
 3. If a user theme has the same filename as a shipped theme, the user version takes priority (shadows it)
+
+Web Setup uploads, downloads and deletes user themes from a browser (`docs/devel/WEB_SETUP.md` § "Sound themes"), so no file access to the device is needed.
 
 `get_available_themes()` scans two directories and merges the results:
 - **Read-only (shipped):** `<data_dir>/assets/config/sounds/` 
@@ -537,8 +539,7 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
         return my_backend;
     }
 
-    // ... PWM detection ...
-    // ... M300 detection ...
+    // ... the rest of the ladder ...
 }
 ```
 
@@ -557,7 +558,7 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
 
 ## Settings Integration
 
-Three settings control sound behavior. All are persisted across restarts.
+Sound settings live in `AudioSettingsManager` (master switch, volume, UI sounds, theme, output device). The three subjects below decide what is heard and shown.
 
 ### Settings Subjects
 
@@ -599,22 +600,22 @@ being heard is lit, read from
 
 Every container below `container_sounds` uses `bind_flag_if_eq` (or one `bind_flag_if` expression) to hide when `settings_sounds_enabled` is 0.
 
-### SettingsManager API
+### AudioSettingsManager API
 
 ```cpp
 // Read
-bool sounds_on = SettingsManager::instance().get_sounds_enabled();
-bool ui_on = SettingsManager::instance().get_ui_sounds_enabled();
-std::string theme = SettingsManager::instance().get_sound_theme();
+bool sounds_on = AudioSettingsManager::instance().get_sounds_enabled();
+bool ui_on = AudioSettingsManager::instance().get_ui_sounds_enabled();
+std::string theme = AudioSettingsManager::instance().get_sound_theme();
 
 // Write (persists to config)
-SettingsManager::instance().set_sounds_enabled(true);
-SettingsManager::instance().set_ui_sounds_enabled(false);
-SettingsManager::instance().set_sound_theme("retro");
+AudioSettingsManager::instance().set_sounds_enabled(true);
+AudioSettingsManager::instance().set_ui_sounds_enabled(false);
+AudioSettingsManager::instance().set_sound_theme("retro");
 
 // Subjects for XML binding
-lv_subject_t* subj = SettingsManager::instance().subject_sounds_enabled();
-lv_subject_t* subj = SettingsManager::instance().subject_ui_sounds_enabled();
+lv_subject_t* subj = AudioSettingsManager::instance().subject_sounds_enabled();
+lv_subject_t* subj = AudioSettingsManager::instance().subject_ui_sounds_enabled();
 ```
 
 ---
@@ -782,11 +783,11 @@ If all ADSR values are 0, the envelope returns 1.0 (flat, no shaping).
 
 ## Sequencer Tick Internals
 
-Each tick (~1ms on SDL, ~2ms on PWM, ~50ms on M300):
+Each tick (~1ms on SDL and ALSA, ~20ms on PWM, ~50ms on M300):
 
 1. **Check stop request**: If `stop()` was called, end playback immediately.
 2. **Process queue**: Pop all pending requests. Higher/equal priority preempts; lower priority is dropped.
-3. **Advance elapsed time**: `step_state_.elapsed_ms += dt_ms` (capped at 5ms to prevent scheduling-delay jumps).
+3. **Advance elapsed time**: `step_state_.elapsed_ms += dt_ms` (`dt_ms` is capped at 500ms: a long stall cannot run away, and a starved thread on a slow board still finishes sounds on time).
 4. **Check step completion**: If elapsed >= total, call `advance_step()`. For PCM backends, `advance_step()` calls `publish_note_for_step()` to deliver the next `NoteEvent` to the `VoiceSlot`.
 5. **Compute parameters** for current step (non-PCM backends only - PCM backends let the render thread own this):
    - Base frequency from `step.freq_hz`

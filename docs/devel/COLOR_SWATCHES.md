@@ -10,7 +10,7 @@ draws its own.
 
 | Rule | What it means |
 |------|---------------|
-| Shape | A pure color is a **circle**. A labelled chip (color with text on it, the mapping row's `T0`) is a **rounded rect**. The AMS sidebar's tall loaded bar stays a rounded rect and the color picker's grid cells are touching rectangles: they are areas, not swatches. The theme editor's role bars are labelled chips. Bands that are part of a larger chip (`filament_swatch`, `tool_switcher_band`) keep their own geometry. The FILAMENTS card chip (`filament_swatch`) paints its header band with `<swatch_paint bind_color>` and its spool with `<color_dot color_subject>`, both bound to the card's `filament_chip_<i>_*` subjects, as the slot picker's rows bind `filament_picker_row_<i>_*`. |
+| Shape | A pure color is a **circle**. A labeled chip (color with text on it, the mapping row's `T0`) is a **rounded rect**. The AMS sidebar's tall loaded bar stays a rounded rect and the color picker's grid cells are touching rectangles: they are areas, not swatches. The theme editor's role bars are labeled chips. Bands that are part of a larger chip (`filament_swatch`, `tool_switcher_band`) keep their own geometry. The FILAMENTS card chip (`filament_swatch`) paints its header band with `<swatch_paint bind_color>` and its spool with `<color_dot color_subject>`, both bound to the card's `filament_chip_<i>_*` subjects, as the slot picker's rows bind `filament_picker_row_<i>_*`. |
 | Edge | One rule: a swatch gets a `#border` edge when any of its colors has a WCAG contrast ratio under `kSwatchEdgeContrastRatio` (1.75) against what it sits on: its nearest ancestor with an opaque background, judged at draw time, else the theme's `screen_bg` and `elevated_bg` (`swatch_edge_surfaces()`). Nothing republishes on a theme switch; the theme colors are cached per theme generation. No swatch carries a border of its own and no rule keys on dark mode. |
 | Selection | One mark: `color_swatch`'s inside ring (`selected_subject` + `index`). |
 | Multi-color | A filament with two or more colors (`SlotInfo::multi_color_hexes`, Spoolman's `multi_color_hexes`) shows them everywhere its color shows, as equal-area bands across the top-left to bottom-right diagonal, clipped to the shape. `swatch_paint blend="on"` instead blends them evenly left to right: the slot editor's Gradient bar, beside the banded Coaxial one. A lane spool repaints on `AmsState::get_slot_paint_subject()` (`SlotInfo::paint_key()`) as well as its color, so a new split or finish under the same color shows. |
@@ -98,7 +98,7 @@ instead.
 |------|-------|----------------|---------|
 | Slot editor (`AmsEditOverlay`) | `ColorPickerPage`, an overlay page: back arrow, readout and switch in the header, the picker filling the body | Filament, filament recents led by the printer's lane colors | The page edits the editor's draft live and shows a header **Confirm** (`ColorPickerConfig::confirm`): Confirm saves the pick at once, Back drops it |
 | LED control (`ui_led_control_overlay.cpp`) | `ColorPickerPanel`: the color page with Confirm; Back puts the previewed color back | Led, LED recents | Confirm (`set_remember_on_confirm(true)`) |
-| Spool editor, new filament panel, toolhead and unit colors | `ColorPickerPanel` | Filament, filament recents | The host's save, or the wizard's new filament |
+| Spool editor, toolhead and unit colors | `ColorPickerPanel` | Filament, filament recents | The host's save |
 | Theme editor (`ThemeEditorOverlay`) | Inline beside (or, at micro, below) the role bars, `compact_strip` | Theme, `Custom` strip of the theme's own colors | The header's Save |
 
 | Part | What it is |
@@ -125,7 +125,7 @@ and `Kind::Led`, in the order colors joined, newest first, de-duplicated and cap
 per printer). A list never written reads as its seed, so a fresh install's strip is not empty. A
 color already listed keeps its place, so swatches never move because of a pick. A new color joins its list when the host commits it, never while browsing: the slot editor's save once
 the lane holds it (every color of a multi-color spool, in one settings write through
-`remember_all()`), the Spoolman edit's save, the wizard's new filament, the LED picker's Done.
+`remember_all()`), the Spoolman edit's save, the LED picker's Done.
 
 **The theme editor.** Edit Theme Colors (`ThemeEditorOverlay`,
 `ui_xml/theme_editor_overlay.xml`) has no section header, footer or picker readout: the theme's 16

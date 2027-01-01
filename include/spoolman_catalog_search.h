@@ -25,7 +25,7 @@ class SpoolmanCatalogSearch {
   public:
     enum class Availability { Unknown, Available, Unavailable };
 
-    /// Also the number of result rows ui_xml/spool_wizard.xml builds.
+    /// The most results a search asks for.
     static constexpr int kResultLimit = 25;
     static constexpr size_t kMinQueryLength = 2;
 
@@ -77,6 +77,18 @@ std::string color_list_with_alpha(const std::string& csv, bool translucent);
 /// helix::kTranslucentFilamentAlpha appended ("FF000080") for a translucent one.
 std::string color_hex_for(uint32_t rgb, bool translucent);
 
+/// A filament record's color fields in Spoolman's spelling, which the local registry shares.
+struct RecordColorFields {
+    std::string color_hex;         ///< the first color, alpha last when translucent
+    std::string multi_color_hexes; ///< empty for one color
+    std::string direction;         ///< "longitudinal" or "coaxial", empty for one color
+};
+
+/// The fields for @p rgb, or for the two or more colors of @p multi_color_hexes running as
+/// @p mode says (gradient when it says nothing).
+RecordColorFields record_color_fields(uint32_t rgb, const std::string& multi_color_hexes,
+                                      const std::string& mode, bool translucent);
+
 /// @p name trimmed, case-folded and with each whitespace run collapsed to
 /// one space: the form two filament names are compared in.
 std::string normalized_name(const std::string& name);
@@ -105,15 +117,6 @@ std::string normalize_color_list(const std::string& csv);
 /// trimmed and joined by one space. Empty only when both are blank.
 std::string new_filament_name(const std::string& product, const std::string& color_name);
 
-/// The filament in @p filaments that is this catalog product: vendor
-/// @p vendor_id, and the same name and material (case-insensitive, trimmed)
-/// and the same set of colours in any order. A multi-colour product never
-/// matches a solid filament. @p colors is color_hex, or multi_color_hexes,
-/// comma-separated either way.
-const FilamentInfo* find_catalog_filament(const std::vector<FilamentInfo>& filaments, int vendor_id,
-                                          const std::string& name, const std::string& material,
-                                          const std::string& colors);
-
 /// One Spoolman filament record of a catalog product, as a chip on the color page.
 struct ColorChoice {
     int filament_id = 0;
@@ -122,6 +125,10 @@ struct ColorChoice {
     std::string mode;             ///< "gradient" / "coaxial" for several colors, else empty
     bool translucent = false;     ///< the record's color carries a translucent alpha
 };
+
+/// A record's color fields as a chip's colors, mode and translucency; no name or record id.
+ColorChoice record_colors(const std::string& color_hex, const std::string& multi_color_hexes,
+                          const std::string& direction);
 
 /// The records in @p filaments that are colors of the product @p product: the vendor named
 /// @p vendor_name, the same material, and a name that is @p product followed by the color's

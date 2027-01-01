@@ -57,6 +57,10 @@ the **Dry Filament** row in Advanced. Both carry `moves_machine="true"`.
    the material's **air** temperature, a dryer-box figure (PLA 50°C, not
    the bed's 70), clamped by the dryer and started with `hold_idle=false`; Klipper's idle
    timeout held to the planned end plus 10 minutes.
+   The start panel's last choice, **Custom**, takes a bed temperature from 45°C in 5°C steps
+   up to the same cap and a length of 1 to 48 hours from a fixed list (`kCustomHours`). Its
+   air temperature is the bed's less 20°C (`kCustomAirBelowBedC`), and the values are
+   remembered between runs.
 7. **Run**: HelixScreen's 1 s timer. At the midpoint a "flip the spools" notification.
 8. **End** (planned end, Stop, or the bed target dropping to 0): bed off, dryer stopped,
    and the idle timeout re-held for 24 h (`kSpoolsOnBedHoldS`). The latch stays. With

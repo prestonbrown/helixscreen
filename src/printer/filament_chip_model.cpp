@@ -202,11 +202,7 @@ std::string used_materials_text(const std::vector<std::string>& materials,
 }
 
 std::vector<std::string> split_filament_types(std::string_view filament_type) {
-    std::vector<std::string> materials;
-    for (std::string_view sv : text_io::lines(filament_type, ';')) {
-        materials.emplace_back(text_io::trim(sv));
-    }
-    return materials;
+    return text_io::split_trimmed(filament_type, ';');
 }
 
 std::string filament_type_text(std::string_view filament_type) {

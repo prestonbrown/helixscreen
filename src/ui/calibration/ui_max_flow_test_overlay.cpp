@@ -145,7 +145,7 @@ tuning::ValueRange MaxFlowTestOverlay::default_range() const {
     const bool own =
         limit.source == max_flow::Source::User || limit.source == max_flow::Source::Hotend;
     // The last test ended before the hotend did: only higher flows have anything left to show.
-    if (limit.source == max_flow::Source::User && !run_.values.empty() &&
+    if (limit.source == max_flow::Source::User && can_test_above() && run_is_this_hotend() &&
         std::fabs(run_.values.back() - static_cast<double>(limit.mm3_s)) < 0.05) {
         const auto tested = saved_materials();
         if (std::find(tested.begin(), tested.end(), printer_.material()) != tested.end()) {
@@ -166,8 +166,8 @@ double MaxFlowTestOverlay::stepped(double value, int steps) const {
 
 LabeledTestOverlay::Typing MaxFlowTestOverlay::typing(End end) const {
     const double top = ceiling();
-    return end == End::Low ? Typing{1.0, top / flow_test::kMinReach, true, "mm³/s"}
-                           : Typing{range().low * flow_test::kMinReach, top, true, "mm³/s"};
+    return end == End::Low ? Typing{1.0, top / flow_test::kMinReach, 1, "mm³/s"}
+                           : Typing{range().low * flow_test::kMinReach, top, 1, "mm³/s"};
 }
 
 std::string MaxFlowTestOverlay::value_label(double value) const {
@@ -206,7 +206,8 @@ std::string MaxFlowTestOverlay::cut_short_text() const {
 
 std::vector<double> MaxFlowTestOverlay::next_flows() const {
     const auto next = static_cast<size_t>(picked_ + 1);
-    return picked_ >= 0 && next < run_.values.size() && run_.values[next] <= ceiling()
+    return picked_ >= 0 && next < run_.values.size() && run_.values[next] <= ceiling() &&
+                   run_is_this_hotend()
                ? flow_test::flows_over({run_.values[next - 1], run_.values[next]})
                : std::vector<double>{};
 }
@@ -229,8 +230,13 @@ void MaxFlowTestOverlay::print_fine() {
 
 // The pick
 
+bool MaxFlowTestOverlay::can_test_above() const {
+    return !run_.values.empty() && run_.values.back() + 0.05 < ceiling();
+}
+
 void MaxFlowTestOverlay::print_again() {
-    if (picked_ >= 0 && picked_ == static_cast<int>(run_.values.size()) - 1 &&
+    if (can_test_above() && run_is_this_hotend() && picked_ >= 0 &&
+        picked_ == static_cast<int>(run_.values.size()) - 1 &&
         printer_.material() == run_.material) {
         own_range_ = clamped(flow_test::range_above(run_.values.back()));
     }
@@ -340,7 +346,12 @@ void MaxFlowTestOverlay::publish_test() {
         const auto flow = static_cast<float>(run_.values[static_cast<size_t>(picked_)]);
         save = fmt::format(fmt::runtime(lv_tr("Save {}")), max_flow::flow_label(flow));
         covers = covers_text(flow);
-        if (picked_ == count - 1) {
+        if (!run_is_this_hotend()) {
+            // Another nozzle printed it: it says nothing about what to print next.
+        } else if (picked_ == count - 1 && !can_test_above()) {
+            note =
+                lv_tr("The highest patch is clean, and the test cannot go higher on this printer.");
+        } else if (picked_ == count - 1) {
             note = lv_tr("The highest patch is clean, so the real limit may be higher. "
                          "Print again to test above it.");
         } else if (!next_flows().empty()) {

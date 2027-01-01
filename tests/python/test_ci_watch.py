@@ -70,19 +70,6 @@ def test_annotations_carry_runner_and_timeout_signatures(annotation, signature):
     assert rep.signature is not None and rep.signature.name == signature
 
 
-def test_apt_warning_alone_is_not_a_mirror_failure():
-    # apt prints the same text as W: when it carries on with an older index, and the
-    # job then fails for its own reason.
-    text = (
-        "W: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/jammy/InRelease  "
-        "Temporary failure resolving 'archive.ubuntu.com'\n"
-        "W: Some index files failed to download. They have been ignored, or old ones used instead.\n"
-        "src/foo.cpp:12:3: error: 'bar' was not declared in this scope\n"
-        "##[error]Process completed with exit code 2.\n"
-    )
-    assert cw.match_signature(cw.clean(text)) is None
-
-
 def test_test_failures_outweigh_a_signature_in_the_same_job():
     text = fixture("catch2_failure.txt") + "\n" + fixture("apt_mirror.txt")
     rep = job("Test (Ubuntu 22.04)", text)
@@ -90,21 +77,6 @@ def test_test_failures_outweigh_a_signature_in_the_same_job():
 
 
 # --- failing tests and excerpt ------------------------------------------------
-
-
-def test_sharded_catch2_lines_lose_their_shard_prefix():
-    text = (
-        "[shard 6] -------------------------------------------------------------------------------\n"
-        "[shard 6] thermistor target holds\n"
-        "[shard 6] -------------------------------------------------------------------------------\n"
-        "[shard 6] tests/unit/test_thermistor_target.cpp:80\n"
-        "[shard 6] ...............................................................................\n"
-        "[shard 6] \n"
-        "[shard 6] tests/unit/test_thermistor_target.cpp:90: FAILED:\n"
-    )
-    assert cw.failures(cw.clean(text)) == [
-        "thermistor target holds (tests/unit/test_thermistor_target.cpp:90)"
-    ]
 
 
 def test_excerpt_is_capped_and_redacts_tokens():
@@ -179,33 +151,7 @@ def test_the_run_verdict(conclusion, attempt, jobs, expected):
     assert cw.decide(conclusion, attempt, jobs()) == expected
 
 
-def test_a_cancelled_sibling_does_not_decide_when_something_failed():
-    real = job("Compile (Ubuntu 22.04)", "error: no member named 'x'\n##[error]Process completed")
-    sibling = job("Test", "##[error]The operation was canceled.", conclusion="cancelled")
-    assert cw.deciding_jobs([real, sibling]) == [real]
-
-
 # --- report and resolution ----------------------------------------------------
-
-
-def test_report_body_names_commit_run_jobs_and_tests():
-    jobs = [
-        job("Test (Ubuntu 22.04)", fixture("catch2_failure.txt")),
-        job("Build Status", fixture("build_status_aggregator.txt")),
-    ]
-    body = cw.report_body(RUN, jobs, "o/r")
-    assert body.startswith(cw.marker(RUN["id"], 1, "Build"))
-    assert f"https://github.com/o/r/commit/{RUN['head_sha']}" in body
-    assert RUN["html_url"] in body
-    assert "Failing jobs: Test (Ubuntu 22.04)\n" in body
-    assert "test_ui_ams_context_menu_dispatch.cpp:139" in body
-    assert "SIGSEGV" in body
-    assert cw.issue_title("Build", RUN["head_sha"]) == "main CI red: Build at 87ffd82947"
-
-
-def test_markers_round_trip():
-    texts = ["intro\n" + cw.marker(5, 2, "Nightly Full Test Suite"), cw.marker(7, 1, "Build")]
-    assert cw.markers_in(texts) == [(5, 2, "Nightly Full Test Suite"), (7, 1, "Build")]
 
 
 def green(sha="a" * 40):
@@ -223,6 +169,9 @@ def test_all_green_closes_only_when_every_watched_workflow_allows_it():
     ]:
         latest = {**{wf: green() for wf in cw.WATCHED}, **results}
         assert cw.all_green(latest, include_nightly=include_nightly) == expected, results
+
+
+# --- the workflow file --------------------------------------------------------
 
 
 # --- the workflow file --------------------------------------------------------

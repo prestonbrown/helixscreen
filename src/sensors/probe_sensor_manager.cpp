@@ -548,6 +548,18 @@ float ProbeSensorManager::get_z_offset() const {
     return reading ? reading->z_offset : 0.0f;
 }
 
+bool ProbeSensorManager::nozzle_may_touch_bed(const PrinterDiscovery& hw) const {
+    const auto probe = active_probe();
+    if (!probe || probe->type == ProbeSensorType::EDDY_NG) {
+        return true;
+    }
+    const auto& offset = hw.probe_xy_offset();
+    const bool may_be_the_nozzle =
+        probe->type == ProbeSensorType::STANDARD && (!offset || (offset->x == 0 && offset->y == 0));
+    return may_be_the_nozzle || probe_contacts_nozzle(probe->type) || z_probe_sets_z_by_touch() ||
+           touch_z::firmware_touch_sets_z(hw);
+}
+
 bool ProbeSensorManager::z_probe_sets_z_by_touch() const {
     std::lock_guard<std::recursive_mutex> lock(mutex());
     const auto* reading = z_probe_reading_locked();

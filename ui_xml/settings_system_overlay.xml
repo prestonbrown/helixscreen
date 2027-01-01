@@ -56,9 +56,11 @@
           <telemetry_opt_in_row/>
         </lv_obj>
         <setting_action_row name="row_telemetry_view_data"
-                            label="View Telemetry Data" icon="list" description="See exactly what data will be sent"
+                            label="View Telemetry Data" icon="list" description="See or delete your telemetry data"
                             callback="on_telemetry_view_data">
-          <bind_flag_if cond="settings_telemetry_enabled eq 0 or platform_extras_available eq 0" flag="hidden"/>
+          <!-- Shown with sharing off too while the screen offers Delete My Data -->
+          <bind_flag_if cond="platform_extras_available eq 0 or (settings_telemetry_enabled eq 0 and telemetry_deletion_offered eq 0)"
+                        flag="hidden"/>
         </setting_action_row>
         <!-- ================================================================== -->
         <!-- LOG LEVEL -->

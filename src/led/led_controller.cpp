@@ -28,6 +28,7 @@
 #include "printer_state.h"
 #include "rest_response.h"
 #include "status_dispatch.h"
+#include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
 
@@ -337,6 +338,10 @@ void LedController::discover_from_hardware(const helix::PrinterDiscovery& hardwa
     // The clear() calls above dropped every capability the configfile set.
     apply_stored_configfile();
 
+    if (!hardware.printer_objects().empty() &&
+        !std::count(hardware.leds().begin(), hardware.leds().end(), kPlaceholderStrip)) {
+        forget_placeholder_strip();
+    }
     migrate_legacy_selection();
 
     bump_config_version();
@@ -349,6 +354,44 @@ void LedController::bump_config_version() {
         spdlog::debug("[LedController] LED config version bumped to {}",
                       lv_subject_get_int(&led_config_version_));
     }
+}
+
+void LedController::forget_placeholder_strip() {
+    auto* cfg = Config::get_instance();
+    bool changed = false;
+    const auto clear_name = [&](const char* key) {
+        const nlohmann::json* saved = cfg->try_get_json(cfg->df() + key);
+        if (saved != nullptr && *saved == kPlaceholderStrip) {
+            cfg->set(cfg->df() + key, "");
+            changed = true;
+        }
+    };
+    const auto drop_name = [&](const char* key) {
+        auto names = cfg->get_string_array(cfg->df() + key);
+        const auto end = std::remove(names.begin(), names.end(), kPlaceholderStrip);
+        if (end != names.end()) {
+            names.erase(end, names.end());
+            cfg->set(cfg->df() + key, nlohmann::json(names));
+            changed = true;
+        }
+    };
+    clear_name(helix::wizard::LED_STRIP);
+    clear_name(kLightButtonPendingPath);
+    drop_name(helix::wizard::LED_SELECTED);
+    drop_name(helix::wizard::kLedSelectedStrips);
+    drop_name(kAutoStateStripsPath);
+    if (!changed) {
+        return;
+    }
+    legacy_selection_.erase(
+        std::remove(legacy_selection_.begin(), legacy_selection_.end(), kPlaceholderStrip),
+        legacy_selection_.end());
+    auto& auto_state = LedAutoState::instance();
+    if (auto_state.is_initialized()) {
+        auto_state.set_strips(cfg->get_string_array(cfg->df() + kAutoStateStripsPath));
+    }
+    spdlog::info("[LedController] Forgot '{}': the printer has no such light", kPlaceholderStrip);
+    cfg->save();
 }
 
 void LedController::migrate_legacy_selection() {

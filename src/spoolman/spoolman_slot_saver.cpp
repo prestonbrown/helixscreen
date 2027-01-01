@@ -39,22 +39,19 @@ bool SpoolmanSlotSaver::is_filament_complete(const SlotInfo& slot) {
     return !missing_filament_fields(slot).any();
 }
 
-NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo& original, const SlotInfo& slot) {
+NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo& original, const SlotInfo& slot,
+                                                const std::string& record_name) {
     NewFilament f;
     f.precise_type = std::string(text_io::trim(slot.material));
     f.material = filament::slicer_material(f.precise_type);
     // A translucent filament carries its alpha in every color, as Spoolman
     // keeps RRGGBBAA: other Spoolman clients see it, and it is the filament's
     // record, so it is what a lane linked to the spool reads back.
-    f.color_hex = color_to_hex(slot.color_rgb, slot.translucent);
-    f.multi_color_hexes = spoolman::normalize_color_list(
-        spoolman::color_list_with_alpha(slot.multi_color_hexes, slot.translucent));
-    if (!f.multi_color_hexes.empty()) {
-        f.multi_color_direction = color_mode::to_spoolman_direction(slot.color_mode);
-        if (f.multi_color_direction.empty()) {
-            f.multi_color_direction = color_mode::to_spoolman_direction(color_mode::kGradient);
-        }
-    }
+    const spoolman::RecordColorFields colors = spoolman::record_color_fields(
+        slot.color_rgb, slot.multi_color_hexes, slot.color_mode, slot.translucent);
+    f.color_hex = colors.color_hex;
+    f.multi_color_hexes = colors.multi_color_hexes;
+    f.multi_color_direction = colors.direction;
 
     // A spool name that is only the material names nothing Spoolman's own
     // material field does not, and one from before a brand, material or
@@ -78,6 +75,10 @@ NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo& original, const 
     }
     if (f.name.empty()) {
         f.name = f.material;
+    }
+
+    if (!record_name.empty()) {
+        f.name = record_name;
     }
 
     f.extruder_temp = slot.nozzle_print_temp();
@@ -125,6 +126,10 @@ ChangeSet SpoolmanSlotSaver::detect_changes(const SlotInfo& original, const Slot
     return changes;
 }
 
+void SpoolmanSlotSaver::set_new_spool_fields(const nlohmann::json& fields) {
+    new_spool_fields_ = std::make_shared<const nlohmann::json>(fields);
+}
+
 void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo& original, const SpoolInfo& edited,
                                             nlohmann::json& spool_patch,
                                             nlohmann::json& filament_patch) {
@@ -143,6 +148,10 @@ void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo& original, const Spo
     }
     if (edited.location != original.location) {
         spool_patch["location"] = edited.location;
+    }
+    if (edited.initial_weight_g > 0 &&
+        std::abs(edited.initial_weight_g - original.initial_weight_g) > 0.1) {
+        spool_patch["initial_weight"] = edited.initial_weight_g;
     }
     // The spool's own tare weight, which Spoolman copies from the filament
     // when the spool is created and reads from the spool from then on.
@@ -203,15 +212,19 @@ void SpoolmanSlotSaver::save(const SlotInfo& original, const SlotInfo& edited, L
     // is mutex-guarded, shutdown-guarded and touches no LVGL, so no marshalling.
     const int original_id = original.spoolman_id;
     const int edited_id = edited.spoolman_id;
-    CompletionCallback invalidating =
-        [original_id, edited_id, on_complete = std::move(on_complete)](const SaveResult& result) {
-            SpoolmanManager::invalidate_identity(original_id);
-            SpoolmanManager::invalidate_identity(edited_id);
-            SpoolmanManager::invalidate_identity(result.new_spool_id);
-            if (on_complete) {
-                on_complete(result);
-            }
-        };
+    CompletionCallback invalidating = [this, original_id, edited_id,
+                                       on_complete =
+                                           std::move(on_complete)](const SaveResult& result) {
+        SpoolmanManager::invalidate_identity(original_id);
+        SpoolmanManager::invalidate_identity(edited_id);
+        SpoolmanManager::invalidate_identity(result.new_spool_id);
+        if (on_complete) {
+            SaveResult out = result;
+            out.made_vendor = made_vendor_;
+            out.made_filament = made_filament_;
+            on_complete(out);
+        }
+    };
     on_complete = std::move(invalidating);
 
     // UnlinkLocalOnly never touches Spoolman: the lane stops being tracked and
@@ -262,11 +275,12 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
         const double initial_weight =
             edited.total_weight_g > 0 ? static_cast<double>(edited.total_weight_g) : 1000.0;
 
-        const NewFilament filament = new_filament_for(original, edited);
+        const NewFilament filament = new_filament_for(original, edited, record_name_);
         resolve_filament(
             edited.brand, filament,
             [this, weight, initial_weight, on_complete](int vendor_id, int filament_id) {
-                nlohmann::json payload;
+                nlohmann::json payload =
+                    new_spool_fields_ ? *new_spool_fields_ : nlohmann::json::object();
                 payload["filament_id"] = filament_id;
                 payload["initial_weight"] = initial_weight;
                 if (weight > 0.0f) {
@@ -363,7 +377,7 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
             return;
         }
 
-        NewFilament filament = new_filament_for(original, edited);
+        NewFilament filament = new_filament_for(original, edited, record_name_);
         filament.replaces_filament_of_spool = spool_id;
         const std::string color_words =
             spoolman::color_words(filament.color_hex, filament.multi_color_hexes);
@@ -466,11 +480,11 @@ void SpoolmanSlotSaver::update_weight(int spool_id, float weight_g,
 
 void SpoolmanSlotSaver::find_or_create_vendor(const std::string& vendor_name,
                                               VendorCallback on_found, ErrorCallback on_error) {
-    const std::string needle = helix::text_io::to_lower(vendor_name);
+    const std::string needle = spoolman::normalized_name(vendor_name);
     api_->spoolman().get_spoolman_vendors(
         [this, vendor_name, needle, on_found, on_error](const std::vector<VendorInfo>& vendors) {
             for (const auto& v : vendors) {
-                if (helix::text_io::to_lower(v.name) == needle) {
+                if (spoolman::normalized_name(v.name) == needle) {
                     spdlog::debug("[SpoolmanSlotSaver] Reusing vendor '{}' -> id={}", v.name, v.id);
                     if (on_found)
                         on_found(v.id);
@@ -482,7 +496,8 @@ void SpoolmanSlotSaver::find_or_create_vendor(const std::string& vendor_name,
             spdlog::info("[SpoolmanSlotSaver] Creating vendor '{}'", vendor_name);
             api_->spoolman().create_spoolman_vendor(
                 payload,
-                [on_found](const VendorInfo& info) {
+                [this, on_found](const VendorInfo& info) {
+                    made_vendor_ = true;
                     if (on_found)
                         on_found(info.id);
                 },
@@ -513,7 +528,9 @@ const SpoolInfo* SpoolmanSlotSaver::find_unheld_spool(const std::vector<SpoolInf
         return wanted_list.empty()
                    ? list.empty() && !wanted_color.empty() &&
                          spoolman::normalize_color_hex(spool.color_hex) == wanted_color
-                   : list == wanted_list;
+                   : list == wanted_list &&
+                         color_mode::to_spoolman_direction(spool.multi_color_direction) ==
+                             color_mode::to_spoolman_direction(filament.multi_color_direction);
     };
     const SpoolInfo* best = nullptr;
     // A spool of unknown weight sorts after every known one.
@@ -652,8 +669,9 @@ void SpoolmanSlotSaver::post_filament(int vendor_id, const NewFilament& filament
     if (!mat_info || mat_info->density_g_cm3 <= 0.0f) {
         mat_info = filament::find_material(filament.material);
     }
-    payload["density"] =
-        (mat_info && mat_info->density_g_cm3 > 0.0f) ? mat_info->density_g_cm3 : 1.24;
+    payload["density"] = record_density_ > 0                            ? record_density_
+                         : (mat_info && mat_info->density_g_cm3 > 0.0f) ? mat_info->density_g_cm3
+                                                                        : 1.24;
     payload["diameter"] = filament_diameter_mm_;
     spdlog::info("[SpoolmanSlotSaver] Creating filament '{}' "
                  "(vendor={}, material={}, color={}, extruder={}, bed={})",
@@ -661,7 +679,8 @@ void SpoolmanSlotSaver::post_filament(int vendor_id, const NewFilament& filament
                  filament.extruder_temp, filament.bed_temp);
     api_->spoolman().create_spoolman_filament(
         payload,
-        [on_found](const FilamentInfo& info) {
+        [this, on_found](const FilamentInfo& info) {
+            made_filament_ = true;
             if (on_found)
                 on_found(info.id);
         },

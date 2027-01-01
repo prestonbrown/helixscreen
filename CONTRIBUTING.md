@@ -21,7 +21,7 @@ git clone https://github.com/prestonbrown/helixscreen.git
 cd helixscreen
 git submodule update --init --recursive
 make setup              # Installs pre-commit hook + commit template
-make -j                 # Builds the binary (not tests — see Makefile)
+make                    # Builds the binary (not tests — see Makefile)
 ./build/bin/helix-screen --test -vv
 ```
 

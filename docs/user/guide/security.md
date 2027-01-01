@@ -41,9 +41,9 @@ Auto-lock only engages after the display has actually gone idle (dimmed or slept
 
 ### Locking manually
 
-You can also lock the screen instantly at any time using the **Lock Screen** widget on the Home dashboard. Add it from the Widget Catalog: long-press the widget grid to enter Edit Mode, long-press an empty area, and pick it out of the **System** category. One tap locks the screen and shows the keypad.
+You can also lock the screen instantly at any time using the **Lock Screen** widget on the Home dashboard. Add it from the Widget Catalog: long-press the widget grid to enter [Edit Mode](home-edit-mode.md), tap the **+** button, and pick **Lock Screen** from the **System** category. One tap locks the screen and shows the keypad.
 
-The Lock widget shows a closed padlock when a PIN is set and an open padlock when one isn't. If you tap it while no PIN is set, it opens the Security settings so you can create one instead.
+The widget is grayed out while no PIN is set. Tapping it then opens the Security settings so you can create one.
 
 ---
 
@@ -58,11 +58,24 @@ When locked, a full-screen overlay covers the UI with a numeric keypad:
 - Use the **backspace** key to correct a mistake.
 - If the PIN is wrong, a brief error message appears and you can try again.
 
-**Too many wrong PINs.** The first four wrong PINs cost nothing. The fifth makes the screen wait 30 seconds before it takes another PIN, and each wrong PIN after that doubles the wait, up to 15 minutes. The lock screen counts the wait down and ignores the keypad until it ends, even for the right PIN. Your next right PIN clears the count. PINs typed on the printer's own screen and PINs typed from a browser (Screen Sharing, or Web Setup) are counted apart, so someone guessing from a browser never makes you wait at the printer. A right PIN from either place clears both counts. The counts cover every place a PIN is asked for: the lock screen, Change PIN and Remove PIN, and Web Setup. Restarting HelixScreen does not clear it: the wait starts over from the beginning. Because the wait never goes past 15 minutes, you can always get back in with the right PIN.
+**Too many wrong PINs.**
+
+- The first four wrong PINs cost nothing.
+- The fifth makes the screen wait 30 seconds before it takes another PIN. Each wrong PIN after that doubles the wait, up to 15 minutes.
+- While it waits, the lock screen counts down and ignores the keypad, even for the right PIN.
+- The next right PIN clears the count. Restarting HelixScreen does not: the wait starts over from the beginning.
+- The count covers every place a PIN is asked for: the lock screen, **Change PIN**, **Remove PIN** and Web Setup.
+- PINs typed on the printer's screen and PINs typed from a browser (Screen Sharing or Web Setup) are counted apart, so someone guessing from a browser never makes you wait at the printer. A right PIN from either place clears both counts.
+
+Because the wait never goes past 15 minutes, you can always get back in with the right PIN.
 
 Entering fewer than 4 digits and tapping the checkmark shows a "PIN must be at least 4 digits" reminder rather than counting it as a wrong attempt.
 
-**Emergency Stop stays available.** Whenever a print is running or paused, a red Emergency Stop button appears in the top-right corner of the lock screen, so you can always halt the printer in an emergency without unlocking it first. When the printer is idle there's nothing to stop, so the button isn't shown.
+**Emergency Stop stays available.** While a print is preparing, running or paused, a red Emergency Stop button sits in the top-right corner of the lock screen. You can halt the printer without unlocking it.
+
+- **Hold it for 2 seconds.** A ring fills while you hold, so a stray tap stops nothing.
+- Letting go early cancels. If the print ends while you hold, nothing is stopped.
+- When the printer is idle the button is hidden, unless **Settings > Safety & Alerts > Always show E-Stop** is on.
 
 ---
 

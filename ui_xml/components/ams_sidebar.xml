@@ -98,7 +98,7 @@
       <bind_flag_if_eq subject="ams_sidebar_mounted_shown" flag="hidden" ref_value="0"/>
     </text_body>
     <!-- What is loaded: the strip names the position and the filament. A tap
-         opens the loaded lane's spool (or the spool picker when it links none);
+         opens the loaded lane's spool (or My Spools when it links none);
          with nothing loaded the card takes no taps. -->
     <ams_loaded_card name="current_loaded_card">
       <bind_flag_if_eq subject="ams_filament_loaded" flag="clickable" ref_value="1"/>

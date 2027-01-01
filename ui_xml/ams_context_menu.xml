@@ -188,9 +188,9 @@
           <!-- Group heading — see col_filament's. -->
           <!-- DUPLICATE_NAME_OK: ContextMenu searches per column, lv_obj_find_by_name(col, ...) — the base class iterates arbitrary columns and cannot know per-column names -->
           <context_menu_column_heading name="col_heading" text="Spool Info"/>
-          <!-- Select Spool Button (Spoolman quick-assign, shown when Spoolman is configured) -->
+          <!-- Choose Spool: My Spools for this lane, shown when the printer has a spool source -->
           <ui_button name="btn_spoolman"
-                     height="#button_height_sm" icon="spoolman" text="Select Spool" variant="ghost" clickable="true"
+                     height="#button_height_sm" icon="spoolman" text="Choose Spool" variant="ghost" clickable="true"
                      style_flex_main_place="start">
             <bind_flag_if_eq subject="ams_slot_spoolman_shown" flag="hidden" ref_value="0"/>
             <event_cb trigger="clicked" callback="ams_context_spoolman_cb"/>

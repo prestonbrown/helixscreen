@@ -172,8 +172,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Spool list: an unknown weight reads Unknown, never -1 g or 0 g",
+TEST_CASE_METHOD(LVGLUITestFixture, "Spool list: an unknown weight is left out, never -1 g or 0 g",
                  "[spool_source][spoolman_list_view]") {
     helix::ui::SpoolmanListView view;
     lv_obj_t* container = lv_obj_create(test_screen());
@@ -184,24 +183,20 @@ TEST_CASE_METHOD(LVGLUITestFixture,
                   0);
     process_lvgl(50);
 
-    const auto row_text = [&](int id, const char* label) {
+    const auto detail_of = [&](int id) {
         for (uint32_t i = 0; i < lv_obj_get_child_count(container); ++i) {
             lv_obj_t* row = lv_obj_get_child(container, i);
             if (!lv_obj_is_hidden(row) &&
                 static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))) == id) {
-                return text_of(lv_obj_find_by_name(row, label));
+                return text_of(lv_obj_find_by_name(row, "row_detail"));
             }
         }
         return std::string("<no row>");
     };
-    CHECK(row_text(1, "weight_text") == "750 g");
-    CHECK(row_text(1, "percent_text") == "75%");
-    // Rounded to the nearest, as the lane editor's picker states it.
-    CHECK(row_text(3, "percent_text") == "39%");
-    CHECK(row_text(2, "weight_text") != "-1 g");
-    CHECK(row_text(2, "weight_text") != "0 g");
-    CHECK(row_text(2, "weight_text") == "Unknown");
-    CHECK(row_text(2, "percent_text").empty());
+    CHECK(detail_of(1) == "#1 \xC2\xB7 750 g \xC2\xB7 75%");
+    // Rounded to the nearest, as every list states it.
+    CHECK(detail_of(3) == "#3 \xC2\xB7 388 g \xC2\xB7 39%");
+    CHECK(detail_of(2) == "#2");
 }
 
 namespace {
@@ -325,7 +320,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         settle(*this);
         REQUIRE(widget("context_menu") != nullptr);
         // The registry sets no active spool, prints no labels and copies no spools.
-        for (const char* gone : {"btn_set_active", "btn_print_label", "btn_duplicate"}) {
+        for (const char* gone : {"btn_print_label", "btn_duplicate"}) {
             CAPTURE(gone);
             REQUIRE(widget(gone) != nullptr);
             CHECK(lv_obj_is_hidden(widget(gone)));
@@ -340,7 +335,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.push();
     settle(*this);
     CHECK(row_of(5) == nullptr);
-    CHECK(row_of(3) != nullptr);
+    REQUIRE(row_of(3) != nullptr);
+    // A tap on a row of the reloaded list opens the menu of the spool it shows.
+    lv_obj_send_event(row_of(4), LV_EVENT_CLICKED, nullptr);
+    settle(*this);
+    CHECK(text_of(widget("spool_detail_label")).rfind("#4 ", 0) == 0);
 
     panel.on_deactivating(DeactivateReason::NavigateAway);
     const int reads_when_closed = printer.reads;

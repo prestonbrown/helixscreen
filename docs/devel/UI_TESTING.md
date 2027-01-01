@@ -175,7 +175,7 @@ Two fixtures in `tests/ui/conftest.py`:
 Run with the repo's venv, not bare `python3` (it lacks pytest):
 
 ```bash
-make -j                                        # build the binary tests/ui/ drives
+make                                           # build the binary tests/ui/ drives
 make test-ui-pytest                            # full suite, via .venv
 # or directly:
 ./.venv/bin/python -m pytest tests/ui/ -v
@@ -183,7 +183,7 @@ make test-ui-pytest                            # full suite, via .venv
 
 `make test-ui-pytest` (not `make test-ui` — that name is already the in-process
 Catch2 `[navigation],[theme],[wizard]` convenience target, see `mk/tests.mk`) fails
-with a clear message pointing at `make venv-setup` or `make -j` if the venv or the
+with a clear message pointing at `make venv-setup` or `make` if the venv or the
 binary is missing, rather than an opaque pytest error.
 
 `HelixApp` boots the same way `scripts/screenshot.sh` does — `--test --skip-wizard

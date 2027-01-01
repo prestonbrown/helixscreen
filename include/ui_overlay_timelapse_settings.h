@@ -70,18 +70,14 @@ class TimelapseSettingsOverlay : public OverlayBase {
         api_ = api;
     }
 
-    /**
-     * @brief Update settings to Moonraker
-     *
-     * A successful save also refreshes the printer's global timelapse setting.
-     */
-    void save_settings();
-
   private:
     /**
      * @brief Fetch current settings from Moonraker
      */
     void fetch_settings();
+
+    /// Writes the one setting the user touched; @p on_saved runs on the main thread.
+    void save_value(const char* key, const std::string& value, std::function<void()> on_saved = {});
 
     /// Show the timelapse macro card when Klipper lacks TIMELAPSE_TAKE_FRAME
     void refresh_macro_card();
@@ -108,10 +104,8 @@ class TimelapseSettingsOverlay : public OverlayBase {
     SubjectManager subjects_; // declared ahead: tears down after the subject it owns
     /// 0 = Layer, 1 = Hyperlapse: picks which mode description shows.
     helix::Subject mode_index_{};
-
-    // Current settings (loaded from API)
-    TimelapseSettings current_settings_;
-    bool settings_loaded_ = false;
+    /// 1 when the Moonraker host is too small to render safely: shows the warning.
+    helix::Subject small_host_{};
 
     // Widget references
     lv_obj_t* enable_switch_ = nullptr;

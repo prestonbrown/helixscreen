@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
+#include "ui_pa_pattern_overlay.h"
 #include "ui_wall_speed_test_overlay.h"
 
 #include "../test_fixtures.h"
@@ -226,7 +227,7 @@ class JobHistory : public MoonrakerHistoryAPI {
     bool answers = true;
 };
 
-/// The printer's database entry of the run, and its job history.
+/// The printer's database entry of a test's run, and its job history.
 class RunApi : public MoonrakerAPIMock {
   public:
     RunApi(MoonrakerClientMock& client, PrinterState& state)
@@ -234,7 +235,7 @@ class RunApi : public MoonrakerAPIMock {
     void database_get_item(const std::string&, const std::string& key,
                            helix::SharedCallback<void(const json&)> on_success,
                            ErrorCallback on_error) override {
-        if (key == "wall_speed_run") {
+        if (key == "wall_speed_run" || key == "pressure_advance_run") {
             if (answers && !run.is_null()) {
                 on_success(run);
             } else {
@@ -246,22 +247,33 @@ class RunApi : public MoonrakerAPIMock {
     }
     void database_post_item(const std::string&, const std::string& key, const json& value,
                             helix::SharedCallback<void()>, ErrorCallback) override {
-        if (key == "wall_speed_run") {
+        if (key == "wall_speed_run" || key == "pressure_advance_run") {
             run = value;
         }
     }
     void database_delete_item(const std::string&, const std::string& key,
                               helix::SharedCallback<void()>, ErrorCallback) override {
-        if (key == "wall_speed_run") {
+        if (key == "wall_speed_run" || key == "pressure_advance_run") {
             run = nullptr;
         }
     }
     MoonrakerHistoryAPI& history() override {
         return jobs;
     }
+    void execute_gcode(const std::string& gcode, SuccessCallback on_success, ErrorCallback,
+                       uint32_t, bool, SuccessCallback, bool, bool) override {
+        const std::string set = "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=";
+        if (gcode.rfind(set, 0) == 0) {
+            sent_k = std::atof(gcode.c_str() + set.size());
+        }
+        if (on_success) {
+            on_success();
+        }
+    }
     json run;
     bool answers = true;
     JobHistory jobs;
+    std::optional<double> sent_k;
 };
 
 const std::string kFile = "helix_wall_speed_test.gcode";
@@ -490,6 +502,58 @@ TEST_CASE_METHOD(RunFixture, "Wall speed test: only the part that printed as lab
         ready();
         CHECK(offers_none());
     }
+}
+
+// The file sets a value per V and the printer's own in its last lines, which a canceled print never
+// reaches: left there, a test value would run every print after it.
+TEST_CASE_METHOD(RunFixture, "Pressure advance test: a print cut short gets the printer's own back",
+                 "[pa_pattern][calibration]") {
+    struct Screen : helix::ui::PaPatternOverlay {
+        ~Screen() override {
+            deinit_subjects();
+        }
+    };
+    screen.reset();
+    const std::string file = "helix_pressure_advance_test.gcode";
+    const auto report = [&](const char* now, double k, double speed = 1.0) {
+        status({{"print_stats", {{"state", now}, {"filename", file}, {"print_duration", 20}}},
+                {"gcode_move", {{"speed_factor", speed}, {"extrude_factor", 1.0}}},
+                {"extruder", {{"pressure_advance", k}}}});
+    };
+    const auto past = [&](PrintJobStatus how) {
+        history(how, 5000.0);
+        api_mock->jobs.jobs.front().filename = file;
+    };
+    const auto [end, how, live, expected] =
+        GENERATE(table<const char*, PrintJobStatus, double, double>(
+            {{"cancelled", PrintJobStatus::CANCELLED, 0.02, 0.036},
+             {"error", PrintJobStatus::ERROR, 0.02, 0.036},
+             {"complete", PrintJobStatus::COMPLETED, 0.02, 0.02},
+             {"cancelled", PrintJobStatus::CANCELLED, 0.07, 0.07}})); // set by somebody since
+    const bool watched = GENERATE(true, false);
+    CAPTURE(end, live, watched);
+    api_mock->run = {{"values", {0.0, 0.01, 0.02, 0.03, 0.04}},
+                     {"material", "PLA"},
+                     {"job_start", 5000.0},
+                     {"extruder", "extruder"},
+                     {"own_pressure_advance", 0.036}};
+    if (watched) {
+        past(PrintJobStatus::IN_PROGRESS);
+        report("printing", 0.02);
+    } else {
+        past(how);
+        report(end, live);
+    }
+    Screen pa;
+    pa.on_printer_ready();
+    drain();
+    if (watched) {
+        // Nothing to judge once the speed was changed, and the value is owed all the same.
+        report("printing", 0.02, GENERATE(1.0, 1.5));
+        past(how);
+        report(end, live);
+    }
+    CHECK(api_mock->sent_k.value_or(live) == Catch::Approx(expected));
 }
 
 // The preset sets the nozzle and bed temperature, so without lanes it has to follow the spool.

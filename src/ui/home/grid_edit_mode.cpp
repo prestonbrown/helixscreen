@@ -1168,14 +1168,22 @@ void GridEditMode::configure_selected_widget() {
     }
 
     auto* widget = static_cast<PanelWidget*>(raw);
+    const std::string widget_id = selected_widget_id();
+    widget->set_rebuild_request([this, token = lifetime_.token(), widget_id] {
+        if (!token.expired()) {
+            rebuild_configured_tile(widget_id);
+        }
+    });
     if (open_tile_settings(*widget) || !widget->on_edit_configure()) {
         return;
     }
+    rebuild_configured_tile(widget_id);
+}
 
-    // Save widget ID so we can re-select it after rebuild
-    const char* name = lv_obj_get_name(selected_);
-    std::string widget_id = name ? name : "";
-
+void GridEditMode::rebuild_configured_tile(const std::string& widget_id) {
+    if (!active_ || !container_) {
+        return;
+    }
     spdlog::info("[GridEditMode] Widget '{}' configured, rebuilding", widget_id);
 
     // Deselect and rebuild; the widget comes back selected.

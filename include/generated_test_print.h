@@ -40,6 +40,11 @@ struct GeneratedPrint : MachineSetup {
     double max_velocity_mm_s = 0.0;
     /// The part fan's speed for this material (fan_percent_for()).
     int fan_percent = 100;
+    /// What the user's slicer prints outer walls at; 0: unknown.
+    double outer_wall_mm_s = 0.0;
+    double outer_wall_accel_mm_s2 = 0.0;
+    /// The pressure advance to put back at the end; nullopt: unknown, and the file changes none.
+    std::optional<double> pressure_advance;
 };
 
 /// What a screen tells about a print before it starts, and when its result can be read.
@@ -92,9 +97,17 @@ inline constexpr double kCharWidth = 0.55;
 [[nodiscard]] double text_width(std::string_view text, double height);
 /// Appends the strokes of @p text (digits and a point) with its lower left corner at (x, y).
 void add_text(std::vector<Stroke>& out, std::string_view text, double x, double y, double height);
-/// Where a stencil of the digit @p c, drawn by add_text() at the same place, keeps a bridge: the
-/// middle of a stroke around each closed part of 0, 6, 8 and 9, which would otherwise come loose.
-[[nodiscard]] std::vector<Point> stencil_bridges(char c, double x, double y, double height);
 [[nodiscard]] double stroke_length(const Stroke& s);
+
+/// @p text (digits and a point) on the bare plate in front of the part's edge at @p edge_y,
+/// centered between @p x_min and @p x_max: @p height tall, or as tall as it fits. @p w is the width
+/// of its lines and of the part's. Every digit hangs on the part by a leg, so both come off as one
+/// piece.
+[[nodiscard]] std::vector<Stroke> hanging_text(std::string_view text, double x_min, double x_max,
+                                               double edge_y, double height, double w);
+/// What hanging_text() needs in front of the edge besides the text's height.
+[[nodiscard]] double hanging_text_room(double w);
+/// How wide hanging_text() is at @p height, its outer lines included.
+[[nodiscard]] double hanging_text_width(std::string_view text, double height, double w);
 
 } // namespace helix::tuning

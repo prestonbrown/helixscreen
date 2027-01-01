@@ -10,9 +10,9 @@ Tap the **gear icon** in the navigation bar to open Settings. It's a single list
 
 | Page | What's in it |
 |------|--------------|
-| [Display](settings/display.md) | Screen rotation, UI scale, brightness, screen dim, display sleep, screensaver, sleep while printing |
-| [Appearance](settings/appearance.md) | Dark mode, color themes and the theme editor, Glass Effects, animations, widget labels, and how the printer is drawn (toolhead picture, G-code preview, Z labels, bed mesh view) |
-| [Touch & Input](settings/touch-input.md) | Touch calibration, touch points, scroll and long-press feel, home screen editing, scroll buttons, and on Android the keyboard and navigation bar |
+| [Display](settings/display.md) | Screen rotation, UI scale, brightness, screen dim, display sleep, screensaver, sleep while printing, chamber light off with the screen |
+| [Appearance](settings/appearance.md) | Dark mode, color themes and the theme editor, Glass Effects, animations, widget labels, speed and temperature units, and how the printer is drawn (toolhead picture, tool numbers, G-code preview, bed mesh view) |
+| [Touch & Input](settings/touch-input.md) | Touch calibration, touch points, scroll and long-press feel, home screen editing, number pad layout, scroll buttons, hardware keyboard, and on Android the keyboard and navigation bar |
 | [Sound](settings/sound.md) | Sounds on or off, volume, button sounds, sound theme, output device, sound preview. Only shown when HelixScreen finds a speaker or buzzer |
 
 **Printer** is about the printer the screen drives and the hardware around it.
@@ -22,9 +22,9 @@ Tap the **gear icon** in the navigation bar to open Settings. It's a single list
 | Page | What's in it |
 |------|--------------|
 | [Printer](home-panel.md#printer-manager) | Opens the Printer Manager: the printer's name, its picture, the model HelixScreen recorded, software versions, detected hardware, and Manage Printers. The same screen opens when you tap the printer picture on the Home screen |
-| [Printing](settings/printing.md) | Machine limits, motion, toolhead nozzle size and flow type, retraction, enclosure, filament system, Spoolman (with spool switching, label printer and barcode scanner), material temperatures, print cost, cold load and unload, cooling the nozzle after a filament change, confirming tool changes, timelapse, macro buttons |
+| [Printing](settings/printing.md) | Machine limits, motion, toolhead nozzle size and flow type, retraction, enclosure, bed plate, filament system, Spoolman (with spool switching, label printer and barcode scanner), material temperatures, print cost, cold load and unload, cooling the nozzle after a filament change, confirming tool changes, Z offset by material, timelapse, power-loss recovery, pressure advance add-ons, macro buttons |
 | [Devices](settings/devices.md) | Hardware health, camera, print photos, fans, sensors, [LED settings](settings/led-settings.md), power devices |
-| [Safety & Alerts](settings/safety.md) | Always show E-Stop, E-Stop confirmation, cancel escalation, macro confirmation, spaghetti detection, Bed Clear Check, holding slicer prints that do not fit, print completion alert, on-screen alerts |
+| [Safety & Alerts](settings/safety.md) | Always show E-Stop, E-Stop confirmation, cancel escalation, confirmations for macros, test prints, motors off and shutdown, spaghetti detection, Bed Clear Check, holding slicer prints that do not fit, print completion alert, on-screen alerts |
 | [Connection](settings/connection.md) | Wi-Fi and Ethernet, your printers, the Moonraker address, the API key, Screen Sharing |
 
 **HelixScreen** is about the app itself.
@@ -33,7 +33,7 @@ Tap the **gear icon** in the navigation bar to open Settings. It's a single list
 
 | Page | What's in it |
 |------|--------------|
-| [Language & Time](settings/language-time.md) | Language, timezone, 12 or 24-hour clock |
+| [Language & Time](settings/language-time.md) | Language, timezone, 12 or 24-hour clock, date order |
 | [System](settings/system.md) | Screen lock PIN, storage, firmware update, performance, usage data, log level, restart, factory reset |
 | [Updates](settings/updates.md) | Update channel, checking for and installing updates. Shows a note instead when your firmware handles updates. Hidden when this install has update checks turned off |
 | **Plugins** | The plugins loaded into HelixScreen. This row only appears when at least one plugin is loaded, so most installs never show it |

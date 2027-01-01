@@ -14,20 +14,43 @@
 
 #include "axis_move.h"
 #include "json_fwd.h"
+#include "moonraker_types.h"
 #include "printer_detector.h"
 #include "printer_motion_state.h"
 #include "printer_profile_state.h"
 #include "probe_sensor_types.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace helix {
 class ToolState;
 }
 
 namespace helix::zoffset_cal {
+
+/// The commands whose manual probe the Z-offset page may take over: every one
+/// calibration_command() sends.
+inline constexpr std::string_view kProbeCalibrate = "PROBE_CALIBRATE";
+inline constexpr std::string_view kEndstopCalibrate = "Z_ENDSTOP_CALIBRATE";
+inline constexpr std::string_view kCartographerCalibrate = "CARTOGRAPHER_SCAN_CALIBRATE";
+inline constexpr std::string_view kBeaconCalibrate = "BEACON_CALIBRATE";
+inline constexpr std::string_view kEddyCalibrate = "PROBE_EDDY_CURRENT_CALIBRATE";
+inline constexpr std::array<std::string_view, 5> kZOffsetCalibrateCommands = {
+    kProbeCalibrate, kEndstopCalibrate, kCartographerCalibrate, kBeaconCalibrate, kEddyCalibrate};
+
+/**
+ * @brief Whether a Z offset calibration is what started the running manual probe
+ *
+ * Klipper's status does not say, so this reads Moonraker's console history
+ * (oldest first). The newest command a client sent that is not an adjustment,
+ * temperature or move line has to be one of kZOffsetCalibrateCommands. Anything
+ * else, a macro included, may have started a probe of its own.
+ */
+bool z_offset_calibration_started(const std::vector<GcodeStoreEntry>& store);
 
 /// Which part of the head the calibration reads at the starting XY.
 enum class ReadingPoint {

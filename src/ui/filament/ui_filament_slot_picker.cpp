@@ -40,9 +40,7 @@ HELIX_PSRAM_BSS helix::Subject s_offer_auto{};
 HELIX_PSRAM_BSS helix::Subject s_auto_selected{};
 HELIX_PSRAM_BSS helix::Subject s_auto_text{};
 HELIX_PSRAM_BSS char s_auto_text_buf[48];
-HELIX_PSRAM_BSS helix::Subject s_has_extra{};
-HELIX_PSRAM_BSS helix::Subject s_extra_text{};
-HELIX_PSRAM_BSS char s_extra_text_buf[96];
+HELIX_PSRAM_BSS helix::Subject s_extra_count{};
 HELIX_PSRAM_BSS helix::Subject s_has_cancel{};
 HELIX_PSRAM_BSS helix::Subject s_cancel_text{};
 HELIX_PSRAM_BSS char s_cancel_text_buf[64];
@@ -67,9 +65,17 @@ IndexedSubjectPool s_row_selected{"filament_picker_row", IndexedSubjectPool::Typ
 IndexedSubjectPool s_row_lane{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_lane"};
 IndexedSubjectPool s_row_warn{"filament_picker_row", IndexedSubjectPool::Type::Int, 0, "_warn"};
 
+// Per row naming no slot: filament_picker_extra_<i>_text and so on.
+IndexedSubjectPool s_extra_text{"filament_picker_extra", IndexedSubjectPool::Type::String, 96,
+                                "_text"};
+IndexedSubjectPool s_extra_note{"filament_picker_extra", IndexedSubjectPool::Type::String, 128,
+                                "_note"};
+IndexedSubjectPool s_extra_off{"filament_picker_extra", IndexedSubjectPool::Type::Int, 0, "_off"};
+
 IndexedSubjectPool* const s_pools[] = {
     &s_row_label,  &s_row_material, &s_row_reason, &s_row_color, &s_row_colors,
-    &s_row_finish, &s_row_selected, &s_row_lane,   &s_row_warn,  &s_row_translucent};
+    &s_row_finish, &s_row_selected, &s_row_lane,   &s_row_warn,  &s_row_translucent,
+    &s_extra_text, &s_extra_note,   &s_extra_off};
 
 /// The picker on screen; the XML callbacks are global, so they reach it here.
 FilamentSlotPicker* s_shown = nullptr;
@@ -86,9 +92,7 @@ void init_subjects() {
             UI_MANAGED_SUBJECT_INT(s_auto_selected, 0, "filament_picker_auto_selected", s_subjects);
             UI_MANAGED_SUBJECT_STRING(s_auto_text, s_auto_text_buf, "", "filament_picker_auto_text",
                                       s_subjects);
-            UI_MANAGED_SUBJECT_INT(s_has_extra, 0, "filament_picker_has_extra", s_subjects);
-            UI_MANAGED_SUBJECT_STRING(s_extra_text, s_extra_text_buf, "",
-                                      "filament_picker_extra_text", s_subjects);
+            UI_MANAGED_SUBJECT_INT(s_extra_count, 0, "filament_picker_extra_count", s_subjects);
             UI_MANAGED_SUBJECT_INT(s_has_cancel, 0, "filament_picker_has_cancel", s_subjects);
             UI_MANAGED_SUBJECT_STRING(s_cancel_text, s_cancel_text_buf, "",
                                       "filament_picker_cancel_text", s_subjects);
@@ -192,7 +196,11 @@ void FilamentSlotPicker::show_impl(lv_obj_t* parent, lv_obj_t* trigger,
 
     if (lv_obj_t* card = lv_obj_find_by_name(backdrop_, "filament_picker_card")) {
         fit_card_width(card);
-        position_card(card);
+        if (options.centered) {
+            lv_obj_center(card);
+        } else {
+            position_card(card);
+        }
     }
 
     // Outline the trigger while the picker is open.
@@ -211,8 +219,16 @@ void FilamentSlotPicker::publish(const Options& options, const std::vector<std::
     lv_subject_set_int(&s_offer_auto, options.offer_auto ? 1 : 0);
     lv_subject_set_int(&s_auto_selected, options.offer_auto && current_selection_.is_auto ? 1 : 0);
     lv_subject_set_string(&s_auto_text, lv_tr("Auto"));
-    lv_subject_set_int(&s_has_extra, options.extra_choice.empty() ? 0 : 1);
-    lv_subject_set_string(&s_extra_text, options.extra_choice.c_str());
+    const std::size_t extras = std::min(options.extra_choices.size(), kMaxExtraRows);
+    for (IndexedSubjectPool* pool : {&s_extra_text, &s_extra_note, &s_extra_off}) {
+        pool->ensure_size(extras);
+    }
+    for (std::size_t k = 0; k < extras; ++k) {
+        const Choice& choice = options.extra_choices[k];
+        s_extra_text.set_string(k, choice.text);
+        s_extra_note.set_string(k, choice.note);
+        s_extra_off.set_int(k, choice.disabled ? 1 : 0);
+    }
     lv_subject_set_int(&s_has_cancel, options.cancel_choice.empty() ? 0 : 1);
     lv_subject_set_string(&s_cancel_text, options.cancel_choice.c_str());
 
@@ -235,7 +251,8 @@ void FilamentSlotPicker::publish(const Options& options, const std::vector<std::
                    ? 1
                    : 0);
     }
-    // Last: the count rebuilds the rows, which then bind the values above.
+    // Last: a count rebuilds its rows, which then bind the values above.
+    lv_subject_set_int(&s_extra_count, static_cast<int>(extras));
     lv_subject_set_int(&s_row_count, static_cast<int>(rows_.size()));
 }
 
@@ -261,7 +278,7 @@ void FilamentSlotPicker::hide() {
 // Taps
 
 void FilamentSlotPicker::row_cb(lv_event_t* e) {
-    // The row's choice: its index, or "auto", "extra", "cancel".
+    // The row's choice: a slot row's index, "x<index>" for an extra row, "auto" or "cancel".
     const char* choice = static_cast<const char*>(lv_event_get_user_data(e));
     if (s_shown && choice) {
         s_shown->on_row(choice);
@@ -282,8 +299,9 @@ void FilamentSlotPicker::on_row(const char* choice) {
     }
     if (std::strcmp(choice, "auto") == 0) {
         sel.is_auto = true;
-    } else if (std::strcmp(choice, "extra") == 0) {
+    } else if (choice[0] == 'x') {
         sel.is_extra = true;
+        sel.extra_index = static_cast<int>(std::strtol(choice + 1, nullptr, 10));
     } else {
         const long k = std::strtol(choice, nullptr, 10);
         if (k < 0 || static_cast<std::size_t>(k) >= rows_.size()) {
@@ -322,8 +340,10 @@ void FilamentSlotPicker::fit_card_width(lv_obj_t* card) {
         }
     };
     collect(card);
-    if (lv_obj_t* rows = lv_obj_find_by_name(card, "filament_picker_rows")) {
-        collect(rows);
+    for (const char* list : {"filament_picker_rows", "filament_picker_extras"}) {
+        if (lv_obj_t* rows = lv_obj_find_by_name(card, list)) {
+            collect(rows);
+        }
     }
     // Each slot row's position label and material, which line up as columns.
     struct RowColumns {

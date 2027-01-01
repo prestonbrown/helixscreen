@@ -601,9 +601,8 @@ void PaNonlinearOverlay::refresh() {
         lv_subject_set_int(&value_hl_, -1);
         lv_subject_set_string(&pass_title_, lv_tr("All passes done"));
         lv_subject_set_string(&pass_hint_,
-                              lv_tr("Save writes these values to the extruder's config section "
-                                    "and restarts Klipper. Keep runs them until the next "
-                                    "restart."));
+                              lv_tr("Save writes these values to the extruder's config section. "
+                                    "Keep runs them until the next restart."));
         lv_subject_set_int(&correcting_, 0);
         refresh_towers();
         return;

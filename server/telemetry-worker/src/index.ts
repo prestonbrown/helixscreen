@@ -3,6 +3,8 @@
 
 import { mapEventToDataPoints } from "./analytics";
 import { fillEnvelopeFromBatch } from "./envelope";
+import { CORS_HEADERS, json } from "./http";
+import { batchTag, dropDeletedDevices, handleDeletions, isDeletionPath, purgeOldDoneMarkers, type DeletionEnv } from "./deletions";
 import { applyErrorCap, purgeOldTallies, r2TallyStore } from "./flood_cap";
 import {
   executeQuery,
@@ -81,7 +83,7 @@ interface AnalyticsEngineDataset {
   }): void;
 }
 
-interface Env extends LoopEnv {
+interface Env extends LoopEnv, DeletionEnv {
   TELEMETRY_BUCKET: R2Bucket;
   INGEST_API_KEY: string; // Cloudflare secret: wrangler secret put INGEST_API_KEY
   ADMIN_API_KEY: string; // Cloudflare secret: wrangler secret put ADMIN_API_KEY (for analytics)
@@ -193,19 +195,6 @@ export function deriveFeatureAdoption(
 export function configuredFeature(id: string, res: unknown) {
   const { devices, reported } = toYesNo(res, "devices", "off");
   return { id, devices, reported, adoption_rate: reported > 0 ? Number(devices) / reported : null };
-}
-
-const CORS_HEADERS: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-API-Key",
-};
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
 }
 
 interface RawCrashRow {
@@ -358,6 +347,10 @@ export default {
       return json({ status: "healthy", git_sha: env.GIT_SHA ?? "unknown" });
     }
 
+    if (isDeletionPath(url.pathname)) {
+      return handleDeletions(request, env, url.pathname);
+    }
+
     // Event ingestion
     if (url.pathname === "/v1/events") {
       if (request.method !== "POST") {
@@ -401,15 +394,24 @@ export default {
         if (err) return json({ error: err }, 400);
       }
 
-      // Build R2 key: events/YYYY/MM/DD/{epochMs}-{random6hex}.json
+      let events: EventRecord[];
+      try {
+        events = await dropDeletedDevices(body as EventRecord[], env.TELEMETRY_BUCKET);
+      } catch {
+        return json({ error: "Failed to store events" }, 500);
+      }
+      // The same answer as a stored batch: it says nothing about who asked for deletion.
+      if (events.length === 0) return json({ status: "ok", stored: body.length });
+
+      // Build R2 key: events/YYYY/MM/DD/{epochMs}-{random6hex}-{device tag}.json
       const now = new Date();
       const yyyy = now.getUTCFullYear();
       const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
       const dd = String(now.getUTCDate()).padStart(2, "0");
-      const key = `events/${yyyy}/${mm}/${dd}/${now.getTime()}-${randomHex(3)}.json`;
+      const key = `events/${yyyy}/${mm}/${dd}/${now.getTime()}-${randomHex(3)}-${await batchTag(events)}.json`;
 
       try {
-        await env.TELEMETRY_BUCKET.put(key, JSON.stringify(body), {
+        await env.TELEMETRY_BUCKET.put(key, JSON.stringify(events), {
           httpMetadata: { contentType: "application/json" },
         });
       } catch {
@@ -418,7 +420,7 @@ export default {
 
       // One device cannot add more than its daily share of error events to the dashboards' copy.
       const capped = await applyErrorCap(
-        fillEnvelopeFromBatch(body as EventRecord[]),
+        fillEnvelopeFromBatch(events),
         utcDay(now),
         r2TallyStore(env.TELEMETRY_BUCKET),
       );
@@ -1855,6 +1857,11 @@ export default {
     ctx.waitUntil(
       purgeOldTallies(env.TELEMETRY_BUCKET, env.TELEMETRY_ANALYTICS, utcDay(new Date(event.scheduledTime))).catch((e) =>
         console.log(`${new Date().toISOString()} [caps] purge failed: ${e instanceof Error ? e.message : String(e)}`),
+      ),
+    );
+    ctx.waitUntil(
+      purgeOldDoneMarkers(env.TELEMETRY_BUCKET, new Date(event.scheduledTime)).catch((e) =>
+        console.log(`${new Date().toISOString()} [deletions] marker purge failed: ${e instanceof Error ? e.message : String(e)}`),
       ),
     );
     ctx.waitUntil(refreshReleaseIndexScheduled(env, new Date(event.scheduledTime)));

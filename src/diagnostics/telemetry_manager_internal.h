@@ -11,7 +11,9 @@
 #include "json_fwd.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace helix::telemetry_manager_detail {
 
@@ -25,6 +27,19 @@ inline constexpr const char* kDeltaKinds[] = {"panel_usage", "connection_stabili
 
 /// Longest screen, dialog or widget id sent; XML component names stay well under it.
 inline constexpr size_t kMaxScreenIdLen = 48;
+
+/// A mock printer's sessions describe a printer that does not exist, so counting
+/// them would invent devices in the fleet statistics. The user's choice is still
+/// saved as made.
+bool mock_printer_in_use();
+
+/// The uuid and salt a device identity document holds, or nullopt when it is
+/// unreadable or lacks either.
+std::optional<std::pair<std::string, std::string>> read_device_identity(const std::string& path);
+
+/// Renames @p path to "<path>.unreadable-<time>" so it is kept and not
+/// overwritten. False when it could not be renamed.
+bool set_aside_unreadable(const std::string& path);
 
 /// Strip instance suffix for aggregation (e.g., "favorite_macro:2" -> "favorite_macro")
 std::string strip_instance_suffix(const std::string& id);

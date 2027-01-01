@@ -31,10 +31,11 @@ When you run a downloaded copy of the installer, put them straight after it: `sh
 | `--standalone`, `--payload-root PATH` | For printers running the Forge-X or Z-Mod firmware mod, which manage HelixScreen themselves. Your printer's install guide says when you need them |
 | `--help` | Lists every option |
 
-Two settings go in front of `sh` instead:
+Three settings go in front of `sh` instead:
 
 - `R2_CHANNEL=beta` installs from the Beta channel: `curl -sSL https://releases.helixscreen.org/install.sh | R2_CHANNEL=beta sh`
 - `INSTALL_DIR=/path/to/helixscreen` picks the install folder on a Raspberry Pi or other generic Linux host. The last part of the path must contain `helixscreen`. Printers with a fixed install location ignore it.
+- `HELIX_ALLOW_UNSIGNED=1` installs even when the release's signature can't be checked. Not recommended. A signature that is checked and does not match still stops the install. See [Update from a Terminal](../UPGRADING.md#update-from-a-terminal).
 
 ---
 

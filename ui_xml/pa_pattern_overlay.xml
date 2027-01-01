@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The pressure advance test: labeled_test_setup, then the pick of the V with the best tip.
+     PaPatternOverlay publishes every pa_test_* subject.
+     pa_test_stage: 0 setup, 1 pick. -->
+<component>
+  <view name="pa_pattern_overlay"
+        extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_bg_opa="255"
+        style_bg_color="#card_bg" style_pad_all="0" style_pad_gap="0" style_border_width="0" scrollable="false"
+        flex_flow="column">
+    <header_bar name="overlay_header" title="Pressure advance"/>
+    <labeled_test_setup name="pa_test_setup"
+                        test="pa_test" about_text="Finds the value that keeps corners sharp with this filament."
+                        how_text="• Prints a row of Vs, each at its own value. You tap the one with the best tip."
+                        pick_text="Judge the printed Vs">
+      <text_small name="pa_test_pace"
+                  width="100%" bind_text="pa_test_pace" long_mode="wrap" style_text_font="#cal_font_detail"
+                  style_text_color="#text_muted">
+        <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+      </text_small>
+      <ui_button name="btn_pa_test_models" width="100%" text="Nonlinear model" variant="outline">
+        <bind_flag_if_eq subject="pa_test_has_models" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_pa_test_models"/>
+      </ui_button>
+    </labeled_test_setup>
+    <lv_obj name="pa_test_pick"
+            width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+            flex_flow="column" scrollable="false">
+      <bind_flag_if_not_eq subject="pa_test_stage" flag="hidden" ref_value="1"/>
+      <lv_obj name="pa_test_pick_body"
+              width="100%" height="0" flex_grow="1" style_pad_hor="#cal_page_pad_x" style_pad_ver="#space_xs"
+              style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">
+        <text_body name="pa_test_ask" width="100%" long_mode="wrap" text="Tap the last V that is filled to its tip"/>
+        <pa_tip_samples name="pa_test_samples">
+          <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+        </pa_tip_samples>
+        <pa_pattern name="pa_test_pattern"
+                    width="100%" height="0" flex_grow="1" style_text_font="#cal_font_name_bold" clickable="true">
+          <event_cb trigger="value_changed" callback="on_pa_test_v"/>
+        </pa_pattern>
+        <lv_obj name="pa_test_value_row"
+                width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
+                style_border_width="0" flex_flow="row" style_flex_cross_place="center" scrollable="false">
+          <ui_button name="btn_pa_test_minus"
+                     width="#button_height" height="#button_height" icon="minus" variant="outline">
+            <event_cb trigger="clicked" callback="on_pa_test_step" user_data="-1"/>
+          </ui_button>
+          <text_heading name="pa_test_value" width="15%" bind_text="pa_test_value" style_text_align="center"/>
+          <ui_button name="btn_pa_test_plus"
+                     width="#button_height" height="#button_height" icon="plus" variant="outline">
+            <event_cb trigger="clicked" callback="on_pa_test_step" user_data="1"/>
+          </ui_button>
+          <text_small name="pa_test_target"
+                      width="0" flex_grow="1" bind_text="pa_test_target" long_mode="wrap"
+                      style_text_font="#cal_font_detail" style_text_color="#text_muted"/>
+        </lv_obj>
+      </lv_obj>
+      <wizard_frame_footer name="pa_test_footer"
+                           back_text="Print again" back_callback="on_labeled_test_again" back_name="btn_pa_test_again"
+                           primary_subject="pa_test_save_text" primary_callback="on_pa_test_save"
+                           primary_name="btn_pa_test_save"
+                           primary_disabled_cond="pa_test_picked lt 0 or pa_test_saving eq 1"/>
+    </lv_obj>
+  </view>
+</component>

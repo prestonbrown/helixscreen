@@ -78,12 +78,12 @@ Before compiling, check for existing build processes (`pgrep -x -d' ' 'make|clan
 concurrent compilations thrash the machine.
 
 ```bash
-make -j                              # Build ONLY the program binary (not tests)
+make                                 # Build ONLY the program binary (not tests)
 ./build/bin/helix-screen --test -vv  # Run against a mock printer with DEBUG logs
 ```
 
-Always run with verbosity when debugging: `-v` = INFO, `-vv` = DEBUG, `-vvv` = TRACE
-(default is WARN). Debugging without at least `-vv` wastes time.
+The default log level is INFO. Use `-vv` (DEBUG) or `-vvv` (TRACE) when you are
+debugging and will read the extra lines.
 
 ### Tests
 
@@ -95,7 +95,7 @@ make full-test-run                   # unit-sweep plus the bats shell suite
 ./build/bin/helix-tests "[tag]"      # Run a specific test tag
 ```
 
-Note: `make -j` builds only `helix-screen`, not the tests. Run `make test` before
+Note: `make` builds only `helix-screen`, not the tests. Run `make test` before
 `./build/bin/helix-tests` or you will be testing a stale binary.
 
 ### XML changes need no rebuild

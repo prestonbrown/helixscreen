@@ -37,7 +37,7 @@ Two things share the word "sensor". The managers consume **Klipper** objects, co
 | `src/printer/status_dispatch.cpp#dispatch_status_frame` | Hands every status frame to every manager after `PrinterState` |
 | `src/api/moonraker_discovery_sequence.cpp#build_subscription_objects` | Asks the table and each manager's `extra_subscriptions()` what to subscribe |
 | `src/application/subject_initializer.cpp` | Calls every manager's `init_subjects()` before any panel XML exists |
-| `ui_xml/sensor_row.xml`, `ui_xml/sensors_overlay.xml`, `src/ui/settings/ui_settings_sensors.cpp` | Settings > Sensors: one row component, one section per manager |
+| `ui_xml/sensor_row.xml`, `ui_xml/sensors_overlay.xml`, `src/ui/settings/ui_settings_sensors.cpp` | Settings > Devices > Sensors: one row component, one section per manager |
 | `include/printer_hardware.h` | `PrinterHardware::is_ams_sensor()`: hides filament sensors an AMS backend owns |
 | `src/ui/wizard/ui_wizard_filament_sensor_select.cpp` | First-run wizard step that assigns the RUNOUT role |
 | `src/ui/filament/ui_filament_runout_handler.cpp` | Runout guidance modal |
@@ -147,7 +147,7 @@ return o;
 | `types` (`TypeSpec`) | `id`, persisted `config_name`, `label_key`; indexed by the object table's `chip` |
 | `from_printer_discovery` | `false` for a manager fed from elsewhere (`SensorState`); `discover()` is then a no-op |
 | `rediscover_on_config` | Run `discover()` again on the configfile pass |
-| `settings_section` | Slug of the Settings > Sensors section; `nullptr` means no section |
+| `settings_section` | Slug of the Settings > Devices > Sensors section; `nullptr` means no section |
 | `row_toggle` | The toggle the row offers: `None`, `Enabled`, `Invert` |
 
 Role id 0 is always "none". The persisted role and type strings are fixed by `config_name`: saved settings keep their exact JSON shape across versions.
@@ -291,13 +291,12 @@ All values are integers so XML can bind them. Fixed-name subjects register globa
 | `filament_runout_scoped` | Filament | same -1/0/1/2, scoped to the running print's tools; written by `PrintStatusPanel` via `set_scoped_runout()` |
 | `filament_any_runout` | Filament | 1 when `has_any_runout()` and outside the startup grace period |
 | `filament_master_enabled` | Filament | 0/1 |
+| `filament_runout_signature` | Filament | a fingerprint of the runout candidates and the master switch; it moves when one lane empties while another already reads empty |
 | `filament_motion_signature` | Filament | changes whenever an input of `clog_motion_sensor()` changes; the value means nothing |
 | `filament_sensor_config_revision` | Filament | ticks when a sensor's role or enabled flag, or the master switch, changes |
-| `probe_triggered` | Probe | -1/0/1 |
 | per-sensor temperature and target | Temperature | decidegrees (°C x 10), in a `DynamicSubjectMap` |
-| `chamber_humidity`, `dryer_humidity` | Humidity | % x 10, -1 when no enabled sensor holds the role |
-| `chamber_pressure` | Humidity | Pa (hPa x 100), -1 when unavailable |
-| `probe_last_z`, `probe_z_offset` | Probe | microns, microns |
+| `chamber_humidity` | Humidity | % x 10, -1 when no enabled sensor holds the role |
+| `probe_z_offset` | Probe | microns |
 | `filament_width_diameter` | Width | microns |
 | `input_door_check` | Input | 0/1, the door-check setting |
 
@@ -437,11 +436,11 @@ Roles are CHAMBER and DRYER (exclusive, not offered in Settings), auto-assigned 
 
 ## On/off Inputs
 
-`InputSensorManager` lists every `gcode_button` and reads its `state` (`PRESSED` / `RELEASED`). Each input has a role: Door, or Other. A name containing `door`, `lid` or `cover` (any case) starts as Door; the user can change it in Settings > Sensors > Inputs, and the choice persists under `input_sensors` with the per-input `inverted` flag. A Door input reads closed while pressed, or while released when inverted, and an input with no reported state never reads open. Pressed-means-closed matches the hardware we have evidence for: Z-Mod's `c5pro_display_off.cfg` (ghzserg/z_c5pro) defines `[gcode_button frontDoor]` and `[gcode_button topDoor]` with a `release_gcode` that prompts "Front Door is Open!" and a `press_gcode` that clears it.
+`InputSensorManager` lists every `gcode_button` and reads its `state` (`PRESSED` / `RELEASED`). Each input has a role: Door, or Other. A name containing `door`, `lid` or `cover` (any case) starts as Door; the user can change it in Settings > Devices > Sensors > Inputs, and the choice persists under `input_sensors` with the per-input `inverted` flag. A Door input reads closed while pressed, or while released when inverted, and an input with no reported state never reads open. Pressed-means-closed matches the hardware we have evidence for: Z-Mod's `c5pro_display_off.cfg` (ghzserg/z_c5pro) defines `[gcode_button frontDoor]` and `[gcode_button topDoor]` with a `release_gcode` that prompts "Front Door is Open!" and a `press_gcode` that clears it.
 
 The one generic consumer is the door-open print-start gate (`src/printer/print_start_checks.cpp#gate_door_open`, documented with the gate pipeline in `FILAMENT_MANAGEMENT.md`), which warns when the door check is on, a Door input reads open, and the print has a material that needs a warm enclosure (`door_warning_material()`). The door check defaults on exactly when the printer has a Door input; an explicit choice persists as `input_sensors/door_check`. While printing, a Door input that opens also raises one warning toast per opening (`InputSensorManager::mid_print_door_warnings()`), by the same material rule applied to the active job: `ActivePrintMediaManager` sets `PrinterPrintState::print_materials()` from the job's file metadata through `materials_in_print()`, and while those materials are unknown the toast stays quiet. It also stays quiet when the printer's own config already reacts to that edge: `on_discovered()` reads each `gcode_button` section from the discovery data (the configfile pass runs discovery again), and a door whose `release_gcode` (its `press_gcode` when inverted) holds anything but whitespace is announced by the printer, so the toast skips it (`firmware_reacts_to_opening()`). Z-Mod's Creator 5 config is one such printer. The print-start gate does not apply this rule: a printer that prompts on the open edge does not check the door before a print.
 
-Inputs whose meaning belongs to a subsystem, like a tool changer's dock and carriage buttons, show here as plain inputs; that subsystem keeps reading them its own way. Settings > Sensors lists each input through `InputSensorManager::row()` (live state, role, Invert), on the shared `sensor_row` like every other section.
+Inputs whose meaning belongs to a subsystem, like a tool changer's dock and carriage buttons, show here as plain inputs; that subsystem keeps reading them its own way. Settings > Devices > Sensors lists each input through `InputSensorManager::row()` (live state, role, Invert), on the shared `sensor_row` like every other section.
 
 What generic code asks (`include/input_sensor_manager.h`, `include/input_sensor_types.h`):
 
@@ -473,7 +472,7 @@ Tests: `[input_sensors]` in `tests/unit/test_input_sensor_manager.cpp` (default 
 
 ## Probe, Accelerometer, Width and Load Cell
 
-**Probe.** The object table matches exact object names (`probe`, `bltouch`, `smart_effector`, `cartographer`, `beacon`) and the `probe_eddy_current <name>` and `probe_eddy_ng <name>` prefixes; the config-only `load_cell_probe` and `dockable_probe` sections describe the generic `probe` object, so beside it they type it (a load cell) and supply its `z_offset` rather than adding a sensor. A section that says `register_as_probe: False` registers no `probe` object, so it stays a sensor of its own (a K2 Plus load cell beside a Cartographer). One physical probe often registers several objects: Klipper's `bltouch`, `smart_effector` and `probe_eddy_current`, Eddy NG, Beacon and the Cartographer plugin all also register the generic `probe`. `AliasRule` (`src/sensors/probe_sensor_manager.cpp`) keeps only the most specific object (and drops an eddy object beside a named scanner), and both `on_discovered()` and `extra_subscriptions()` go through it, so such a printer has one probe sensor, subscribed once. `on_discovered()` auto-assigns Z_PROBE, when none holds it, to the only probe, or among several to the one behind Klipper's `probe` object: that object when it is kept, else the one probe object it aliases, skipping a section that says `register_as_probe: False`. A saved `probe_sensors` role, applied by `load_settings()` afterwards, replaces that role. Every consumer that asks "which probe" calls `active_probe()` (`include/probe_sensor_manager.h#active_probe`), and the Z offset reading and `probe_z_offset` follow the same pick: the enabled Z_PROBE holder, else the sensor behind `probe`, else the only sensor, else none; never the first of `get_sensors()`. A role the user chose, including none, overrides the automatic one; a stored role the user never set does not, so a stored none (no `role_user_set`) leaves the fallback to pick that probe. Settings shows a probe's role as text and does not offer a dropdown (`offered` is false), so a printer with two genuinely distinct probes, no `probe` object and no saved choice reads -1 on the probe subjects. `set_probe_type_override()` lets the printer database retype a generic `probe` as the real hardware; `PrinterState` calls it after detection.
+**Probe.** The object table matches exact object names (`probe`, `bltouch`, `smart_effector`, `cartographer`, `beacon`) and the `probe_eddy_current <name>` and `probe_eddy_ng <name>` prefixes; the config-only `load_cell_probe` and `dockable_probe` sections describe the generic `probe` object, so beside it they type it (a load cell) and supply its `z_offset` rather than adding a sensor. A section that says `register_as_probe: False` registers no `probe` object, so it stays a sensor of its own (a K2 Plus load cell beside a Cartographer). One physical probe often registers several objects: Klipper's `bltouch`, `smart_effector` and `probe_eddy_current`, Eddy NG, Beacon and the Cartographer plugin all also register the generic `probe`. `AliasRule` (`src/sensors/probe_sensor_manager.cpp`) keeps only the most specific object (and drops an eddy object beside a named scanner), and both `on_discovered()` and `extra_subscriptions()` go through it, so such a printer has one probe sensor, subscribed once. `on_discovered()` auto-assigns Z_PROBE, when none holds it, to the only probe, or among several to the one behind Klipper's `probe` object: that object when it is kept, else the one probe object it aliases, skipping a section that says `register_as_probe: False`. A saved `probe_sensors` role, applied by `load_settings()` afterwards, replaces that role. Every consumer that asks "which probe" calls `active_probe()` (`include/probe_sensor_manager.h#active_probe`), and the Z offset reading and `probe_z_offset` follow the same pick: the enabled Z_PROBE holder, else the sensor behind `probe`, else the only sensor, else none; never the first of `get_sensors()`. A role the user chose, including none, overrides the automatic one; a stored role the user never set does not, so a stored none (no `role_user_set`) leaves the fallback to pick that probe. Settings shows a probe's role as text and does not offer a dropdown (`offered` is false), so a printer with two genuinely distinct probes, no `probe` object and no saved choice reads -1 on `probe_z_offset`. `set_probe_type_override()` lets the printer database retype a generic `probe` as the real hardware; `PrinterState` calls it after detection.
 
 ### Probe status keys
 
@@ -507,14 +506,14 @@ Klicky has no module: it is a plain `[probe]` with dock macros, and `on_discover
 
 - **`last_z_result`** is set only by the `PROBE` command. Klipper stores the toolhead Z at trigger (`bed_z + z_offset`, marked deprecated in `cmd_PROBE`); Kalico and the Cartographer plugin store the Z their probe run returns; Beacon stores trigger Z minus the probe's `z_offset`. HelixScreen requests `last_probe_position` beside it (`[x, y, z]`, the probe's offsets applied) and reads its Z plus `z_offset` where `last_z_result` is missing, since mainline Klipper deprecates the latter from 20260109.
 - **Touch homing.** A probe set up to find Z by touching the bed with the nozzle sets the nozzle height itself, so calibration offers no Z offset step (`include/probe_touch_z.h`, one row per probe): a Cartographer whose `touch.current_model` is not `none` (a touch model exists once `CARTOGRAPHER_TOUCH_CALIBRATE` has run), and a Beacon whose `[beacon]` section says `home_method: contact`. `ProbeSensorManager::z_probe_sets_z_by_touch()` answers for the Z probe.
-- **`last_query`** is the result of the last `QUERY_PROBE`, not a live endstop state; nothing publishes a live one. It drives `probe_triggered`. Klipper and Kalico publish a bool, the Cartographer plugin an int.
+- **`last_query`** is the result of the last `QUERY_PROBE`, not a live endstop state; nothing publishes a live one. It sets the reading's `triggered` flag. Klipper and Kalico publish a bool, the Cartographer plugin an int.
 - **`z_offset`** is not published by any mainline, Kalico, Beacon or Cartographer module. The Creality K1 and K2 forks publish it and update it live through `Z_OFFSET_APPLY_PROBE`; the QIDI fork publishes it with `x_offset` and `y_offset` as static config values. It is requested on every probe object: Klipper answers a requested key the module lacks with `null` (`Klipper3d/klipper: klippy/webhooks.py#_do_query` fills it with `res.get(ri, None)`), which keeps the seed `on_discovered()` read from the config section, and a number replaces it. The Flashforge firmware's `null` is that fill, not a published field. Creality's Ender-3 V3 and Elegoo have no public Klipper source to check.
 - A null or absent field never overwrites state.
 - A Cartographer configured with `register_as_probe: false` beside a separate `[probe]` reads that probe's status: the objects list cannot tell the two apart.
 
-**Accelerometer.** Found only in `configfile.config` sections, through `Scope::SectionOnly` rows and `rediscover_on_config` (`adxl345`, `adxl345 bed`, `lis2dw hotend`, ...). A `beacon` section with `accel_scale` or `accel_axes_map` adds Beacon's onboard LIS2DW. The role INPUT_SHAPER backs `is_sensor_available(AccelSensorRole::INPUT_SHAPER)`.
+**Accelerometer.** Found only in `configfile.config` sections, through `Scope::SectionOnly` rows and `rediscover_on_config` (`adxl345`, `adxl345 bed`, `lis2dw hotend`, ...). A `beacon` section with `accel_scale` or `accel_axes_map` adds Beacon's onboard LIS2DW. Accelerometers have no roles and no persisted settings.
 
-**Width.** Klipper allows one of each width-sensor module, so the names are fixed (`tsl1401cl`, `hall`). The first sensor is auto-assigned FLOW_COMPENSATION; `get_flow_compensation_diameter()` reads it. The width home tile (`UnitTileWidget`) formats `filament_width_diameter` into its own per-tile value subject.
+**Width.** Klipper allows one of each width-sensor module, so the names are fixed (`tsl1401cl`, `hall`). The first sensor is auto-assigned FLOW_COMPENSATION; `filament_width_diameter` reads the holder. The width home tile (`UnitTileWidget`) formats `filament_width_diameter` into its own per-tile value subject.
 
 **Load cell.** Auto-assigns SPOOL_WEIGHT by name, or to a lone load cell. `has_spool_weight_load_cell()` is what `src/printer/consumption_sink.cpp` asks before trusting load-cell spool weight. Load cells have no `config_key`.
 
@@ -525,9 +524,18 @@ Klicky has no module: it is a plain `[probe]` with dock macros, and `on_discover
 
 `subscribe()` registers for `notify_sensor_update`; `on_sensor_update()` defers each value through the manager's lifetime token. Values are per-sensor, per-key subjects in a `DynamicSubjectMap`, fetched with `get_value_subject(sensor_id, key, lifetime)`, rebuilt on every `set_sensors()`. They are centi-unit encoded (`to_centi_units()`): power, voltage and energy x 100, current x 100000 for milliamp precision. `format_value()` reverses it with units. `energy_sensor_ids()` picks sensors with power/voltage/current/energy keys; `src/ui/widgets/power_device_widget.cpp` is the main consumer.
 
-## Settings > Sensors
+## A Saved Role on a Missing Sensor
 
-Every section of Settings > Sensors is one `sensor_row` per sensor, drawn from the manager's `row()` and bound entirely through subjects.
+A sensor that holds a role but that discovery does not list is kept, persisted and shown as
+"Not found" on the Sensors page, after the listed rows, with its role still editable
+(`missing_role_holders()`, `include/sensor_manager.h`). A missing holder monitors
+nothing, so choosing a role for it takes none from a live sensor.
+`uncovered_role_holders()` narrows the list to roles no listed sensor does instead, which are the
+ones worth a warning.
+
+## Settings > Devices > Sensors
+
+Every section of Settings > Devices > Sensors is one `sensor_row` per sensor, drawn from the manager's `row()` and bound entirely through subjects.
 
 ### The row component
 
@@ -567,7 +575,7 @@ A manager customizes its rows by overriding `row()` (a display name, a live stat
 
 | Surface | Reads |
 |---------|-------|
-| Settings > Sensors (`SensorSettingsOverlay`) | every manager through `SensorRowSection`; the chamber heater and sensor dropdowns and the filament master switch are overlay-specific |
+| Settings > Devices > Sensors (`SensorSettingsOverlay`) | every manager through `SensorRowSection`; the chamber heater and sensor dropdowns and the filament master switch are overlay-specific |
 | First-run wizard (`WizardFilamentSensorSelectStep`) | non-AMS filament sensors; assigns RUNOUT |
 | Runout guidance modal (`FilamentRunoutHandler`) | `has_real_runout()` on pause, `filament_any_runout` to auto-close |
 | Print status panel and `filament_sensor_indicator.xml` | `filament_runout_detected`, `filament_runout_scoped`, `filament_sensor_count` |

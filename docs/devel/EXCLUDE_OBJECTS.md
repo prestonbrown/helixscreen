@@ -69,7 +69,7 @@ UI entry points:
 | `include/exclude_map_hatch.h` | `hatch_polygon()`: the diagonal hatching the mini map draws over an excluded object |
 | `ui_xml/components/exclude_object_map_mini.xml` | The mini map's component: a plate in a normal layout slot, no close button or dims label |
 | `src/ui/panel_widgets/exclude_map_widget.cpp` | The home tile: counts by rung, the mini map from Column up, a tap or "Skip objects..." opens the full map in print status (`src/ui/print/ui_panel_print_status.cpp#push_overlay_with_exclude_map`) and never excludes |
-| `include/ui_exclude_object_badges.h` | `compute_object_badges()`: each object's number, colour, excluded flag and anchor, plus the shared badge styling and draw call |
+| `include/ui_exclude_object_badges.h` | `compute_object_badges()`: each object's number, color, excluded flag and anchor, plus the shared badge styling and draw call |
 | `src/ui/print/ui_exclude_object_badges.cpp` | Badge decision (pure) and the disc drawn on the map and the 2D/3D render |
 | `src/api/moonraker_api_controls.cpp` | `MoonrakerAPI::exclude_object()` with input validation |
 | `src/mock/moonraker_client_mock.cpp` | Mock mode: EXCLUDE_OBJECT handling and status dispatch |
@@ -91,7 +91,7 @@ UI entry points:
    [exclude_object]
    ```
 
-2. **Slicer support**: The slicer must emit `EXCLUDE_OBJECT_DEFINE`, `EXCLUDE_OBJECT_START`, and `EXCLUDE_OBJECT_END` comments in the G-code. See the [Slicer Configuration](#slicer-configuration) section below.
+2. **Slicer support**: The slicer must emit `EXCLUDE_OBJECT_DEFINE`, `EXCLUDE_OBJECT_START`, and `EXCLUDE_OBJECT_END` commands in the G-code. See the [Slicer Configuration](#slicer-configuration) section below.
 
 3. **Moonraker subscription**: HelixScreen subscribes to `exclude_object` status updates via Moonraker's WebSocket API. `MoonrakerDiscoverySequence::build_subscription_objects()` adds `exclude_object` (`objects`, `excluded_objects`, `current_object`) to the subscription.
 
@@ -142,15 +142,18 @@ The same pattern is used for `defined_objects_version_`.
 
 ### Security: Input Validation
 
-`MoonrakerAPI::exclude_object()` validates object names before sending G-code to prevent injection attacks. The `is_safe_identifier()` check rejects:
+`MoonrakerAPI::exclude_object()` validates object names with
+`include/moonraker_validation.h#is_safe_object_name` before sending G-code, to prevent
+injection. It accepts:
 
-- Newlines (`\n`, `\r`) -- could inject additional G-code commands
-- Semicolons (`;`) -- G-code comment/command separator
-- Control characters, null bytes
-- Shell metacharacters (`&`, `|`, `` ` ``, `$`)
-- Any character not in the strict allowlist: alphanumeric characters, underscores, and spaces only. All other characters are rejected.
+- ASCII letters and digits
+- `_ - . : ( ) [ ]`
+- well-formed UTF-8 from U+00A0 up that is not Unicode whitespace
 
-Valid object names: `Part_1`, `Benchy_3DBenchy_copy_2`, `My Part 1`
+Everything else is refused, including spaces (Klipper splits parameters on whitespace),
+semicolons, newlines, control characters, quotes and backslashes.
+
+Valid object names: `Part_1`, `model-v2.3mf_id_0_copy_0`, `component:sub`
 
 ---
 
@@ -175,33 +178,31 @@ The `PrintExcludeObjectManager` implements a state machine with three states:
                                 v         |
                           API CALL --------+
                             |
-                       success / error
-                            |
                             v
-                         IDLE (object in excluded set on success)
+                         IDLE (the status update confirms the exclusion)
 ```
 
 ### Step-by-step
 
 1. **Initiation**: User long-presses an object in the G-code viewer (1000ms threshold - `kLongPressThresholdMs` in `src/ui/gcode/gcode_viewer_input.cpp#kLongPressThresholdMs`, deliberately double the app-wide 500ms gesture timeout because the gesture cancels printing the object) or taps an object in the Print Objects side list.
 
-2. **Guard checks**: Empty names, already-excluded objects, and pending exclusions are rejected.
+2. **Guard checks**: Empty names, a print with no defined objects, already-excluded objects, and a second pick while one is pending are rejected.
 
-3. **Confirmation modal**: `ExcludeObjectModal` shows "Exclude Object?" with the object name and Exclude/Cancel buttons. Every close other than Exclude counts as a cancel and clears the pending guard: the Cancel button, ESC, a backdrop tap, a hot-reload rebuild and a programmatic `hide()` all resolve as a cancel: Cancel and ESC through `ExcludeObjectModal::on_cancel()`, the rest through `on_dismissed()`.
+3. **Confirmation modal**: `ExcludeObjectModal` shows "Exclude Object?" with the object name, the warning that it cannot be undone after 5 seconds, and Exclude/Cancel buttons. Every close other than Exclude counts as a cancel and clears the pending guard: the Cancel button, ESC, a backdrop tap, a hot-reload rebuild and a programmatic `hide()` all resolve as a cancel: Cancel and ESC through `ExcludeObjectModal::on_cancel()`, the rest through `on_dismissed()`.
 
-4. **Visual preview**: On confirm, the object is immediately shown as excluded in the G-code viewer (greyed out with red diagonal stripes) before the API call is made.
+4. **Visual preview**: On confirm, the object is immediately shown as excluded in the G-code viewer (grayed out with red diagonal stripes) before the API call is made.
 
-5. **Undo window**: A 5-second timer starts. A toast with an "Undo" action button is shown. If the user taps Undo, the timer is cancelled and the visual state is reverted.
+5. **Undo window**: A 5-second timer starts. A toast with an "Undo" action button is shown. If the user taps Undo, the timer is canceled and the visual state is reverted.
 
 6. **API call**: When the timer expires, `MoonrakerAPI::exclude_object()` sends `EXCLUDE_OBJECT NAME=<object_name>` to Klipper via Moonraker's `gcode.script` RPC method.
 
-7. **Success**: The object is added to the confirmed `excluded_objects_` set.
+7. **Success**: The RPC return is only logged. The object joins the manager's `excluded_objects_` set when Klipper's `exclude_object.excluded_objects` status reports it.
 
-8. **Error**: If the API call fails, the visual state is reverted and an error notification is shown.
+8. **Error**: If the API call fails, the visual state is reverted and an error notification is shown. A timeout is not treated as a failure, because `printer.gcode.script` returns only once Klipper has run the command. The optimistic visual stays until the status confirms it, or the print ends (`src/ui/print/ui_print_exclude_object_manager.cpp#on_print_state_changed`).
 
 ### Multi-client sync
 
-Objects excluded by other clients (Mainsail, Fluidd, KlipperScreen) are automatically synced via the `excluded_objects_version_` observer. When Klipper reports new exclusions in `notify_status_update`, `PrinterExcludedObjectsState::set_excluded_objects()` updates the set and notifies observers, which triggers `PrintExcludeObjectManager::on_excluded_objects_changed()` to merge the external exclusions into the local set and update the viewer.
+Objects excluded by other clients (Mainsail, Fluidd, KlipperScreen) are automatically synced via the `excluded_objects_version_` observer. When Klipper reports new exclusions in `notify_status_update`, `PrinterExcludedObjectsState::set_excluded_objects()` updates the set and notifies observers, which triggers `PrintExcludeObjectManager::on_excluded_objects_changed()` to make the local set match Klipper's (objects cleared by `RESET_EXCLUDE` leave it too) and update the viewer.
 
 ---
 
@@ -209,7 +210,7 @@ Objects excluded by other clients (Mainsail, Fluidd, KlipperScreen) are automati
 
 `ExcludeObjectSideList` provides a scrollable list of all defined objects in the current print, shown alongside `ExcludeObjectMapView` (the object map with 3D selection brackets). Both are owned by an `ExcludeModeController` (`include/ui_exclude_mode_controller.h`) in either host, print status or print details. Each row shows:
 
-- **Numbered chip**: the object's number and colour from `compute_object_badges()` (below), so it matches the badge on the map and the render
+- **Numbered chip**: the object's number and color from `compute_object_badges()` (below), so it matches the badge on the map and the render
 - **Object name**
 - **Status** ("Printing now", "Excluded", or blank); excluded rows are dimmed
 
@@ -229,7 +230,7 @@ therefore never changes as the printing object moves.
 
 ### Object numbers on the map and the render
 
-The chip number and colour identify an object everywhere it appears. All of them key on
+The chip number and color identify an object everywhere it appears. All of them key on
 the object's **defined index**, its position in
 `PrinterExcludedObjectsState::get_defined_objects()`, through one decision:
 `helix::ui::compute_object_badges()` (`include/ui_exclude_object_badges.h`). It returns one
@@ -237,7 +238,7 @@ the object's **defined index**, its position in
 current flags, and a world anchor. It is pure: callers only map the anchor to their own
 screen and draw.
 
-- **Side list** (`ExcludeObjectSideList`): each row's chip number and colour, and its idle /
+- **Side list** (`ExcludeObjectSideList`): each row's chip number and color, and its idle /
   printing / excluded state.
 - **Thumbnail map** (`ExcludeObjectMapView`): a numbered disc in each object's rect. Each rect
   and its disc are one `exclude_object_rect` component (`ui_xml/components/exclude_object_rect.xml`)
@@ -268,16 +269,16 @@ screen and draw.
   file that finishes loading after the list opened gives its objects parsed anchors and a
   top Z.
 
-Anchor priority: Klipper `CENTER`, the parsed file's `CENTER`, Klipper's bbox centre, the
-parsed toolpath bbox centre. Parsed objects are looked up by name; `ParsedGCodeFile::objects`
+Anchor priority: Klipper `CENTER`, the parsed file's `CENTER`, Klipper's bbox center, the
+parsed toolpath bbox center. Parsed objects are looked up by name; `ParsedGCodeFile::objects`
 is a name-sorted map and never decides a number. The anchor's Z is the top of what is on
 screen: the lower of the object's parsed top and the current layer, so a badge rides the
 print while the object is growing. Streaming 2D has no parsed objects, so it uses Klipper's
 geometry and the current layer's Z.
 
-The badge of the object printing now carries a `success`-coloured outline, `space_xxs` wide.
-The viewer resolves badge colours and styling once per badge list, and again on the next draw
-after the theme or size class changes. A side-list chip takes its number colour from the same
+The badge of the object printing now carries a `success`-colored outline, `space_xxs` wide.
+The viewer resolves badge colors and styling once per badge list, and again on the next draw
+after the theme or size class changes. A side-list chip takes its number color from the same
 `object_badge_text_color()` as the badges.
 Excluded objects' badges are drawn at `LV_OPA_30`, the same fade the map applies to an
 excluded rect (`object_badge_opa()`). Anchors that project outside the widget are skipped.
@@ -327,7 +328,7 @@ picks the rung.
 `ExcludeObjectMapView::create()` (`src/ui/print/ui_exclude_object_map_view.cpp#create`) takes an `ExcludeMapMode`. **Interactive** is the original view:
 numbered, tappable objects over a preview card, with a close button. **Mini**
 (the `exclude_object_map_mini` component) takes a normal slot in a tile and draws outlines
-alone, with nothing to tap. In Mini the object printing now is drawn in the primary colour,
+alone, with nothing to tap. In Mini the object printing now is drawn in the primary color,
 heavier and at full strength; every other live object sits back at 70% opacity; an excluded
 object is faded to the badge's excluded opacity and hatched (`src/ui/print/ui_exclude_object_map_view.cpp#draw_first_layer_outlines`). `hatch_polygon()`
 (`include/exclude_map_hatch.h#hatch_polygon`)
@@ -408,7 +409,7 @@ second model for this: details owns a private `PrinterExcludedObjectsState`
 The 2D layer renderer (`GCodeLayerRenderer`) is what the Auto render mode lands on for builds without the GLES 3D renderer (and what `HELIX_GCODE_MODE=2D` / `--render-2d` force everywhere). It supports the full exclude objects feature:
 
 - **Object picking**: `pick_object_at()` is a two-stage hit test (`src/rendering/gcode_layer_renderer.cpp#pick_object_at`). Stage 1 projects each object's 3D bounding box - accumulated over the object's whole toolpath, clamped to the drawn Z range (only layers up to the current one are on screen), and inflated by the pick threshold - and returns that object immediately when it is the only candidate whose footprint covers the touch point; no segment is touched. Objects that have not started printing yet, and support objects while supports are hidden, are skipped at this stage. Only when footprints overlap does stage 2 run: it walks layers downward from the current layer, finds the closest segment to the touch point (`PICK_THRESHOLD_PX`, 15px), and the first layer that produces a hit wins - so a tap over a stack picks what is visually on top.
-- **Excluded object rendering**: Excluded objects keep their shading but drain to grey, with red (`gcode_selection_excluded`) 45-degree stripes over them. See the state table below.
+- **Excluded object rendering**: Excluded objects keep their shading but drain to gray, with red (`gcode_selection_excluded`) 45-degree stripes over them. See the state table below.
 - **Selection brackets**: Highlighted objects show corner bracket wireframes around their 3D bounding box (20% of shortest edge, capped at 5mm). 8 corners x 3 axes = 24 bracket lines per object.
 - **Interaction model**: a press-and-hold excludes the object under the finger; a tap (release with minimal movement, no two-finger gesture, long-press not already fired) toggles single-selection, which is what draws the corner brackets. On the 3D preview, a pinch zooms about the fingers and pans with them and a two-finger drag pans; in 2D and 3D alike, rotate, tap and long-press stay off from the first two-finger frame until every finger lifts. The skip-objects icon (`btn_objects` on the print status panel, visible when `exclude_objects_available` is set) opens the map + side-list panel instead.
 - **Long-press detection**: In 2D mode, mouse/touch micro-jitter during pressing events is ignored (the `pressing` callback returns early in 2D mode), which prevents accidental cancellation of the long-press timer.
@@ -474,7 +475,7 @@ SDL_VIDEODRIVER=dummy ./build/bin/helix-screen --test --sim-speed 6 -vv --render
   --remote-socket "$HELIX_SOCK" > /tmp/helix-$TREE.log 2>&1 &
 C="./build/bin/helix-screen ctl -s $HELIX_SOCK"
 $C navigate print-select
-$C ls                                   # the card labelled exclude_object_test.gcode
+$C ls                                   # the card labeled exclude_object_test.gcode
 $C click <that card's path>
 $C click btn_detail_objects
 $C ls rows_container                    # Cone_id_0_copy_0, Cube_id_1_copy_0, Cylinder_id_2_copy_0
@@ -577,10 +578,11 @@ EXCLUDE_OBJECT_END NAME=Part_1
 Tests are run with:
 
 ```bash
-./build/bin/helix-tests "[exclude_object]"        # Exclusion state machine tests
-./build/bin/helix-tests "[excluded_objects]"       # PrinterExcludedObjectsState tests
-./build/bin/helix-tests "[security][injection]"    # G-code injection prevention tests
-./build/bin/helix-tests "[mock][print]"            # Mock client exclude_object tests
+make t F='[exclude_object]'       # Exclusion state machine and excluded-objects state
+make t F='[exclude_badges]'       # Badges on the map and the render
+make t F='[pre_start_exclude]'    # Picks made before the start
+make t F='[exclude_map]'          # The home tile and the mini map
+make t F='[security][injection]'  # G-code injection prevention
 ```
 
 ### Test Files
@@ -590,7 +592,7 @@ Tests are run with:
 | `tests/unit/test_print_exclude_object_manager.cpp` | `[exclude_object]` | Exclusion state machine driven through the real `PrintExcludeObjectManager`: confirm, cancel, undo, timer, API, sync |
 | `tests/unit/test_exclude_object_interaction.cpp` | `[exclude_object]` | Long-press gate: pending object, timer arming, clear; every dismissal of the confirm clears the guard (`[dismiss]`) |
 | `tests/unit/test_printer_state_parts.cpp` | `[exclude_object]` | `PrinterExcludedObjectsState`: a printer switch clears every field and bumps both versions; the excluded set bumps its version only when it changes |
-| `tests/unit/test_moonraker_api_guards.cpp` | `[security]`, `[mock]` | Input validation, injection prevention, mock client integration |
+| `tests/unit/test_moonraker_api_guards.cpp` | `[security]` | Object-name validation, injection prevention |
 | `tests/unit/test_exclude_object_badges.cpp` | `[exclude_badges]` | Badge numbering by defined order, flags, anchor fallback chain, map badge numbering with a bbox-less object; the viewer's draw pass (drawn-top Z, off-screen skip, no stale pick targets), pick precedence (badge over geometry, top badge wins, excluded not pickable), equal badges not invalidating, exclusion dropping selection, the 3D shown-image transform |
 | `tests/unit/test_print_status_exclude_badges.cpp` | `[exclude_badges]` | Panel lifecycle: badges appear with the side list, match its chips, follow version bumps, clear on close |
 | `tests/unit/test_exclude_object_side_list.cpp` | `[exclude_side_list]` | Rows restyle in place, keep scroll and height as the printing object moves |
@@ -637,22 +639,21 @@ toggles picks in its own state.
 
 ```cpp
 // Watch for changes using version-based pattern:
-excluded_observer_ = ObserverGuard(
-    printer_state.get_excluded_objects_version_subject(),
-    [](lv_observer_t* obs, lv_subject_t*) {
-        auto* self = static_cast<MyPanel*>(lv_observer_get_user_data(obs));
+excluded_observer_ = helix::ui::observe<int>(
+    printer_state.excluded_objects_state().get_excluded_objects_version_subject(), this,
+    [](MyPanel* self, int) {
         const auto& excluded = self->printer_state_.excluded_objects_state().get_excluded_objects();
         // Update UI based on new excluded set
     },
-    this);
+    printer_state.get_subjects_lifetime());
 ```
 
 ### Thread Safety
 
 - `PrinterExcludedObjectsState::set_excluded_objects()` is called from the main thread (inside `PrinterState::update_from_status()`)
 - `set_excluded_objects()` calls `lv_subject_set_int()` which must happen on the LVGL thread
-- `PrintExcludeObjectManager` uses `helix::ui::queue_update()` to marshal API error callbacks to the main thread
-- The `alive_` shared pointer guard prevents use-after-free when async callbacks fire after manager destruction
+- `PrintExcludeObjectManager` marshals the API error callback to the main thread with a `LifetimeToken::defer`
+- Its `AsyncLifetimeGuard` (`lifetime_`) drops callbacks that arrive after the manager is destroyed
 
 ### Visual States in the GCode Viewer
 
@@ -667,8 +668,8 @@ theme.
 |-------|-----------------|
 | Normal | Default filament color, standard line width |
 | Highlighted (selected) | **Keeps its own filament color**, plus a white silhouette rim tracing the object's contour and the corner-bracket wireframe around its bounding box |
-| Excluded | Selection dropped (`helix::ui::gcode_viewer_set_excluded_objects()` removes it from the highlight and the tap toggle). Shading kept, hue drained to grey (`selection::excluded_grey`), red stripes (`gcode_selection_excluded`, `#FF3B30`) every 6px at 45 degrees. Line width is **unchanged**. Same in 2D, the 2D ghost and 3D; the 3D ghost (about 2% opacity) is left as is, and a 3D frame drawn while the camera is moving shows filament color until the still render lands |
-| Excluded *and* selected | Grey inside the white rim, without stripes: a pixel carries one alpha tag and the selection tag wins, because seeing what you picked matters more |
+| Excluded | Selection dropped (`helix::ui::gcode_viewer_set_excluded_objects()` removes it from the highlight and the tap toggle). Shading kept, hue drained to gray (`selection::excluded_grey`), red stripes (`gcode_selection_excluded`, `#FF3B30`) every 6px at 45 degrees. Line width is **unchanged**. Same in 2D, the 2D ghost and 3D; the 3D ghost (about 2% opacity) is left as is, and a 3D frame drawn while the camera is moving shows filament color until the still render lands |
+| Excluded *and* selected | Gray inside the white rim, without stripes: a pixel carries one alpha tag and the selection tag wins, because seeing what you picked matters more |
 | Pending exclusion | Same as excluded (visual preview before API call) |
 
 Two things the table implies, stated outright:

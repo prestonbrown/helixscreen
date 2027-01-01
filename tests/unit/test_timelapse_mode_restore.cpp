@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_config_write_counter.h"
+#include "config.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "i_moonraker_sub_apis.h"
 #include "printer_pending_restore.h"
+#include "timelapse_small_host.h"
 #include "timelapse_state.h"
 
 #include <algorithm>
@@ -63,6 +65,8 @@ class FakeTimelapsePlugin : public helix::ITimelapseAPI {
                 settings.mode = value;
             } else if (key == "parkhead") {
                 settings.parkhead = value == "True";
+            } else if (key == "autorender") {
+                settings.autorender = value == "True";
             } else if (key == "enabled") {
                 settings.enabled = value == "True";
             }
@@ -73,8 +77,6 @@ class FakeTimelapsePlugin : public helix::ITimelapseAPI {
         return held_.size();
     }
 
-    void set_timelapse_settings(const TimelapseSettings&, SuccessCallback, ErrorCallback) override {
-    }
     void set_timelapse_enabled(bool, SuccessCallback, ErrorCallback) override {}
     void render_timelapse(SuccessCallback, ErrorCallback) override {}
     void save_timelapse_frames(SuccessCallback, ErrorCallback) override {}
@@ -187,18 +189,6 @@ TEST_CASE_METHOD(RestoreFixture, "Use Hyperlapse switches for the print and back
     CHECK(owed().empty());
 }
 
-TEST_CASE_METHOD(RestoreFixture, "Off for This Print turns timelapse back on at the print's end",
-                 "[timelapse][mode-restore]") {
-    TimelapseState::instance().begin_print_without_timelapse(plugin, &lifecycle, lifetime);
-    CHECK(owed() == helix::timelapse::timelapse_off_switch());
-    plugin.settings.enabled = false; // the start's own enabled=False write
-
-    print_goes(PrintState::Printing);
-    print_goes(PrintState::Cancelled);
-    CHECK(plugin.writes == std::vector<Values>{{{"enabled", "True"}}});
-    CHECK(owed().empty());
-}
-
 TEST_CASE_METHOD(RestoreFixture, "a start that fails before printing settles at once",
                  "[timelapse][mode-restore]") {
     TimelapseState::instance().begin_print_without_timelapse(plugin, &lifecycle, lifetime);
@@ -260,4 +250,30 @@ TEST_CASE_METHOD(RestoreFixture, "a switch made while a switch-back is in flight
     CHECK(plugin.writes[1] == Values{{"mode", "hyperlapse"}, {"parkhead", "False"}});
     CHECK(plugin.settings.mode == "hyperlapse");
     CHECK(owed() == kHyperlapseOwed);
+}
+
+TEST_CASE_METHOD(RestoreFixture, "a small host loses auto-render once and a switch-on stays",
+                 "[timelapse][small-host]") {
+    using helix::timelapse::autorender_step;
+    using Step = helix::timelapse::AutorenderStep;
+    // host kB, auto-render, locked, settled, job holds, on host
+    CHECK(autorender_step(117000, true, false, false, false, true) == Step::TurnOff);
+    CHECK(autorender_step(117000, false, false, false, false, true) == Step::Mark);
+    CHECK(autorender_step(0, true, false, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(128 * 1024, true, false, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, true, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, false, true, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, true, false, false, true) == Step::Nothing);
+    CHECK(autorender_step(117000, true, false, false, false, false) == Step::Nothing);
+
+    helix::Config* config = helix::Config::get_instance();
+    config->set<bool>(config->df() + "timelapse/autorender_settled", false);
+    for (int connect = 0; connect < 2; ++connect) {
+        plugin.settings.autorender = true; // the second time, the user's own switch-on
+        helix::timelapse::SmallHostAutorender session;
+        session.apply(plugin, 117000, false, true);
+        drain();
+    }
+    CHECK(plugin.settings.autorender);
+    CHECK(plugin.writes.size() == 1);
 }

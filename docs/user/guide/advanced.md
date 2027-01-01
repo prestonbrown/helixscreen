@@ -2,19 +2,19 @@
 
 ![Advanced Panel](../../images/user/advanced.png)
 
-Access via the **More** icon in the navigation bar.
+Open it with the **Advanced** button (three dots) in the navigation bar.
 
 The panel groups its rows into sections. A row that does not apply to your printer is hidden, and a section with no rows left disappears along with its heading.
 
 | Section | Rows |
 |---------|------|
 | **CONSOLE** | **Macro Browser**, **G-code Console**, the **Host Terminal** switch and, once it is on, the **Open Terminal** row |
-| **MAINTENANCE** | **Calibration**, **Probe Management**, **Filament Management** (it reads **Spoolman**, **Not configured** when your printer has neither a Spoolman server nor a local spool registry), **Cold Pull**, **Dry Filament** |
+| **MAINTENANCE** | **Calibration**, **Probe Management**, **My Spools** (it reads **Spoolman**, **Not configured** when your printer has neither a Spoolman server nor a local spool registry), **Cold Pull**, **Dry Filament** |
 | **HISTORY** | **Print History**, **Notification History**, **Timelapse Videos** |
 | **ADD-ONS** | **Setup Timelapse**, the **HelixPrint Plugin** rows (install, overview, uninstall), the **Helper Macros** rows |
 | **POWER** | **Shutdown**, **Reboot** |
 
-Calibration rows, including **Pressure Advance** on printers that can measure it, are covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
+The **Calibration** screen, including its **Pressure advance** tile, is covered in [Calibration & Tuning](calibration.md); **Dry Filament** is covered in [Drying Filament on the Bed](temperature.md#drying-filament-on-the-bed).
 
 ---
 
@@ -27,7 +27,7 @@ A full-featured G-code terminal for sending commands directly to your printer an
 **Opening the console:**
 
 - Navigate to **Advanced > G-code Console**, or
-- Add the **G-code Console** widget to your home panel for one-tap access
+- Add the **GCode Console** widget to your home panel for one-tap access
 
 **Sending commands:**
 
@@ -64,7 +64,7 @@ If you have a USB keyboard attached, press the **Up/Down arrow keys** in the inp
 
 **Filters:**
 
-Open the console settings (the **tune/settings icon** in the console) to control which background chatter is hidden. Both filters are **on by default**, and your choices are saved:
+Open the console settings (the **gear icon** next to the input field) to control which background chatter is hidden. Both filters are **on by default**, and your choices are saved:
 
 | Filter | What it hides | Default |
 |--------|---------------|---------|
@@ -109,14 +109,16 @@ When you leave the shell with `exit`, the screen says **The shell exited. Tap th
 
 A cold pull cleans a partly clogged nozzle. You melt filament into the nozzle, let it cool until it is firm, then pull it out by hand so the burnt residue comes out with it. **Cold Pull** in the **MAINTENANCE** section walks you through it, and so does the **Cold Pull** button on the "Nozzle clog detected" alert.
 
-1. **Choose the material.** PLA, Nylon or cleaning filament. Each has a soak temperature (how hot the nozzle gets) and a pull temperature (when you pull). Adjust either in 5 °C steps; your change is remembered for that material. Do not cold pull a coated nozzle.
+![Cold Pull setup on a printer with four heads: the nozzle, the material, and the soak and pull temperatures](../../images/user/cold-pull.png)
+
+1. **Choose the material.** PLA, PETG, Nylon or cleaning filament. Each has a soak temperature (how hot the nozzle gets) and a pull temperature (when you pull). Adjust either in 5 °C steps; your change is remembered for that material. Do not cold pull a coated nozzle.
 2. **Get the toolhead ready.** The screen can park the head if the printer is homed and has a park macro. Unload the current filament first, unless your filament system has a lane loaded in the head, in which case that filament is used.
 3. **Heat and feed.** Push filament into the extruder until it stops, then tap **Extrude** until clean filament comes out. On a badly clogged nozzle nothing may come out; tap **Done** anyway.
 4. **Cool.** The heater drops to the pull temperature and the part fan runs at full speed. Do not touch the filament yet.
 5. **Pull.** When the screen says so, release the extruder tension and pull the filament out in one firm motion.
 6. **Inspect the tip.** A clean pull is a cone with no dark specks. If the tip stretched thin, pull a little colder next time; if it snapped, a little warmer. Tap **Repeat** for another pass or **Done** to finish.
 
-The cold pull runs on the active tool. It will not start while a print is running or paused, while another filament operation is heating the nozzle, or while the printer is not ready; the screen tells you which. **Cancel** works on every step, and any way you leave turns the heater off and puts the fan back where it was.
+On a printer with several heads, Setup has a **Nozzle** row: pick the one to clean, then **Start**. A docked tool is picked up first, with the usual Change Tool confirmation, and heats only once the change has finished. Without that row (one head, or a head fed by several lanes) the cold pull runs on the active tool. It will not start while a print is running or paused, while another filament operation is heating the nozzle, while no tool is mounted, or while the printer is not ready; the screen tells you which. If the tool leaves the carriage during a cold pull, the pull stops and the heater goes off. **Cancel** works on every step, and any way you leave turns the heater off and puts the fan back where it was.
 
 ---
 
@@ -171,6 +173,11 @@ These macros show a confirmation dialog before executing:
 - `FIRMWARE_RESTART` / `RESTART` — restarts Klipper
 - `SHUTDOWN` — shuts down the printer host
 - `M112` / `EMERGENCY_STOP` — emergency stop
+- any macro of your own that calls one of these
+
+To be asked before every macro runs, turn on **Settings > Safety & Alerts > Confirm before running macros**.
+
+**While a print is preparing, running or paused,** running a macro asks **Run Macro During Print?** first, since it may move the toolhead into the part. Your print's pause, resume and cancel macros don't ask. This applies to the Macros panel and to macro buttons on the Home panel.
 
 **Hiding macros you don't use:**
 
@@ -227,7 +234,7 @@ View and control your Z probe. HelixScreen reads your probe type from the printe
 1. Navigate to **Advanced > Probe Management** (only visible when a probe is detected)
 2. View probe type, Z-offset, and sensor readings (coil temperature for Cartographer, sensor temperature for Beacon)
 3. Use type-specific buttons (Calibrate, Touch Cal, Scan Cal, Auto-Cal, Deploy/Dock, etc.)
-4. Access universal actions: Accuracy Test, Z-Offset Calibration, Bed Mesh
+4. Use the buttons every probe has: **Accuracy**, **Z-Offset** and **Bed Mesh**
 5. Edit probe configuration values (offsets, samples, speed, tolerance)
 
 For full details, see [Calibration & Tuning — Probe Management](calibration.md#probe-management).
@@ -236,15 +243,17 @@ For full details, see [Calibration & Tuning — Probe Management](calibration.md
 
 ## Power Device Control
 
-Control Moonraker power devices from the full power panel or the home panel quick-toggle button.
+Control Moonraker power devices from the full power panel or the **Power** widget on the Home panel.
 
-### Home Panel Quick Toggle
+### Power Widget
 
-A **power-cycle button** appears on the home panel when power devices are configured:
+Add the **Power** widget from the Widget Catalog (see [Edit Mode](home-edit-mode.md)):
 
-- **Tap** to toggle your selected power devices on or off
-- **Long-press** to open the full power panel overlay
-- The button shows a **danger (red) variant** when devices are on, and **muted** when off
+1. Tap it the first time to choose a device, or **All Devices** to switch your **Main Power Button** selection together.
+2. After that, a tap turns it on or off.
+3. To change the device, icon or color, choose **Configure** in Edit Mode.
+
+With no color picked, the tile is red while on and gray while off.
 
 ### Full Power Panel
 
@@ -253,15 +262,15 @@ A **power-cycle button** appears on the home panel when power devices are config
 
 **Main Power Button:**
 
-At the top of the power panel, **Main Power Button** lets you choose which devices the home panel quick-toggle controls:
+At the top of the power panel, **Main Power Button** lets you choose which devices a Power widget set to **All Devices** controls:
 
 - Selection chips appear for each discovered power device
-- Tap chips to include or exclude devices from the home button
+- Tap chips to include or exclude devices
 - Your selection is saved automatically
 
 ### Auto-Discovery
 
-HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for the home panel button by default. The **Power Devices** row in **Settings > Devices** is hidden when no power devices are available.
+HelixScreen automatically discovers power devices from Moonraker when it connects to your printer. On first discovery, all devices are selected for **Main Power Button**. The **Power Devices** row in **Settings > Devices** is hidden when no power devices are available.
 
 ### Locking During Prints
 
@@ -308,9 +317,16 @@ When the HelixPrint plugin is installed, **Advanced > HelixPrint Plugin** shows 
 
 ---
 
-## Restarting Moonraker
+## Restarting Klipper or Moonraker
 
-The bar at the bottom of the Advanced panel has a **Restart Moonraker** button next to **Restart Klipper** and **Firmware Restart**. Use it when Moonraker is misbehaving, for example when files, history or Spoolman stop updating. HelixScreen asks you to confirm, then reconnects by itself once Moonraker is back, usually within a few seconds. The button is refused while a print is running or paused, and while a Klipper restart is still under way.
+The bar at the bottom of the Advanced panel has three restart buttons. Each one asks you to confirm.
+
+- **Restart Klipper** reloads Klipper and its configuration.
+- **Firmware Restart** also restarts the printer's control boards.
+
+During a print, the question warns that the print will be lost. When Klipper has already stopped with an error, both act at once, because there is nothing left to interrupt.
+
+**Restart Moonraker** is for when Moonraker is misbehaving, for example when files, history or Spoolman stop updating. HelixScreen reconnects by itself once Moonraker is back, usually within a few seconds. The button is refused while a print is running or paused, and while a Klipper restart is still under way.
 
 ---
 
@@ -340,6 +356,8 @@ Review past system notifications:
 - Red: Error
 
 Some notifications can be tapped to act on them, such as an update notice that opens the update dialog.
+
+Warnings that Moonraker reports, such as a problem in its configuration, are listed here too.
 
 ### Printer Events
 
@@ -381,7 +399,11 @@ Navigate to **Settings > Printing > Timelapse** to configure:
 - **Framerate**: 15, 24, 30, or 60 fps
 - **Auto-render**: Automatically create videos when prints finish
 
-A quick **toggle button** also appears on the print status panel to enable/disable timelapse without leaving the print view.
+On a printer with less than 128 MB of memory, making a video can freeze it. HelixScreen
+turns **Auto-render** off there once; turn it back on and it stays on. **Render Now**
+(below) makes the video when you choose. Frames are cleared when the next print starts.
+
+During a print, **Timelapse** in the print screen's **More** menu turns recording on or off. It gets its own button when it is the only item there.
 
 ### Video Browser
 

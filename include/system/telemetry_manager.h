@@ -30,8 +30,11 @@
  * Thread safety:
  * - Event recording (record_session, record_print_outcome) is thread-safe
  *   and may be called from any thread.
- * - set_enabled() must be called from the main LVGL thread (it manages
- *   LVGL timers); enabled_ itself is atomic for reads from any thread.
+ * - set_enabled() and the Delete My Data calls must be made from the main LVGL
+ *   thread (they manage LVGL timers and the request file); enabled_ itself is
+ *   atomic for reads from any thread.
+ * - The device identity changes when the person deletes their data, so it is
+ *   only read and written under identity_mutex_.
  * - Transmission (try_send) runs on a background thread.
  *
  * Usage:
@@ -69,6 +72,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -946,6 +950,50 @@ class TelemetryManager {
     /// Clear All Events: the queue and the usage history file both go.
     void clear_all_data();
 
+    // DELETE MY DATA
+    //
+    // A request is first written to a file in the config directory, then the
+    // local data is cleared and the device takes a new identity, then the
+    // request is sent. The file stays until the server answers 202. A request
+    // whose identity is still the device's own has not finished clearing, and
+    // init() finishes it before anything is recorded or sent. All main thread.
+
+    /// Whether the server takes deletion requests. Set together with
+    /// DELETIONS_ENABLED in both workers' wrangler.toml: a refused request
+    /// would look like one waiting for a connection.
+    static constexpr bool kDeletionLive = true;
+
+    /// Whether the app offers Delete My Data: once it is live, or against the
+    /// server HELIX_DELETION_URL names.
+    static bool deletion_offered();
+
+    /// What the Telemetry Data screen says about deletion requests.
+    struct DeletionStatus {
+        bool waiting = false;    ///< a request is still to be accepted by the server
+        int64_t accepted_at = 0; ///< Unix time of the last accepted request; 0 when none
+    };
+
+    /**
+     * @brief Ask for the data this device has sent to be deleted
+     *
+     * Turns sharing off, clears the queue and usage history, takes a new device
+     * identity and sends the request, with sharing off.
+     *
+     * @return false when the request could not be saved; nothing is changed then
+     */
+    bool request_data_deletion();
+
+    DeletionStatus deletion_status() const;
+
+    /// Called after a send of a deletion request ends. nullptr detaches it.
+    void set_deletion_listener(std::function<void()> listener);
+
+    /// Retry waiting requests shortly after startup and then hourly, backing off
+    /// after failures. Runs with sharing off too.
+    void start_deletion_retries();
+
+    static constexpr const char* kDeletionUrl = "https://telemetry.helixscreen.org/v1/deletions";
+
     // TRANSMISSION
 
     /**
@@ -1000,8 +1048,11 @@ class TelemetryManager {
      * transmitted. Removes min(count, queue_size) events from the front.
      *
      * @param count Number of events to remove from the front of the queue
+     * @param generation When set, remove nothing unless the queue has not been
+     *        cleared since that generation's batch was claimed
+     * @return false when the queue was cleared and nothing was removed
      */
-    void remove_sent_events(size_t count);
+    bool remove_sent_events(size_t count, std::optional<uint64_t> generation = std::nullopt);
 
     // PRINT OUTCOME OBSERVER
 
@@ -1268,6 +1319,11 @@ class TelemetryManager {
     /// The body of build_batch() and claim_batch(). Caller holds mutex_.
     nlohmann::json front_batch_locked() const;
 
+    /// Drop every queued event but the newest crash, on disk too. Consent to a
+    /// crash report covers that crash, not the events queued before usage
+    /// sharing was turned off. Call only while no send is running.
+    void keep_only_newest_crash();
+
     /// Clear the in-flight mark once a send has finished with its batch.
     void release_in_flight();
 
@@ -1516,6 +1572,24 @@ class TelemetryManager {
      */
     std::string get_queue_path() const;
 
+    // DELETE MY DATA
+
+    /// Returns {status, response body}, like helix::ingest::post.
+    using HttpPost =
+        std::function<std::pair<int, std::string>(const std::string&, const std::string&, int)>;
+
+    std::string deletion_path() const;
+    /// Writes the in-memory identity; false, and identity_unsaved_, on failure.
+    bool save_identity();
+    /// Sharing off, local data cleared, new identity. Safe to repeat.
+    void finish_deletion_locally();
+    /// finish_deletion_locally() when a saved request still names this device.
+    void resume_unfinished_deletion();
+    void send_next_deletion();
+    /// Handles the answer the send thread left, if it has left one.
+    void collect_deletion_result();
+    void on_deletion_timer();
+
     // STATE
 
     /// Telemetry enabled flag (atomic for thread-safe reads from record_*)
@@ -1537,6 +1611,10 @@ class TelemetryManager {
 
     // DEVICE IDENTITY
 
+    /// Protects device_uuid_ and device_salt_. Taken after mutex_ when both are
+    /// held, and held across no other lock.
+    mutable std::mutex identity_mutex_;
+
     /// Raw UUID v4, stored on disk, never transmitted
     std::string device_uuid_;
 
@@ -1549,8 +1627,8 @@ class TelemetryManager {
 
     // EVENT QUEUE (mutex-protected)
 
-    /// Protects queue_, events_dropped_since_send_, in_flight_, attempted_, device_uuid_,
-    /// device_salt_, error_rate_limit_
+    /// Protects queue_, events_dropped_since_send_, in_flight_, attempted_,
+    /// queue_generation_, claimed_generation_, retired_ids_, error_rate_limit_
     mutable std::mutex mutex_;
 
     /// Pending events awaiting transmission
@@ -1569,6 +1647,34 @@ class TelemetryManager {
     /// are only ever resent as they are and never merged into. Cleared only by
     /// remove_sent_events(), never by a failed send.
     size_t attempted_ = 0;
+
+    /// Counts clear_queue() calls, so a send that ends after one leaves the
+    /// queue alone.
+    uint64_t queue_generation_ = 0;
+    uint64_t claimed_generation_ = 0;
+
+    /// Device ids whose data has been asked to be deleted. An event built with
+    /// one on another thread is not queued.
+    std::vector<std::string> retired_ids_;
+
+    // DELETE MY DATA (main thread)
+
+    HttpPost post_;
+    std::function<void()> deletion_listener_;
+    std::thread deletion_thread_;
+    bool deletion_sending_ = false;
+    /// The request being sent, and its answer: the thread writes the status and
+    /// then sets deletion_done_.
+    std::string deletion_sent_hash_;
+    std::string deletion_sent_salt_;
+    int deletion_sent_status_ = 0;
+    std::atomic<bool> deletion_done_{false};
+    /// The new identity of a deletion could not be written yet.
+    bool identity_unsaved_ = false;
+    lv_timer_t* deletion_timer_{nullptr};
+    /// Hours to wait before the next retry; 0 after a success.
+    int deletion_backoff_hours_ = 0;
+    std::chrono::steady_clock::time_point deletion_attempted_at_{};
 
     // CONFIGURATION
 

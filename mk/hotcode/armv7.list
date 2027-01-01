@@ -10612,7 +10612,6 @@
 .text	*(.text._ZN5helix8CallbackIFviEE13invoke_inlineIZNS_2ui6detail10bind_ownerIi13FilamentPanelZNS7_C4ERNS_12PrinterStateEPNS_13IMoonrakerAPIEEUlPS7_iE28_EENS0_IFvT_EEEPT0_OT1_EUliE_EEvPvOi)	6
 .text	*(.text._ZNSt23_Sp_counted_ptr_inplaceIZN13FilamentPanelC4ERN5helix12PrinterStateEPNS1_13IMoonrakerAPIEEUlPS0_E39_SaIS7_ELN9__gnu_cxx12_Lock_policyE2EE10_M_disposeEv.lto_priv.0)	6
 .text	*(.text._ZNSt23_Sp_counted_ptr_inplaceIZN5helix2ui23observe_language_changeI13FilamentPanelZNS3_C4ERNS0_12PrinterStateEPNS0_13IMoonrakerAPIEEUlPS3_E38_EE13ObserverGuardPT_OT0_E5ShownSaISF_ELN9__gnu_cxx12_Lock_policyE2EE10_M_disposeEv.lto_priv.0)	6
-.text	*(.text._ZNK18SpoolWizardOverlay8get_nameEv)	12
 .text	*(.text._ZNK13SpoolmanPanel8get_nameEv)	12
 .text	*(.text._ZNK13SpoolmanPanel13xml_componentEv)	12
 .text	*(.text._ZNK13SpoolmanPanel17find_cached_spoolEi)	144
@@ -10628,7 +10627,6 @@
 .text	*(.text._ZZNK12_GLOBAL__N_113FilamentBands8color_atEfENKUlfE_clEf)	72
 .text	*(.text._ZNSt17_Function_handlerIFfffEZL19render_front_pixelsPN5helix2ui15SpoolCanvasDataEEUlffE1_E10_M_managerERSt9_Any_dataRKS7_St18_Manager_operation)	30
 .text	*(.text._ZNSt19_Sp_counted_deleterIP14_lv_draw_buf_tZL15make_glow_imageiEUlS1_E_SaIvELN9__gnu_cxx12_Lock_policyE2EED2Ev)	6
-.text	*(.text._ZNK18SpoolWizardOverlay13xml_componentEv)	12
 .text	*(.text._ZN5helix14SharedCallbackIFvvEE13invoke_inlineIZN13FilamentPanel17show_load_warningEvEUlvE_EEvPv)	22
 .text	*(.text._ZN5helix14SharedCallbackIFvvEE13invoke_inlineIZN13FilamentPanel19show_unload_warningEvEUlvE_EEvPv)	22
 .text	*(.text._ZN13FilamentPanel12set_op_stateENS_10FilamentOpEi)	20
@@ -10750,10 +10748,6 @@
 .text	*(.text._ZNKSt10_HashtableIN5helix2ui13SpoolCacheKeyESt4pairIKS2_St14_List_iteratorI15SpoolCacheEntryEESaIS8_ENSt8__detail10_Select1stESt8equal_toIS2_E17SpoolCacheKeyHashNSA_18_Mod_range_hashingENSA_20_Default_ranged_hashENSA_20_Prime_rehash_policyENSA_17_Hashtable_traitsILb1ELb0ELb1EEEE19_M_find_before_nodeEjRS4_j)	76
 .text	*(.text._ZL11cache_eraseSt14_List_iteratorI15SpoolCacheEntryE)	240
 .text	*(.text._ZNSt7__cxx114listI15SpoolCacheEntrySaIS1_EED2Ev)	14
-.text	*(.text._ZN18SpoolWizardOverlayD2Ev)	528
-.text	*(.text._ZThn24_N18SpoolWizardOverlayD1Ev)	8
-.text	*(.text._ZN18SpoolWizardOverlayD0Ev)	24
-.text	*(.text._ZThn24_N18SpoolWizardOverlayD0Ev)	8
 .text	*(.text._ZN13SpoolmanPanel19populate_spool_listEv)	1228
 .text	*(.text._ZNSt17_Function_handlerIFvRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEEZN13SpoolmanPanelC4EvEUlS7_E_E9_M_invokeERKSt9_Any_dataS7_)	16
 .text	*(.text._ZN5helix8CallbackIFvvEE11invoke_heapIZNKS_13LifetimeToken5deferIZZN13SpoolmanPanel14refresh_spoolsEvENKUlSt6vectorI9SpoolInfoSaIS8_EEiE_clESA_iEUlvE_EEvOT_PKciEUlvE_EEvPv)	68
@@ -10785,7 +10779,6 @@
 .text	*(.text._ZN5helix8CallbackIFviEE13invoke_inlineIZNS_2ui6detail10bind_ownerIi13FilamentPanelZNS7_27observe_breakpoint_rebuildsEvEUlPS7_iE_EENS0_IFvT_EEEPT0_OT1_EUliE_EEvPvOi)	34
 .text	*(.text._ZN5helix8CallbackIFviEE13invoke_inlineIZNS_2ui6detail10bind_ownerIi13FilamentPanelZNS7_28setup_external_spool_displayEvEUlPS7_iE_EENS0_IFvT_EEEPT0_OT1_EUliE_EEvPvOi)	24
 .text	*(.text._ZN5helix2uiL18spool_spin_anim_cbEPvi)	120
-.text	*(.text._ZNSt17_Function_handlerIFvjRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEEZN18SpoolWizardOverlay19pick_filament_colorEvEUljS7_E_E10_M_managerERSt9_Any_dataRKSC_St18_Manager_operation)	14
 .text	*(.text._ZNK5helix2ui19SpoolmanContextMenu18xml_component_nameEv)	12
 .text	*(.text._ZNK5helix2ui14SpoolEditModal8get_nameEv)	12
 .text	*(.text._ZNK5helix2ui14SpoolEditModal14component_nameEv)	12
@@ -10794,23 +10787,11 @@
 .text	*(.text._ZNK5helix2ui15SpoolmanOverlay13xml_componentEv)	12
 .text	*(.text._ZNK5helix8settings27LabelPrinterSettingsOverlay8get_nameEv)	12
 .text	*(.text._ZNK5helix2ui29BarcodeScannerSettingsOverlay8get_nameEv)	12
-.text	*(.text._ZN18SpoolWizardOverlay17set_catalog_stateENS_12CatalogStateE)	36
 .text	*(.text._ZNK5helix2ui14SpoolEditModal8is_dirtyEv)	176
-.text	*(.text._ZZN18SpoolWizardOverlay17on_creation_errorERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEiiENKUlvE_clEv)	136
 .text	*(.text._ZN5helix14SharedCallbackIFvvEE14destroy_sharedIZNS_14WidgetSubjects11ensure_initIZNS_2ui12_GLOBAL__N_118init_menu_subjectsEvEUlvE_EEbOT_S2_EUlvE_EEvPNS_8callback6detail11SharedBlockE.lto_priv.1)	30
 .text	*(.text._ZN5helix8CallbackIFvvEE13invoke_inlineIZZNS_2ui14SpoolEditModal11handle_saveEvENKUlRK14MoonrakerErrorE0_clES8_EUlvE_EEvPv)	40
-.text	*(.text._ZN18SpoolWizardOverlay17on_creation_errorERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEii)	296
-.text	*(.text._ZN18SpoolWizardOverlay14set_new_vendorERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES7_)	216
 .text	*(.text._ZN5helix2ui14SpoolEditModal23update_save_button_textEv)	48
-.text	*(.text._ZN18SpoolWizardOverlay24publish_vendor_selectionEv.part.0)	76
-.text	*(.text._ZN18SpoolWizardOverlay24publish_filament_summaryEv)	200
 .text	*(.text._ZN5helix2ui15SpoolmanOverlay15on_ui_destroyedEv)	28
-.text	*(.text._ZZN18SpoolWizardOverlay21select_catalog_resultEiENKUlvE_clEv)	26
-.text	*(.text._ZNSt6vectorIN18SpoolWizardOverlay11VendorEntryESaIS1_EE7reserveEj)	92
-.text	*(.text._ZSt4swapIN18SpoolWizardOverlay13FilamentEntryEENSt9enable_ifIXsrSt6__and_IJSt6__not_ISt15__is_tuple_likeIT_EESt21is_move_constructibleIS6_ESt18is_move_assignableIS6_EEE5valueEvE4typeERS6_SG_)	84
-.text	*(.text._ZNSt6vectorIN18SpoolWizardOverlay13FilamentEntryESaIS1_EE9push_backERKS1_)	224
-.text	*(.text._ZZN16XmlCallbackEntry7guardedIZN18SpoolWizardOverlay18register_callbacksEvEUlP11_lv_event_tE7_EEPFvS3_EPKcT_ENUlS3_E_4_FUNES3_.lto_priv.0)	260
-.text	*(.text._ZZN16XmlCallbackEntry7guardedIZN18SpoolWizardOverlay18register_callbacksEvEUlP11_lv_event_tE8_EEPFvS3_EPKcT_ENUlS3_E_4_FUNES3_.lto_priv.0)	268
 .text	*(.text._ZN5helix8CallbackIFvvEE11invoke_heapIZNKS_13LifetimeToken5deferIZZNS_2ui19GcodePreviewFetcher15lookup_metadataERKSt10shared_ptrINS7_7RequestEERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESK_SK_ENKUlRK14MoonrakerErrorE0_clESN_EUlvE_EEvPKcOT_EUlvE_EEvPv)	372
 .text	*(.text._ZN5helix2ui12_GLOBAL__N_111record_rateEPKcdPdS3_.lto_priv.0)	900
 .text	*(.text._ZNSt19_Sp_counted_deleterIPN5helix5gcode15ParsedGCodeFileESt14default_deleteIS2_ESaIvELN9__gnu_cxx12_Lock_policyE2EED2Ev)	6
@@ -15389,7 +15370,6 @@
 .text	*(.text._ZNSt6vectorIcSaIcEE14_M_fill_assignEjRKc.constprop.0)	144
 .text	*(.text._ZNSt6vectorIPKcSaIS1_EE15_M_range_insertIPKS1_EEvN9__gnu_cxx17__normal_iteratorIPS1_S3_EET_SB_St20forward_iterator_tag.constprop.0)	292
 .text	*(.text._ZNSt6vectorI10lv_color_tSaIS0_EE13_M_assign_auxIPKS0_EEvT_S6_St20forward_iterator_tag.constprop.0)	148
-.text	*(.text._ZZN18SpoolWizardOverlay18find_server_vendorERKSt6vectorINS_11VendorEntryESaIS1_EERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEENKUlSD_E_clESD_.constprop.0)	124
 .text	*(.text._ZZZN5helix2ui24show_external_spool_menuEP9_lv_obj_tS2_RSt10unique_ptrINS0_14AmsContextMenuESt14default_deleteIS4_EENS0_22ExternalSpoolMenuHooksEbENKUlNS4_10MenuActionEiE_clESA_iENKUlRK9SpoolInfoE0_clESE_.constprop.0)	128
 .text	*(.text._ZZN5helix2ui24show_external_spool_menuEP9_lv_obj_tS2_RSt10unique_ptrINS0_14AmsContextMenuESt14default_deleteIS4_EENS0_22ExternalSpoolMenuHooksEbENKUlNS4_10MenuActionEiE_clESA_i.constprop.0)	1264
 .text	*(.text._Z23ams_detail_create_slotsR16AmsDetailWidgetsPN5helix2ui9WidgetRefEiiPFvP11_lv_event_tEPv.constprop.0)	2172
@@ -22832,7 +22812,6 @@
 .rodata	*(.rodata.C.357.0)	20
 .rodata	*(.rodata._ZN5helix15SettingsManager20kExtrudeSpeedPresetsE)	40
 .rodata	*(.rodata._ZTV13SpoolmanPanel)	152
-.rodata	*(.rodata._ZTV18SpoolWizardOverlay)	152
 .rodata	*(.rodata._ZTVN5helix2ui14SpoolEditModalE)	80
 .rodata	*(.rodata._ZTVN5helix2ui16SpoolmanListViewE)	12
 .rodata	*(.rodata._ZTVN5helix2ui19SpoolmanContextMenuE)	52

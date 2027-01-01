@@ -1,6 +1,6 @@
 # Filament Drying and Humidity
 
-Back to [Filament Management](filament.md).
+Back to [Filament Management](filament.md). No heated box? You can [dry filament on the bed](temperature.md#drying-filament-on-the-bed).
 
 ---
 
@@ -16,7 +16,8 @@ The home screen can show every drying cycle at a glance with the [Filament Dryer
 
 | System | What you get |
 |--------|--------------|
-| **Anycubic ACE Pro** | Temperature, humidity, and drying (built-in heated chamber), whether HelixScreen talks to it directly or it runs under AFC |
+| **Anycubic ACE Pro** | Temperature, humidity, and drying (built-in heated chamber), whether HelixScreen talks to it directly or it runs under AFC. Under AFC, drying needs AFC's development (DEV) branch |
+| **Bambu AMS on AFC** | Temperature and humidity. An AMS 2 Pro (up to 65 °C) or AMS HT (up to 85 °C) also dries, for up to 24 hours. Needs the [BridgeBox build](filament.md#bambu-ams-and-bmcu-on-afc) of AFC, and has not been tried on real hardware |
 | **QIDI Box** | Temperature, humidity, and drying (PTC heater; QIDI PLUS4, Q2, MAX4) |
 | **Happy Hare** | Temperature and humidity wherever sensors are configured, drying wherever a filament heater is. A setup with per-lane heaters and sensors reports each lane as its own box |
 | **OpenAMS** | Temperature and humidity, and drying, for each unit whose firmware reports a sensor or offers a dryer. Under AFC, an OpenAMS unit's sensor is read but the dryer is not offered |
@@ -74,6 +75,8 @@ The controls are on the right of the box's screen:
 2. **Or set the values yourself.** Tap the temperature field or the hours field to bring up a keypad.
 3. Tap **Start Drying**.
 
+**Rotate spools** (ACE units and Bambu AMS under AFC, and Happy Hare 4 units with an eSpooler) turns the spools while they dry. On a Bambu AMS, AFC leaves them still while a lane has filament in the feeder.
+
 While a cycle runs, the Start button reads **Stop Drying**, and it is also the cancel - there is no separate cancel button. Stopping is safe at any point: the heater goes off and the remaining time is discarded. There is no fan control.
 
 ### Changing a Running Cycle
@@ -98,7 +101,7 @@ Left alone, HelixScreen picks the preset that suits the filament in that box - t
 On a Happy Hare 4 unit that has its own heater on every lane (an EMU-style build), the box's screen shows a **Dry** row of lane chips where the lane line would be, one chip per heated lane on that unit. Every chip starts selected each time you open the screen, which dries the whole unit exactly as before.
 
 - **Tap a chip to leave that lane out** of the next dry, and tap it again to put it back. The last selected chip can't be cleared: a dry needs at least one lane.
-- **Rotate** appears when the unit has an eSpooler. Turn it on and the selected spools are turned while they dry. Happy Hare only rotates a spool whose filament end has been pulled back out of the gate and fixed to the spool, and it warns in the console about any lane that isn't.
+- **Rotate spools** appears when the unit has an eSpooler. Turn it on and the selected spools are turned while they dry. Happy Hare only rotates a spool whose filament end has been pulled back out of the gate and fixed to the spool, and it warns in the console about any lane that isn't.
 - **Stop Drying with some chips cleared** stops only the selected lanes, and the notice names them ("Stopped drying Gate 2, Gate 3"); the others keep drying. With every chip selected it stops the whole cycle.
 
 To make room for the chips, the Material Comfort strip is hidden on the smallest screens (480x272); the humidity reading stays.
@@ -136,7 +139,7 @@ A dryer's screen works like a box's screen, with a few differences:
 
 No dryer reports which spool sits inside it, so you tell HelixScreen. Tap the dryer's drawing to see its places, which read **Left** and **Right** where a chamber has two, or **Spool 1**, **Spool 2** and so on. Tap a place for these choices:
 
-- **Assign Spool** picks a spool for that place through the spool editor.
+- **Choose Spool** opens **My Spools** to pick a spool for that place.
 - **Edit Spool** changes the spool already there.
 - **Link to a Lane** (the noun follows your system, for example "Link to a Gate") makes the place follow one of your filament system's lanes. The place then shows whatever that lane holds now, color included, and changes when the lane does. This choice appears only when the printer has a filament system with lanes.
 - **Clear** empties the place.

@@ -242,7 +242,11 @@ void ZOffsetCalibrationPanel::setup_widgets() {
                 if (self->state_ != State::PROBING) {
                     self->latch_run_strategy();
                 }
+                const bool external = self->state_ != State::PROBING;
                 self->set_state(State::ADJUSTING);
+                if (external) {
+                    self->take_over_session();
+                }
 
                 self->show_saved_z_offset();
             } else if (!is_active && self->state_ == State::ADJUSTING) {
@@ -335,6 +339,7 @@ void ZOffsetCalibrationPanel::on_activate() {
         current_z_ = z_microns / 1000.0f;
         latch_run_strategy();
         set_state(State::ADJUSTING);
+        take_over_session();
         update_z_position(current_z_);
         return;
     }
@@ -381,7 +386,11 @@ void ZOffsetCalibrationPanel::on_deactivating(DeactivateReason reason) {
     // the printer is still executing; cancelling on those would abort a run
     // nobody asked to stop.
     if (state_ == State::ADJUSTING || state_ == State::PROBING) {
-        if (reason == DeactivateReason::NavigateAway) {
+        if (reason == DeactivateReason::NavigateAway && session_external_) {
+            // Only the Abort button ends someone else's calibration.
+            spdlog::info("[ZOffsetCal] Leaving a calibration this page did not start");
+            set_state(State::IDLE);
+        } else if (reason == DeactivateReason::NavigateAway) {
             spdlog::info("[ZOffsetCal] Aborting calibration on deactivate");
             send_abort(); // Ends in IDLE, which turns the bed off
         } else {
@@ -683,13 +692,20 @@ void ZOffsetCalibrationPanel::record_kept_result_from_pending() {
     if (run_done_ || !api_) {
         return;
     }
+    with_pending_items([this](const nlohmann::json& pending) {
+        record_kept_result(helix::calibration::staged_z_offset(pending));
+    });
+}
+
+void ZOffsetCalibrationPanel::with_pending_items(std::function<void(const nlohmann::json&)> then) {
+    if (!api_) {
+        then(nlohmann::json());
+        return;
+    }
     api_->advanced().get_save_config_pending_items(
-        lifetime_.bg_cb("ZOffsetCal.record_pending",
-                        [this](const nlohmann::json& pending) {
-                            record_kept_result(helix::calibration::staged_z_offset(pending));
-                        }),
-        lifetime_.bg_cb("ZOffsetCal.record_pending_error",
-                        [this](const MoonrakerError&) { record_kept_result(std::nullopt); }));
+        lifetime_.bg_cb("ZOffsetCal.pending", then),
+        lifetime_.bg_cb("ZOffsetCal.pending_error",
+                        [then](const MoonrakerError&) { then(nlohmann::json()); }));
 }
 
 void ZOffsetCalibrationPanel::finish_run(RunEnd end) {
@@ -940,6 +956,74 @@ int helix::zoffset_cal::warm_bed_target_c() {
                : kDefaultWarmBedTemp;
 }
 
+namespace {
+/// What of @p pending_items is staged in the Z offset's own sections.
+std::string z_offset_sections(const nlohmann::json& pending_items) {
+    nlohmann::json own = nlohmann::json::object();
+    if (pending_items.is_object()) {
+        for (const auto& [name, body] : pending_items.items()) {
+            if (helix::calibration::is_z_offset_section(name)) {
+                own[name] = body;
+            }
+        }
+    }
+    return own.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+} // namespace
+
+void ZOffsetCalibrationPanel::take_over_session() {
+    session_external_ = true;
+    staged_before_.reset();
+    if (!api_) {
+        return;
+    }
+    api_->advanced().get_save_config_pending_items(
+        lifetime_.bg_cb("ZOffsetCal.staged_before",
+                        [this](const nlohmann::json& pending) {
+                            if (pending.is_object()) {
+                                staged_before_ = z_offset_sections(pending);
+                            }
+                        }),
+        [](const MoonrakerError& err) {
+            spdlog::debug("[ZOffsetCal] Staged Z offset unread: {}", err.message);
+        });
+}
+
+bool ZOffsetCalibrationPanel::accept_staged_nothing(const nlohmann::json& pending) {
+    if (!session_external_) {
+        return false;
+    }
+    const auto facts = helix::calibration::staged_result_facts(
+        get_printer_state().get_discovery(), pending, [](const std::string& section) {
+            return helix::calibration::is_z_offset_section(section);
+        });
+    // With what was staged before unread, an older result cannot be told from a new one.
+    // An eddy calibration stages a table and no offset, so the sections are compared whole.
+    if (facts.own_staged && staged_before_ && z_offset_sections(pending) != *staged_before_) {
+        return false;
+    }
+    spdlog::info("[ZOffsetCal] Accept staged no new Z offset, back to the probe");
+    lv_subject_set_int(&accepting_subject_, 0);
+    // A bed mesh starts its next point inside the same ACCEPT. Where its status is
+    // not in yet, the idle page takes the probe up when it arrives.
+    if (!manual_probe_session_open()) {
+        set_state(State::IDLE);
+        return true;
+    }
+    latch_run_strategy();
+    set_state(State::ADJUSTING);
+    session_external_ = true;
+    update_z_position(
+        lv_subject_get_int(
+            get_printer_state().calibration_state().get_manual_probe_z_position_subject()) /
+        1000.0f);
+    return true;
+}
+
+bool ZOffsetCalibrationPanel::accept_suits_any_probe() const {
+    return resolve_run_strategy() != ZOffsetCalibrationStrategy::FIRMWARE_MANAGED;
+}
+
 ZOffsetCalibrationStrategy ZOffsetCalibrationPanel::run_strategy() const {
     return latched_strategy_ ? *latched_strategy_ : resolve_run_strategy();
 }
@@ -1179,7 +1263,10 @@ void ZOffsetCalibrationPanel::send_accept() {
 
     const auto strategy = run_strategy();
     final_offset_ = current_z_;
-    on_calibration_result(true, "");
+    // A probe taken over is complete only once its ACCEPT proves to have staged a result.
+    if (!session_external_ || strategy == ZOffsetCalibrationStrategy::FIRMWARE_MANAGED) {
+        on_calibration_result(true, "");
+    }
 
     // FIRMWARE_MANAGED ignores the Z-offset save setting on purpose: the
     // firmware persists the offset itself, so there is no save to withhold.
@@ -1227,19 +1314,28 @@ void ZOffsetCalibrationPanel::send_accept() {
         // here sends one. The complete state says so.
         spdlog::info("[ZOffsetCal] Sending ACCEPT without saving ({})",
                      run_done_ ? "guided run" : "Z-offset saving is off");
-        if (run_done_) {
-            // A run's Continue appears only once ACCEPT has answered.
+        if (run_done_ || session_external_) {
+            // Nothing is complete until ACCEPT has answered.
             set_state(State::SAVING);
         }
         auto tok = lifetime_.token();
         api_->execute_gcode(
             "ACCEPT",
             [this, tok]() {
-                tok.defer("ZOffsetCalibrationPanel::on_calibration_result(accept_nosave_ok)",
-                          [this]() {
-                              record_kept_result_from_pending();
-                              on_calibration_result(true, "");
-                          });
+                tok.defer(
+                    "ZOffsetCalibrationPanel::on_calibration_result(accept_nosave_ok)", [this]() {
+                        if (!session_external_) {
+                            record_kept_result_from_pending();
+                            on_calibration_result(true, "");
+                            return;
+                        }
+                        with_pending_items([this](const nlohmann::json& pending) {
+                            if (!accept_staged_nothing(pending)) {
+                                record_kept_result(helix::calibration::staged_z_offset(pending));
+                                on_calibration_result(true, "");
+                            }
+                        });
+                    });
             },
             [this, tok](const MoonrakerError& err) {
                 tok.defer("ZOffsetCalibrationPanel::on_calibration_result(accept_nosave_fail)",
@@ -1394,6 +1490,7 @@ void ZOffsetCalibrationPanel::handle_skip_clicked() {
 void ZOffsetCalibrationPanel::begin_adjust_session(bool from_probe) {
     session_start_microns_.reset();
     session_from_probe_ = from_probe;
+    session_external_ = false;
     if (subjects_initialized_) {
         select_step(ztape::kDefaultStepIndex);
         lv_subject_set_int(&estimate_subject_, ztape::kNoEstimate);
@@ -1449,28 +1546,24 @@ void ZOffsetCalibrationPanel::show_review() {
     const std::string position =
         fmt::format(fmt::runtime(lv_tr("Accepted Z Position: {:.3f}")), final_offset_);
     const auto publish = [this, before, position](const nlohmann::json& pending) {
+        if (accept_staged_nothing(pending)) {
+            return;
+        }
         lv_subject_set_int(&accepting_subject_, 0);
         const auto staged = helix::calibration::staged_z_offset(pending);
         staged_z_ = staged;
-        const std::string after =
-            staged ? helix::calibration::format_z_offset(*staged) : std::string();
         const auto facts = helix::calibration::staged_result_facts(
             get_printer_state().get_discovery(), pending, [](const std::string& section) {
                 return helix::calibration::is_z_offset_section(section);
             });
+        const std::string after =
+            staged ? helix::calibration::format_z_offset(*staged) : std::string();
         result_view_.publish(lv_tr("Z offset found"), position,
                              {{lv_tr("Z offset"), before, after}},
                              helix::calibration::result_choices(facts));
         set_state(State::REVIEW);
     };
-    if (!api_) {
-        publish(nlohmann::json());
-        return;
-    }
-    api_->advanced().get_save_config_pending_items(
-        lifetime_.bg_cb("ZOffsetCal.pending", publish),
-        lifetime_.bg_cb("ZOffsetCal.pending_error",
-                        [publish](const MoonrakerError&) { publish(nlohmann::json()); }));
+    with_pending_items(publish);
 }
 
 void ZOffsetCalibrationPanel::handle_result_save() {

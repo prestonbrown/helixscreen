@@ -110,7 +110,7 @@ Some backends require extruder at temperature before operations.
 
 When a filament system reports a fault, HelixScreen shows a dialog that says, in plain words, what went wrong and what to do about it. Faults that carry a code show it too, so you can look it up in the maker's documentation.
 
-- **QIDI Box.** Box faults show QIDI's code (for example `QDE_004_006`) with a summary, a cause and a fix that name the slot (`1A` to `4D`). When the Box stopped partway through loading or unloading a slot, a paused print's dialog offers **Retry**, which asks the Box to run that step again (heating first if it needs to) and resumes the print when nothing else fails. Retry appears only while the print is paused and only when the message names the slot the Box will retry. If the print is resumed or cancelled from another screen or app, Retry stops working and says the print is no longer paused. After a restart, or with no print paused, the dialog shows **OK** only: use the Filament screen's own Load and Unload instead. A slot that ran out (`QDE_004_016`) shows a short message naming the slot, and the usual runout dialog handles the paused print.
+- **QIDI Box.** Box faults show QIDI's code (for example `QDE_004_006`) with a summary, a cause and a fix that name the slot (`1A` to `4D`). When the Box stopped partway through loading or unloading a slot, a paused print's dialog offers **Retry**, which asks the Box to run that step again (heating first if it needs to) and resumes the print when nothing else fails. Retry appears only while the print is paused and only when the message names the slot the Box will retry. If the print is resumed or canceled from another screen or app, Retry stops working and says the print is no longer paused. After a restart, or with no print paused, the dialog shows **OK** only: use the Filament screen's own Load and Unload instead. A slot that ran out (`QDE_004_016`) shows a short message naming the slot, and the usual runout dialog handles the paused print.
 - **FlashForge AD5X (IFS).** A failed load or unload shows ZMOD's message in plain words, in the same wording the printer's console message gets.
 - **Snapmaker U1.** Every U1 fault code reads in plain words. See [Snapmaker U1: a toolhead switch or a load failed](#snapmaker-u1-a-toolhead-switch-or-a-load-failed) below.
 
@@ -126,7 +126,7 @@ When a filament system reports a fault, HelixScreen shows a dialog that says, in
 
 **"Toolhead N didn't load".** Tap **Load** to try again on that head, or **Unload** if the dialog offers it. If it keeps failing, check that the head's hotend is seated and do a test extrude before resuming. If the Filament screen offers **Unload** on a head that failed to load, use it: part of the filament may be stuck in the head.
 
-**No runout message after a cancelled print.** The U1 keeps a runout on its list after the print it paused has ended, and reports it again on every reconnect. HelixScreen doesn't show it, since there is no print left to recover. Pulling filament while the printer is idle still shows the filament sensor's own message.
+**No runout message after a canceled print.** The U1 keeps a runout on its list after the print it paused has ended, and reports it again on every reconnect. HelixScreen doesn't show it, since there is no print left to recover. Pulling filament while the printer is idle still shows the filament sensor's own message.
 
 ---
 
@@ -215,7 +215,7 @@ spool off for that lane, or clear the id from AFC.
 ### Only some of my spools show in Spoolman lists
 
 **Symptoms:**
-- Spool picker or Filament Management panel only shows a subset of your spools
+- Spool picker or My Spools list only shows a subset of your spools
 - Missing spools that exist in Spoolman
 
 **Cause:**

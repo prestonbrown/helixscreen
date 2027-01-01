@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -76,6 +77,8 @@ struct SaveResult {
     /// on a save that stopped for them, so it never accompanies success.
     MissingFilamentFields missing;
     bool created_new_spool = false;  ///< set when a new spool was POSTed
+    bool made_vendor = false;        ///< this save added the vendor to Spoolman
+    bool made_filament = false;      ///< this save added the filament to Spoolman
     bool repointed_filament = false; ///< set when PATCH spool changed filament_id
     int new_spool_id = 0;            ///< spool_id assigned on create (0 if unchanged)
     /// filament_id after find-or-create (0 if unchanged). On a failed save: the filament of a
@@ -168,9 +171,20 @@ class SpoolmanSlotSaver {
      * catalog product (or the precise type) followed by the colour name (the
      * slot's own, else describe_color()). Temperatures are the slot's nozzle
      * print temperature (SlotInfo::nozzle_print_temp()) and its bed
-     * temperature.
+     * temperature. A non-empty @p record_name is the name as it stands.
      */
-    static NewFilament new_filament_for(const SlotInfo& original, const SlotInfo& edited);
+    static NewFilament new_filament_for(const SlotInfo& original, const SlotInfo& edited,
+                                        const std::string& record_name = {});
+
+    /// The name and density a new filament of the next save is filed with, in place of the
+    /// derived ones. Empty and 0 keep those.
+    void set_record(const std::string& name, float density) {
+        record_name_ = name;
+        record_density_ = density;
+    }
+
+    /// Spool fields (price, location, lot, comment) a new spool is created with.
+    void set_new_spool_fields(const nlohmann::json& fields);
 
     /// File the next save under Spoolman filament record @p id, with no vendor, material
     /// or color lookup. 0 (the default) looks the record up.
@@ -328,8 +342,13 @@ class SpoolmanSlotSaver {
   private:
     IMoonrakerAPI* api_;
     float filament_diameter_mm_;
+    std::shared_ptr<const nlohmann::json> new_spool_fields_;
+    bool made_vendor_ = false;
+    bool made_filament_ = false;
     /// The filament record the next save files under; 0 looks one up.
     int chosen_filament_id_ = 0;
+    std::string record_name_;
+    float record_density_ = 0;
 
     /// @p filament's vendor and record: the chosen id when one is set, else
     /// find_or_create_vendor() then find_or_create_filament().

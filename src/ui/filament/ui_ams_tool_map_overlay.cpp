@@ -400,7 +400,7 @@ void AmsToolMapOverlay::open_runout_picker(int slot, lv_obj_t* cell) {
     options.title =
         fmt::format(fmt::runtime(groups ? lv_tr("{} runs out into") : lv_tr("{} backup")),
                     active_lane_label(slot));
-    options.extra_choice = groups ? lv_tr("On its own") : lv_tr("No backup");
+    options.extra_choices = {{groups ? lv_tr("On its own") : lv_tr("No backup")}};
     for (const auto& s : slots_) {
         if (s.slot_index != slot) {
             others.push_back(s);

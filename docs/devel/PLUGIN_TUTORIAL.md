@@ -11,6 +11,10 @@ The finished plugin ships in the repository at
 building it: every step is the code that made it work and the reason it is
 built that way.
 
+HelixScreen also has a built-in **Maintenance** home widget that does this job,
+so the plugin is here as an example of the API, not as something you need to
+install.
+
 ![The widget on a 4x2 tile](../images/mm-4x2-medium.png)
 
 ## What we are building

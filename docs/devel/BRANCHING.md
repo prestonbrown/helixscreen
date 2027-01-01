@@ -6,8 +6,8 @@ a port to 1.1 branches off `release/1.1`.
 | Branch | Purpose | `RELEASE_CHANNEL` | A tag here publishes to |
 |--------|---------|-------------------|-------------------------|
 | `main` | The trunk. All development lands here. Versions `1.2.0-beta.N`. | `beta` | beta and dev |
-| `release/1.1` | The 1.1 line: `1.1.0` and its fixes. | `stable` | stable |
-| `release/1.0` | The 1.0 maintenance line. | `stable` | stable |
+| `release/1.1` | The 1.1 line: `1.1.0` and its fixes. | `stable` | stable, and beta when that moves it forward |
+| `release/1.0` | The 1.0 maintenance line. | `stable` | stable, and beta when that moves it forward |
 
 **The trunk carries the next minor through alpha, beta and rc.** Its
 `RELEASE_CHANNEL` names the stage: `dev` while it tags `X.Y.0-alpha.N`, then `beta`
@@ -59,9 +59,11 @@ always a deliberate tag. See `RELEASE_PROCESS.md`.
 
 ## What CI covers
 
-`build.yml`, `apple.yml`, `quality.yml` and `lint-xml.yml` run on pushes to `main` and
-`release/**`, and on pull requests against either. `esp32-build.yml` runs on the
-same branches except `release/1.0`, which predates the ESP32 port.
+`build.yml`, `quality.yml` and `lint-xml.yml` run on pushes to `main` and
+`release/**`, and on pull requests against either. `apple.yml` runs daily on `main`
+and on pull requests, not on pushes. `esp32-build.yml` runs on the same pushes and
+pull requests except `release/1.0`, which predates the ESP32 port; it also runs on
+`train/**` pushes, as does `package-size.yml`.
 
 **A long-lived branch outside those patterns gets no CI at all.** Code merged
 there compiles only on whatever a developer happens to build, and defects that

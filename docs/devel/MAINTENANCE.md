@@ -61,7 +61,7 @@ crossings wait for the print to end. There is no snooze. Reset or a raised inter
 
 | Surface | XML | Notes |
 |---|---|---|
-| Home tile | `ui_xml/components/panel_widget_maintenance.xml` | Ranked rows from `due_order` (`maintenance_r<k>_*`); the rung budgets three rows, `maintenance_tile_rows` hides what does not fit |
+| Home tile | `ui_xml/components/panel_widget_maintenance.xml` | Up to four ranked rows from `due_order` (`maintenance_r<k>_*`); the `<instance>_tile_rows` subject hides what does not fit |
 | Overview | `ui_xml/maintenance_overlay.xml` | A card per enabled meter, two columns from MEDIUM up |
 | Task page | `ui_xml/maintenance_task_overlay.xml` | What and why, steps, Mark done. Text is `kMeterText` in the model |
 | Intervals | `ui_xml/maintenance_intervals_overlay.xml` | Hours and day limit per meter; the only place an Off meter comes back on |

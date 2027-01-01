@@ -55,9 +55,21 @@ struct GcodeFooterSummary {
     /// "auto") or unresolvable.
     std::optional<float> outer_wall_speed_mm_s;
 
+    /// Its acceleration, mm/s²: `outer_wall_acceleration`, else `default_acceleration`;
+    /// PrusaSlicer `external_perimeter_acceleration`. A percentage is one of the default. nullopt
+    /// as for the speed.
+    std::optional<float> outer_wall_accel_mm_s2;
+
     /// The build plate the file was sliced for, and its bed temperatures for
     /// every plate.
     build_plate::FilePlate plate;
+
+    /// Whether the file sets pressure advance itself. true: the slicer's
+    /// `enable_pressure_advance` is on for a filament, or a SET_PRESSURE_ADVANCE
+    /// with ADVANCE= or an M900 is among the bytes read. false only when the
+    /// whole Orca-family CONFIG_BLOCK was read, it turns the setting off for
+    /// every filament, and no such command was seen. nullopt: unknown.
+    std::optional<bool> sets_pressure_advance;
 
     /// True when the summary's used-tool set can be trusted as the final
     /// answer for this file. Requires a usage line that named at least one
@@ -72,8 +84,9 @@ struct GcodeFooterSummary {
 /**
  * @brief Parse a G-code file's trailing bytes for its filament summary.
  *
- * Recognizes exactly two keys, both matched on the FULL key text (the part
- * before `=`, minus the leading `;` and surrounding space), case-insensitively:
+ * Recognizes exactly two keys for the filament summary, both matched on the
+ * FULL key text (the part before `=`, minus the leading `;` and surrounding
+ * space), case-insensitively:
  *
  *   - `filament used [g]` — comma-separated grams per tool, e.g.
  *     `; filament used [g] = 0.00, 0.00, 0.00, 0.00, 34.35` → tools_used {4}.

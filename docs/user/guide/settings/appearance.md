@@ -137,7 +137,7 @@ Turns motion effects on or off, such as screens sliding in and confetti when a p
 
 ## Widget Labels
 
-Shows a text label under icon-only widgets on the home screen. **Off** by default. Turn it on while you're learning the icons, and off for a cleaner look on small screens once you know what each icon means.
+Shows a text label under icon-only widgets on the home screen. **On** by default. Turn it off for a cleaner look on small screens once you know what each icon means.
 
 ---
 
@@ -165,7 +165,7 @@ The rows under **PRINTER VISUALS** change how your printer and its data are draw
 
 ### Toolhead Style
 
-The toolhead picture on the Motion screen, the filament system screens and the Z offset controls.
+The toolhead picture on the Motion screen, the filament screens and the Z offset controls.
 
 | Option | Picture |
 |--------|---------|

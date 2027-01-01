@@ -197,8 +197,9 @@ be bound on any systemd install. Both sides resolve their own directory through
 search is `src/remote/unix_socket_transport.cpp#control_socket_search_dirs`.
 
 **HTTP/TCP** — a minimal `POST /rpc` JSON-RPC endpoint. Binds loopback by
-default; LAN exposure is opt-in via `--remote-http-bind`. This is the base for
-the post-1.0 web config UI (the same embedded server will serve it).
+default; LAN exposure is opt-in via `--remote-http-bind`. It is separate from
+Web Setup, which the screen server serves (`WEB_SETUP.md`); both default to port
+7130, so set `--remote-http-port` when Screen Sharing is on in the same instance.
 
 The endpoint carries the full command set with none of the Unix socket's 0600
 protection, so a bind to anything outside `127.0.0.0/8` refuses to start unless
@@ -392,7 +393,7 @@ helix-screen ctl -C s/settings_list ls
 #### On the wire
 
 The cwd is purely a client-side convenience; the server stays stateless. Anything
-speaking JSON-RPC directly (the HTTP transport, a script) gets the same behaviour
+speaking JSON-RPC directly (the HTTP transport, a script) gets the same behavior
 from two additions:
 
 | Field | Where | Meaning |
@@ -506,7 +507,7 @@ hold-then-slide gesture - long-press to raise a popover, then slide onto it - ha
 single-command form.
 
 Get coordinates from `geom <target>` — it reports each widget's absolute `x`, `y`,
-`w` and `h`, so aim at a rect's centre rather than guessing.
+`w` and `h`, so aim at a rect's center rather than guessing.
 
 #### Home-grid layout without gestures
 
@@ -918,6 +919,8 @@ manual load on the active nozzle, heating on the mock's heater, then the hand pu
 `HELIX_DEMO_SNAPSHOT_URL` to a JPEG URL to see the preview.
 `ui-hang` blocks the UI thread for 100 seconds while every other thread runs on, to try what a frozen
 screen still answers; `ctl` itself gets no answer until it ends.
+`leds` opens the LED control overlay, `belt-tension` opens Belt Tension past its beta and
+accelerometer gates, and `ams-loading-error` raises a filament loading error with long text.
 
 `action-prompt-many` raises a Klipper `action:prompt` carrying seven material
 presets, the case where the buttons cannot share one row and become a grid. The
@@ -1141,13 +1144,13 @@ rationale.
 threads, or the mock backends' own threads (see the gap table above).
 `--stable` is the black-box
 backstop — it hashes the actual captured pixels (FNV-1a over the composited
-RGBA buffer) and polls, at most 180 samples 16ms apart (~3s), until three
+RGBA buffer) and polls, at most 180 samples at least 16ms apart (about 3 to 9s), until three
 consecutive frames hash identically. It throws rather than returning a
 possibly-mid-repaint frame if the screen never settles in that window, naming
 the likely fix:
 
 ```
-Screen never stabilized: no 3 identical consecutive frames within 3s. Try `freeze` first.
+Screen never stabilized: no 3 identical consecutive frames in 180 samples. Try `freeze` first.
 ```
 
 `--stable` measures pixels, not timers — it complements `freeze` (which stops

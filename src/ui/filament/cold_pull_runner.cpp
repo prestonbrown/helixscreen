@@ -4,6 +4,7 @@
 #include "cold_pull_runner.h"
 
 #include "ui_manual_pull_prompt.h"
+#include "ui_modal.h"
 #include "ui_temperature_utils.h"
 
 #include "ams_backend.h"
@@ -27,7 +28,9 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "standard_macros.h"
+#include "target_tool.h"
 #include "temperature_controller.h"
+#include "tool_change_request.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
 
@@ -46,6 +49,9 @@ namespace {
 
 constexpr uint32_t kTickMs = 1000;
 constexpr const char* kLogTag = "[ColdPull]";
+/// How long a start waits for the chosen tool: homing, putting one tool back and taking
+/// the next.
+constexpr std::chrono::minutes kToolChangeTimeout{4};
 
 /// The part fan this head's tip cools under: its tool's own, else the printer's.
 /// Empty when the screen may not command it.
@@ -63,10 +69,40 @@ std::string commandable_part_fan(PrinterState& state) {
     return fan;
 }
 
+/// Whether a tool number says which head is on the carriage. On a lane system over fixed
+/// heads it names a lane: with nothing loaded the active tool is a guess, and sending T<n>
+/// loads filament.
+bool tools_name_heads() {
+    if (!ToolState::instance().tools_are_lanes()) {
+        return true;
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return backend && backend->carriage_can_be_empty();
+}
+
+/// The physical head on the carriage, or -1.
+int mounted_head() {
+    const ToolState& tools = ToolState::instance();
+    return head_index_for_tool(tools.physical_heads(), tools.active_tool_index());
+}
+
+/// Whether @p heater's head is on the carriage. A single head always is. Where heads dock,
+/// Klipper keeps naming the last extruder active after a park, so its word alone does not say.
+bool head_is_mounted(const std::string& heater, const PrinterState& state) {
+    const ToolState& tools = ToolState::instance();
+    if (!tools.has_multiple_toolheads()) {
+        return true;
+    }
+    if (!tools_name_heads()) {
+        return state.temperature_state().active_extruder_name() == heater;
+    }
+    return tools.extruder_name_for_tool(tools.active_tool_index()) == heater;
+}
+
 } // namespace
 
 ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending, bool klippy_ready,
-                                  bool head_has_heater, bool running) {
+                                  bool head_mounted, bool head_has_heater, bool running) {
     if (job_holds_machine(lifecycle)) {
         return ColdPullRefusal::JobHoldsMachine;
     }
@@ -75,6 +111,9 @@ ColdPullRefusal cold_pull_refusal(PrintState lifecycle, bool preheat_pending, bo
     }
     if (!klippy_ready) {
         return ColdPullRefusal::NotReady;
+    }
+    if (!head_mounted) {
+        return ColdPullRefusal::NoTool;
     }
     if (!head_has_heater) {
         return ColdPullRefusal::NoHeater;
@@ -101,6 +140,8 @@ ColdPullRunner::~ColdPullRunner() {
         apply(flow_->exit_actions(job_holds_machine(state_.print_state().get_print_lifecycle())));
     }
     watch(false);
+    forget_tool_change();
+    target_tool_observer_.reset();
     lifetime_.invalidate();
     awake_.reset();
     if (subjects_initialized_) {
@@ -116,6 +157,7 @@ void ColdPullRunner::before_disconnect() {
     }
     owed_.reset();
     owed_query_in_flight_ = false;
+    forget_tool_change();
     if (running()) {
         spdlog::info("{} Disconnecting mid-pull: heater off, fan restored", kLogTag);
         apply(flow_->exit_actions(job_holds_machine(state_.print_state().get_print_lifecycle())));
@@ -155,6 +197,8 @@ void ColdPullRunner::init_subjects() {
                            subjects_);
     UI_MANAGED_SUBJECT_INT(hold_pressure_, 0, "cold_pull_hold_pressure", subjects_);
     UI_MANAGED_SUBJECT_INT(refusal_, 0, "cold_pull_refusal", subjects_);
+    UI_MANAGED_SUBJECT_INT(nozzle_choice_, 0, "cold_pull_nozzle_choice", subjects_);
+    UI_MANAGED_SUBJECT_INT(changing_tool_, 0, "cold_pull_changing_tool", subjects_);
     UI_MANAGED_SUBJECT_INT(progress_, 0, "cold_pull_progress", subjects_);
     UI_MANAGED_SUBJECT_STRING(soak_text_, soak_text_buf_, "", "cold_pull_soak_text", subjects_);
     UI_MANAGED_SUBJECT_STRING(pull_text_, pull_text_buf_, "", "cold_pull_pull_text", subjects_);
@@ -169,12 +213,21 @@ bool ColdPullRunner::printer_ready() const {
 }
 
 ColdPullRefusal ColdPullRunner::can_start() const {
+    const std::string& extruder = state_.temperature_state().active_extruder_name();
+    return refusal_for(extruder, head_is_mounted(extruder, state_));
+}
+
+ColdPullRefusal ColdPullRunner::setup_refusal() const {
+    return offers_nozzle_choice() ? refusal_for(setup_heater(), true) : can_start();
+}
+
+ColdPullRefusal ColdPullRunner::refusal_for(const std::string& extruder, bool mounted) const {
     const FilamentOpHeater* heater = get_filament_op_heater();
     auto& temps = state_.temperature_state();
-    const std::string& extruder = temps.active_extruder_name();
     const bool has_heater = !extruder.empty() && temps.get_extruder_temp_subject(extruder);
     return cold_pull_refusal(state_.print_state().get_print_lifecycle(),
-                             heater && heater->pending(), printer_ready(), has_heater, running());
+                             heater && heater->pending(), printer_ready(), mounted, has_heater,
+                             running());
 }
 
 void ColdPullRunner::prepare_setup() {
@@ -183,10 +236,25 @@ void ColdPullRunner::prepare_setup() {
     }
     flow_.reset();
     awake_.reset();
+    forget_tool_change();
+    target_tool_observer_.reset();
+    if (offers_nozzle_choice()) {
+        // Another nozzle's range may differ: Setup's numbers follow the one aimed at.
+        auto& target = TargetTool::instance();
+        target.attach(state_);
+        target_tool_observer_ = observe<int>(
+            target.subject(), this,
+            [](ColdPullRunner* self, int) {
+                if (!self->running()) {
+                    self->publish_setup();
+                }
+            },
+            target.get_subjects_lifetime());
+    }
     if (subjects_initialized_) {
         lv_subject_set_int(&stage_, static_cast<int>(ColdPullStage::Setup));
         lv_subject_set_int(&end_reason_, 0);
-        lv_subject_set_int(&refusal_, static_cast<int>(can_start()));
+        lv_subject_set_int(&refusal_, static_cast<int>(setup_refusal()));
     }
     publish_setup();
 }
@@ -236,6 +304,7 @@ ColdPullRefusal ColdPullRunner::start(ColdPullMaterial material, ColdPullTemps t
     }
     ++flow_gen_;
     flow_.emplace(std::move(p));
+    flow_head_ = mounted_head();
     watch(true);
     apply(flow_->start(now()));
     after_event();
@@ -249,6 +318,7 @@ void ColdPullRunner::watch(bool on) {
     connection_observer_.reset();
     klippy_observer_.reset();
     sensor_observer_.reset();
+    tool_observer_.reset();
     cancel_tick_timer();
     if (!on) {
         return;
@@ -283,6 +353,17 @@ void ColdPullRunner::watch(bool on) {
         sensor_observer_ = observe<int>(
             toolhead, this, [](ColdPullRunner* self, int v) { self->on_sensor(v); },
             sensors.subjects_lifetime());
+    }
+    if (auto& tools = ToolState::instance(); tools.subjects_initialized()) {
+        tool_observer_ = observe<int>(
+            tools.get_active_tool_subject(), this,
+            [](ColdPullRunner* self, int) {
+                // At Inspect nothing is hot; Repeat asks again.
+                if (self->flow_ && self->flow_->stage() != ColdPullStage::Inspect) {
+                    self->drop_if_unmounted();
+                }
+            },
+            tools.get_subjects_lifetime());
     }
     // TIMER_DTOR_OK: cancelled in the destructor through watch(false).
     tick_timer_ = lv_timer_create(
@@ -567,6 +648,16 @@ void ColdPullRunner::on_sensor(int value) {
     }
 }
 
+void ColdPullRunner::drop_if_unmounted() {
+    // Nozzles that share a heater differ only in the head.
+    if (running() && (!head_is_mounted(flow_->params().heater, state_) ||
+                      (ToolState::instance().has_multiple_toolheads() && tools_name_heads() &&
+                       mounted_head() != flow_head_))) {
+        apply(flow_->tool_unmounted());
+        after_event();
+    }
+}
+
 #define COLD_PULL_FORWARD(method)                                                                  \
     void ColdPullRunner::method() {                                                                \
         if (!flow_) {                                                                              \
@@ -576,15 +667,27 @@ void ColdPullRunner::on_sensor(int value) {
         after_event();                                                                             \
     }
 
+/// A step that heats or extrudes: the head is checked first, and an ended flow drops it.
+#define COLD_PULL_FORWARD_MOUNTED(method)                                                          \
+    void ColdPullRunner::method() {                                                                \
+        drop_if_unmounted();                                                                       \
+        if (!flow_) {                                                                              \
+            return;                                                                                \
+        }                                                                                          \
+        apply(flow_->method(now()));                                                               \
+        after_event();                                                                             \
+    }
+
 COLD_PULL_FORWARD(home_and_park)
-COLD_PULL_FORWARD(toolhead_ready)
-COLD_PULL_FORWARD(extrude)
-COLD_PULL_FORWARD(fed)
+COLD_PULL_FORWARD_MOUNTED(toolhead_ready)
+COLD_PULL_FORWARD_MOUNTED(extrude)
+COLD_PULL_FORWARD_MOUNTED(fed)
 COLD_PULL_FORWARD(pulled)
-COLD_PULL_FORWARD(repeat)
+COLD_PULL_FORWARD_MOUNTED(repeat)
 COLD_PULL_FORWARD(done)
 
 #undef COLD_PULL_FORWARD
+#undef COLD_PULL_FORWARD_MOUNTED
 
 void ColdPullRunner::cancel() {
     if (!flow_) {
@@ -644,6 +747,135 @@ void ColdPullRunner::adjust_pull(int delta_c) {
     publish_setup();
 }
 
+bool ColdPullRunner::offers_nozzle_choice() {
+    const ToolState& tools = ToolState::instance();
+    return tools.has_multiple_toolheads() && tools_name_heads() &&
+           tools.tool_count() <= static_cast<int>(tools.physical_heads().size());
+}
+
+std::string ColdPullRunner::setup_heater() const {
+    return offers_nozzle_choice() ? TargetTool::instance().extruder_name()
+                                  : state_.temperature_state().active_extruder_name();
+}
+
+void ColdPullRunner::forget_tool_change() {
+    if (wait_) {
+        spdlog::info("{} No longer waiting for T{}", kLogTag, wait_->tool);
+    }
+    wait_.reset();
+    wait_lifetime_.invalidate();
+    for (ObserverGuard& observer : wait_observers_) {
+        observer.reset();
+    }
+    lv_timer_cancel_safe(wait_timer_);
+    wait_timer_ = nullptr;
+    if (lv_obj_t* dialog = confirm_dialog_.get()) {
+        confirm_dialog_ = nullptr;
+        Modal::hide(dialog);
+    }
+    if (subjects_initialized_) {
+        lv_subject_set_int(&changing_tool_, 0);
+    }
+}
+
+void ColdPullRunner::start_on_target() {
+    if (changing_tool()) {
+        return;
+    }
+    const TargetTool& target = TargetTool::instance();
+    if (!offers_nozzle_choice() || target.mounted()) {
+        (void)start_from_setup();
+        return;
+    }
+    // What would refuse the pull refuses it before anything moves.
+    const ColdPullRefusal refusal = setup_refusal();
+    if (subjects_initialized_) {
+        lv_subject_set_int(&refusal_, static_cast<int>(refusal));
+    }
+    if (refusal != ColdPullRefusal::Ok) {
+        spdlog::info("{} Start refused ({})", kLogTag, static_cast<int>(refusal));
+        return;
+    }
+
+    const int tool = target.tool();
+    spdlog::info("{} Changing to T{} first", kLogTag, tool);
+    wait_lifetime_.invalidate();
+    wait_ = ToolWait{tool, now()};
+    if (subjects_initialized_) {
+        lv_subject_set_int(&changing_tool_, 1);
+    }
+    const auto recheck = [](ColdPullRunner* self, int) { self->check_tool_wait(); };
+    auto& tools = ToolState::instance();
+    const SubjectLifetime life = state_.get_subjects_lifetime();
+    wait_observers_[0] =
+        observe<int>(tools.get_active_tool_subject(), this, recheck, tools.get_subjects_lifetime());
+    wait_observers_[1] =
+        observe<int>(state_.print_state().get_print_lifecycle_subject(), this, recheck, life);
+    wait_observers_[2] = observe<int>(state_.network_state().get_printer_connection_state_subject(),
+                                      this, recheck, life);
+    wait_observers_[3] =
+        observe<int>(state_.network_state().get_klippy_state_subject(), this, recheck, life);
+    if (auto& ams = AmsState::instance(); ams.are_subjects_initialized()) {
+        wait_observers_[4] =
+            observe<int>(ams.get_ams_action_subject(), this, recheck, ams.get_subjects_lifetime());
+    }
+    // TIMER_DTOR_OK: cancelled in the destructor through forget_tool_change().
+    wait_timer_ = lv_timer_create(
+        [](lv_timer_t* t) {
+            static_cast<ColdPullRunner*>(lv_timer_get_user_data(t))->check_tool_wait();
+        },
+        kTickMs, this);
+
+    ToolChangeHooks hooks;
+    hooks.owner_token = wait_lifetime_.token();
+    hooks.dialog = &confirm_dialog_;
+    // Success and failure may arrive off the main thread.
+    hooks.on_success = wait_lifetime_.bg_cb("ColdPullRunner::tool_change_ok", [this]() {
+        if (wait_) {
+            wait_->accepted = true;
+            check_tool_wait();
+        }
+    });
+    hooks.on_failed = wait_lifetime_.bg_cb("ColdPullRunner::tool_change_failed",
+                                           [this]() { forget_tool_change(); });
+    hooks.on_declined = [this]() {
+        // The dialog is closing itself.
+        confirm_dialog_ = nullptr;
+        forget_tool_change();
+    };
+    (void)offer_tool_change(state_, tool, std::move(hooks));
+}
+
+void ColdPullRunner::check_tool_wait() {
+    if (!wait_) {
+        return;
+    }
+    AmsAction action = AmsAction::IDLE;
+    bool faulted = false;
+    if (AmsBackend* backend = AmsState::instance().get_backend()) {
+        action = backend->get_system_info().action;
+        faulted = action == AmsAction::ERROR || action == AmsAction::PAUSED ||
+                  backend->current_error().has_value();
+    }
+    if (faulted || job_holds_machine(state_.print_state().get_print_lifecycle()) ||
+        !printer_ready() || now() - wait_->since >= kToolChangeTimeout) {
+        spdlog::warn("{} Not starting on T{}", kLogTag, wait_->tool);
+        forget_tool_change();
+        return;
+    }
+    // The status names a tool before its pickup is verified, so the change has to have
+    // finished too.
+    const ToolState& tools = ToolState::instance();
+    if (!wait_->accepted || action != AmsAction::IDLE || tools.active_tool_index() != wait_->tool ||
+        tools.extruder_name_for_tool(wait_->tool) !=
+            state_.temperature_state().active_extruder_name()) {
+        return;
+    }
+    spdlog::info("{} T{} is on the carriage: starting", kLogTag, wait_->tool);
+    forget_tool_change();
+    (void)start_from_setup();
+}
+
 ColdPullRefusal ColdPullRunner::start_from_setup() {
     setup_temps_ = clamp_for(setup_temps_, state_.temperature_state().active_extruder_name());
     const bool hold = subjects_initialized_ && lv_subject_get_int(&hold_pressure_) != 0;
@@ -660,10 +892,11 @@ ColdPullRefusal ColdPullRunner::start_from_setup() {
 void ColdPullRunner::publish_setup() {
     // Setup shows what start() will send: a stored edit outside this head's range
     // shows clamped.
-    setup_temps_ = clamp_for(setup_temps_, state_.temperature_state().active_extruder_name());
+    setup_temps_ = clamp_for(setup_temps_, setup_heater());
     if (!subjects_initialized_) {
         return;
     }
+    lv_subject_set_int(&nozzle_choice_, offers_nozzle_choice() ? 1 : 0);
     lv_subject_set_int(&material_subject_, static_cast<int>(material_));
     lv_subject_set_string(&soak_text_,
                           helix::units::format_display_temp(setup_temps_.soak_c).c_str());

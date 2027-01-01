@@ -50,9 +50,9 @@ All of these must pass. If ANY fails, STOP and tell the user why.
 commits CI ran on for the last 30 pushes to `$BRANCH`, newest first, and prints the first
 one still on `origin/$BRANCH` whose push-triggered runs have all completed as `success` or
 `skipped`, with `Build` and `Code Quality` (the two that run on every push) among them as
-`success`. A run still in progress, failed or cancelled disqualifies the commit, except
+`success`. A run still in progress, failed or canceled disqualifies the commit, except
 `Apple Builds` (macOS and iOS), which only prints a note when it failed. When the
-newest push has only cancelled runs, it exits 3 and prints `gh run rerun <id>` for each:
+newest push has only canceled runs, it exits 3 and prints `gh run rerun <id>` for each:
 rerun them and resolve again once they finish (`--walk-past-cancelled` takes an older
 commit instead); path-filtered workflows such as `XML Lint` count when they ran. `--require` changes
 the required set, `--depth` the window. The release then never waits on the tip: it ships
@@ -176,7 +176,7 @@ Run it in the release worktree. `HELIX_GATE_FULL=1` turns off the gate's test se
 (a landing runs only what its change can reach), so a release gate runs every step and
 every test, as it does on a `release/*` or `release-prep/*` branch without it. It is the local mirror of CI: the unit sweep, the sweep
 again in CI's 8-shard layout, the bats suite, CI's `tests/ui` pytest slice (headless) and
-the moonraker plugin tests, and the generated-artefact checks: the theme token table
+the moonraker plugin tests, and the generated-artifact checks: the theme token table
 (`check-theme-tokens`), the XML linter schema against a regeneration (`check-xml-schema`),
 `lint-xml`, and the crash worker's LVGL event-code table. It prints a PASS/FAIL table with
 durations; logs are in `build/land-gate/`.

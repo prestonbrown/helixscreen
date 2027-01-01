@@ -56,7 +56,7 @@
           </text_body>
           <text_small name="wall_test_look"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                      text="• Look along the sides without numbers in slanting light."/>
+                      text="• Turn the sides without numbers in the light. Lines show only at some angles."/>
           <text_small name="wall_test_lines"
                       width="100%" long_mode="wrap" style_text_font="#cal_font_detail" style_text_color="#text_muted"
                       text="• Look for fine, even vertical lines."/>

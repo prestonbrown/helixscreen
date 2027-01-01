@@ -6,6 +6,126 @@ Multi-material system support in HelixScreen: architecture, backend implementati
 
 ---
 
+## Contents
+
+- [Architecture Overview](#architecture-overview)
+  - [Key Files](#key-files)
+  - [Path sensors](#path-sensors)
+  - [Data Flow](#data-flow)
+  - [SlotRegistry (Per-Slot State)](#slotregistry-per-slot-state)
+  - [Per-Slot Load Authority](#per-slot-load-authority)
+  - [Threading Model](#threading-model)
+  - [Status Frame Shape: Parse, Apply, Dispatch](#status-frame-shape-parse-apply-dispatch)
+- [One Filament System per Printer](#one-filament-system-per-printer)
+  - [What that means for AmsState](#what-that-means-for-amsstate)
+  - [Tool-Backend Integration](#tool-backend-integration)
+- [Persistence of slot metadata](#persistence-of-slot-metadata)
+  - [Material names as G-code parameter values](#material-names-as-g-code-parameter-values)
+  - [CFS: telling Creality's daemon about an edit](#cfs-telling-crealitys-daemon-about-an-edit)
+  - [Gcode Tool Remapper](#gcode-tool-remapper)
+  - [AD5X IFS material/color reconcile (insert, #1065/#1071)](#ad5x-ifs-materialcolor-reconcile-insert-10651071)
+  - [OrcaSlicer compatibility: by backend](#orcaslicer-compatibility-by-backend)
+  - [`lane_data` interoperability (outer-key contract)](#lane_data-interoperability-outer-key-contract)
+- [Filament Catalog (`filaments.json`)](#filament-catalog-filamentsjson)
+  - [Material types](#material-types)
+  - [Schema](#schema)
+  - [Type inheritance](#type-inheritance)
+  - [The `codes` map (scheme-keyed, open-ended)](#the-codes-map-scheme-keyed-open-ended)
+  - [`FilamentCatalog`: transient, on-demand access layer](#filamentcatalog-transient-on-demand-access-layer)
+  - [User overlay format](#user-overlay-format)
+  - [Regenerating the catalog](#regenerating-the-catalog)
+  - [Licensing and attribution](#licensing-and-attribution)
+- [How a lane presents itself](#how-a-lane-presents-itself)
+  - [The mini status strip's spool layouts](#the-mini-status-strips-spool-layouts)
+  - [The mini status strip's bar layout](#the-mini-status-strips-bar-layout)
+  - [The bypass on the mini status strip](#the-bypass-on-the-mini-status-strip)
+  - [Insert prompts](#insert-prompts)
+- [UI Panels](#ui-panels)
+  - [AMS Panel (`ui_panel_ams`)](#ams-panel-ui_panel_ams)
+  - [AMS Overview Panel (`ui_panel_ams_overview`)](#ams-overview-panel-ui_panel_ams_overview)
+  - [Filament Mapping Card (`ui_filament_mapping_card`)](#filament-mapping-card-ui_filament_mapping_card)
+  - [The Tool Map editor (`ui_ams_tool_map_overlay`)](#the-tool-map-editor-ui_ams_tool_map_overlay)
+  - [The lane spool editor (`ui_ams_edit_overlay`)](#the-lane-spool-editor-ui_ams_edit_overlay)
+  - [Remaining weight: one formatter](#remaining-weight-one-formatter)
+  - [Error State Visualization](#error-state-visualization)
+  - [Clog / flow meter](#clog--flow-meter)
+  - [AFC buffers: switched vs FPS_PSF](#afc-buffers-switched-vs-fps_psf)
+  - [Filament buffer reading](#filament-buffer-reading)
+  - [Two error channels](#two-error-channels)
+- [Filament Op Dispatch: Which Surface Owns What](#filament-op-dispatch-which-surface-owns-what)
+  - [The dispatch surfaces](#the-dispatch-surfaces)
+  - [Backend-neutral filament operations](#backend-neutral-filament-operations)
+  - [The dispatch ladder](#the-dispatch-ladder)
+  - [Stock load macros that are one step of a wizard](#stock-load-macros-that-are-one-step-of-a-wizard)
+  - [Manual load: heat, push, prime](#manual-load-heat-push-prime)
+  - [One deliberate asymmetry between load and unload](#one-deliberate-asymmetry-between-load-and-unload)
+  - [CFS bypass: why the two vendor macros are not symmetric](#cfs-bypass-why-the-two-vendor-macros-are-not-symmetric)
+  - [Load-vs-swap exists only on the load side](#load-vs-swap-exists-only-on-the-load-side)
+  - [Shared policy vs per-surface presentation](#shared-policy-vs-per-surface-presentation)
+  - [The lifetime hazard in tier 2](#the-lifetime-hazard-in-tier-2)
+  - [Rules for contributors](#rules-for-contributors)
+- [Swap Preheat: Hold Previous Filament Temp](#swap-preheat-hold-previous-filament-temp)
+  - [The material in the toolhead](#the-material-in-the-toolhead)
+- [Supported Backends](#supported-backends)
+  - [AmsType Enum](#amstype-enum)
+- [Endless Spool (shared model)](#endless-spool-shared-model)
+  - [Three axes, not one bool](#three-axes-not-one-bool)
+  - [Groups, and the single projection](#groups-and-the-single-projection)
+  - [The status line](#the-status-line)
+  - [What the base owns, what a backend supplies](#what-the-base-owns-what-a-backend-supplies)
+  - [`endless_spool_enabled` is a carrier, not a second answer](#endless_spool_enabled-is-a-carrier-not-a-second-answer)
+  - [Per-backend state](#per-backend-state)
+  - [Continuing a runout on another head](#continuing-a-runout-on-another-head)
+- [Dryer / Box-Heater Control](#dryer--box-heater-control)
+  - [Data Flow](#data-flow)
+  - [Backend Virtual Interface](#backend-virtual-interface)
+  - [Shared Dryer Decisions](#shared-dryer-decisions)
+  - [Backend Support Matrix](#backend-support-matrix)
+  - [QIDI Box Specifics](#qidi-box-specifics)
+  - [Happy Hare Specifics](#happy-hare-specifics)
+  - [Standalone dryers, keep-dry, faults and offline](#standalone-dryers-keep-dry-faults-and-offline)
+  - [Adding Dryer Support to a New Backend](#adding-dryer-support-to-a-new-backend)
+- [Context Menu Actions](#context-menu-actions)
+- [Lane Settings in the Spool Editor](#lane-settings-in-the-spool-editor)
+- [Device Operations Overlay](#device-operations-overlay)
+  - [Fixed Actions (all backends)](#fixed-actions-all-backends)
+  - [Statistics and maintenance counters](#statistics-and-maintenance-counters)
+  - [Pause deadlines](#pause-deadlines)
+  - [Unit Type](#unit-type)
+  - [The Bypass Toggle row: one shared policy for every surface](#the-bypass-toggle-row-one-shared-policy-for-every-surface)
+  - [Filament at the toolhead that no lane claims](#filament-at-the-toolhead-that-no-lane-claims)
+  - [Bypass visibility and the force override](#bypass-visibility-and-the-force-override)
+  - [Bypass suppresses the pre-print filament gates](#bypass-suppresses-the-pre-print-filament-gates)
+  - [A backend that presents no filament system](#a-backend-that-presents-no-filament-system)
+  - [Bypass companions: runout arming and the external lane](#bypass-companions-runout-arming-and-the-external-lane)
+  - [Dynamic Actions (backend-specific)](#dynamic-actions-backend-specific)
+- [Mock Mode for Testing](#mock-mode-for-testing)
+  - [Activation](#activation)
+  - [Environment Variables](#environment-variables)
+  - [Mock Mixed Topology Mode](#mock-mixed-topology-mode)
+  - [Mock Realistic Mode](#mock-realistic-mode)
+  - [Mock-Specific Test Methods](#mock-specific-test-methods)
+- [Adding a filament backend](#adding-a-filament-backend)
+- [Filament backend reference](#filament-backend-reference)
+  - [1. Define the AmsType](#1-define-the-amstype)
+  - [1a. Declare the status objects and the runout traits](#1a-declare-the-status-objects-and-the-runout-traits)
+  - [1b. Declare the firmware default routing (only if it is not lane-per-tool)](#1b-declare-the-firmware-default-routing-only-if-it-is-not-lane-per-tool)
+  - [2. Add Detection in PrinterDiscovery](#2-add-detection-in-printerdiscovery)
+  - [3. Implement the Backend Class](#3-implement-the-backend-class)
+  - [4. Wire into the Factory](#4-wire-into-the-factory)
+  - [5. Add Mock Support](#5-add-mock-support)
+  - [6. Update AmsState (if needed)](#6-update-amsstate-if-needed)
+  - [7. Add Tests](#7-add-tests)
+- [Spoolman Management](#spoolman-management)
+  - [Key Files](#key-files)
+- [Spool tags and the local spool registry](#spool-tags-and-the-local-spool-registry)
+- [Troubleshooting](#troubleshooting)
+  - [Common Issues by Backend](#common-issues-by-backend)
+  - [Debug Logging](#debug-logging)
+  - [Error Result Codes](#error-result-codes)
+
+---
+
 ## Architecture Overview
 
 HelixScreen uses a backend abstraction layer to support multiple multi-filament and multi-tool systems through a single UI. The `AmsBackend` interface hides all backend-specific protocols and exposes a uniform API for the UI layer.
@@ -75,9 +195,9 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 | `include/preflight_validator.h` | Pre-print tool-vs-slot validation; takes bypass as a required input ([§ Bypass suppresses the pre-print filament gates](#bypass-suppresses-the-pre-print-filament-gates)) |
 | `include/print_start_checks.h` | Print-start gate pipeline pure core (context, rules, ordered gate list) |
 | `include/ui_ams_context_menu.h` | Slot context menu: filament actions (load, unload or eject, purge, check, preload, clear error), tool actions (pick up, park) and spool actions (select, scan, edit, remove) |
-| `include/ui_ams_lane_settings.h` | A lane's Feeds Tool and Runout Backup: what the editor's two dropdowns offer, refuse and write |
-| `include/ui_ams_edit_overlay.h` | The lane spool editor: one overlay, six pages on the `ams_edit_page` subject, the model in `include/spool_editor.h` ([§ The lane spool editor](#the-lane-spool-editor-ui_ams_edit_overlay)) |
-| `include/spool_assign.h` | The editor's pure decisions: which page a lane opens on, spool sizes and steps, the archive threshold, list ranking, Undo |
+| `include/ui_ams_lane_settings.h` | A lane's Assigned Tool and Runout Backup: what the editor's two dropdowns offer, refuse and write |
+| `include/ui_ams_edit_overlay.h` | The lane spool editor: one overlay, four pages on the `ams_edit_page` subject, the model in `include/spool_editor.h` ([§ The lane spool editor](#the-lane-spool-editor-ui_ams_edit_overlay)) |
+| `include/spool_assign.h` | The editor's pure decisions: which page a lane opens on, spool sizes and steps, the archive threshold, Undo |
 | `include/spool_remaining_format.h` | How every screen states what is left on a spool ([§ Remaining weight](#remaining-weight-one-formatter)) |
 | `include/ui_ams_device_operations_overlay.h` | Device operations overlay (home, recover, bypass, etc.) |
 | `include/ams_path_sensors.h` | `IPathSensors`: every sensor on the filament path, its reading and the backend's expectation; `classify_path_truth()` / `PathTruthTracker` decide how far the drawing may show filament and when a sensor contradicts it ([§ Path sensors](#path-sensors)) |
@@ -358,7 +478,7 @@ A printer gets exactly one filament backend. `PrinterDiscovery::register_detecte
 4. A generic `lane_status` producer.
 5. A tool changer, or several hot ends with no filament system (one slot per tool).
 
-Machines that carry two kinds of hardware are modelled inside one backend, never as two:
+Machines that carry two kinds of hardware are modeled inside one backend, never as two:
 
 | Hardware | Backend |
 |---|---|
@@ -472,7 +592,7 @@ Per backend:
 | AD5X IFS | `IFS_SET_MATERIAL SLOT={n} TYPE={material} COLOR={RRGGBB}` with Kiln OS's module, else a write to `Adventurer5M.json` | `normalize_material()` maps into the firmware's own type list, so no free text goes out. A lessWaste or bambufy plugin also gets a mirror, `_IFS_VARS types="['PLA', …]"`, whose already-quoted Python list literal `build_type_list_value()` emits |
 | Snapmaker U1 | `SET_PRINT_FILAMENT_CONFIG … FILAMENT_TYPE={material} FILAMENT_SUBTYPE={line}` | `is_safe_material_param()` + `gcode_param_value()`; a material that fails it stays in the lane record only |
 | INDX | its own set-material line | `is_safe_material_param()`, one word (`src/printer/indx_contract.cpp`); a refused type is left out and the rest of the edit goes on |
-| Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current colour too, snapped to the firmware palette first; `normalize_material_to()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#plan_edit_locked`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
+| Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current color too, snapped to the firmware palette first; `normalize_material_to()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#plan_edit_locked`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
 
 A backend whose edit lives only in the lane record (ACE on a driver that stores no edit, a
 plain tool changer, OpenAMS), or that writes a numeric id (QIDI Box's
@@ -552,7 +672,7 @@ The detector is a name heuristic. It reports `EXTRUDER=285` on a line where that
 
 Backends are consumers, not implementers: `AmsBackend::get_remap_strategy()` routes (`include/ams_backend.h`). `Native` (Happy Hare, AFC, CFS on Creality's own module, AD5X IFS, Tool Changer with klipper-toolchanger, QIDI Box) and `PrePrintSend` (the U1 emits firmware-native `print_task_config` gcode, a CFS Fork with `BOX_PRINT_MAP` the map of the next print, no file rewrite) never reach the remapper. AFC firmware that maps tools per print itself, and a Fork without a print map, answer `None`. `GcodeRewrite` is the generic fallback for firmware with no internal routing table. A tool changer driving swaps with its own `T<n>` commands rather than klipper-toolchanger takes it (`AmsBackendToolChanger::get_remap_strategy`), because `ASSIGN_TOOL` does not exist there and Klipper answers an unknown command by logging it and carrying on, so a remap sent to such a machine reads as applied and prints the firmware's own mapping. Every MedusaHC takes it, with or without klipper-toolchanger beside its controller, because its own `T<n>` macros do the swap and `ASSIGN_TOOL` never changes them ([FILAMENT_BACKEND_MEDUSAHC.md](FILAMENT_BACKEND_MEDUSAHC.md#tool-mapping)). ACE will adopt it once its `ACE_CHANGE_TOOL` family is implemented and validated, and until then ACE stays `None` (`include/ams_backend_ace.h`).
 
-When it runs, the production path is `PrintSelectPanel::apply_remap()` -> `PrintPreparationManager::modify_and_print_with_remap()` (`src/ui/print/ui_print_preparation_manager.cpp`), file to file at every stage: download the original to a temp file, rewrite it to a second temp file through `apply_to_file()`, upload that, and print it via the HelixPrint plugin under the ORIGINAL filename. No stage holds the job in memory. A remap that changes no line prints the original directly, no copy. When the plugin reports its `server_edits` feature ready, nothing is downloaded or uploaded: the remap travels as a one-edit `tool_remap` list to `server.helix.print_edited`, and the plugin applies the same per-line rule beside the file (`moonraker-plugin/helix_edits.py`), pinned to `apply_to_file()` byte for byte by `tests/fixtures/gcode_edits/` ([PRINT_START_INTEGRATION.md § How a choice reaches the sliced file](PRINT_START_INTEGRATION.md#how-a-choice-reaches-the-sliced-file)). That copy prints even when it changes nothing. The staged upload path is built by `helix::gcode::make_rewritten_gcode_path()`, the one spelling of that name, because the post-print cleanup, the startup sweep and `resolve_gcode_filename()` all recognise a staged copy by its prefix, and a path built any other way is invisible to all three at once.
+When it runs, the production path is `PrintSelectPanel::apply_remap()` -> `PrintPreparationManager::modify_and_print_with_remap()` (`src/ui/print/ui_print_preparation_manager.cpp`), file to file at every stage: download the original to a temp file, rewrite it to a second temp file through `apply_to_file()`, upload that, and print it via the HelixPrint plugin under the ORIGINAL filename. No stage holds the job in memory. A remap that changes no line prints the original directly, no copy. When the plugin reports its `server_edits` feature ready, nothing is downloaded or uploaded: the remap travels as a one-edit `tool_remap` list to `server.helix.print_edited`, and the plugin applies the same per-line rule beside the file (`moonraker-plugin/helix_edits.py`), pinned to `apply_to_file()` byte for byte by `tests/fixtures/gcode_edits/` ([PRINT_START_INTEGRATION.md § How a choice reaches the sliced file](PRINT_START_INTEGRATION.md#how-a-choice-reaches-the-sliced-file)). That copy prints even when it changes nothing. The staged upload path is built by `helix::gcode::make_rewritten_gcode_path()`, the one spelling of that name, because the post-print cleanup, the startup sweep and `resolve_gcode_filename()` all recognize a staged copy by its prefix, and a path built any other way is invisible to all three at once.
 
 The strategy is guarded in `open_remap_modal()` (`include/ui_panel_print_select.h`), which declines on the detail view's `current_remap_block()`; that asks `gcode_rewrite_block()` (`include/gcode_rewrite_block.h`) rather than testing for the plugin itself: rewriting a file before printing is the same act the pre-print options perform, and two copies of "may we modify this file" is how one of them ends up offering a picker the other would refuse. `tests/unit/test_gcode_tool_remapper.cpp` pins the four families, the detector and the swap collision-safety; `tests/unit/test_start_macro_remap.cpp` pins the strategy half, the pick rule, the scan lookup and the note text; `tests/unit/test_filament_mapping_overlay.cpp` pins that the banner tracks the picks and never leaks into a show that set no note (the subjects behind it are process-wide).
 
@@ -560,30 +680,13 @@ User-facing counterpart: [Filament Mapping § Printers that map filament by rewr
 
 ### AD5X IFS material/color reconcile (insert, #1065/#1071)
 
-Native ZMOD has **no per-port RFID or spool identity**: the only per-lane
-signals are a color (`ffmColor`) and a material type (`ffmType`), read via
-`GET_ZCOLOR` / `IFS_STATUS`, plus a presence bit from `IFS_STATUS Ports`. Colour
-and material are firmware's, filed as the lane's `Firmware` observation; a user's
-colour or material edit is written to `Adventurer5M.json` and shows as `Pending`
-until firmware states it back. Brand, spool name, the Spoolman link and weights
-exist only in the lane's record, which is retained across an eject/insert cycle
-so a re-inserted spool keeps its assignment (**#1071**).
-
-**The reconcile detectors** live in `ams_backend_ad5x_ifs_status.cpp`:
-`check_external_color_change` and `check_external_type_change`, both called from
-`update_slot_from_state`. Each keeps a per-slot baseline (`last_firmware_color_`
-/ `last_firmware_material_`); a baseline-to-observed delta on a *present* lane
-fires `sync_override_to_firmware_locked`, which runs the `OverwriteAlways`
-auto-mirror (`mirror_firmware_to_lane_data`), so the record follows what firmware
-holds.
-
-**Baseline swallow on presence lag** (#1065; keep it fixed). On modern ZMOD the
-firmware color/type can surface one parse frame *before* `IFS_STATUS Ports` flips
-the slot present. The detectors must **hold** the baseline while the slot reads
-not-present (advancing it only for a genuine empty-lane/`""` eject reading). If
-the baseline advances during the lag, the delta is consumed while the sync is
-skipped, and when presence catches up there's no delta left: the change is
-swallowed (classic symptom: *color updated on screen, material stuck*).
+Native ZMOD has no per-port spool identity: color and material are firmware's, and brand,
+spool name, the Spoolman link and weights exist only in the lane's record, which survives an
+eject and insert (#1071). `check_external_color_change()` and `check_external_type_change()`
+copy a firmware color or type change into the record, and hold their baseline while the lane
+does not read present, so a change that arrives before presence is not lost (#1065).
+[FILAMENT_BACKEND_AD5X_IFS.md § "Lane identity"](FILAMENT_BACKEND_AD5X_IFS.md#lane-identity-what-the-firmware-holds-and-what-lane_data-holds)
+has the full write and read rules.
 
 **Spool retention on eject.** On AFC and Happy Hare the firmware states the
 lane's spool id, so a lane's link is whatever firmware says now, and Spoolman's
@@ -803,7 +906,7 @@ helpers and the drying presets all read `materials()`.
 
 - **Loading.** First use loads it; `SubjectInitializer::init_core_and_state()`
   warms it on the main thread next to the Orca tables. A parse callback discards
-  every top-level key but `types`, so the 360 products are never materialized.
+  every top-level key but `types`, so the products are never materialized.
   `reload_materials()` re-reads both files after an overlay write.
 - **Missing or unparseable asset.** The table is empty and an error is logged.
   `find_material()` misses for every name, so temps read 0 and compatibility
@@ -903,10 +1006,10 @@ when a save bumps `user_overlay_generation()`, so a CFS poll parses nothing.
 vendor/type/product browser; `FilamentCatalogPickerOverlay`
 (`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `OverlayBase` panel over it, where a tap
 on a product row is the pick and closes the panel (Back picks nothing),
-which the spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
-Material list reads the pure family queries `all_families()` (or `families_allowing()`
-under a firmware list) and `variants_in_family()`, its Brand list `all_brands()` and its
-Product list `products_for_brand()`, keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
+which the Filament screen's presets and a load with no filament system open. The lane editor's
+Filament panel reads `all_families()` (or `families_allowing()` under a firmware list) for its
+material list, `variants_in_family()` for a selection's type, `all_brands()` and
+`products_for_brand()`, all keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
 polymer there as the Recycled variant, while `extract_base_material()` keeps it a
 material of its own for compatibility and temperatures. `FilamentProductEditOverlay`
 (`src/ui/filament/ui_filament_product_edit_overlay.cpp`) is the production author of the
@@ -925,11 +1028,8 @@ everywhere; `toggle_favorite()` persists immediately, with no separate save
 step. In the selector, favorites surface as a pseudo-vendor row that leads
 the vendor list (a control byte in its internal name keeps it from colliding
 with a real vendor), and starred rows float to the top of their vendor's
-list. The picker can open on a given vendor, the Favorites view included
-(`FilamentCatalogPickerOverlay::set_seed_vendor()`,
-`FilamentCatalogSelector::favorites_vendor()`): the spool editor's **Favorites ★**
-brand entry opens it there. The spool editor reads the same ids for its spool tiles
-and stars a product from its Filament page (§ "The lane spool editor").
+list. The lane editor's Filament panel reads the same ids for its **Favorites** row and stars
+a product from its rows (§ "The Filament panel").
 
 ### User overlay format
 
@@ -1253,7 +1353,7 @@ the node feeding the toolhead).
   column (`ui_xml/components/ams_mini_bypass_column.xml`); on a strip whose units take several
   lines the bar spans every line. The bar layout counts it as one more bar beside every line
   (`AmsMiniBarMetrics::side_bars`).
-- **Spool mode** (2x and wider): one more spool cell labelled with the external spool's
+- **Spool mode** (2x and wider): one more spool cell labeled with the external spool's
   material, or "External" when none is recorded. It is pinned at the right, outside the
   lanes' horizontal scroller, so it stays visible however far the lanes scroll; when the
   lanes overflow, they stand above their scrollbar rather than under it.
@@ -1325,14 +1425,14 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   `src/ui/filament/ui_ams_slot.cpp#apply_slot_label`. With up to four lanes
   (`kSlotCardMaxTwoLineCount`) a named spool shows its name over its material: the name
   is `slot_card_name()` (`spool_name`, then the Spoolman identity's `filament_name`, then
-  `color_name`, with no algorithmic colour fallback), and the lower line is
+  `color_name`, with no algorithmic color fallback), and the lower line is
   `ui::lane_material_text()` ("Empty", "--" or the material). The label drops to one line
   for an empty lane or a lane nothing names (the material text), and for a name that
   already states the material (`helix::name_states_material`: case-insensitive, every
   material token contained in the name, so "PLA+ Bone White" states "PLA+") or a lane with
   no material (the name). With five or more lanes the label is always the material line
   alone, and a non-Empty material is cut to `kSlotCardCrowdedMaterialBytes` (4) bytes.
-  Up to four lanes share one row. Five or more stagger so neighbours never share a row
+  Up to four lanes share one row. Five or more stagger so neighbors never share a row
   (`include/ui_ams_slot_layout.h#ams_stagger_row`): below the medium breakpoint they
   alternate between two rows (odd lanes nearest the spools) in `font_xs`, one line
   apart (`ams_stagger_row_height`), each ellipsized to its two-lane span
@@ -1351,11 +1451,11 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   three (two on a compact screen, Tiny and below; `ams_over_lane_label_rows`), that show
   every name whole, else at least three characters before the ellipsis, cycling label by
   label; at the most rows a label with no room for three characters is left out. Each keeps clear of its same-row
-  neighbours and of the ticks of labels in higher rows, and stays inside the unit's row
+  neighbors and of the ticks of labels in higher rows, and stays inside the unit's row
   (`ams_over_lane_label_spans`); centered where the room allows, it slides off a crowded side
   with its tick still under it.
 - **Badges.** Each lane's number badge stands on the box's front face
-  (`tray::lane_badge_origin`): its right edge inside the lane's lid edge, or centred on
+  (`tray::lane_badge_origin`): its right edge inside the lane's lid edge, or centered on
   the lane when the pitch is too tight, never below the box. The per-slot tool badges
   (T0, T1, ...) show only when they add something to the lane numbers
   (`include/display_numbering.h#tool_badges_add_information`): an identity map in index
@@ -1379,16 +1479,16 @@ drawing is `src/ui/filament/ui_ams_detail.cpp`.
   `ams_unit_detail.xml`) floats over the unit view, so where it stands never sizes the
   row (the row's height feeding the pill's place would never settle). Beside a unit with
   no drawing the row keeps its width as right padding: the box narrows to make room and
-  box and pill centre as one. `ams_detail_update_tray()` records a plan
+  box and pill center as one. `ams_detail_update_tray()` records a plan
   (`EnvPillPlan`: against the box's right end, `tray::pill_left_x`, at the box's height,
   unit top to front bottom; under a drawn unit, its bottom right corner), and
   `update_env_pill()` (`src/ui/filament/ui_ams_detail_env_pill.cpp`) is its one writer:
   it places the pill from the plan, the labels and the bypass spool's room through the
   pure `env_pill_spot()`. It holds two rows, a thermometer beside the temperature over a droplet beside
-  the humidity (colour-coded by the material comfort range); the box is too short at
+  the humidity (color-coded by the material comfort range); the box is too short at
   the small sizes to stack each icon over its value. While the unit dries the
   temperature row turns to the heat icon and the dryer's short status (time left) in the
-  warning colour. It hides with no environment data, and the box gets the width back.
+  warning color. It hides with no environment data, and the box gets the width back.
   Tapping it opens the environment overlay for its unit.
 - Face and glass colors are `ams_unit_detail.xml` tokens (`tray_*_dark` and
   `tray_*_light`).
@@ -1399,7 +1499,7 @@ The right column, shared by the AMS panel and the overview's unit view
 (`AmsOperationSidebar`), top to bottom:
 
 - **Loaded strip** (`ams_loaded_card.xml`), a ghost card (the plain `ui_card` on the panel
-  background, like the print status temperature card): a colour bar (`loaded_swatch_narrow_w`) beside
+  background, like the print status temperature card): a color bar (`loaded_swatch_narrow_w`) beside
   two lines, `ams_current_slot_text` ("Current: Gate 1") with the remaining weight, then the
   filament's name on one line (`ams_loaded_name_line_h`), ellipsized. The clog and buffer
   meters sit under the lines in landscape and on their right in portrait while the unit is
@@ -1408,7 +1508,7 @@ The right column, shared by the AMS panel and the overview's unit view
   row (a small arc beside its reading, the `swap_vertical` icon beside the buffer reading).
   While a lane is loaded (`ams_filament_loaded`) a tap on the strip opens that lane in
   `AmsEditOverlay` (`AmsOperationSidebar::handle_loaded_card_tap`): the editor when the lane
-  links a Spoolman spool or Spoolman is absent, the spool picker when Spoolman is up and the
+  links a Spoolman spool or Spoolman is absent, My Spools when Spoolman is up and the
   lane links none. With nothing loaded the strip takes no taps. Its inner containers are
   `clickable="false"`, so a press anywhere on it reaches the strip.
 - **Status** (`status_section`): the action detail in `text_body`, on its own line at every
@@ -1423,7 +1523,7 @@ The right column, shared by the AMS panel and the overview's unit view
   a `<subject_expr>` in the sidebar). The grid is `styles.action_grid` on
   the container and `styles.action_cell` on each button (48% wide, height pinned to
   `touch_target_min`: a stacked `ui_button` asks for 100% of a content-height parent, which
-  in a wrapping row never settles). Each row is centred, so a row the buttons do not fill
+  in a wrapping row never settles). Each row is centered, so a row the buttons do not fill
   (AFC's Unload, Home, Settings leaves Settings alone) keeps the cell width and stands in
   the middle. The whole action area hides during any operation.
 
@@ -1458,7 +1558,7 @@ landscape `bypass_row`) routes from either place.
 The portrait header names the system instead of the screen: [back] [logo] NAME on both
 panels (the AMS panel's `ams_system_name`/`ams_system_logo`, the unit view's
 `ams_page_unit_name`/`ams_page_unit_logo`), the "Multi-Filament" title and ":" hidden, the
-logo and name centred in the header's height (`flex_track_place` center, the name at
+logo and name centered in the header's height (`flex_track_place` center, the name at
 content height). The logo hides when the system has none (`ams_system_has_logo`,
 `ams_page_has_logo`). The name is the unit's (`unit_display_name`) when the system is one
 unit with a display name, else the backend's type name, else its type, so it is never empty while a backend
@@ -1477,7 +1577,7 @@ Below medium, where the bottom section is about 70 px, the four
 actions sit in one row (`styles.action_cell_quarter`, stacked icon over label: a 60 px cell
 has no room for both side by side), and the step progress is a row instead of a list
 (`include/ui_ams_slot_layout.h#ams_stepper_horizontal`): a four-step list needs about 90 px
-there. The row shows only the current step's label, centred under its dots
+there. The row shows only the current step's label, centered under its dots
 (`ui_step_progress_set_current_label_only`), because a label under each of four 66 px steps
 collides; the row is 39 px. The portrait 2x2 cells (480x800 and up) lay each button's icon beside its
 label: the longest, "Check slots", takes 126 px of a 223 px cell at 480x800. In the overview's unit view the page dots take
@@ -1555,7 +1655,7 @@ differently; a card names its unit, and the view opens on that unit's page.
 `UnitPage::unit_index` is the unit's **position** in `AmsSystemInfo::units`; the unit's own
 number (`AmsUnit::unit_index`, which some backends never assign) is what
 `AmsState::set_viewed_unit()` and `set_detail_env_unit()` are keyed on, so the panel
-converts explicitly. A page is recognised across a rebuild by its unit's name (its first
+converts explicitly. A page is recognized across a rebuild by its unit's name (its first
 slot when it has none), since neither a unit's position nor its first slot survives a
 backend that sorts its units.
 
@@ -1627,7 +1727,7 @@ unit's per-unit subjects and, for a unit without them, the same mirror.
 ### Filament Mapping Card (`ui_filament_mapping_card`)
 
 The FILAMENTS card on the print detail view: one chip per used G-code tool, each a header
-band in the file's colour labelled with the file's material, over a body with the mapped
+band in the file's color labeled with the file's material, over a body with the mapped
 slot's spool dot, its label and a caret. The body carries no words, which would clip in a
 52-80 px chip in other languages: an unmapped tool is an empty dashed spool
 (`filament_outline`) and the caret inside the red outline; the dropdown keeps its words. The outline carries the only warning signal; the
@@ -1647,15 +1747,15 @@ and every match question inside them is answered by `FilamentMapper` (`materials
 `classify_mismatches`, `color_distance`); nothing re-implements one.
 
 - `chip_severity(tool, resolved)` -> `ChipSeverity`: `Block` (red) for no slot, an empty
-  slot or a material mismatch; `Warn` (amber) for a colour mismatch, only when the file's
-  colour is known; `Ok` (grey) otherwise, including Auto once it resolves.
+  slot or a material mismatch; `Warn` (amber) for a color mismatch, only when the file's
+  color is known; `Ok` (gray) otherwise, including Auto once it resolves.
 - `chip_slot_label(slot, all_slots)`: the 1-based slot number ("3") when the slots span one
   unit, else unit and slot joined by `kUnitSeparator` ("2·1"). Units are counted by
   (backend, unit) in the order the slots first appear, which is the order the dropdown lists
   them, so "2·1" and the dropdown's "Turtle 2 · Lane 1" name the same lane. The G-code side
   is always `tool_label()` ("T4"), never renumbered.
 - `rank_slots_for_tool()` / `slot_fit_text()`: the dropdown's order (Exact, ColorDiffers,
-  MaterialDiffers, Empty; physical order inside a tier; an unknown file colour never demotes)
+  MaterialDiffers, Empty; physical order inside a tier; an unknown file color never demotes)
   and its translated reasons ("exact match", "color differs", "material differs", "empty",
   plus ", also T0" for every other tool mapped to the slot).
 - `used_materials_text()`: the details row's material, the used tools' materials
@@ -1674,7 +1774,7 @@ and every match question inside them is answered by `FilamentMapper` (`materials
 plus `filament_chip_more_count` and `filament_chip_more_text`.
 `filament_chip_row.xml` repeats `filament_swatch` over `<repeat count="filament_chip_count">`
 in a container of its own, then the "+N" pill. Severity drives `bind_style_if_eq` outlines,
-and the colours bind through `<swatch_paint bind_color>` and `<color_dot color_subject>`
+and the colors bind through `<swatch_paint bind_color>` and `<color_dot color_subject>`
 (`docs/devel/COLOR_SWATCHES.md`). Bound properties live in the component's `<styles>`, never
 inline, because an inline `style_*` outranks a bound style. Subjects exist for
 `kMaxFilamentChips` chips; past the row's fit (`chips_that_fit`, never below
@@ -1708,8 +1808,8 @@ false) and no filament system, `filament_mapping::shows_loaded_for()` shows the 
 whenever a used tool names a material; `shows_mapping_for()` and the print-start gate are
 unchanged, so the bypass dead-control rule still holds. Chips compare the file against the
 external spool (`get_external_spool_info()`): the first used tool's body is just the spool dot
-in the loaded filament's colour (a `help_circle` icon with a grey outline when nothing says
-what is loaded), and later tools show a `swap_horizontal` icon and are always grey.
+in the loaded filament's color (a `help_circle` icon with a gray outline when nothing says
+what is loaded), and later tools show a `swap_horizontal` icon and are always gray.
 `current_remap_block()` returns `NoStrategy` in this mode, so the caret hides and a tap
 does nothing, even on a backend that has a remap strategy but presents no filament system.
 
@@ -1755,8 +1855,8 @@ constants), and every page is a child of `overlay_content` in
 `ui_xml/ams_edit_overlay.xml` hidden by a `bind_flag_if_not_eq` on that subject, so a
 page switch is a subject write and nothing is rebuilt. The overlay is a destination
 (`is_destination()`): full width, never a modal. It edits one **holder**: a lane, the external
-spool, or a dryer place. The opener hands it a `SpoolPlace` (`lane_place()` /
-`external_place()`) carrying the holder's read, commit and undo.
+spool, or a dryer place. The opener hands it a `SpoolPlace` (`include/spool_place.h`,
+`lane_place()` / `external_place()`) carrying the holder's read, commit and undo.
 
 #### The model: one draft, one Save
 
@@ -1779,9 +1879,9 @@ from the holder and the draft (`include/spool_editor.h#screen`):
 | Editing | The draft is a new spool, or differs from what the holder records | The summary with **Save**; Back asks **Discard changes?** |
 | Saving | One change is in flight (the only stored state) | The summary with the form locked; the footer says what the save waits on |
 
-The spool list and the form pages (Filament, Lane Settings, Spoolman Details) are sub-screens
-(`SubScreen`) that sit over the state: they edit the same draft, and Back returns to the
-state the draft now gives. The list never touches the draft. The footer's note says why Save is
+The Lane Settings and Spoolman Details pages are sub-screens (`SubScreen`) that
+sit over the state: they edit the same draft, and Back returns to the state the draft now
+gives. The footer's note says why Save is
 disabled (`SaveBlock`: no filament, no color, no material, or a linked spool the holder no longer
 records), "Not saved until you tap Save" for a new spool, or "Changes not saved".
 
@@ -1789,9 +1889,8 @@ The durable transitions (`include/spool_editor.h#step`, one `EditorEvent` each):
 
 | From | Event | To | Does |
 |---|---|---|---|
-| any | Open | Empty or Showing by `holder_holds()` | Reads the holder; fetches its Spoolman record when linked; opened from the list entry it also loads the list |
-| Empty, Showing | OpenList (Choose a Spool, Change Spool) | the same state + list | Loads the list |
-| Empty, or the list | New, Same Filament | Editing (new spool) | A blank or full 1 kg draft; nothing is written |
+| any | Open | Empty or Showing by `holder_holds()` | Reads the holder; fetches its Spoolman record when linked |
+| Empty, Showing | New, Same Filament | Editing (new spool) | A blank or full 1 kg draft; nothing is written |
 | Showing | tap a field | the same state + page | Opens the panel or page |
 | Showing | Remove, confirmed | Saving (Clear) | Submits the clear as the dialog saw it |
 | Editing | Save, blocked | Editing | Button disabled; the note says why |
@@ -1840,35 +1939,30 @@ The save rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a chang
 
 | Page | `kPage*` | What it holds | Reached from |
 |------|----------|---------------|--------------|
-| Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, the Slot Settings row, the Spoolman Details row on a linked spool | Opening a holder that holds a spool or has a draft; Back from any page |
-| Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose a Spool**, **Remove** | Opening a holder with nothing assigned; a Remove that took |
-| Spool list | `kPageList` (2) | The user's spools, titled **My Spools**; **New Spool** in the footer | **Choose a Spool**, **Change Spool**, the lane menu's **Select Spool** |
-| Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and the spool tiles of a new spool | A tap on the Filament field when the catalog did not load |
-| Lane Settings | `kPageLane` (4) | **Assigned Tool**, **Runout Backup**, Pressure advance, the runout sentence | The summary's Slot Settings row |
-| Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked spool |
-| Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left, the chosen brand's products on the right, **Other** last | A tap on the summary's Filament field |
+| Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, the lane settings row, the Spoolman Details row on a linked spool | Opening a holder that holds a spool or has a draft; Back from any page |
+| Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose Spool**, **Remove** | Opening a holder with nothing assigned; a Remove that took |
+| Lane Settings | `kPageLane` (4) | **Assigned Tool**, **Runout Backup**, Pressure advance, the runout sentence | The summary's lane settings row |
+| Spoolman Details | `kPageDetails` (5) | Spool size, Empty spool, Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked spool or one being added |
+| Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left, the chosen brand's products on the right, **+ New Filament** last | A tap on the summary's Filament field |
 | Color page | `ColorPickerPage` over the overlay (`COLOR_SWATCHES.md` § "The color picker") | The picker, color chips, the multi-color row | A tap on the Color field |
 
 The summary's footer carries **Remove** (outlined, danger color), **Print Label** where a label
-printer is set up, and **Change Spool**; a draft replaces them with **Save**. The empty page's
+printer is set up, and **Choose Spool**; a draft replaces them with **Save**. The empty page's
 footer carries **Same Filament, New Spool** and **New Spool**, or **New Spool** alone where the
-holder has no last spool. The list's footer carries **New Spool**.
+holder has no last spool.
 
 **Which page opens.** `show_for_place()` resets every per-session field and dispatches Open: the
 holder opens on the summary when `holder_holds()` and on the empty page otherwise, so a tagless
 spool is described on the summary rather than called empty. A lane its sensor reports empty
 whose record is gone opens on the empty page, titled "Lane 3 is empty", or "Lane 3 has no
-filament type set" when the sensor reads filament nobody described. `open_on_picker` (the lane
-menu's **Select Spool**, the sidebar for an unlinked lane when Spoolman is set up) opens the
-list over that state, and Back returns to it. The title follows the page
+filament type set" when the sensor reads filament nobody described. The title follows the page
 (`update_page_title()`): the holder's name on the summary and the empty page ("Lane 3", with its
 unit when there is more than one: "Lane 3 · Turtle 1"; **External Spool** for the external
 spool, `slot_index_ == -2`, which has no lane settings), **New Spool** while a new spool is the
-draft, **My Spools** on the list, **Filament**, "Lane 3 Settings" and **Spoolman Details**.
+draft, **Filament**, "Lane 3 Settings" and **Spoolman Details**.
 
 The header's actions are `header_action`s: **Confirm** on the color page and **Scan Label** on
 the first three pages where Spoolman is set up (never on the ESP32 build, which has no camera).
-On the list the header also carries the search field.
 
 #### The summary
 
@@ -1892,12 +1986,13 @@ size staged for it, a spool in the lane reads its own weights, a size the lane n
 `spool_assign::kDefaultSpoolGrams` (1 kg) and an unknown remaining weight is a full spool of that
 size. A typed weight above the size raises the size with it (`stage_weight()`).
 
-The **Slot Settings** row (over what the lane does now: "Assigned T0 · Pauses on runout",
-"Continues from Lane 4 on runout") shows only where an Assigned Tool or Runout Backup row would
-be both shown and editable (`update_lane_line()`, and the `bind_flag_if` on `lane_line`). Where
-no lane setting can change but the firmware states what a runout does, the row is titled
-**Endless Spool**; a tap opens the unit's Endless Spool switch where there is one
-(`spool_assign::lane_tap()`). A linked spool shows **Spoolman Details** beside it; when both show
+The **lane settings** row is titled with the system's lane noun ("Lane Settings", "Slot
+Settings", "Gate Settings") over what the lane does now ("Assigned T0 · Pauses on runout",
+"Continues from Lane 4 on runout"). It shows where the Lane Settings page has something to edit
+(Assigned Tool, Runout Backup or Pressure advance) or the firmware states what a runout does
+(`update_lane_line()`, and the `bind_flag_if` on `lane_line`). Where the row only states a
+runout and the unit has an Endless Spool switch, it is titled **Endless Spool** and a tap opens
+the switch (`spool_assign::lane_tap()`); with neither, it is read-only. A linked spool shows **Spoolman Details** beside it; when both show
 they share one line, so the page still fits.
 
 **Remove** shows when the holder carries something to clear
@@ -1924,126 +2019,85 @@ holder's record when the editor opened or the spool a remove on this page just t
   material) starts a draft of a full 1 kg spool of that filament: the identity of `last_held_`
   with its Spoolman link and spool name dropped. Nothing is written until Save.
 - **New Spool** starts a blank draft (`handle_start_new_spool()`), full 1 kg.
-- **Choose a Spool** opens the list.
+- **Choose Spool** opens My Spools for this holder.
 - **Remove** shows for a holder that still carries a record or Spoolman link.
 
-#### The spool list
+#### Choosing a spool (My Spools)
 
-With Spoolman the rows are its spools in recency order, searchable from the header by name,
-brand, color or `#ID` (`filter_spools()`); without it they are the filaments this printer's
-lanes have held (`include/lane_spool_history.h`: the printer's own Moonraker database, namespace
-`helix-screen`, key `lane_spool_history`, most recent first, deduped, at most 12, recorded on
-every saved assignment, one read-modify-write at a time, and never over a history whose read
-failed), so the list follows the printer across screen reinstalls and other clients. The holder's
-own spool leads with **Current** in place of **Use**, and the list builds at most
-`spool_assign::kMaxListedSpools` rows (`render_spool_list()`; search reaches the rest). Each row
-(`ui_xml/spool_assign_row.xml`) draws the spool at its remaining weight over the name and
-`#12 · 850 g · 85% · 3 days ago` ("Full" for an unused spool), plus "in Lane 2" for a spool
-another lane holds, or "in Lane 2, feeding the print".
+The editor has no spool list of its own. **Choose Spool**, the lane, external spool and dryer
+place menus, and the sidebar's loaded strip on an unlinked lane open My Spools for one place
+(`SpoolmanPanel::show_for_place()`). The panel carries a "For Lane 3" chip, hides refresh and
+settings, and rows gain **Use** (`SpoolRowChoice`, `ui_xml/spool_assign_row.xml`). The place's own
+spool leads with **Current** in place of **Use**. A row also says "in Lane 2" for a spool another
+lane holds, or "in Lane 2, feeding the print".
 
-A tap on **Use**, or anywhere on a row that has one (`handle_row_use()`), puts the spool in at
-once as a `ListPick`; a scanned label does the same (`apply_scanned_spool()`). The lane's staged
-settings go first. Then:
+The rows come from the panel's `ISpoolSource`: Spoolman, the local registry, or the filaments this
+printer's lanes have held (`LaneHistorySpoolSource`, over `include/lane_spool_history.h`: the
+printer's own Moonraker database, namespace `helix-screen`, key `lane_spool_history`, most recent
+first, deduped, at most 12, recorded on every saved assignment). History rows have no menu, and a
+tap on one does what **Use** does. The ESP32 build has that source alone.
 
-- A spool another lane links moves here, and that lane is cleared once this one holds it
-  (§ "Saving"). A lane a print draws from, or whose clear is refused, stops the move before
-  anything is written, and **Use** is disabled for a spool the print draws from.
-- A Spoolman spool links the lane (`apply_spool_to_slot()`); a lane-history entry describes the
-  lane with no link, and a catalog id it carries brings its product's temperatures back. The
-  history keeps no spool's weight, so a lane holding a spool keeps the weight it reads and an
-  empty one takes the size staged for it (`spool_assign::size_for_history_pick()`).
-- The editor closes once the spool is in; the queue's toast names the lane and the spool and offers
-  **Undo**, which puts the lane back while it still holds what the pick put in
-  (`spool_assign::undo_still_applies()`).
+A tap on a row opens its menu, where **Use for ...** comes first. **Use** (`use_spool()`) calls
+`assign_spool()` (`src/ui/filament/spool_place.cpp#assign_spool`), which builds the change
+(`pick_change()`) and hands it to the queue. The list closes and the queue's toast offers **Undo**
+and **Print Label**. `spool_place_refusal()` grays **Use** and gives the menu its reason: the
+place is gone, the printer's firmware manages it, or the spool feeds the current print on another
+lane. A printer switched while the list is open writes nothing. A spool another lane links moves
+here, and that lane is cleared once this one holds it (§ "Saving"); **Undo** puts back the place
+that was filled, not the lane the spool left. A history entry describes the lane with no link, and
+the lane keeps the weight it reads (`spool_assign::size_for_history_pick()`).
 
-The list's states ride `edit_picker_state`: loading, a failed fetch (a tap retries), the rows, no
-match and no spools. **New Spool** (the footer) starts a blank draft over the list's state
-(`handle_start_new_spool()`).
+**New Spool** closes the list and starts a blank draft in the holder's editor. A scanned label in
+the editor puts the spool in at once (`apply_scanned_spool()`); **Scan** on My Spools opens the
+scanned spool's menu. A spool tag pick links through `AmsState::link_spool_to_slot()`.
 
 #### The Filament panel
 
-Brands in the left column, the chosen brand's catalog products in the right one, **Other** last
-(the brand with no catalog product, keeping the material). Brands on this lane, then on the
-printer's other lanes, then recent picks, then the favorites lead; the rest follow
-alphabetically. A lane nobody described starts with nothing picked, a described one with its
-brand and product marked. One tap on a product (or Other) puts it on the draft and returns to the
-summary (`confirm_brand_panel()`); a second tap while the panel slides out does nothing. Back
-drops the panel's pick only (`drop_brand_panel_pick()`). Each tap logs the lane, brand, product
-and material at info level.
+Brands in the left column, the chosen brand's catalog products in the right one, **+ New
+Filament** last. Brands on this lane, then on the printer's other lanes, then recent picks, then
+the favorites lead; the rest follow alphabetically. A lane nobody described opens on the first
+brand with nothing picked, a described one with its brand and product marked. One tap on a product
+puts it on the draft and returns to the summary (`confirm_brand_panel()`); a second tap while the
+panel slides out does nothing. Back drops the panel's pick only (`drop_brand_panel_pick()`).
 
-#### The Filament form
+- **Spoolman's brands** (`include/spool_products.h`): a brand the catalog lacks lists the filaments
+  of the user's spools.
+- **SpoolmanDB** (`SpoolmanDbSearch`): a search adds its own brand row. Results in another
+  diameter than the printer's are dropped. Not on ESP32.
+- **+ New Filament** and **+ New Brand** (the brand column's last row) open
+  `NewFilamentOverlay`: brand, name, material, temperature ranges. It writes nothing; Use
+  Filament stages an `EffectiveFilament` in `SpoolForm::custom_product`.
+- A typed name, or a SpoolmanDB entry's name and density, goes into the Spoolman filament Save
+  creates (`SpoolForm::PickedRecord`).
 
-Rows read as sentences, a label column on the left and the controls on the right. The page opens
-from the Filament field only when the catalog did not load; the same lists feed the panel.
+**Spool size.** While adding, the keypad's quick values are full spools ("Full spool of"): they set
+size and remaining together. **Spoolman Details** has the size and the empty spool's weight.
 
-**Filament** is Brand, then what the spool is, so a material is picked in exactly one place
-(`rebuild_option_lists()`):
-
-- **Brand**: **Favorites ★** while the user has starred any product, then Generic, then the
-  recent brands (from Spoolman's spools), then every other catalog maker, then "Browse
-  catalog...". **Favorites ★** opens the catalog picker on its Favorites view
-  (`FilamentCatalogPickerOverlay::set_seed_vendor()` with
-  `FilamentCatalogSelector::favorites_vendor()`), and a pick there applies as any catalog pick
-  does (`apply_catalog_pick()`). A value the catalog lacks stays in the list, selected, so an
-  untouched open rewrites nothing.
-- **Product**, under a named brand: that brand's catalog lines the firmware accepts, then
-  "Other…". A product carries its own material and type, so a product pick sets both. Firmware
-  that names a product without a catalog id (the CFS fork's `NAME`) opens on the line of that
-  name, or on the name itself when the catalog has none. A star beside the Product list
-  (`btn_favorite`, on the `ams_edit_star_state` subject: 0 hidden, 1 outlined, 2 filled;
-  `update_star_state()`) adds the selected product to the favorites or takes it out
-  (`filament_favorites::toggle_favorite()`, `handle_star_toggle()`). It shows only for a product
-  the catalog resolves, never under Generic, "Other…" or a product named without a catalog id.
-- **Material**, under Generic, under "Other…", or for a product the catalog does not know: one
-  flat list of precise types ("ASA", "ASA-CF", "Silk PLA"), each family's catalog variants in
-  order, spelled by `filament::compose_family_type()`. The families lead with the recent ones,
-  else with PLA, PETG, ABS, ASA, PA, TPU and PC. One pick sets the family and the variant
-  together and drops the product. It ends in "Browse catalog...".
-
-Changing the brand drops the product; "Browse catalog..." opens `FilamentCatalogPickerOverlay`,
-and a pick there sets brand, product, family and variant at once. Re-picking the selected option
-is a no-op. The pure rules stay statics on the class: `selection_from_slot()`,
-`apply_family_change()`, `selected_type()`.
-
-A "from tag" pill under the Filament label shows while the brand, product or material is the
-tag's (`ams::tag_provenance()` over the form's current values), and the Color and Temps rows
-carry their own `tag_badge`. The outlined NFC button at the row's end shows while the form differs
-from what the spool's tag states (`update_tag_reset()`) and puts every tag field back
-(`ams::reset_to_tag()`).
-
-**Color** is the draft's dots, then as many recents and palette colors as the page has room for,
-then the rainbow tile. `size_color_row()` measures the row's width and `color_row_rows()` the rows
-the page has height for, and runs again on every switch to this page, because the push sets the
-overlay's final width after the editor was built.
+#### Temperatures, tags and accepted materials
 
 **Temps** is read-only and follows the selection live (`update_temp_display()`): a picked
 product's range, else the material database's range once the selection moved, else the slot's
-stored values. A lane with no material shows none.
+stored values. A lane with no material shows none. A "from tag" pill marks temperatures the
+spool's tag states, and **Reset to Tag** shows while the form differs from the tag
+(`update_tag_reset()`) and puts every tag field back (`ams::reset_to_tag()`).
 
-A new spool also shows the spool tiles (`spool_assign::spool_tiles()`, rebuilt by
-`refresh_spool_tiles()` with every option rebuild): the user's favorites in star order, each a
-star and its name, then the common spools (`common_spools()`) a color at a time, every material
-in Black, then White, then Gray, twelve tiles in all. `spool_tile_label()` names the vendor once
-("Generic PLA", "Creality CR-PETG", "Bambu ASA" for a Bambu Lab product already named after its
-maker). A favorite tile fills the form as a catalog pick does; a common one sets Generic, its
-material and its color (`handle_spool_tile()`). At the two smallest breakpoints (480x320 and
-480x272) the grid is hidden and one row of up to four favorite tiles shows instead, only while
-there are favorites (`favorite_spools`, on `ams_edit_has_favorites`).
+Firmware that names a product without a catalog id (the CFS fork's `NAME`) means the brand's
+product of that name (`resolve_named_product()`). The pure selection rules are statics on the
+class: `selection_from_slot()`, `selected_type()`.
 
 **Materials the firmware accepts.** A backend whose firmware validates the material against its
 own list publishes it through `AmsBackend::get_supported_materials()` (the AD5X IFS whitelist plus
-its user-defined types, the tool changer's `zmod_color.valid_types`). The Material and Product
-lists then offer only those types, and "Browse catalog..." opens the picker on the same list:
+its user-defined types, the tool changer's `zmod_color.valid_types`). The Filament panel then
+lists only products of those types, and offers only those in its material list:
 `helix::printer::type_allowed()` (`include/filament_catalog.h`) is the one rule, a
 case-insensitive match, and `FilamentCatalog::families_allowing()` keeps a family when one of its
-variants is allowed and lists an allowed type no variant carries as its own family. The slot's
-current material still shows, selected, when it is off the list. A backend with no list offers
+variants is allowed and lists an allowed type no variant carries as its own family. A slot's
+current material stays on the summary when it is off the list. A backend with no list offers
 the whole catalog.
 
 #### Color
 
-A recent or palette chip stages its color in the draft at once. Tapping the selected dot or the
-rainbow tile pushes the color page (`ColorPickerPage`, `COLOR_SWATCHES.md` § "The color picker"),
+Tapping the summary's Color field pushes the color page (`ColorPickerPage`, `COLOR_SWATCHES.md` § "The color picker"),
 which edits the same draft live: Back drops the page's pick, **Confirm** keeps it, and the lane
 takes it when Save writes, adding every color to the filament recents in one write
 (`ColorRecents::remember_all()`).
@@ -2112,6 +2166,10 @@ says the spool was not saved. Staged lane settings count in `is_dirty()` like an
 - **Runout Backup** ("The lane that takes over when this one runs out") follows
   `lane_settings::show_backup_row()`, read-only and disabled where the capabilities are not
   editable; see [Lane Settings in the Spool Editor](#lane-settings-in-the-spool-editor).
+- **Pressure advance** is the lane's own K (0 to 2, typed on the keypad; **Use the default**
+  clears it). The row shows where the lane's record can be kept (a connected printer, a lane
+  backend that has read its records) and Save writes it with the spool
+  ([PRESSURE_ADVANCE_TUNING.md](PRESSURE_ADVANCE_TUNING.md)).
 - Under them, one sentence says what a runout will do ("When this spool runs out, printing
   continues from Lane 4." or "When this spool runs out, the print pauses."), and the
   `ams_endless_status` line says why the printer will not switch spools (Off, Unknown,
@@ -2309,8 +2367,7 @@ Undo, and is refused over a draft ("Save or discard your changes before scanning
 running save. A webcam plugged into the screen's own board with no streamer serving it to
 Moonraker is not read.
 
-**Layout.** Every page but the spool list fits without scrolling; the list is the one page that
-scrolls. Every non-swatch control reaches 44 px, the row and tag-bar targets through
+**Layout.** Every page fits without scrolling. Every non-swatch control reaches 44 px, the row and tag-bar targets through
 `ext_click_area`, and swatches use the shared `swatch_grid_*` tokens so each has a 7 mm target
 (`COLOR_SWATCHES.md` § "Touch targets").
 
@@ -2323,8 +2380,6 @@ functions with their own tests:
 | The size a spool going in starts from | `spool_assign::size_for_reading()`, `kDefaultSpoolGrams` |
 | The keypad's preset weights | `AmsEditOverlay::handle_weight_tap()` (`ui_keypad_config_t::presets`) |
 | When Remove pre-checks the archive | `spool_assign::kArchiveBelowGrams` |
-| The list's order and close-match notes | `spool_assign::rank_spools()`, `close_note()` |
-| The spool tiles: favorites first, then the common spools, and their labels | `spool_assign::spool_tiles()`, `spool_tile_label()`, `common_spools()` |
 | Whether a card line repeats the material | `spool_assign::product_names_material()` |
 | Whether Undo still applies, and whether a save left anything to undo | `spool_assign::undo_still_applies()`, `save_changed_lane()` |
 | What a confirmed change writes, asks and refuses | `include/spool_change.h` |
@@ -2411,7 +2466,7 @@ every `print_lifecycle` change.
 |-------|-------|-----------------|
 | `ClogMeterSample` | `include/clog_meter_geometry.h` | `is_safe()`, `is_symmetrical()`, `status()`: pure, tested without LVGL |
 | `clog_bar_geometry()` | same | Track-local pixel layout for the bar |
-| `clog_meter_tint()` | same | Indicator colour, as token names rather than resolved colours |
+| `clog_meter_tint()` | same | Indicator color, as token names rather than resolved colors |
 | `ClogMeterModel` | `include/clog_meter_model.h` | Subscribes to the five subjects once, publishes whole samples |
 
 Both renderers hold a `ClogMeterModel` and are handed a complete
@@ -2457,30 +2512,15 @@ The firmware reason wraps rather than ellipsizing; the two fixed phrases hold on
 
 ### AFC buffers: switched vs FPS_PSF
 
-`AFC_buffer` accepts `type: switched` (TurtleNeck, two endstops: the default and
-what every BoxTurtle ships with) or `type: FPS_PSF` (`AFCFPSBuffer`, AFC v1.2.0+),
-which reads an analog filament pressure sensor over ADC.
+`AFC_buffer` accepts `type: switched` (TurtleNeck, two endstops, the BoxTurtle default) or
+`type: FPS_PSF` (AFC v1.2.0+, an analog pressure sensor). How the sensor is read and drawn is in
+[FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md#buffer-objects).
+`low_point`, `high_point` and `deadband` are config-only and never published, so the tuning
+range cannot be read at runtime.
 
-An FPS buffer adds exactly three keys to `get_status`: `fps_value`,
-`smoothed_fps` and `set_point`. **`low_point`, `high_point` and `deadband` are
-config-only and never published**, so the tuning range cannot be read at runtime:
-`BufferHealth::fps_to_bias()` normalizes each side against the sensor's own
-0..1 rail instead. Read `smoothed_fps`, not `fps_value`: AFC's own
-advance/trailing triggers compare the smoothed one.
-
-The result lives on the unit's `BufferHealth`, and `helix::buffer_reading()` turns it
-into the same reading Happy Hare's sync feedback gives, so the buffer surfaces work on
-both without knowing the backend. OpenAMS lanes carry the same sensor the same way. A
-switched buffer sends none of these keys, leaves `fps_reported` false, and has no
-reading.
-
-> **Unverified on hardware.** The only AFC rig here is a BoxTurtle with a
-> switched buffer; its live status carries none of the FPS fields. The key names
-> and the scale come from a source read of AFC v1.2.0 (`a06f14d`).
-> `tests/unit/test_buffer_trace.cpp` pins `fps_to_bias()` on that scale, and
-> `tests/unit/test_afc_status_parse.cpp` feeds an `AFC_buffer` frame built from
-> that release's `AFCFPSBuffer.get_status()` through `afc::parse_buffer()`.
-> Re-check both against a real FPS_PSF buffer before trusting them.
+> **Unverified on hardware.** The FPS key names and scale come from a source read of AFC v1.2.0
+> (`a06f14d`); `tests/unit/test_buffer_trace.cpp` and `tests/unit/test_afc_status_parse.cpp`
+> pin them. Re-check against a real FPS_PSF buffer before trusting them.
 
 ### Filament buffer reading
 
@@ -2517,8 +2557,8 @@ or FlowGuard, clog detection.
 | History | `AmsState::buffer_trace(unit)`: a `BufferTrace` per unit and for -1, about 60 s stamped on `buffer_clock_ms()` (monotonic). Readings arrive on change, so each point holds until the next (a step line); a reading that never changes still draws across the window. A sensorless unit records the system reading, or a gap when there is none. Main thread only; dropped with the unit |
 | Renderer | `UiBufferSlider` (`include/ui_buffer_slider.h`) paints the slider (a bias reading) or the fill gauge (a fill reading), and optionally the trace, into XML-authored objects. Layout is pure: `buffer_slider_geometry()`, `buffer_fill_geometry()`, `buffer_fill_trace_y()`, `buffer_trace_polylines()` and `buffer_trace_unrecorded_x()` in `include/buffer_slider_geometry.h`, tested without LVGL. The trace redraws once a second so it scrolls with no new reading |
 
-**Colour rule.** A buffer away from its center is normal operation, so one rule holds on
-every surface, the path canvas and the loaded card alike: neutral grey (`text_muted`) until
+**Color rule.** A buffer away from its center is normal operation, so one rule holds on
+every surface, the path canvas and the loaded card alike: neutral gray (`text_muted`) until
 the reading is at or near an end stop, a bias of 0.9 either way, then `warning`. Where a
 reading sits never makes it `danger`; only a fault the backend reports does (AFC's fault
 distance, `buffer_fault_status()`). A switched AFC buffer sits short of the end stops, so its
@@ -2552,11 +2592,11 @@ distance data behind it.
 **The slider.** Drawn upright on every surface, as filament flows top to bottom on the
 path canvas: loose up, tight down. A housing on the filament strand with a dashed target
 window, faint end zones past 0.7 either way, and a grip block that rides the strand. Only
-the block moves and takes the status colour, so it cannot read as a progress bar. The
+the block moves and takes the status color, so it cannot read as a progress bar. The
 trace is a 2 px step line with no panel behind it (`styles.buffer_trace_area`) over a
-very faint dashed target line. Each step is drawn in the colour of its own reading's
+very faint dashed target line. Each step is drawn in the color of its own reading's
 band (`buffer_trace_segment_status`, the worse end for the step between two), so a
-past excursion stays visible in its colour. Newest is at the slider side, older readings
+past excursion stays visible in its color. Newest is at the slider side, older readings
 run away from it, a status dot marks the newest end, and the part of the 60 s window
 with no history yet is a dotted baseline.
 
@@ -2564,8 +2604,8 @@ with no history yet is a dotted baseline.
 
 | Surface | Content |
 |---|---|
-| **Filament Buffer** home widget (`filament_buffer`, `src/ui/panel_widgets/filament_buffer_widget.cpp`) | 1x1: the slider beside a big status-coloured number over its label. 2x1: the number with "target N%", the trace, then the label and the lean in words ("Running tight", "Running loose", "Balanced"; a compression-only fill reads "At target", "Above target" or "Below target"). No set point: 1x1 keeps the number over the label, 2x1 says "Pressure: N%". Tap opens the modal. Padding is the `buffer_tile_pad` token, so the tile keeps its padding at 480x320 |
-| Loaded strip (`ams_loaded_card.xml`) | Under the strip's two lines, while idle, for every backend with a buffer. From the medium breakpoint up a small slider (`buffer_mini_h`) over the short number and the FPS/Sync/Buffer label; below medium the `swap_vertical` icon beside the short number, slider and label hidden. Hidden during any operation. A tap on the meter opens the modal. The colour bar is `loaded_swatch_narrow_w` wide |
+| **Filament Buffer** home widget (`filament_buffer`, `src/ui/panel_widgets/filament_buffer_widget.cpp`) | 1x1: the slider beside a big status-colored number over its label. 2x1: the number with "target N%", the trace, then the label and the lean in words ("Running tight", "Running loose", "Balanced"; a compression-only fill reads "At target", "Above target" or "Below target"). No set point: 1x1 keeps the number over the label, 2x1 says "Pressure: N%". Tap opens the modal. Padding is the `buffer_tile_pad` token, so the tile keeps its padding at 480x320 |
+| Loaded strip (`ams_loaded_card.xml`) | Under the strip's two lines, while idle, for every backend with a buffer. From the medium breakpoint up a small slider (`buffer_mini_h`) over the short number and the FPS/Sync/Buffer label; below medium the `swap_vertical` icon beside the short number, slider and label hidden. Hidden during any operation. A tap on the meter opens the modal. The color bar is `loaded_swatch_narrow_w` wide |
 | Path canvas tension control (`ams_detail_buffer_box()`, `draw_buffer_tension()`) | A capsule across the tube on the trunk's final vertical drop, the tube passing through it, with a thumb at `buffer_position()`: centered at neutral, toward the left (compressed) end or the right (expanded) end, which carry inward and outward chevrons. The thumb is the accent, a lighter tint off center, and the warning or danger token only by the color rule. The detail button, a spring, sits in the capsule's right end; a tap anywhere on it opens the modal on the buffer feeding the toolhead. Where the trunk has no room for it, the hub's or selector's outlet band carries the reading and the tap |
 | Buffer Status modal (`BufferStatusModal::show_for`, `buffer_status_modal.xml`) | The clog bar (hidden with no detector), then the tall slider with the reading, target and lean in words beside it, the trace and its caption ("last 60 s"), and the backend's own rows (Happy Hare spool motor, gear sync, flow and the feedback buffer's state two to a line; AFC state, distance to fault). The sync-feedback Flow figure has an (i) that shows what it means in the trace's place, so the dialog never grows. Live while open; closes only with its X |
 
@@ -2580,7 +2620,7 @@ unavailable with "Requires a filament pressure sensor or sync feedback") and com
 live when a reading appears. See [09-home-widgets.md](architecture/09-home-widgets.md).
 
 **Mock scenarios** (`src/remote/mock_scenarios.cpp`; `helix-screen ctl scenario <name>`),
-catalogued in [MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md#buffer-reading-scenarios):
+cataloged in [MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md#buffer-reading-scenarios):
 `buffer_fps`, `buffer_fps_loose`, `buffer_fps_on_target`, `buffer_fps_danger`,
 `buffer_fps_no_target`, `buffer_fps_with_clog` (any mock type but Happy Hare; the
 two-ended AFC `FPS_PSF` path), the one-sided `buffer_pressure_on_target`,
@@ -2844,11 +2884,11 @@ every tap and ending (`GuidedLoadSession::job_blocks()`), so a resume that has f
 sending nothing, a canceled print gets the idle ending, and a disconnect ends it. Klipper
 reports a job paused until the resume macro ENDS, and QIDI's `RESUME_PRINT` reheats, purges and
 wipes first, so `paused_job_busy()` (paused and the raw `idle_timeout` busy flag) means a
-resume is running: taps, the sensor's automatic feed and Cancel send nothing, the buttons grey,
+resume is running: taps, the sensor's automatic feed and Cancel send nothing, the buttons gray,
 the dialog waits it out, and `execute_filament_load()` refuses to start a load, at the tap and
 again when Run lands on the parameter page. Extrude and Done bind
 `guided_load_motion_blocked` (`GuidedLoadSession::motion_blocked_now()`) instead of
-`machine_motion_blocked`: a paused job alone does not grey them, while spools on the bed or a
+`machine_motion_blocked`: a paused job alone does not gray them, while spools on the bed or a
 firmware activity that moves the machine still do. A manual load keeps refusing a paused job,
 because its heater is the job's. While a step runs it offers Cancel. For `M604`:
 
@@ -3175,7 +3215,7 @@ learns from the firmware's loaded lanes (on every `slots_version` bump once the 
 asked, and at each request, so a swap run by another client or a print counts), from a Load this
 app ran succeeding (the only source on a printer with no filament system), from an Unload
 succeeding (the material stays as residue, and becomes the outgoing one at the next load), and
-from a Purge succeeding (clears the outgoing material). A failed or cancelled op changes nothing.
+from a Purge succeeding (clears the outgoing material). A failed or canceled op changes nothing.
 A swap is a change of the loaded lane: the lane still loaded reporting another material is its
 record being corrected, so the new material replaces the old one and nothing becomes outgoing.
 
@@ -3197,7 +3237,7 @@ Each backend has its own leaf doc covering the protocol, data sources, G-code co
 | Backend | Hardware | Leaf doc |
 |---------|----------|----------|
 | Happy Hare | ERCF / Tradrack and other selector-based MMUs (Klipper add-on) | [FILAMENT_BACKEND_HAPPY_HARE.md](FILAMENT_BACKEND_HAPPY_HARE.md) |
-| AFC | Box Turtle, OpenAMS, Toolchanger units (AFC-Klipper-Add-On) | [FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md) |
+| AFC | Box Turtle, HTLF, ViViD, Claymore, OpenAMS, ACE, Bambu AMS and toolchanger units (AFC-Klipper-Add-On, plus BridgeBox) | [FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md) |
 | OpenAMS | klipper_openams on its own, through the `oams_manager` UI API (AFC, when present, keeps the printer) | [FILAMENT_BACKEND_OPENAMS.md](FILAMENT_BACKEND_OPENAMS.md) |
 | ACE | Anycubic ACE Pro 4-slot hub (native GoKlipper/Rinkhals; ValgACE REST fallback) | [FILAMENT_BACKEND_ACE.md](FILAMENT_BACKEND_ACE.md) |
 | Tool Changer | viesturz/klipper-toolchanger physical toolheads | [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md) |
@@ -3372,7 +3412,7 @@ shows the sentence only on a tap of its header chip, so the diagram never change
 
 | Surface | Why |
 |---------|-----|
-| Spool editor (`AmsEditOverlay`), on the Lane Settings page under `backup_dropdown_row` | Where the disabled-or-absent backup dropdown actually is. The page is reached from the summary's Lane Settings row, which shows only where Feeds Tool or Runout Backup can change, so on stock CFS (no per-slot relation, no mapping write) the panel's chip is the one that explains runout behavior |
+| Spool editor (`AmsEditOverlay`), on the Lane Settings page under `backup_dropdown_row` | Where the disabled-or-absent backup dropdown actually is. The page is reached from the summary's lane settings row. Where the lane page has nothing to edit, that row still states the runout, and the panel's chip explains runout behavior too |
 
 **Not on the filament panel**, despite it being the obvious second home. Its `left_column` is a
 fixed height budget with `temp_graph_card` as the flexible remainder
@@ -3399,7 +3439,7 @@ A backend supplies only these:
 | `apply_endless_spool_enabled(on)` (protected virtual) | The on/off command, reached through the non-virtual `set_endless_spool_enabled()` only where the capabilities say `switchable`. Happy Hare, CFS, ACE and the U1 override it. |
 | `apply_endless_spool_batch(target)` (protected virtual) | Every slot's relation in one go. Happy Hare overrides it, since its command states the whole partition. |
 | `endless_spool_slot_count()` (protected virtual) | How many slots the relation spans; drives range validation and the reset loop. Default `get_system_info().total_slots`. Override when the transport's slot space differs, or to report 0 while not ready. |
-| `endless_spool_backup_eligibility(slot, backup)` | May this lane stand in for that one? Returns `BackupEligibility` (`Eligible` / `GradeDiffers` / `Incompatible`), not a bool. The base default asks two questions in order: `filament::materials_compatible()` for the polymer (one compat group, except that a `"Support"`-category material such as HIPS or PVA matches only itself; `include/filament_database.h#are_materials_compatible`), then `filament::grades_match()` for the grade, so a filled variant of the right polymer answers `GradeDiffers` - tagged in the dropdown, still selectable, because a swap that keeps the print alive beats a print that dies at a runout. An unknown material on either side stays `Eligible` rather than blocking a slot the user simply has not labelled. AD5X IFS overrides it with the rule its firmware actually enforces - exact material **and** exact colour **and** the port reporting filament present - sharing `backup_eligible_locked()` with `find_backup_slot_locked()` so its runout hint text and its eligibility answer cannot diverge, and answering only `Eligible`/`Incompatible` because a lane its firmware will not select is not a choice worth offering. |
+| `endless_spool_backup_eligibility(slot, backup)` | May this lane stand in for that one? Returns `BackupEligibility` (`Eligible` / `GradeDiffers` / `Incompatible`), not a bool. The base default asks two questions in order: `filament::materials_compatible()` for the polymer (one compat group, except that a `"Support"`-category material such as HIPS or PVA matches only itself; `include/filament_database.h#are_materials_compatible`), then `filament::grades_match()` for the grade, so a filled variant of the right polymer answers `GradeDiffers` - tagged in the dropdown, still selectable, because a swap that keeps the print alive beats a print that dies at a runout. An unknown material on either side stays `Eligible` rather than blocking a slot the user simply has not labeled. AD5X IFS overrides it with the rule its firmware actually enforces - exact material **and** exact color **and** the port reporting filament present - sharing `backup_eligible_locked()` with `find_backup_slot_locked()` so its runout hint text and its eligibility answer cannot diverge, and answering only `Eligible`/`Incompatible` because a lane its firmware will not select is not a choice worth offering. |
 
 `reset_endless_spool()` has a real base implementation: walk
 `set_endless_spool_backup(slot, -1)` over every slot, continue past failures so it clears as
@@ -3432,7 +3472,7 @@ field seeded once from `afc_default_capabilities()`.
 | Backend | Availability | `enabled` derived from | Editability | Restriction | Per-slot relation? |
 |---------|--------------|------------------------|-------------|-------------|--------------------|
 | AFC | `Available` | Hardcoded `On` - a lane either names a runout lane or it does not, so there is no on/off switch to read | `PerSlot` (`SET_RUNOUT LANE= RUNOUT=`) | `None` | Yes - `endless_spool_config_from_edges(slots_.backup_edges())` |
-| Happy Hare | `Available` | `mmu.endless_spool_enabled`; forced to `Unknown` before `slots_` is initialized | `Group` (any unit count), `switchable`; `ReadOnly` with auto groups | `None`; `GroupsFollowSlots` with `endless_spool_auto_groups`; `NotReady` before the registry initialises | Yes - `endless_spool_config_from_groups()` over each gate's `endless_spool_group` |
+| Happy Hare | `Available` | `mmu.endless_spool_enabled`; forced to `Unknown` before `slots_` is initialized | `Group` (any unit count), `switchable`; `ReadOnly` with auto groups | `None`; `GroupsFollowSlots` with `endless_spool_auto_groups`; `NotReady` before the registry initializes | Yes - `endless_spool_config_from_groups()` over each gate's `endless_spool_group` |
 | CFS | `Available` | `box.auto_refill` / `box.runout_swap_enabled`; `Unknown` until a frame states it; `OnWithoutBackup` when nothing groups | `ReadOnly`, `switchable` (a flat module only once its dialect is verified) | `FirmwareManaged`; `NotReady` until a frame states the bit | Stock: **no, deliberately**, see below. A flat module that publishes its swap plan: yes, for the loaded spool, while on |
 | AD5X IFS | `Available` in all three modes (stock zMod, bambufy, lessWaste) | stock zMod: always `On` (ANALOG_PRUTOK has no toggle); plugin path: `variable_backup`, with a genuine `Unknown` when it was never read | `ReadOnly` | `FirmwareManaged` on stock zMod; `PluginReadOnly` on the plugin path | No |
 | Snapmaker U1 | `Available` once `print_task_config`'s Auto-Replenish preference is reported (nothing before) | the Auto-Replenish preference | `ReadOnly`, `switchable` (the one Endless Spool switch writes it through `SET_PRINT_PREFERENCES`) | `FirmwareManaged`: the firmware picks the backup head | No. Continuing a runout on a head the user picks is the chooser below |
@@ -3612,7 +3652,7 @@ A backend on the engine holds an `EngineDryer`, which answers all of these excep
 | Happy Hare | Heated and/or passive, per box or per gate | ✅ | `MMU_HEATER DRY=1 TEMP=<t> TIMER=<mins>` / `MMU_HEATER STOP=1` (TIMER is minutes; see [Happy Hare Specifics](#happy-hare-specifics)) |
 | QIDI Box | Heated, one per box | ✅ | `ENABLE_BOX_DRY BOX=<n> TEMP=<t> END_TIME=<h>` / `DISABLE_BOX_DRY BOX=<n>`; END_TIME is whole hours, rounded up. Without `box_extras`: the helper macros `HELIX_BOX_DRY BOX=<n> TEMP=<t> MINUTES=<m> END=<epoch>` / `HELIX_BOX_DRY_STOP`, and a start is refused until they are installed, since nothing else would end the heat. A stop always turns the heater off directly first |
 | CFS (Creality K2) | Passive, one per box | ❌ | No drying hardware - CFS reports temperature and humidity only |
-| AFC (Box Turtle / OpenAMS / ACE / Bambu AMS) | Heated, one per ACE unit and per Bambu AMS with a heater; passive where a unit only reports climate | ✅ ACE and Bambu AMS units | `AFC_ACE_DRY UNIT=<name> TEMP=<t> DURATION=<m>` / `AFC_ACE_DRY_STOP UNIT=<name>` ([ACE](FILAMENT_BACKEND_AFC.md#ace-pro-units-afc_ace-name-afc_ace2-name)); `AFC_BAMBU_HEATER_START UNIT=<name> TEMP=<t> TIME=<m> [ROTATE=1]` / `AFC_BAMBU_HEATER_STOP UNIT=<name>` ([Bambu AMS](FILAMENT_BACKEND_AFC.md#bambu-ams-units-afc_bambuams-name)) |
+| AFC (Box Turtle / OpenAMS / ACE / Bambu AMS) | Heated, one per ACE unit and per Bambu AMS with a heater; passive where a unit only reports climate | ✅ ACE and Bambu AMS units | `AFC_ACE_DRY UNIT=<name> TEMP=<t> DURATION=<m> [ROTATE=1]` / `AFC_ACE_DRY_STOP UNIT=<name>` ([ACE](FILAMENT_BACKEND_AFC.md#ace-pro-units-afc_ace-name-afc_ace2-name)); `AFC_BAMBU_HEATER_START UNIT=<name> TEMP=<t> TIME=<m> [ROTATE=1]` / `AFC_BAMBU_HEATER_STOP UNIT=<name>` ([Bambu AMS](FILAMENT_BACKEND_AFC.md#bambu-ams-units-afc_bambuams-name)) |
 | AD5X IFS | None | ❌ | Not supported |
 | Snapmaker U1 (SnapSwap) | None | ❌ | Not supported |
 | Tool Changer, INDX, Lane Status | None | ❌ | Not applicable |
@@ -3681,22 +3721,22 @@ that do not fit wrap under the others (`ContextMenu::decide_column_flow()`).
 | **Recover** | Pull a stranded strand back | `ILaneRecovery::can_recover_lane_position()`, or a force eject on a lane that reads empty |
 | **Purge**, **Enable/Disable Bypass** | Purge the external spool, switch bypass | The external spool's menu only |
 | **Calibrate PA** | Pressure advance for this lane's filament | Where the printer can run it |
-| **Check Slot** | Check this gate's sensor | `supports_gate_check()`; greyed while the system is busy |
+| **Check Slot** | Check this gate's sensor | `supports_gate_check()`; grayed while the system is busy |
 | **Preload** | Park the lane's filament ready for a later load | `supports_lane_preload()` |
 | **Feed Filament** | Jog a hand-fed strand to the lane's sensor | `ILaneMove::lane_hand_feedable()` (AFC) |
 | **Clear Error** | Clear a fault latched on the lane | `ILaneFaults::has_clearable_fault()` (AFC) |
 | **Mark Available** | Tell the firmware a gate it marked empty has filament | `IGateSelector::gate_marked_empty()` (Happy Hare) |
 | **Pick up** / **Park** | Mount this tool, or dock it | Tool changers |
-| **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Feeds Tool and Runout Backup | Greyed until the lane records have been read (`ams_lane_records_ready`) |
-| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its New Spool list, or scan a label or tag, to put a spool in this slot | Select and QR with Spoolman; the tag with a tag reader: the lane's own where the backend has one (`IRfidScan`), else the printer's (`spool_tags_available`) |
-| **Remove** | Clear the slot's assignment | When the slot carries one. Greyed, with the reason, while a print draws from the lane or the backend refuses (`clear_spool_refusal()`) |
+| **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Assigned Tool, Runout Backup and pressure advance | Grayed until the lane records have been read (`ams_lane_records_ready`) |
+| **Choose Spool** / **Scan QR Code** / **Scan Spool Tag** | Open **My Spools** for this slot, or scan a label or tag, to put a spool in this slot | Select with a spool source (Spoolman or the local spool registry); QR with Spoolman; the tag with a tag reader: the lane's own where the backend has one (`IRfidScan`), else the printer's (`spool_tags_available`) |
+| **Remove** | Clear the slot's assignment | When the slot carries one. Grayed, with the reason, while a print draws from the lane or the backend refuses (`clear_spool_refusal()`) |
 
 Moving the selector to a gate is the selector menu's (`ams_selector_menu.xml`), not this one's.
 
 ## Lane Settings in the Spool Editor
 
-The editor's Lane Settings page applies each pick as it is made (§ "The lane spool editor").
-Its Feeds Tool dropdown is populated from `backend->get_tool_mapping()`.
+A pick on the editor's Lane Settings page is staged and written by Save (§ "The lane spool
+editor"). Its Assigned Tool dropdown is populated from `backend->get_tool_mapping()`.
 
 The backup dropdown is populated from `backend->get_endless_spool_config()`, which is a
 *group* relation, projected to this slot's single successor with
@@ -3737,9 +3777,9 @@ The `AmsDeviceOperationsOverlay` (`ui_ams_device_operations_overlay.h`) consolid
 
 | Action | G-code (varies by backend) | Description |
 |--------|---------------------------|-------------|
-| Home | `MMU_HOME` / `AFC_RESET` | `reset()`; greyed unless `reset_available()` (label follows `IGateSelector::reset_button_label()`, else `Reset`; AFC sends `AFC_RESET`, not `AFC_HOME`) |
-| Recover | `MMU_RECOVER` / `AFC_RESET` | Attempt error recovery; greyed unless `recover_available()`. A backend answering `supports_recover_with_state()` opens `AmsRecoverStateModal` instead, which sends the user's asserted slot and loaded state through `recover_with_state()` |
-| Abort | `cancel()` | Cancel current operation; with none in flight it sends nothing. Greyed while there is nothing it could reach (`ams_cancel_reach()`), and while a script of ours runs, which Klipper cannot interrupt. On the AD5X IFS it stays offered during our own load, waits behind the running script, and frees the screen at once |
+| Home | `MMU_HOME` / `AFC_RESET` | `reset()`; grayed unless `reset_available()` (label follows `IGateSelector::reset_button_label()`, else `Reset`; AFC sends `AFC_RESET`, not `AFC_HOME`) |
+| Recover | `MMU_RECOVER` / `AFC_RESET` | Attempt error recovery; grayed unless `recover_available()`. A backend answering `supports_recover_with_state()` opens `AmsRecoverStateModal` instead, which sends the user's asserted slot and loaded state through `recover_with_state()` |
+| Abort | `cancel()` | Cancel current operation; with none in flight it sends nothing. Grayed while there is nothing it could reach (`ams_cancel_reach()`), and while a script of ours runs, which Klipper cannot interrupt. On the AD5X IFS it stays offered during our own load, waits behind the running script, and frees the screen at once |
 | Bypass Toggle | `enable_bypass()` / `disable_bypass()` | Toggle bypass mode. Hidden with no bypass; a read-only line where a hardware sensor sets it |
 
 ### Statistics and maintenance counters
@@ -4168,7 +4208,7 @@ Each backend can expose dynamic device actions via `get_device_sections()` and `
 
 Section ids, labels and icons come from one table, `include/ams_device_sections.h` (`device_section(id, order, description)`): a backend picks ids and writes its own description. Labels and descriptions stay English in the backend (`TR_NOOP` for anything assigned after construction, such as `disable_reason`); the UI translates once.
 
-Values reach `do_execute_device_action()` through `device_action_value<T>()` (`include/ams_device_action_value.h`): numbers by value whatever their type, a missing value refused. An action that moves the printer is marked `with_machine_motion()`: its control greys while motion is blocked (`moves_machine`), and `AmsSubscriptionBackend::execute_device_action()` refuses it during a print with "Printer is busy with a print".
+Values reach `do_execute_device_action()` through `device_action_value<T>()` (`include/ams_device_action_value.h`): numbers by value whatever their type, a missing value refused. An action that moves the printer is marked `with_machine_motion()`: its control grays while motion is blocked (`moves_machine`), and `AmsSubscriptionBackend::execute_device_action()` refuses it during a print with "Printer is busy with a print".
 
 The section lists live in `src/printer/afc_defaults.cpp` (`afc_default_sections()`) and
 `src/printer/hh_defaults.cpp` (`hh_default_sections()`):
@@ -4576,7 +4616,7 @@ A caller spells out what a backend without the interface means: the sidebar's bu
   `recover_with_state()`, the sidebar's `reset_button_label()` (Happy Hare: `"Home"`) and
   `get_bowden_progress()`.
 - `IUnitLink` (`include/ams_unit_link.h`) -- A unit that refuses every action for now: `link_refusal()`,
-  read through `unit_link_refusal()`, greys every lane action and names why in the sidebar's hint under them.
+  read through `unit_link_refusal()`, grays every lane action and names why in the sidebar's hint under them.
   `unit_enable_offered()` / `enable_unit()` put the sidebar's **Enable** in Check Slots' cell when the user
   can switch it back on. The AD5X IFS (unit offline) and Happy Hare (`MMU ENABLE=0`) implement it.
 - `ILaneRecovery` (`include/ams_lane_recovery.h`) -- `recover_lane_position()`, the physical retract
@@ -4723,46 +4763,39 @@ See `tests/unit/test_ams_backend_happy_hare.cpp` and its numbered parts, from
 
 ---
 
-## Spoolman Management & Spool Wizard
+## Spoolman Management
 
-Beyond slot assignment, HelixScreen provides full Spoolman spool management:
+Beyond slot assignment, HelixScreen provides Spoolman spool management:
 
-- **SpoolmanPanel overlay**: Browse, search, edit, and delete spools with virtualized list (20-row pool)
-- **New Spool Wizard**: 3-step guided creation: Vendor → Filament → Spool Details
-- **Context menu**: Per-spool actions: Set Active, load next (AFC and Happy Hare), Edit, Print Label, Duplicate, Archive, Delete
-- **Edit modal**: Update weight, price, lot number, notes via PATCH
+- **SpoolmanPanel overlay**: browse, search, edit and delete spools with a virtualized list (20-row pool)
+- **New Spool**: the lane editor's add form with no holder (§ "The lane spool editor")
+- **Context menu**: per-spool actions: Use... (asks where, including Next Load), Edit, Print Label, Duplicate, Archive, Delete
+- **Edit modal**: update weight, price, lot number and notes via PATCH
 
-### Spool Wizard Architecture
+---
 
-The wizard (`SpoolWizardOverlay`) is a 3-step overlay:
+## Spool tags and the local spool registry
 
-1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one in a slide-in panel (`new_vendor_overlay.xml`, Save adds it to the wizard)
-2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one in a slide-in panel (`new_filament_overlay.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
-3. **Step 2: Spool Details**: Remaining weight, price, lot number, notes, in a compact 2-column layout
+A tag reader on the printer host decodes a tapped spool tag and offers the screen a lane to
+put it in. Its source also keeps a spool registry, so a printer without Spoolman still has
+spools. The wire contract is the Lane Status Surface spec (lane tags and the local spool
+records). The one source today is `lanetag-klipper` (its Klipper object is `lanetag_klipper`).
+Everything a source publishes comes off a sticker anyone can write, so each field is checked
+before it reaches a subject or a lane record.
 
-Key patterns:
-- **Slide-in panels** for vendor/filament creation (not inline): keeps list scroll area maximized; nothing reaches the wizard until Save
-- **Vendor filtering**: Filament API uses `vendor.id=X` (Spoolman's dot-notation filter syntax)
-- **Color picker**: HSV picker + preset swatches, launched from the filament creation panel
-- **Atomic creation**: Creates vendor → filament → spool in sequence with best-effort rollback on failure
-- **Row selection**: `LV_STATE_CHECKED` with `selected_style` (primary left border + elevated bg)
+| File | Holds |
+|---|---|
+| `include/lane_tags.h` | Parsing of the `tags` key in `lane_status` and of `lane_tags <name>` reader objects |
+| `include/spool_tag_providers.h` | The one place that names a source's object and endpoints. A source is one row in `spool_tag_providers.cpp` |
+| `include/spool_tag_controller.h`, `include/spool_tag_service.h` | The prompt lease (300 s, renewed every 240 s), the scan and pick flow, subjects `spool_tags_available` and `spool_tags_version` |
+| `include/ui_spool_tag_prompt.h`, `include/ui_spool_tag_pick_overlay.h` | The lane picker on the screen that holds the prompt, a toast everywhere else |
+| `include/spool_tag_pairings.h` | Which spool a tag UID belongs to: Spoolman's tag table (0.27.0 and later), else a HelixScreen namespace in Moonraker's database |
+| `include/spool_source.h`, `include/spool_source_registry.h` | Where the spool screens read spools from: Spoolman, else the source's registry |
 
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `include/ui_spool_wizard.h` | Wizard overlay class declaration |
-| `src/ui/filament/ui_spool_wizard.cpp` | Wizard logic, API calls, callbacks |
-| `ui_xml/spool_wizard.xml` | 3-step wizard layout |
-| `ui_xml/new_vendor_overlay.xml` | New vendor panel (name, website, Save) |
-| `src/ui/filament/ui_new_vendor_overlay.cpp` | New vendor panel logic |
-| `ui_xml/new_filament_overlay.xml` | New filament panel (material, color, temperatures, weights, Save) |
-| `src/ui/filament/ui_new_filament_overlay.cpp` | New filament panel logic |
-| `ui_xml/wizard_vendor_row.xml` | Selectable vendor row (lv_button with checked style) |
-| `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
-| `src/ui/components/ui_color_picker_page.cpp` | Color page and `ColorPickerPanel` (used by filament creation) |
-
-The wizard steps above are the reference for the wizard's behavior.
+**Link Spools from Tags** (AMS device operations, on by default) links a slot to the
+Spoolman spool its tag names; it shows only where tags can name a spool
+(`ISpoolmanTagLinks`) and Spoolman is set up. The Spoolman settings copy registry spools into
+Spoolman.
 
 ---
 

@@ -210,7 +210,7 @@ present on both families and emitted on both.
 > `reports_firmware_tool_mapping()` is false there and the optimistic local update is the only
 > confirmation (`src/printer/ams_backend_cfs_edits.cpp#set_tool_mapping_impl`).
 > On K2 the box echoes a remap back in `map`. Mechanism:
-> [CREALITY_CFS_K1_INTERNALS.md § Tool remap](printer-research/CREALITY_CFS_K1_INTERNALS.md#tool-remap-box_modify_tn---corrected-no-defect).
+> [CREALITY_CFS_K1_INTERNALS.md § Tool remap](printer-research/CREALITY_CFS_K1_INTERNALS.md#tool-remap-box_modify_tn--corrected-no-defect).
 
 ### Why the scripts are what they are
 
@@ -669,6 +669,17 @@ records on every refresh and poll (`AmsBackendCfs::refresh_backend_keys`), so a 
 and every other HelixScreen on the printer see the same declaration. A value this client wrote holds
 until a read returns it or the write fails (`bypass_declared_unconfirmed_`), so a read that
 left before the write landed cannot flip the toggle back.
+
+### Maintenance section
+
+| Action | Sends |
+|--------|-------|
+| **Refresh RFID** | `BOX_INFO_REFRESH ADDR=<unit> NUM=15` for every connected unit, then a fresh `box` query |
+| **Clean Nozzle** | `BOX_NOZZLE_CLEAN`, or `NOZZLE_CLEAN` on the Fork dialect |
+| **Communication Test** | Fork boxes with per-box readings only (§ Fork API revisions) |
+
+The box does not read a tag when a spool goes in, so the backend sends
+`BOX_INFO_REFRESH` for the inserted bay on its own (#1077).
 
 ### Calibration section
 

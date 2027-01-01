@@ -147,9 +147,9 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// address and the radio drops carrier the moment a link deactivates, and
     /// adds the address when DHCP answers, so each one wakes the status poll
     /// instead of leaving the screens on the last poll's answer for up to
-    /// kPollInterval. Null when the socket cannot be opened (the timed poll
-    /// still runs). Opened in start() before the status thread, then read only
-    /// by that thread until stop() has joined it.
+    /// kQuietReadInterval. Null when the socket cannot be opened (the reads
+    /// then stay kUnsettledReadInterval apart). Opened in start() before the
+    /// status thread, then read only by that thread until stop() has joined it.
     std::unique_ptr<helix::net::LinkEvents> link_events_;
 
     // 5GHz support — computed once at start(), never changes
@@ -418,6 +418,24 @@ class WifiBackendNetworkManager : public WifiBackend {
     std::optional<bool> query_radio_enabled();
 
     // Status polling
+
+    /// Timed reads while DHCP is pending: the address is the news awaited.
+    static constexpr std::chrono::seconds kAwaitingIpv4ReadInterval{1};
+    /// Timed reads while the last answer may not be final.
+    static constexpr std::chrono::seconds kUnsettledReadInterval{5};
+    /// Timed reads of a quiet link.
+    static constexpr std::chrono::seconds kQuietReadInterval{60};
+    /// How long a kernel event or a request keeps the link unsettled:
+    /// NetworkManager changes state after the kernel does, and holds a link
+    /// that lost its access point for 15 s before it gives it up.
+    static constexpr std::chrono::seconds kSettleTime{20};
+
+    /// Whether the status thread asks NetworkManager now. @p unsettled: the
+    /// last read failed, an event or request is younger than kSettleTime, or
+    /// there are no kernel events to wake on.
+    static bool status_read_due(bool requested, bool link_event, bool awaiting_ipv4, bool unsettled,
+                                std::chrono::milliseconds since_read);
+
     void status_thread_func();
 
     /// Cache one freshly polled status, then fire CONNECTED / DISCONNECTED if the

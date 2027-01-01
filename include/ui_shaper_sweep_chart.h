@@ -59,7 +59,7 @@ class ShaperSweepChart {
     void set_on_curve_changed(std::function<void(bool has_curve)> on_changed);
 
     /**
-     * @brief Start a fresh curve for `axis` ('X' or 'Y') in `host`
+     * @brief Start a fresh curve in `host`
      *
      * Whatever is drawn (the previous axis's CSV curve) stays until the new
      * preview's first points replace it, so the chart never goes blank between
@@ -67,8 +67,7 @@ class ShaperSweepChart {
      * `host` on first use (and again, empty, when `host` changed). Returns
      * false, arming nothing, when `target` is nullopt or `host` is null.
      */
-    bool begin(lv_obj_t* host, char axis,
-               const std::optional<helix::calibration::LiveSweepTarget>& target);
+    bool begin(lv_obj_t* host, const std::optional<helix::calibration::LiveSweepTarget>& target);
 
     /// A progress report: Sweeping with freq_hz > 0 feeds the console
     /// frequency, Analyzing finishes the stream. Other phases do nothing.
@@ -107,7 +106,6 @@ class ShaperSweepChart {
     ui_frequency_response_chart_t* chart_ = nullptr;
     lv_obj_t* host_ = nullptr;
     int series_ = -1;
-    helix::calibration::SweepColumn column_ = helix::calibration::SweepColumn::X;
     bool has_curve_ = false;
     bool marks_peak_ = false;
     bool axis_follows_sweep_ = false;

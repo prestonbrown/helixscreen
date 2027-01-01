@@ -48,7 +48,7 @@ TEXT_TYPES = {"label", "dropdown"}
 DATA_PATH = re.compile(
     r"licenses_text|row_install_root|tip_container/status_text_label|"
     r"loaded_material|loaded_position(?![\w\[])|macro_label|macro_desc|"
-    r"filename_label|spool_name|ams_slot_view\[\d+\]/name_label|led_tab_\d+/0/tab_label|"
+    r"filename_label|spool_name|spool_list/.*/row_name|ams_slot_view\[\d+\]/name_label|led_tab_\d+/0/tab_label|"
     r"temp_sensors_list/sensor_row(\[\d+\])?/0/0/name_label|"
     r"temp_sensor_chip_\d+/chip_label|hardware_name(?![\w\[])|"
     r"auto_fans_list/fan_row(\[\d+\])?/1/object_label|"

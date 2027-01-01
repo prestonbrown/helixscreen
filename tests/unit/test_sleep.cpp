@@ -142,9 +142,7 @@ namespace {
 struct FakeRig {
     bool enabled = true;
     int delay_sec = 300;
-    bool busy = false;
-    bool heating = false;
-    bool held = false;
+    bool busy = false, heating = false, held = false, ready = true;
     std::string light = "neopixel chamber_light";
     PowerState state = PowerState::On;
     LightLook look{true, 0.6, 0.5, 0.2, 0.1, {"led_effect glow"}};
@@ -160,15 +158,17 @@ struct FakeRig {
         [this] { return held; },
         [this] { return light; },
         [this](const std::string&) { return state; },
+        [this] { return ready; },
         [this](const std::string&) { return look; },
         [this](const std::string&) {
             sent.push_back(false);
             state = PowerState::Off;
         },
-        [this](const std::string&, const LightLook& l) {
+        [this](const std::string&, const LightLook& l, bool) {
             restored.push_back(l);
             state = PowerState::On;
         },
+        [](const std::string&, const LightLook&) {},
         [this](uint32_t ms) { scheduled.push_back(ms); },
         [] {},
     }};
@@ -195,6 +195,18 @@ TEST_CASE("chamber light sleep: the full delay runs again once the printer is id
     CHECK(rig.sent.empty());
     rig.follower.fire();
     CHECK(rig.sent.size() == 1);
+}
+
+TEST_CASE("chamber light sleep: an owed light waits for a printer that takes commands",
+          "[chamber_light_sleep]") {
+    FakeRig rig;
+    rig.state = PowerState::Off;
+    rig.ready = false;
+    rig.follower.owe(rig.light, rig.look);
+    CHECK(rig.restored.empty());
+    rig.ready = true;
+    rig.follower.on_printer_update();
+    CHECK(rig.restored.size() == 1);
 }
 
 #if HELIX_ENABLE_SCREENSAVER

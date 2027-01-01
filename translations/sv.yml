@@ -1,7 +1,16 @@
 locale: sv
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': 'Spoolman behöll det nya filamentet; ett nytt försök återanvänder det.'
+  'Spoolman kept the new brand; a retry reuses it.': 'Spoolman behöll det nya märket; ett nytt försök återanvänder det.'
+  Next Load: 'Nästa laddning'
+  here now: 'här nu'
+  printing: skriver ut
+  'Use {} in': 'Använd {} i'
+  'Use...': 'Använd...'
+  'Not undone: {} changed since that save.': 'Ändringen kunde inte ångras: {} har ändrats sedan sparandet.'
   'Now tap every other band you would accept': 'Tryck nu på alla andra band som duger'
   'Only one band is marked': 'Bara ett band är markerat'
+  Reset to Tag: 'Återställ tagg'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': 'De andra hastigheterna sparas som sådana att undvika. Markera alla band som duger.'
   'Tap the highest number whose lines are still joined': 'Tryck på den högsta siffran vars linjer fortfarande sitter ihop'
   'Lines joined': 'Linjerna sitter ihop'
@@ -12,6 +21,7 @@ translations:
   Always show E-Stop: Visa alltid nödstopp
   Keep the button up when nothing is printing: Behåll knappen framme när inget skrivs ut
   Show a shell on this machine below. Anyone at the screen can then run commands on it.: Visa ett skal för den här maskinen nedan. Alla vid skärmen kan då köra kommandon i det.
+  Use Measured: 'Använd mätt'
   Used for spools without a price in Spoolman. Set the same currency Spoolman uses.: Används för spolar utan pris i Spoolman. Ställ in samma valuta som i Spoolman.
   Applies to every price on this page: Gäller alla priser på den här sidan
   Connection Type: Anslutningstyp
@@ -49,9 +59,11 @@ translations:
   Reading the cube: Läser in kuben
   A 25 mm cube that shows how your printer measures and prints.: En kub på 25 mm som visar hur skrivaren mäter och skriver ut.
   • Numbers are mm/s, as on the part.: '• Siffrorna är mm/s, som på delen.'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: '• Skriver ut en rad V:n, vart och ett med eget värde. Tryck på det med bäst spets.'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• Skriver ut märkta ytor, var och en med högre flöde. Du trycker på den bästa.'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• Skriver ut en del med sex märkta band, vart och ett med egen hastighet. Du trycker på de rena.'
   • Ripples right after a corner do not count.: '• Vågor direkt efter ett hörn räknas inte.'
+  • Turn the sides without numbers in the light. Lines show only at some angles.: '• Vrid sidorna utan siffror i ljuset. Linjer syns bara från vissa vinklar.'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y och Z: 25,00 mm vardera. Mät med skjutmått när kuben har svalnat.'
   • Look along the sides without numbers in slanting light.: '• Titta längs sidorna utan siffror i snett ljus.'
   • Look for fine, even vertical lines.: '• Leta efter fina, jämna vertikala linjer.'
@@ -166,13 +178,15 @@ translations:
   + Add Preset: + Lägg till förinställning
   + Add Printer: + Lägg till skrivare
   + New: + Ny
+  + New "{}": '+ Ny "{}"'
+  + New Brand: '+ Nytt märke'
+  + New Filament: '+ Nytt filament'
   +1 tool: +1 verktyg
   +{} more: +{} till
   +{} tools: +{} verktyg
   ', also {}': ', även {}'
   '- Check [resonance_tester] in printer.cfg': '- Kontrollera [resonance_tester] i printer.cfg'
   '- Ensure ADXL345 is connected': '- Kontrollera att ADXL345 är ansluten'
-  '- Try Measure Noise first': '- Mät bruset först'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -364,6 +378,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: En utskrift körs via den här porten. HelixScreen rensade sin egen kopia. Rensa den igen när utskriften är klar.
   A print is running. Apply the result after it ends.: En utskrift pågår. Tillämpa resultatet när den är klar.
   A print is running. Restart Klipper after it ends.: En utskrift pågår. Starta om Klipper när den är klar.
+  A print is running. Save the result after it ends.: 'En utskrift pågår. Spara resultatet när den är klar.'
   A print is running. Try again when it ends.: En utskrift pågår. Försök igen när den är klar.
   A print started: En utskrift startade
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: En utskrift startade medan spolar är markerade som liggande på byggplattan. Om de fortfarande ligger där, stoppa skrivaren nu med nödstoppet.
@@ -638,6 +653,8 @@ translations:
   : 'Tillämpat på {}. Klipper glömmer värdet vid omstart: spara {} i konfigurationen, ange det som Pressure advance i skivningsprogrammets filamentprofil eller spara det på spolen.'
   ? 'Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer''s filament profile.'
   : 'Tillämpat på {}. Klipper glömmer värdet vid omstart: spara {} i konfigurationen eller ange det som Pressure advance i skivningsprogrammets filamentprofil.'
+  'Applied for now. Save it, or the next print goes back to the old height.': 'Tillämpat tills vidare. Spara det, annars går nästa utskrift tillbaka till den gamla höjden.'
+  'Applied for now. The next print goes back to the old height.': 'Tillämpat tills vidare. Nästa utskrift går tillbaka till den gamla höjden.'
   'Applied: the next print uses it. Save it to keep it after a restart.': 'Tillämpat: nästa utskrift använder värdet. Spara det för att behålla det efter en omstart.'
   Applies after the next Klipper restart: Gäller efter nästa omstart av Klipper
   Applies to: Gäller för
@@ -665,7 +682,6 @@ translations:
   Ask for parameters: Fråga efter parametrar
   Asked for: Begärt
   Assign: Tilldela
-  Assign Spool: Tilldela spole
   Assign a role to enable sensor monitoring: Tilldela en roll för att aktivera sensorövervakning
   Assign a slot first: Tilldela en plats först
   Assign to next load failed: Det gick inte att tilldela nästa inmatning
@@ -704,6 +720,7 @@ translations:
   Auto-lock: Automatisk låsning
   Auto-probe or manually check screw heights: Mät automatiskt med proben eller kontrollera skruvhöjderna manuellt
   Auto-render video: Rendera video automatiskt
+  'Auto-render video is now off: this printer is low on memory.': 'Rendera video automatiskt är nu av: skrivaren har lite minne.'
   Auto-tuning Shapers...: Kalibrerar vibrationskompensationen automatiskt...
   Auto-uninstall only works on local Moonraker: Automatisk avinstallation fungerar bara med lokal Moonraker
   Automatic: Automatisk
@@ -835,7 +852,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: Ta stora steg tills papperet precis börjar ge motstånd, sedan 0,01. Tvinga aldrig munstycket mot byggplattan.
   'Big steps: keep a finger on Back up one step.': 'Stora steg: håll ett finger på Gå tillbaka ett steg.'
   Black: Svart
-  Blade change and parking: Byte och parkering av blad
   Blob: Klump
   Block top to heatsink top: Blockets ovansida till kylflänsens ovansida
   Blocked: Blockerad
@@ -878,7 +894,6 @@ translations:
   Brother QL (Bluetooth): Brother QL (Bluetooth)
   Browse and play recorded timelapses: Bläddra bland och spela upp inspelade timelapse-videor
   Browse and run your Klipper macros: Bläddra bland och kör dina Klipper-makron
-  Browse catalog...: Bläddra i katalogen...
   Browse guides, configuration references, and troubleshooting resources for HelixScreen.: Bläddra bland guider, konfigurationsreferenser och felsökningsresurser för HelixScreen.
   Brush filament dust out of the extruder gears: Borsta bort filamentdamm från extruderns kugghjul
   Brush nozzle: Borsta munstycket
@@ -1135,7 +1150,6 @@ translations:
   Change LED color based on printer state: Ändra LED-färg efter skrivarens tillstånd
   Change PIN: Byt PIN-kod
   Change Printer Host: Byt skrivarens värd
-  Change Spool: Byt spole
   Change Tool: Byt verktyg
   Change Tool While Paused: Byt verktyg under paus
   Change distance: Ändra avstånd
@@ -1263,14 +1277,13 @@ translations:
   Checking what this printer supports...: Kontrollerar vad skrivaren stöder...
   Checking...: Kontrollerar...
   Checking…: Kontrollerar…
-  Choose a Spool: Välj en spole
+  Choose Spool: 'Välj en spole'
   Choose a lane: Välj en kanal
   Choose a discovered printer: Välj en hittad skrivare
   Choose 12-hour or 24-hour time display: Välj 12- eller 24-timmarsvisning
   Choose Filament: Välj filament
   Choose Layer: Välj lager
   Choose Model: Välj modell
-  Choose an existing filament, or tap + New to create one.: Välj ett befintligt filament eller tryck på + Ny för att skapa ett.
   Choose both axes or one, then tap Measure resonances.: 'Välj båda axlarna eller en och tryck på ”Mät resonanser”.'
   Choose display language: Välj visningsspråk
   Choose head: Välj skrivhuvud
@@ -1657,6 +1670,7 @@ translations:
   Could not save the limit.: 'Det gick inte att spara gränsen.'
   'Could not save the mesh as ''{}'': {}': 'Kunde inte spara höjdkartan som ''{}'': {}'
   Could not save the printer image tags: Kunde inte spara skrivarbildens taggar
+  Could not save the request. Nothing was deleted.: 'Kunde inte spara begäran. Inget raderades.'
   Could not save the result.: 'Det gick inte att spara resultatet.'
   Could not set the WiFi country: Kunde inte ställa in land för wifi
   'Could not set the material: {}': 'Kunde inte ställa in materialet: {}'
@@ -1770,6 +1784,8 @@ translations:
   Degraded: Försämrad
   Delete: Ta bort
   Delete File?: Ta bort fil?
+  Delete My Data: 'Radera mina data'
+  Delete My Data?: 'Radera mina data?'
   Delete Print Record: Ta bort utskriftspost
   Delete Profile?: Ta bort profil?
   Delete Spool?: Ta bort spolen?
@@ -1781,6 +1797,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: Ta bort lagerindexen? Förhandsvisningarna läser varje fil på nytt tills den analyserats igen.
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: Ta bort de roterade loggarna? Loggar som används behålls och felsökningspaket fungerar fortfarande.
   Delete {}?: Ta bort {}?
+  Deletion requested on {}: 'Radering begärd {}'
+  Deletion requested, waiting for a connection: 'Radering begärd, väntar på anslutning'
   'Delta:': 'Skillnad:'
   Density: Densitet
   Deny: Neka
@@ -1854,6 +1872,9 @@ translations:
   Distance moved per jog button tap: Förflyttning per tryck på joggknappen
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: Förflyttning per tryck på joggknappen. Pilarna erbjuder alla avstånd som steg.
   Distance to the mark: Avstånd till markeringen
+  "The tool left the carriage.": "Verktyget lämnade vagnen."
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "Gör inte ett kallt utdrag med ett belagt munstycke. Skrivaren byter först till det valda munstycket."
+  "Changing to the chosen nozzle...": "Byter till det valda munstycket..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: Gör inte ett kallt utdrag med ett belagt munstycke. Utdraget utförs på det aktiva verktyget.
   Do not power off your printer.: Stäng inte av skrivaren.
   Do not touch the filament until this is done.: Rör inte filamentet förrän detta är klart.
@@ -1979,6 +2000,7 @@ translations:
   Emergency stop pressed: Nödstopp tryckt
   Empty: Tom
   Empty slots disable the associated functionality: Tomma platser inaktiverar den tillhörande funktionen
+  Empty spool (g): 'Tom spole (g)'
   'Empty: feed filament to load': 'Tom: mata in filament för inmatning'
   'Empty: insert filament to load': 'Tom: för in filament för inmatning'
   Enable: Aktivera
@@ -2186,9 +2208,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'Kunde inte ansluta till wifi-nätverket ''{}'': {}'
   'Failed to connect: %s': 'Anslutningen misslyckades: %s'
   'Failed to cool down: {}': 'Kunde inte kyla ned: {}'
-  'Failed to create filament:': 'Kunde inte skapa filament:'
-  'Failed to create spool:': 'Kunde inte skapa spole:'
-  'Failed to create vendor:': 'Kunde inte skapa leverantör:'
   Failed to delete file: Kunde inte ta bort filen
   Failed to delete profile: Kunde inte ta bort profilen
   Failed to delete spool: Kunde inte ta bort spolen
@@ -2333,6 +2352,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: Snabba avsnitt skrivs ut vid {}, {} av gränsen {} på {}.
   'Fast: {}, {}.': 'Snabbt: {}, {}.'
   Fat and ribbed: Tjock och räfflad
+  Fat tip: 'Tjock spets'
   Favorites: Favoriter
   Feature not available: Funktionen är inte tillgänglig
   'Features: ': 'Funktioner: '
@@ -2363,7 +2383,6 @@ translations:
   Filament In The Toolhead: Filament i skrivhuvudet
   Filament is still in {}. Pull it out by hand.: Filamentet finns kvar i {}. Dra ut det för hand.
   Filament Jam: Filamentstopp
-  Filament Management: Filamenthantering
   Filament Mapping: Filamentmappning
   Filament Mapping is not available on this device.: Filamentmappning är inte tillgänglig på den här enheten.
   Filament Mapping is unavailable: Filamentmappning är inte tillgänglig
@@ -2375,7 +2394,6 @@ translations:
   Filament Sensors: Filamentsensorer
   Filament System Error: Fel i filamentsystemet
   Filament Used: Förbrukat filament
-  Filament already exists: Filamentet finns redan
   Filament buffer failure during feed: Filamentbufferten fungerade inte under inmatning
   Filament buffer position against its target: Filamentbuffertens läge jämfört med målläget
   Filament buffer stopped moving: Filamentbufferten slutade röra sig
@@ -2469,6 +2487,7 @@ translations:
   Filename: Filnamn
   Files: Filer
   Fill it yourself: Fyll i själv
+  Filled to the tip: 'Fylld ända till spetsen'
   Filter: Filter
   Filter Fan: Filterfläkt
   Find the print speeds that shake the printer: Hitta utskriftshastigheterna som får skrivaren att skaka
@@ -2478,6 +2497,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: 'Hittar hastigheter för ytterväggar utan fina vertikala linjer.'
   Finds the filament cutter's position: Hittar filamentskärarens position
   Finds the speeds that leave fine vertical lines: Hittar hastigheterna som lämnar fina lodräta linjer
+  Finds the value that keeps corners sharp with this filament.: 'Hittar värdet som ger skarpa hörn med det här filamentet.'
   Fine: Fin
   Fine Inner: Fin inre
   Fine Outer: Fin yttre
@@ -2546,6 +2566,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 'Vid första referenskörningen av Z: välj verktyget som du satte på skrivhuvudet'
   For materials that need a warm enclosure, like ABS or ASA: För material som kräver ett varmt hölje, som ABS eller ASA
   'For: {}': 'För: {}'
+  'For {}': 'För {}'
   Force the MMU fans off or on, or follow Fan Control: Tvinga MMU-fläktarna av eller på, eller följ fläktstyrningen
   Force/weight sensors: Kraft-/viktsensorer
   Forget: Glöm
@@ -2602,6 +2623,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': 'Fram: kanterna på den långsamma mitten, pausen och den långsamma punkten.'
   'Front: where do the marked spots look cleanest?': 'Fram: var ser de markerade punkterna renast ut?'
   Full: Full
+  Full spool of: 'Full spole på'
   G-code Console: G-kodskonsol
   G-code Preview: Förhandsvisning av G-kod
   G-code commands will appear here: G-kodskommandon visas här
@@ -2826,7 +2848,7 @@ translations:
   Holding nozzle at {} to purge previous filament.: Håller munstycket vid {} för att rensa ut föregående filament.
   'Holding {}: the rest print at this height': 'Håller {}: resten skrivs ut på den här höjden'
   Holds temperature better when the fan changes · +3 min: Håller temperaturen bättre när fläkten ändras · +3 min
-  Home: Hem
+  Home: Referenskör
   Home & Continue: Referenskör och fortsätt
   Home All: Referenskör alla
   Home X and Y before Z: Referenskör X och Y före Z
@@ -2919,6 +2941,7 @@ translations:
   Hub & Cutter: Nav och skärare
   Hub Bowden Length: Bowden-längd till navet
   Hub Cutter: Navets skärare
+  Hub cutter, Bowden distances and retraction: Navets skärare, Bowden-längder och indragning
   Hub output: Navets utgång
   'Hub: clear': 'Nav: fritt'
   'Hub: filament': 'Nav: filament'
@@ -3116,6 +3139,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : Bedöm framsidan, den snabba sidan. Notera höjden där den ser renast ut. Lys från sidan eftersom skillnaderna är små.
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: Bedöm vänstersidan där tornet växlar mellan långsamt och snabbt. Notera höjden där dessa övergångar ser renast ut.
+  Judge the printed Vs: 'Bedöm utskrivna V:n'
   Judge the printed part: 'Bedöm den utskrivna delen'
   Just now: Nyss
   Just queued: Nyss kölagd
@@ -3238,7 +3262,7 @@ translations:
   Lane: Kanal
   Lane Settings: Kanalinställningar
   Lane name contains invalid characters: Kanalnamnet innehåller ogiltiga tecken
-  Lane tests and motor resets: Kanaltester och motoråterställningar
+  Lane tests, blade change, parking and brush cleaning: Kanaltester, bladbyte, parkering och borstrengöring
   ? 'Lane {1}''s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller.'
   : Motorn i kanal {1} går men rörelsesensorn registrerar ingen rörelse. Filamentet kan ha trasslat sig på spolen, PTFE-röret vara vikt eller drivvalsen slira.
   ? 'Lane {1}''s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor.'
@@ -3723,8 +3747,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : Moonraker har stannat på den här skrivaren och HelixScreen kan inte starta om det här. Stäng av och slå på skrivaren igen för att starta om det.
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: Moonraker har stannat på den här skrivaren, så HelixScreen når inte Klipper. Starta om det för att återansluta.
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
-  : Moonraker är anslutet till Spoolman, som håller reda på spolarna och hur mycket filament som återstår. Visa dem på skärmen för filamenthantering.
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
+  : Moonraker är anslutet till Spoolman, som håller reda på spolarna och hur mycket filament som återstår. Visa dem på skärmen Mina spolar.
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: Moonraker svarar inte på {}. Det körs på den här skrivaren, så kontrollera att tjänsterna Klipper och Moonraker har startat.
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: Moonraker körs inte på {}. Starta om det på den maskinen eller stäng av och slå på skrivaren igen.
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: Moonraker har en kö för utskrifter som ska köras efter varandra. Visa den i jobbkön.
@@ -3857,9 +3881,9 @@ translations:
   Never run · required: Aldrig körd · krävs
   Never sleeps: Går aldrig i vila
   New: Ny
+  New Filament: 'Nytt filament'
   New Spool: Ny spole
   'New Spool: Step 1 of 3': 'Ny spole: steg 1 av 3'
-  'New Spool: Step {} of {}': 'Ny spole: steg {} av {}'
   New Version Available: Ny version tillgänglig
   New fan name: Nytt fläktnamn
   'New plugin available: {}. Enable it in Settings > Plugins.': 'Nytt tillägg tillgängligt: {}. Aktivera det under Inställningar > Tillägg.'
@@ -4006,7 +4030,6 @@ translations:
   No spools match your search: Inga spolar matchar sökningen
   No spools match. Add it as a new spool below.: Inga spolar matchar. Lägg till den som en ny spole nedan.
   No spools placed: Inga spolar placerade
-  No spools to show. Add it as a new spool below.: Inga spolar att visa. Lägg till den som en ny spole nedan.
   No start macro was found. Add these lines yourself.: Inget startmakro hittades. Lägg själv till dessa rader.
   No step finished: Inget steg slutfördes
   No tape detected in printer: Ingen tejp upptäckt i skrivaren
@@ -4045,6 +4068,7 @@ translations:
   None of these: Ingen av dessa
   Nonlinear: Icke-linjär
   Nonlinear Pressure Advance: Icke-linjär tryckkompensation
+  Nonlinear model: 'Olinjär modell'
   Nonlinear offset: Icke-linjär förskjutning
   Nonlinear pressure advance saved: Icke-linjär tryckkompensation sparad
   Normal: Normal
@@ -4272,6 +4296,7 @@ translations:
   OpenAMS manages this spool's link: OpenAMS hanterar spolens länk
   This filament system has no tip forming to tune: Det här filamentsystemet har ingen spetsformning att justera
   This filament system keeps its own spool records: Det här filamentsystemet har egna spolposter
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: 'Den här skrivaren använder en olinjär modell för tryckkompensation, som testet skulle skriva över.'
   This printer sets the active spool itself: Den här skrivaren ställer själv in den aktiva spolen
   Opened: Öppnad
   Operation: Åtgärd
@@ -4292,7 +4317,6 @@ translations:
   Orrery: Planetarium
   Oscillating... cycle %d/%d: Oscillerar... cykel %d/%d
   Other: Annat
-  Other…: Annat…
   Outcome: Resultat
   Outline: Kontur
   Output Device: Utmatningsenhet
@@ -4552,7 +4576,6 @@ translations:
   'Preset ID: {}': 'Förinställnings-ID: {}'
   Presets: Förinställningar
   Presets come from the WLED device. Edit them in the WLED app.: Förinställningarna kommer från WLED-enheten. Redigera dem i WLED-appen.
-  Press Abort to stop: Tryck på Avbryt för att stoppa
   Press Scan to search: Tryck på Skanna för att söka
   Pressure Advance Tuning: Justering av tryckkompensation
   Pressure advance: Tryckkompensation
@@ -4564,6 +4587,7 @@ translations:
   Pressure advance {} is written to the {} section.: Tryckkompensation {} skrivs till avsnittet {}.
   Pressure on the bed: Tryck på byggplattan
   'Pressure:': 'Tryck:'
+  Press Stop to end the test: Tryck på Stoppa för att avsluta testet
   Press {}'s lever and pull the filament out.: Tryck på spaken för {} och dra ut filamentet.
   Press {}'s lever on {} and pull the filament out.: Tryck på spaken för {} på {} och dra ut filamentet.
   Pressed: Intryckt
@@ -4576,7 +4600,6 @@ translations:
   Previous IPv4 settings restored: Tidigare IPv4-inställningar återställdes
   Price: Pris
   Price per kWh: Pris per kWh
-  Price, location, lot, notes: Pris, plats, parti, anteckningar
   'Price: {}': 'Pris: {}'
   Primary: Primär
   Priming nozzle...: Förmatar munstycket...
@@ -4614,7 +4637,7 @@ translations:
   Print Was Terminated: Utskriften avslutades i förtid
   Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: Skriv ut en plan ring och mät den med ett skjutmått. Den visar skrivarens skevhet och filamentets krympning.
   Print a test tower and tune K by eye: Skriv ut ett testtorn och justera K med ögonmått
-  Print a test tower instead: Skriv ut ett testtorn i stället
+  Print a test instead: 'Skriv ut ett test i stället'
   Print again: 'Skriv ut igen'
   Print canceled: Utskriften avbröts
   Print complete: Utskriften är klar
@@ -4645,6 +4668,7 @@ translations:
   Print status: Utskriftsstatus
   Print the first-layer test?: Skriv ut förstlagertestet?
   Print the max flow test?: 'Skriv ut maxflödestestet?'
+  Print the pressure advance test?: 'Skriv ut testet för tryckkompensation?'
   Print the ring: Skriv ut ringen
   Print the ring again?: Skriv ut ringen igen?
   Print the ring?: Skriv ut ringen?
@@ -5010,6 +5034,7 @@ translations:
   Rename failed at load step: Namnbytet misslyckades vid inläsningen
   Rename failed at remove step: Namnbytet misslyckades vid borttagningen
   Render Now: Rendera nu
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'Rendering kan låsa den här skrivaren med lite minne. Senare: Rendera nu.'
   Rendering timelapse...: Renderar tidsförlopp...
   Repeat: Upprepa
   Repeated probe readings differed more than allowed.: Upprepade givarmätningar skilde sig mer än tillåtet.
@@ -5307,7 +5332,6 @@ translations:
   Save tip forming: Spara spetsformning
   Save to Config: Spara i konfigurationen
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: Spara i konfigurationen skriver värdet till extruderavsnittet. Klipper behåller det efter omstart.
-  Save to Config writes them to the extruder section and restarts Klipper.: Spara i konfigurationen skriver värdena till extruderavsnittet och startar om Klipper.
   Save to Config and Discard both restart Klipper.: Både Spara i konfigurationen och Kasta startar om Klipper.
   Save to Config keeps Klipper running. Discard restarts it.: Spara i konfigurationen låter Klipper fortsätta köra. Kasta startar om det.
   Save to Spool: Spara till spolen
@@ -5315,7 +5339,7 @@ translations:
   Save to the printer config?: Spara i skrivarens konfiguration?
   Save writes the print's material; off, it saves one offset for every print: Med Spara skrivs materialet för utskriften. Med Av sparas en förskjutning för alla utskrifter.
   Save writes the shaper to your printer.: '”Spara” skriver shapern till skrivaren.'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: Spara skriver värdena till extruderns konfigurationsavsnitt och startar om Klipper. Behåll använder dem till nästa omstart.
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: Spara skriver värdena till extruderns konfigurationsavsnitt. Behåll använder dem till nästa omstart.
   Save {}: 'Spara {}'
   Save {} mm for {}? Other materials keep their own offsets.: Spara {} mm för {}? Andra material behåller sina egna förskjutningar.
   Saved: Sparad
@@ -5349,6 +5373,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: Sparar i Klippers konfiguration och startar om Klipper.
   Saves to Klipper config and restarts firmware.: Sparar i Klippers konfiguration och startar om den fasta programvaran.
   'Saves to Spoolman spool #{}': 'Sparar till Spoolman-spole #{}'
+  Saves to the printer config, for every filament.: 'Sparas i skrivarens konfiguration, för alla filament.'
   Saves to {}.: Sparar till {}.
   Saves when the filament operation finishes.: Sparar när filamentåtgärden är klar.
   Saves when the filament operation on {} finishes.: Sparar när filamentåtgärden på {} är klar.
@@ -5420,8 +5445,11 @@ translations:
   Search filename...: Sök efter filnamn...
   Search printers...: Sök efter skrivare...
   Search spools...: Sök efter spolar...
+  'Search %zu spool...': 'Sök bland %zu spole...'
+  'Search %zu spools...': 'Sök bland %zu spolar...'
   Search vendors...: Sök efter leverantörer...
   Search widgets...: Sök efter widgetar...
+  Searching SpoolmanDB...: 'Söker i SpoolmanDB...'
   Searching...: Söker...
   Seat: Sätt på plats
   Seat a tool by hand: Sätt ett verktyg på plats för hand
@@ -5438,7 +5466,7 @@ translations:
   Section Detail: Avsnittsdetaljer
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: Avsnitt [{2}] kräver inställningen '{1}', som saknas i konfigurationen.
   Security: Säkerhet
-  See exactly what data will be sent: Se exakt vilka data som skickas
+  See or delete your telemetry data: 'Visa eller radera dina telemetridata'
   See results: Se resultat
   See the log: Se loggen
   See the quick tour of HelixScreen again: Se HelixScreens snabba rundtur igen
@@ -5448,7 +5476,6 @@ translations:
   Select G-Code File: Välj G-kodsfil
   Select Sensor: Välj sensor
   Select Sensors: Välj sensorer
-  Select Spool: Välj spole
   Select a filament slot to load: Välj en filamentplats att läsa in
   Select a valid number: Välj ett giltigt tal
   Select a valid number ({}-{}): Välj ett giltigt tal ({}–{})
@@ -5513,7 +5540,6 @@ translations:
   Session Start: Sessionsstart
   'Set ': 'Ställ in '
   Set %s to %s: Ställ in %s på %s
-  Set Active: Gör aktiv
   Set PIN: Ange säkerhetskod
   Set Up WiFi: Konfigurera wifi
   Set a drying temperature and a duration, then start again.: Ange en torktemperatur och en varaktighet och starta sedan igen.
@@ -5540,7 +5566,7 @@ translations:
   Set up: Konfigurera
   Set up your label printer in Settings: Konfigurera etikettskrivaren i Inställningar
   Set what is really selected and loaded. Nothing moves.: Ange vad som faktiskt är valt och inmatat. Ingenting rör sig.
-  Sets the default for every filament on this extruder, and restarts Klipper.: Anger standardvärdet för alla filament på den här extrudern och startar om Klipper.
+  Sets the default for every filament on this extruder.: Anger standardvärdet för alla filament på den här extrudern.
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : Anger standardvärdet för alla filament på den här extrudern. Spolens eller kanalens sparade värde ersätter det medan spolen är inmatad.
   ? 'Sets the printer up for work by hand.
@@ -5636,6 +5662,7 @@ translations:
   Single object: Enskilt objekt
   Single toggle macro. State is not tracked.: Ett växlingsmakro. Tillståndet spåras inte.
   Size: Storlek
+  Size, empty weight, price, location, lot, notes: 'Storlek, tomvikt, pris, plats, parti, anteckningar'
   Skew: Skevhet
   Skew and shrinkage: Skevhet och krympning
   Skinny dip: Tunt dopp
@@ -5690,7 +5717,7 @@ translations:
   Snapshot only: Endast ögonblicksbild
   Snapshots, 2 per second: Ögonblicksbilder, 2 per sekund
   Snapshots, every %d s: Ögonblicksbilder, var %d s
-  Soak: Värmehållning
+  Soak: 'Håll'
   Soaking hot enough to melt what is left in the nozzle.: Håller tillräckligt varmt för att smälta det som finns kvar i munstycket.
   Soft: Mjuk
   Soft filament is never unloaded: Mjukt filament matas aldrig ut
@@ -5735,7 +5762,6 @@ translations:
   Spool Tag Reader: Spoltaggläsare
   Spool Weight (g): Spolvikt (g)
   Spool archived: Spolen arkiverades
-  Spool created successfully: Spolen skapades
   Spool deleted: Spolen togs bort
   'Spool detected: {}': 'Spole upptäckt: {}'
   Spool is empty, archive it: Spolen är tom. Arkivera den
@@ -5744,6 +5770,7 @@ translations:
   Spool motor: Spolmotor
   Spool saved: Spolen sparades
   Spool scanned: Spolen skannades
+  Spool size (g): 'Spolstorlek (g)'
   Spool switching per tool and lane: Spolbyte per verktyg och kanal
   'Spool tag read: {}': 'Spoltagg avläst: {}'
   Spool wt (g): Spolvikt (g)
@@ -5769,10 +5796,7 @@ translations:
   Spoolman support is off in Happy Hare: Stödet för Spoolman är avstängt i Happy Hare
   Spoolman unavailable — filament weights may be stale: Spoolman är inte tillgängligt. Filamentvikterna kan vara inaktuella
   Spoolman was not configured.: Spoolman konfigurerades inte.
-  '%zu Spool': '%zu spole'
-  '%zu Spools': '%zu spolar'
-  '%zu/%zu Spool': '%zu/%zu spole'
-  '%zu/%zu Spools': '%zu/%zu spolar'
+  SpoolmanDB did not answer.: 'SpoolmanDB svarade inte.'
   SpoolmanDB search failed: Sökningen i SpoolmanDB misslyckades
   Spools: Spolar
   Spools Used on This Printer: Spolar som används på den här skrivaren
@@ -6029,6 +6053,7 @@ translations:
   Tap the bed's front-left corner: Tryck på bäddens främre vänstra hörn
   Tap the bed's front-right corner: Tryck på bäddens främre högra hörn
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: Tryck på siktet (punkt %1$d av 3) – beröring %2$d av %3$d
+  Tap the last V that is filled to its tip: 'Tryck på det sista V som är fyllt ända till spetsen'
   Tap the light: Tryck på lampan
   Tap the nozzle tip: Tryck på munstycksspetsen
   Tap the part cooling fan: Tryck på detaljkylningsfläkten
@@ -6069,7 +6094,6 @@ translations:
   Temporary adjustment for this print: Tillfällig justering för den här utskriften
   Temporary adjustment for this print, unless saved on Controls panel: Tillfällig justering för den här utskriften, om den inte sparas i Kontrollpanelen
   Temporary for this print; a tool change resets it: Tillfälligt för den här utskriften. Ett verktygsbyte återställer värdet
-  Temps: Temperaturer
   Tension Belts: Spänn remmarna
   'Tensioner: {}': 'Spännare: {}'
   Tensioning belts...: Spänner remmarna...
@@ -6337,6 +6361,7 @@ translations:
   The heater will cycle on and off several times.: Värmaren slås på och av flera gånger.
   The height where the left side is cleanest, then where the front is.: Höjden där vänstersidan är renast och sedan där framsidan är renast.
   The helper macros are installed and activate after Klipper restarts.: Hjälpmakrona är installerade och aktiveras när Klipper startas om.
+  The highest patch is clean, and the test cannot go higher on this printer.: 'Den högsta ytan är ren, och testet kan inte gå högre på den här skrivaren.'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: 'Den högsta ytan är ren, så den verkliga gränsen kan vara högre. Skriv ut igen för att testa över den.'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : Värddatorn skickade inte rörelser till styrkortet i tid, vanligen för att den är överbelastad. Orsaken kan vara hög processor- eller växlingsanvändning, ett långsamt SD-kort, instabil strömförsörjning eller en webbkameraström.
@@ -6345,6 +6370,7 @@ translations:
   The hub is clear. {} can load now.: Navet är fritt. {} kan matas in nu.
   'The label didn''t print: {}': 'Etiketten skrevs inte ut: {}'
   The lane did not reach the toolhead: Filamentet i kanalen nådde inte skrivhuvudet
+  The lane did not take the value.: 'Kanalen tog inte emot värdet.'
   The lane forgets this spool. Nothing is unloaded.: Kanalen glömmer den här spolen. Ingenting matas ut.
   The lane is empty and ready for a new spool.: Kanalen är tom och redo för en ny spole.
   The lane is loaded. Resume the print?: Filament är inmatat i kanalen. Återuppta utskriften?
@@ -6481,6 +6507,7 @@ translations:
   The printer did not say whether it is printing. Try again.: Skrivaren angav inte om den skriver ut. Försök igen.
   The printer did not start the print.: Skrivaren startade inte utskriften.
   The printer did not start the tower.: Skrivaren startade inte tornet.
+  The printer does not report its pressure advance.: 'Skrivaren rapporterar inte sin tryckkompensation.'
   The printer doesn't know this material, so Endless Spool can't pair it.: Skrivaren känner inte igen materialet, så automatiskt spolbyte kan inte para ihop det.
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: Skrivaren extruderar i ett hörn och upprepar tills mätningarna stämmer överens. Du behöver inte bedöma något med ögonmått.
   The printer extrudes slowly, then you measure again: Skrivaren extruderar långsamt, sedan mäter du igen
@@ -6681,6 +6708,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: Uppdateraren kunde inte hämta eller verifiera versionen. Försök igen senare.
   The updater couldn't join WiFi. Try again when it's back.: Uppdateraren kunde inte ansluta till Wi-Fi. Försök igen när det är tillbaka.
   The updater stopped. Try the update again.: Uppdateraren stannade. Försök uppdatera igen.
+  The usual range for direct drive: 'Vanligt intervall för direktdrift'
+  The usual range with a Bowden tube: 'Vanligt intervall med Bowden-rör'
   The usual speeds for outer walls: 'De vanliga hastigheterna för ytterväggar'
   The weight was saved on the lane, but not in the spool registry.: Vikten sparades på kanalen men inte i spolregistret.
   'The {0} motor was not measured: {1}.': 'Motorn {0} mättes inte: {1}.'
@@ -6711,6 +6740,7 @@ translations:
   'These tools have no filament loaded:': 'Dessa verktyg har inget filament inmatat:'
   'These tools have no matching filament loaded:': 'Dessa verktyg har inget matchande filament inmatat:'
   These would explain the result. Saving restarts Klipper.: Dessa skulle förklara resultatet. När du sparar startar Klipper om.
+  Thin slits at the tip: 'Tunna springor vid spetsen'
   Third: Tredje
   This .3mf has no sliced plate to print.: Den här .3mf-filen innehåller ingen färdigskivad platta att skriva ut.
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: Denna .3mf-fil måste konverteras till G-kod innan den kan köas. Skriv ut den härifrån i stället.
@@ -6763,6 +6793,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: Detta rensar alla reserver för automatiskt spolbyte. Utskriften stannar när filamentet tar slut tills du ställer in automatiskt spolbyte igen.
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : Detta kalldrag använder filamentet som är inmatat i skrivhuvudet. Extrudern och den övre delen av filamentbanan måste gå att nå för hand.
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'Raderar telemetrin och felsökningspaketen som den här enheten har skickat och stänger av delningen. Kopian i instrumentpanelen upphör inom 90 dagar. Offentliga kraschrapporter och summor utan enhets-ID blir kvar. Kan inte ångras.'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: Enheten saknar kabelansluten nätverksanslutning. Om du stänger av Wi-Fi kan det bara slås på igen från denna skärm.
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : Enheten har bara {} MB RAM. Resonanskalibrering kräver mycket minne och kan få skrivarens fasta programvara att rapportera felet "Timer Too Close" eller starta om mitt i testet. Fortsätta ändå?
@@ -6851,6 +6883,7 @@ translations:
   This printer has no timelapse recording: Skrivaren har ingen inspelning av tidsförlopp
   This printer has no timezone, so its clock reads UTC. Pick yours.: Skrivaren saknar tidszon, så klockan visar UTC. Välj din tidszon.
   This printer has no {} command, so the Z-offset cannot be saved.: Skrivaren saknar kommandot {}, så Z-förskjutningen kan inte sparas.
+  This printer has too little memory to scan files.: "Den här skrivaren har för lite minne för att skanna filer."
   'This printer keeps the Z offset on its own: nothing to save.': Skrivaren hanterar Z-förskjutningen själv. Det finns inget att spara.
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Skrivaren ser ut som en {} ({}% säkerhet), men är konfigurerad som en {}. Fel typ tillämpar felaktiga alternativ och förinställningar före utskrift.
@@ -6927,6 +6960,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: Detta återställer alla inställningar till standardvärdena. Åtgärden kan inte ångras.
   This will restart Klipper firmware. Any active operations will be interrupted.: Detta startar om Klippers fasta programvara. Pågående åtgärder avbryts.
   This will restart Klipper.: Detta startar om Klipper.
+  This will restart Klipper. The running print will be lost.: Detta startar om Klipper. Den pågående utskriften går förlorad.
   This will restore the default jog step distances for all three modes.: Detta återställer standardavstånden för stegförflyttning i alla tre lägen.
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Detta sparar Z-förskjutningen och startar om Klipper för att skriva konfigurationen. Kontakten med skrivaren bryts kort.
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.
@@ -7327,9 +7361,9 @@ translations:
   Use Android native keyboard for text input: Använd Androids inbyggda tangentbord för textinmatning
   Use Another Toolhead: Använd ett annat skrivhuvud
   Use DHCP: Använd DHCP
+  Use Filament: 'Använd filament'
   Use G10/G11 firmware retraction: Använd G10/G11 för indragning i fast programvara
   Use Hyperlapse: Använd hyperlapse
-  Use Measured Color: Använd uppmätt färg
   Use New Address: Använd ny adress
   Use Settings Instead: Använd inställningar i stället
   Use This Height: Använd denna höjd
@@ -7337,7 +7371,7 @@ translations:
   Use an existing spool?: Använd en befintlig spole?
   Use as bypass: Använd som förbikoppling
   Use first HID scanner found: Använd den första HID-skannern som hittas
-  Use for Next Load: Använd vid nästa inmatning
+  'Use for {}': 'Använd för {}'
   Use printer type to select image: Använd skrivartypen för att välja bild
   Use Scan: Använd skanning
   Use the default: Använd standardvärdet
@@ -7356,7 +7390,6 @@ translations:
   Velocity and acceleration limits: Hastighets- och accelerationsgränser
   Vendor: Leverantör
   Vendor Name: Leverantörsnamn
-  Vendor already exists: Leverantören finns redan
   'Vendor:': 'Leverantör:'
   Verify: Verifiera
   Verifying SHA256 checksum...: Verifierar SHA256-kontrollsumma...
@@ -7918,6 +7951,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': '{:.0f} g kvar'
   '{:.0f} g of {} · {}%': '{:.0f} g av {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} av {:.0f} g'
   '{:.0f}% similar': '{:.0f}% likhet'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}–{:.0f} Hz svep'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}–{:.0f} Hz · cirka {} min'
@@ -8172,6 +8206,9 @@ translations:
   RUNNING: KÖRS
   NOT AVAILABLE HERE: INTE TILLGÄNGLIGT HÄR
   The plugin didn't say why.: Tillägget angav inte varför.
+  • At {}, from your last sliced print's walls.: '• Med {}, från väggarna i din senast slicade utskrift.'
+  • At {}, the most this filament's max flow allows.: '• Med {}, det högsta som filamentets maxflöde tillåter.'
+  '• At {}: no sliced print to take a speed from.': '• Med {}: ingen slicad utskrift att hämta en hastighet från.'
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Under 100 %: extrudern drar mindre än kugghjulet matar fram.'
   • It never means the nozzle over-extrudes.: • Det betyder aldrig att munstycket extruderar för mycket.
   · changed: · ändrad

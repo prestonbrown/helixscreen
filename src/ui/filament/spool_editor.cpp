@@ -79,10 +79,7 @@ std::vector<Effect> open(SpoolEditor& editor, const EditorEvent& event) {
     editor.state.generation = event.generation;
     reset_draft(editor.form, event.read);
     std::vector<Effect> effects = fetch_if_linked(editor.form);
-    if (event.entry == EditorEvent::Entry::List) {
-        editor.state.sub = SubScreen::List;
-        effects.insert(effects.begin(), effect(Effect::Kind::LoadList));
-    } else if (event.entry == EditorEvent::Entry::New) {
+    if (event.entry == EditorEvent::Entry::New) {
         editor.state.is_new = true;
         start_new_draft(editor.form, event.read, nullptr);
     }
@@ -127,6 +124,9 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now, uint64_t gene
         }
         if (holder_holds(now)) {
             // The same spool, changed elsewhere: untouched fields follow the record.
+            if (form.working.remaining_weight_g == form.original.remaining_weight_g) {
+                form.typed_remaining = -1;
+            }
             form.working = spool_change::rebase_edits(form.original, form.working, now);
             form.original = now;
         }
@@ -140,6 +140,7 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now, uint64_t gene
             info->total_weight_g = now.total_weight_g;
             info->status = now.status;
         }
+        form.typed_remaining = -1;
         return {};
     }
     // Dropping the draft blanks the record's details: they come back from the tracker.
@@ -183,7 +184,7 @@ std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
 std::vector<Effect> back(SpoolEditor& editor) {
     EditorState& state = editor.state;
     if (state.sub != SubScreen::None) {
-        // A page's edits stay on the draft; the list returns to the state it was opened over.
+        // A page's edits stay on the draft.
         state.sub = SubScreen::None;
         return {};
     }
@@ -355,19 +356,13 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         }
     }
     switch (event.kind) {
-    case Kind::OpenList:
+    case Kind::New:
+    case Kind::SameAsLast:
+        // Over the summary this is My Spools' New Spool.
         if (state.sub != SubScreen::None ||
             (now != EditorScreen::Empty && now != EditorScreen::Showing)) {
             return {};
         }
-        state.sub = SubScreen::List;
-        return {effect(Effect::Kind::LoadList)};
-    case Kind::New:
-    case Kind::SameAsLast:
-        if (now != EditorScreen::Empty && state.sub != SubScreen::List) {
-            return {};
-        }
-        state.sub = SubScreen::None;
         state.is_new = true;
         start_new_draft(editor.form, editor.form.lane_baseline,
                         event.kind == Kind::SameAsLast ? &event.last : nullptr);

@@ -86,6 +86,10 @@ nlohmann::json registry_create_fields(const SpoolInfo& draft) {
     if (!draft.color_hex.empty()) {
         filament["color_hex"] = registry_color(draft.color_hex);
     }
+    if (!draft.multi_color_hexes.empty()) {
+        filament["multi_color_hexes"] = draft.multi_color_hexes;
+        filament["multi_color_direction"] = draft.multi_color_direction;
+    }
     if (!draft.filament_name.empty()) {
         filament["name"] = draft.filament_name;
     }

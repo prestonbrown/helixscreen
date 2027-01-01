@@ -62,18 +62,23 @@ Start is gated, in `src/calibration/belt_gating.cpp#evaluate_belt_gate`:
 |----------|---------|
 | `NOT_CONNECTED` | no Moonraker, or klippy not READY (a dead klippy refuses gcode, so a sweep would only stall) |
 | `NO_ACCELEROMETER` | no accelerometer in the configfile config |
+| `DETECTING` | hardware detection has not answered yet, so the kinematics are still unknown |
 | `NOT_COREXY` | kinematics is not `corexy`; the two diagonals the comparison needs exist only there |
 | `NOT_COLOCATED` | Klipper's unix socket is not reachable: HelixScreen is not running on the printer's own computer, so it cannot read the CSV |
-| `PRINTING` | a print is active; the toolhead is not free to move |
+| `PRINTING` | a job holds the machine (preparing, printing or paused); the toolhead is not free to move |
 
 The panel computes the gate in one place, `src/ui/calibration/ui_panel_belt_tension.cpp#refresh_gate`,
 plus a calibrator-idle leg; `bt_can_start` binds the Start button's disabled state, so the
 gate holds however the panel was reached (row click, `ctl navigate`, a demo entry, an
 accelerometer that drops out after entry).
 
+Each finished comparison, sweep or pluck, is recorded in the calibration history as `belt_compare`
+(`BeltTensionPanel::record_comparison`), and a caption on START (`bt_intro_caption`) shows the
+date and result of the last one, or "Not compared yet".
+
 Start and Re-test also pass through `BeltTensionPanel::run_after_ram_check`: on a host with
 less than `kResonanceLowRamWarnMb` (200 MB) it shows input shaper's shared
-`show_low_ram_resonance_warning` first. Klipper analyses each sweep on the printer's own
+`show_low_ram_resonance_warning` first. Klipper analyzes each sweep on the printer's own
 host, which is this one (the co-location gate), and on a 128 MB board that analysis can be
 OOM-killed, leaving klippy wedged until it is restarted.
 
@@ -85,7 +90,7 @@ Z belts are deliberately unsupported; see the header comment on
 | File | Role |
 |------|------|
 | `src/ui/calibration/ui_panel_belt_tension.cpp`, `include/ui_panel_belt_tension.h`, `ui_xml/panel_belt_tension.xml` | The panel: six view states (START, RUNNING, RESULTS, ERROR, TUNING, PLUCK), subjects, gate wiring, run queue, re-test and ghost bookkeeping. START offers two cards, Sweep (this doc) and Pluck (the pluck mode, `BELT_TUNER.md`); one gate serves both |
-| `src/ui/calibration/ui_belt_path_sketch.cpp` | The START-screen sketch widget drawing the two diagonals, labelled with the path names |
+| `src/ui/calibration/ui_belt_path_sketch.cpp` | The START-screen sketch widget drawing the two diagonals, labeled with the path names |
 | `src/ui/calibration/ui_belt_path_names.cpp`, `include/ui_belt_path_names.h` | `belt_path_name`: every visible path name, from the saved layout |
 | `src/ui/calibration/ui_belt_names_overlay.cpp`, `ui_xml/belt_names_overlay.xml` | "Which belt is which?": Identify and the layout choice |
 | `src/ui/calibration/ui_belt_settle_modal.cpp`, `ui_xml/belt_settle_modal.xml` | The header cog's "Settling laps" options: run them or not, and the front clearance |
@@ -136,7 +141,7 @@ compare_belt_paths(curve_a, curve_b, sweep min, sweep max)  belt_tension_types.c
 
 Two threading rules shape the middle of that flow. Every collector callback arrives on the
 WebSocket thread; the calibrator wraps each one in `lifetime_.bg_cb(...)` so the panel only
-ever hears on the LVGL thread, and a run cancelled mid-flight expires the tokens so late
+ever hears on the LVGL thread, and a run canceled mid-flight expires the tokens so late
 callbacks die at the guard. And the sweep's G-code rides the long calibration timeout with
 `caller_surfaces_errors=true`; a transport loss is ignored (Klipper keeps sweeping and the
 console lines keep arriving), everything else completes the collector with an error.
@@ -215,7 +220,7 @@ chip. The socket path comes from the same probe the Start gate uses
 **Rebuild.** A hot-reload rebuild frees the widget tree without `on_ui_destroyed()`, and the
 chart is a child of a host inside it, so `BeltTensionPanel::on_deactivating` calls
 `on_ui_destroyed()` on `DeactivateReason::Rebuild` while the tree is alive. The run is
-cancelled with it, and the next run makes the chart again.
+canceled with it, and the next run makes the chart again.
 
 **Per-path series and the CSV swap.** Each path has its own preview series
 (`preview_series_`), drawn on its own 0-100% scale (the final curves share one, so the swap
@@ -343,7 +348,7 @@ correlates only the swept band.
 
 ## The RESULTS screen
 
-- Centre: `bt_similarity` ("48%") and the verdict chip; after a re-test or Confirm,
+- Center: `bt_similarity` ("48%") and the verdict chip; after a re-test or Confirm,
   `bt_similarity_was` under the number carries the similarity the comparison showed before
   ("was 48%").
 - Sides: two header slots, left then right, each a path name (`bt_slot_0_name` /
@@ -475,7 +480,7 @@ comparison over the band, strongest first, at most `kMaxZoneCandidates` (4):
   peak within `kZoneFallbackMaxHz` (30 Hz, three times the pairing ceiling)
   (`BeltZoneSource::TALLEST_UNPAIRED`). The mock's default printer needs it.
 
-A candidate centred within `kZoneHalfMinHz` of a stronger one is dropped. Each window is the
+A candidate centered within `kZoneHalfMinHz` of a stronger one is dropped. Each window is the
 two peaks' midpoint +- max(`kZoneHalfMinHz` 10, gap / 2 + `kZoneMarginHz` 5), clamped to
 the band. The "Curves differ in shape" hint is latched from round 0
 (`tallest_peak_unpaired`), whatever the candidates turn out to be.
@@ -525,7 +530,7 @@ hardware section below).
 
 A round sweeps `sweep_window()`, `src/calibration/belt_tune_session.cpp#zone_sweep_window` of the zone: `kZoneSweepMarginHz` (10)
 below the zone and `kZoneSweepTopMarginHz` (20) above it. The bottom margin keeps the start
-transient (the 10-15 narrow sweeps bump at 97-104 Hz on a 95 Hz start) out of the analysed
+transient (the 10-15 narrow sweeps bump at 97-104 Hz on a 95 Hz start) out of the analyzed
 bins; the top one keeps a narrow sweep's last 15 Hz, which in all 22 narrow Voron CSVs rose to
 up to 15x the zone's own power, 6 Hz clear of the zone's top bin. The analysis reads the zone
 bins only, so the margins never reach a centroid, an edge test or a power sum.
@@ -570,7 +575,7 @@ Each path's reading is the power-weighted centroid of its in-plane curve over th
 several overlapping modes, its tallest peak hopped 2-5 Hz between identical runs, and the
 centroid moved under 1 Hz. A reference whose maximum sits on the zone edge is `NO_PEAK` with
 `reference_lost` (its peak left the zone, which a turn of the wrong belt does); an adjusted
-path's maximum on the edge is `OUT_OF_WINDOW`, which re-centres the zone on the reference and
+path's maximum on the edge is `OUT_OF_WINDOW`, which re-centers the zone on the reference and
 widens it once until a round measures again. Chart rings mark the centroids
 (`reference_hz` / `adjusted_hz`).
 
@@ -665,13 +670,13 @@ screw tensioner with a repeatable relation between turns and frequency.
 ### Gap gauge
 
 `<belt_gap_gauge>` (`ui_belt_gap_gauge_set`) is a horizontal track for the signed gap. It draws
-a matched band of +- tolerance around the centre, a filled needle at this round's gap, a
+a matched band of +- tolerance around the center, a filled needle at this round's gap, a
 hollow needle at the previous round's and an arrow between them, and no text. The track's
 half-span is `tune_gauge_range_hz_`, set at the zone's first measurement
 (`reset_tune_gauge_range`) to the larger of `2 * kGaugeWarnHz` and 1.25 x the first gap, so
 the needle stays on the track while it closes. `belt_gap_gauge_x` maps a gap to a pixel
-(centred at zero, clamped to the ends); `belt_gap_severity` classifies it as `MATCHED`,
-`NEAR` (up to `kGaugeWarnHz`, 3 Hz) or `FAR`, and the panel maps that to colour through
+(centered at zero, clamped to the ends); `belt_gap_severity` classifies it as `MATCHED`,
+`NEAR` (up to `kGaugeWarnHz`, 3 Hz) or `FAR`, and the panel maps that to color through
 `bt_tune_severity`.
 
 ### Compact layouts
@@ -750,7 +755,7 @@ sessions below and remain provisional until more printers have run the loop
 | `kStallRounds` / `kSpringStallRounds` | 8 / 2 | unmatched rounds before the mechanical hint (screw / spring) |
 | `kPeakMinProminence` | 1.5x | a zone's maximum must stand this far over the unexcited floor |
 | `kUnexcitedMinBins` | 8 | in-band bins outside the swept range needed to measure the floor |
-| `kGaugeWarnHz` | 3 Hz | gap gauge: warning colour up to here |
+| `kGaugeWarnHz` | 3 Hz | gap gauge: warning color up to here |
 
 ### What the hardware data says
 

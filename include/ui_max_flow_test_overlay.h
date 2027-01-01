@@ -56,6 +56,8 @@ class MaxFlowTestOverlay : public LabeledTestOverlay {
     [[nodiscard]] max_flow::Limit expected_limit() const;
     /// The most this printer can show, and the test takes.
     [[nodiscard]] double ceiling() const;
+    /// The printer can lay a patch at a higher flow than run_'s last.
+    [[nodiscard]] bool can_test_above() const;
     [[nodiscard]] std::vector<double> next_flows() const;
     /// The materials a save of this run sets the limit of.
     [[nodiscard]] std::vector<std::string> saved_materials() const;

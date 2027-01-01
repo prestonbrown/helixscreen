@@ -87,20 +87,12 @@ std::optional<LoadedMaterial> loaded_material(int tool) {
                           active->catalog_id};
 }
 
-/// The material chip that names the loaded spool's material, or -1.
+/// The material chip that stands for the loaded spool's material (ABS/ASA for ASA), or -1.
 int loaded_chip(const std::optional<LoadedMaterial>& loaded) {
-    if (!loaded) {
-        return -1;
-    }
-    for (int i = 0; i < helix::presets::kPresetCount; ++i) {
-        if (helix::text_io::equals_ignore_case(helix::presets::name(i), loaded->material)) {
-            return i;
-        }
-    }
-    return -1;
+    return loaded ? helix::presets::slot_for_material(loaded->material) : -1;
 }
 
-/// A material chip's print temperatures: the loaded spool's when the chip names
+/// A material chip's print temperatures: the loaded spool's when the chip stands for
 /// its material, since the spool's own record outranks a material default;
 /// otherwise the preset's.
 std::optional<helix::presets::SlotTemps> chip_temps(int slot,

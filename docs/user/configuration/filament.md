@@ -1,6 +1,6 @@
 # Filament, Multi-Filament Systems and Sensors
 
-Settings for loading and unloading filament, multi-filament systems (AFC, Happy Hare, ACE, tool changers and others), and filament sensors. Unless a row says otherwise these are **per printer** and live in your printer's entry, `printers.<id>` (see [The Settings File](settings-file.md#how-the-file-is-organised)). See [Settings: Printing](../guide/settings/printing.md) and [Filament](../guide/filament.md) for the walkthroughs.
+Settings for loading and unloading filament, multi-filament systems (AFC, Happy Hare, ACE, tool changers and others), and filament sensors. Unless a row says otherwise these are **per printer** and live in your printer's entry, `printers.<id>` (see [The Settings File](settings-file.md#how-the-file-is-organized)). See [Settings: Printing](../guide/settings/printing.md) and [Filament](../guide/filament.md) for the walkthroughs.
 
 [Back to the Configuration Reference](../CONFIGURATION.md)
 
@@ -17,11 +17,11 @@ These are in the `filament` section of the printer entry.
 | `filament.extrude_speed` | `5` | `1` to `50` | The extrude and retract speed of the Filament panel, in mm/s. **Settings > Printing > Machine Limits > Extrude Speed**, or the speed dropdown on the Filament panel. This is a HelixScreen setting, not a Klipper limit. |
 | `filament.extrude_length_0`, `_1`, `_2` | `5`, `10`, `25` | `1` to `500` | The lengths of the Filament panel's three length buttons, in mm. Press and hold a button to change it; the keypad's reset key types the default. |
 | `filament.auto_open_editor` | `false` | `true` or `false` | Opens the slot editor when a filament is inserted. **Settings > Printing > Edit filament on insert**. |
-| `filament.auto_color_map` | `false` | `true` or `false` | How a print's colours are matched to slots. Off maps by position; on matches by colour. See [Filament mapping](../guide/filament-mapping.md). |
+| `filament.auto_color_map` | `false` | `true` or `false` | How a print's colors are matched to slots. Off maps by position; on matches by color. See [Filament mapping](../guide/filament-mapping.md). |
 
 **Allow cold load/unload** (**Settings > Printing**) is stored once for the whole screen as `safety.allow_cold_extrude`, default `false`. See [Safety and Alerts](safety-alerts.md).
 
-### Favourite filaments
+### Favorite filaments
 
 `filament.favorite_ids` is stored for the whole screen, not per printer. It lists the filament types you starred in a filament selector, in star order. It defaults to `[]`. Each entry is the filament's product id. Tapping a star writes it. Edit it only to reorder or clear it; an id that matches nothing is never shown.
 

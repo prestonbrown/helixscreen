@@ -1106,7 +1106,8 @@ void Config::init(const std::string& config_path, LoadPolicy policy) {
             ensure("heaters", {{"bed", "heater_bed"}, {"hotend", "extruder"}});
             ensure("temp_sensors", {{"bed", "heater_bed"}, {"hotend", "extruder"}});
             ensure("fans", {{"part", "fan"}, {"hotend", "heater_fan hotend_fan"}});
-            ensure("leds", {{"strip", "neopixel chamber_light"}});
+            // A strip name the machine lacks raises "Configured LED strip not found"
+            ensure("leds", {{"strip", ""}, {"selected", json::array()}});
 
             // Ensure leds/selected array exists (for multi-LED support)
             json& leds = printer["leds"];

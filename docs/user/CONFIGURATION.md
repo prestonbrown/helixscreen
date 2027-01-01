@@ -6,14 +6,14 @@ The pages are:
 
 | Page | What it covers |
 |------|----------------|
-| [The Settings File](configuration/settings-file.md) | Where `settings.json` lives on each platform, how it is organised, resetting it, backups and recovery, and why safety limits are not in it |
+| [The Settings File](configuration/settings-file.md) | Where `settings.json` lives on each platform, how it is organized, resetting it, backups and recovery, and why safety limits are not in it |
 | [Display, Language and Time](configuration/display.md) | Brightness, dimming, sleep, screensaver, rotation, UI scale, screen layout, language, clock and time zone |
 | [Appearance and Previews](configuration/appearance.md) | Dark mode, themes, animations, glass effects, toolhead style, G-code preview, bed mesh view, G-code viewer tuning, spool picture |
 | [Touch and Input](configuration/input.md) | Scrolling feel, long press, number pad, Scroll Guard, touch calibration, keyboards, barcode scanner |
 | [Sound](configuration/sound.md) | Sound switches, volume, sound themes, sound card and PWM buzzer |
 | [Printer Hardware and Motion](configuration/printer.md) | Printer name and type, heaters, sensors, fans, enclosure, motion and jog settings, Z-offset, capability overrides, macro buttons, cooldown |
-| [Lights (LEDs)](configuration/leds.md) | LED startup, remembered colours, automatic lighting by printer state, macro devices |
-| [Filament, Multi-Filament Systems and Sensors](configuration/filament.md) | Load and unload behaviour, cooldown after filament changes, multi-filament system options, favourites, filament sensors |
+| [Lights (LEDs)](configuration/leds.md) | LED startup, remembered colors, automatic lighting by printer state, macro devices |
+| [Filament, Multi-Filament Systems and Sensors](configuration/filament.md) | Load and unload behavior, cooldown after filament changes, multi-filament system options, favorites, filament sensors |
 | [Safety, Alerts and Screen Lock](configuration/safety-alerts.md) | Confirmations, cancel escalation, failure detection, print completion alert, toasts, PIN lock |
 | [Printer and Connection](configuration/network.md) | Several printers, the Moonraker address and API key, Wi-Fi, screen sharing, the printer switcher |
 | [Home Screen Layout](configuration/home-panel.md) | How pages and widgets are stored, widget settings, every widget id |
@@ -23,7 +23,7 @@ The pages are:
 
 ## Per screen and per printer
 
-The file holds two kinds of setting. **Per screen** settings describe the touchscreen and the app: brightness, theme, sounds, language. **Per printer** settings describe one machine and live under `printers`, in an entry named after that printer: its address, heaters, fans, lights and Home screen layout. Every page marks which kind each key is. [The Settings File](configuration/settings-file.md#how-the-file-is-organised) explains the layout.
+The file holds two kinds of setting. **Per screen** settings describe the touchscreen and the app: brightness, theme, sounds, language. **Per printer** settings describe one machine and live under `printers`, in an entry named after that printer: its address, heaters, fans, lights and Home screen layout. Every page marks which kind each key is. [The Settings File](configuration/settings-file.md#how-the-file-is-organized) explains the layout.
 
 ## Before you edit by hand
 
@@ -51,14 +51,14 @@ The file holds two kinds of setting. **Per screen** settings describe the touchs
 | `language`, `display.time_format`, `display.timezone` | Per screen | [display](configuration/display.md#language-clock-and-time-zone) |
 | `input.*`, touch calibration, `device_blacklist`, `scanner.*`, `display.page_scroll_buttons` | Per screen | [input](configuration/input.md) |
 | `sounds_enabled`, `ui_sounds_enabled`, `sounds.volume`, `sound_theme`, `disable_sound`, `sound.output_device`, `sound.pwm_channel` | Per screen | [sound](configuration/sound.md) |
-| `heaters.*`, `temp_sensors.*`, `fans.*`, `enclosure_style`, `build_plate`, `motion.*`, `z_offset.*` | Per printer | [printer](configuration/printer.md) |
+| `heaters.*`, `temp_sensors.*`, `fans.*`, `enclosure_style`, `build_plate`, `fit.*`, `motion.*`, `z_offset.*`, `belt_tension.*`, `temp_graph.*` | Per printer | [printer](configuration/printer.md) |
 | `capability_overrides.*`, `standard_macros.*`, `extra_sensors`, `hardware` | Per printer (`standard_macros` per screen) | [printer](configuration/printer.md) |
-| `leds.*` (startup, colours, auto state, macro devices) | Per printer | [leds](configuration/leds.md) |
-| `filament.*`, `ams.*`, `filament_sensors`, `preset_materials` | Per printer (spool style and favourites per screen) | [filament](configuration/filament.md) |
+| `leds.*` (startup, colors, auto state, macro devices) | Per printer | [leds](configuration/leds.md) |
+| `filament.*`, `ams.*`, `filament_sensors`, `preset_materials` | Per printer (spool style and favorites per screen) | [filament](configuration/filament.md) |
 | `safety.*`, `detection.*`, `completion_alert`, `notifications.*`, `security.*` | Per screen (`detection.policy_u1` per printer) | [safety-alerts](configuration/safety-alerts.md) |
 | `moonraker_*`, `wifi_*`, `remote_screen.*`, `printers.show_printer_switcher`, `active_printer_id` | Per printer or per screen (see page) | [network](configuration/network.md) |
 | `label_printer.*` | Per screen | [label-printer](configuration/label-printer.md) |
-| `cache.*`, `update.*`, `upgrade_nudge.*`, `telemetry_enabled`, `beta_features` | Per screen | [system](configuration/system.md) |
+| `cache.*`, `update.*`, `upgrade_nudge.*`, `telemetry_enabled`, `beta_features`, `host_terminal.*` | Per screen | [system](configuration/system.md) |
 | `panel_widgets` (Home screen layout and widget ids) | Per printer | [home-panel](configuration/home-panel.md) |
 | Command-line options and environment variables |  | [environment](configuration/environment.md) |
 
@@ -69,7 +69,7 @@ Earlier versions of this page held everything in one long list. If you followed 
 | Old section | Now |
 |---|---|
 | <a id="configuration-file-location"></a>Configuration File Location | [settings-file](configuration/settings-file.md#where-the-file-lives) |
-| <a id="configuration-structure"></a>Configuration Structure | [settings-file](configuration/settings-file.md#how-the-file-is-organised) |
+| <a id="configuration-structure"></a>Configuration Structure | [settings-file](configuration/settings-file.md#how-the-file-is-organized) |
 | <a id="multi-printer-configuration"></a>Multi-Printer Configuration | [network](configuration/network.md#several-printers) |
 | <a id="display-settings"></a>Display Settings | [display](configuration/display.md) |
 | <a id="input-settings"></a>Input Settings | [input](configuration/input.md) |

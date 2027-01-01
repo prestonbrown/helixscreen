@@ -1672,14 +1672,14 @@ void PIDCalibrationPanel::update_progress_display() {
 
     // Overtime backstop (#988): once a run exceeds its generous per-heater threshold,
     // reassure the user that the printer may still be working and point at the existing
-    // Abort button, instead of leaving them staring at a stalled progress bar. The RPC
+    // Stop button, instead of leaving them staring at a stalled progress bar. The RPC
     // timeout no longer hard-fails, so this is the only "something may be wrong" signal.
     const uint32_t overtime_ms = mpc ? (extruder ? kMpcOvertimeExtruderMs : kMpcOvertimeBedMs)
                                      : (extruder ? kPidOvertimeExtruderMs : kPidOvertimeBedMs);
     if (cal_start_tick_ms_ != 0 && lv_tick_elaps(cal_start_tick_ms_) > overtime_ms) {
         lv_subject_set_string(&subj_pid_progress_text_,
                               lv_tr("Still working... taking longer than usual"));
-        lv_subject_set_string(&subj_pid_eta_, lv_tr("Press Abort to stop"));
+        lv_subject_set_string(&subj_pid_eta_, lv_tr("Press Stop to end the test"));
         return;
     }
     if (mpc) {

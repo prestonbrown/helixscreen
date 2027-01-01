@@ -11,6 +11,7 @@
 #include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_error.h"
 #include "ams_lane_nouns.h"
@@ -51,8 +52,9 @@ struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
     int silent_lane = -1;       ///< takes a write and has yet to answer it
     bool one_lane_only = false; ///< refuses a spool another lane holds, as AFC does
     bool records_ready = true;
-    bool take_part = false; ///< saves an edit but for something the firmware cannot hold
-    std::string no_links;   ///< why no spool can be linked at all
+    bool take_part = false;       ///< saves an edit but for something the firmware cannot hold
+    std::string no_links;         ///< why no spool can be linked at all
+    bool clears_to_black = false; ///< reads an emptied lane as black, as Happy Hare does
     std::string link_spool_refusal() const override {
         return no_links;
     }
@@ -69,7 +71,11 @@ struct RefusableLanes : AmsBackendMock, IOneLanePerSpool {
         if (silent_lane == slot_index) {
             return AmsErrorHelper::success();
         }
-        AmsError taken = AmsBackendMock::apply_user_edit(slot_index, info);
+        SlotInfo kept = info;
+        if (clears_to_black && info.material.empty() && info.spoolman_id == 0) {
+            kept.color_rgb = 0;
+        }
+        AmsError taken = AmsBackendMock::apply_user_edit(slot_index, kept);
         if (take_part && taken.success()) {
             taken = AmsError(AmsResult::COMMAND_FAILED, "part", "no such color", "Pick another",
                              slot_index);
@@ -634,6 +640,7 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
     SECTION("filament was used, or the size corrected, before the retry") {
         add.wanted.remaining_weight_g = 240.0f;
         add.wanted.total_weight_g = 250.0f;
+        add.details_patch = {{"spool_weight", 180.0}};
         submit_watched(add);
         settle();
         CHECK(made.size() == 1);
@@ -645,24 +652,88 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
                                      [](const SpoolInfo& s) { return s.id == 500; });
         REQUIRE(it != spools.end());
         CHECK(it->remaining_weight_g == Catch::Approx(240.0));
+        CHECK(it->initial_weight_g == Catch::Approx(250.0));
+        CHECK(it->spool_weight_g == Catch::Approx(180.0));
     }
     SECTION("otherwise a second spool is made") {
-        const int why = GENERATE(0, 1, 2);
+        const int why = GENERATE(0, 1, 2, 3);
         CAPTURE(why);
         if (why == 0) { // it was not made: an older one like it, held elsewhere, is left alone
             client.spoolman_mock().get_mock_spools().back().id = 6;
             put_in_lane(3, 6);
         } else if (why == 1) { // another lane took it meanwhile
             put_in_lane(3, 500);
-        } else { // the form now describes another spool
+        } else if (why == 2) { // the form now describes another spool
             add.wanted.color_rgb = 0xC02020;
+        } else { // it was not made: one like it holding other weights is the user's own
+            client.spoolman_mock().get_mock_spools().back().remaining_weight_g =
+                0.0; // emptied: never offered either
+            add.wanted.remaining_weight_g = 300.0f;
         }
         client.spoolman_mock().next_created_spool_id = 501;
         submit_watched(add);
         settle();
         CHECK(made.size() == 2);
         CHECK(lane(1).spoolman_id == 501);
+        if (why == 3) {
+            const auto& spools = client.spoolman_mock().get_mock_spools();
+            const auto own = std::find_if(spools.begin(), spools.end(),
+                                          [](const SpoolInfo& s) { return s.id == 500; });
+            REQUIRE(own != spools.end());
+            CHECK(own->remaining_weight_g == Catch::Approx(0.0));
+        }
     }
+}
+
+TEST_CASE_METHOD(QueueFixture, "a new brand and filament are made once over a retry",
+                 "[live_save][ams]") {
+    describe_lane(1, "PETG", 1000.0f);
+    client.spoolman_mock().next_created_spool_id = 500;
+    SpoolChange add = change_for(1, SpoolOp::CreateSpoolman);
+    add.wanted.brand = "Push Plastic";
+    add.record_name = "Matte Black";
+    const auto& mock = client.spoolman_mock();
+
+    client.lose_new_spools = true;
+    submit_watched(add);
+    settle();
+    client.lose_new_spools = false;
+    submit_watched(add);
+    settle();
+
+    CHECK(mock.created_vendors.size() == 1);
+    REQUIRE(mock.created_filaments.size() == 1);
+    CHECK(mock.created_filaments[0]["name"] == "Matte Black");
+    CHECK(mock.created_spools.size() == 1);
+    CHECK(lane(1).spoolman_id == 500);
+
+    // Another filament of that brand, typed in another case, goes under the same vendor.
+    describe_lane(2, "ABS");
+    client.spoolman_mock().next_created_spool_id = 501;
+    SpoolChange other = change_for(2, SpoolOp::CreateSpoolman);
+    other.wanted.brand = "PUSH   plastic";
+    submit_watched(other);
+    settle();
+    CHECK(mock.created_vendors.size() == 1);
+    CHECK(mock.created_filaments.size() == 2);
+}
+
+TEST_CASE_METHOD(QueueFixture, "a new coaxial translucent spool sends every color and how they run",
+                 "[live_save][ams]") {
+    describe_lane(1, "PLA", 1000.0f);
+    SpoolChange add = change_for(1, SpoolOp::CreateSpoolman);
+    add.wanted.brand = "Push Plastic";
+    add.wanted.color_rgb = 0xFF0000;
+    add.wanted.multi_color_hexes = "#FF0000,#0000FF";
+    add.wanted.color_mode = "coaxial";
+    add.wanted.translucent = true;
+    submit_watched(add);
+    settle();
+
+    const auto& made = client.spoolman_mock().created_filaments;
+    REQUIRE(made.size() == 1);
+    CHECK(made[0]["multi_color_hexes"] == "FF000080,0000FF80");
+    CHECK(made[0]["multi_color_direction"] == "coaxial");
 }
 
 TEST_CASE_METHOD(QueueFixture, "a spool Spoolman already has is offered before a new one is made",
@@ -729,14 +800,68 @@ TEST_CASE_METHOD(QueueFixture, "a change waiting for a lane that took another sp
 
 TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is left on it now",
                  "[live_save][ams]") {
+    const std::string from = shown_name(2);
+    lanes->clears_to_black = true;
     put_in_lane(2, 9, 640.0f);
     SpoolChange take = change_for(0, SpoolOp::Take);
     take.wanted.spoolman_id = 9;
     take.wanted.remaining_weight_g = 700.0f; // as the spool list read it
-    submit_watched(take);
+    take.announce = true;
+    submit(take);
     settle();
     CHECK(lane(0).spoolman_id == 9);
     CHECK(lane(0).remaining_weight_g == Catch::Approx(640.0f));
+
+    SECTION("Undo gives the old lane its spool once the new one has answered") {
+        lanes->silent_lane = 0;
+        lanes->writes.clear();
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lanes->writes == std::vector<std::pair<int, int>>{{0, 7}});
+        ams::acknowledge_pending(lanes->lane_id(0));
+        settle();
+        CHECK(lane(2).spoolman_id == 9);
+        CHECK(lane(2).remaining_weight_g == Catch::Approx(640.0f));
+    }
+    SECTION("Undo does not bring back a spool another lane holds by now") {
+        put_in_lane(1, 7);
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lane(0).spoolman_id == 9);
+        CHECK(lane(2).spoolman_id == 0);
+    }
+    SECTION("Undo touches neither lane once the old one was filled again") {
+        describe_lane(2, "PETG");
+        toasts.shown.clear();
+        REQUIRE(helix::ui::fire_last_toast_action());
+        settle();
+        CHECK(lane(0).spoolman_id == 9);
+        CHECK(lane(2).material == "PETG");
+        REQUIRE(messages().size() == 1);
+        CHECK(messages()[0].find(from) != std::string::npos);
+    }
+}
+
+TEST_CASE_METHOD(QueueFixture, "the external spool moves to a lane, and Undo puts both back",
+                 "[live_save][ams][external_spool]") {
+    SlotInfo spool = lane(0);
+    spool.spoolman_id = 9;
+    AmsState::instance().commit_external_spool_edit(spool);
+    settle();
+    SpoolChange take = change_for(0, SpoolOp::Take);
+    take.wanted.spoolman_id = 9;
+    take.announce = true;
+    submit(take);
+    settle();
+    const auto external = [] {
+        return AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id;
+    };
+    CHECK(lane(0).spoolman_id == 9);
+    CHECK(external() == 0);
+    REQUIRE(helix::ui::fire_last_toast_action());
+    settle();
+    CHECK(lane(0).spoolman_id == 7);
+    CHECK(external() == 9);
 }
 
 TEST_CASE_METHOD(QueueFixture, "a printer switch midway through a move names the emptied lane",

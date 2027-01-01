@@ -120,7 +120,7 @@ On the map the object being printed is drawn in the accent color with a heavier 
 
 When nothing is printing, or the print has a single object and so nothing to skip, the widget shows a quiet icon, captioned "No objects" or "Single object" from 1x0.5 up. A tap does nothing then.
 
-**Tap** the widget, or **Skip objects...**, to open the Print Status screen with its objects map. Only one Exclude Objects widget can be placed.
+**Tap** the widget, or **Skip objects...**, to open the Print Status screen with its objects map.
 
 ---
 
@@ -166,7 +166,7 @@ While the feed is loading or unavailable, the widget shows a status message inst
 
 Once the first frame arrives, the status text disappears and the live image takes over.
 
-At the smallest size (1x1) the widget shows only a camera icon and does not stream, tap it to open the fullscreen view, which starts the stream on demand. To save power, the stream also pauses automatically when the screen sleeps or when another overlay covers the widget, and throttles down while you're in Edit Mode.
+At one column wide or smaller, the widget shows only a camera icon and does not stream. Tap it to open the fullscreen view, which starts the stream on demand. To save power, the stream also pauses automatically when the screen sleeps or when another overlay covers the widget, and throttles down while you're in Edit Mode.
 
 ### Frame Rate
 

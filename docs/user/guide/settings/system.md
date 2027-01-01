@@ -28,6 +28,16 @@ HelixScreen never saves your PIN itself, only a scrambled version of it that can
 
 ---
 
+## Performance
+
+> Only shown once HelixScreen has performance readings.
+
+The row shows how busy things are right now, for example *95% CPU · 13% MCU*. Tap it for live processor and memory use on the computer running HelixScreen, plus the load on each of your printer's controller boards. Check it when prints stutter or the screen feels slow, to see whether the host or a board is overloaded.
+
+The same readings can sit on the home screen as the [Host Health widget](../home-panel.md#host-health-widget), which opens this screen when tapped.
+
+---
+
 ## Storage
 
 Shows what fills your printer's storage, and lets you clear out what is safe to delete. Tap **Storage** to open it.
@@ -39,7 +49,7 @@ The top of the page shows how much space is free, with a bar for how full the st
 | **Print copies** | Changed copies of your files, made when a print starts with options that change the file | With the HelixPrint plugin. It keeps copies made in the last 10 minutes, the one printing now, and the one a power-loss resume would need |
 | **3MF conversions** | G-code unpacked from `.3mf` uploads, so they can print | No |
 | **File analysis** | Indexes that make print previews faster | With the HelixPrint plugin. Previews then read each file in full until it is analyzed again |
-| **Print photos** | Camera photos kept with your print history | With the HelixPrint plugin. The photos also leave the print history |
+| **Print photos** | Camera photos kept with your print history | With the HelixPrint plugin. Print history keeps its entries, without the photos |
 | **Timelapse videos** | Finished timelapse videos | Yes. Only video and preview files older than 5 minutes |
 | **Old logs** | Older Klipper and Moonraker logs. The logs in use are kept | With the HelixPrint plugin. Only older log files, not other files in the logs folder |
 | **Thumbnails** | The preview pictures of your files | No |
@@ -81,29 +91,21 @@ Many printers cannot be updated from this page yet. There the card gives the rea
 
 ![The Firmware Update page](../../../images/user/settings-firmware-update.png)
 
-*Screenshot wanted: the Firmware Update progress page.*
-
----
-
-## Performance
-
-> Only shown once HelixScreen has performance readings.
-
-The row shows how busy things are right now, for example *95% CPU · 13% MCU*. Tap it for live processor and memory use on the computer running HelixScreen, plus the load on each of your printer's controller boards. Check it when prints stutter or the screen feels slow, to see whether the host or a board is overloaded.
-
-The same readings can sit on the home screen as the [Host Health widget](../home-panel.md#host-health-widget), which opens this screen when tapped.
+![The progress page for a Klipper update: a bar, the current step and the warning not to power off](../../../images/user/settings-firmware-update-progress.png)
 
 ---
 
 ## Share Usage Data
 
-Sends anonymous usage data that helps improve HelixScreen. **Off** until you turn it on; turning it on shows a thank-you message. Nothing personal is sent: no names, printer names or file names. See [Telemetry & Privacy](../../TELEMETRY.md) for exactly what is and isn't collected.
+Sends anonymous usage data that helps improve HelixScreen. Not shown on the ESP32 firmware (the BigTreeTech K-Touch). **Off** until you turn it on; turning it on shows a thank-you message. Nothing personal is sent: no names, printer names or file names. See [Telemetry & Privacy](../../TELEMETRY.md) for exactly what is and isn't collected.
 
 ### View Telemetry Data
 
-> Only shown while Share Usage Data is on. Not shown on the ESP32 firmware (the BigTreeTech K-Touch), which keeps no queue of data to show.
+> Not shown on the ESP32 firmware (the BigTreeTech K-Touch), which sends no usage data.
 
 Shows exactly what would be sent, before it's sent.
+
+**Delete My Data** asks our server to delete the usage data and debug bundles this device has sent, and turns sharing off. It works without an account, and with sharing already off. See [what is deleted and what stays](../../TELEMETRY.md#how-to-delete-data-you-have-sent).
 
 ---
 

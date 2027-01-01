@@ -102,6 +102,16 @@ With Compose, `docker compose -f docker/docker-compose.homeserver.yml up -d --pu
 
 A container on a version tag stays on that version. To move it to another release or another channel, change the tag in the `docker run` command or the Compose file, then recreate the container.
 
+## Removing
+
+Stop and remove the container:
+
+```bash
+docker rm -f helixscreen
+```
+
+Your settings stay in the volume. With `docker run`, delete it too with `docker volume rm helixscreen-config`. With Compose, `docker compose -f docker/docker-compose.homeserver.yml down -v` removes the container and its volume.
+
 ## Build the image yourself
 
 You need this only to change what the image contains, or to run a release the published image does not cover. It takes under a minute, because the build only downloads the released package and checks it against the release's published checksum.

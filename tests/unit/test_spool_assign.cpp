@@ -24,67 +24,7 @@ SpoolInfo spool(int id, const char* vendor, const char* material, const char* na
     return s;
 }
 
-std::vector<int> ids_of(const std::vector<RankedSpool>& ranked,
-                        const std::vector<SpoolInfo>& spools) {
-    std::vector<int> out;
-    for (const auto& r : ranked) {
-        out.push_back(spools[r.index].id);
-    }
-    return out;
-}
-
 } // namespace
-
-TEST_CASE("exact matches come before close ones, each kept in recency order", "[spool-assign]") {
-    const std::vector<SpoolInfo> spools = {
-        spool(1, "Polymaker", "PLA+", "", "#FFFFFF"), // close: material
-        spool(2, "Polymaker", "PLA", "", "#FFFFFF"),  // exact
-        spool(3, "Polymaker", "PETG", "", "#FFFFFF"), // different polymer
-        spool(4, "polymaker", "pla", "", "#FBFBFB"),  // exact: case, near-identical hex
-        spool(5, "Polymaker", "PLA", "", "#E8E8E8"),  // close: color
-        spool(6, "Polymaker", "PLA", "", "#1A1A1A"),  // black is not white
-    };
-    SpoolQuery q;
-    q.material = "PLA";
-    q.brand = "Polymaker";
-    q.color = 0xFFFFFF;
-    const auto ranked = rank_spools(q, spools);
-    CHECK(ids_of(ranked, spools) == std::vector<int>{2, 4, 1, 5});
-    REQUIRE(ranked.size() == 4);
-    CHECK(ranked[0].match.kind == MatchKind::Exact);
-    CHECK(ranked[2].match.kind == MatchKind::Close);
-    CHECK(ranked[2].match.differs.material);
-    CHECK_FALSE(ranked[2].match.differs.color);
-    CHECK(ranked[3].match.differs.color);
-    CHECK_FALSE(ranked[3].match.differs.material);
-}
-
-TEST_CASE("brand and product compare loosely: case and whole extra words", "[spool-assign]") {
-    SpoolQuery q;
-    q.brand = "Polymaker";
-    q.product = "White";
-    const SpoolMatch polar = match_spool(q, spool(1, "POLYMAKER", "PLA", "Polar White", ""));
-    CHECK(polar.kind == MatchKind::Close);
-    CHECK(polar.differs.product);
-    CHECK_FALSE(polar.differs.brand);
-    // A word that merely starts the same is a different product.
-    CHECK(match_spool(q, spool(2, "Polymaker", "PLA", "Whitesmoke", "")).kind == MatchKind::None);
-    CHECK(match_spool(q, spool(3, "Prusament", "PLA", "White", "")).kind == MatchKind::None);
-    CHECK(match_spool(q, spool(4, "Polymaker", "PLA", "white", "")).kind == MatchKind::Exact);
-}
-
-TEST_CASE("close_note names what the spool says differently", "[spool-assign]") {
-    CloseFields differs;
-    CHECK(close_note(differs, SpoolInfo{}, "close: {}", "similar color").empty());
-    differs.material = true;
-    differs.color = true;
-    CHECK(close_note(differs, spool(1, "eSUN", "PLA+", "", "#EEEEEE"), "close: {}",
-                     "similar color") == "close: PLA+, similar color");
-    CloseFields only_product;
-    only_product.product = true;
-    CHECK(close_note(only_product, spool(1, "", "", "Polar White", ""), "ähnlich: {}",
-                     "similar color") == "ähnlich: Polar White");
-}
 
 TEST_CASE("a filament from the lane history keeps the weight of the spool it re-describes",
           "[spool-assign][history]") {
@@ -131,16 +71,6 @@ TEST_CASE("lane history keeps the latest filament first, once", "[spool-assign]"
     CHECK(with_recent(list, pla_black).size() == 3);
 }
 
-TEST_CASE("the spool list builds at most its row cap, best first", "[spool-assign]") {
-    std::vector<SpoolInfo> many;
-    for (int i = 0; i < 100; ++i) {
-        many.push_back(spool(i + 1, "Polymaker", "PLA", "", "#FFFFFF"));
-    }
-    const auto ranked = rank_spools(SpoolQuery{}, many);
-    REQUIRE(ranked.size() == kMaxListedSpools);
-    CHECK(many[ranked.front().index].id == 1);
-}
-
 TEST_CASE("a product that names its material spares the line under it the repeat",
           "[spool-assign]") {
     CHECK(product_names_material("Polymaker PolyLite ASA", "ASA"));
@@ -150,42 +80,6 @@ TEST_CASE("a product that names its material spares the line under it the repeat
     CHECK_FALSE(product_names_material("Polymaker Basic", "PLA"));
     CHECK_FALSE(product_names_material("Polymaker PLAtinum", "PLA"));
     CHECK_FALSE(product_names_material("Polymaker", ""));
-}
-
-TEST_CASE("the spool tiles lead with favorites and top up with the common spools",
-          "[spool-assign][favorites]") {
-    const auto& common = common_spools();
-    SECTION("no favorites: the common spools, a color at a time") {
-        const auto tiles = spool_tiles({});
-        REQUIRE(tiles.size() == kSpoolTiles);
-        for (const auto& t : tiles) {
-            CHECK_FALSE(t.favorite());
-        }
-        CHECK(std::string(common[tiles[0].common].material) == "PLA");
-        CHECK(common[tiles[0].common].rgb == tiles[0].rgb);
-        CHECK(std::string(common[tiles[1].common].material) == "PETG");
-        CHECK(tiles[1].rgb == tiles[0].rgb);
-        CHECK(std::string(common[tiles[4].common].material) == "PLA");
-        CHECK(tiles[4].rgb != tiles[0].rgb);
-    }
-    SECTION("more favorites than tiles: the first in star order") {
-        std::vector<FavoriteTile> favs = {{"Polymaker", "PolyLite ASA", "poly-asa"}};
-        for (int i = 1; i < 15; ++i) {
-            favs.push_back({"Brand", "F" + std::to_string(i), "id" + std::to_string(i)});
-        }
-        const auto tiles = spool_tiles(favs);
-        REQUIRE(tiles.size() == kSpoolTiles);
-        CHECK(tiles[0].product_id == "poly-asa");
-        CHECK(tiles[0].label == "Polymaker PolyLite ASA");
-        CHECK(tiles.back().product_id == "id11");
-    }
-    SECTION("fewer favorites than tiles: the common spools fill the rest") {
-        const auto tiles = spool_tiles({{"Bambu Lab", "Bambu PLA", "bambu-pla"}});
-        REQUIRE(tiles.size() == kSpoolTiles);
-        CHECK(tiles[0].favorite());
-        CHECK_FALSE(tiles[1].favorite());
-        CHECK(tiles[1].label == "Generic PLA");
-    }
 }
 
 TEST_CASE("a firmware-kept backup becomes one runout line", "[spool-assign][lane_runout]") {

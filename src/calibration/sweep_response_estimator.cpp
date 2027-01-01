@@ -39,6 +39,14 @@ float SweepPoint::psd_xyz() const {
     return psd_x + psd_y + psd_z;
 }
 
+float shaper_power_weight(float freq_hz) {
+    constexpr float kFadeBelowHz = 10.0f;
+    const float f = freq_hz + 0.1f;
+    const float fade =
+        freq_hz < kFadeBelowHz ? std::exp(1.0f - (kFadeBelowHz / f) * (kFadeBelowHz / f)) : 1.0f;
+    return fade / f;
+}
+
 float sweep_column_value(const SweepPoint& point, SweepColumn column) {
     if (!point.clean) {
         return kNaNf;
@@ -46,10 +54,6 @@ float sweep_column_value(const SweepPoint& point, SweepColumn column) {
     switch (column) {
     case SweepColumn::XYZ:
         return point.psd_xyz();
-    case SweepColumn::X:
-        return point.psd_x;
-    case SweepColumn::Y:
-        return point.psd_y;
     case SweepColumn::IN_PLANE:
         return point.psd_x + point.psd_y;
     }

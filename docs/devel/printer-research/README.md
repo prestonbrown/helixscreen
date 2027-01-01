@@ -22,12 +22,15 @@ config, not hardware-verified. Build targets are `PLATFORM_TARGET` values in `mk
 | Creality K2 / K2 Plus / K2 Pro | Allwinner T113, Cortex-A7 armv7 | 480x800 portrait, rotated | stock | CFS (up to 16) | `k2` | Tested (K2 Plus); Community (K2 Pro); base K2 not captured |
 | Snapmaker U1 | Rockchip RK3562, aarch64 | 480x320 DRM | stock 1.2+ with Root access, or PAXX | SnapSwap 4-head | `snapmaker-u1` | Tested on PAXX; stock unverified |
 | Elegoo Centauri Carbon 1 | Allwinner R528, Cortex-A7 armv7 | 480x272 fbdev | OpenCentauri COSMOS 26.07.0+ | none | `cc1`, `yocto` | Tested |
+| Elegoo Centauri Carbon 2 / 2 Combo | Allwinner R528, Cortex-A7 armv7 | 532x300 DSI | OpenCentauri COSMOS 26.10.0+ | CANVAS (Combo, 4) | `cc1` | Community |
+| Sovol M1D Essential / Advanced | Allwinner, aarch64 | 480x854 portrait fbdev, mounted sideways | stock | 6 swappable nozzles | `pi` | Preliminary |
+| WonderMaker ZR Ultra / Ultra-S | not recorded | 800x480 | stock | 4-head toolchanger | installer's Linux build | Community (Ultra-S); ZR Ultra untried |
 | QIDI Q2 / Max 4 / Plus 5 | Cortex-A35, aarch64 | 480x272 / 800x480 / 480x800 fbdev | stock, FreeDi, FreeQIDI | QIDI Box | `pi` | Supported; Q2 community-validated, Max 4 and Plus 5 community-run, box eject unverified |
 | QIDI Plus 4 and 3-series | RK3328, aarch64 | TJC serial HMI | stock | QIDI Box (Plus 4) | remote only | Supported as a remote target |
 | FLSUN V400 (Speeder Pad) | Allwinner A133/R818, armv7 userspace | 1024x600 fbdev, 24 bpp | stock | none | `cc1` | Community |
 | Creality Sonic Pad | Allwinner R818, armv7 userspace | 1024x600 | SonicPad-Debian | n/a | `pi32` | Supported |
 | Anycubic Kobra 2 Pro / 3 / S1, Sovol SV06 ACE | various | n/a | Rinkhals or community Klipper | ACE Pro | remote | Community |
-| BigTreeTech K-Touch | ESP32-S3 | standalone panel | none (talks to any Moonraker) | n/a | `firmware/helixscreen-esp32` | Beta in 1.1 |
+| BigTreeTech K-Touch | ESP32-S3 | standalone panel | none (talks to any Moonraker) | n/a | `firmware/helixscreen-esp32` | Beta (since 1.1) |
 
 The Kobra S1, Plus 4 and K2 rows rest on community captures as much as on our own hardware; the
 documents below record which.

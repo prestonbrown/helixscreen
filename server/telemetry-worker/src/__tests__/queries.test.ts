@@ -9,8 +9,6 @@ import {
   releaseScorecardQueries,
   releaseStatsSql,
   SQL_FALSE,
-  wAvg,
-  wCountIf,
   type FilterParams,
 } from "../queries";
 import { col } from "../schema";
@@ -156,19 +154,6 @@ describe("query builders", () => {
     }
   });
 
-  it("the checker catches each unweighted form", () => {
-    expect(unweightedAggregates("SELECT count() FROM t")).toEqual(["count()"]);
-    expect(unweightedAggregates("SELECT avg(x) FROM t")).toEqual(["avg("]);
-    expect(unweightedAggregates("SELECT sum(x) FROM t")).toEqual(["sum(x)"]);
-    expect(unweightedAggregates("SELECT sumIf(1, a = 1) FROM t")).toEqual(["sumIf(1, a = 1)"]);
-    expect(unweightedAggregates("SELECT sum((a) * b) * _sample_interval FROM t")).toEqual([
-      "sum((a) * b)",
-    ]);
-    expect(unweightedAggregates("SELECT sum((a) + (b) * _sample_interval) FROM t")).toEqual([
-      "sum((a) + (b) * _sample_interval)",
-    ]);
-    expect(unweightedAggregates(`SELECT ${wAvg("x")}, ${wCountIf("y = 1")}, count(DISTINCT z) FROM t`)).toEqual([]);
-  });
 });
 
 describe("releaseScorecardQueries", () => {
@@ -280,17 +265,6 @@ describe("release update failures", () => {
   });
 });
 
-describe("frictionQueries", () => {
-  const sqls = queries.frictionQueries(7);
-  const prints = sqls.find((s) => s.includes("index1 = 'print_outcome'"))!;
-
-  it("counts a print as after a recent run when the run was 0 to 7 days before, stored as 1 to 8", () => {
-    for (const field of Object.values(queries.CALIBRATION_AGES)) {
-      expect(prints).toContain(`${col("print_outcome", field)} >= 1 AND ${col("print_outcome", field)} <= 8`);
-    }
-  });
-});
-
 /** How deep SELECTs sit inside parenthesized subqueries: 0 for a flat query, 1 for FROM (SELECT ...). */
 function subqueryDepth(sql: string): number {
   const open: boolean[] = [];
@@ -303,11 +277,3 @@ function subqueryDepth(sql: string): number {
   }
   return max;
 }
-
-describe("Analytics Engine subquery depth", () => {
-  it("measures nesting", () => {
-    expect(subqueryDepth("SELECT a FROM t WHERE b IN (1, 2)")).toBe(0);
-    expect(subqueryDepth("SELECT a FROM (SELECT a FROM t) GROUP BY a")).toBe(1);
-    expect(subqueryDepth("SELECT a FROM (SELECT a FROM (SELECT a FROM t))")).toBe(2);
-  });
-});

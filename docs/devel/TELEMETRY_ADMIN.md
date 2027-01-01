@@ -5,7 +5,7 @@ Administration guide for HelixScreen's telemetry pipeline and analytics dashboar
 ## Architecture
 
 ```
-[Devices] → POST /v1/events → [Worker] → R2 (raw archive, permanent)
+[Devices] → POST /v1/events → [Worker] → R2 (raw events, 365 days)
                                         → Analytics Engine (queryable, 90-day)
 
 [Cron 02:10 UTC] → [Worker.scheduled] → Cloudflare zone analytics (GraphQL)
@@ -17,7 +17,7 @@ Administration guide for HelixScreen's telemetry pipeline and analytics dashboar
   Cloudflare Pages (analytics.helixscreen.org)
 ```
 
-- **R2**: Permanent raw event archive in EU jurisdiction
+- **R2**: Raw events in EU jurisdiction, kept 365 days (§ "Keeping and deleting data"); the same bucket holds the lasting objects (`cdn/`, `releases/`, `reports/`, `fleet/`)
 - **Analytics Engine**: 90-day queryable store for dashboard queries
 - **Worker**: `telemetry.helixscreen.org` - handles ingest + admin API + dashboard API
 - **Dashboard**: `analytics.helixscreen.org` - Vue SPA on Cloudflare Pages
@@ -164,8 +164,8 @@ Seven tabs, each built around one question. Health is the home tab.
 | **Stability** (`/stability`) | What crashes and errors, and where? | Crash clusters (signal, fault code, version, board, first in-binary frame), crash rate by version and platform, error codes by version, memory warnings by platform, connection stability, recent crashes, display anomalies |
 | **Performance** (`/performance`) | Is the UI fast enough on each platform? | Frame time p50 and p95 trend, drop rate by platform, p95 frame time and RSS per platform and version, jankiest panels per platform, RSS trend |
 | **Fleet** (`/fleet`) | Who runs it, on what? | Platforms, boards, install sources and host mods, printer models, kinematics, MCUs, AMS backends, host RAM, capabilities, CDN fleet, daily actives, weekly retention cohorts over 90 days |
-| **Usage** (`/usage`) | Where does time go, and what do people use? | Share of reported time by screen, idle and unattributed; each counted feature's reach among eligible devices, grouped by area, with the change against the period before (greyed under 10 eligible devices) and a list of features nobody used; dialog opens; the coach, job queue and power-loss recovery funnels; reach by platform or printer model; then panels, overlays and widgets per device, settings, configured features, themes and locales |
-| **Friction** (`/friction`) | Where do people get stuck? | Taps on greyed-out controls by screen and control (keys as the client sends them, `other` included; a renamed control is a new key from its release on); taps on nothing as a share of all taps, by distance and by screen size and UI scale; overlays and dialogs closed within 3 s of opening (releases from `FRICTION_CLIENT` on; rates under `FRICTION_MIN_VOLUME` opens greyed); setup wizard runs reaching each step and where unfinished ones stopped; first-layer cancels after a calibration run in the last 7 days and otherwise; how each system alert closed; camera stream starts, start failures, frame rates and still-image time by webcam service |
+| **Usage** (`/usage`) | Where does time go, and what do people use? | Share of reported time by screen, idle and unattributed; each counted feature's reach among eligible devices, grouped by area, with the change against the period before (grayed under 10 eligible devices) and a list of features nobody used; dialog opens; the coach, job queue and power-loss recovery funnels; reach by platform or printer model; then panels, overlays and widgets per device, settings, configured features, themes and locales |
+| **Friction** (`/friction`) | Where do people get stuck? | Taps on grayed-out controls by screen and control (keys as the client sends them, `other` included; a renamed control is a new key from its release on); taps on nothing as a share of all taps, by distance and by screen size and UI scale; overlays and dialogs closed within 3 s of opening (releases from `FRICTION_CLIENT` on; rates under `FRICTION_MIN_VOLUME` opens grayed); setup wizard runs reaching each step and where unfinished ones stopped; first-layer cancels after a calibration run in the last 7 days and otherwise; how each system alert closed; camera stream starts, start failures, frame rates and still-image time by webcam service |
 | **Prints** (`/prints`) | Do prints succeed, and with what? | Success rate trend, success by model, version and material set, multi-material share, slicer, thumbnails, print source |
 
 Old routes redirect to the tab that holds their content and keep their query
@@ -486,7 +486,7 @@ Content-Type: application/json
   after a client that starts sending new fields; deployed after, it holds that gap's events
   in R2 only, and the field's column reads absent for them
 - Rate limited: 10 requests/min per IP
-- Dual-writes to R2 (permanent) + Analytics Engine (90-day)
+- Dual-writes to R2 (365 days) + Analytics Engine (90 days)
 - Per-device flood cap: a device may add at most `ERROR_EVENTS_PER_DEVICE_PER_DAY` (100,
   `src/flood_cap.ts`) `error_encountered` events a UTC day to Analytics Engine, so one device cannot
   swamp an error code's totals. R2 keeps the raw batch whole. The tally is one small object per device
@@ -515,6 +515,10 @@ Content-Type: application/json
 | `/v1/dashboard/usage/time` | GET | Shares of all reported time by screen (panels with nothing on top, overlays on top), idle, and awake time no screen claimed; they sum to 1 |
 | `/v1/dashboard/health` | GET | Health tab: this week against last week (`cur` and `prev`), release scorecards, error codes, crash clusters, data health |
 | `/v1/dashboard/friction` | GET | The Friction page's views from nine queries (`frictionQueries`); `delta_era_devices` counts the devices whose client reports taps, and `not_applicable` names the filter the print and wizard blocks cannot carry |
+| `/v1/admin/deletions` | GET | Pending deletion requests |
+| `/v1/admin/deletions/delete` | POST | Delete up to 1,000 event files of one device with a pending request |
+| `/v1/admin/deletions/rewrite` | POST | Remove one device's events from one mixed file |
+| `/v1/admin/deletions/finish` | POST | Close a request |
 | `/v1/dashboard/ops` | GET | The loop's sent alerts and release emails from the R2 object loop/state.json; no query |
 | `/v1/dashboard/releases/index` | GET | The stored release index (the R2 object releases/index.json): every published release with its date and prerelease flag; `null` before the first refresh |
 | `/v1/dashboard/releases/compare?a=&b=&age=` | GET | Release `a` against `b` at `age` days since each release (`compareView` in `server/telemetry-worker/src/release_sample.ts`); both must be in the index and `age` one of 1, 3, 7, 14, else 400. Ignores the fleet filters |
@@ -552,7 +556,7 @@ The loop turns the Health data into three outputs: an email (a weekly report and
 
 The Worker uses five crons, every slot the Workers Free plan allows an account; a sixth schedule has to share an invocation with one of these. The 02:10 cron is the CDN snapshot; it also refreshes the release index and the first-seen register. The register (the R2 object fleet/first_seen.json, `server/telemetry-worker/src/first_seen.ts`) holds, per device, 16 hex characters of a SHA-256 of its `device_id` with its first and latest session day; an entry silent for 365 days is dropped (`docs/user/PRIVACY_POLICY.md` sec. 8). Its first run reads Analytics Engine's 90 days, so `since` is the earliest day it could see; later runs read the last 3 days. The Fleet page's cumulative growth reads it when no filter is set, since it carries no platform, version, model or board. Each loop run is isolated: a failure is logged as `[loop] ...` and never fails the cron.
 
-The weekly email opens with a four-line headline, then the usage digest (`usageDigest` in `server/telemetry-worker/src/usage.ts`): reported time by screen and idle share, the most used features, the largest reach gains and losses against the 7 days before (only features with `DIGEST_MOVER_MIN_DEVICES` devices in either period), and each funnel's starts and finish rate. Then the friction digest (`frictionDigest` in `server/telemetry-worker/src/friction.ts`): the most tapped greyed-out controls, the touch-miss rate, the setup wizard's finish rate and the step most runs stopped on, first-layer cancel rates after a recent calibration run and otherwise, the highest quick-close rates, the most shown alerts with the share acted on, and the camera start-failure rate. Then the release comparisons and the health sections. A digest that fails to load is named in `skipped`, and the report and email go out without it. The daily run stores what it read (the R2 object loop/daily_inputs.json: the Health payload, update groups, release tags and comparisons, each only when read without error), and the weekly run an hour later takes those parts from it when they are from the same UTC day. On the busy Monday of the budget test the weekly run then sends 17 subrequests (ceiling `WEEKLY_SUBREQUEST_CEILING`, 35). When any part was missing it reads it itself, sends 44 (ceiling `WEEKLY_FALLBACK_SUBREQUEST_CEILING`, 48), and leaves the friction digest out: its nine queries would pass the cap, so the report's `friction_skipped` and the email say why instead.
+The weekly email opens with a four-line headline, then the usage digest (`usageDigest` in `server/telemetry-worker/src/usage.ts`): reported time by screen and idle share, the most used features, the largest reach gains and losses against the 7 days before (only features with `DIGEST_MOVER_MIN_DEVICES` devices in either period), and each funnel's starts and finish rate. Then the friction digest (`frictionDigest` in `server/telemetry-worker/src/friction.ts`): the most tapped grayed-out controls, the touch-miss rate, the setup wizard's finish rate and the step most runs stopped on, first-layer cancel rates after a recent calibration run and otherwise, the highest quick-close rates, the most shown alerts with the share acted on, and the camera start-failure rate. Then the release comparisons and the health sections. A digest that fails to load is named in `skipped`, and the report and email go out without it. The daily run stores what it read (the R2 object loop/daily_inputs.json: the Health payload, update groups, release tags and comparisons, each only when read without error), and the weekly run an hour later takes those parts from it when they are from the same UTC day. On the busy Monday of the budget test the weekly run then sends 17 subrequests (ceiling `WEEKLY_SUBREQUEST_CEILING`, 35). When any part was missing it reads it itself, sends 44 (ceiling `WEEKLY_FALLBACK_SUBREQUEST_CEILING`, 48), and leaves the friction digest out: its nine queries would pass the cap, so the report's `friction_skipped` and the email say why instead.
 
 Each run is its own cron because a Worker invocation on the Workers Free plan may send only 50 subrequests (`SUBREQUESTS_PER_INVOCATION`) and spend 10 ms of CPU ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). Analytics Engine SQL, GitHub and Resend calls each count against the 50. R2 binding calls count against a separate limit of 1,000 "subrequests to internal services" (`INTERNAL_SUBREQUESTS_PER_INVOCATION`). Past the cap every further `fetch` throws `Too many subrequests by single Worker invocation`, which the issue sync reports as a held finding. The Health payload alone is about 25 queries, so the run that reads it never also files issues. The issue sync's GitHub writes (creates, comments, a reopen counting two, and each label the repository lacks, reserved with the first create) are capped at `ISSUE_WRITES_PER_RUN`, and the rest are held for the next week. A version counts as released when the repo has a `v<version>` tag. The daily and weekly runs take that from the release index the 02:10 cron stores while the index is under a day old and lists every version their crash, update and comparison data names; a version tagged since the refresh, or tagged with no published release yet, sends the run to GitHub's tags instead.
 
@@ -650,6 +654,62 @@ The response carries `findings`, `issues` (each `created`, `commented`, `reopene
 **Silencing a finding.** Closing a telemetry issue only silences a finding that has gone away: while the finding is still over its threshold, the next weekly run reopens the issue with a comment. To silence a persistent finding, fix it or raise its threshold in `thresholds.ts`. Alerts have no switch; each repeats at most every `ALERT_REPEAT_DAYS`. Printer-database issues are the exception: a closed one stays closed.
 
 **Where things live.** State, reports and release snapshots are in the `helixscreen-telemetry` R2 bucket under `loop/`, `reports/` and `releases/`. Cron and run failures log with a `[loop]` prefix in the Worker logs (`wrangler tail`).
+
+## Keeping and deleting data
+
+`docs/user/PRIVACY_POLICY.md` sections 8 and 9.3 promise all of this. Change them together.
+
+| Data | Kept | Removed by |
+|------|------|------------|
+| `events/` in the telemetry bucket | 365 days | R2 lifecycle rule on the prefix `events/` only |
+| The mirror, `.telemetry-data/events/` | 365 days | the daily job, once the month's totals are final |
+| Analytics Engine rows | 90 days | Cloudflare; single rows cannot be deleted |
+| Debug bundles | 180 days | R2 lifecycle rule on the bundle bucket |
+| Monthly totals | for good | nothing |
+
+Never put a lifecycle rule on the whole telemetry bucket: the lasting objects live beside `events/`.
+
+**One mirror.** Raw events live on thelio only. A copy anywhere else outlives the deletion requests, so `make remote-sync` leaves the folder out and so do thelio's backups. Delete any other copy when you are done with it.
+
+### Deletion requests
+
+**Delete My Data** in the app sends `POST /v1/deletions` with `uuid_hash` and `salt`. The Worker computes the device ID from them and writes `deletions/pending/<id>.json`. From then on, uploads from that device are accepted and not stored. Nobody needs to act on a request.
+
+`scripts/telemetry-deletions.py` carries the requests out on the machine that holds the mirror:
+
+```bash
+scripts/telemetry-deletions.py            # dry run: what each request would remove
+scripts/telemetry-deletions.py --apply    # delete
+```
+
+For each device it deletes the event files that are wholly theirs, rewrites mixed ones, and deletes their debug bundles and the mirror's copies. It checks that nothing is left, then finishes: the first-seen entry and error tallies go, `deletions/done/<hash>.json` is written (kept 365 days, it refuses late uploads) and the pending marker is removed.
+
+- **A failed step** leaves the request pending for the next run. The daily alert email reports requests older than 7 days.
+- **New requests** wait until they are 10 minutes old, so an upload already on its way is caught.
+- **The 5% limit:** one run touches at most 5% of all event files, smallest requests first. `--allow-large` lifts it.
+- **An unreadable file or old bundle** holds every request until someone deals with it. The log names it.
+- **Cancel a request** before the job runs by deleting its `deletions/pending/` object.
+- **Switch it off** with `DELETIONS_ENABLED` in both `wrangler.toml` files. Anything but `"true"` answers requests with 503 and refuses deletes. The app keeps its request and tries again. Existing markers still block uploads. `TelemetryManager::kDeletionLive` decides whether the app offers the button: never ship it `true` against a server that has deletion off, since the app would then say it is waiting for a connection.
+
+### The daily run
+
+`scripts/telemetry-daily.sh --apply` does all of it, in order: update the mirror, carry out the requests, trim the mirror, write the totals of closed months. Without `--apply` it only reports. `scripts/systemd/helix-telemetry-daily.*` runs it at 09:30 UTC on thelio, or at the next start when the machine was off. The service file says how to install it.
+
+- **Exit 0:** done. **Exit 3:** some request is still pending, and the totals were written. **Exit 1:** the mirror may be incomplete, so no totals were written.
+- Old files the server still lists are not trimmed. The log counts them: it means the lifecycle rule is missing.
+
+### Monthly totals
+
+`scripts/telemetry-totals.py` writes the counts that outlive the raw events, one JSON file per month:
+
+```bash
+scripts/telemetry-totals.py --out <folder> --check
+```
+
+- `devices_by_*` count devices by their latest value in the month. `*_events` count events, a resent event once. The month is the day an upload was received.
+- Nothing seen on fewer than 5 devices appears. It is inside `other`, or dropped and named in `suppressed`.
+- **A finished month is written once.** A later run skips it, because the raw events age out and get deleted. `--force` replaces it.
+- **Update the mirror first.** An incomplete mirror gives a short month, and that month is then final.
 
 ## Scripts
 
@@ -816,6 +876,8 @@ those explicitly, so the stamped `app_version` never overwrites the update's tar
 | `panel_usage` | Navigation delta for one window | boot_id, snapshot_seq, session_duration_sec (window length), panel_time_sec.*, panel_visits.*, widget_interactions.*, overlay_visits.*, overlay_open_count, panel_active_sec.*, overlay_time_sec.*, screen_idle_sec, modal_opens.*, overlay_bounces.* (overlay_visit double12), modal_bounces.* (modal_open double11), feature_actions.*, feature_first_use_days.* (feature_action double11, days + 1), tap_count (panel_usage double13), disabled_taps.* (disabled_tap: blob4 screen, blob5 control, double2 count), touch_misses.* (touch_miss: blob4 breakpoint, blob5 ui_scale, blob6 distance_bucket, double2 count), alert_outcomes.* (alert_outcome: one point per alert, blob4 alert_id, double2 shown, double3 acted, double4 declined, double5 dismissed), camera_streams.* (camera_stream: one point per service, blob4 service, double2 starts, double3 start_failures, double4-8 fps_lt1/fps_1_5/fps_5_10/fps_10_20/fps_20_plus, double11 fallback_sec), printer.detected_model (written as `printer_model` on every usage kind) |
 | `screensaver_usage` | Screensaver delta for one window | boot_id, snapshot_seq, saver_shown_sec.*, saver_starts.*, saver_woke_by_touch.*, saver_stopped_other.*, saver_too_heavy.*, saver_settled_levels.* |
 | `connection_stability` | Connection delta for one window | boot_id, snapshot_seq, session_duration_sec, connect_count, disconnect_count, total_connected_sec, total_disconnected_sec, longest_disconnect_sec, klippy_error_count, klippy_shutdown_count |
+| `filament_op` | Load, unload or tool change; pooled successes and repeated failures arrive as one row | backend, op, outcome, error_class, duration_bucket, during_print, count |
+| `calibration_outcome` | One guided calibration step that ran | type, outcome, failure_class, duration_bucket |
 | `print_start_context` | Print metadata at start | source, has_thumbnail, file_size_bucket, slicer, ams_active |
 | `error_encountered` | Rate-limited error log | category, code, context, uptime_sec; `ui`/`main_loop_hang` adds active_panel, active_overlay, gl_renderer, gl_software, gl_driver, gl_version, gpu_denylisted (this run only, never the stored copy), mem_available_mb, pressure_level, major_faults, main_state, main_wchan (the UI thread's scheduler letter and kernel wait channel, each sent only when the client could read it) |
 | `performance_snapshot` | Frame-time percentiles and dropped-frame counts for the window | frame_time_p50/p95/p99_ms, dropped_frame_count, total_frame_count, worst_panel, gl_renderer + gl_software + gl_driver + gl_version + gpu_denylisted (once a GL context has existed this run) |
@@ -839,6 +901,8 @@ A `main_loop_hang`'s three doubles in Analytics Engine are stored as the value *
 | `connection_stability` | Periodic snapshot (4h) and app shutdown | ~every 4h; each carries only its own window |
 | `screensaver_usage` | Periodic snapshot (4h) and app shutdown | ~every 4h, only for a window in which a saver ran |
 | `print_outcome` | Print reaches terminal state | Per print |
+| `filament_op` | A load, unload or tool change ends (successes pooled) | Per operation or batch |
+| `calibration_outcome` | A guided calibration step ends | Per run |
 | `print_start_context` | Print starts (metadata callback) | Per print |
 | `error_encountered` | On non-fatal error | Rate-limited: 1/category/5min |
 | `performance_snapshot` | Hourly timer and app shutdown | ~1/hour |
@@ -864,7 +928,7 @@ and any id outside `[a-z0-9_]{1,48}` reports `other`.
 
 Taps come only from the display's own touch input (`src/ui/ui_tap_audit.cpp`); remote
 control and screen sharing are separate input devices and never count. A short tap (no
-scroll or drag) adds to `tap_count`. One on a greyed-out control counts in `disabled_taps`
+scroll or drag) adds to `tap_count`. One on a grayed-out control counts in `disabled_taps`
 under `<screen>:<control>`: the control is its nearest named widget when that name is one of
 the static `name="..."` attributes in `ui_xml` (a list generated at build time by
 `scripts/gen-xml-names.sh`), else `other`, so a name built at runtime from user text never

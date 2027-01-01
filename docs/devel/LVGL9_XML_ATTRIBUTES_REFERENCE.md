@@ -153,7 +153,7 @@ All widgets inherit these.
 | Attr | Notes |
 |------|-------|
 | `style_border_color`, `style_border_width`, `style_border_opa` | |
-| `style_border_side` | `none`, `top`, `bottom`, `left`, `right`, `full` |
+| `style_border_side` | `none`, `top`, `bottom`, `left`, `right`, `full`, or several joined with `\|` (`left\|bottom`) |
 | `style_shadow_width`, `style_shadow_color`, `style_shadow_opa` | |
 | `style_shadow_offset_x`, `style_shadow_offset_y` | |
 
@@ -205,9 +205,9 @@ Define in `<styles>`, apply with child `<style>`. Drop `style_` prefix.
 </lv_button>
 ```
 
-**Selectors:** `default`, `pressed`, `checked`, `focused`, `disabled` | **Parts:** `main`, `scrollbar`, `indicator`, `knob`, `selected`, `items`, `cursor`
+**Selectors:** `default`, `pressed`, `checked`, `focused`, `disabled`, `hovered`, `scrolled`, `focus_key`, `edited`, `user_1` to `user_4` | **Parts:** `main`, `scrollbar`, `indicator`, `knob`, `selected`, `items`, `cursor`
 
-**Combine:** `selector="indicator:pressed"` | **Remove:** `bg_color="remove"` | **Constants:** `bg_color="#primary"`
+**Combine:** `selector="indicator|pressed"` (inline attributes use `-`: `style_bg_color-knob`) | **Remove:** `bg_color="remove"` | **Constants:** `bg_color="#primary"`
 
 **Share across files:** a `<styles>` block is file-local. A look two files need lives in `ui_xml/styles.xml` and is borrowed by dotted name: `<style name="styles.press_wash" selector="pressed"/>`, or `<bind_style name="styles.invisible" .../>`. See `LVGL9_XML_GUIDE.md` § "Defining Styles".
 
@@ -243,7 +243,7 @@ Define in `<styles>`, apply with child `<style>`. Drop `style_` prefix.
 | `value`, `start_value` | Int (`start_value` for `range` mode) |
 | `min_value`, `max_value` | Range ends |
 | `mode` | `normal`, `range`, `symmetrical` |
-| `orientation` | Slider only |
+| `orientation` | `auto`, `horizontal`, `vertical` |
 | `bind_value` | Subject name |
 
 ### lv_arc

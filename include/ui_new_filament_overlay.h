@@ -11,28 +11,23 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace helix::ui {
 
-class ColorPickerPanel;
-
-/// What the new filament form holds. Temperatures are Celsius, as a filament stores them.
+/// What the New Filament form holds. Temperatures are Celsius, as a filament stores them.
 struct NewFilamentDraft {
-    std::string material;
+    std::string brand;
     std::string name;
-    std::string color_hex;
-    std::string color_name;
+    std::string material;
     int nozzle_min = 0;
     int nozzle_max = 0;
     int bed_min = 0;
     int bed_max = 0;
-    double density = 0;
-    double weight = 0;
-    double spool_weight = 0;
+    float density = 0;
 
     [[nodiscard]] auto tied() const {
-        return std::tie(material, name, color_hex, color_name, nozzle_min, nozzle_max, bed_min,
-                        bed_max, density, weight, spool_weight);
+        return std::tie(brand, name, material, nozzle_min, nozzle_max, bed_min, bed_max, density);
     }
     bool operator==(const NewFilamentDraft& o) const {
         return tied() == o.tied();
@@ -43,9 +38,8 @@ struct NewFilamentDraft {
 };
 
 /**
- * The spool wizard's "new filament" form as a slide-in panel. Nothing reaches the wizard
- * until Save; the wizard decides whether the filament is acceptable (a duplicate is refused
- * and the panel stays open with what was typed).
+ * A filament neither the catalog nor Spoolman lists, typed into a slide-in panel. Use
+ * Filament hands it to the opener; nothing is written here.
  */
 class NewFilamentOverlay : public FormPanelOverlay {
   public:
@@ -55,7 +49,10 @@ class NewFilamentOverlay : public FormPanelOverlay {
     NewFilamentOverlay();
     ~NewFilamentOverlay() override;
 
-    bool open(lv_obj_t* parent, AddCallback on_add);
+    /// @p materials are the ones offered. @p brand and @p material prefill the form; an empty
+    /// or unlisted material takes the first one.
+    bool open(lv_obj_t* parent, std::string brand, std::string material,
+              std::vector<std::string> materials, AddCallback on_add);
 
     [[nodiscard]] const char* get_name() const override {
         return "New Filament";
@@ -78,21 +75,18 @@ class NewFilamentOverlay : public FormPanelOverlay {
   private:
     [[nodiscard]] NewFilamentDraft read_form() const;
     void apply_material(const std::string& material);
-    void set_color(const std::string& hex, const std::string& name);
     void handle_material_changed();
-    void handle_pick_color();
     void handle_save();
 
     AddCallback on_add_;
     SubjectManager subjects_;
-    helix::Subject material_error_subject_{};
-    helix::Subject color_error_subject_{};
+    helix::Subject brand_error_subject_{};
+    std::string opening_brand_;
+    std::string opening_material_;
+    std::vector<std::string> materials_;
     std::string material_;
-    std::string color_hex_;
-    std::string color_name_;
-    double density_ = 0;
+    float density_ = 0;
     NewFilamentDraft baseline_;
-    std::unique_ptr<ColorPickerPanel> color_picker_;
 };
 
 } // namespace helix::ui

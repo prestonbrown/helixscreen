@@ -10,6 +10,8 @@ import { executeQuery, type QueryConfig } from "./queries";
 import { col, rowsOf, str } from "./schema";
 
 export const FIRST_SEEN_KEY = "fleet/first_seen.json";
+/** Markers of deleted devices, named by registerKey (deletions.ts). */
+export const DONE_PREFIX = "deletions/done/";
 /** Days a device may stay silent before its entry is dropped; matches the raw-event retention. */
 export const FIRST_SEEN_KEEP_DAYS = 365;
 /** Days the first run reads back: all Analytics Engine holds. */
@@ -102,6 +104,8 @@ export async function updateFirstSeen(store: ObjectStore, config: QueryConfig, n
     rows.map(async (r) => ({ key: await registerKey(str(r.device)), first: str(r.first_day).slice(0, 10), last: str(r.last_day).slice(0, 10) })),
   );
   const next = mergeFirstSeen(stored, seen, now.toISOString().slice(0, 10));
+  // Analytics Engine still holds a deleted device, so the rebuild must not bring its entry back.
+  for (const marker of await store.list(DONE_PREFIX)) delete next.devices[marker.slice(DONE_PREFIX.length, -".json".length)];
   await store.put(FIRST_SEEN_KEY, JSON.stringify(next));
   return next;
 }

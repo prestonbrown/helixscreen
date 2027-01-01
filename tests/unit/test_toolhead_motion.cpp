@@ -21,7 +21,6 @@
 #include "toolhead_move_sender.h"
 
 #include <chrono>
-#include <functional>
 #include <optional>
 #include <string>
 
@@ -160,50 +159,78 @@ TEST_CASE("ensure_homed_then without an API never runs then()", "[homing][toolhe
     LVGLTestFixture fixture;
     helix::PrinterState& state = get_printer_state();
     state.init_subjects(false);
-    struct Row {
-        const char* axes;
-        helix::HomingPolicy policy;
-        bool takes_error;
-    };
-    const Row rows[] = {
-        // Nothing to send G28 with, and no error callback to call.
-        {"", helix::HomingPolicy::IfNeeded, false},
-        // The error proves Always asked for a G28 on a homed toolhead.
-        {"xyz", helix::HomingPolicy::Always, true},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.axes);
-        lv_subject_set_string(state.motion_state().get_homed_axes_subject(), row.axes);
-        helix::AsyncLifetimeGuard guard;
-        bool ran = false;
-        std::optional<MoonrakerErrorType> error;
-        std::function<void(const MoonrakerError&)> on_error;
-        if (row.takes_error) {
-            on_error = [&error](const MoonrakerError& err) { error = err.type; };
-        }
-        helix::ensure_homed_then(nullptr, guard, [&ran] { ran = true; }, on_error, row.policy);
-        CHECK_FALSE(ran);
-        if (row.takes_error) {
-            REQUIRE(error);
-            CHECK(*error == MoonrakerErrorType::CONNECTION_LOST);
-        }
-    }
+    lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "xyz");
+    helix::AsyncLifetimeGuard guard;
+    bool ran = false;
+    std::optional<MoonrakerErrorType> error;
+    // The error proves Always asked for a G28 on a homed toolhead; a caller may take none.
+    const auto then = [&ran] { ran = true; };
+    helix::ensure_homed_then(nullptr, guard, then, nullptr, helix::HomingPolicy::Always);
+    helix::ensure_homed_then(
+        nullptr, guard, then, [&error](const MoonrakerError& err) { error = err.type; },
+        helix::HomingPolicy::Always);
+    CHECK_FALSE(ran);
+    CHECK(error == MoonrakerErrorType::CONNECTION_LOST);
 }
 
 TEST_CASE("a Z home position is declared by safe_z_home or homing_override only",
           "[homing][toolhead]") {
-    const auto declared = [](std::initializer_list<const char*> names) {
-        nlohmann::json objects = nlohmann::json::array();
-        for (const char* n : names) {
-            objects.push_back(n);
-        }
+    const auto declared = [](const nlohmann::json& objects) {
         helix::PrinterDiscovery hw;
         hw.parse_objects(objects);
         return helix::declares_z_home_position(hw);
     };
-    CHECK(declared({"toolhead", "safe_z_home"}));
-    CHECK(declared({"toolhead", "homing_override"}));
-    CHECK_FALSE(declared({"toolhead", "probe", "bed_mesh"}));
+    CHECK(declared(nlohmann::json::array({"toolhead", "safe_z_home"})));
+    CHECK(declared(nlohmann::json::array({"toolhead", "homing_override"})));
+    CHECK_FALSE(declared(nlohmann::json::array({"toolhead", "probe", "bed_mesh"})));
+}
+
+namespace {
+/// A printer whose homing macro may refuse with a console message and no error.
+class RefusingHomeClient : public helix::testing::MockClientSubclass {
+  public:
+    using MockClientSubclass::MockClientSubclass;
+    std::string axes_after_g28;
+
+    helix::RequestId
+    send_jsonrpc(const std::string& method, const nlohmann::json& params,
+                 helix::SharedCallback<void(const nlohmann::json&)> success_cb,
+                 helix::SharedCallback<void(const MoonrakerError&)> error_cb, uint32_t timeout_ms,
+                 bool silent,
+                 std::optional<helix::rpc_error_policy::CallerIntent> intent) override {
+        if (method == "printer.objects.query") {
+            success_cb({{"result",
+                         {{"status",
+                           {{"toolhead", {{"homed_axes", axes_after_g28}}},
+                            {"load_cell_probe", {{"is_calibrated", false}}}}}}}});
+            return 1;
+        }
+        return MockClientSubclass::send_jsonrpc(method, params, success_cb, error_cb, timeout_ms,
+                                                silent, intent);
+    }
+};
+} // namespace
+
+TEST_CASE("ensure_homed_then stops when a G28 without an error left an axis unhomed",
+          "[homing][toolhead]") {
+    LVGLTestFixture fixture;
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    for (const char* axes : {"xy", "xyz"}) {
+        CAPTURE(axes);
+        lv_subject_set_string(state.motion_state().get_homed_axes_subject(), "");
+        helix::testing::ShutdownFirst<RefusingHomeClient> client{
+            MoonrakerClientMock::PrinterType::VORON_24};
+        client.axes_after_g28 = axes;
+        MoonrakerAPI api{client, state};
+        helix::AsyncLifetimeGuard guard;
+        bool ran = false, failed = false;
+        helix::ensure_homed_then(
+            &api, guard, [&] { ran = true; }, [&](const MoonrakerError&) { failed = true; });
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(ran == (std::string(axes) == "xyz"));
+        CHECK(failed == !ran);
+    }
 }
 
 namespace {

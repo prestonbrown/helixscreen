@@ -115,8 +115,8 @@ font tiers, and `-DHELIX_HAS_*` / `-DHELIX_PLATFORM_*` gates that code checks at
 | `pi32` (+`-fbdev`/`-both`) | Pi armhf, **Sonic Pad** | DRM / fbdev | Same binary serves any armhf Debian-ish box |
 | `x86`, `x86-fbdev`, `x86-both` | x86_64 Debian SBCs | DRM / fbdev | Built in a Bullseye container for glibc 2.31 compat |
 | `x86-desktop` | x86_64 Linux desktops | SDL | A window beside the user's desktop, released and installed per user; same Bullseye container, static SDL2 from `lib/sdl2`, its own compile since `LV_USE_SDL` changes every LVGL object ([`../BUILD_SYSTEM.md`](../BUILD_SYSTEM.md#x86_64-linux-desktop-x86-desktop)) |
-| `ad5m`, `ad5m-br` | FlashForge AD5M (armv7) | fbdev | Fully static; release tarballs installed onto Forge-X, Klipper Mod or ZMOD; `-br` is the buildroot variant built inside AD5M Klipper Mod ([`printers/FLASHFORGE_AD5M_SUPPORT.md`](../printers/FLASHFORGE_AD5M_SUPPORT.md)) |
-| `cc1` | Elegoo Centauri Carbon (armv7) | fbdev | Static, tested; also the fallback binary for old-glibc armv7 boxes generally |
+| `armv7` (also spelled `ad5m`, `cc1`) | FlashForge AD5M and Elegoo Centauri Carbon (armv7) | fbdev | One fully static binary for both; the board is told apart at runtime; also the fallback binary for old-glibc armv7 boxes ([`printers/FLASHFORGE_AD5M_SUPPORT.md`](../printers/FLASHFORGE_AD5M_SUPPORT.md)) |
+| `ad5m-br` | FlashForge AD5M (armv7) | fbdev | The buildroot variant built inside AD5M Klipper Mod |
 | `mips` (also spelled `k1`, `ad5x`; `make creator5` builds it) | Creality K1 series, FlashForge AD5X, FlashForge Creator 5 Pro (Ingenic MIPS32) | fbdev | One static musl binary for all three boards, built at the shared `mips32r2` + `-mnan=2008 -mfp64` ABI; the board is told apart at runtime |
 | `k2` | Creality K2 series (armv7, Tina Linux) | fbdev | Static musl on a glibc rootfs; tested on K2 Plus |
 | `snapmaker-u1` | Snapmaker U1 (aarch64, Debian) | DRM | Tested; DRM keepalive holds the CRTC across stock-UI takeover |
@@ -133,10 +133,11 @@ evdev are the shipping path for K1/K2/AD5M/AD5X/CC1 and the input path on every 
 which is what lets one binary cover a device family.
 
 The per-target gates are where devices differ in features, not just flags: font tiers scale the
-compiled font payload from `micro tiny` (cc1, yocto, both 112MB RAM) to `all` (pi, x86); the label-printer,
-CFS, and IFS gates are off on AD5M ([`mk/cross.mk`](../../../mk/cross.mk)). Sound is gated in the top-level `Makefile`
+compiled font payload from trimmed sets on the 112MB-class targets to `all` (pi, x86); the CFS, IFS, ACE, QIDI and
+Snapmaker backends are off on the armv7 build, and `ad5m-br` also drops the label printer
+([`mk/cross.mk`](../../../mk/cross.mk)). Sound is gated in the top-level `Makefile`
 (`Makefile#"HELIX_HAS_SOUND:   Pi"`): full, with the tracker player, on Pi, x86, x86-desktop, native and the unified MIPS build;
-tone-only on AD5M; compiled out on K2, CC1, the Snapmaker U1 and Yocto. The camera gate,
+tone-only on the armv7 build (the AD5M's buzzer; the CC1 finds no backend); compiled out on K2, the Snapmaker U1 and Yocto. The camera gate,
 `HELIX_HAS_CAMERA`, is derived from the platform defines in `lv_conf.h` rather than set in `mk/cross.mk`.
 
 ### Board identity
@@ -172,6 +173,12 @@ syntax check at push, and the size and internal-DRAM ceilings in `esp32-build.ym
 `scripts/esp32_package_release.sh` from that workflow when `release.yml` calls it; the `release/1.0` line does not
 build it. [Chapter 17](17-esp32-firmware.md) is the architecture; [`../ESP32_PORT.md`](../ESP32_PORT.md) is the
 build, flash and debugging guide.
+
+### The iOS app
+
+The iPhone and iPad app is the other build the Makefile does not link: `ios/CMakeLists.txt` compiles it with CMake,
+sharing the Android app's library list through `cmake/helix_app.cmake`. It is a remote screen for a printer's
+Moonraker over the LAN. [`../IOS.md`](../IOS.md) has the build, signing and what it leaves out.
 
 ### Rendering: display backend vs draw unit
 
@@ -209,7 +216,7 @@ beside the `LV_USE_DRAW_*` block it depends on - defining it earlier in `lv_conf
 those switches as unset. `LV_USE_MATRIX` stays on regardless; it is what
 `lv_obj_set_transform()` needs.
 
-`tests/unit/test_display_helpers.cpp` guards the behaviour rather than the macro: it
+`tests/unit/test_display_helpers.cpp` guards the behavior rather than the macro: it
 asserts a 2x widget covers more pixels and a 0.5x widget fewer.
 
 #### Rotation is a per-driver capability
@@ -260,7 +267,7 @@ choosing the rung (EGL only when `--probe-egl` finds a real GPU) and stepping do
 
 ### Patches: forked fixes, stamp-applied
 
-LVGL is pinned at v9.5.0 and libhv and Lua at fixed commits; the patches in `patches/` carry our
+LVGL is pinned at v9.6.1 and libhv and Lua at fixed commits; the patches in `patches/` carry our
 fixes on top (NULL guards, DRM rotation, fbdev BGR/stride handling, event-stack hardening; several are
 submitted upstream, tracked in [`patches/README.md`](../../../patches/README.md)). [`mk/patches.mk`](../../../mk/patches.mk) applies them through a stamp
 file, `build*/.patches-applied`, re-verified only when a patch file or submodule HEAD changes; every
@@ -353,7 +360,7 @@ Read in this order; about 25 minutes total.
 2. `mk/rules.mk#"Phase 1: Check for unlimited -j"` - the two-phase `all` target: toolchain check, then re-invocation under a bounded `-j`; then `mk/rules.mk#"$(TARGET) $(FBDEV_TARGET)"` for what a build actually gates on (`apply-patches` first).
 3. [`mk/rules.mk#TOOLCHAIN_MARKER`](../../../mk/rules.mk) - the `.build-target` target-and-compiler marker and auto-clean.
 4. [`mk/tests.mk#test`](../../../mk/tests.mk) - the `test` (build-only) vs `unit-sweep` (parallel shards) split, and the `~[.] ~[slow]` filter convention.
-5. [`mk/cross.mk`](../../../mk/cross.mk) - the commented platform menu; then `mk/cross.mk#"$(PLATFORM_TARGET),pi)"` (pi: DRM+GLES, all font tiers) against `mk/cross.mk#"else ifneq ($(filter armv7 ad5m cc1"` (ad5m: `-Os -flto -static`, label-printer gate off, trimmed fonts) to see how far the knobs turn.
+5. [`mk/cross.mk`](../../../mk/cross.mk) - the commented platform menu; then `mk/cross.mk#"$(PLATFORM_TARGET),pi)"` (pi: DRM+GLES, all font tiers) against `mk/cross.mk#"else ifneq ($(filter armv7 ad5m cc1"` (armv7: `-Os -flto -static`, vendor backends off, trimmed fonts) to see how far the knobs turn.
 6. [`mk/cross.mk`](../../../mk/cross.mk) - the `native` block: SDL backend, and why dev conveniences live here rather than in cross builds.
 7. `Makefile#"ENABLE_REMOTE_CONTROL ?= no"` - `ENABLE_REMOTE_CONTROL`'s developer-on / packaging-off wiring, keyed on `HELIX_PACKAGING`; `Makefile#"ENABLE_DEV_PANELS ?= yes"` shows the simpler native-only shape for dev panels.
 8. [`mk/display-lib.mk`](../../../mk/display-lib.mk) - compile-time backend inclusion per OS (Darwin gets SDL only; Linux always gets fbdev+DRM).

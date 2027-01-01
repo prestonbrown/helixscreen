@@ -42,7 +42,7 @@ Dynamic per-extruder temperature tracking with reactive LVGL subjects. Supports 
 
 ## ExtruderInfo Struct
 
-Each discovered extruder gets an `ExtruderInfo` entry in the `extruders_` map (abridged; the full struct, with the latched last non-zero target, pressure advance and reported nozzle, is in `include/printer_temperature_state.h#ExtruderInfo`):
+Each discovered extruder gets an `ExtruderInfo` entry in the `extruders_` map (abridged; the full struct, with the latched last non-zero target, pressure advance model and reported nozzle, is in `include/printer_temperature_state.h#ExtruderInfo`):
 
 ```cpp
 struct ExtruderInfo {
@@ -50,16 +50,16 @@ struct ExtruderInfo {
     std::string display_name; // Human-readable: "Nozzle", "Nozzle 1"
     float temperature = 0.0f; // Raw float for internal tracking
     float target = 0.0f;
-    std::unique_ptr<lv_subject_t> temp_subject;   // Decidegrees (value * 10)
-    std::unique_ptr<lv_subject_t> target_subject; // Decidegrees
-    std::unique_ptr<lv_subject_t> power_subject;  // Duty in whole percent, -1 until reported
+    std::unique_ptr<helix::Subject> temp_subject;   // Decidegrees (value * 10)
+    std::unique_ptr<helix::Subject> target_subject; // Decidegrees
+    std::unique_ptr<helix::Subject> power_subject;  // Duty in whole percent, -1 until reported
     SubjectLifetime temp_lifetime, target_lifetime, power_lifetime;
 };
 ```
 
 ### Why Heap-Allocated Subjects
 
-Subjects are stored as `unique_ptr<lv_subject_t>` rather than inline members. This is required because `ExtruderInfo` lives in an `unordered_map`, and map rehash operations move entries. LVGL subjects must have stable addresses because observers hold raw pointers to them. Heap allocation via `unique_ptr` ensures pointer stability across rehash.
+Subjects are stored as `unique_ptr<helix::Subject>` (`include/core/subject.h`) rather than inline members. This is required because `ExtruderInfo` lives in an `unordered_map`, and map rehash operations move entries. LVGL subjects must have stable addresses because observers hold raw pointers to them. Heap allocation via `unique_ptr` ensures pointer stability across rehash.
 
 ### Display Names
 
@@ -79,9 +79,10 @@ PrinterDiscovery::parse_objects()
   Finds: "extruder", "extruder1", "heater_bed", ...
         │
         ▼
-PrinterTemperatureState::init_extruders(heaters)
+PrinterTemperatureState::init_extruders(heaters, tool_heaters)
   1. Filter heater list for "extruder" and "extruderN" names
-     (rejects "extruder_stepper" and other prefixed names)
+     (rejects "extruder_stepper" and other prefixed names), plus the
+     heaters a shared extruder borrows (tool_heaters)
   2. Free the entries of extruders no longer reported (lifetimes
      expired first, then the subjects deinit)
   3. Create ExtruderInfo with heap-allocated subjects for each new extruder
@@ -95,6 +96,8 @@ The filtering logic accepts:
 It rejects:
 - `"extruder_stepper"` -- not a heater
 - Any other `"extruder_*"` prefixed names
+
+**Nozzle-only swaps.** A machine whose tools share one extruder motor, each with its own heater (Sovol M1D), describes them in a `helix::tool_heaters::Layout` (`include/tool_heaters.h`). Those heaters count as nozzles (`is_nozzle_heater()`), and the shared extruder reads whichever heater it has borrowed.
 
 `init_extruders()` runs again on every Klippy ready. An extruder still present keeps its subjects and lifetimes, so observers bound to it stay live.
 
@@ -114,7 +117,7 @@ These are always available and registered with the LVGL XML system at startup:
 | `bed_target` | int | Bed target temp (decidegrees) |
 | `chamber_temp` | int | Chamber current temp (decidegrees) |
 | `chamber_effective_target` | int | **Canonical** chamber display target (decidegrees): heater target when Heating, cooling-fan ceiling when Maintaining, 0 when Off |
-| `chamber_mode` | int | Chamber control mode (`helix::ChamberMode`: Off=0 / Heating=1 / Maintaining=2) |
+| `chamber_mode` | int | Chamber control mode (`helix::ChamberMode`: Off=0 / Heating=1 / Maintaining=2 / Resting=3) |
 | `extruder_version` | int | Bumped when extruder list changes |
 
 > **Chamber target displays bind `chamber_effective_target`, never the raw heater target** (lint-enforced). See [Chamber Heating (M141)](#chamber-heating-m141).
@@ -234,8 +237,8 @@ Because the heater target reads `0` while Maintaining, the raw chamber heater ta
 | Subject | XML-registered? | Role |
 |---------|-----------------|------|
 | `chamber_temp` | yes | Current chamber temperature (decidegrees) |
-| `chamber_effective_target` | **yes** | **Canonical display target**: heater target (Heating), cooling-fan ceiling (Maintaining), or 0 (Off) |
-| `chamber_mode` | **yes** | `helix::ChamberMode` int: Off=0 / Heating=1 / Maintaining=2 |
+| `chamber_effective_target` | **yes** | **Canonical display target**: heater target (Heating), cooling-fan target (Maintaining and Resting), or 0 (Off) |
+| `chamber_mode` | **yes** | `helix::ChamberMode` int: Off=0 / Heating=1 / Maintaining=2 / Resting=3 |
 | `chamber_target` | **no (internal)** | Raw heater target (reads 0 in Maintaining); feeds the synthesis only |
 | `chamber_fan_target` | **no (internal)** | Raw cooling-fan target; feeds the synthesis only |
 
@@ -245,9 +248,10 @@ Because the heater target reads `0` while Maintaining, the raw chamber heater ta
 
 ```cpp
 enum ChamberMode {
-    Off = 0,        // Heater 0 AND (fan 0 OR fan == resting): effective target 0
-    Heating = 1,    // Heater target > 0: effective target = heater target
-    Maintaining = 2 // Heater 0, fan > 0 and fan != resting: effective target = fan target
+    Off = 0,         // Heater 0 AND fan 0: effective target 0
+    Heating = 1,     // Heater target > 0: effective target = heater target
+    Maintaining = 2, // Heater 0, fan > 0 and fan != resting: effective target = fan target
+    Resting = 3      // Heater 0, fan == its configured resting value: target shown, "auto" glyph
 };
 ```
 
@@ -260,16 +264,16 @@ struct ChamberSetpoint { int deci; helix::ChamberMode mode; };
 
 // THE computation of effective target + mode from the two raw M141 targets.
 // Used by PrinterTemperatureState to populate chamber_effective_target + chamber_mode.
-// A fan target equal to fan_resting_deci means "not a deliberate maintain" -> Off.
+// A fan target equal to fan_resting_deci reads as Resting.
 ChamberSetpoint chamber_effective_setpoint(int heater_target_deci, int fan_target_deci,
                                            int fan_resting_deci = 0);
 
-// Single mode -> word mapping: "Heating" / "Maintaining" / "Off" (untranslated key).
+// Single mode -> word mapping: "Heating" / "Maintaining" / "Auto" / "Off" (untranslated key).
 // TemperatureService::recompute_chamber_target() is its one caller.
 const char* chamber_mode_word(helix::ChamberMode mode);
 ```
 
-The `fan_resting_deci` parameter matters: `M141 S0` parks the cooling fan at its configured resting target (e.g. 35°C on the K2) rather than 0. A fan target equal to that resting value is therefore read as **Off**, not as a deliberate Maintaining set. The resting value is read from `configfile.settings[<fan>].target_temp` at discovery (`set_chamber_fan_resting()`); it defaults to 0 before config fetch, where the `fan != resting` test still distinguishes a real maintain (fan > 0) from off.
+The `fan_resting_deci` parameter matters: `M141 S0` parks the cooling fan at its configured resting target (e.g. 35°C on the K2) rather than 0. A fan target equal to that resting value is therefore read as **Resting** (shown as "Auto"), not as a deliberate Maintaining set. The resting value is read from `configfile.settings[<fan>].target_temp` at discovery (`set_chamber_fan_resting()`); it defaults to 0 before config fetch, where any fan target above 0 reads as Maintaining.
 
 ### Send routing
 
@@ -332,6 +336,7 @@ The print status tiles also observe `ToolState`'s tools version and map each too
 | `include/unit_conversions.h` | `json_to_decidegrees()` conversion helper |
 | `include/printer_discovery.h` | Heater discovery: `heaters()` list |
 | `include/tool_state.h` | Tool-to-extruder name mapping |
+| `include/tool_heaters.h` | Machines whose tools borrow a heater on one shared extruder |
 
 ---
 

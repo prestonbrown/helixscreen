@@ -36,18 +36,29 @@ Any other alert whose fix is the cold pull gets the same action: give its table 
 
 `cold_pull_refusal()` checks, in order: a job holds the machine (`job_holds_machine()`, so
 printing, paused and preparing all refuse), `FilamentOpHeater` has a preheat pending, Klippy is not
-ready or the printer is not connected, the active tool has no heater, a pull is already running.
+ready or the printer is not connected, no tool is mounted (or the active extruder is not the
+mounted tool's), the active tool has no heater, a pull is already running.
 Setup shows the reason in red and `Start` stays refused. A clog reported mid-print therefore opens
 Setup with "A print holds the printer." until the job ends.
 
 ## The procedure
 
-The pull runs on the **active tool**: its heater, its part fan. Sources disagree by tens of
+The pull runs on one head: its heater, its part fan. That is the **active tool**, except that
+with several heads Setup shows a row of nozzles aimed at the shared `TargetTool`
+(`offers_nozzle_choice()`). A docked choice is mounted first through `offer_tool_change()`, and the
+pull starts only when that request has succeeded, ToolState and the active extruder both name the
+tool, and the filament system is idle. A refused, declined or failed change, a filament system
+error or pause, a print, a lost printer, four minutes, or closing the overlay ends the wait, closes
+the Change Tool dialog and heats nothing. With more tools than heads there is no row: the tool
+standing for a head could load filament.
+
+Sources disagree by tens of
 degrees, so every number is a default the user can edit at Setup, in 5 °C steps.
 
 | Material | Soak (°C) | Pull (°C) | Evidence |
 |---|---|---|---|
 | PLA (default) | 230 | 90 | Bambu P1S soaks PLA at 230; Bambu X1 pulls PLA at 70-100; Prusa's manual procedure pulls at 100. 90 sits inside every range |
+| PETG | 250 | 105 | 250 is inside the filament database's PETG range (230-260). Community guides pull PETG at about 100-120; no vendor number is checked in |
 | Nylon | 250 | 140 | Community guides pull at 140-160 after a 240 soak. No vendor publishes a nylon number |
 | Cleaning filament | 260 | 100 | Ultimaker soaks cleaning filament at 260. No maker publishes a pull temperature; FBRC8 pulls at 145 on the UM2, so 140 is the other candidate |
 
@@ -83,7 +94,10 @@ idle, 8 min; cooling, 10 min (20 without a part fan); waiting at Pull, 5 min.
    next ready connection, heater off only when the head's target still equals the one we sent.
 6. **No motion on an unhomed machine** unless the user taps "Home and park". Extrusion is the only
    move the flow sends on its own.
-7. **No cold moves.** Nothing is sent below `min_extrude_temp`: no `FORCE_MOVE`, no
+7. **Only a mounted head heats.** On a printer with several heads the pull's head must be the one
+   on the carriage, at Start and again before each step that heats or extrudes; when it leaves,
+   the flow ends Abandoned with the heater off.
+8. **No cold moves.** Nothing is sent below `min_extrude_temp`: no `FORCE_MOVE`, no
    `SET_STEPPER_ENABLE`, no `M18`/`M84`, no `min_extrude_temp` edit, no cold-extrude toggle.
 
 ## Printers that cannot do it
@@ -99,7 +113,7 @@ idle, 8 min; cooling, 10 min (20 without a part fan); waiting at Pull, 5 min.
 
 ## Not built
 
-- A choice of head on multi-head printers: the pull runs on the active tool.
+- A choice of head where there are more lanes than heads.
 - Offering the printer's own cold pull macro: `StandardMacros` has no slot for one.
 - A filament panel entry.
 - The maintenance meter reset at Done: the flow asks for it (`ColdPullActions::reset_meter`), and

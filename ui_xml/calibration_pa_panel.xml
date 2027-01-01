@@ -66,7 +66,7 @@
                          settings_micro_hidden_cond="1" left_label="Filament" right_label="What it does"
                          primary_text="Measure pressure advance" primary_callback="on_pa_cal_action"
                          primary_moves_machine="true" secondary_name="btn_pa_tower"
-                         secondary_text="Print a test tower instead" secondary_callback="on_pa_cal_tower">
+                         secondary_text="Print a test instead" secondary_callback="on_pa_cal_tower">
         <!-- The filament on the tool being measured -->
         <lv_obj name="pa_filament_card"
                 width="100%" height="content" style_radius="#border_radius" style_bg_color="#primary" style_bg_opa="10%"

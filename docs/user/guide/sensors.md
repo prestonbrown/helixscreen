@@ -112,7 +112,7 @@ These sections list sensors for information. Probes, humidity sensors, accelerom
 
 | Section | What it covers | Kinds shown |
 |---------|----------------|-------------|
-| **Probe Sensors** | Z probes for bed leveling and meshes | Probe, BLTouch, Smart Effector, Eddy Current, Eddy NG, Cartographer, Beacon, Klicky, Creality ProTouch, Load Cell |
+| **Probe Sensors** | Z probes for bed leveling and meshes | Probe, BLTouch, Smart Effector, Eddy Current, Eddy NG, Cartographer, Beacon, Voron Tap, Klicky, Creality ProTouch, Load Cell |
 | **Humidity Sensors** | Chamber and dryer humidity | BME280, HTU21D, SHT3X, AHT10, AHT20, AHT20-F, AHT3x, temperature_oams |
 | **Accelerometers** | Input shaper sensors | ADXL345, LIS2DW, LIS3DH, MPU9250, ICM20948 |
 | **Load Cells** | Force and weight sensors | None |

@@ -21,7 +21,9 @@ Key properties:
 | `include/config.h` | Config class: `df()`, CRUD methods, `slugify()`, `kCurrentConfigVersion` |
 | `src/settings/config.cpp` | Config v4 schema, multi-printer CRUD |
 | `src/settings/config_migrations.cpp` | `normalize_versionless_document()` |
-| `include/printer_session.h` | `PrinterSession`: `switch_printer()`, `add_printer_via_wizard()`, `cancel_add_printer_wizard()`, soft restart state |
+| `include/printer_switch_flow.h` | `PrinterSwitchFlow`: switching, adding through the wizard, canceling it, and the restart re-entrancy guard |
+| `src/application/printer_switch_flow.cpp` | What the config says and in which order the restart steps run |
+| `include/printer_session.h` | `PrinterSession`: owns the flow and supplies its teardown and rebuild steps |
 | `src/application/printer_session.cpp` | Soft restart lifecycle: `PrinterSession::tear_down_printer_state()`, `PrinterSession::rebuild()` |
 | `include/ui_printer_switch_menu.h` | `PrinterSwitchMenu` context menu (extends `ContextMenu`) |
 | `src/ui/printers/ui_printer_switch_menu.cpp` | Navbar badge popup: printer list, checkmark active, add button |
@@ -49,8 +51,8 @@ Config (v4 schema)
   |  /active_printer_id → current printer slug
   |  df() → "/printers/{active_id}/"
   |
-Application (soft restart orchestrator)
-  |  switch_printer() → tear_down + init
+PrinterSwitchFlow (soft restart orchestrator, owned by PrinterSession)
+  |  switch_printer() → tear_down + rebuild
   |  add_printer_via_wizard() → create entry + wizard + cancel recovery
   |
 NavigationManager (callback bridge)
@@ -213,33 +215,36 @@ std::string slug = Config::slugify("My Voron 2.4");  // "my-voron-2-4"
 
 Switching printers performs a "soft restart" -- the LVGL display stays alive, but all printer state, subjects, UI panels, Moonraker connections, and plugins are torn down and rebuilt.
 
-### tear_down_printer_state() (Steps 0-20)
+### tear_down_printer_state()
+
+It runs `teardown_printer_scope()` (`src/application/printer_session.cpp`), which process exit
+shares. For a switch, in order:
 
 ```
- 0. Clear wizard cancel callback (prevents stale captures)
- 1. Clear app_globals (moonraker_manager, api, client, history managers)
- 2. NavigationManager::shutdown() (deactivate overlays, clear stacks, clear printer callbacks)
- 3. Stop UpdateChecker auto-check timer
- 4. Unload plugins
- 5. Freeze UpdateQueue (ScopedFreeze - blocks background enqueue)
- 5b. Disconnect WebSocket (no more producers)
- 6. Drain update queue (discard pending async callbacks)
- 6b. Clear JobQueueState global pointer
- 7. Release history managers
- 8. Unregister timelapse callback
- 9. Unregister action prompt + AMS gcode callbacks
-10. Clear AMS backends (subscription guards hold raw client pointers)
-11. Deinit LedController
-12. Release PanelFactory + SubjectInitializer
-13. Kill all LVGL animations + clear ModalStack
-14. StaticPanelRegistry::destroy_all() (destroys overlay/panel globals, releases ObserverGuards)
-15. Release global observer guards (notification, active print media)
-16. StaticSubjectRegistry::deinit_all(Scope::PrinterSwitch) (LIFO; Process entries stay live, ProcessRunOnSwitch entries run and stay registered)
-16b. Destroy JobQueueState
-17. ObserverGuard::invalidate_all() (mark all guards as stale)
-18. Release MoonrakerManager
-19. Reset KeyboardManager
-20. Delete LVGL widget tree (lv_obj_delete on app_layout)
+ - Clear the wizard cancel callback and the discovery session state
+ - Freeze UpdateQueue (ScopedFreeze - blocks background enqueue)
+ - Let AMS, light hold and subject owners send their last commands
+ - Disconnect the WebSocket (no more producers)
+ - Clear app_globals (manager, API, client, history and other state pointers)
+ - helix::nav::shutdown(), close camera fullscreen, stop page scroll buttons
+ - Stop UpdateChecker auto-check timer
+ - Unload plugins
+ - Release history managers, detach services that hold the client
+ - Unregister G-code and notification handlers
+ - Clear AMS backends (subscription guards hold raw client pointers)
+ - update_queue_shutdown() (discard buffered callbacks)
+ - Deinit LED auto state and controller
+ - Delete all LVGL animations
+ - Release PanelFactory + SubjectInitializer, clear ModalStack
+ - StaticPanelRegistry::destroy_all()
+ - Release global observer guards (notification, active print media)
+ - StaticSubjectRegistry::deinit_all(Scope::PrinterSwitch) (LIFO; Process entries stay live,
+   ProcessRunOnSwitch entries run and stay registered), then destroy_all() again
+ - Destroy JobQueueState, bed occupancy and light hold state
+ - ObserverGuard::invalidate_all() (mark all guards as stale)
+ - Release MoonrakerManager
+ - Reset KeyboardManager
+ - Delete LVGL widget tree (app_layout)
 ```
 
 ### PrinterSession::rebuild() (Steps 1-10)
@@ -260,11 +265,13 @@ Switching printers performs a "soft restart" -- the LVGL display stays alive, bu
 
 ### Key Safety Mechanisms
 
-**ScopedFreeze**: During teardown, the update queue is frozen (step 5) to prevent the WebSocket background thread from enqueuing new callbacks between `drain()` and widget destruction. The freeze thaws when it goes out of scope.
+**ScopedFreeze**: During teardown, the update queue is frozen to prevent the WebSocket background thread from enqueuing new callbacks between `drain()` and widget destruction. The freeze thaws when it goes out of scope.
 
-**ObserverGuard invalidation**: At teardown step 17, `ObserverGuard::invalidate_all()` bumps an epoch that marks every existing guard as stale. During init, when old guards are reassigned (`guard = observe_*()`), the move-assignment safely releases instead of calling `lv_observer_delete()` on freed observer pointers. Guards created after the bump are removed normally, so init needs no closing step.
+**ObserverGuard invalidation**: Near the end of teardown, `ObserverGuard::invalidate_all()` bumps an epoch that marks every existing guard as stale. During init, when old guards are reassigned (`guard = observe_*()`), the move-assignment safely releases instead of calling `lv_observer_delete()` on freed observer pointers. Guards created after the bump are removed normally, so init needs no closing step.
 
-**Re-entrancy guard**: `m_soft_restart_in_progress` (bool in Application) prevents `switch_printer()`, `add_printer_via_wizard()`, and `cancel_add_printer_wizard()` from being called during an active soft restart.
+**Re-entrancy guard**: `m_soft_restart_in_progress` (in `PrinterSwitchFlow`) prevents `switch_printer()`, `add_printer_via_wizard()`, and `cancel_add_printer_wizard()` from running during an active soft restart.
+
+**No restart inside an UpdateQueue drain**: panel code calls `UpdateQueue::drain()` from its own methods, so a restart run by a drain would destroy the panel still on the stack. A switch or add requested during a drain moves to the next LVGL timer tick.
 
 ---
 
@@ -276,14 +283,17 @@ User taps navbar printer badge
   → PrinterSwitchMenu::show() (context menu near badge)
   → User taps a printer row
   → handle_printer_selected() → dispatch via queue_update()
-  → NavigationManager callback → Application::switch_printer(printer_id)
+  → NavigationManager callback → PrinterSwitchFlow::request_switch(printer_id)
+    - current printer printing: confirm first ("... The print keeps running after you switch.")
+  → PrinterSwitchFlow::switch_printer(printer_id)
     1. Set re-entrancy guard
-    2. Config::set_active_printer(printer_id) + save
-    3. tear_down_printer_state()
-    4. PrinterSession::rebuild()
-    5. Navigate to Home panel
-    6. Show toast: "Connected to {printer_name}"
-    7. Clear re-entrancy guard
+    2. Config::set_active_printer(printer_id) + save (an unsaved switch does not happen)
+    3. Invalidate every per-printer cache (PrinterCacheRegistry)
+    4. Paint the "Switching to {name}" card
+    5. tear_down_printer_state()
+    6. PrinterSession::rebuild()
+    7. Navigate to Home panel
+    8. The card stays until the connection succeeds or fails, at most 30 s
 ```
 
 Alternate path: Settings > Connection > Printers > PrinterListOverlay > tap row:
@@ -291,7 +301,7 @@ Alternate path: Settings > Connection > Printers > PrinterListOverlay > tap row:
 ```
 PrinterListOverlay::handle_switch_printer()
   → queue_update: NavigationManager::go_back() + trigger_printer_switch()
-  → Same Application::switch_printer() path
+  → Same PrinterSwitchFlow::request_switch() path
 ```
 
 ---
@@ -310,7 +320,7 @@ The navbar printer badge opens the Printers dashboard (`PrinterDashboardOverlay`
 
 ```
 User taps "+ Add Printer" (in PrinterSwitchMenu or PrinterListOverlay)
-  → Application::add_printer_via_wizard()
+  → PrinterSwitchFlow::add_printer_via_wizard()
     1. Set re-entrancy guard
     2. Generate unique ID ("printer-N", loop to avoid collisions)
     3. Store previous printer ID for cancel recovery
@@ -375,14 +385,9 @@ PrinterListOverlay → user taps delete icon on a row
        queue_update → repopulate list
 ```
 
-`Config::remove_printer()` prevents deleting the last printer:
-
-```cpp
-if (data["printers"].size() <= 1) {
-    spdlog::error("[Config] Cannot remove last printer");
-    return;
-}
-```
+`Config::remove_printer()` refuses to delete the last printer. It counts the printer
+objects under `/printers`, not the map's entries, which also hold plain settings keys
+such as `show_printer_switcher`.
 
 ---
 
@@ -423,18 +428,18 @@ This ensures the menu widget is fully cleaned up before the soft restart tears d
 
 ### ScopedFreeze During Teardown
 
-Step 5 of `tear_down_printer_state()` freezes the update queue:
+`tear_down_printer_state()` freezes the update queue first:
 
 ```cpp
 auto queue_freeze = helix::ui::UpdateQueue::instance().scoped_freeze();
 ```
 
-This prevents the WebSocket background thread from enqueuing new callbacks between `update_queue_shutdown()` and widget destruction. The freeze remains active through step 20 (widget tree deletion) and thaws when the local variable goes out of scope.
+This prevents the WebSocket background thread from enqueuing new callbacks between `update_queue_shutdown()` and widget destruction. The freeze remains active through widget tree deletion and thaws when the local variable goes out of scope.
 
 ### Re-entrancy Guard
 
 ```cpp
-bool m_soft_restart_in_progress = false;
+bool m_soft_restart_in_progress = false;  // PrinterSwitchFlow
 ```
 
 Checked at the top of `switch_printer()`, `add_printer_via_wizard()`, and `cancel_add_printer_wizard()`. If true, the call is logged and ignored.
@@ -443,7 +448,7 @@ Checked at the top of `switch_printer()`, `add_printer_via_wizard()`, and `cance
 
 During soft restart, observer guards in surviving singletons (not destroyed by `StaticPanelRegistry`) hold freed observer pointers. The invalidation epoch handles this:
 
-1. `ObserverGuard::invalidate_all()` at end of teardown (step 17)
+1. `ObserverGuard::invalidate_all()` near the end of teardown
 2. During init, when guards are reassigned (`guard = observe_*()`), `reset()` safely releases instead of calling `lv_observer_delete()` on freed memory
 
 ---
@@ -503,7 +508,7 @@ void MySingleton::init_subjects() {
 
 3. If your singleton creates ObserverGuards, they will be safely handled by the `invalidate_all()` epoch during soft restart.
 
-4. If your singleton is a panel/overlay, register with `StaticPanelRegistry` so it is destroyed during teardown step 14.
+4. If your singleton is a panel/overlay, register with `StaticPanelRegistry` so it is destroyed during teardown.
 
 ### Testing Multi-Printer
 

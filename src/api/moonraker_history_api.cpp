@@ -3,6 +3,7 @@
 
 #include "moonraker_history_api.h"
 
+#include "core/text_io.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "moonraker_api_internal.h"
@@ -12,6 +13,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 
 #include "hv/json.hpp"
@@ -35,6 +37,43 @@ std::string format_history_filament(double mm) {
         snprintf(buf, sizeof(buf), "%.2fkm", mm / 1000000.0);
     }
     return std::string(buf);
+}
+
+/**
+ * @brief Drop the materials of slots the file plans no filament for
+ *
+ * OrcaSlicer names every profile of the project in filament_type. The slots pair with
+ * @p weights by position; with no usable weight or a differing count the list stays.
+ * Shares need no unit, so they hold for grams and for millimeters.
+ */
+void keep_used_filaments(PrintHistoryJob& job, const std::vector<double>& weights) {
+    const std::vector<std::string> slots = text_io::split_trimmed(job.filament_type, ';');
+    if (slots.size() != weights.size() ||
+        std::none_of(weights.begin(), weights.end(), [](double w) { return w > 0.0; })) {
+        return;
+    }
+    std::string used;
+    std::vector<float> shares;
+    std::string_view first;
+    bool mixed = false;
+    for (size_t i = 0; i < slots.size(); ++i) {
+        if (weights[i] <= 0.0 || slots[i].empty()) {
+            continue;
+        }
+        if (used.empty()) {
+            first = slots[i];
+        } else {
+            used += ';';
+        }
+        used += slots[i];
+        mixed = mixed || slots[i] != first;
+        shares.push_back(static_cast<float>(weights[i]));
+    }
+    job.filament_type = std::move(used);
+    // A history holds thousands of jobs: only one that splits between materials keeps weights.
+    if (mixed) {
+        job.filament_shares = std::move(shares);
+    }
 }
 
 } // anonymous namespace
@@ -67,6 +106,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
     if (const json* meta_json = helix::json_util::find_object(job_json, "metadata")) {
         const json& meta = *meta_json;
         job.filament_type = moonraker_internal::json_string_list_or(meta, "filament_type");
+        keep_used_filaments(job, moonraker_internal::parse_filament_weights(meta));
         job.layer_count = moonraker_internal::json_count_or_zero(meta, "layer_count");
         job.layer_height = helix::json_util::safe_double(meta, "layer_height");
         job.object_height = helix::json_util::safe_double(meta, "object_height");

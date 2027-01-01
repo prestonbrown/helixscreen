@@ -2,6 +2,8 @@
 
 #include "z_offset_calibration_approach.h"
 
+#include "core/text_io.h"
+#include "moonraker_types.h"
 #include "motion_presets.h"
 #include "tool_state.h"
 
@@ -72,6 +74,53 @@ bool stages_unreadable_z_offset(const nlohmann::json& pending_items) {
     return false;
 }
 
+bool z_offset_calibration_started(const std::vector<GcodeStoreEntry>& store) {
+    // What may follow a calibration while its manual probe waits.
+    static constexpr std::string_view kBesideTheProbe[] = {"TESTZ",
+                                                           "ACCEPT",
+                                                           "ABORT",
+                                                           "M104",
+                                                           "M105",
+                                                           "M109",
+                                                           "M140",
+                                                           "M190",
+                                                           "SET_HEATER_TEMPERATURE",
+                                                           "TEMPERATURE_WAIT",
+                                                           "M106",
+                                                           "M107",
+                                                           "G0",
+                                                           "G1",
+                                                           "G4",
+                                                           "G28",
+                                                           "G90",
+                                                           "G91",
+                                                           "M114",
+                                                           "M400"};
+    for (auto entry = store.rbegin(); entry != store.rend(); ++entry) {
+        if (entry->type != "command") {
+            continue;
+        }
+        std::string_view rest = entry->message;
+        while (!rest.empty()) {
+            const auto newline = rest.rfind('\n');
+            std::string_view line =
+                newline == std::string_view::npos ? rest : rest.substr(newline + 1);
+            rest = rest.substr(0, newline == std::string_view::npos ? 0 : newline);
+            line.remove_prefix(std::min(line.find_first_not_of(" \t\r"), line.size()));
+            const std::string word =
+                helix::text_io::to_upper(line.substr(0, line.find_first_of(" \t\r;")));
+            const auto is = [&word](std::string_view command) { return command == word; };
+            if (word.empty() ||
+                std::any_of(std::begin(kBesideTheProbe), std::end(kBesideTheProbe), is)) {
+                continue;
+            }
+            return std::any_of(kZOffsetCalibrateCommands.begin(), kZOffsetCalibrateCommands.end(),
+                               is);
+        }
+    }
+    return false;
+}
+
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
                                        sensors::ProbeSensorType probe_type, std::string_view chip) {
     using Type = sensors::ProbeSensorType;
@@ -79,7 +128,7 @@ CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
     case ZOffsetCalibrationStrategy::FIRMWARE_MANAGED:
         return {"", ReadingPoint::Nozzle};
     case ZOffsetCalibrationStrategy::ENDSTOP:
-        return {"Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle};
+        return {std::string(kEndstopCalibrate), ReadingPoint::Nozzle};
     case ZOffsetCalibrationStrategy::PROBE_CALIBRATE:
         break;
     }
@@ -88,13 +137,13 @@ CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
     }
     switch (probe_type) {
     case Type::CARTOGRAPHER:
-        return {"CARTOGRAPHER_SCAN_CALIBRATE", ReadingPoint::Nozzle};
+        return {std::string(kCartographerCalibrate), ReadingPoint::Nozzle};
     case Type::BEACON:
-        return {"BEACON_CALIBRATE", ReadingPoint::Nozzle};
+        return {std::string(kBeaconCalibrate), ReadingPoint::Nozzle};
     case Type::EDDY_CURRENT:
-        return {fmt::format("PROBE_EDDY_CURRENT_CALIBRATE CHIP={}", chip), ReadingPoint::Nozzle};
+        return {fmt::format("{} CHIP={}", kEddyCalibrate, chip), ReadingPoint::Nozzle};
     default:
-        return {"PROBE_CALIBRATE", ReadingPoint::Probe};
+        return {std::string(kProbeCalibrate), ReadingPoint::Probe};
     }
 }
 

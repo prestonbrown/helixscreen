@@ -5,6 +5,7 @@
 #include "ui_ams_edit_overlay.h"
 #include "ui_callback_helpers.h"
 #include "ui_event_safety.h"
+#include "ui_panel_spoolman.h"
 #include "ui_row_text.h"
 #include "ui_spool_canvas.h"
 #include "ui_widget_ref.h"
@@ -333,10 +334,11 @@ void DryerSpoolPlaces::open_place(lv_obj_t* anchor, int place, const std::string
                          }
                          switch (action) {
                          case DryerSpoolMenu::PlaceAction::Choose:
-                             open_editor(place, place_label, true);
+                             get_global_spoolman_panel().show_for_place(
+                                 lv_screen_active(), editor_target(place, place_label));
                              break;
                          case DryerSpoolMenu::PlaceAction::Edit:
-                             open_editor(place, place_label, false);
+                             open_editor(place, place_label);
                              break;
                          case DryerSpoolMenu::PlaceAction::Link:
                              if (lv_obj_t* anchor = weak_anchor.get()) {
@@ -380,10 +382,9 @@ void DryerSpoolPlaces::open_link_list(lv_obj_t* anchor, int place, const std::st
                     });
 }
 
-void DryerSpoolPlaces::open_editor(int place, const std::string& place_label, bool open_on_picker) {
-    get_ams_edit_overlay().show_for_place(
-        lv_screen_active(), editor_target(place, place_label), get_moonraker_api(),
-        open_on_picker ? EditorEvent::Entry::List : EditorEvent::Entry::Holder);
+void DryerSpoolPlaces::open_editor(int place, const std::string& place_label) {
+    get_ams_edit_overlay().show_for_place(lv_screen_active(), editor_target(place, place_label),
+                                          get_moonraker_api(), EditorEvent::Entry::Holder);
 }
 
 SpoolPlace DryerSpoolPlaces::editor_target(int place, const std::string& place_label) {

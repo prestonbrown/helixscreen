@@ -76,6 +76,7 @@
 # The Z adjuster's Raise / Lower carry the caller's moves_machine: the resume
 # wizard's jog passes true; Print Tune's babystep and the Z offset
 # calibration's manual probe stay live.
+-   ui_xml/components/spool_db_row.xml
 0   ui_xml/components/z_adjust_buttons.xml
 0   ui_xml/components/tune_z_keys.xml
 0   ui_xml/components/tune_z_row.xml
@@ -164,7 +165,6 @@
 -   ui_xml/chamber_air_target_row.xml
 -   ui_xml/change_host_overlay.xml
 -   ui_xml/color_picker_page.xml
--   ui_xml/common_spool_tile.xml
 -   ui_xml/components/action_prompt_button.xml
 -   ui_xml/components/action_prompt_swatch.xml
 -   ui_xml/components/activity_chip.xml
@@ -218,6 +218,7 @@
 -   ui_xml/components/heater_preset_strip.xml
 -   ui_xml/components/filament_slot_picker.xml
 -   ui_xml/components/filament_slot_picker_choice.xml
+-   ui_xml/components/filament_slot_picker_extra_row.xml
 -   ui_xml/components/filament_slot_picker_row.xml
 -   ui_xml/components/filament_source_row.xml
 -   ui_xml/components/filament_spool_card.xml
@@ -347,6 +348,7 @@
 -   ui_xml/components/flow_test_patch.xml
 -   ui_xml/components/wall_speed_band.xml
 -   ui_xml/max_flow_test_overlay.xml
+-   ui_xml/pa_pattern_overlay.xml
 -   ui_xml/wall_speed_test_overlay.xml
 -   ui_xml/console_panel.xml
 -   ui_xml/console_settings_overlay.xml
@@ -423,7 +425,6 @@
 -   ui_xml/network_settings_overlay.xml
 -   ui_xml/network_test_modal.xml
 -   ui_xml/new_filament_overlay.xml
--   ui_xml/new_vendor_overlay.xml
 -   ui_xml/notification_history_item.xml
 -   ui_xml/notification_history_panel.xml
 -   ui_xml/numeric_keypad_panel.xml
@@ -500,12 +501,10 @@
 -   ui_xml/shutdown_modal.xml
 -   ui_xml/spool_assign_row.xml
 -   ui_xml/spool_tag_pick_overlay.xml
--   ui_xml/spool_wizard.xml
 -   ui_xml/spoolman_context_menu.xml
 -   ui_xml/spoolman_edit_overlay.xml
 -   ui_xml/spoolman_panel.xml
 -   ui_xml/spoolman_settings.xml
--   ui_xml/spoolman_spool_row.xml
 -   ui_xml/telemetry_data_overlay.xml
 -   ui_xml/telemetry_info_modal.xml
 -   ui_xml/telemetry_opt_in_row.xml
@@ -536,11 +535,9 @@
 -   ui_xml/wifi_network_item.xml
 -   ui_xml/wifi_password_modal.xml
 -   ui_xml/wizard_appearance.xml
--   ui_xml/wizard_catalog_row.xml
 -   ui_xml/wizard_connection.xml
 -   ui_xml/wizard_container.xml
 -   ui_xml/wizard_fan_select.xml
--   ui_xml/wizard_filament_row.xml
 -   ui_xml/wizard_filament_sensor_select.xml
 -   ui_xml/wizard_heater_select.xml
 -   ui_xml/wizard_led_select.xml
@@ -548,5 +545,4 @@
 -   ui_xml/wizard_printer_identify.xml
 -   ui_xml/wizard_region_units.xml
 -   ui_xml/wizard_touch_calibration.xml
--   ui_xml/wizard_vendor_row.xml
 -   ui_xml/wizard_wifi_setup.xml

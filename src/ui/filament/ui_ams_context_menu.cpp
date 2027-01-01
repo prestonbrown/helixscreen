@@ -14,6 +14,7 @@
 #include "ui_error_reporting.h"
 #include "ui_overlay_qr_scanner.h"
 #include "ui_panel_calibration_pa.h"
+#include "ui_panel_spoolman.h"
 #include "ui_plugin_menu_rows.h"
 
 #include "ams_backend.h"
@@ -157,7 +158,7 @@ void AmsContextMenu::init_subjects() {
 void AmsContextMenu::publish_spoolman_rows() {
     auto* spoolman_subj = lv_xml_get_subject(nullptr, "printer_has_spoolman");
     const bool has_spoolman = spoolman_subj && lv_subject_get_int(spoolman_subj) == 1;
-    // Select Spool lists the spools of whichever source the printer has: Spoolman, or the
+    // Choose Spool lists the spools of whichever source the printer has: Spoolman, or the
     // local registry.
     auto* source_subj = lv_xml_get_subject(nullptr, "spool_source_available");
     const bool has_source = source_subj && lv_subject_get_int(source_subj) == 1;
@@ -1122,8 +1123,7 @@ std::string AmsContextMenu::menu_lane_label(int slot_index) const {
     return lane_label_for(backend_, slot_index);
 }
 
-void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index,
-                      bool open_on_picker) {
+void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_index) {
     if (!parent_screen) {
         spdlog::warn("[AMS] Cannot show slot editor - no parent screen");
         return;
@@ -1136,8 +1136,18 @@ void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_inde
     }
 
     get_ams_edit_overlay().show_for_place(parent_screen, lane_place(slot_index), api,
-                                          open_on_picker ? EditorEvent::Entry::List
-                                                         : EditorEvent::Entry::Holder);
+                                          EditorEvent::Entry::Holder);
+}
+
+void choose_slot_spool(lv_obj_t* parent_screen, int slot_index) {
+    if (!parent_screen) {
+        return;
+    }
+    if (!AmsState::instance().get_backend()) {
+        NOTIFY_WARNING(lv_tr("Multi-Filament System not available"));
+        return;
+    }
+    get_global_spoolman_panel().show_for_place(parent_screen, lane_place(slot_index));
 }
 
 namespace {
@@ -1224,7 +1234,7 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
         break;
 
     case MenuAction::SPOOLMAN:
-        open_slot_editor(host.parent_screen, host.api, slot, /*open_on_picker=*/true);
+        choose_slot_spool(host.parent_screen, slot);
         break;
 
     case MenuAction::SCAN_QR:

@@ -2,40 +2,57 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
-  <styles>
-    <!-- The scrollbar at the list's very edge, in its right padding, clear of the rows. -->
-    <style name="spool_scrollbar_edge" pad_right="0"/>
-  </styles>
   <!-- Main panel container -->
   <view name="spoolman_panel"
         extends="lv_obj" width="#overlay_width_transient" height="100%" align="right_mid" style_border_width="0"
         style_pad_all="0" style_bg_opa="255" style_bg_color="#card_bg" scrollable="false" flex_flow="column">
     <!-- Header Bar with back button -->
-    <header_bar name="overlay_header" z_offset_save_subject="" title="Filament Management">
+    <header_bar name="overlay_header" z_offset_save_subject="" title="My Spools" title_grow="0">
+      <header_bar-title_content>
+        <status_pill name="place_chip" bind_text="spoolman_panel_place" variant="info" radius="9999" pad_hor="#space_sm">
+          <bind_flag_if cond="spoolman_panel_for_place eq 0 or ui_is_portrait eq 1 and ui_breakpoint lt 3" flag="hidden"/>
+        </status_pill>
+      </header_bar-title_content>
       <header_bar-actions>
         <header_action name="btn_add_spool"
-                       icon="plus" text="Add" role="primary" callback="on_spoolman_add_spool_clicked">
+                       icon="plus" text="New Spool" role="primary" callback="on_spoolman_add_spool_clicked">
           <bind_flag_if_eq subject="spoolman_panel_can_add" flag="hidden" ref_value="0"/>
         </header_action>
-        <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked"/>
-        <header_action name="btn_spoolman_settings" icon="cog" callback="on_spoolman_settings_header_clicked">
+        <header_action name="btn_scan_spool" icon="qrcode_scan" callback="on_spoolman_scan_clicked">
           <bind_flag_if_eq subject="spoolman_panel_has_server" flag="hidden" ref_value="0"/>
+        </header_action>
+        <!-- A narrow portrait header has room for two buttons beside the title. Reopening
+             the list reads it again, and Settings opens the server's page. -->
+        <header_action name="btn_refresh" icon="refresh" callback="on_spoolman_refresh_clicked">
+          <bind_flag_if cond="spoolman_panel_for_place eq 1 or ui_is_portrait eq 1 and ui_breakpoint lt 3" flag="hidden"/>
+        </header_action>
+        <header_action name="btn_spoolman_settings" icon="cog" callback="on_spoolman_settings_header_clicked">
+          <bind_flag_if cond="spoolman_panel_for_place eq 1 or spoolman_panel_has_server eq 0 or ui_is_portrait eq 1 and ui_breakpoint lt 3"
+                        flag="hidden"/>
         </header_action>
       </header_bar-actions>
     </header_bar>
+    <!-- A narrow portrait header has no room for the chip beside the title. -->
+    <lv_obj name="place_row"
+            width="100%" height="content" style_pad_all="0" style_pad_left="#space_lg" style_pad_top="#space_xs"
+            style_bg_opa="0" style_border_width="0" scrollable="false" hidden="true">
+      <bind_flag_if cond="spoolman_panel_for_place eq 0 or ui_is_portrait eq 0 or ui_breakpoint ge 3" flag="hidden"/>
+      <status_pill name="place_chip_row"
+                   bind_text="spoolman_panel_place" variant="info" radius="9999" pad_hor="#space_sm"/>
+    </lv_obj>
     <!-- Search Row -->
     <lv_obj name="search_row"
             width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
             style_pad_column="#space_md" style_pad_left="#space_lg" style_pad_right="#space_lg"
             style_pad_top="#space_sm" style_pad_bottom="#space_sm" scrollable="false">
+      <bind_flag_if_eq subject="spoolman_panel_search_shown" flag="hidden" ref_value="0"/>
       <text_input name="search_box"
                   placeholder_text="Search spools..." placeholder_tag="Search spools..." flex_grow="1"
                   style_min_width="120" style_max_height="#input_height" show_clear_button="true"
                   clear_callback="on_spoolman_search_clear">
         <event_cb trigger="value_changed" callback="on_spoolman_search_changed"/>
       </text_input>
-      <lv_dropdown name="location_filter"
-                   height="#input_height" options="" style_min_width="100" style_radius="#border_radius">
+      <lv_dropdown name="location_filter" width="28%" height="#input_height" options="" style_radius="#border_radius">
         <bind_flag_if_eq subject="spoolman_location_filter_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="value_changed" callback="on_spoolman_location_filter_changed"/>
       </lv_dropdown>
@@ -48,10 +65,20 @@
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
       <!-- Spool List (scrollable) - visible when state = SPOOLS (2) -->
       <lv_obj name="spool_list"
-              width="100%" flex_grow="1" style_pad_all="0" style_pad_right="#space_md" scrollable="true"
-              flex_flow="column" style_pad_gap="#space_sm" hidden="true">
-        <style name="spool_scrollbar_edge" selector="scrollbar"/>
+              width="100%" flex_grow="1" style_pad_all="#space_xxs" style_pad_right="#space_md"
+              style_radius="#border_radius" style_pad_gap="#space_xxs" style_bg_color="#elevated_bg" style_bg_opa="255"
+              scrollable="true" flex_flow="column" hidden="true">
         <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="2"/>
+      </lv_obj>
+      <!-- The read failed - visible when state = ERROR (3); a tap reads again. -->
+      <lv_obj name="load_failed"
+              width="100%" flex_grow="1" style_pad_all="0" style_radius="#border_radius" scrollable="false"
+              hidden="true" clickable="true" flex_flow="column">
+        <style name="styles.press_wash" selector="pressed"/>
+        <bind_flag_if_not_eq subject="spoolman_panel_state" flag="hidden" ref_value="3"/>
+        <event_cb trigger="clicked" callback="on_spoolman_retry_clicked"/>
+        <empty_state flex_grow="1"
+                     icon="spoolman" text="Couldn't load spools — tap to retry" clickable="false" event_bubble="true"/>
       </lv_obj>
       <!-- Empty State - visible when state = EMPTY (1) -->
       <empty_state name="empty_state"

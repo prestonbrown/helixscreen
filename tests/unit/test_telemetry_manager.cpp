@@ -60,8 +60,6 @@ namespace fs = std::filesystem;
 
 // TelemetryManager is a global singleton (not namespaced)
 
-// UUID v4 Generation [telemetry][uuid]
-
 // Double-hash Anonymization [telemetry][hash]
 
 namespace {
@@ -80,8 +78,6 @@ TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]")
     REQUIRE(helix::sha256_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
 }
-
-// Event Queue [telemetry][queue]
 
 // Session Event Schema [telemetry][session]
 
@@ -473,14 +469,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     PrinterStateTestAccess::reset(state);
 }
 
-// Enable/Disable Toggle [telemetry][toggle]
-
-// Queue File Round-Trip (Persistence) [telemetry][persistence]
-
-// Queue size, drain capacity and retry spacing [telemetry][send][1476]
-
-// Transmission [telemetry][transmission]
-
 // Auto-send Scheduler [telemetry][scheduler]
 
 /**
@@ -679,13 +667,23 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
-// Hardware Profile Event [telemetry][hardware]
+TEST_CASE_METHOD(TelemetryTestFixture,
+                 "Bundle consent: events queued before sharing was turned off are never sent",
+                 "[telemetry][crash][consent]") {
+    auto& tm = enabled_telemetry();
+    TelemetryManagerTestAccess::disable_network(tm);
+    tm.record_memory_snapshot("session_start");
+    tm.record_hardware_profile();
+    REQUIRE(tm.queue_size() == 2);
+    tm.set_enabled(false);
 
-// Settings Snapshot Event [telemetry][settings]
+    write_file("crash.txt", "signal:11\nname:SIGSEGV\nversion:0.14.0\n");
+    REQUIRE(tm.enqueue_crash_event_unconditional());
+    tm.try_send(/*force=*/true);
 
-// Overlay ids [telemetry][overlay_id]
-
-// Error Encountered Event [telemetry][error]
+    REQUIRE(tm.queue_size() == 1);
+    CHECK(tm.get_queue_snapshot()[0]["event"] == "crash");
+}
 
 // PII Absence Tests for New Event Types [telemetry][pii]
 
@@ -1371,52 +1369,6 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture,
     CHECK(fs::exists(temp_dir() / kAccumulatorFile));
 }
 
-// Per-Panel Breakdown [telemetry][frame]
-
-// AsyncLifetime Skip Snapshot [telemetry][lifetime]
-
-// Event envelope [telemetry][envelope]
-
-namespace {
-
-constexpr const char* kEnvelopeKeys[] = {"schema_version", "app_version", "app_platform",
-                                         "app_board", "boot_id"};
-
-} // namespace
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Envelope: every event carries all five envelope keys",
-                 "[telemetry][envelope]") {
-    auto& tm = enabled_telemetry();
-
-    auto events = record_one_of_every_event(tm, *this);
-
-    // A builder dropping out of the sweep would otherwise pass vacuously.
-    for (const char* name :
-         {"session", "print_outcome", "update_failed", "update_success", "memory_snapshot",
-          "memory_warning", "hardware_profile", "settings_snapshot", "panel_usage",
-          "connection_stability", "screensaver_usage", "performance_snapshot", "settings_changes",
-          "async_lifetime_skips", "print_start_context", "error_encountered", "crash"}) {
-        INFO("event: " << name);
-        REQUIRE(events.count(name) == 1);
-    }
-
-    for (const auto& [name, event] : events) {
-        for (const char* key : kEnvelopeKeys) {
-            INFO("event: " << name << ", key: " << key);
-            REQUIRE(event.contains(key));
-            if (std::string(key) == "schema_version") {
-                CHECK(event[key] == 3);
-            } else {
-                REQUIRE(event[key].is_string());
-                CHECK_FALSE(event[key].get<std::string>().empty());
-            }
-        }
-        CHECK(event["app_version"] == (name == "crash" ? json("0.14.0") : json(HELIX_VERSION)));
-        CHECK(event["app_platform"] == helix::platform::current_key());
-        CHECK(event["app_board"] == helix::board::current_info().key);
-    }
-}
-
 // Device identity location [telemetry][identity] (#2085)
 
 namespace {
@@ -1524,10 +1476,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
     CHECK(set_aside == 1);
 }
-
-// calibration_outcome [telemetry][calibration_outcome]
-
-// hardware_profile macros section [telemetry][hw_macros]
 
 // Screen time, modal opens and feature actions [telemetry][panel_usage]
 

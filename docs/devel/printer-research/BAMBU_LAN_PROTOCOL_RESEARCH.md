@@ -64,7 +64,7 @@ What is worth keeping is in this document, plus its 3MF plate and preview parser
 
 - `print.gcode_state` reports the job state. **Secondhand:** it runs
   `PREPARE → RUNNING → PAUSE → RUNNING → FINISH/FAILED/IDLE` and can skip steps. **Observed:**
-  `PREPARE` and `SLICING` mean a job is starting. A user-cancelled job reports `FAILED`, so
+  `PREPARE` and `SLICING` mean a job is starting. A user-canceled job reports `FAILED`, so
   cancel and failure can only be told apart by correlating the acknowledged `stop`.
 - **Observed:** a new job's first deltas still carry the previous job's progress and layer until
   the reset arrives. Clear progress when a new job starts.

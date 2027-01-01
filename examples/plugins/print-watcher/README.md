@@ -2,10 +2,10 @@
 
 Print-event notifications to ntfy, Discord, Telegram or a generic webhook,
 as one adaptive home tile. The printer's state edges - started, resumed,
-paused, completed, cancelled, failed - become queued POSTs, each built for
+paused, completed, canceled, failed - become queued POSTs, each built for
 the configured service, and the tile shows what was sent and what failed.
 
-The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../docs/devel/PLUGIN_DEVELOPMENT.md)
+The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../../docs/devel/PLUGIN_DEVELOPMENT.md)
 (§13 for translations). This is the `http` permission example, and the
 worked example for a plugin overlay that controls its own settings.
 
@@ -25,7 +25,7 @@ worked example for a plugin overlay that controls its own settings.
 - `helix.printer.watch`: state edges classify into events against the six
   states the screen reports; the filename and progress snapshot rides the
   event, not a later read.
-  An ending (completed, cancelled, failed) needs a print that was running,
+  An ending (completed, canceled, failed) needs a print that was running,
   and the first state reported after the printer connects is a silent
   baseline, so a screen reboot never announces the job it finds on the
   printer.

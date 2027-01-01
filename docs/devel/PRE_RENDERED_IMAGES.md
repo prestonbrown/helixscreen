@@ -32,7 +32,7 @@ The 3D splash composites a full-screen canvas at every class:
 | xlarge | 1280x720 | 768x768 | 1280 × 60% | |
 | ultrawide | 1920x440 | 384x384 | wide and short; its own class, not a tier | |
 
-The 2D logo is centred art rather than a canvas, so it is rendered for a subset -
+The 2D logo is centered art rather than a canvas, so it is rendered for a subset -
 `tiny`, `medium`, `large`, `xlarge`. A class with no logo falls back to scaling the
 PNG, which costs a decode but never fails.
 

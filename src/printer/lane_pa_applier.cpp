@@ -18,6 +18,7 @@
 #include "nozzle_size.h"
 #include "pa_tuning.h"
 #include "print_lifecycle_state.h"
+#include "print_start_inputs.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -37,6 +38,10 @@
 namespace helix::lane_pa {
 
 using helix::ui::observe;
+
+LanePaApplier::LanePaApplier() : footer_reader_(std::make_unique<FileStartFactsLoader>(nullptr)) {}
+
+LanePaApplier::~LanePaApplier() = default;
 
 LanePaApplier& LanePaApplier::instance() {
     static LanePaApplier applier;
@@ -109,10 +114,12 @@ void LanePaApplier::detach() {
     state_observer_.reset();
     preparing_observer_.reset();
     lifetime_.invalidate();
+    footer_reader_->cancel();
     // The next printer says for itself whether it has the companion.
     companion_available_ = false;
     job_.reset();
     job_sets_pa_.reset();
+    reads_out_ = false;
     ++job_generation_;
     seen_.clear();
     config_k_.clear();
@@ -334,6 +341,7 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
     }
     considered_file_ = filename;
     job_.reset();
+    reads_out_ = false;
     if (!companion_available_ || !script_param(filename)) {
         // No table to wait for; the analysis is still read for what the file sets.
         spdlog::debug("[LanePaApplier] No lane table for {}: {}", filename,
@@ -343,36 +351,144 @@ void LanePaApplier::on_job_start(IMoonrakerAPI* api, const std::string& filename
     }
     // From here every way this ends without a table withdraws any the companion still holds:
     // rows a start that never printed left for this same file would otherwise apply.
-    if (file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
+    const bool from_plugin =
+        file_analysis_source(get_printer_state().plugin_status_state().plugin_feature(
                                  kFileAnalysisFeature, kFileAnalysisMinVersion),
-                             filename) != FileAnalysisSource::Plugin) {
-        spdlog::debug("[LanePaApplier] No lane table for {}: no analysis to say what it sets",
+                             filename) == FileAnalysisSource::Plugin;
+    // Without the analysis the file's own footer says what it sets, which only a table needs.
+    if (!from_plugin && (!companion_available_ || !script_param(filename))) {
+        spdlog::debug("[LanePaApplier] No lane table for {}: nothing to say what it sets",
                       filename);
         withdraw_table();
         release_start();
         return;
     }
     const uint64_t generation = ++job_generation_;
+    reads_out_ = true;
+    const uint32_t asked = lv_tick_get();
     const LifetimeToken token = lifetime_.token();
     if (start_gate_) {
         run_after_ms(kTableWaitMs, [gate = start_gate_]() { gate->fire(); });
     }
+    if (!from_plugin) {
+        read_footer(api, filename, asked);
+        return;
+    }
     request_file_analysis(
-        api, filename, [this, token, api, filename, generation](FileAnalysisReply reply) {
-            token.defer("lane_pa::analysis", [this, api, filename, generation,
-                                              reply = std::move(reply)]() {
+        api, filename, [this, token, api, filename, generation, asked](FileAnalysisReply reply) {
+            token.defer("lane_pa::analysis",
+                        [this, api, filename, generation, asked, reply = std::move(reply)]() {
+                            if (generation != job_generation_) {
+                                return;
+                            }
+                            if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
+                                if (companion_available_ && script_param(filename)) {
+                                    read_footer(api, filename, asked);
+                                } else {
+                                    skip_table(filename, "no analysis yet");
+                                }
+                                return;
+                            }
+                            on_analysis(api, filename, *reply.record);
+                        });
+        });
+}
+
+void LanePaApplier::skip_table(const std::string& filename, const char* why) {
+    spdlog::info("[LanePaApplier] No lane table for {}: {}", filename, why);
+    reads_out_ = false;
+    withdraw_table();
+    release_start();
+}
+
+void LanePaApplier::read_footer(IMoonrakerAPI* api, const std::string& filename, uint32_t asked) {
+    const uint64_t generation = job_generation_;
+    FileStartFactsLoader::ScanRequest req;
+    req.file_key = filename;
+    // Not the tools question: its answer is cached against a file version unknown here.
+    req.need.palette = true;
+    req.allow_full_scan = false;
+    FileStartFactsLoader::ScanHooks hooks;
+    hooks.on_footer = [this, api, filename, generation,
+                       asked](const gcode::GcodeFooterSummary& summary, bool) {
+        if (generation != job_generation_) {
+            return;
+        }
+        if (summary.sets_pressure_advance != std::optional<bool>(false)) {
+            skip_table(filename, summary.sets_pressure_advance
+                                     ? "the file sets pressure advance itself"
+                                     : "its footer does not say whether it sets pressure advance");
+            return;
+        }
+        FileAnalysisRecord record;
+        record.sets_pressure_advance = false;
+        for (const int tool : summary.tools_used) {
+            record.tools.emplace_back().tool = tool;
+        }
+        if (lv_tick_elaps(asked) >= kTableWaitMs) {
+            skip_table(filename, "its footer came too late");
+            return;
+        }
+        read_start(api, filename, record, asked);
+    };
+    hooks.on_footer_unanswered = [this, filename, generation](bool) {
+        if (generation == job_generation_) {
+            skip_table(filename, "its footer cannot be read");
+        }
+    };
+    footer_reader_->set_api(api);
+    if (footer_reader_->scan(std::move(req), std::move(hooks)) !=
+        FileStartFactsLoader::ScanStart::Started) {
+        skip_table(filename, "it has no footer to read");
+    }
+}
+
+void LanePaApplier::read_start(IMoonrakerAPI* api, const std::string& filename,
+                               const FileAnalysisRecord& record, uint32_t asked) {
+    constexpr size_t kStartBytes = 64 * 1024;
+    const uint64_t generation = job_generation_;
+    const LifetimeToken token = lifetime_.token();
+    // The replies arrive off the main thread. @p clear: the first commands were read and
+    // none of them is known to set pressure advance.
+    const auto answer = [this, token, api, filename, generation, record, asked](bool clear) {
+        token.defer("lane_pa::start", [this, api, filename, generation, record, asked, clear]() {
+            if (generation != job_generation_) {
+                return;
+            }
+            if (!clear || lv_tick_elaps(asked) >= kTableWaitMs) {
+                skip_table(
+                    filename,
+                    "its first commands set pressure advance, could not be read or came too late");
+                return;
+            }
+            on_analysis(api, filename, record);
+        });
+    };
+    const auto failed = [answer](const MoonrakerError&) { answer(false); };
+    api->files().get_file_metadata(
+        filename,
+        [this, token, api, filename, generation, answer, failed](const FileMetadata& metadata) {
+            const auto window = metadata.start_window(kStartBytes);
+            if (!window || !api->transfers().supports_range_reads()) {
+                answer(false);
+                return;
+            }
+            token.defer("lane_pa::start_window", [this, api, filename, generation, window, answer,
+                                                  failed]() {
                 if (generation != job_generation_) {
                     return;
                 }
-                if (reply.status != FileAnalysisReply::Status::Ready || !reply.record) {
-                    spdlog::info("[LanePaApplier] No lane table for {}: no analysis yet", filename);
-                    withdraw_table();
-                    release_start();
-                    return;
-                }
-                on_analysis(api, filename, *reply.record);
+                api->transfers().download_file_range(
+                    "gcodes", filename, window->offset, window->length,
+                    [answer](const std::string& head) {
+                        answer(!head.empty() &&
+                               gcode::parse_gcode_footer_summary(head).sets_pressure_advance !=
+                                   true);
+                    },
+                    failed);
             });
-        });
+        },
+        failed, /*silent=*/true);
 }
 
 std::optional<float> LanePaApplier::config_k(const std::string& extruder) const {
@@ -387,6 +503,7 @@ std::optional<float> LanePaApplier::filament_k(int spool_id) const {
 
 void LanePaApplier::on_analysis(IMoonrakerAPI* api, const std::string& filename,
                                 const FileAnalysisRecord& record) {
+    reads_out_ = false;
     // What the file sets is the Tune source line's, with or without the companion.
     job_sets_pa_ = record.sets_pressure_advance;
     if (!companion_available_) {
@@ -429,6 +546,13 @@ void LanePaApplier::on_print_state_changed() {
         }
     }
     if (!job_holds_machine(state)) {
+        // Reads still out belong to a job that is over: their answer must load nothing.
+        if (reads_out_) {
+            reads_out_ = false;
+            ++job_generation_;
+            withdraw_table();
+            drop_start();
+        }
         considered_file_.clear();
         job_sets_pa_.reset();
     }

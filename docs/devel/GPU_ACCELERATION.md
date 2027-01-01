@@ -14,13 +14,13 @@ sections below say how much each is worth and what blocks it.
 
 ## The four rungs
 
-LVGL 9.5 offers four ways to put pixels on a DRM screen. They are not
+LVGL offers four ways to put pixels on a DRM screen. They are not
 alternatives - each rung builds on the one below.
 
 | Rung | What it does | State here |
 |------|--------------|-----------|
 | `lv_draw_sw` into a dumb buffer | CPU rasterizes, kernel scans out | **ships** |
-| `lv_draw_sw` into a GBM/EGL surface | CPU rasterizes, GPU composites and presents | **ships on `pi`**, probe-gated |
+| `lv_draw_sw` into a GBM/EGL surface | CPU rasterizes, GPU composites and presents | **ships on `pi` and `pi32`**, probe-gated |
 | `lv_draw_nanovg` | GPU rasterizes widgets | **broken upstream**, see below |
 | `lv_draw_opengles` | GPU rasterizes, different unit | not evaluated |
 
@@ -94,7 +94,7 @@ is roughly 50 MiB of shared, file-backed library text.
 builds the 3D gcode viewer into it, so `libEGL`, `libGLESv2` and `libgbm` are on
 both binaries' `ldd` output (SDL builds, `x86-desktop` included, link none of
 them: the renderer resolves GLES2 from SDL's context at runtime), and the two files differ by 56 bytes. Whether it
-pays Mesa's residency therefore depends only on whether GL initialises. On the
+pays Mesa's residency therefore depends only on whether GL initializes. On the
 Pi 5 it does, unprompted, within 100 s of boot: the DRM process already holds
 `libLLVM` resident and maps `/dev/dri/card1`. On the Pi 3B it does not, with
 zero `libLLVM` mappings.
@@ -103,7 +103,7 @@ So the Pi 5's +16 MB is not a cheaper GPU path. It is a board that had already
 paid for Mesa on the rung below. **The durable cost of the EGL rung is the
 anonymous delta, +11 to +21 MiB, on all three boards and both GPU families.** The rest is shared library text, which the
 kernel evicts under pressure and which the DRM rung pays too the moment anything
-initialises GL.
+initializes GL.
 
 Reproduce with `tools/drm_gpu_probe.c` (build instructions in its header) for
 plane masks and renderer strings, then an A/B of `ENABLE_OPENGLES=no|yes`.
@@ -427,7 +427,7 @@ so the same cap holds them in thinner bands (`plan_capped_still`).
 
 ## nanovg: why it is unusable
 
-Three independent defects, all upstream in LVGL 9.5. The first alone is
+Three independent defects, all upstream (found on LVGL 9.5). The first alone is
 disqualifying.
 
 ### 1. It corrupts rendering whenever more than one layer is alive

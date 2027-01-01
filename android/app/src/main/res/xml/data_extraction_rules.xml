@@ -13,6 +13,8 @@
         <!-- Identity and state that belong to this device, not to the user -->
         <exclude domain="file" path="data/config/telemetry_device.json"/>
         <exclude domain="file" path="data/config/telemetry_queue.json"/>
+        <exclude domain="file" path="data/config/telemetry_deletion.json"/>
+        <exclude domain="file" path="data/config/telemetry_deletion_test.json"/>
         <exclude domain="file" path="data/config/telemetry_snapshot.json"/>
         <exclude domain="file" path="data/config/crash.txt"/>
         <exclude domain="file" path="data/config/crash_1.txt"/>
@@ -41,6 +43,8 @@
         <!-- Identity and state that belong to this device, not to the user -->
         <exclude domain="file" path="data/config/telemetry_device.json"/>
         <exclude domain="file" path="data/config/telemetry_queue.json"/>
+        <exclude domain="file" path="data/config/telemetry_deletion.json"/>
+        <exclude domain="file" path="data/config/telemetry_deletion_test.json"/>
         <exclude domain="file" path="data/config/telemetry_snapshot.json"/>
         <exclude domain="file" path="data/config/crash.txt"/>
         <exclude domain="file" path="data/config/crash_1.txt"/>

@@ -54,7 +54,7 @@ The invariant: **vendor JSON schemas are translated to the generic `ChamberHeate
 |------|---------|
 | `include/chamber_heater_backend.h` | Backend interface + registry API: `ChamberHeaterDiagnostics` (the only shape subjects/UI see), `match()`, `backend_by_id()`, `required_status_objects()` |
 | `src/printer/chamber_heater_backend_generic.cpp` | Generic keyword backend + the registry itself (`registry()`, `match()`, `backend_by_id()`) and the keyword-confidence tiers |
-| `src/printer/chamber_heater_backend_dragonbreath.cpp` | DragonBreath appliance backend: 24-field `dragonbreath` status parse, `DRAGONBREATH_RESET`, filter pin, 60°C conservative cap. Schema verified live on the U1 rig 2026-08 |
+| `src/printer/chamber_heater_backend_dragonbreath.cpp` | DragonBreath appliance backend: `dragonbreath` status parse, `DRAGONBREATH_RESET`, filter pin, 60°C conservative cap. Schema verified live on the U1 rig 2026-08 |
 | `src/printer/chamber_heater_backend_panda_breath.cpp` | Panda Breath backend (stock firmware): heater, 60°C fallback ceiling, link state and which control loop holds the heater. No fault surface, no filtration speed, no element temperature |
 | `include/chamber_heater_assignment.h` | `chamber::resolve_heater()` and `chamber::resolve_sensor()`: the one rule for which chamber heater and which chamber sensor the printer has, given each role's "auto" / "none" / named-object assignment |
 | `src/printer/printer_discovery_parse.cpp` | `try_set_chamber_heater` lambda in `parse_objects()` - first registry consult, records backend id + diagnostics object + filter pin on discovery |
@@ -63,9 +63,9 @@ The invariant: **vendor JSON schemas are translated to the generic `ChamberHeate
 | `src/printer/chamber_heater_assignment.cpp#apply_resolution` | The wiring block, called from `PrinterState::set_hardware`: resolves the heater and sensor, then gates both the diagnostics source and the TemperatureController action surface on resolved-heater == discovery-pick |
 | `src/temperature/temperature_controller.cpp` | `set_chamber_actions()`, `reset_chamber_fault()`, `set_chamber_filter_fan()`, and the `ensure_limits()` ceiling fallback |
 | `ui_xml/temp_graph_overlay.xml` | Where the diagnostics render: always inside the chamber card, at every size. Landscape is the right column's `chamber_display_card` (fault banner via the shared component, hairline, element row, filter-fan row with a `ui_switch`), compacted at micro landscape (480x272) with a smaller temp readout and tighter padding; portrait is a full-width band between the chart and the preset buttons. The card's border goes `#danger` while faulted/inhibited/offline, and nothing about the heater ever renders under the chart |
-| `ui_xml/components/chamber_fault_banner.xml` | Shared one-row banner: reason text (or "Heater offline") plus a compact Reset that hides while the device is offline. Instantiated by both orientation branches of the chamber card; each ships it and the banner self-hides while healthy |
+| `ui_xml/components/chamber_fault_banner.xml` | Shared one-row banner: reason text (or "Heater offline") plus a compact Reset that hides while the device is offline. Instantiated by both orientation branches of the chamber card and by the print-status panel's printer tile (`ui_xml/components/print_status_printer_tile.xml`); each ships it and the banner self-hides while healthy |
 | `ui_xml/components/chamber_dryer_row.xml` | Shared one-row dryer control on the chamber card: Start Drying while idle, the live temp against the target plus the countdown and Stop while a cycle runs. Hidden unless `printer_has_chamber_dryer` |
-| `src/ui/filament/ui_chamber_dryer_modal.cpp` + `ui_xml/chamber_dryer_modal.xml` | The start modal: the shared drying presets labelled as the dryer will run them, and the bed-assist switch |
+| `src/ui/filament/ui_chamber_dryer_modal.cpp` + `ui_xml/chamber_dryer_modal.xml` | The start modal: the shared drying presets labeled as the dryer will run them, and the bed-assist switch |
 | `src/mock/moonraker_client_mock_temperature.cpp`, `src/mock/moonraker_client_mock_discovery.cpp` | Mock chamber backend shape (`HELIX_MOCK_OBJECTS` dragonbreath trio), registry-based chamber-status key |
 | `tests/unit/test_chamber_*.cpp` | Backend match/parse, subjects, ceiling, actions, discovery, mock - tags under `[chamber]` |
 
@@ -180,7 +180,7 @@ generic kinds above; they are deliberately not subjects, so nothing can bind a v
 | `chamber_heater_fault_reason_text` | string | Translated phrase for the backend's generic `FaultReason` kind ("" when none) - what the banner binds |
 | `chamber_heater_offline` | int 0/1 | Device unreachable on its own link. 1 only on an engaged "not connected" report; a backend with no link state (generic) leaves it 0 - unknown is not offline. While 1 the card banners the offline message and hides Reset (`DRAGONBREATH_RESET` cannot reach a device that is not answering). The vendor `protocol_error` string behind a link drop is log-only, and so is the raw vendor fault code |
 | `chamber_heater_externally_controlled` | int 0/1 | Another controller is driving the heater (display-only, see below) |
-| `chamber_heater_element_temp_text` | string | Heating-element temp ("--" = unknown). The number stays a private member: nothing graphs, thresholds or colours the element, so no int subject is registered |
+| `chamber_heater_element_temp_text` | string | Heating-element temp ("--" = unknown). The number stays a private member: nothing graphs, thresholds or colors the element, so no int subject is registered |
 | `chamber_filter_fan_percent_text` | string | Filtration-fan speed ("--" = unknown). The number stays a private member, as with the element temp |
 | `chamber_filter_fan_requested` | int | Our output_pin request (-1 unknown / 0 / 1) - what the toggle click inverts |
 | `chamber_filter_fan_device_driven` | int 0/1 | Device runs the fan on its own (heater warmup / thermal purge); the card badges the readout and disables the switch |
@@ -190,6 +190,7 @@ generic kinds above; they are deliberately not subjects, so nothing can bind a v
 | `printer_has_chamber_element_temp` | int 0/1 | Capability: element readout column, from the backend's `reports_element_temp()` |
 | `chamber_dryer_active` | int 0/1 | A drying cycle is running on the appliance |
 | `chamber_dryer_text` | string | The running cycle's readout, "41/55°C  3:12 left" ("" when idle): live chamber temp against the cycle's target, then the appliance's own countdown |
+| `chamber_dryer_reported` | int 0/1 | The appliance has reported whether it is drying on this connection; the home dryer widget reads it when tracking a cycle |
 | `printer_has_chamber_dryer` | int 0/1 | Capability: the dryer row, from the backend's `dryer_capabilities().supported` |
 | `chamber_heater_command_rejected` | int 0/1 | The heater turned down the last target we sent and has not taken one since (see "Refused Targets") |
 | `printer_has_chamber_target_route` | int 0/1 | Capability: the backend names a set-target route around the gcode queue (`set_target_method()`) |
@@ -274,8 +275,8 @@ follows with `TEMPERATURE_WAIT` on the chamber waits forever.
   reported target (else the last chamber target this app sent, else the waiting command's
   own temperature), stays open and shows the route's outcome; it is hidden without a target
   or a route. Keep waiting dismisses.
-- **Which wait, which cancel.** The prompt reads the line the print is executing
-  (`virtual_sdcard.file_position`, then a 256-byte range before it) with
+- **Which wait, which cancel.** The prompt reads the line the print is executing (a 256-byte
+  range of the file starting at `virtual_sdcard.file_position`) with
   `classify_wait_line()` (`include/gcode_wait_line.h`). They end differently, so `chamber_cancel_path()` picks
   Cancel print's sequence:
 
@@ -289,8 +290,8 @@ follows with `TEMPERATURE_WAIT` on the chamber waits forever.
   no file read.
 - **Banner.** `chamber_fault_banner` shows the rejection when nothing faulted is behind it,
   with Retry when the backend has a route (`printer_has_chamber_target_route`). Retry sends
-  by the route; gcode only when no job holds the machine. The banner is on the
-  print-status panel at MEDIUM and up.
+  by the route; gcode only when no job holds the machine. The banner is also on the
+  print-status panel's printer tile, at every screen size.
 
 ---
 
@@ -325,7 +326,7 @@ HELIX_MOCK_OBJECTS="heater_generic dragonbreath dragonbreath output_pin dragonbr
 ./build/bin/helix-tests "[chamber][actions]" # fault reset + filter fan gcode
 ```
 
-Per-file: `test_chamber_heater_backend.cpp` (match/parse), `test_printer_discovery.cpp` (discovery hook, keyword ranking), `test_chamber_diagnostics_subjects.cpp`, `test_chamber_ceiling_actions.cpp`, `test_chamber_panel_diagnostics.cpp`, `test_chamber_temperature.cpp`, `test_chamber_air_modes.cpp`.
+Per-file: `test_chamber_heater_backend.cpp` (match/parse), `test_printer_discovery.cpp` (discovery hook, keyword ranking), `test_chamber_diagnostics_subjects.cpp`, `test_chamber_command_rejection.cpp`, `test_chamber_ceiling_actions.cpp`, `test_chamber_panel_diagnostics.cpp`, `test_chamber_temperature.cpp`, `test_chamber_air_modes.cpp`.
 
 ---
 
@@ -465,8 +466,8 @@ only end signal.
 **Bed assist.** `start_chamber_drying(..., heat_bed)` also sets the bed to
 `chamber_dryer_bed_assist_c()`: 70°C, capped at the bed's ceiling. Spools may sit on
 the bed during a run, and a spool in contact with the bed must not be held above its
-drying temperature: plastic spool flanges soften around 60-70°C. A separate on-bed
-drying mode, with the spool deliberately placed on the plate, is being designed. The controller
+drying temperature: plastic spool flanges soften around 60-70°C. Drying a spool placed
+on the bed on purpose is a separate feature ([BED_DRYING.md](BED_DRYING.md)). The controller
 observes `chamber_dryer_active` and turns the bed off when the cycle ends on the
 appliance's side (only after it has seen the cycle running, so the idle frames
 before the appliance picks up the start end nothing), on Stop, and on a refused

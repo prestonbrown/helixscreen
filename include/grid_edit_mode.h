@@ -509,6 +509,8 @@ class GridEditMode {
     void destroy_selection_chrome();
     void remove_selected_widget();
     void configure_selected_widget();
+    /// Re-create the tile whose configuration changed; it comes back selected.
+    void rebuild_configured_tile(const std::string& widget_id);
 
     /// What the last trash removal took off the grid, held for its toast's
     /// Undo: the entry as it was (config and rectangle), and the page it sat on.

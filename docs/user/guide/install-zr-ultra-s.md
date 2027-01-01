@@ -112,6 +112,12 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --uninstall
 
 This removes HelixScreen and turns the stock screen back on. Klipper goes first for the reason given above. See [Uninstalling](../INSTALL.md#uninstalling) for what is kept.
 
+## If Something Goes Wrong
+
+- **The printer stays "not ready" after a restart:** see [Make Klipper start at boot](#make-klipper-start-at-boot).
+- **The install failed:** read the [installer log](installer-reference.md#installer-log).
+- **Anything else:** see [Troubleshooting](../TROUBLESHOOTING.md) or send a [debug bundle](settings/help-about.md#upload-debug-bundle).
+
 ## See Also
 
 - [Supported Printers: WonderMaker ZR Ultra-S](supported-printers.md#wondermaker-zr-ultra-s): what works on this printer

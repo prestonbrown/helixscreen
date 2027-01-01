@@ -61,7 +61,7 @@ After you change **Connection Type**, the card says **Apply to see the label siz
 
 **An address the printer can't use.** **Address** takes an IP address or a host name, nothing else: no `http://`, no port after a colon, no brackets around an IPv6 address. If an address saved earlier doesn't fit that, both the printer's page and the card show **This address is not one the printer can use. Enter an IP address or a host name.** The printer keeps the old address until you enter a new one.
 
-**Labels print on their own.** When a label printer is set up, HelixScreen prints a label for every new spool you add to Spoolman, without asking. So changing **Address** decides where those labels go from then on. Every label print shows where it went: **Printing label on 192.168.1.50...**
+**Where new labels go.** When you add a spool to Spoolman with **Print label** ticked, its label goes to this printer. So changing **Address** decides where those labels go from then on. Every label print shows where it went: **Printing label on 192.168.1.50...**
 
 ---
 

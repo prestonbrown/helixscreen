@@ -2669,6 +2669,7 @@ endef
 define release-strip-pii
 	@rm -f $(1)/config/telemetry_device.json \
 	       $(1)/config/telemetry_queue.json \
+	       $(1)/config/telemetry_deletion*.json \
 	       $(1)/config/tool_spools.json \
 	       $(1)/config/filament_slot_overrides.json \
 	       $(1)/config/user_filaments.json \

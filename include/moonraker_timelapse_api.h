@@ -83,19 +83,6 @@ class MoonrakerTimelapseAPI : public helix::ITimelapseAPI {
                                 ErrorCallback on_error) override;
 
     /**
-     * @brief Update timelapse settings
-     *
-     * Configures the Moonraker-Timelapse plugin with new settings.
-     * Changes take effect for the next print.
-     *
-     * @param settings New settings to apply
-     * @param on_success Success callback
-     * @param on_error Error callback
-     */
-    void set_timelapse_settings(const TimelapseSettings& settings, SuccessCallback on_success,
-                                ErrorCallback on_error) override;
-
-    /**
      * @brief Enable or disable timelapse for current/next print
      *
      * Convenience method to toggle just the enabled state without

@@ -3,6 +3,7 @@
 #include "platform_capabilities.h"
 #include "theme_manager.h"
 
+#include <algorithm>
 #include <lvgl.h>
 
 namespace helix {
@@ -168,7 +169,8 @@ void configure_input_bg(lv_style_t* s, const ThemePalette& p) {
     lv_style_set_border_color(s,
                               helix::field_outline_color(p.text_subtle, p.screen_bg, p.overlay_bg,
                                                          p.card_bg, p.elevated_bg));
-    lv_style_set_border_width(s, p.border_width);
+    // The outline is all there is to see of a field, so a borderless theme still draws it.
+    lv_style_set_border_width(s, std::max(p.border_width, 1));
     lv_style_set_border_opa(s, LV_OPA_COVER);
     lv_style_set_radius(s, p.border_radius);
     lv_style_set_text_color(s, p.text);

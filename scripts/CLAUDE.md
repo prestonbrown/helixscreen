@@ -23,6 +23,10 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `device-env-set.sh` | Set one `KEY=VALUE` in a deployed device's `helixscreen.env` over ssh |
 | `device-env-set-remote.sh` | The on-device half of `device-env-set.sh`, piped to `sh -s` (BusyBox-safe) |
 | `deploy-stop-app-remote.sh` | On-device stop step of `deploy-common`: stops the units, refuses to kill a respawning one |
+| `device-profile.sh` | Ask a device which platform profile the installer would choose; the deploy targets in `mk/cross.mk` use it |
+| `snapmaker-u1-setup-autostart.sh` | Run on a Snapmaker U1: make HelixScreen start at boot instead of the stock UI |
+| `touch-diag.sh` | Dump touch input diagnostics on a device (`[/dev/input/eventN]`) |
+| `extract-panel-seed.sh` | Save a live device's home widget layout as a preset seed under `assets/config/panel_widgets/` |
 
 ### Release & Packaging
 | Script | Purpose |
@@ -54,6 +58,11 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `lib/pq_sign.sh` | The `.pqsig` post-quantum signer and key-line helpers (OpenSSL 3.5); sourced by the signing scripts |
 | `gen-pq-release-keys.sh` | Offline: a release or dev key's ML-DSA-87 and SLH-DSA-SHAKE-128f halves, their `.github/release-pq*.pub` and the header literal |
 | `generate-upload-keystore.sh` | One-time Android upload keystore generation; output in `~/.android-keystore/`, never the tree |
+| `release-channel.sh` | Which update channels a tag publishes to, from the `RELEASE_CHANNEL` file |
+| `release-make-latest.sh` | Whether a release becomes GitHub's "latest": only a non-prerelease that outranks the current one |
+| `check-esp32-manifest.sh` | Fail a release whose manifest does not list every ESP32 zip and image with its own sha256 |
+| `verify-dry-run-release.sh` | Check that what a `release.yml` dry run published agrees with itself and stays in the dry-run prefix |
+| `serve-local-update.sh` | Build, sign and serve a package over HTTP to test self-update end to end |
 
 ### Performance Measurement
 | Script | Purpose |
@@ -63,6 +72,40 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
 | `hotcode.py` | Hot-code ordering for the armv7 and mips links: device trace to hot list, list to linker script, link coverage (warns, never fails). |
 | `hotcode-device.sh` | On-printer half of hot-code ordering (piped to `sh -s`): the idle text trace, the steady-state refault check, major-fault samples |
+
+### Build Steps
+| Script | Purpose |
+|--------|---------|
+| `pick-fast-linker.sh` | Picks mold, lld or neither for a native build (Makefile and `check-deps.sh`) |
+| `build-dir-mount.sh` | Prints the real path of a symlinked `build/`, so a container can mount it |
+| `ninja-jobserver.sh` | Fetches a pinned ninja that can join the make jobserver, for idf.py builds in `pool-docker.sh` |
+| `parallel-jobs-file.sh` | GNU parallel wrapper that lets `make test-shell` follow the job pool's growing job count |
+| `merge_compile_commands.py` | Merges per-object compile-command fragments into `compile_commands.json` |
+| `gen-git-hash.sh` | Writes the generated git hash header |
+| `gen-contributors.sh` | Writes the generated contributors header from `CONTRIBUTORS.txt`, or git history |
+| `gen-xml-names.sh` | Writes the list of XML widget names that telemetry keys are hashed from |
+| `gen_theme_tokens.py` | `make regen-tokens`: the theme token table from `ui_xml/*.xml`; `--check` |
+| `gen_scrub_rules.py` | `make regen-scrub-rules`: the crash worker's scrub rules as a C++ header; `--check` |
+| `gen_lvgl_event_codes.py` | `make regen-lvgl-event-codes`: LVGL's event enum into the crash worker's name table; `--check` |
+| `import_orca_filaments.py` | `make regen-filaments`: temperatures and densities from the OrcaSlicer filament library |
+| `regen_zoneinfo.sh` | Regenerates the shipped timezone subset in `assets/zoneinfo/` from the timezone table |
+| `gen_android_tv_banner.py` | Renders the Android TV launcher banner from the logo |
+| `gen-packaging-manifest.sh` | Lists the directories a package ships (Android extractor, `mk/cross.mk`) |
+| `minify_xml_tree.py` | Minifies a staged copy of `ui_xml/` for release packaging |
+| `ustreamer/build-ustreamer-k2.sh` | Cross-builds the static camera server for the K2, inside its toolchain image |
+| `yocto-docker.sh` | Builds the tree inside the OpenCentauri Yocto environment for the Centauri Carbon |
+
+### ESP32 (K-Touch) Build
+| Script | Purpose |
+|--------|---------|
+| `esp32_stage_assets.py` | Stages the asset partition tree (minified XML, config, printer images) and prints sizes |
+| `esp32_pack_assets.py` | Packs the staged tree into the frogfs `storage` image and gates on the partition size |
+| `esp32_printer_images.py` | Downscales and quantizes the subset of printer pictures the firmware ships |
+| `esp32_check_asset_staleness.py` | Fails a firmware build whose packed asset image is older than its sources |
+| `check_esp32_size.py` | Fails CI when the app image or static DRAM outgrows its budget, or links a banned library |
+| `esp32_regen_compressed_fonts.sh` | Compressed copies of the LVGL fonts for the firmware (run by `make regen-fonts`) |
+| `esp32_build_debug_heap.sh` | Builds the firmware with heap poisoning in its own directory and keeps the matching ELF |
+| `esp32_ws_chaos_proxy.py` | TCP proxy that drops the connection on demand, to soak-test reconnect |
 
 ### Asset Generation (`make regen-*`)
 | Script | Purpose |
@@ -105,15 +148,17 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `translations/locale_variants.py` | Regional variants (`en-GB`): base language, the merged pack, inherited coverage |
 | `translations/plural_forms.py` | `translations/plurals/<locale>.yml`: the plural forms beside each locale file's `other` form, out of Weblate's reach |
 | `translations/yaml_manager.py` | Edits locale YAMLs by line splice, never a re-dump; refuses duplicate keys |
-| `translations/` | Python package: extractor, YAML manager, coverage, glossary, CLI |
 
 **Terminology:** reuse the term `translations/GLOSSARY.md` pins (`make translation-glossary`), and `grep` the locale before coining one. A changed canonical term goes into `GLOSSARY_GROUPS` (`translations/glossary.py`), then regenerate.
 
 ### Telemetry & Crash Analysis
 | Script | Purpose |
 |--------|---------|
-| `telemetry-pull.sh` | Pull events from telemetry worker API. Needs `HELIX_TELEMETRY_ADMIN_KEY` |
+| `telemetry-pull.sh` | Pull events from telemetry worker API. Needs `HELIX_TELEMETRY_ADMIN_KEY`; shares the deletion job's lock |
 | `telemetry-analyze.py` | Adoption, reliability, crash metrics. Output: terminal/JSON/HTML |
+| `telemetry-totals.py` | Monthly totals from the local mirror, the counts kept after raw events age out; `--check` recounts |
+| `telemetry-daily.sh` | The daily run: deletion job (with the mirror trim), then monthly totals; dry unless `--apply`. Units in `scripts/systemd/` |
+| `telemetry-deletions.py` | Daily job: carry out deletion requests (event files, debug bundles, mirror copies); dry run unless `--apply`. Tests: `tests/python/test_telemetry_deletions.py` |
 | `telemetry-printer-profiles.py` | Printer detection analysis: model distribution, name clustering, candidate heuristics, DB validation |
 | `telemetry-update-printer-db.py` | Interactive `printer_database.json` updater from a profile analysis |
 | `telemetry-printer-issues.py` | Weekly Action: one GitHub issue per undetected hardware cluster of 5+ devices |
@@ -172,7 +217,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_esp32_stub_coverage.py` | Fail on a virtual or constructor the firmware links that only an excluded file defines; `ESP32_STUB_OK` |
 | `check_overlay_boilerplate.py` | Shrink-only ratchet on overlay boilerplate `OverlayBase` replaces |
 | `check_duplicate_xml_names.py` | Fail on a widget `name=` used twice in one XML file |
-| `check_xml_rules.py` | One table of rules over `ui_xml/`, a run reading each file once: `header-actions`, `overlay-width`, `icon-names`, `responsive-token-scope`, `modal-chrome-budget`, `dialog-content`, `shipped-spacing-tokens`. Runs as `qc_xml_rules` on every commit: at a commit on the XML written from the index, six rules. Meta-tests: `tests/shell/test_xml_rules_gate.bats` and one file per rule (`test_<rule>_gate.bats`) |
+| `check_xml_rules.py` | One table of rules over `ui_xml/`, a run reading each file once: `footer-actions`, `header-actions`, `overlay-width`, `icon-names`, `responsive-token-scope`, `modal-chrome-budget`, `dialog-content`, `shipped-spacing-tokens`. Runs as `qc_xml_rules` on every commit: at a commit on the XML written from the index, all but `footer-actions` and `shipped-spacing-tokens`. Meta-tests: `tests/shell/test_xml_rules_gate.bats` and one file per rule (`test_<rule>_gate.bats`) |
 | `check_raw_this_queue_update.py` | Ratchet on `queue_update([this, ...])` in `src/` |
 | `check_head_labels.py` | Fail on a head named by a G-code tool number or mounted by a raw `T<n>` in `src/ui` and `src/printer`; `HEAD_LABEL_OK`. Gated as `qc_head_labels` |
 | `check_hardcoded_pixels.py` | Ratchet on raw pixel literals where a design token belongs; over the baseline warns |
@@ -197,7 +242,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_workflow_submodules.py` | Fail on a workflow running the shell suite without submodules and patches |
 | `check_vendor_branches.py` | Ratchet: generic code must not branch on a vendor |
 | `check_hold_ends_press.py` | Fail on a `long_pressed` handler that neither ends its press nor opts out |
-| `check_hand_rolled_swatch.py` | Ratchet on colour swatches drawn by hand instead of the swatch painter |
+| `check_hand_rolled_swatch.py` | Ratchet on color swatches drawn by hand instead of the swatch painter |
 | `check_growth_ratchets.py` | A branch does not add global access or active-instance pointers, or setting rows past `tests/ceiling.tsv` |
 | `check_layering.py` | The layer map; `qc_layering` fails a cleared include pair's return |
 | `code_lint.sh` | The tree-wide code lints too small for a script of their own |
@@ -214,6 +259,27 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_no_mocks.py` | The land-gate `no-mocks` row: mock code a packaged binary would carry |
 | `esp32_syntax_check.py` | `-fsyntax-only` of every firmware unit a commit range reaches, in the IDF image; by hand only, CI's `esp32-build` is the gate |
 | `check_toolhead_census.py` | Every ui_xml control that moves the machine carries its lock (rows: `toolhead_census.txt`) |
+| `check_android_asset_staging.py` | Fail on a tracked file in, or a build rule writing into, the Gradle-owned `android/app/src/main/assets/` |
+| `check_bats_inert_assertions.py` | Ratchet on bats assertions bash 3.2 ignores (`[[ ]]` / `(( ))` before the last line) |
+| `check_font_tier_coverage.py` | Fail if a platform compiles a font guard whose face its `FONT_TIERS` does not build |
+| `check_imperative_ui.py` | Ratchet on C++ driving XML widgets directly; `DECLARATIVE_OK` |
+| `check_l081_anti_pattern.py` | Fail on `token.expired()` then `this` access on a background thread; `L081_OK` |
+| `check_namespace_compliance.py` | Ratchet on declarations outside `helix::`; `NAMESPACE_OK` |
+| `check_panel_widget_scrollable.py` | Ratchet on home widget `<lv_obj>`s that do not state `scrollable` |
+| `check_plugin_i18n_shadow.py` | Fail on a plugin translation entry the app catalog already has |
+| `check_subscription_null_safety.py` | Fail on unguarded `.value()` / `.get<T>()` on subscribed status JSON; `JSON_CONST_OK` |
+| `check_target_specific_override.py` | Fail on a target-specific flag rule without `override` |
+| `check_test_mirrors.py` | Fail on a test that asserts against its own copy of production code; `TEST_MIRROR_OK` |
+| `check_test_tautology.py` | Fail on an assertion that cannot fail; `TEST_TAUTOLOGY_OK` |
+| `check_test_widget_registry.py` | Fail when test code registers a production XML widget name |
+| `check_timer_destructor_cancel.py` | Fail on a class that cancels its `lv_timer_t*` but not from the destructor; `TIMER_DTOR_OK` |
+| `check_todo_markers.py` | Count work markers in comments against a baseline |
+| `check_tool_labels.sh` | Fail on a tool or lane number formatted by hand; `DISPLAY_NUMBERING_OK` |
+| `check_translation_identity.py` | Fail if an English translation value differs from its key |
+| `check_wifi_pii_logging.py` | Fail on SSIDs, BSSIDs or MACs logged above trace; `PII_OK` |
+| `check_x11_macro_collisions.py` | Fail on an identifier that collides with an X11 macro; `X11_MACRO_OK` |
+| `qc_timing.py` | Runs `quality-checks.sh` and prints each check's share of the time |
+| `ci-docs-only.sh` | Whether a push may skip compile jobs: documentation only, on a base whose Build run passed |
 | `check_theme_artifacts.py` | Fail if the generated theme token table or its golden is stale; `--write-table PATH` writes the table the index's tokens render, for the commit hook to stage |
 | `check_old_toolchain.py` | Syntax-check `src/` against the older cross toolchains' compiler (g++-10) |
 | `perf_budget_gate.py` | A raised printer budget needs Preston's approval line |
@@ -243,6 +309,13 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `esp32_logtok_db.py` | Firmware build step: the token database of an ELF's tokenized log strings |
 | `generate-test-data.py` | Generate mock test data for test suites |
 | `test_clean_shutdown.sh` | Verify clean shutdown behavior |
+| `smoke-headless.sh` | Boots the real binary headless, drives a few panels and shuts down; run by `build.yml` |
+| `cov_diff.py` | `make cov-diff`: changed lines the suite never executes |
+| `covmap_run.sh` | Builds with per-case coverage and runs every case once |
+| `test_covmap.py` | From `covmap_run.sh` output: which cases reach code no other case does |
+| `extract_mock_replay.py` | Turns a captured K1C print log into a mock replay script |
+| `snapmaker-capture-filament.py` | Records a U1's per-tool filament signals across a load and unload |
+| `snapmaker-capture-pause.py` | Records a U1's pause signals the moment a print pauses |
 | `afc-test.sh` | AFC live smoke test against a real printer |
 | `plugin-state-snapshot.sh` | Read-only record of what a plugin install or uninstall touches on a printer |
 | `plugin-host-matrix.sh` | Plugin install/uninstall against real Moonrakers in containers, per printer layout |
@@ -281,6 +354,7 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `benchmark_neon.sh` | NEON SIMD performance benchmarks |
 | `add-spdx-headers.sh` | Add SPDX license headers to source files |
 | `debug-ad5m-boot.sh` | AD5M boot diagnostics. `--boot` saves to persistent log |
+| `helix-dev-timing.py` | Derives a build and test time ledger from session transcripts |
 
 ### Cloud Sessions
 | Script | Purpose |

@@ -49,6 +49,7 @@
 #include "ui_nav.h"
 #include "ui_notification_badge.h"
 #include "ui_overlay_temp_graph.h"
+#include "ui_pa_pattern.h"
 #include "ui_pa_tower.h"
 #include "ui_panel_home.h"
 #include "ui_panel_settings.h"
@@ -491,6 +492,7 @@ void register_xml_components() {
     // Heater calibration is not in the ESP32 cut, and a reference here would link it.
     helix::ui::register_heater_response_sketch_widget();   // before the heater calibration XML
     helix::ui::register_pa_tower_widget();                 // before the pressure advance tuner XML
+    helix::ui::register_pa_pattern_widgets();              // before the pressure advance test XML
     helix::ui::register_tip_forming_sketch_widgets();      // before the tip forming tuner XML
     helix::ui::register_rotation_distance_sketch_widget(); // before the rotation distance XML
     helix::ui::register_skew_ring_sketch_widget();         // before the skew ring XML

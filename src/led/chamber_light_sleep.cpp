@@ -36,6 +36,7 @@ void ChamberLightSleepFollower::schedule_look() {
 }
 
 void ChamberLightSleepFollower::on_screen_in_use(bool in_use) {
+    in_use_ = in_use;
     if (!in_use) {
         if (!ports_.enabled()) {
             return;
@@ -53,18 +54,39 @@ void ChamberLightSleepFollower::on_screen_in_use(bool in_use) {
         armed_ = false;
         ports_.cancel();
     }
-    if (held_light_.empty()) {
+    give_back(/*fade=*/true);
+}
+
+void ChamberLightSleepFollower::owe(const std::string& light, const LightLook& look) {
+    held_light_ = light;
+    held_look_ = look;
+    on_printer_update();
+}
+
+void ChamberLightSleepFollower::on_printer_update() {
+    if (in_use_) {
+        give_back(/*fade=*/false);
+    }
+}
+
+void ChamberLightSleepFollower::give_back(bool fade) {
+    if (held_light_.empty() || !ports_.can_restore()) {
+        return;
+    }
+    const PowerState power = ports_.power(held_light_);
+    if (power == PowerState::Unknown) {
         return;
     }
     const std::string light = std::move(held_light_);
     held_light_.clear();
-    if (ports_.power(light) != PowerState::Off) {
+    ports_.save_owed({}, {});
+    if (power != PowerState::Off) {
         spdlog::debug("[ChamberLightSleep] {} changed while the screen was not in use; leaving it",
                       light);
         return;
     }
     spdlog::info("[ChamberLightSleep] Screen back in use; restoring {}", light);
-    ports_.restore(light, held_look_);
+    ports_.restore(light, held_look_, fade);
 }
 
 void ChamberLightSleepFollower::on_setting_changed() {
@@ -108,6 +130,7 @@ void ChamberLightSleepFollower::fire() {
                  light);
     held_light_ = light;
     held_look_ = ports_.capture(light);
+    ports_.save_owed(held_light_, held_look_);
     ports_.switch_off(light);
 }
 

@@ -51,7 +51,7 @@ MAJOR.MINOR.PATCH[-PRERELEASE]
 ### Suffixes the tooling accepts
 
 `-alpha.N`, `-beta.N`, `-rc.N`, with N from 1 to 29. The Android versionCode packs
-the suffix into a 100-wide lane and errors on anything it does not recognise rather
+the suffix into a 100-wide lane and errors on anything it does not recognize rather
 than guess an ordinal, so a novel suffix fails the release build instead of
 shipping an unpublishable APK. Build metadata (`+sha`) does not affect precedence
 and is not used.
@@ -153,10 +153,16 @@ Setup (both environments, the exact `gh secret set` commands, the dev key's two-
 └──────────────────────────────┬──────────────────────────────┘
                                │
                                ▼
-  validate-shell gate → plan → build-platforms matrix (9):
-    pi · pi32 · ad5m · cc1 · mips (K1 series + AD5X) · k2 · x86 · x86-desktop · snapmaker-u1
-  plus build-android → publish-android, and build-esp32 (K-Touch firmware, via
-    esp32-build.yml; skipped for v1.0.* tags and release/1.0)
+  plan → build-verify → validate-shell → build-platforms matrix (8):
+    pi · pi32 · armv7 (AD5M + CC1) · mips (K1 series + AD5X) · k2 · x86 ·
+    x86-desktop · snapmaker-u1
+  plus build-android → publish-android, build-ios → publish-ios (skipped while
+    the iOS signing secrets are unset, see IOS.md), and build-esp32 (K-Touch
+    firmware, via esp32-build.yml; skipped for v1.0.* tags and release/1.0)
+  after `release`: upload-r2 → publish-release → homeserver-image,
+    verify-release-assets, notify-website (upload-symbols runs beside it)
+    `release` leaves a draft; publish-release makes it public only after
+    upload-r2 succeeds.
     `release` needs build-android too, not just build-platforms, otherwise it
     could publish before Android finished and ship with no APKs, silently.
     build-android FAILS the whole release if ANDROID_KEYSTORE_BASE64 is unset;
@@ -182,10 +188,11 @@ Setup (both environments, the exact `gh secret set` commands, the dev key's two-
 |----------|---------------|----------|
 | Raspberry Pi (64-bit) | `helixscreen-pi.zip` | aarch64 binary, assets, configs |
 | Raspberry Pi (32-bit) | `helixscreen-pi32.zip` | armhf binary, assets, configs |
-| AD5M | `helixscreen-ad5m.zip` | armv7l binary (static), assets, configs |
-| CC1 | `helixscreen-cc1.zip` | ARM binary, assets, configs |
-| K1 series | `helixscreen-k1.zip` | MIPS32 binary (static, musl), assets, configs |
-| AD5X | `helixscreen-ad5x.zip` | The same unified MIPS build, published under the AD5X name |
+| AD5M | `helixscreen-ad5m.zip` | Unified armv7 binary (static), AD5M assets and preset |
+| CC1 | `helixscreen-cc1.zip` | The same armv7 binary, CC1 assets and preset |
+| K1 series and AD5X | `helixscreen-mips.zip` | Unified MIPS32 binary (static, musl), assets, configs |
+| K1 series | `helixscreen-k1.zip` | A copy of the mips zip under the K1 name |
+| AD5X | `helixscreen-ad5x.zip` | A copy of the mips zip under the AD5X name |
 | K2 | `helixscreen-k2.zip` | ARM binary (static, musl), assets, configs |
 | x86 | `helixscreen-x86.zip` | x86 binary, assets, configs |
 | x86 desktop | `helixscreen-x86-desktop.zip` | x86_64 Linux desktop build |
@@ -193,6 +200,7 @@ Setup (both environments, the exact `gh secret set` commands, the dev key's two-
 | Snapmaker U1 | `helixscreen-snapmaker-u1.zip` | ARM binary, assets, configs |
 | ESP32 K-Touch | `helixscreen-esp32-ktouch-<version>.zip` | Firmware image and `README.txt` |
 | Android | APK and AAB; Play Store upload via `publish-android` | |
+| iOS | IPA, uploaded to TestFlight by `publish-ios` (beta and stable channels); not a GitHub release asset | |
 
 The home-server image is pushed after the GitHub release is public, and only while each channel's manifest still serves the release, because a registry has no downgrade guard. Its package is created private by the first push: once, by hand, set `ghcr.io/prestonbrown/helixscreen-homeserver` to public in its package settings, and check on its page that it is linked to this repository (every image carries the source label that asks for the link). Until then a `docker pull` answers `denied`.
 

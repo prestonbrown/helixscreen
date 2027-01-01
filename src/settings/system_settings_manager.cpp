@@ -4,6 +4,7 @@
 #include "system_settings_manager.h"
 
 #include "app_globals.h"
+#include "audio_settings_manager.h"
 #include "cjk_font_manager.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
@@ -247,6 +248,7 @@ void SystemSettingsManager::set_language(const std::string& lang) {
     // An unsaved date order follows the language just saved.
     DisplaySettingsManager::instance().on_language_changed();
     SettingsManager::instance().on_language_changed();
+    AudioSettingsManager::instance().on_language_changed();
     crash_handler::breadcrumb::note("lang", "set_end", static_cast<long>(index));
 }
 

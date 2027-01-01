@@ -5,36 +5,34 @@
 
 #include "ui_ams_edit_overlay.h"
 #include "ui_callback_helpers.h"
-#include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_panel_common.h"
 #include "ui_spool_canvas.h"
-#include "ui_spoolman_overlay.h"
 #include "ui_toast_manager.h"
 
 #include "ams_state.h"
 #include "app_globals.h"
+#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
+#include "display_numbering.h"
+#include "filament_catalog.h"
+#include "i18n_plural.h"
+#include "lvgl.h"
+#include "spool_change.h"
+#include "spool_save_queue.h"
+#include "spoolman_types.h"
 #include "system/subject_registry.h"
 #include "ui/ui_widget_helpers.h"
-#if HELIX_HAS_LABEL_PRINTER
-#include "ipp_print_modal.h"
-#include "label_printer_settings.h"
-#include "label_printer_utils.h"
-#endif
-#include "filament_accounting_controller.h"
-#include "filament_op_execute.h"
-#include "format_utils.h"
-#include "i18n_plural.h"
-#include "i_moonraker_api.h"
-#include "lvgl.h"
-#include "printer_state.h"
+#if !defined(HELIX_PLATFORM_ESP32) // no Spoolman, registry or scanner in the K-Touch image
+#include "ui_spoolman_overlay.h"
+
 #include "spool_source_registry.h"
 #include "spool_source_spoolman.h"
 #include "spoolman_manager.h"
-#include "spoolman_types.h" // apply_spool_to_slot
-#include "theme_manager.h"
+#endif
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -42,16 +40,10 @@
 #include <cstring>
 #include <utility>
 
-namespace {
-constexpr const char* kPanelTitle = "Filament Management";
-} // namespace
-
 // Constructor
 
 SpoolmanPanel::SpoolmanPanel()
-    : search_debounce_([this](const std::string&) { populate_spool_list(); }) {
-    std::memset(header_title_buf_, 0, sizeof(header_title_buf_));
-}
+    : search_debounce_([this](const std::string&) { populate_spool_list(); }) {}
 
 SpoolmanPanel::~SpoolmanPanel() {
     deinit_subjects();
@@ -65,12 +57,14 @@ void SpoolmanPanel::init_subjects() {
                                static_cast<int32_t>(SpoolmanPanelState::LOADING),
                                "spoolman_panel_state", subjects_);
 
-        UI_MANAGED_SUBJECT_STRING(header_title_subject_, header_title_buf_, kPanelTitle,
-                                  "spoolman_header_title", subjects_);
         UI_MANAGED_SUBJECT_INT(can_add_subject_, 1, "spoolman_panel_can_add", subjects_);
         UI_MANAGED_SUBJECT_INT(has_server_subject_, 1, "spoolman_panel_has_server", subjects_);
         UI_MANAGED_SUBJECT_INT(location_filter_shown_subject_, 0, "spoolman_location_filter_shown",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(for_place_subject_, 0, "spoolman_panel_for_place", subjects_);
+        UI_MANAGED_SUBJECT_STRING(place_text_subject_, place_text_buf_, "", "spoolman_panel_place",
+                                  subjects_);
+        UI_MANAGED_SUBJECT_INT(search_shown_subject_, 1, "spoolman_panel_search_shown", subjects_);
     });
 }
 
@@ -89,38 +83,44 @@ void SpoolmanPanel::register_callbacks() {
     register_xml_callbacks({
         {"on_spoolman_spool_row_clicked",
          [](lv_event_t* e) {
-             lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_target(e));
-
-             // The target might be a child of the row, walk up to find the row
-             lv_obj_t* row = target;
-             while (row && lv_obj_get_user_data(row) == nullptr) {
-                 row = lv_obj_get_parent(row);
-             }
-
-             if (row) {
-                 get_global_spoolman_panel().handle_spool_clicked(row);
-             }
+             lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+             get_global_spoolman_panel().handle_spool_clicked(target);
+         }},
+        {"on_spoolman_use_clicked",
+         [](lv_event_t* e) {
+             lv_obj_t* row = lv_obj_get_parent(lv_event_get_current_target_obj(e));
+             get_global_spoolman_panel().use_spool(
+                 static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))));
          }},
         {"on_spoolman_settings_header_clicked",
-         [](lv_event_t*) { helix::ui::open_spoolman_settings(lv_screen_active()); }},
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             helix::ui::open_spoolman_settings(lv_screen_active());
+#endif
+         }},
         {"on_spoolman_refresh_clicked",
          [](lv_event_t*) {
              spdlog::debug("[Spoolman] Refresh clicked");
              get_global_spoolman_panel().refresh_spools();
          }},
+        {"on_spoolman_scan_clicked",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             get_global_spoolman_panel().handle_scan();
+#endif
+         }},
+        {"on_spoolman_retry_clicked",
+         [](lv_event_t*) { get_global_spoolman_panel().refresh_spools(); }},
         {"on_spoolman_add_spool_clicked",
          [](lv_event_t*) {
              auto& panel = get_global_spoolman_panel();
-             if (panel.add_spool_by_hand()) {
+             if (panel.choosing_) {
+                 panel.new_spool_for_place();
                  return;
              }
-             spdlog::info("[SpoolmanPanel] Add spool clicked — launching wizard");
-
-             // Set completion callback on the wizard to refresh spool list after creation
-             auto& wizard = get_global_spool_wizard();
-             wizard.set_completion_callback([]() { get_global_spoolman_panel().refresh_spools(); });
-
-             wizard.show(lv_screen_active());
+#if !defined(HELIX_PLATFORM_ESP32)
+             panel.add_spool_by_hand();
+#endif
          }},
         {"on_spoolman_search_changed",
          [](lv_event_t* e) {
@@ -192,14 +192,7 @@ lv_obj_t* SpoolmanPanel::create(lv_obj_t* parent) {
     // Add scroll handler for virtualization
     lv_obj_add_event_cb(spool_list_, on_scroll, LV_EVENT_SCROLL, this);
 
-    // Bind header title to subject for dynamic "Spoolman: XX Spools" text
-    lv_obj_t* header = helix::ui::find_required(overlay_root_, "overlay_header", get_name());
-    if (header) {
-        lv_obj_t* title = helix::ui::find_required(header, "header_title", get_name());
-        if (title) {
-            lv_label_bind_text(title, &header_title_subject_, nullptr);
-        }
-    }
+    search_box_ = helix::ui::find_required(overlay_root_, "search_box", get_name());
 
     spdlog::debug("[{}] Overlay created successfully", get_name());
     return overlay_root_;
@@ -211,17 +204,58 @@ void SpoolmanPanel::before_show() {
     // Each open starts unfiltered; an editor closing over the list leaves it as it was.
     search_query_.clear();
     selected_location_.clear();
-    lv_obj_t* search_box = helix::ui::find_required(overlay_root_, "search_box", get_name());
-    if (search_box) {
-        lv_textarea_set_text(search_box, "");
+    if (search_box_) {
+        lv_textarea_set_text(search_box_, "");
     }
     fresh_open_ = true;
     covered_by_edit_ = false;
+
+    choosing_ = std::exchange(pending_, std::nullopt);
+    lv_subject_set_int(&for_place_subject_, choosing_ ? 1 : 0);
+    const std::string chip =
+        choosing_ ? fmt::format(fmt::runtime(lv_tr("For {}")), choosing_->place.label)
+                  : std::string();
+    lv_subject_set_string(&place_text_subject_, chip.c_str());
+    if (choosing_) {
+        list_view_.set_choosing([this](const SpoolInfo& spool) { return row_choice(spool); });
+    } else {
+        list_view_.set_choosing({});
+    }
+}
+
+bool SpoolmanPanel::show_for_place(lv_obj_t* parent, helix::ui::SpoolPlace place,
+                                   std::function<void()> used, std::function<void()> new_spool) {
+    const bool open = overlay_root_ && helix::nav::is_in_stack(overlay_root_);
+    if (open && (choosing_ || !used)) {
+        return false;
+    }
+    // A save for the place that has not landed would list it as it was.
+    if (helix::ui::SpoolSaveQueue::instance().busy(place.slot_index)) {
+        ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
+        return false;
+    }
+    pending_ = Choosing{std::move(place), std::move(used), std::move(new_spool),
+                        helix::AmsState::instance().backend_generation()};
+    if (open) {
+        // The caller covers the list the user was browsing: it closes, and the list below
+        // is the one to choose from. Its New Spool opens a form of its own.
+        const std::function<void()> uncover = std::exchange(pending_->used, {});
+        pending_->new_spool = {};
+        before_show();
+        uncover();
+        return true;
+    }
+    const bool shown = show(parent);
+    if (!shown) {
+        pending_.reset();
+    }
+    return shown;
 }
 
 void SpoolmanPanel::on_activate() {
     // Call base class first
     OverlayBase::on_activate();
+    watch_places();
 
     spdlog::debug("[{}] on_activate()", get_name());
     covered_by_edit_ = false;
@@ -231,10 +265,11 @@ void SpoolmanPanel::on_activate() {
     } else {
         // Uncovered (an edit saved, a print ended): the same list again, reloaded where it
         // stands, under the same filters.
-        preserve_scroll_ = true;
+        preserve_scroll_ = !std::exchange(show_top_, false);
         load_spools(/*quiet=*/true);
     }
 
+#if !defined(HELIX_PLATFORM_ESP32)
     // A reconnect starts the registry's session again with a source of its own.
     helix::set_registry_session_listener([this, tok = lifetime_.token()] {
         // Deferred through the token: a panel destroyed while open never took this back.
@@ -249,17 +284,70 @@ void SpoolmanPanel::on_activate() {
 
     // Start Spoolman polling for weight updates
     SpoolmanManager::instance().start_spoolman_polling();
+#endif
+}
+
+static helix::LinkedSpool external_spool_link() {
+    return helix::spool_link_of(
+        helix::AmsState::instance().get_external_spool_info().value_or(helix::SlotInfo{}));
+}
+
+void SpoolmanPanel::watch_places() {
+    if (choosing_) {
+        return;
+    }
+    helix::AmsState& ams = helix::AmsState::instance();
+    using helix::ui::observe;
+    // The first notification arrives before anything is listed and does nothing.
+    lanes_observer_ = observe<int>(
+        ams.get_slots_version_subject(), this,
+        [](SpoolmanPanel* self, int) {
+            if (!self->cached_spools_.empty()) {
+                self->preserve_scroll_ = true;
+                self->populate_spool_list();
+            }
+        },
+        ams.get_subjects_lifetime());
+    // The external spool is the active one where it feeds, so the list is read again when
+    // another spool is there. Its subject also reports weights and unchanged re-reads.
+    external_link_ = external_spool_link();
+    external_observer_ = observe<int>(
+        ams.get_external_spool_color_subject(), this,
+        [](SpoolmanPanel* self, int) {
+            const helix::LinkedSpool now = external_spool_link();
+            if (now == std::exchange(self->external_link_, now) || self->cached_spools_.empty()) {
+                return;
+            }
+            self->preserve_scroll_ = true;
+            self->load_spools(/*quiet=*/true);
+        },
+        ams.get_subjects_lifetime());
+}
+
+std::optional<int> SpoolmanPanel::choosing_for() const {
+    if (!choosing_ || !overlay_root_ || !helix::nav::is_in_stack(overlay_root_)) {
+        return std::nullopt;
+    }
+    return choosing_->place.slot_index;
 }
 
 void SpoolmanPanel::on_ui_destroyed() {
+#if !defined(HELIX_PLATFORM_ESP32)
     helix::set_registry_session_listener({});
+#endif
     spool_list_ = nullptr;
+    search_box_ = nullptr;
     list_view_.cleanup();
 }
 
 void SpoolmanPanel::on_deactivating(DeactivateReason reason) {
+#if !defined(HELIX_PLATFORM_ESP32)
     SpoolmanManager::instance().stop_spoolman_polling();
     helix::set_registry_session_listener({});
+    use_picker_.hide();
+#endif
+    lanes_observer_.reset();
+    external_observer_.reset();
     // Under the editor, or a view that opened by itself, the list will be handed back: the
     // rows stay put under it.
     if (reason == DeactivateReason::Suspended ||
@@ -270,7 +358,9 @@ void SpoolmanPanel::on_deactivating(DeactivateReason reason) {
         source_->set_on_change({});
         // The printer may change before the panel opens again.
         source_.reset();
+        history_.reset();
     }
+    // choosing_ stays: a view that covers the list hands it back with its chip and Use buttons.
 
     search_debounce_.cancel();
 
@@ -291,38 +381,38 @@ std::shared_ptr<helix::ISpoolSource> SpoolmanPanel::shown_source() {
 }
 
 std::shared_ptr<helix::ISpoolSource> SpoolmanPanel::select_source() {
-    // The panel opens only while a source is selected; one that went away mid-session
-    // answers as the panel always did, from Spoolman.
-    std::shared_ptr<helix::ISpoolSource> selected = helix::current_spool_source();
+    std::shared_ptr<helix::ISpoolSource> selected;
+#if !defined(HELIX_PLATFORM_ESP32)
+    selected = helix::current_spool_source();
+#endif
+    std::shared_ptr<helix::LaneHistorySpoolSource> history;
     if (!selected) {
-        selected = std::make_shared<helix::SpoolmanSpoolSource>();
+#if !defined(HELIX_PLATFORM_ESP32)
+        // Browsing opens only while a source is selected; one that went away mid-session
+        // answers from Spoolman.
+        if (!choosing_) {
+            selected = std::make_shared<helix::SpoolmanSpoolSource>();
+        }
+#endif
+        if (!selected) {
+            history = history_
+                          ? history_
+                          : std::make_shared<helix::LaneHistorySpoolSource>(get_moonraker_api());
+            selected = history;
+        }
     }
     // Selecting the same source again leaves the panel listening to it.
     if (source_ && source_ != selected) {
         source_->set_on_change({});
     }
     source_ = std::move(selected);
+    history_ = std::move(history);
     const helix::SpoolSourceCaps& caps = source_->caps();
-    lv_subject_set_int(&can_add_subject_, (caps.catalog || caps.create) ? 1 : 0);
+    // A place can always be given a new spool, in the lane editor's form.
+    lv_subject_set_int(&can_add_subject_, (choosing_ || caps.catalog || caps.create) ? 1 : 0);
     lv_subject_set_int(&has_server_subject_, caps.server ? 1 : 0);
+    lv_subject_set_int(&search_shown_subject_, history_ ? 0 : 1);
     return source_;
-}
-
-bool SpoolmanPanel::add_spool_by_hand() {
-    if (!source_ || source_->caps().catalog || !source_->caps().create) {
-        return false;
-    }
-    spdlog::info("[SpoolmanPanel] Add spool clicked: opening the add form");
-    // The spool belongs to no lane and no place: the editor saves it with the source's
-    // create, and the source's change notice refreshes the list.
-    helix::ui::SpoolPlace place;
-    place.slot_index = helix::ui::AmsEditOverlay::kSpoolTargetSlot;
-    place.label = lv_tr("Filament Management");
-    place.read = []() { return helix::SlotInfo{}; };
-    helix::ui::get_ams_edit_overlay().show_for_place(lv_screen_active(), std::move(place),
-                                                     get_moonraker_api(),
-                                                     helix::ui::EditorEvent::Entry::New);
-    return true;
 }
 
 void SpoolmanPanel::load_spools(bool quiet) {
@@ -351,7 +441,7 @@ void SpoolmanPanel::load_spools(bool quiet) {
     });
 
     if (!quiet) {
-        show_loading_state();
+        set_state(SpoolmanPanelState::LOADING);
     }
 
     const std::string name = get_name();
@@ -365,55 +455,78 @@ void SpoolmanPanel::load_spools(bool quiet) {
             spdlog::debug("[{}] Received {} spools", name, listing.spools.size());
             tok.defer([this, listing = std::move(listing)]() {
                 cached_spools_ = listing.spools;
+                catalog_ids_ = listing.catalog_ids;
+#if !defined(HELIX_PLATFORM_ESP32)
+                // The lane history comes newest first and states no times to sort by.
+                if (!history_) {
+                    sort_spools_by_recency(cached_spools_);
+                }
+#endif
                 active_spool_id_ = listing.active_id;
                 populate_spool_list();
             });
         },
-        [this, name, tok](const std::string& message) {
+        [this, name, tok, quiet](const std::string& message) {
             spdlog::error("[{}] Failed to fetch spools: {}", name, message);
-            tok.defer([this]() {
+            tok.defer([this, quiet]() {
+                if (quiet && !cached_spools_.empty()) {
+                    populate_spool_list(); // nobody asked for this read: the rows it had
+                    return;
+                }
                 cached_spools_.clear();
-                show_empty_state();
-                ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to load spools"),
-                                              3000);
+                update_search_hint(0);
+                lv_subject_set_int(&location_filter_shown_subject_, 0);
+                set_state(SpoolmanPanelState::FAILED);
             });
         });
 }
 
 // UI State Management
 
-void SpoolmanPanel::show_loading_state() {
-    lv_subject_set_int(&panel_state_subject_, static_cast<int32_t>(SpoolmanPanelState::LOADING));
+void SpoolmanPanel::set_state(SpoolmanPanelState state) {
+    lv_subject_set_int(&panel_state_subject_, static_cast<int32_t>(state));
 }
 
-void SpoolmanPanel::show_empty_state() {
-    lv_subject_set_int(&panel_state_subject_, static_cast<int32_t>(SpoolmanPanelState::EMPTY));
-    update_spool_count();
-}
-
-void SpoolmanPanel::show_spool_list() {
-    lv_subject_set_int(&panel_state_subject_, static_cast<int32_t>(SpoolmanPanelState::SPOOLS));
-    update_spool_count();
-}
-
-void SpoolmanPanel::update_spool_count() {
-    if (cached_spools_.empty()) {
-        lv_subject_set_string(&header_title_subject_, lv_tr("Filament Management"));
-    } else if (filtered_spools_.size() != cached_spools_.size()) {
-        // Show filtered count: "5/19 Spools". The count alone: with Spoolman's three header
-        // buttons a longer title is cut at 480px wide.
-        char buf[64];
-        snprintf(buf, sizeof(buf),
-                 helix::ui::tr_plural("%zu/%zu Spool", "%zu/%zu Spools", cached_spools_.size()),
-                 filtered_spools_.size(), cached_spools_.size());
-        lv_subject_set_string(&header_title_subject_, buf);
-    } else {
-        char buf[64];
-        snprintf(buf, sizeof(buf),
-                 helix::ui::tr_plural("%zu Spool", "%zu Spools", cached_spools_.size()),
-                 cached_spools_.size());
-        lv_subject_set_string(&header_title_subject_, buf);
+void SpoolmanPanel::update_search_hint(size_t spool_count) {
+    if (!search_box_) {
+        return;
     }
+    char buf[64];
+    if (spool_count == 0) {
+        snprintf(buf, sizeof(buf), "%s", lv_tr("Search spools..."));
+    } else {
+        snprintf(buf, sizeof(buf),
+                 helix::ui::tr_plural("Search %zu spool...", "Search %zu spools...", spool_count),
+                 spool_count);
+    }
+    lv_textarea_set_placeholder_text(search_box_, buf);
+}
+
+std::unordered_map<int, std::string> SpoolmanPanel::loaded_places() const {
+    std::unordered_map<int, std::string> places;
+    helix::AmsState& ams = helix::AmsState::instance();
+    const std::optional<helix::SlotInfo> external = ams.get_external_spool_info();
+    std::optional<helix::AmsSystemInfo> lanes;
+    if (const helix::AmsBackend* backend = ams.get_backend()) {
+        lanes = backend->get_system_info();
+    }
+    for (const SpoolInfo& spool : cached_spools_) {
+        const helix::LinkedSpool link = spool.link();
+        if (!link.any()) {
+            continue;
+        }
+        for (int i = 0; lanes && i < lanes->total_slots; ++i) {
+            const helix::SlotInfo* lane = lanes->get_slot_global(i);
+            if (lane && helix::spool_link_of(*lane) == link) {
+                places.emplace(spool.id, helix::ui::active_place_label(i));
+                break;
+            }
+        }
+        if (external && helix::spool_link_of(*external) == link) {
+            places.emplace(spool.id, helix::ui::active_place_label(helix::ui::kExternalSpoolSlot));
+        }
+    }
+    return places;
 }
 
 // Cache Lookup
@@ -433,29 +546,31 @@ void SpoolmanPanel::populate_spool_list() {
     }
 
     if (cached_spools_.empty()) {
-        show_empty_state();
+        update_search_hint(0);
+        lv_subject_set_int(&location_filter_shown_subject_, 0);
+        set_state(SpoolmanPanelState::EMPTY);
         return;
     }
 
     // Sync search_query_ from the actual search box text so the filter always
     // matches what the user sees (handles refresh after wizard completion, etc.)
-    lv_obj_t* search_box = helix::ui::find_required(overlay_root_, "search_box", get_name());
-    if (search_box) {
-        const char* text = lv_textarea_get_text(search_box);
+    if (search_box_) {
+        const char* text = lv_textarea_get_text(search_box_);
         search_query_ = text ? text : "";
     }
 
-    apply_filter();
     update_location_filter_dropdown();
+    apply_filter();
 
     if (filtered_spools_.empty()) {
-        show_empty_state();
+        set_state(SpoolmanPanelState::EMPTY);
         return;
     }
 
     // Show the list before populating it: a hidden list is left out of the flex layout and
     // measures its full content height, which makes every row look visible.
-    show_spool_list();
+    set_state(SpoolmanPanelState::SPOOLS);
+    list_view_.set_places(loaded_places());
     list_view_.populate(filtered_spools_, active_spool_id_, preserve_scroll_);
     preserve_scroll_ = false; // Reset after use
 
@@ -465,8 +580,18 @@ void SpoolmanPanel::populate_spool_list() {
 
 void SpoolmanPanel::apply_filter() {
     auto location_filtered = filter_by_location(cached_spools_);
-    filtered_spools_ = filter_spools(location_filtered, search_query_);
-    update_spool_count();
+    filtered_spools_ =
+        search_query_.empty() ? location_filtered : filter_spools(location_filtered, search_query_);
+    update_search_hint(location_filtered.size());
+
+    // The spool the place holds leads, so it is in sight whatever its age.
+    const helix::LinkedSpool held = held_spool();
+    const auto current = std::find_if(
+        filtered_spools_.begin(), filtered_spools_.end(),
+        [&held](const SpoolInfo& spool) { return held.any() && spool.link() == held; });
+    if (current != filtered_spools_.end()) {
+        std::rotate(filtered_spools_.begin(), current, current + 1);
+    }
 }
 
 void SpoolmanPanel::update_location_filter_dropdown() {
@@ -545,8 +670,94 @@ SpoolmanPanel::filter_by_location(const std::vector<SpoolInfo>& spools) const {
     return result;
 }
 
-void SpoolmanPanel::update_active_indicators() {
-    list_view_.update_active_indicators(filtered_spools_, active_spool_id_);
+// Filling a place
+
+helix::LinkedSpool SpoolmanPanel::held_spool() const {
+    return choosing_ ? helix::spool_link_of(helix::ui::read_spool_place(choosing_->place))
+                     : helix::LinkedSpool{};
+}
+
+helix::ui::SpoolRowChoice SpoolmanPanel::row_choice(const SpoolInfo& spool) const {
+    helix::ui::SpoolRowChoice choice;
+    if (!choosing_) {
+        return choice;
+    }
+    const helix::ui::SpoolPlace& place = choosing_->place;
+    const helix::LinkedSpool held = held_spool();
+    choice.current = held.any() && spool.link() == held;
+    if (choice.current) {
+        return choice;
+    }
+    choice.refused = !helix::ui::spool_place_refusal(place, spool).empty();
+    if (spool.id <= 0) {
+        return choice;
+    }
+    const int holder = helix::ui::spool_holder(spool.link(), place.slot_index);
+    if (holder != -1) {
+        const bool pinned = place.slot_index != helix::ui::kSpoolTargetSlot &&
+                            helix::ui::holder_feeds_print(holder);
+        choice.held_in =
+            fmt::format(fmt::runtime(pinned ? lv_tr("in {}, feeding the print") : lv_tr("in {}")),
+                        helix::ui::active_place_label(holder));
+    }
+    return choice;
+}
+
+bool SpoolmanPanel::has_row_menu() const {
+#if defined(HELIX_PLATFORM_ESP32)
+    return false;
+#else
+    return !history_;
+#endif
+}
+
+void SpoolmanPanel::use_spool(int row_id) {
+    const SpoolInfo* found = find_cached_spool(row_id);
+    if (!choosing_ || !found) {
+        return;
+    }
+    if (choosing_->generation != helix::AmsState::instance().backend_generation()) {
+        ToastManager::instance().show(ToastSeverity::WARNING,
+                                      lv_tr("Not saved: the printer changed."), 3000);
+        helix::nav::go_back();
+        return;
+    }
+    helix::ui::SpoolPick pick{*found, {}};
+    std::optional<helix::printer::FilamentCatalog> catalog;
+    if (history_) {
+        const auto listed = static_cast<size_t>(-found->id - 1);
+        if (found->id < 0 && listed < catalog_ids_.size()) {
+            pick.catalog_id = catalog_ids_[listed];
+        }
+        pick.spool.id = 0;
+        if (!pick.catalog_id.empty()) {
+            catalog = helix::printer::FilamentCatalog::load_full();
+        }
+    }
+    if (!helix::ui::assign_spool(choosing_->place, pick, get_moonraker_api(),
+                                 catalog ? &*catalog : nullptr)) {
+        // Refused, and said why: the rows follow what refused it.
+        preserve_scroll_ = true;
+        populate_spool_list();
+        return;
+    }
+    const std::function<void()> used = choosing_->used;
+    helix::nav::go_back();
+    if (used) {
+        used();
+    }
+}
+
+void SpoolmanPanel::new_spool_for_place() {
+    const Choosing choosing = *choosing_;
+    helix::nav::go_back();
+    if (choosing.new_spool) {
+        choosing.new_spool();
+        return;
+    }
+    helix::ui::get_ams_edit_overlay().show_for_place(lv_screen_active(), choosing.place,
+                                                     get_moonraker_api(),
+                                                     helix::ui::EditorEvent::Entry::New);
 }
 
 // Spool Selection
@@ -566,270 +777,13 @@ void SpoolmanPanel::handle_spool_clicked(lv_obj_t* row) {
         return;
     }
 
-    context_menu_.set_action_callback([this](helix::ui::SpoolmanContextMenu::MenuAction action,
-                                             int id) { handle_context_action(action, id); });
-
-    // Show the context menu around the row. Archive is withheld for the
-    // active spool — it is feeding the printer.
-    context_menu_.show_for_spool(lv_screen_active(), *spool, row, spool_id != active_spool_id_,
-                                 currency_, shown_source()->caps());
-}
-
-void SpoolmanPanel::handle_context_action(helix::ui::SpoolmanContextMenu::MenuAction action,
-                                          int spool_id) {
-    using MenuAction = helix::ui::SpoolmanContextMenu::MenuAction;
-
-    switch (action) {
-    case MenuAction::SET_ACTIVE:
-        set_active_spool(spool_id);
-        break;
-
-    case MenuAction::EDIT:
-        show_edit_modal(spool_id);
-        break;
-
-    case MenuAction::NEXT_LOAD:
-        // The record in hand names the spool in the next-load line.
-        if (const SpoolInfo* spool = find_cached_spool(spool_id)) {
-            SpoolmanManager::cache_identity(*spool);
-        }
-        helix::ui::assign_next_load(spool_id);
-        break;
-
-#if HELIX_HAS_LABEL_PRINTER
-    case MenuAction::PRINT_LABEL:
-        print_label_for_spool(spool_id);
-        break;
+#if !defined(HELIX_PLATFORM_ESP32)
+    if (has_row_menu()) {
+        open_spool_menu(*spool, row);
+        return;
+    }
 #endif
-
-    case MenuAction::DUPLICATE:
-        duplicate_spool(spool_id);
-        break;
-
-    case MenuAction::ARCHIVE:
-        archive_spool(spool_id);
-        break;
-
-    case MenuAction::DELETE:
-        delete_spool(spool_id);
-        break;
-
-    case MenuAction::CANCELLED:
-        spdlog::debug("[{}] Context menu cancelled", get_name());
-        break;
-    }
-}
-
-void SpoolmanPanel::set_active_spool(int spool_id) {
-    const SpoolInfo* found = find_cached_spool(spool_id);
-    if (!found) {
-        spdlog::warn("[{}] Spool {} not found in cache, cannot set active", get_name(), spool_id);
-        return;
-    }
-
-    std::string name = get_name();
-    auto tok = lifetime_.token();
-    std::string spool_name = found->display_name();
-
-    // External-spool slot (sentinel -2), identity transferred by the shared
-    // helper. The commit is the single authority for spool assignment writes:
-    // S1 server set gated on the round-trip, S5 store subset with the
-    // emptiness predicate, S6 identity-cache invalidation of the replaced
-    // link (prestonbrown/helixscreen#1283).
-    helix::SlotInfo slot;
-    slot.slot_index = -2;
-    slot.global_index = -2;
-    apply_spool_to_slot(slot, *found);
-
-    // Where the printer switches the active spool nothing would be sent, so refuse
-    // and change nothing.
-    if (slot.spoolman_id > 0 &&
-        !helix::helix_sets_active_spool_on_edit(helix::AmsState::instance().get_backend(),
-                                                /*external_spool=*/true)) {
-        ToastManager::instance().show(ToastSeverity::WARNING,
-                                      lv_tr("This printer sets the active spool itself"), 3000);
-        return;
-    }
-
-    helix::AmsState::instance().commit_external_spool_edit(
-        slot,
-        [this, spool_id, spool_name, name, tok]() {
-            // Main-thread-only: AmsState::commit_external_spool_edit marshals
-            // on_committed through queue_update before invoking it.
-            if (tok.expired())
-                return; // L081_OK: see comment above
-            spdlog::info("[{}] Set active spool to {}", name, spool_id);
-
-            active_spool_id_ = spool_id;
-            update_active_indicators();
-
-            std::string msg = std::string(lv_tr("Active")) + ": " + spool_name;
-            ToastManager::instance().show(ToastSeverity::SUCCESS, msg.c_str(), 2000);
-        },
-        [name, spool_id, tok](const MoonrakerError& err) {
-            // Main-thread-only: on_error is marshalled through queue_update
-            // by commit_external_spool_edit before invocation.
-            if (tok.expired())
-                return; // L081_OK: see comment above
-            spdlog::error("[{}] Failed to set active spool {}: {}", name, spool_id, err.message);
-            ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to set active spool"),
-                                          3000);
-        });
-}
-
-// Edit Spool Modal
-
-void SpoolmanPanel::show_edit_modal(int spool_id) {
-    const SpoolInfo* spool = find_cached_spool(spool_id);
-    if (!spool) {
-        spdlog::warn("[{}] Cannot edit - spool {} not in cache", get_name(), spool_id);
-        return;
-    }
-
-    // A saved edit closes the panel, and the list reloads when it is uncovered. A save
-    // that answers after the editor was discarded finds the list already showing: it
-    // reloads then. The editor covering the list ends lifetime_, so the object's token.
-    edit_panel_.set_completion_callback([this, tok = object_lifetime_.token()](bool saved) {
-        if (!saved) {
-            return;
-        }
-        tok.defer("SpoolmanPanel::edit_saved_late", [this]() {
-            if (!covered_by_edit_ && is_visible()) {
-                preserve_scroll_ = true;
-                load_spools(/*quiet=*/true);
-            }
-        });
-    });
-
-    covered_by_edit_ = true;
-    if (!edit_panel_.show_for_source(lv_screen_active(), *spool, shown_source())) {
-        covered_by_edit_ = false;
-    }
-}
-
-// Delete Spool
-
-void SpoolmanPanel::duplicate_spool(int spool_id) {
-    helix::IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        spdlog::warn("[{}] No API, cannot duplicate spool", get_name());
-        return;
-    }
-
-    const SpoolInfo* spool = find_cached_spool(spool_id);
-    if (!spool) {
-        spdlog::warn("[{}] Spool {} not found in cache", get_name(), spool_id);
-        return;
-    }
-
-    // Build create payload: same filament, full weight, blank lot/notes
-    nlohmann::json body;
-    body["filament_id"] = spool->filament_id;
-    if (spool->initial_weight_g > 0) {
-        body["remaining_weight"] = spool->initial_weight_g;
-    }
-    if (spool->spool_weight_g > 0) {
-        body["spool_weight"] = spool->spool_weight_g;
-    }
-
-    std::string display = spool->display_name();
-    auto token = lifetime_.token();
-
-    api->spoolman().create_spoolman_spool(
-        body,
-        [token, display](const SpoolInfo& created) {
-            spdlog::info("[Spoolman] Duplicated '{}' as spool #{}", display, created.id);
-            helix::ui::queue_update("SpoolmanPanel::duplicate_spool", [token, created]() {
-                std::string msg =
-                    std::string(lv_tr("Duplicated")) + ": #" + std::to_string(created.id);
-                ToastManager::instance().show(ToastSeverity::SUCCESS, msg.c_str(), 3000);
-                if (token.expired())
-                    return;
-                auto& panel = get_global_spoolman_panel();
-                panel.preserve_scroll_ = true;
-                panel.refresh_spools();
-            });
-        },
-        [display](const MoonrakerError& err) {
-            spdlog::error("[Spoolman] Failed to duplicate '{}': {}", display, err.message);
-            helix::ui::queue_update("SpoolmanPanel::duplicate_spool", []() {
-                ToastManager::instance().show(ToastSeverity::ERROR,
-                                              lv_tr("Failed to duplicate spool"), 3000);
-            });
-        });
-}
-
-std::string SpoolmanPanel::confirmation_spool_desc(int spool_id) const {
-    const SpoolInfo* spool = find_cached_spool(spool_id);
-    if (spool) {
-        return spool->display_name() + " (#" + std::to_string(spool_id) + ")";
-    }
-    return std::string(lv_tr("Spool #")) + std::to_string(spool_id);
-}
-
-void SpoolmanPanel::archive_spool(int spool_id) {
-    const std::shared_ptr<helix::ISpoolSource> source = shown_source();
-    std::string message = confirmation_spool_desc(spool_id) + "\n";
-    message += source->caps().server ? lv_tr("It can be un-archived in Spoolman's web UI.")
-                                     : lv_tr("It will be hidden from this list.");
-
-    // Reversible (unlike delete), so Info severity. Dismissal = no action, and
-    // there is no caller state to clean up, so no cancel/dismiss callbacks.
-    helix::ui::modal_confirm(
-        lv_tr("Archive Spool?"), message.c_str(), ModalSeverity::Info, lv_tr("Archive"),
-        [spool_id, source] {
-            spdlog::info("[Spoolman] Confirmed archive of spool {}", spool_id);
-            source->archive(
-                spool_id,
-                [spool_id]() {
-                    spdlog::info("[Spoolman] Spool {} archived successfully", spool_id);
-                    helix::ui::queue_update("SpoolmanPanel::archive_spool", [spool_id]() {
-                        ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                                      lv_tr("Spool archived"), 2000);
-                        auto& panel = get_global_spoolman_panel();
-                        panel.preserve_scroll_ = true;
-                        panel.refresh_spools();
-                    });
-                },
-                [spool_id](const std::string& message) {
-                    spdlog::error("[Spoolman] Failed to archive spool {}: {}", spool_id, message);
-                    helix::ui::queue_update("SpoolmanPanel::archive_spool", []() {
-                        ToastManager::instance().show(ToastSeverity::ERROR,
-                                                      lv_tr("Failed to archive spool"), 3000);
-                    });
-                });
-        });
-}
-
-void SpoolmanPanel::delete_spool(int spool_id) {
-    const std::shared_ptr<helix::ISpoolSource> source = shown_source();
-    std::string message =
-        confirmation_spool_desc(spool_id) + "\n" + lv_tr("This cannot be undone.");
-
-    helix::ui::modal_confirm(
-        lv_tr("Delete Spool?"), message.c_str(), ModalSeverity::Warning, lv_tr("Delete"),
-        [spool_id, source] {
-            spdlog::info("[Spoolman] Confirmed delete of spool {}", spool_id);
-            source->remove(
-                spool_id,
-                [spool_id]() {
-                    spdlog::info("[Spoolman] Spool {} deleted successfully", spool_id);
-                    helix::ui::queue_update("SpoolmanPanel::delete_spool", [spool_id]() {
-                        ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                                      lv_tr("Spool deleted"), 2000);
-                        auto& panel = get_global_spoolman_panel();
-                        panel.preserve_scroll_ = true;
-                        panel.refresh_spools();
-                    });
-                },
-                [spool_id](const std::string& message) {
-                    spdlog::error("[Spoolman] Failed to delete spool {}: {}", spool_id, message);
-                    helix::ui::queue_update("SpoolmanPanel::delete_spool", []() {
-                        ToastManager::instance().show(ToastSeverity::ERROR,
-                                                      lv_tr("Failed to delete spool"), 3000);
-                    });
-                });
-        });
+    use_spool(spool_id);
 }
 
 // Scroll Handler
@@ -840,40 +794,6 @@ void SpoolmanPanel::on_scroll(lv_event_t* e) {
         self->list_view_.update_visible(self->filtered_spools_, self->active_spool_id_);
     }
 }
-
-#if HELIX_HAS_LABEL_PRINTER
-void SpoolmanPanel::print_label_for_spool(int spool_id) {
-    auto& settings = helix::LabelPrinterSettingsManager::instance();
-
-    if (!settings.is_configured()) {
-        ToastManager::instance().show(ToastSeverity::INFO,
-                                      lv_tr("Set up your label printer in Settings"), 3000);
-        return;
-    }
-
-    const SpoolInfo* spool = find_cached_spool(spool_id);
-    if (!spool) {
-        spdlog::warn("[{}] Cannot print label: spool {} not found", get_name(), spool_id);
-        return;
-    }
-
-    auto print_cb = [](bool success, const std::string& error) {
-        if (success) {
-            ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Label printed"), 2000);
-        } else {
-            spdlog::error("[SpoolmanPanel] Print failed: {}", error);
-            ToastManager::instance().show(ToastSeverity::ERROR,
-                                          helix::friendly_label_printer_error(error).c_str(), 5000);
-        }
-    };
-
-    if (!helix::maybe_show_ipp_print_modal(*spool, print_cb)) {
-        ToastManager::instance().show(ToastSeverity::INFO, helix::printing_label_message().c_str(),
-                                      2000);
-        helix::print_spool_label(*spool, print_cb);
-    }
-}
-#endif
 
 SpoolmanPanel& get_global_spoolman_panel() {
     return helix::lazy_global<SpoolmanPanel>("SpoolmanPanel");

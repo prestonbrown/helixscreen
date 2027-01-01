@@ -243,6 +243,7 @@ enum class Refusal {
     OffsetUnknown, ///< the current Z offset cannot be read
     NoRespond,     ///< the printer has no [respond]: the strip markers would never arrive
     NoRoom,        ///< the printable area cannot hold the strips
+    StoresSteps,   ///< the firmware saves every step for the mounted head, the last strip's too
 };
 Refusal start_refusal(std::optional<int> current_offset_microns, bool has_respond, bool strips_fit);
 
@@ -257,9 +258,8 @@ class Session {
     /// zoffset::build_z_adjust_gcode() gives for a base equal to the live
     /// offset: the delta is computed from the offset the run last asked for,
     /// so taps faster than the printer's reports still add up. After the
-    /// print, send @c target through the same builder against the displayed
-    /// offset, which knows the firmwares that clear the live offset when a
-    /// print ends.
+    /// print, send @c target itself: a delta would build on a step the printer
+    /// may have refused.
     struct Adjustment {
         int delta_microns = 0;
         int target_microns = 0;

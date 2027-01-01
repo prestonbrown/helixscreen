@@ -34,14 +34,14 @@ translation agents (the relevant column is injected into their prompts).
   zh translates it (`通道`), ru transliterates to Cyrillic (`Шлюз`). The evidence:
   Happy Hare ships no translations at all and its own touchscreen frontend
   hardcodes English "Gate", mainsail's German translator kept and compounded it
-  (`Gate-Zuweisung`), and Bambu's own catalogue keeps English `slot` in de (23/23),
+  (`Gate-Zuweisung`), and Bambu's own catalog keeps English `slot` in de (23/23),
   it (22/22), pt (20/22) and fr (18/24) while only es translates it (`ranura`).
   So those locales demonstrably take English hardware nouns in this domain.
   Gate and Lane in es, fr, it, ja and pt rest on NO direct evidence - there is
   almost no native-language writing about these projects - so they are defaults,
   not findings, and a native speaker may overturn any of them.
 - **Do not reason from OrcaSlicer or wiki.bambulab.com.** Orca is a fork with its
-  own catalogue and disagrees with Bambu (it ships fr `Emplacement` and pt_BR
+  own catalog and disagrees with Bambu (it ships fr `Emplacement` and pt_BR
   `Espaço`, neither of which Bambu uses). The Bambu wiki is self-declared machine
   translation for every locale but en and zh. Bambu Studio's `.po` is the
   authority, and it must be counted in the `msgstr` - a raw file grep for "slot"
@@ -69,7 +69,7 @@ translation agents (the relevant column is injected into their prompts).
 - **Light**: ambiguous (theme "Light" vs LED light) — translate by context; not
   a fixed glossary term.
 - **Buffer** is the mechanical spring or slider in the tube between a filament
-  unit and the extruder, never memory. The noun follows Bambu's HMS catalogue
+  unit and the extruder, never memory. The noun follows Bambu's HMS catalog
   (`resources/hms/hms_<lang>_*.json` in Bambu Studio), which names this part in
   every locale: de `Puffer`, fr `Tampon`, es `búfer`, ja `バッファー` (not
   `バッファ`), zh `缓冲器` (Bambu and Creality both; `缓冲区` is the computing

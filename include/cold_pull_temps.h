@@ -19,8 +19,9 @@ namespace helix {
 /// layer (the clog code's recovery action) can name it.
 inline constexpr const char* kColdPullFlowId = "cold_pull";
 
-enum class ColdPullMaterial : int { Pla = 0, Nylon = 1, Cleaning = 2 };
-inline constexpr int kColdPullMaterialCount = 3;
+/// Saved and published by value: a new material goes at the end, wherever Setup shows it.
+enum class ColdPullMaterial : int { Pla = 0, Nylon = 1, Cleaning = 2, Petg = 3 };
+inline constexpr int kColdPullMaterialCount = 4;
 
 struct ColdPullTemps {
     int soak_c = 0; ///< Melt the old residue loose; at least as hot as what was printed
@@ -50,6 +51,8 @@ inline constexpr int kCleaningFilamentPullC = 100;
         return {250, 140};
     case ColdPullMaterial::Cleaning:
         return {260, kCleaningFilamentPullC};
+    case ColdPullMaterial::Petg:
+        return {250, 105};
     case ColdPullMaterial::Pla:
         break;
     }

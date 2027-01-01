@@ -7,7 +7,7 @@ There are two ways to print labels:
 - **Thermal label printers** (Brother, Phomemo, Polono, Niimbot, MakeID) print one label at a time onto a roll or tape. Most of this page covers them.
 - **An ordinary office printer** (inkjet or laser) can print onto **Avery-style sheet labels**. See [Office-Printer (Sheet) Labels](#office-printer-sheet-labels).
 
-> Label printing is not available on the Adventurer 5M and 5M Pro builds or on the BigTreeTech K-Touch (ESP32) screen. The K-Touch hides the **Label Printer** row. On the Adventurer 5M builds the row and the spool menu's **Print Label** can still appear, but they do nothing.
+> Label printing is not available on the BigTreeTech K-Touch (ESP32) screen, which hides the **Label Printer** row. It is also left out of the Adventurer 5M build that Klipper Mod packages itself. There the row and the spool menu's **Print Label** can still appear, but they do nothing.
 
 > **From a computer:** with Screen Sharing on, the **Label Printer** card in [Web Setup](web-setup/leds-and-labels.md#label-printer) changes the connection type, address, label size and preset from a browser. Choosing a USB or Bluetooth printer stays on the printer's screen.
 
@@ -96,18 +96,20 @@ Tap **Test Print**. It prints a sample label (a Hatchbox PLA spool) whose QR cod
 
 Once a printer is set up, **Print Label** appears in three places:
 
-- The menu you get when you tap a spool in the Filament Management list (reached from **Advanced > Filament Management**).
+- The menu you get when you tap a spool in the My Spools list (reached from **Advanced > My Spools**).
 - The spool editor for a Spoolman spool.
-- The slot editor on the filament system screen, for a slot linked to a Spoolman spool: on its **Spoolman Details** page, and on the message that appears after you save the slot.
+- The slot editor on the filament system screen:
+  - at the bottom of a filled slot's page
+  - on the **Spoolman Details** page of a slot with a Spoolman spool
+  - on the message after you save a Spoolman spool, or put one in with **Choose Spool**
 
 A message confirms **Label printed**, or names what went wrong. Until a printer is configured, **Print Label** in the spool menu says "Set up your label printer in Settings".
 
 ### Labels for New Spools
 
-When a label printer is set up, a spool you add to Spoolman from a slot's spool editor prints its label right away. That happens both ways the editor adds one:
+With a label printer set up, the slot's spool editor shows a **Print label** checkbox above **Save** while you add a new spool or change one. It starts unticked and counts for that one save. Tick it to print the spool's label once the save has written the spool.
 
-- **Saving a new spool with Add to Spoolman ticked** closes the editor with one message: it names the slot and the new spool, says **Label printed** or why the label didn't print, and has a **Print Label** button to print it again. If the label printer is slow to answer (a Bluetooth printer that has gone to sleep can take half a minute), that message doesn't wait for it. It shows after a moment without the label line, and the label's own **Label printed** or error message follows when the printer answers.
-- **Add to Spoolman on a slot's summary** keeps the editor open, so the label reports in its own message: **Label printed**, or why it didn't print.
+After **Save**, one message names the slot and the spool, says **Label printed** or why the label didn't print, and has a **Print Label** button to print it again. If the label printer is slow to answer (a Bluetooth printer that has gone to sleep can take half a minute), that message doesn't wait for it. It shows after a moment without the label line, and the label's own **Label printed** or error message follows when the printer answers.
 
 ---
 

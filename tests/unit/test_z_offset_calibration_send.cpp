@@ -343,6 +343,18 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         CHECK(rig.client.call_count("printer.restart") == restarts + 1);
         CHECK(history.entry("z_offset") == nullptr);
     }
+    SECTION("an eddy table taken over from another client is a result too") {
+        PanelRig other;
+        helix::MoonrakerClientMockTestAccess::drop_pending_config(other.client);
+        ManualProbeActive session(true);
+        other.panel.on_activate();
+        settle_queue();
+        helix::MoonrakerClientMockTestAccess::stage_config_change(
+            other.client, "probe_eddy_current btt_eddy", "calibrate", "0.05:3000.0");
+        send_accept_of(other.panel);
+        settle_queue();
+        CHECK(other.panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW);
+    }
     history.clear();
 }
 
@@ -572,7 +584,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
                  "[ui_integration][zoffset][abort]") {
     using State = ZOffsetCalibrationPanel::State;
     using S = ZOffsetCalibrationStrategy;
-    enum class End { Failure, Retry, Leave };
+    enum class End { Failure, Retry, Leave, LeaveFound };
     struct Row {
         const char* name;
         S strategy;
@@ -589,6 +601,8 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         {"idle panel leaves another client's", S::FIRMWARE_MANAGED, true, false, End::Leave, "",
          State::IDLE},
         {"leaving a probe run", S::PROBE_CALIBRATE, false, true, End::Leave, "ABORT", State::IDLE},
+        {"leaving a probe found running", S::PROBE_CALIBRATE, true, false, End::LeaveFound, "",
+         State::IDLE},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -608,6 +622,10 @@ TEST_CASE_METHOD(CalibrationSendFixture,
             REQUIRE(retry != nullptr);
             retry(nullptr);
         } else {
+            if (row.end == End::LeaveFound) {
+                panel.on_activate();
+                REQUIRE(panel.get_state() == State::ADJUSTING);
+            }
             panel.on_deactivate(DeactivateReason::NavigateAway);
         }
         CHECK(rig.client.last_send_script() == row.sent);

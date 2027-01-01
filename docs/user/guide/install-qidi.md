@@ -40,11 +40,12 @@ It asks for the account's sudo password when it needs it.
 HelixScreen appears on the printer's screen when the install finishes, and the setup wizard runs:
 
 1. **Language**, if none is set yet.
-2. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
-3. **Connection:** HelixScreen looks for the printer's own Moonraker and fills it in. The address `127.0.0.1` and port `7125` are right; tap **Test Connection**, then continue.
-4. **Printer Identification:** confirm your QIDI model. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
-5. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
-6. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
+2. **Appearance**, **Region & Units** and **Screen & Power:** the look, time zone and units, brightness and screen sleep. Each has a default, so **Next** is enough.
+3. **Network:** pick a Wi-Fi network, or continue if the printer is already connected by Wi-Fi or Ethernet.
+4. **Connection:** HelixScreen looks for the printer's own Moonraker and fills it in. The address `127.0.0.1` and port `7125` are right; tap **Test Connection**, then continue.
+5. **Identity:** confirm your QIDI model. HelixScreen then fills in the heaters, fans and sensors for you and skips those steps.
+6. **Preferences:** a few choices, such as sounds, that you can change later in Settings.
+7. **Updates & Data:** pick an update channel, and choose whether to send anonymous usage statistics with **Share Usage Data**. You can change these later in **Settings > Updates** and **Settings > System**.
 
 Then the Home screen appears. Worth doing first:
 

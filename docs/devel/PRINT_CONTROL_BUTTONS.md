@@ -8,8 +8,9 @@ subjects those buttons bind to, drives them from a pure view function, observes
 print state to keep them in sync, and runs an optimistic "pending action" state
 machine so a tap is acknowledged instantly while the RPC is in flight.
 
-The same buttons appear in two places - the full print-status panel and a 2×1 home
-widget - both binding to the same global subjects with no duplicated state.
+The same buttons appear on the full print-status panel, on the control buttons home
+widget, and inside the print status home widget. All bind to the same global subjects with
+no duplicated state.
 
 ### Key files
 
@@ -17,8 +18,8 @@ widget - both binding to the same global subjects with no duplicated state.
 |------|----------|
 | `include/print_control_buttons.h`, `src/ui/print/print_control_buttons.cpp` | The controller: owned subjects, dispatch, observer, pending-action machine |
 | `include/print_control_view.h`, `src/ui/print/print_control_view.cpp` | `compute_control_button_view()` - the pure, LVGL-free view function |
-| `src/ui/panel_widgets/control_buttons_widget.{h,cpp}` | The 2×1 home widget (declarative, no state) |
-| `ui_xml/components/panel_widget_control_buttons.xml` | The widget's XML layout + bindings |
+| `src/ui/panel_widgets/control_buttons_widget.{h,cpp}` | The home widget: picks its layout for its size |
+| `ui_xml/components/panel_widget_control_buttons.xml` | The widget's XML layout + bindings, also embedded by `panel_widget_print_status.xml` |
 | `src/ui/print/ui_panel_print_status.cpp` | Delegates paused-overlay visibility to the controller |
 
 ---
@@ -40,13 +41,13 @@ so any layout can bind to them by name:
 
 The subjects are created in `init_subjects()`, which runs during global subject
 initialization (idempotent; guarded by `subjects_initialized_`). The controller
-observes four `PrinterState` subjects (`print_state_enum`, `print_lifecycle`,
+observes the language, to translate the primary label again, and four `PrinterState` subjects (`print_state_enum`, `print_lifecycle`,
 `preparing_start`, `preparing_epoch`), each through `observe<int>()` carrying
 PrinterState's subjects lifetime token (`get_subjects_lifetime()`), so a
 `deinit_subjects()` cycle on PrinterState cannot leave a dangling observer.
 
 Cleanup self-registers with `StaticSubjectRegistry` inside `init_subjects()`,
-co-locating init and teardown: the deinit lambda `release()`s all four observers
+co-locating init and teardown: the deinit lambda `release()`s all five observers
 (not `reset()`: it runs before `lv_deinit()`, while the observed subjects are
 already being torn down by their owner) and calls `teardown_subjects()`
 (`src/ui/print/print_control_buttons.cpp#init_subjects`).
@@ -266,7 +267,9 @@ for the flags). It is the single place subjects are written.
   `Pause` macro with an error callback that clears the pending action on
   failure. If PAUSED, calls `request_resume()`, which runs the shared
   `dispatch_prepared_resume()` (prepare-for-resume → Resume chain) and clears
-  pending on failure.
+  pending on failure. When the chamber is above the firmware's alarm temperature in a
+  cooling chamber mode, `request_resume()` first asks "Chamber too hot"
+  (`chamber_air::chamber_too_hot_to_resume()`).
 - **Stop button** (`handle_stop_button()`): shows a cancel-confirmation modal;
   on confirm, `confirm_stop()` switches on the view's `stop_route` (above), and
   the `Abort` route hands off to `AbortManager::start_abort()`, which owns its
@@ -274,7 +277,8 @@ for the flags). It is the single place subjects are written.
 
 **Every cancel affordance confirms.** The Stop button is not the only way to end a
 print: the runout guidance dialog and the home "Filament Sensor" tile both offer
-**Cancel Print** while paused. Both route through the shared
+**Cancel Print** while paused, and a filament recovery dialog can offer a cancel too. All
+route through the shared
 `dispatch_cancel_print()` (`src/ui/print/ui_resume_dispatch.cpp`), which raises its own
 confirmation before running the `Cancel` standard macro. Keep any new cancel
 entry point on `dispatch_cancel_print()` rather than calling the macro directly, and
@@ -352,29 +356,24 @@ UI (the print-status panel's paused overlay) can react to the optimistic state.
 
 ---
 
-## The 2×1 Home Widget
+## The Home Widget
 
 `ControlButtonsWidget` (`control_buttons_widget.{h,cpp}`) is a `PanelWidget`
-subclass that hosts the XML component `panel_widget_control_buttons` - two
-buttons side by side. It is **pure declarative**: no instance subjects, no click
-routing, no view logic. Everything binds to the controller's global subjects.
+subclass that hosts the XML component `panel_widget_control_buttons`: Pause/Resume and
+Stop. State, labels and clicks belong to the controller's global subjects and callbacks.
+The widget owns only its layout.
 
-```cpp
-class ControlButtonsWidget : public PanelWidget {
-  public:
-    void        attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) override;
-    void        detach() override;
-    const char* id() const override { return "control_buttons"; }
-  private:
-    lv_obj_t* widget_obj_ = nullptr;
-};
+`on_size_changed()` calls `decide_control_buttons_layout()`
+(`src/ui/panel_widgets/control_buttons_widget.cpp#decide_control_buttons_layout`) and writes
+three per-instance subjects the XML binds to:
 
-void register_control_buttons_widget() {
-    register_widget_factory("control_buttons",
-        [](const std::string&) { return std::make_unique<ControlButtonsWidget>(); });
-    // No init_subjects here - the print_control_* subjects are owned by PrintControlButtons.
-}
-```
+| Instance subject | 1 when |
+|---|---|
+| `column` | the tile is taller than it is wide, so the buttons stack |
+| `fill` | stacked, or two cells tall, so the buttons take the tile's height |
+| `labels` | two cells wide or more, not the Tiny breakpoint, and each button fits its widest label |
+
+A language change re-runs the decision, since it can change what fits.
 
 XML bindings (`panel_widget_control_buttons.xml`):
 
@@ -385,6 +384,8 @@ XML bindings (`panel_widget_control_buttons.xml`):
 - Stop button: `variant="danger"`,
   `bind_state_if_eq subject="print_control_stop_enabled" state="disabled" ref_value="0"`,
   `event_cb clicked → on_print_control_stop`.
+- Skip button: hidden unless the host publishes a `skip` subject as 1, which the print status
+  home widget does. `event_cb clicked → on_print_control_skip`.
 
 ---
 
@@ -408,11 +409,25 @@ still PAUSED), so the tap feels instantly acknowledged.
 
 ---
 
+## Rows the More Menu Adds While Paused
+
+The Print Status **More** menu adds up to five rows to a paused print: **Load Filament**,
+**Unload Filament** and **Purge** from the standard macro slots, and two macros the user picks in
+**Macro Buttons** settings (**Paused Menu Macro 1** and **2**).
+
+- `include/paused_more_rows.h#decide_paused_more_rows` is the rule. A filament system drops the
+  three filament rows, because it loads by lane or tool. A picked macro shows only while the
+  printer lists it. A resume in flight counts as not paused.
+- A filament row runs through `FilamentPanel::run_for_host()`, and a macro through
+  `run_home_macro()`. Both check the rows again when the command is about to go out, since a
+  dialog or a preheat can outlast the pause.
+
 ## Testing
 
 | Test file | Tags | Covers |
 |-----------|------|--------|
 | `tests/unit/test_print_layer_pause.cpp` | `[print_control][slow]` | Controller integration - subject registration, label tracks state, macro-gated enable, pending publishes hourglass, pending cleared on state arrival, Klipper `!!` release rules. |
+| `tests/unit/test_cancel_sent_start.cpp` | `[print_control][preparing_cancel]` | Stop on a start already sent: the cancel states and what settles each. |
 | `tests/unit/test_resume_refusal_report.cpp` | `[resume]` | Real dispatch through the mock: refusal reporting, RPC timeout and socket loss keeping the action pending, `!!` before and after RESUME answers, a late answer to an earlier RESUME. |
 | `tests/unit/test_z_offset_helpers.cpp` | `[zoffset]` | Tune/Z-offset: `build_z_adjust_gcode` (incl. the `MOVE=1` suffix and the `Z=` vs `Z_ADJUST=` branch), `format_delta`, displayed-offset resolution. |
 | `tests/unit/test_timelapse_state.cpp` | `[timelapse_state]` | Timelapse control state. |
@@ -422,7 +437,7 @@ still PAUSED), so the tap feels instantly acknowledged.
 > backends themselves are covered - see `docs/devel/LED_CONTROL.md`.
 
 ```bash
-./build/bin/helix-tests "[print_control]"
+make t F='[print_control]'
 ```
 
 ---

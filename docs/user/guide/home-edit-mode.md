@@ -109,7 +109,7 @@ The **Reset** button in the catalog header resets the whole dashboard (see [Rese
 2. Tap **Remove** in the menu.
 3. The widget is removed, and a **Widget removed** message appears for a few seconds with an **Undo** button. Tap **Undo** to put the widget back where it was, with its settings. If something has taken its spot, it goes to a free space on its page, and if there is no room it stays removed and says so. Opening the Widget Catalog, deleting a page or tapping **Done** ends the chance to undo.
 
-Removing the Camera widget keeps its settings, so adding it back from the catalog brings them back. Every other widget is added as a new copy each time, and removing a copy you added deletes that copy with its settings.
+Removing the first copy of a widget keeps its settings, so adding that widget back from the catalog brings them back. Extra copies are deleted along with their settings.
 
 ![The Temperature Graph widget's menu, with Configure and Remove](../../images/user/home-widget-trash.png)
 
@@ -125,7 +125,10 @@ Some widgets have settings you change from Edit Mode. The menu of one of these w
 | **Fan** | Opens the fan picker, where you choose which fan to show |
 | **Temperature Graph** | Opens a window where you turn sensors on and off and choose each series color |
 | **Macro Button** | Opens a window with three tabs: **Macro** (pick the macro), **Appearance** (icon and color) and **Options** (**Require Confirmation?**, see [Macro Button confirmation](home-widgets.md#macro-button-confirmation)) |
-| **Print Status** | Opens the section picker, where you choose which sections to show |
+| **Print Status** | Hides or shows the tips on the idle tile |
+| **Tips** | Chooses whether lines sent by other programs on the printer replace the tips or mix in with them |
+| **Printer Image** | Chooses which lights the light chip controls |
+| **Humidity** and **Width Sensor** | Opens a card where you change the unit text after the number, or set it back to the default |
 | **Filament Sensor** | Opens the sensor source picker: Auto, Runout, Toolhead or Entry |
 | **Power** | Opens the device picker, where you choose the power device, its icon and its color |
 | **LED Light** | Chooses which light the button controls, or **All lights** |
@@ -143,7 +146,7 @@ Every icon picker (Macro Button, Power, Temperature Sensors and the fan picker) 
 - **From a computer:** upload it on the **Files** tab of [Web Setup](web-setup/files.md#custom-icons), or
 - **From Mainsail or Fluidd:** put the file in the `helixscreen/icons` folder of the printer's configuration files, or copy it there over SSH (`~/printer_data/config/helixscreen/icons/` on most printers).
 
-A picture is a PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels; HelixScreen offers up to 64. The file name becomes the icon's name. A black-and-white or grey picture takes the tile's color like a built-in icon, and follows the theme and dark mode: transparent pixels are the background, and in a picture with no transparency, light pixels are the background and dark ones are the icon. A picture in color keeps its own colors in every theme; while one is selected, the color choice under it is turned off and says "This icon keeps its own colors." A square picture with the drawing filling most of it looks best.
+A picture is a PNG, JPG or BMP of at most 512 KB and 512 x 512 pixels; HelixScreen offers up to 64. The file name becomes the icon's name. A black-and-white or gray picture takes the tile's color like a built-in icon, and follows the theme and dark mode: transparent pixels are the background, and in a picture with no transparency, light pixels are the background and dark ones are the icon. A picture in color keeps its own colors in every theme; while one is selected, the color choice under it is turned off and says "This icon keeps its own colors." A square picture with the drawing filling most of it looks best.
 
 If you delete a file a tile uses, the tile shows its usual icon again and keeps your choice, so putting the file back brings your icon back.
 
@@ -151,7 +154,7 @@ To configure a widget:
 
 1. Enter Edit Mode and tap the widget to select it, then tap it again to open its menu.
 2. Tap **Configure**.
-3. For Temperatures and Fan Speeds the widget switches mode at once, and choosing Configure again switches it back. Every other widget opens its picker or window, and your choice applies as soon as you make it.
+3. For Temperatures, Print Status and Tips the setting switches at once, and choosing Configure again switches it back. Every other widget opens its picker or window, and your choice applies as soon as you make it.
 
 ![The macro picker, listing the printer's Klipper macros](../../images/user/home-macro-picker.png)
 

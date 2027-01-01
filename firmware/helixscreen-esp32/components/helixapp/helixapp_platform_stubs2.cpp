@@ -4,7 +4,6 @@
 // slice link. One row each in the audit categorization table.
 
 #include "ui_overlay_ipv4_settings.h"
-#include "ui_panel_spoolman.h"
 #include "ui_spoolman_overlay.h"
 #include "ui_tap_audit.h"
 
@@ -166,56 +165,22 @@ void open_spoolman_settings(lv_obj_t* parent) {
 } // namespace ui
 } // namespace helix
 
-// --- Spoolman proper (8 TUs, dropped 2026-08-12) -----------------------------
+// --- Spoolman proper (dropped 2026-08-12) ------------------------------------
 // SCOPE DECISION, not a cleanup. Spoolman is unreachable on this build only
 // because the ESP client skips the second server.info discovery call
 // (helixnet/esp_moonraker_client.cpp), so `printer_has_spoolman` is never set
 // and every XML entry row stays hidden. The subject itself is still registered
 // for real by the KEPT printer_capabilities_state.cpp, so no XML binding is
 // orphaned by this removal. If discovery is ever restored, these stubs must be
-// replaced by re-adding the eight src/ TUs — see app_srcs_excluded.txt.
+// replaced by re-adding the excluded src/ TUs — see app_srcs_excluded.txt.
 //
 // SpoolmanManager has no virtual call reaching it from kept code, so raw
 // storage is safe there (and fails CLOSED: a new call site becomes a link
 // error rather than a null-vtable fault). SpoolmanSlotSaver is constructed by
 // value in ui_ams_edit_overlay.cpp, so it needs a real ctor.
 //
-// SpoolmanPanel CANNOT be raw storage: the kept call site
-// (ui_panel_advanced.cpp handle_spoolman_clicked) hands it to
-// lazy_create_and_push_overlay, which dispatches init_subjects(),
-// register_callbacks() and create() on it.
-// Those are virtual, so raw storage would fault (LoadProhibited) the moment
-// the capability gate that hides both rows is lifted. So the accessor
-// constructs a real object, which requires defining the ctor and every
-// OverlayBase override here so the vtable emits with all slots filled — plus
-// the ctors/dtors/virtuals of the three excluded member classes it aggregates
-// (list view, context menu, edit modal), which live in dropped TUs.
-//
-// create() returns nullptr, which lazy_create_and_push_overlay already handles:
-// it logs and raises the "Failed to open Spoolman" toast, so a tap that gets
-// past the gate produces a visible error instead of a panic. The real
-// init_subjects() registers only spoolman_panel_state / spoolman_header_title,
-// both bound solely by spoolman_panel.xml — an overlay that is never created
-// here — so the no-op body leaves no binding unsatisfied.
-
-// src/ui/filament/ui_panel_spoolman.cpp (DEFINE_GLOBAL_PANEL)
-// The panel's SearchDebounce member has no default ctor (a search callback is
-// mandatory), so the stub constructs it with a null one - never fired, because
-// this target never creates the panel (create() below returns nullptr).
-SpoolmanPanel::SpoolmanPanel() : search_debounce_(nullptr) {}
-SpoolmanPanel::~SpoolmanPanel() = default;
-void SpoolmanPanel::init_subjects() {}
-void SpoolmanPanel::register_callbacks() {}
-lv_obj_t* SpoolmanPanel::create(lv_obj_t*) {
-    return nullptr;
-}
-void SpoolmanPanel::before_show() {}
-void SpoolmanPanel::on_activate() {}
-void SpoolmanPanel::on_deactivating(DeactivateReason) {}
-void SpoolmanPanel::on_ui_destroyed() {}
-
-// src/spoolman/spool_source_registry.cpp: the spool panel's registry source, which this image
-// drops with the panel. The tag service still announces the session to it.
+// src/spoolman/spool_source_registry.cpp: My Spools' registry source, which this image
+// drops. The tag service still announces the session to it.
 namespace helix {
 void attach_registry_source(RegistrySpoolSource::Send) {}
 void detach_registry_source() {}
@@ -250,41 +215,8 @@ void start_local_spool_export(std::function<void(const std::string&)>) {}
 void set_local_spool_export_listener(std::function<void()>) {}
 } // namespace helix
 
-SpoolmanPanel& get_global_spoolman_panel() {
-    static HELIX_PSRAM_BSS SpoolmanPanel panel;
-    return panel;
-}
-
-// Member subobjects of SpoolmanPanel whose own TUs are dropped. Constructing
-// the panel above requires their ctors/dtors, and defining their out-of-line
-// virtuals here is what makes their vtables emit complete too.
-
-// src/ui/filament/ui_spoolman_list_view.cpp
-namespace helix::ui {
-SpoolmanListView::~SpoolmanListView() = default;
-
-// src/ui/filament/ui_spoolman_context_menu.cpp
-SpoolmanContextMenu::SpoolmanContextMenu() = default;
-SpoolmanContextMenu::~SpoolmanContextMenu() = default;
-void SpoolmanContextMenu::on_created(lv_obj_t*) {}
-void SpoolmanContextMenu::on_backdrop_clicked() {}
-
-// src/ui/filament/ui_spoolman_edit_overlay.cpp
-SpoolEditOverlay::SpoolEditOverlay() = default;
-SpoolEditOverlay::~SpoolEditOverlay() = default;
-lv_obj_t* SpoolEditOverlay::create(lv_obj_t*) {
-    return nullptr;
-}
-void SpoolEditOverlay::init_subjects() {}
-void SpoolEditOverlay::register_callbacks() {}
-void SpoolEditOverlay::before_show() {}
-void SpoolEditOverlay::on_dismissed() {}
-bool SpoolEditOverlay::form_dirty() const {
-    return false;
-}
-} // namespace helix::ui
-
-// src/printer/spoolman_types.cpp — no spools exist, so nothing survives a filter.
+// src/printer/spoolman_types.cpp: My Spools lists only the lane history here, with no search box
+// and no locations, so nothing calls these with anything to filter.
 std::vector<SpoolInfo> filter_spools(const std::vector<SpoolInfo>&, const std::string&) {
     return {};
 }
@@ -336,7 +268,8 @@ MissingFilamentFields SpoolmanSlotSaver::missing_filament_fields(const SlotInfo&
     return MissingFilamentFields{true, true, true};
 }
 // No Spoolman spool list exists here, so no existing spool is ever offered.
-NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo&, const SlotInfo&) {
+NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo&, const SlotInfo&,
+                                                const std::string&) {
     return NewFilament{};
 }
 const SpoolInfo* SpoolmanSlotSaver::find_unheld_spool(const std::vector<SpoolInfo>&,
@@ -344,6 +277,7 @@ const SpoolInfo* SpoolmanSlotSaver::find_unheld_spool(const std::vector<SpoolInf
                                                       const NewFilament&, int) {
     return nullptr;
 }
+void SpoolmanSlotSaver::set_new_spool_fields(const nlohmann::json&) {}
 void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo&, const SpoolInfo&, nlohmann::json&,
                                             nlohmann::json&) {}
 

@@ -11,12 +11,16 @@ Welcome to the HelixScreen documentation. Choose your path:
 | Document | Description |
 |----------|-------------|
 | [**Installation Guide**](user/INSTALL.md) | Get HelixScreen running on your display |
+| [**Upgrading**](user/UPGRADING.md) | Update to a newer version, what an update keeps, per-printer update steps |
+| [**Checking Your Installation**](user/TESTING_INSTALLATION.md) | Confirm an install or update starts and reaches your printer |
+| [**Supported Printers**](user/guide/supported-printers.md) | Which printers are supported |
 | [**User Guide**](user/USER_GUIDE.md) | Learn how to use the interface (includes multi-printer management) |
 | [**Configuration**](user/CONFIGURATION.md) | All settings explained |
 | [**Troubleshooting**](user/TROUBLESHOOTING.md) | Solutions to common problems |
 | [**FAQ**](user/FAQ.md) | Quick answers to common questions |
 | [**Telemetry**](user/TELEMETRY.md) | What telemetry collects, privacy controls, opt-in/out |
-| [**Feature Guides**](user/guide/) | 39 guides: per-feature (printing, calibration, filament, sensors, camera, the HelixPrint plugin, and more) plus per-platform install guides (K1C, K2, AD5M, AD5X, CC1, Sonic Pad, U1, ZR Ultra-S, K-Touch, Linux desktop window) |
+| [**Privacy Policy**](user/PRIVACY_POLICY.md) | What data HelixScreen handles |
+| [**Feature Guides**](user/guide/) | One guide per feature (printing, calibration, filament, sensors, camera, web setup, the HelixPrint plugin, and more) and one per platform install (Creality K1 and K2, AD5M, AD5X, CC1, CC2, QIDI, U1, ZR Ultra-S, Sonic Pad, K-Touch, Android, iOS, Docker, Linux) |
 
 ---
 
@@ -35,6 +39,14 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Build System**](devel/BUILD_SYSTEM.md) | Makefile, cross-compilation, patches |
 | [**Sharing the Tree**](devel/SHARED_TREE.md) | Working beside other sessions: `helix-claim`, the git hooks, committing in a shared tree |
 | [**Testing**](devel/TESTING.md) | Test infrastructure and Catch2 usage |
+| [**Onboarding**](devel/ONBOARDING.md) | From a fresh checkout to a first change |
+| [**Remote Control (helixctl)**](devel/HELIXCTL.md) | Drive a running instance: navigate, click, read values, screenshot |
+| [**Review Rubric**](devel/REVIEW_RUBRIC.md) | The quality bar for changes |
+| [**Threading & Lifecycle**](devel/THREADING.md) | Threading, async callback and object lifetime rules |
+| [**Branching**](devel/BRANCHING.md) | The long-lived branches and how to port to 1.1 |
+| [**CI/CD Guide**](devel/CI_CD_GUIDE.md) | GitHub Actions builds and quality checks |
+| [**Release Process**](devel/RELEASE_PROCESS.md) | Versioning, tagging and publishing a release |
+| [**Scripts Reference**](devel/SCRIPTS_REFERENCE.md) | What each script reads, writes and exits with |
 | [**Changelog Style**](devel/CHANGELOG_STYLE.md) | How `CHANGELOG.md` entries are written: user-facing voice, separator, issue links, daily vs milestone shapes |
 
 ---
@@ -45,7 +57,7 @@ Welcome to the HelixScreen documentation. Choose your path:
 
 | Document | Description |
 |----------|-------------|
-| [**LVGL 9 XML Guide**](devel/LVGL9_XML_GUIDE.md) | Complete XML syntax reference (92K) |
+| [**LVGL 9 XML Guide**](devel/LVGL9_XML_GUIDE.md) | Complete XML syntax reference |
 | [**LVGL XML Fork**](devel/HELIX_XML_FORK.md) | Where `lib/helix-xml/` came from, its MIT position, and the clean-room rule |
 | [**Quick Reference**](devel/DEVELOPER_QUICK_REFERENCE.md) | Common patterns and code snippets |
 | [**Modal System**](devel/MODAL_SYSTEM.md) | ui_dialog, modal_button_row, Modal pattern |
@@ -54,7 +66,7 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Moonraker Architecture**](devel/MOONRAKER_ARCHITECTURE.md) | Moonraker integration details |
 | [**RPC Error Ownership**](devel/RPC_ERROR_OWNERSHIP.md) | Which surface reports a failed JSON-RPC call — caller UI, generic fallback, or the `!!` router |
 | [**Theme System**](devel/THEME_SYSTEM.md) | Reactive theming, color tokens, responsive sizing |
-| [**Colour Swatches**](devel/COLOR_SWATCHES.md) | The one swatch painter: shape, edge, selection, multi-colour split, filament finishes |
+| [**Color Swatches**](devel/COLOR_SWATCHES.md) | The one swatch painter: shape, edge, selection, multi-color split, filament finishes |
 | [**Theme Contributor Guide**](devel/THEME_CONTRIBUTOR_GUIDE.md) | For people creating themes — JSON schema, palette design, no C++ needed |
 | [**Layout System**](devel/LAYOUT_SYSTEM.md) | Alternative layouts, auto-detection, CLI override, home widget grid |
 | [**Home Edit Mode**](devel/HOME_EDIT_MODE.md) | Rearranging the home grid: grab and click rules, gesture end, cross-page drag, page lifecycle |
@@ -65,15 +77,22 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Logging Guidelines**](devel/LOGGING.md) | Log levels and message format |
 | [**Copyright Headers**](devel/COPYRIGHT_HEADERS.md) | SPDX license requirements |
 | [**Config Migration**](devel/CONFIG_MIGRATION.md) | Versioned schema migration system |
+| [**Panel Widgets**](devel/PANEL_WIDGET_GUIDE.md) | Building a home widget that sizes itself |
+| [**Plugin Tutorial**](devel/PLUGIN_TUTORIAL.md) | Build a first plugin, a maintenance widget |
+| [**Gesture Recognition**](devel/GESTURE_RECOGNITION.md) | Pinch zoom and two-finger pan on the 3D views |
+| [**GPU Acceleration**](devel/GPU_ACCELERATION.md) | What the GPU can and cannot do, measured on real boards |
 
 ### Feature Systems
 
 | Document | Description |
 |----------|-------------|
-| [**Label Printer System**](devel/LABEL_PRINTER_SYSTEM.md) | Brother QL, Phomemo, Niimbot, MakeID; USB/TCP/Bluetooth |
+| [**Label Printer System**](devel/LABEL_PRINTER_SYSTEM.md) | Brother QL and PT, Phomemo, TSPL2, Niimbot, MakeID, IPP; USB, network, Bluetooth |
 | [**Filament Management**](devel/FILAMENT_MANAGEMENT.md) | Shared filament-system architecture: multi-backend, dispatch ladder, slot metadata, endless spool, dryer, device ops |
 | [**Unit Art**](devel/UNIT_ART.md) | Drawn filament units and toolheads: art kit, baked layers, tray shapes, adding a unit |
-| **Filament Backend Leaves** | Per-backend docs: [AFC](devel/FILAMENT_BACKEND_AFC.md), [Happy Hare](devel/FILAMENT_BACKEND_HAPPY_HARE.md), [ACE](devel/FILAMENT_BACKEND_ACE.md), [Tool Changer](devel/FILAMENT_BACKEND_TOOLCHANGER.md), [AD5X IFS](devel/FILAMENT_BACKEND_AD5X_IFS.md), [CFS](devel/FILAMENT_BACKEND_CFS.md), [QIDI Box](devel/FILAMENT_BACKEND_QIDI_BOX.md), [Snapmaker U1](devel/FILAMENT_BACKEND_SNAPMAKER_U1.md), [multiACE](devel/FILAMENT_BACKEND_MULTIACE.md), [INDX](devel/FILAMENT_BACKEND_INDX.md), [Lane Status](devel/FILAMENT_BACKEND_LANE_STATUS.md), [MedusaHC](devel/FILAMENT_BACKEND_MEDUSAHC.md) |
+| **Filament Backend Leaves** | Per-backend docs: [AFC](devel/FILAMENT_BACKEND_AFC.md), [Happy Hare](devel/FILAMENT_BACKEND_HAPPY_HARE.md), [ACE](devel/FILAMENT_BACKEND_ACE.md), [Tool Changer](devel/FILAMENT_BACKEND_TOOLCHANGER.md), [AD5X IFS](devel/FILAMENT_BACKEND_AD5X_IFS.md), [CFS](devel/FILAMENT_BACKEND_CFS.md), [OpenAMS](devel/FILAMENT_BACKEND_OPENAMS.md), [QIDI Box](devel/FILAMENT_BACKEND_QIDI_BOX.md), [Snapmaker U1](devel/FILAMENT_BACKEND_SNAPMAKER_U1.md), [multiACE](devel/FILAMENT_BACKEND_MULTIACE.md), [INDX](devel/FILAMENT_BACKEND_INDX.md), [Lane Status](devel/FILAMENT_BACKEND_LANE_STATUS.md), [MedusaHC](devel/FILAMENT_BACKEND_MEDUSAHC.md) |
+| [**Filament Environment Zones**](devel/FILAMENT_ENVIRONMENT_ZONES.md) | Heated and passive spool enclosures: discovery and folding rules |
+| [**Tool Abstraction**](devel/TOOL_ABSTRACTION.md) | Tool changers and IDEX: the tool model |
+| [**Multi-Extruder Temperature**](devel/MULTI_EXTRUDER_TEMPERATURE.md) | Per-extruder temperature tracking |
 | [**Filament Slot Metadata (internal)**](devel/FILAMENT_SLOT_METADATA.md) | `FilamentSlotOverrideStore` implementation: per-backend hooks, hardware-event clearing, cache, migration |
 | [**Creality CFS Internals (K1)**](devel/printer-research/CREALITY_CFS_K1_INTERNALS.md) | K1-family CFS box-wrapper RE reference: `BOX_*` semantics, the printer-side tn_data.json userdata, deferred-failure/resume traps |
 | [**Creality CFS Internals (K2)**](devel/printer-research/CREALITY_CFS_K2_INTERNALS.md) | K2 CFS module RE reference: `box` schema variants, command surface, error codes, runout, the community Kalico port |
@@ -85,6 +104,19 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Max Volumetric Flow**](devel/MAX_VOLUMETRIC_FLOW.md) | Max flow per material and per head; the speeds the pressure advance towers pick from it |
 | [**Vertical Artifact Check**](devel/MOTOR_RIPPLE_CHECK.md) | Motor ripple speed sweep: speeds to avoid, compensation off/on compare, the outer-wall-speed print-start warning, mock knobs |
 | [**Belt Balance**](devel/BELT_TENSION.md) | Resonance-sweep belt path comparison and guided tuning loop: gate, collector, settling laps, provisional verdicts, mock knobs |
+| [**Belt Tuner (pluck)**](devel/BELT_TUNER.md) | Reading a hand-plucked belt's tone from the accelerometer |
+| [**Wall Speed Test**](devel/WALL_SPEED_TEST.md) | The test print for outer wall speed and its stored result |
+| [**Z Offset by Material**](devel/MATERIAL_Z_OFFSET.md) | One Z offset, and optionally a bed mesh, per material |
+| [**Z Offset Persistence**](devel/Z_OFFSET_PERSISTENCE.md) | Where each firmware keeps the Z offset |
+| [**Power-Loss Recovery**](devel/POWER_LOSS_RECOVERY.md) | Resuming an interrupted print, per firmware family |
+| [**Print State Machine**](devel/PRINT_STATE_MACHINE.md) | How Klipper job states map to what the screen shows |
+| [**Print Control Buttons**](devel/PRINT_CONTROL_BUTTONS.md) | Shared pause, resume and stop logic |
+| [**G-code Viewer Configuration**](devel/GCODE_VIEWER_CONFIG.md) | Settings for the G-code preview |
+| [**Bed Mesh Rendering**](devel/BED_MESH_RENDERING_INTERNALS.md) | How the 3D bed mesh is drawn |
+| [**Macros Panel**](devel/MACROS_PANEL.md) | Macro browsing, parameters and standard macro slots |
+| [**Standard Macros**](devel/STANDARD_MACROS_SPEC.md) | How standard macro slots are resolved |
+| [**Multi-Printer**](devel/MULTI_PRINTER.md) | Config, switching printers, and extending it |
+| [**LAN Client Authorization**](devel/LAN_CLIENT_AUTHORIZATION.md) | Firmware pairing brokers on the printer's control channel |
 | [**Preprint Prediction**](devel/PREPRINT_PREDICTION.md) | ETA prediction engine, phase timing, history |
 | [**Exclude Objects**](devel/EXCLUDE_OBJECTS.md) | Object exclusion, thumbnails, slicer setup |
 | [**Print Start Profiles**](devel/PRINT_START_PROFILES.md) | Print start phase detection, developer guide: pipeline, signal sources, evidence kinds, profiles |
@@ -116,6 +148,10 @@ Welcome to the HelixScreen documentation. Choose your path:
 | Document | Description |
 |----------|-------------|
 | [**Installer**](devel/INSTALLER.md) | Installation system, KIAUH, platforms, shell tests |
+| [**Android Assets**](devel/ANDROID_ASSETS.md) | How assets are staged into the Android app |
+| [**Android Play Store**](devel/ANDROID_PLAY_STORE.md) | Publishing to Google Play |
+| [**iOS App**](devel/IOS.md) | The iPhone and iPad remote screen app |
+| [**VT Switching**](devel/VT_SWITCHING.md) | Switching to a text console on DRM boards |
 | [**Printer Support Index**](devel/printers/README.md) | One page per printer family; lists shipped targets that still lack one |
 | [**Printer Research**](devel/printer-research/README.md) | Reverse-engineering notes and the overview matrix of every printer's target and status |
 | [**FlashForge AD5M Support**](devel/printers/FLASHFORGE_AD5M_SUPPORT.md) | FlashForge Adventurer 5M / Pro (Forge-X, Klipper Mod, ZMOD; `ad5m` and buildroot `ad5m-br` targets) |
@@ -125,6 +161,7 @@ Welcome to the HelixScreen documentation. Choose your path:
 | [**Creality K2 Support**](devel/printers/CREALITY_K2_SUPPORT.md) | Creality K2 series platform guide |
 | [**FlashForge AD5X Support**](devel/printers/FLASHFORGE_AD5X_SUPPORT.md) | FlashForge Adventurer 5X (MIPS, ZMOD) |
 | [**FlashForge Creator 5 Support**](devel/printers/FLASHFORGE_CREATOR5_PRO_SUPPORT.md) | FlashForge Creator 5 and Creator 5 Pro (Ingenic X2600 MIPS, unified `mips` target) |
+| [**Sovol M1D Support**](devel/printers/SOVOL_M1D_SUPPORT.md) | Sovol M1D platform guide |
 | [**Elegoo Centauri Carbon (Yocto)**](devel/printers/ELEGOO_CENTAURI_CARBON_YOCTO.md) | Centauri Carbon `cc1` / `yocto` targets and the OpenCentauri COSMOS Yocto dev loop |
 | [**ESP32 Firmware Architecture**](devel/architecture/17-esp32-firmware.md) | The BTT K-Touch (ESP32-S3) firmware: source subset, memory model, tasks, boot order, rendering, networking, storage, OTA |
 | [**ESP32 Port**](devel/ESP32_PORT.md) | Building, flashing and debugging the K-Touch firmware, and the rules a shared change must follow |
@@ -149,7 +186,8 @@ Welcome to the HelixScreen documentation. Choose your path:
 
 | Document | Description |
 |----------|-------------|
-| [**Safety Audit**](audits/SAFETY_AUDIT.md) | User-facing safety: printer damage, self-harm, misleading state |
+| [**Safety Audit**](audits/SAFETY_AUDIT.md) | User-facing safety: printer damage, self-harm, misleading state (dated 2026-02-09) |
+| [**Moonraker Client Security Review**](audits/MOONRAKER_SECURITY_REVIEW.md) | The Moonraker client's input handling and concurrency (dated 2025-11-30) |
 
 ---
 
@@ -163,11 +201,12 @@ docs/
 ├── user/                     # END-USER DOCUMENTATION
 │   ├── CLAUDE.md             # Style guide for user docs
 │   ├── INSTALL.md            # Installation chooser: which guide for which setup
+│   ├── UPGRADING.md          # Updating to a newer version
 │   ├── USER_GUIDE.md         # How to use HelixScreen
 │   ├── CONFIGURATION.md      # Settings reference
 │   ├── TROUBLESHOOTING.md    # Common problems
 │   ├── FAQ.md                # Frequently asked questions
-│   └── guide/                # 39 guides: per-feature + per-platform install (+ guide/settings/)
+│   └── guide/                # Per-feature and per-platform install guides (+ settings/, web-setup/)
 │
 ├── devel/                    # DEVELOPER DOCUMENTATION
 │   ├── CLAUDE.md             # Full developer doc index
@@ -179,13 +218,13 @@ docs/
 │   ├── plans/                # In-flight plans and specs (single home)
 │   ├── printers/             # Per-printer support guides (index: printers/README.md)
 │   ├── printer-research/     # Reverse-engineering notes + printer status matrix
-│   └── ...                   # 70+ more dev docs (index: devel/CLAUDE.md)
+│   └── ...                   # Other dev docs (full index: devel/CLAUDE.md)
 │
-├── specs/                    # PUBLIC, VENDOR-NEUTRAL CONVENTION kSpecs
+├── specs/                    # PUBLIC, VENDOR-NEUTRAL CONVENTION SPECS
 │   ├── CLAUDE.md             # Specs subtree routing
 │   └── filament_slots.md     # lane_data Moonraker DB convention
 │
-├── audits/                   # Safety audit
+├── audits/                   # Safety audit, security review
 ├── store/android/            # Play Store listing assets
 └── images/                   # Screenshots (+ images/user/)
 

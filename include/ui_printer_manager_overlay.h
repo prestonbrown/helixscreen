@@ -22,6 +22,7 @@
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
 #include "overlay_base.h"
+#include "src/ui/panel_widgets/exact_size_image.h"
 #include "subject_managed_panel.h"
 
 #include <array>
@@ -193,6 +194,12 @@ class PrinterManagerOverlay : public OverlayBase {
 
     /// Stored image path (must outlive lv_image_set_src for path stability)
     std::string current_image_path_;
+
+    /// The 1:1 cached copy of the picture at its laid-out size, so a repaint
+    /// does not decode and scale the source. Shows the source until it exists.
+    helix::ui::ExactSizeImage exact_image_{
+        "Printer Manager", [this]() -> lv_obj_t* { return printer_image_obj_; },
+        [](lv_obj_t* img, const std::string& path) { lv_image_set_src(img, path.c_str()); }};
 };
 
 /// Global instance, built on first use and freed with StaticPanelRegistry.

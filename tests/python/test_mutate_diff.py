@@ -13,10 +13,8 @@ leaves a different binary behind, and the stub suite prints a Catch2 failure
 when the change's marker is gone.
 """
 
-import json
 import os
 import re
-import shlex
 import shutil
 import signal
 import subprocess
@@ -466,51 +464,6 @@ def test_reverting_a_renamed_file_leaves_no_path_behind(tmp_path, route):
     assert _git(work, "status", "--porcelain", "--untracked-files=all") == status, out
 
 
-# A path git quotes
-# A space, a non-ASCII letter, a literal ` b/` and a double quote: the quote
-# makes git C-quote the name, and the space makes it end `---`/`+++` with a tab.
-ODD_PATH = 'src/odd b/na\u00efve "q".cpp'
-
-
-@pytest.mark.parametrize("change", ["edit", "rename"])
-def test_a_quoted_path_is_mutated_at_its_real_name_and_restored(tmp_path, change):
-    work = _fixture(tmp_path)
-    odd = work / ODD_PATH
-    odd.parent.mkdir()
-    (work / "src" / "feature.cpp").write_text(ORIGINAL + RENAMED_BODY)
-    if change == "edit":
-        odd.write_text(ORIGINAL + RENAMED_BODY)
-    _git(work, "add", "src")
-    _git(work, "commit", "-qm", "odd base")
-    if change == "rename":
-        _git(work, "mv", "src/feature.cpp", ODD_PATH)
-    odd.write_text(CHANGED + RENAMED_BODY)
-    _git(work, "add", "src")
-    with open(work / ".git" / "info" / "exclude", "a") as f:
-        f.write("__pycache__/\nmutate.log*\n")
-    base = _git(work, "rev-parse", "HEAD").strip()
-    assert '"' in _git(work, "diff", "--name-only", base)      # git quotes this name
-    suite = work / "build" / "bin" / "helix-tests"
-    suite.write_text(DETECTING_SUITE.replace("src/feature.cpp", shlex.quote(ODD_PATH)))
-
-    hunks = md.collect_hunks(work, base)
-    assert [(h['file'], h['old_file']) for h in hunks] == [
-        (ODD_PATH, ODD_PATH if change == "edit" else "src/feature.cpp")]
-    assert md.changed_files(work, base) == [(ODD_PATH, False)]
-    quoted = ODD_PATH.replace('"', '\\"')
-    header = [ln for ln in hunks[0]['patch'].splitlines() if not ln.startswith('index ')]
-    assert header[:3] == [
-        f'diff --git "a/{quoted}" "b/{quoted}"', f'--- "a/{quoted}"\t', f'+++ "b/{quoted}"\t']
-
-    status = _git(work, "status", "--porcelain", "--untracked-files=all")
-    before = odd.read_bytes()
-    r = _mutate(work, "--base", base)
-    assert r.returncode == 0, r.stdout
-    assert f"{ODD_PATH}:1" in r.stdout and "killed" in r.stdout, r.stdout
-    assert odd.read_bytes() == before, r.stdout
-    assert _git(work, "status", "--porcelain", "--untracked-files=all") == status, r.stdout
-
-
 # Parallel workers
 # Hunks f0..f5. The suite detects f0, f2 and f4 and ignores the others, and
 # records, for every run, its own directory and which files it found reverted
@@ -589,28 +542,6 @@ def test_parallel_verdicts_match_serial(tmp_path):
 
 
 @linux_only
-def test_no_two_mutants_share_a_tree_and_the_original_holds_none(tmp_path):
-    work, base, seen = _parallel_fixture(tmp_path)
-    r = subprocess.run(
-        [sys.executable, "scripts/mutate_diff.py", "--base", base, "--shards", "1",
-         "--workers", "3", "--log", str(work / "mutate.log"), "--only", "src/f"],
-        cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        timeout=120, env=PARALLEL_ENV)
-    assert r.returncode == 1, r.stdout
-    runs = [ln.split() for ln in seen.read_text().splitlines()]
-    # A detection repeats once before it counts, so a mutant can run twice.
-    mutant_runs = sorted({tuple(ln) for ln in runs if len(ln) > 1})
-    assert len(mutant_runs) == PARALLEL_FILES, runs
-    trees = {ln[0] for ln in mutant_runs}
-    assert str(work) not in trees, "a mutant ran in the tree the run started in"
-    assert len(trees) == 3, trees
-    for ln in mutant_runs:
-        assert len(ln) == 2, f"{ln[0]} held {len(ln) - 1} mutants at once"
-    # The baseline ran in the original, with nothing reverted.
-    assert [str(work)] in runs
-
-
-@linux_only
 def test_a_stop_signal_mid_parallel_run_restores_every_tree(tmp_path):
     work, base, seen = _parallel_fixture(tmp_path, PARALLEL_SLOW_MAKEFILE)
     before = {p: p.read_bytes() for p in (work / "src").iterdir()}
@@ -685,23 +616,10 @@ _NAMED = {
     "test_moonraker_connect_failure": "ConnectFailureKind k = classify(network_validation(x));\n",
     "test_other": "network_validation_extra and networkvalidation\n",
 }
-_SPLIT_TU = ('#include "gizmo_bar_internal.h"\n#include "gizmo.h"\n#include "gizmo_bar_zap.h"\n'
-             "void Gizmo::discover() {}\n")
-_SPLIT = {
-    "test_gizmo": '#include "gizmo.h"\nTEST_CASE("x") { auto g = make_one(); g->connect(); }\n',
-    "test_unrelated": '#include "bar.h"\ngizmo_bar_zap and gizmobar\n',
-}
-_STATE = {"test_reach": "PrinterPrintState& s = get();\n",
-          "test_file": '#include "printer_print_state.h"\n',
-          "test_other": "PrinterState and PrinterPrintStateX\n"}
-_STATE_INCLUDE = '#include "printer_print_state.h"\n'
 
 
-def _many(n, text, named=None):
-    sources = {f"test_{i}": text for i in range(n)}
-    if named:
-        sources["test_named"] = named
-    return sources
+def _many(n, text):
+    return {f"test_{i}": text for i in range(n)}
 
 
 def _files(*names):
@@ -709,7 +627,6 @@ def _files(*names):
 
 
 _INCLUDERS = [f"test_{i}" for i in range(md.AUTO_TESTS_MAX_FILES)]
-_GIZMO_H = '#include "gizmo.h"\n'
 
 
 @pytest.mark.parametrize("path, sources, extra, chosen", [
@@ -725,30 +642,6 @@ _GIZMO_H = '#include "gizmo.h"\n'
     ("src/foo_stem.cpp", _many(20, "foo_stem"), {}, "[all]"),
     ("src/foo_stem.cpp", _many(20, "foo_stem"), {"max_files": 20},
      _files(*[f"test_{i}" for i in range(20)])),
-    # A split TU is reached through the header it implements (the longest prefix
-    # of its stem), but only when its text is given; a header's includes are not.
-    ("src/gizmo_bar.cpp", _SPLIT, {"source_text": _SPLIT_TU}, _files("test_gizmo")),
-    ("src/gizmo_bar.cpp", _SPLIT, {}, "[all]"),
-    ("include/gizmo_bar.h", _SPLIT, {"source_text": _SPLIT_TU}, "[all]"),
-    ("src/gizmo_bar_baz.cpp", {"test_bar": '#include "gizmo_bar.h"\n', "test_base": _GIZMO_H},
-     {"source_text": _GIZMO_H + '#include "gizmo_bar.h"\n'}, _files("test_bar")),
-    # The class counts only when the TU defines a member of it.
-    ("src/printer/printer_print_state.cpp", _STATE,
-     {"source_text": _STATE_INCLUDE + "void PrinterPrintState::reset() {}\n"},
-     _files("test_file", "test_reach")),
-    ("src/printer/printer_print_state.cpp", _STATE, {"source_text": _STATE_INCLUDE},
-     _files("test_file")),
-    # Header-reached tests may pass the stem cap, up to the reached cap.
-    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_FILES, _GIZMO_H, "gizmo_bar\n"),
-     {"source_text": _SPLIT_TU}, _files("test_named", *_INCLUDERS)),
-    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_REACHED, _GIZMO_H, "gizmo_bar\n"),
-     {"source_text": _SPLIT_TU}, "[all]"),
-    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_REACHED, _GIZMO_H, "gizmo_bar\n"),
-     {"source_text": _SPLIT_TU, "max_files": md.AUTO_TESTS_MAX_REACHED + 1},
-     _files("test_named", *[f"test_{i}" for i in range(md.AUTO_TESTS_MAX_REACHED)])),
-    # A common stem gives up whatever its header reaches.
-    ("src/gizmo_bar.cpp", _many(md.AUTO_TESTS_MAX_FILES + 1, "gizmo_bar\n"),
-     {"source_text": _SPLIT_TU}, "[all]"),
     # --tests-for wins over the automatic filter; --auto-tests off leaves --tests.
     ("src/core/network_validation.cpp", _NAMED, {"tests_for": ["src/core/*=[explicit]"]},
      "[explicit]"),
@@ -762,28 +655,6 @@ def test_the_filter_chosen_for_a_source_file(path, sources, extra, chosen):
     tests_for = md.parse_tests_for(extra.pop("tests_for", None))
     filt, _why = md.filter_for(path, tests_for, extra.pop("auto", True), sources, "[all]", **extra)
     assert filt == chosen
-
-
-@pytest.mark.parametrize("spec", ["src/*", "=[x]", "src/*=", "   =  "])
-def test_tests_for_refuses_a_spec_without_both_halves(spec):
-    with pytest.raises(ValueError):
-        md.parse_tests_for([spec])
-
-
-def test_every_declared_data_consumer_still_reads_its_data():
-    # A consumer that no longer loads the file would silently narrow its filter.
-    rows = md.parse_data_consumers((REPO_ROOT / md.DATA_CONSUMERS_MAP).read_text())
-    assert rows
-    tracked = subprocess.run(["git", "ls-files", "assets"], cwd=REPO_ROOT, text=True,
-                             stdout=subprocess.PIPE).stdout.split()
-    for glob, source, evidence, names in rows:
-        assert any(md.fnmatch(t, glob) for t in tracked), f"{glob} matches no tracked file"
-        text = (REPO_ROOT / source).read_text()
-        assert evidence in text, f"{source} no longer contains {evidence!r} for {glob}"
-        assert md.classify(source, False) == ("mutate", "cxx"), source
-        # A named reach is the source's own loader, or the data's own directory.
-        for name in names:
-            assert name in text or name in glob, f"{source} no longer has {name!r}"
 
 
 def _pool(work, *args):

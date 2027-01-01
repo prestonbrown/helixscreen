@@ -42,7 +42,7 @@ All developer documentation lives here. When working on features, look up the re
 | `LVGL9_XML_GUIDE.md` | XML syntax, all widgets (ui_card, ui_button, ui_markdown, etc.), bindings |
 | `DEVELOPER_QUICK_REFERENCE.md` | Quick code patterns: modals, CSV parser, layout, migration |
 | `MODAL_SYSTEM.md` | ui_dialog, modal_button_row, Modal subclass pattern |
-| `COLOR_SWATCHES.md` | Any colour swatch or dot: the one painter (`ui_swatch.h`), grids, finishes, the hand-rolled-swatch gate |
+| `COLOR_SWATCHES.md` | Any color swatch or dot: the one painter (`ui_swatch.h`), grids, finishes, the hand-rolled-swatch gate |
 | `THEME_SYSTEM.md` | Theme internals: ThemeManager style architecture, StyleRole roles, adding themed widgets, Glass appearance (families, `glass_mark`, the hardware gate) |
 | `THEME_CONTRIBUTOR_GUIDE.md` | For people **creating themes** — JSON schema, palette design, testing. No C++ needed. |
 | `LAYOUT_SYSTEM.md` | LayoutManager and the home widget grid: sizing, `default_layout.json` anchors, widget spans |
@@ -84,7 +84,7 @@ All developer documentation lives here. When working on features, look up the re
 | `TOOL_ABSTRACTION.md` | ToolState singleton, ToolInfo, tool-to-backend mapping, DetectState |
 | `CALIBRATION.md` | The calibration subsystem: step catalog and database tiers, the Calibration screen and its In-config readers, the history store, the guided run (steps, stop, Save all / Discard all), `SaveConfigWatch` and Kalico `RESTART=0`, Kalico PID tolerance, adding a step, the First-Layer Coach (passes, strip markers and `[respond]`, back-off safety, save timing) |
 | `INPUT_SHAPER.md` | Calibration panels, frequency response charts, CSV parser, PID |
-| `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: tower, ramp, band picker, the Moonraker key slicers read; the shared banded session and test-print plumbing the First-Layer Coach also uses |
+| `PRESSURE_ADVANCE_TUNING.md` | Pressure advance tuning by eye: the row of Vs, the tower with its ramp and band picker, the Moonraker key slicers read; the shared banded session and test-print plumbing the First-Layer Coach also uses |
 | `WALL_SPEED_TEST.md` | The wall speed test print: the part, how its speeds are chosen and capped, the stored result slicer profiles read (`wall_speed_test`), and what it shares with the max flow test |
 | `MAX_VOLUMETRIC_FLOW.md` | Max volumetric flow per material and per head: where the limit comes from (user, catalog product, Orca type default, family, hotend cap), the flow formula, how the PA towers pick their speeds |
 | `BELT_TUNER.md` | Pluck-based belt tuner (Chordata's method: tone and twice the tone, background, toolhead taps, ring time). Belt Balance's Pluck mode. **Read its Validation status first: one machine** |

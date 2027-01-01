@@ -9,7 +9,7 @@
 
 ---
 
-Open the Motion screen by tapping **Motion** on the Controls panel. It has three tabs, **Jog**, **Move** and **Bed**, and it always opens on Jog. In landscape the tabs sit in a rail on the left edge of the screen. In portrait they become icon pills in the header.
+Open the Motion screen by tapping **Motion** on the Controls panel (in portrait, tap the **Position** card). It has three tabs, **Jog**, **Move** and **Bed**, and it always opens on Jog. In landscape the tabs sit in a rail on the left edge of the screen. In portrait they become icon pills in the header.
 
 - **Jog** has the circular jog pad, a home bar, the Fine / Coarse / Turbo buttons and a column of Z buttons on the right. See [Jog Tab](#jog-tab).
 - **Move** has a grid of named bed positions. See [Move Tab](#move-tab).
@@ -58,6 +58,8 @@ The jog pad is a circular control with a home button in the middle and two rings
 - **Outer ring:** tap an arrow to move by the *larger* step of the current jog mode.
 
 The distance labels printed on the rings update to match the active jog mode.
+
+While a print is preparing or printing, the jog pad, the Z buttons, the other Jog layouts and the coordinates are grayed out. On a paused print you can jog, so you can move the head out of the way. Tap a grayed control to see why.
 
 **Press and hold** any arrow, or a Z button, to repeat. After about 0.4 seconds the move repeats roughly every 0.15 seconds for as long as you hold. A quick tap makes exactly one move.
 
@@ -157,6 +159,7 @@ Besides the layout, you can set the jog speeds and step distances. There are two
 Jog moves stop at the axis limits, and the limits include any G-code offset your printer applies, so you cannot jog into a region the firmware would refuse.
 
 - **While holding** a jog arrow, the repeats simply stop when the axis reaches its limit. No warning appears.
+- **Jogging Z down** never goes below Z 0. A move that would is refused with "Z can't jog below 0mm". The Z-offset screen can still go below zero.
 - **A fresh press** that cannot move at all shows a message such as "X is at its limit (235.00mm)", naming the axis and the limit, so you know why nothing happened.
 - A press that can only make a **partial** move does so silently.
 
@@ -203,7 +206,7 @@ While a part may be on the bed:
 
 - The plate on the Bed tab (and on the home screen's [Toolhead widget](home-panel.md#toolhead-widget)) outlines the print's objects, when the print recorded their shapes.
 - Every move across the plate first lifts the nozzle to the print's height plus the **Bed Map Clearance**. The readout tells you why, for example "Z 0.20, will lift to 77.6mm: last print is 72.6mm tall". This covers the Bed tab, the Move tab's positions, **Park**, and the Toolhead widget's plate and preset buttons.
-- A **Cleared** button sits in the plate's top-right corner. Once you have taken the part off, tap **Cleared**. HelixScreen asks **Is the bed clear?**. Confirm, and the outlines go away and moves go back to the normal clearance. Cancelling keeps the extra lift.
+- A **Cleared** button sits in the plate's top-right corner. Once you have taken the part off, tap **Cleared**. HelixScreen asks **Is the bed clear?**. Confirm, and the outlines go away and moves go back to the normal clearance. Canceling keeps the extra lift.
 - Starting the next print also clears it.
 
 If the print's file does not say how tall the part is, the outlines and the **Cleared** button still appear, but there is no height to add, so moves lift only to the normal clearance.
@@ -218,7 +221,7 @@ Homing does not clear it. Many printers home Z without touching the plate, so a 
 
 **Park** moves the toolhead out of the way to a safe spot.
 
-- If your printer has a parking macro (named `PARK`, `PARK_TOOLHEAD` or `TOOLHEAD_PARK`), HelixScreen runs it, including any park height and retract it defines.
+- If your printer has a parking macro (named `PARK`, `PARK_TOOLHEAD` or `TOOLHEAD_PARK`), or HelixScreen's helper macros are installed (they include one), HelixScreen runs it, including any park height and retract it defines.
 - If no macro is found, the nozzle lifts 10mm (on a printer whose bed moves in Z, the bed drops 10mm), then the toolhead moves over the rear of the plate, centered side to side and 10mm inside its back edge. It never goes past the plate. While your last print may still be on the bed, the nozzle lifts at least high enough to clear it (see [A print on the bed](#a-print-on-the-bed)).
 - **Park** is grayed out until every axis is homed. It never homes by itself.
 
@@ -272,18 +275,19 @@ The Controls panel's **Calibration & Tools** card holds the calibration actions 
 - **Pressure Adv.** (printers that can measure pressure advance; see [Pressure Advance](calibration.md#pressure-advance))
 - **Bed Screws** (shown only when `screws_tilt_adjust` is configured)
 - **Service Mode** (see [Service Mode](#service-mode))
+- **Nozzle Offset** (shown once you pick its macro, see [Nozzle Offset](calibration.md#nozzle-offset-button))
 
-QGL and Z-Tilt are disabled during an active print and while another operation is running. **Motors Off** sits beside **Motion** on the Position card, and the light switch is one of the Quick Actions choices (see [Quick Buttons](settings/printing.md#quick-buttons)).
+QGL and Z-Tilt are disabled during an active print and while another operation is running. **Motors Off** sits beside **Motion** on the Position card (in portrait it is the motor icon in the card's top right), and the light switch is one of the Quick Actions choices (see [Quick Buttons](settings/printing.md#quick-buttons)).
 
 ---
 
 ## Motors Off
 
-The **Motors Off** button appears both on the Move tab and beside **Motion** on the Controls panel's **Position** card. On an ultrawide screen, where Motion sits beside Controls, it spans the Position card's row on its own (see [On an ultrawide screen](#on-an-ultrawide-screen)). It releases all stepper motors, letting you move the gantry and bed by hand. On the Controls panel the button shows a lit motor icon when the steppers are energized and a dimmed one when they are already off. When the motors are already off, the button is grayed out and does nothing.
+The **Motors Off** button appears both on the Move tab and on the Controls panel's **Position** card: beside **Motion** in landscape, and as a motor icon in the card's top right in portrait. On an ultrawide screen, where Motion sits beside Controls, it spans the Position card's row on its own (see [On an ultrawide screen](#on-an-ultrawide-screen)). It releases all stepper motors, letting you move the gantry and bed by hand. On the Controls panel the button shows a lit motor icon when the steppers are energized and a dimmed one when they are already off. When the motors are already off, the button is grayed out and does nothing.
 
-Tapping it asks for confirmation ("Release all stepper motors. Position will be lost.") before disabling the steppers. The button is disabled while a print is running or paused. If a print starts while the confirmation is open, confirming only tells you "Motors stay on while a print is active" and leaves the motors alone.
+Tapping it asks for confirmation ("Release all stepper motors. Position will be lost.") before disabling the steppers, unless you turned off **Settings > Safety & Alerts > [Confirm disabling motors](settings/safety.md#confirm-disabling-motors)**. The button is disabled while a print is running or paused. If a print starts while the confirmation is open, confirming only tells you "Motors stay on while a print is active" and leaves the motors alone.
 
-> **Safety note:** Releasing the motors drops all holding torque. On a bed-slinger the bed can drop or the gantry can sag under its own weight, and the printer no longer knows its position, so you must re-home before printing or jogging. To stop a running print, use the E-Stop or cancel the print, not Motors Off.
+> **Safety note:** Releasing the motors drops all holding torque. A bed that moves up and down can drop, and a gantry that moves up and down can sag. The printer no longer knows its position, so home again before printing or jogging. To stop a running print, use the E-Stop or cancel the print, not Motors Off.
 
 ---
 
@@ -302,6 +306,10 @@ Tapping it asks for confirmation first. While service mode is on the button's ic
 ## Emergency Stop
 
 While a print is preparing, running or paused, a red E-Stop button appears at the end of the navigation bar. It halts all printer motion immediately. By default it asks you to confirm first, so a stray tap cannot stop a print. To make it fire on the first tap, turn off **Settings > Safety & Alerts > E-Stop Confirmation**.
+
+- To keep the button up when nothing is printing, turn on **Settings > Safety & Alerts > Always show E-Stop**.
+- You can also add an **Emergency Stop** tile to the Home panel from the Widget Catalog.
+- On the [lock screen](security.md#while-the-screen-is-locked), hold the button for 2 seconds to stop.
 
 ---
 

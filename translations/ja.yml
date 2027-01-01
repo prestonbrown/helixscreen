@@ -1,7 +1,16 @@
 locale: ja
 translations:
+  'Spoolman kept the new filament; a retry reuses it.': '新しいフィラメントはSpoolmanに残っています。再試行で再利用します。'
+  'Spoolman kept the new brand; a retry reuses it.': '新しいブランドはSpoolmanに残っています。再試行で再利用します。'
+  Next Load: '次のロード'
+  here now: '現在ここ'
+  printing: 印刷中
+  'Use {} in': '{}の使用先'
+  'Use...': '使用...'
+  'Not undone: {} changed since that save.': '元に戻せません: 保存後に{}が変更されました。'
   'Now tap every other band you would accept': '次に、許容できる他の帯をすべてタップ'
   'Only one band is marked': '1つの帯だけが選択されています'
+  Reset to Tag: 'タグに戻す'
   'The other speeds will be saved as ones to avoid. Mark every band you would accept.': '他の速度は避ける速度として保存されます。許容できる帯をすべて選択してください。'
   'Tap the highest number whose lines are still joined': '線がまだつながっているパッチのうち最も大きい数値をタップ'
   'Lines joined': '線がつながっている'
@@ -12,6 +21,7 @@ translations:
   Always show E-Stop: 緊急停止を常に表示
   Keep the button up when nothing is printing: 印刷していないときもボタンを表示
   'Show a shell on this machine below. Anyone at the screen can then run commands on it.': '下にこのマシンのシェルを表示します。画面の前にいる人はだれでもコマンドを実行できるようになります。'
+  Use Measured: '測定値を使用'
   'Used for spools without a price in Spoolman. Set the same currency Spoolman uses.': 'Spoolman に価格がないスプールに使います。通貨は Spoolman と同じにしてください。'
   'Applies to every price on this page': 'このページのすべての価格に適用されます'
   Connection Type: '接続タイプ'
@@ -49,9 +59,11 @@ translations:
   'Reading the cube': 'キューブの見方'
   'A 25 mm cube that shows how your printer measures and prints.': 'プリンターの寸法と印刷品質がわかる 25 mm のキューブです。'
   • Numbers are mm/s, as on the part.: '• 数値は印刷物と同じ mm/s です。'
+  • Prints a row of Vs, each at its own value. You tap the one with the best tip.: '• 値を変えた V を一列に印刷します。先端が最もきれいなものをタップしてください。'
   • Prints labeled patches, each at a higher flow. You tap the best one.: '• 流量を上げながらラベル付きのパッチを印刷します。最も良いものをタップします。'
   • Prints one part with six labeled bands, each at its own speed. You tap the clean ones.: '• 速度の異なる6つのラベル付きの帯がある部品を印刷します。きれいな帯をタップします。'
   • Ripples right after a corner do not count.: '• 角の直後の波は数えません。'
+  • Turn the sides without numbers in the light. Lines show only at some angles.: '• 数字のない面を光に当てて傾けてください。線は特定の角度でしか見えません。'
   '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。'
   • Look along the sides without numbers in slanting light.: '• 斜めの光で数字のない面を見ます。'
   • Look for fine, even vertical lines.: '• 細く均一な縦線を探します。'
@@ -166,13 +178,15 @@ translations:
   + Add Preset: + プリセットを追加
   + Add Printer: + プリンターを追加
   + New: + 新規
+  + New "{}": '+ 新規「{}」'
+  + New Brand: '+ 新しいブランド'
+  + New Filament: '+ 新しいフィラメント'
   +1 tool: '+1 ツール'
   +{} more: '他{}件'
   +{} tools: '+{} ツール'
   ', also {}': '、{}も'
   '- Check [resonance_tester] in printer.cfg': '- printer.cfg の [resonance_tester] を確認してください'
   '- Ensure ADXL345 is connected': '- ADXL345 が接続されていることを確認してください'
-  '- Try Measure Noise first': '- まず「ノイズ測定」をお試しください'
   -- A: -- A
   -- V: -- V
   -- W: -- W
@@ -360,6 +374,7 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: このゲートで印刷中です。HelixScreen 側のコピーはクリアしました。印刷終了後に再度クリアしてください。
   A print is running. Apply the result after it ends.: 印刷中です。終了後に結果を適用してください。
   A print is running. Restart Klipper after it ends.: "印刷中です。終了後に Klipper を再起動してください。"
+  A print is running. Save the result after it ends.: '印刷中です。終了後に結果を保存してください。'
   A print is running. Try again when it ends.: '印刷中です。終了してからもう一度お試しください。'
   A print started: '印刷が開始されました'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "スプールがベッド上にあるとされている状態で印刷が開始されました。まだ置かれている場合は、今すぐ緊急停止でプリンターを止めてください。"
@@ -628,6 +643,8 @@ translations:
   : "{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力するか、スプールに保存してください。"
   ? "Applied to {}. Klipper forgets it on restart: save {} to the config, or enter it as Pressure advance in your slicer's filament profile."
   : '{}に適用しました。Klipperは再起動すると値を忘れます。{}を設定に保存するか、スライサーのフィラメントプロファイルにPressure advanceとして入力してください。'
+  'Applied for now. Save it, or the next print goes back to the old height.': '一時的に適用しました。保存しないと、次の印刷で以前の高さに戻ります。'
+  'Applied for now. The next print goes back to the old height.': '一時的に適用しました。次の印刷で以前の高さに戻ります。'
   'Applied: the next print uses it. Save it to keep it after a restart.': '適用しました: 次の印刷で使われます。再起動後も残すには保存してください。'
   Applies after the next Klipper restart: "次回のKlipper再起動後に適用されます"
   Applies to: 適用対象
@@ -655,7 +672,6 @@ translations:
   Ask for parameters: 'パラメータを確認する'
   Asked for: '指定量'
   Assign: 割り当て
-  Assign Spool: スプールを割り当て
   Assign a role to enable sensor monitoring: センサー監視を有効にするには役割を割り当ててください
   Assign a slot first: '先にスロットを割り当ててください'
   Assign to next load failed: '次の装填への割り当てに失敗しました'
@@ -694,6 +710,7 @@ translations:
   Auto-lock: 自動ロック
   Auto-probe or manually check screw heights: 自動プローブまたは手動でネジの高さを確認
   Auto-render video: 動画を自動レンダリング
+  'Auto-render video is now off: this printer is low on memory.': '動画の自動レンダリングをオフにしました。プリンターのメモリが少ないためです。'
   Auto-tuning Shapers...: シェーパーを自動調整中...
   Auto-uninstall only works on local Moonraker: 自動アンインストールはローカルの Moonraker でのみ動作します
   Automatic: 自動
@@ -826,7 +843,6 @@ translations:
   Big steps until the paper first drags, then 0.01. Never force the nozzle into the bed.: "紙が最初に引っかかるまでは大きなステップ、その後 0.01。ノズルをベッドに押し付けないでください。"
   'Big steps: keep a finger on Back up one step.': ステップが大きいため、「1段戻す」に指を添えておいてください。
   Black: ブラック
-  Blade change and parking: 'ブレード交換とパーキング'
   Blob: 'かたまり'
   Block top to heatsink top: 'ヒーターブロック上面からヒートシンク上面まで'
   Blocked: ブロック中
@@ -1125,7 +1141,6 @@ translations:
   Change LED color based on printer state: プリンターの状態に応じて LED の色を変更
   Change PIN: PIN を変更
   Change Printer Host: プリンターホスト変更
-  Change Spool: スプールを交換
   Change Tool: ツール交換
   Change Tool While Paused: 一時停止中のツール交換
   Change distance: '距離を変更'
@@ -1252,14 +1267,13 @@ translations:
   Checking what this printer supports...: "このプリンターの対応機能を確認しています..."
   Checking...: 確認中...
   Checking…: 確認中…
-  Choose a Spool: 'スプールを選択'
+  Choose Spool: 'スプールを選択'
   Choose a lane: 'レーンを選択'
   Choose a discovered printer: "見つかったプリンターを選択"
   Choose 12-hour or 24-hour time display: 12時間表示または24時間表示を選択
   Choose Filament: フィラメントを選択
   Choose Layer: 'レイヤーを選択'
   Choose Model: モデルを選択
-  Choose an existing filament, or tap + New to create one.: 既存のフィラメントを選択するか、+ 新規をタップして作成してください。
   Choose both axes or one, then tap Measure resonances.: '両軸か片軸を選び、「共振を測定」をタップします。'
   Choose display language: 表示言語を選択
   Choose head: ヘッドを選択
@@ -1648,6 +1662,7 @@ translations:
   Could not save the limit.: '上限を保存できませんでした。'
   "Could not save the mesh as '{}': {}": "メッシュを '{}' として保存できませんでした: {}"
   Could not save the printer image tags: プリンター画像のタグの保存に失敗しました
+  Could not save the request. Nothing was deleted.: 'リクエストを保存できませんでした。何も削除されていません。'
   Could not save the result.: '結果を保存できませんでした。'
   Could not set the WiFi country: WiFi の地域を設定できませんでした
   'Could not set the material: {}': '材料を設定できませんでした: {}'
@@ -1761,6 +1776,8 @@ translations:
   Degraded: '劣化'
   Delete: 削除
   Delete File?: ファイルを削除しますか？
+  Delete My Data: '自分のデータを削除'
+  Delete My Data?: '自分のデータを削除しますか？'
   Delete Print Record: '印刷記録を削除'
   Delete Profile?: プロファイルを削除しますか？
   Delete Spool?: スプールを削除しますか？
@@ -1772,6 +1789,8 @@ translations:
   Delete the layer indexes? Previews read each file again until it is analyzed again.: 'レイヤーインデックスを削除しますか？再解析されるまで、プレビューは各ファイルを読み直します。'
   Delete the rotated logs? The logs in use are kept, and debug bundles still work.: '古いログを削除しますか？使用中のログは残り、デバッグバンドルは引き続き使えます。'
   Delete {}?: '{} を削除しますか?'
+  Deletion requested on {}: '{}に削除をリクエストしました'
+  Deletion requested, waiting for a connection: '削除をリクエスト済み、接続を待っています'
   'Delta:': '差分:'
   Density: 密度
   Deny: '拒否'
@@ -1845,6 +1864,9 @@ translations:
   Distance moved per jog button tap: ジョグボタン1回あたりの移動距離
   Distance moved per jog button tap. The arrow layouts offer every distance as a step.: 'ジョグボタン1回あたりの移動距離。方向キーレイアウトでは各距離をステップとして選べます。'
   Distance to the mark: '印までの距離'
+  "The tool left the carriage.": "ツールがキャリッジから外れました。"
+  "Do not cold pull a coated nozzle. The printer changes to the chosen nozzle first.": "コーティングされたノズルにはコールドプルを行わないでください。プリンターは先に選択したノズルに切り替えます。"
+  "Changing to the chosen nozzle...": "選択したノズルに切り替えています..."
   Do not cold pull a coated nozzle. The cold pull runs on the active tool.: "コーティングされたノズルにはコールドプルを行わないでください。コールドプルはアクティブなツールで実行されます。"
   Do not power off your printer.: プリンターの電源を切らないでください。
   Do not touch the filament until this is done.: '完了するまでフィラメントに触れないでください。'
@@ -1975,6 +1997,7 @@ translations:
   Emergency stop pressed: 緊急停止が押されました
   Empty: 空
   Empty slots disable the associated functionality: 空のスロットは関連機能を無効にします
+  Empty spool (g): '空スプール (g)'
   'Empty: feed filament to load': "空です: フィラメントを送って装填"
   'Empty: insert filament to load': '空です: フィラメントを挿入して装填'
   Enable: 有効化
@@ -2184,9 +2207,6 @@ translations:
   'Failed to connect to WiFi network ''{}'': {}': 'WiFi ネットワーク ''{}'' に接続できませんでした: {}'
   'Failed to connect: %s': '接続に失敗: %s'
   'Failed to cool down: {}': '冷却に失敗しました: {}'
-  'Failed to create filament:': 'フィラメントの作成に失敗:'
-  'Failed to create spool:': 'スプールの作成に失敗:'
-  'Failed to create vendor:': 'ベンダーの作成に失敗:'
   Failed to delete file: ファイルの削除に失敗しました
   Failed to delete profile: プロファイルの削除に失敗しました
   Failed to delete spool: スプールの削除に失敗しました
@@ -2315,6 +2335,7 @@ translations:
   Fast sections print at {}, {} of the {} limit of {}.: "高速部分は{}、{}で印刷します({}の上限{})。"
   'Fast: {}, {}.': "高速: {}、{}。"
   Fat and ribbed: '太くて段がある'
+  Fat tip: '太い先端'
   Favorites: 'お気に入り'
   Feature not available: この機能は利用できません
   'Features: ': '機能: '
@@ -2345,7 +2366,6 @@ translations:
   Filament In The Toolhead: ツールヘッドにフィラメントがあります
   Filament is still in {}. Pull it out by hand.: '{} にフィラメントが残っています。手で引き抜いてください。'
   Filament Jam: 'フィラメントの詰まり'
-  Filament Management: 'フィラメント管理'
   Filament Mapping: フィラメントマッピング
   Filament Mapping is not available on this device.: このデバイスではフィラメントマッピングを利用できません。
   Filament Mapping is unavailable: フィラメントマッピングは利用できません
@@ -2357,7 +2377,6 @@ translations:
   Filament Sensors: 'フィラメントセンサー'
   Filament System Error: フィラメントシステムエラー
   Filament Used: 使用済みフィラメント
-  Filament already exists: フィラメントはすでに存在します
   Filament buffer failure during feed: 送り出し中にフィラメントバッファーが異常になりました
   Filament buffer position against its target: '目標に対するフィラメントバッファーの位置'
   Filament buffer stopped moving: フィラメントバッファーが動かなくなりました
@@ -2452,6 +2471,7 @@ translations:
   Filename: ファイル名
   Files: ファイル
   Fill it yourself: '自分で配置'
+  Filled to the tip: '先端まで充填'
   Filter: "フィルター"
   Filter Fan: 'フィルターファン'
   Find the print speeds that shake the printer: 'プリンターを揺らす印刷速度を見つけます'
@@ -2461,6 +2481,7 @@ translations:
   Finds outer wall speeds that print without fine vertical lines.: '細い縦線が出ない外壁の速度を見つけます。'
   Finds the filament cutter's position: "フィラメントカッターの位置を検出します"
   Finds the speeds that leave fine vertical lines: '細い縦線が出る速度を見つけます'
+  Finds the value that keeps corners sharp with this filament.: 'このフィラメントで角がきれいに出る値を見つけます。'
   Fine: 微動
   Fine Inner: 微動・内側
   Fine Outer: 微動・外側
@@ -2530,6 +2551,7 @@ translations:
   'For a first Z home: claim the tool you put on the head': 初回のZホーミング用：ヘッドに取り付けたツールを登録
   For materials that need a warm enclosure, like ABS or ASA: 'ABSやASAなど、暖かいエンクロージャーが必要な材料向け'
   'For: {}': '対象: {}'
+  'For {}': '{} 用'
   Force the MMU fans off or on, or follow Fan Control: "MMU ファンを強制オフ／オンにするか、ファン制御に従う"
   Force/weight sensors: '力/重量センサー'
   Forget: 登録解除
@@ -2586,6 +2608,7 @@ translations:
   'Front: the edges of the slow middle, the pause and the slow spot.': "手前: 遅い中央部の端、一時停止、遅い箇所。"
   'Front: where do the marked spots look cleanest?': "手前: 印のついた箇所が最もきれいに見えるのはどこですか？"
   Full: フル
+  Full spool of: '満量スプール'
   G-code Console: G-code コンソール
   G-code Preview: G-code プレビュー
   G-code commands will appear here: G-code コマンドがここに表示されます
@@ -2896,6 +2919,7 @@ translations:
   Hub & Cutter: 'ハブとカッター'
   Hub Bowden Length: 'ハブのボーデン長'
   Hub Cutter: 'ハブカッター'
+  Hub cutter, Bowden distances and retraction: ハブカッター、ボーデン長、引き戻し
   'Hub output': 'ハブ出口'
   'Hub: clear': 'ハブ: 空き'
   'Hub: filament': 'ハブ: フィラメントあり'
@@ -3091,6 +3115,7 @@ translations:
   ? Judge the front, the fast side. Note the height where it looks cleanest; light it from the side, the differences are small.
   : "手前側（高速側）を確認してください。最もきれいに見える高さを控えます。差はわずかなので、横から光を当ててください。"
   Judge the left side, where the tower switches between slow and fast. Note the height where those changes look cleanest.: "左側（タワーが低速と高速で切り替わる部分）を確認してください。その切り替わりが最もきれいに見える高さを控えます。"
+  Judge the printed Vs: '印刷した V を判定'
   Judge the printed part: '印刷した部品を判定'
   Just now: たった今
   Just queued: 'たった今キューへ追加'
@@ -3214,7 +3239,7 @@ translations:
   Lane: レーン
   Lane Settings: レーン設定
   Lane name contains invalid characters: 'レーン名に無効な文字が含まれています'
-  Lane tests and motor resets: 'レーンテストとモーターリセット'
+  Lane tests, blade change, parking and brush cleaning: レーンテスト、ブレード交換、パーキング、ブラシ清掃
   ? "Lane {1}'s motor turns but its motion sensor sees no movement: a tangle on the spool, a kinked PTFE tube, or a slipping drive roller."
   : 'レーン {1} のモーターは回っていますが、モーションセンサーが動きを検出しません: スプールの絡まり、PTFE チューブの折れ、または駆動ローラーの滑りです。'
   ? "Lane {1}'s sensor lost the filament while feeding: the spool is empty, the filament broke, or it never went in past the sensor."
@@ -3642,8 +3667,8 @@ translations:
   ? Moonraker has stopped on this printer, and HelixScreen has no way to restart it here. Turn the printer off and on again to restart it.
   : 'このプリンターのMoonrakerが停止しており、HelixScreenはここから再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。'
   Moonraker has stopped on this printer, so HelixScreen cannot reach Klipper. Restart it to reconnect.: 'このプリンターのMoonrakerが停止しているため、HelixScreenはKlipperに接続できません。再起動して再接続してください。'
-  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the Filament Management screen.
-  : 'MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。フィラメント管理画面で一覧を確認できます。'
+  ? Moonraker is connected to Spoolman, which tracks your spools and how much filament is left. Browse them on the My Spools screen.
+  : 'MoonrakerはSpoolmanに接続されており、スプールとフィラメントの残量を管理します。マイスプール画面で一覧を確認できます。'
   Moonraker is not responding at {}. It runs on this printer, so check that the Klipper and Moonraker services started.: '{} の Moonraker が応答しません。Moonraker はこのプリンター上で動作しているため、Klipper と Moonraker のサービスが起動しているか確認してください。'
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{} でMoonrakerが動作していません。そのマシンで再起動するか、プリンターの電源を一度切ってから入れ直してください。'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonrakerは印刷を順番に実行するキューを保持します。ジョブキューで確認できます。'
@@ -3764,9 +3789,9 @@ translations:
   Never run · required: '未実行 · 必須'
   Never sleeps: スリープしない
   New: '新規'
+  New Filament: '新しいフィラメント'
   New Spool: 新規スプール
   'New Spool: Step 1 of 3': '新しいスプール: ステップ 1 / 3'
-  'New Spool: Step {} of {}': '新規スプール: ステップ {} / {}'
   New Version Available: 新バージョンあり
   New fan name: 新しいファン名
   'New plugin available: {}. Enable it in Settings > Plugins.': '新しいプラグインが利用可能です: {}。設定 > プラグインで有効化してください。'
@@ -3914,7 +3939,6 @@ translations:
   No spools match. Add it as a new spool below.: 一致するスプールがありません。下から新しいスプールとして追加してください。
   No spools placed: スプールは置いていません
 
-  No spools to show. Add it as a new spool below.: '表示するスプールがありません。下で新規スプールとして追加してください。'
   No start macro was found. Add these lines yourself.: '開始マクロが見つかりません。次の行を自分で追加してください。'
   No step finished: "完了したステップはありません"
   No tape detected in printer: プリンターにテープが検出されません
@@ -3950,6 +3974,7 @@ translations:
   None of these: 'どれでもない'
   Nonlinear: "非線形"
   Nonlinear Pressure Advance: "非線形 Pressure Advance"
+  Nonlinear model: '非線形モデル'
   Nonlinear offset: "非線形オフセット"
   Nonlinear pressure advance saved: "非線形 Pressure Advance を保存しました"
   Normal: 標準
@@ -4178,6 +4203,7 @@ translations:
   OpenAMS manages this spool's link: "このスプールのリンクは OpenAMS が管理しています"
   This filament system has no tip forming to tune: 'このフィラメントシステムには調整できる先端成形がありません'
   This filament system keeps its own spool records: "このフィラメントシステムはスプールの記録を自身で管理しています"
+  This printer runs a nonlinear pressure advance model, which this test would overwrite.: 'このプリンターは非線形の Pressure Advance モデルを使用しており、このテストで上書きされてしまいます。'
   This printer sets the active spool itself: "このプリンターは使用中のスプールを自身で設定します"
   Opened: 開
   Operation: '操作'
@@ -4198,7 +4224,6 @@ translations:
   Orrery: '太陽系儀'
   Oscillating... cycle %d/%d: 振動中... サイクル %d/%d
   Other: その他
-  Other…: 'その他…'
   Outcome: 結果
   Outline: 'アウトライン'
   Output Device: 出力デバイス
@@ -4455,7 +4480,6 @@ translations:
   'Preset ID: {}': 'プリセット ID: {}'
   Presets: プリセット
   Presets come from the WLED device. Edit them in the WLED app.: プリセットはWLEDデバイスから取得されます。WLEDアプリで編集してください。
-  Press Abort to stop: 停止するには中止を押してください
   Press Scan to search: スキャンを押して検索
   Pressure Advance Tuning: Pressure Advance調整
   Pressure advance: Pressure Advance
@@ -4467,6 +4491,7 @@ translations:
   Pressure advance {} is written to the {} section.: "Pressure advance {}を{}セクションに書き込みます。"
   Pressure on the bed: ベッドに圧力がかかっています
   'Pressure:': '圧力:'
+  Press Stop to end the test: テストを終了するには「停止」を押してください
   Press {}'s lever and pull the filament out.: '{}のレバーを押してフィラメントを引き抜いてください。'
   Press {}'s lever on {} and pull the filament out.: '{}の{}にあるレバーを押してフィラメントを引き抜いてください。'
   Pressed: 押下
@@ -4519,7 +4544,7 @@ translations:
   Print copies: '印刷コピー'
   Print details: '印刷の詳細'
   Print did not start: 印刷は開始されませんでした
-  Print a test tower instead: 代わりにテストタワーを印刷
+  Print a test instead: '代わりにテストを印刷'
   Print again: 'もう一度印刷'
   Print canceled: 印刷がキャンセルされました
   Print complete: 印刷完了
@@ -4546,6 +4571,7 @@ translations:
   Print status: 印刷ステータス
   Print the first-layer test?: 1層目テストを印刷しますか？
   Print the max flow test?: '最大流量テストを印刷しますか?'
+  Print the pressure advance test?: 'Pressure Advance テストを印刷しますか?'
   Print the ring: 'リングを印刷'
   Print the ring again?: 'リングをもう一度印刷しますか？'
   Print the ring?: 'リングを印刷しますか？'
@@ -4908,6 +4934,7 @@ translations:
   Rename failed at load step: 名前変更が読込ステップで失敗しました
   Rename failed at remove step: 名前変更が削除ステップで失敗しました
   Render Now: 今すぐレンダリング
+  Rendering can freeze this low-memory printer. Render Now renders later.: 'メモリの少ないプリンターはレンダリングで固まることがあります。後で「今すぐレンダリング」。'
   Rendering timelapse...: タイムラプスをレンダリング中...
   Repeat: "繰り返す"
   Repeated probe readings differed more than allowed.: '繰り返したプローブの測定値の差が許容範囲を超えました。'
@@ -5201,7 +5228,6 @@ translations:
   Save tip forming: '先端成形を保存'
   Save to Config: "設定に保存"
   Save to Config writes it to the extruder section; Klipper keeps it after a restart.: "設定に保存すると extruder セクションに書き込まれ、再起動後も Klipper が保持します。"
-  Save to Config writes them to the extruder section and restarts Klipper.: "設定に保存すると extruder セクションに書き込まれ、Klipper が再起動します。"
   "Save to Config and Discard both restart Klipper.": "「設定に保存」と「破棄」はどちらも Klipper を再起動します。"
   "Save to Config keeps Klipper running. Discard restarts it.": "「設定に保存」は Klipper を止めません。「破棄」は再起動します。"
   Save to Spool: スプールに保存
@@ -5209,7 +5235,7 @@ translations:
   Save to the printer config?: "プリンターの設定に保存しますか？"
   Save writes the print's material; off, it saves one offset for every print: "保存は印刷中の素材に書き込みます。オフにすると全印刷で1つのオフセットを保存します"
   Save writes the shaper to your printer.: '「保存」でシェーパーをプリンターに書き込みます。'
-  Save writes these values to the extruder's config section and restarts Klipper. Keep runs them until the next restart.: "保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれ、Klipper が再起動します。保持すると、次の再起動までこれらの値を使用します。"
+  Save writes these values to the extruder's config section. Keep runs them until the next restart.: 保存すると、これらの値がプリンター設定のエクストルーダーのセクションに書き込まれます。保持すると、次の再起動までこれらの値を使用します。
   Save {}: '{} を保存'
   Save {} mm for {}? Other materials keep their own offsets.: "{} mm を {} に保存しますか？他の素材のオフセットは変わりません。"
   Saved: '保存しました'
@@ -5243,6 +5269,7 @@ translations:
   Saves to Klipper config and restarts Klipper.: "Klipper の設定に保存し、Klipper を再起動します。"
   Saves to Klipper config and restarts firmware.: Klipper 設定に保存してファームウェアを再起動します。
   'Saves to Spoolman spool #{}': 'Spoolman スプール #{} に保存'
+  Saves to the printer config, for every filament.: 'すべてのフィラメント用にプリンター設定へ保存します。'
   Saves to {}.: '{}に保存されます。'
   Saves when the filament operation finishes.: 'フィラメント操作の完了時に保存します。'
   Saves when the filament operation on {} finishes.: '{} のフィラメント操作の完了時に保存します。'
@@ -5315,8 +5342,11 @@ translations:
   Search filename...: ファイル名を検索...
   Search printers...: プリンターを検索...
   Search spools...: スプール検索...
+  'Search %zu spool...': '%zu 個のスプールを検索...'
+  'Search %zu spools...': '%zu 個のスプールを検索...'
   Search vendors...: ベンダーを検索...
   Search widgets...: ウィジェットを検索...
+  Searching SpoolmanDB...: 'SpoolmanDB を検索中...'
   Searching...: 検索中...
   Seat: 装着
   Seat a tool by hand: ツールを手で装着
@@ -5333,7 +5363,7 @@ translations:
   Section Detail: セクション詳細
   Section [{2}] needs the setting '{1}', and the configuration does not have it.: セクション [{2}] には設定 '{1}' が必要ですが、設定にありません。
   Security: セキュリティ
-  See exactly what data will be sent: 送信されるデータを正確に確認
+  See or delete your telemetry data: 'テレメトリーデータの確認と削除'
   See results: '結果を見る'
   See the log: 'ログを確認してください'
   See the quick tour of HelixScreen again: HelixScreen のクイックツアーをもう一度見る
@@ -5343,7 +5373,6 @@ translations:
   Select G-Code File: G-Codeファイルを選択
   Select Sensor: センサーを選択
   Select Sensors: センサーを選択
-  Select Spool: スプールを選択
   Select a filament slot to load: 装填するフィラメントスロットを選択
   Select a valid number: 有効な番号を選択してください
   Select a valid number ({}-{}): 有効な番号を選択してください（{}-{}）
@@ -5408,7 +5437,6 @@ translations:
   Session Start: セッション開始
   'Set ': '設定 '
   Set %s to %s: '%s を %s に設定'
-  Set Active: アクティブに設定
   Set PIN: PIN を設定
   Set Up WiFi: 'WiFiを設定'
   Set a drying temperature and a duration, then start again.: 乾燥温度と時間を設定してから、もう一度開始してください。
@@ -5435,7 +5463,7 @@ translations:
   Set up: セットアップ
   Set up your label printer in Settings: 設定でラベルプリンターをセットアップしてください
   Set what is really selected and loaded. Nothing moves.: '実際に選択・装填されている状態を設定します。何も動きません。'
-  Sets the default for every filament on this extruder, and restarts Klipper.: 'このエクストルーダーのすべてのフィラメントの既定値を設定し、Klipperを再起動します。'
+  Sets the default for every filament on this extruder.: このエクストルーダーのすべてのフィラメントの既定値を設定します。
   ? Sets the default for every filament on this extruder. A spool's or lane's saved value replaces it while that spool is loaded.
   : 'このエクストルーダーのすべてのフィラメントの既定値を設定します。スプールまたはレーンに保存された値は、そのスプールが装填されている間、この値より優先されます。'
   ? "Sets the printer up for work by hand.\n\n- The chamber light turns on and stays on.\n- Heaters turn off and the motors are released.\n- The toolhead stays powered: switch the printer off before unplugging anything.\n- Tap Service Mode again to leave."
@@ -5513,6 +5541,7 @@ translations:
   Single object: 'オブジェクト1個'
   Single toggle macro. State is not tracked.: 単一のトグルマクロ。状態は追跡されません。
   Size: サイズ
+  Size, empty weight, price, location, lot, notes: 'サイズ、空重量、価格、場所、ロット、メモ'
   Skew: 'スキュー'
   Skew and shrinkage: 'スキューと収縮'
   Skinny dip: 'スキニーディップ'
@@ -5612,7 +5641,6 @@ translations:
   Spool Tag Reader: 'スプールタグリーダー'
   Spool Weight (g): スプール重量（g）
   Spool archived: スプールをアーカイブしました
-  Spool created successfully: スプールを作成しました
   Spool deleted: スプールを削除しました
   'Spool detected: {}': 'スプールを検出: {}'
   "Spool is empty, archive it": "スプールは空です。アーカイブ"
@@ -5621,6 +5649,7 @@ translations:
   Spool motor: スプールモーター
   Spool saved: スプールを保存しました
   Spool scanned: 'スプールをスキャンしました'
+  Spool size (g): 'スプール容量 (g)'
   Spool switching per tool and lane: 'ツールとレーンごとのスプール切り替え'
   'Spool tag read: {}': 'スプールのタグを読み取りました: {}'
   Spool wt (g): スプール重量 (g)
@@ -5646,10 +5675,7 @@ translations:
   Spoolman support is off in Happy Hare: "Happy Hare の Spoolman サポートはオフです"
   Spoolman unavailable — filament weights may be stale: Spoolmanが利用できません — フィラメント重量が古い可能性があります
   Spoolman was not configured.: Spoolman は設定されていませんでした。
-  '%zu Spool': '%zu 個のスプール'
-  '%zu Spools': '%zu 個のスプール'
-  '%zu/%zu Spool': '%zu/%zu 個のスプール'
-  '%zu/%zu Spools': '%zu/%zu 個のスプール'
+  SpoolmanDB did not answer.: 'SpoolmanDB が応答しませんでした。'
   SpoolmanDB search failed: 'SpoolmanDB の検索に失敗しました'
   Spools: 'スプール'
   Spools Used on This Printer: このプリンターで使ったスプール
@@ -5891,6 +5917,7 @@ translations:
   Tap the bed's front-left corner: ベッドの手前左の角をタップ
   Tap the bed's front-right corner: ベッドの手前右の角をタップ
   Tap the crosshair (point %1$d of 3) — touch %2$d of %3$d: 十字をタップ（ポイント %1$d / 3）— タッチ %2$d / %3$d
+  Tap the last V that is filled to its tip: '先端まで充填されている最後の V をタップ'
   Tap the light: ライトをタップ
   Tap the nozzle tip: ノズルの先端をタップ
   Tap the part cooling fan: パーツ冷却ファンをタップ
@@ -5932,7 +5959,6 @@ translations:
   Temporary adjustment for this print: "この印刷のみの一時的な調整です"
   Temporary adjustment for this print, unless saved on Controls panel: コントロールパネルで保存しない限り、この印刷のみの一時的な調整です
   Temporary for this print; a tool change resets it: "この印刷のみの一時的な調整です。ツール交換でリセットされます"
-  Temps: '温度'
   Tension Belts: "ベルトを張る"
   'Tensioner: {}': "テンショナー: {}"
   Tensioning belts...: "ベルトを調整中..."
@@ -6202,6 +6228,7 @@ translations:
   The heater will cycle on and off several times.: ヒーターは数回オン/オフを繰り返します。
   The height where the left side is cleanest, then where the front is.: "左側が最もきれいな高さ、次に手前が最もきれいな高さ。"
   The helper macros are installed and activate after Klipper restarts.: 'ヘルパーマクロはインストール済みで、Klipper の再起動後に有効になります。'
+  The highest patch is clean, and the test cannot go higher on this printer.: '最も高いパッチもきれいですが、このプリンターではこれより上はテストできません。'
   The highest patch is clean, so the real limit may be higher. Print again to test above it.: '最も高いパッチもきれいなので、実際の上限はさらに高い可能性があります。もう一度印刷してその上を試してください。'
   ? 'The host computer did not send moves to the controller board in time, usually because it is overloaded: high CPU or swap use, a slow SD card, an unstable power supply, or a webcam stream.'
   : 'ホストコンピューターが制御ボードへ時間内に移動を送れませんでした。通常は過負荷が原因です: CPU やスワップの使用率が高い、SD カードが遅い、電源が不安定、またはウェブカメラの配信です。'
@@ -6210,6 +6237,7 @@ translations:
   The hub is clear. {} can load now.: 'ハブが空きました。{}を装填できます。'
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane did not reach the toolhead: 'レーンがツールヘッドに届きませんでした'
+  The lane did not take the value.: 'レーンが値を受け付けませんでした。'
   The lane forgets this spool. Nothing is unloaded.: 'レーンはこのスプールの情報を消去します。排出は行いません。'
   The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane is loaded. Resume the print?: 'レーンを装填しました。印刷を再開しますか?'
@@ -6343,6 +6371,7 @@ translations:
   The printer did not say whether it is printing. Try again.: 'プリンターが印刷中かどうかを返しませんでした。もう一度お試しください。'
   The printer did not start the print.: 'プリンターは印刷を開始しませんでした。'
   The printer did not start the tower.: "プリンターがタワーを開始しませんでした。"
+  The printer does not report its pressure advance.: 'プリンターが Pressure Advance の値を報告していません。'
   The printer doesn't know this material, so Endless Spool can't pair it.: 'プリンターはこの素材を認識していないため、エンドレススプールでペアにできません。'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: 'プリンターは隅で押出しを行い、測定値が一致するまで繰り返します。目視での判断は不要です。'
   The printer extrudes slowly, then you measure again: 'プリンターがゆっくり押し出した後、もう一度測る'
@@ -6543,6 +6572,8 @@ translations:
   The updater couldn't download or verify the release. Try again later.: '更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。'
   The updater couldn't join WiFi. Try again when it's back.: '更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。'
   The updater stopped. Try the update again.: '更新ツールが停止しました。もう一度更新してください。'
+  The usual range for direct drive: 'ダイレクトドライブの標準的な範囲'
+  The usual range with a Bowden tube: 'ボーデンチューブの標準的な範囲'
   The usual speeds for outer walls: '外壁の通常の速度'
   The weight was saved on the lane, but not in the spool registry.: '重量はレーンに保存されましたが、スプールレジストリには保存されていません。'
   'The {0} motor was not measured: {1}.': '{0} モーターは測定されませんでした: {1}。'
@@ -6573,6 +6604,7 @@ translations:
   'These tools have no filament loaded:': 'これらのツールにフィラメントが装填されていません:'
   'These tools have no matching filament loaded:': 'これらのツールに一致するフィラメントが装填されていません:'
   These would explain the result. Saving restarts Klipper.: '結果に合うエクストルーダーです。保存するとKlipperが再起動します。'
+  Thin slits at the tip: '先端に細い隙間'
   Third: '3回目'
   This .3mf has no sliced plate to print.: 'この .3mf には印刷できるスライス済みプレートがありません。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: 'この .3mf はキューに追加する前に G-code に変換する必要があります。ここから印刷してください。'
@@ -6619,6 +6651,8 @@ translations:
   This clears every Endless Spool backup. The print will stop on runout until you set up Endless Spool again.: エンドレススプールの予備をすべて消去します。エンドレススプールを再設定するまで、フィラメント切れで印刷が停止します。
   ? This cold pull uses the filament loaded in this toolhead. The extruder and the top of its filament path must be reachable by hand.
   : "このコールドプルでは、このツールヘッドにロードされているフィラメントを使います。エクストルーダーとフィラメント経路の上部を手で操作できる必要があります。"
+  ? This deletes the telemetry and debug bundles this device has sent, and turns sharing off. Our dashboard's copy expires within 90 days. Public crash reports and totals with no device ID stay. This can't be undone.
+  : 'このデバイスが送信したテレメトリーとデバッグバンドルを削除し、共有をオフにします。ダッシュボードのコピーは90日以内に消えます。公開済みのクラッシュ報告とデバイスIDのない集計は残ります。元に戻せません。'
   This device has no wired network connection. If you turn WiFi off, it can only be turned back on from this screen.: このデバイスには有線ネットワーク接続がありません。WiFiをオフにすると、この画面からのみオンに戻せます。
   ? This device has only {} MB of RAM. Resonance calibration is memory-intensive and can make the printer firmware report a "Timer Too Close" error or restart mid-test. Continue anyway?
   : このデバイスの RAM は {} MB しかありません。共振キャリブレーションはメモリを大量に消費し、プリンターのファームウェアが "Timer Too Close" エラーを報告したり、テスト中に再起動したりする可能性があります。それでも続行しますか？
@@ -6701,6 +6735,7 @@ translations:
   This printer has no such toolhead: "このプリンターにそのツールヘッドはありません"
   This printer has no timelapse recording: 'このプリンターにはタイムラプス録画がありません'
   This printer has no timezone, so its clock reads UTC. Pick yours.: "このプリンターにはタイムゾーンがないため、時計は UTC を表示しています。お住まいの地域を選んでください。"
+  This printer has too little memory to scan files.: "このプリンターはメモリが少なすぎるため、ファイルをスキャンできません。"
   'This printer has no {} command, so the Z-offset cannot be saved.': 'このプリンターには {} コマンドがないため、Zオフセットを保存できません。'
   'This printer keeps the Z offset on its own: nothing to save.': 'このプリンターはZオフセットを自身で保持します: 保存は不要です。'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
@@ -6778,6 +6813,7 @@ translations:
   This will reset all settings to defaults. This action cannot be undone.: これはすべての設定をデフォルトにリセットします。この操作は元に戻せません。
   This will restart Klipper firmware. Any active operations will be interrupted.: Klipperファームウェアを再起動します。実行中の操作は中断されます。
   This will restart Klipper.: これにより Klipper が再起動します。
+  This will restart Klipper. The running print will be lost.: 'これにより Klipper が再起動します。実行中の印刷は失われます。'
   This will restore the default jog step distances for all three modes.: 3つのモードすべてのジョグステップ距離がデフォルトに戻ります。
   This will save the Z-offset and restart Klipper to write the configuration. The printer will briefly disconnect.: Z-offset を保存し、設定を書き込むために Klipper を再起動します。プリンターは一時的に切断されます。
   ? This writes the tool offsets to the printer's config and restarts Klipper, which takes a few seconds. Until then they apply only to this session.
@@ -7163,9 +7199,9 @@ translations:
   Use Android native keyboard for text input: テキスト入力に Android ネイティブキーボードを使用
   Use Another Toolhead: '別のツールヘッドを使用'
   Use DHCP: 'DHCPを使用'
+  Use Filament: 'このフィラメントを使う'
   Use G10/G11 firmware retraction: G10/G11 ファームウェアリトラクションを使用
   Use Hyperlapse: 'ハイパーラプスを使う'
-  Use Measured Color: '測定した色を使用'
   Use New Address: '新しいアドレスを使用'
   Use Settings Instead: '代わりに設定を使う'
   Use This Height: "この高さを使用"
@@ -7173,7 +7209,7 @@ translations:
   Use an existing spool?: "既存のスプールを使用しますか？"
   Use as bypass: "バイパスとして使用"
   Use first HID scanner found: '最初に見つかった HID スキャナーを使用'
-  Use for Next Load: '次の装填に使用'
+  'Use for {}': '{} に使う'
   Use printer type to select image: プリンタータイプで画像を選択
   Use Scan: スキャンを使用
   Use the default: '既定値を使う'
@@ -7191,7 +7227,6 @@ translations:
   Velocity and acceleration limits: 速度と加速度の制限
   Vendor: ベンダー
   Vendor Name: ベンダー名
-  Vendor already exists: ベンダーはすでに存在します
   'Vendor:': ベンダー：
   Verify: 確認
   Verifying SHA256 checksum...: SHA256 チェックサムを検証中...
@@ -7752,6 +7787,7 @@ translations:
   '{2}': '{2}'
   '{:.0f} g left': 残り {:.0f} g
   '{:.0f} g of {} · {}%': '{:.0f} g / {} · {}%'
+  '{:.0f} of {:.0f} g': '{:.0f} / {:.0f} g'
   '{:.0f}% similar': '類似度 {:.0f}%'
   '{:.0f}-{:.0f} Hz sweep': '{:.0f}-{:.0f} Hz スイープ'
   '{:.0f}-{:.0f} Hz · about {} min': '{:.0f}-{:.0f} Hz · 約{}分'
@@ -8005,7 +8041,6 @@ translations:
   'Add to Spoolman + label': 'Spoolman に追加 + ラベル'
   'More': 'その他'
   Price per kWh: "kWh単価"
-  'Price, location, lot, notes': '価格、場所、ロット、メモ'
   'Product': '製品'
   Remaining distance: '残りの距離'
   'Remaining weight': '残り重量'
@@ -8023,13 +8058,15 @@ translations:
   'Update in Spoolman': 'Spoolman で更新'
   'Variant': 'バリアント'
   'from tag': 'タグから'
-  'Browse catalog...': 'カタログを見る...'
   '{}×{} points · saved as "{}"': '{}×{} 点 · 「{}」として保存'
   ~{:.1f} Hz / turn: "約{:.1f} Hz / 回転"
   ~{} prep time: 準備時間 約{}
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"
+  • At {}, from your last sliced print's walls.: '• {}(最後にスライスした印刷の壁の速度)。'
+  • At {}, the most this filament's max flow allows.: '• {}(このフィラメントの最大流量での上限)。'
+  '• At {}: no sliced print to take a speed from.': '• {}: 速度の参考になるスライス済みの印刷がありません。'
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。'
   • It never means the nozzle over-extrudes.: '• ノズルの押し出し過多を意味することはありません。'
   · changed: '· 変更あり'

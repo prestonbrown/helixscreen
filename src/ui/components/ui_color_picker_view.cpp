@@ -482,20 +482,8 @@ void ColorPickerView::load_strip() {
         strip_ = std::move(unique);
         lead_count_ = 0;
     } else {
-        strip_.clear();
-        if (config_.lead_colors) {
-            for (uint32_t c : config_.lead_colors()) {
-                if (std::find(strip_.begin(), strip_.end(), c) == strip_.end()) {
-                    strip_.push_back(c);
-                }
-            }
-        }
-        lead_count_ = strip_.size();
-        for (uint32_t c : ColorRecents::list(recents_kind(config_.strip))) {
-            if (std::find(strip_.begin(), strip_.end(), c) == strip_.end()) {
-                strip_.push_back(c);
-            }
-        }
+        strip_ = color_strip(config_.lead_colors ? config_.lead_colors() : std::vector<uint32_t>{},
+                             recents_kind(config_.strip), &lead_count_);
     }
     if (strip_.size() > kMaxChips) {
         strip_.resize(kMaxChips);

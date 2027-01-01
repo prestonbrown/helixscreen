@@ -11,9 +11,9 @@ as one adaptive home tile. Elapsed hours accrue from print time, persist on
 the screen, and survive restarts; a ring gauge shows the meter closest to
 due, and the tile earns information as it grows.
 
-The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../docs/devel/PLUGIN_DEVELOPMENT.md),
+The author guide is [docs/devel/PLUGIN_DEVELOPMENT.md](../../../docs/devel/PLUGIN_DEVELOPMENT.md),
 and the step-by-step build of this plugin is the tutorial:
-[docs/devel/PLUGIN_TUTORIAL.md](../../docs/devel/PLUGIN_TUTORIAL.md).
+[docs/devel/PLUGIN_TUTORIAL.md](../../../docs/devel/PLUGIN_TUTORIAL.md).
 
 ## What it demonstrates
 

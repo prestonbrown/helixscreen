@@ -377,6 +377,25 @@ struct FileMetadata {
     std::vector<std::string> filament_volume_types;
     uint64_t gcode_start_byte = 0;
     uint64_t gcode_end_byte = 0;
+
+    /// A range of the file's bytes.
+    struct ByteWindow {
+        uint64_t offset = 0;
+        size_t length = 0;
+    };
+
+    /// Where to read a file's first commands, @p after bytes past the start byte.
+    /// Moonraker's start byte is the first G or M line, past any thumbnails, and
+    /// a start call can come a little before it. Unset when the start byte is unknown.
+    [[nodiscard]] std::optional<ByteWindow> start_window(size_t after) const {
+        constexpr uint64_t kLead = 16 * 1024;
+        if (gcode_start_byte == 0) {
+            return std::nullopt;
+        }
+        const uint64_t offset = gcode_start_byte > kLead ? gcode_start_byte - kLead : 0;
+        return ByteWindow{offset, static_cast<size_t>(gcode_start_byte - offset) + after};
+    }
+
     std::string uuid;                      // Slicer-generated UUID (for history matching)
     std::vector<ThumbnailInfo> thumbnails; // Thumbnails with dimensions
     /// A .3mf's sliced plates (`sliced_plates`), as a Moonraker that starts a plate
@@ -415,13 +434,14 @@ struct WebcamInfo {
  * @brief Moonraker-Timelapse plugin settings
  *
  * Represents the configurable options for the Moonraker-Timelapse plugin.
- * Used by get_timelapse_settings() and set_timelapse_settings().
+ * Used by get_timelapse_settings().
  */
 struct TimelapseSettings {
     bool enabled = false;             ///< Whether timelapse recording is enabled
     std::string mode = "layermacro";  ///< "layermacro" (per-layer) or "hyperlapse" (time-based)
     int output_framerate = 30;        ///< Output video framerate (15/24/30/60)
     bool autorender = true;           ///< Auto-render video when print completes
+    bool autorender_locked = false;   ///< moonraker.conf holds autorender
     bool parkhead = false;            ///< Park the head for each frame
     int park_retract_distance = 1;    ///< Retract distance before parking (mm)
     double park_extrude_speed = 15.0; ///< Extrude speed after unpark (mm/s)

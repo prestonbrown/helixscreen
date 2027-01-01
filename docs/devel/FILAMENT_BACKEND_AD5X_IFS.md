@@ -89,7 +89,7 @@ Stock zMod owns two Klipper objects — `zmod_ifs` and `zmod_color` — that hol
 | Source | Data | Notes |
 |--------|------|-------|
 | `filament_switch_sensor head_switch_sensor` | Toolhead filament presence | Authoritative NOZZLE/TOOLHEAD indicator |
-| `filament_motion_sensor ifs_motion_sensor` | Filament moving **post-hub**, inside the IFS | Single boolean on stock zMod. Maps to `OUTPUT` segment — **not** the toolhead. Replaced by per-port sensors when plugins are installed. |
+| `filament_motion_sensor ifs_motion_sensor` | Filament moving **post-hub**, inside the IFS | Single boolean on stock zMod. It is **not** at the toolhead, but the backend reads it as the head reading (`parse_head_sensor()`), so a reading draws the path to the nozzle. Replaced by per-port sensors when plugins are installed. |
 | `Adventurer5M.json` (Moonraker file API) | Per-channel color + material type | Polled + re-read on sensor edges / gcode responses. Moonraker sends no push for it; the HelixPrint Moonraker plugin can (below). Poll cadence 5 s idle / 30 s while printing — see "Polling caution" below. |
 
 **Plugin-only (lessWaste / bambufy) — the Moonraker-visible export of `zmod_ifs` / `zmod_color`:**
@@ -199,7 +199,7 @@ The IFS talks to the printer over a serial link. When it stops answering, Klippe
 
 - `get_system_info()` reports its unit(s) `connected = false`, so the filament screens show the existing Disconnected chip (`ams_all_units_disconnected`, `ams_viewed_unit_disconnected`).
 - `apply_zcolor_result()` drops the `Ports` and `Chan` of frames that arrive while `available` is false. Lanes read `UNKNOWN`, `slot_insert_presence()` answers nullopt, and `get_slot_filament_segment()` answers NONE, so the tube stubs go neutral. `get_filament_segment()` reads the toolhead the same way. The seated lane is the exception: it stays LOADED, its tube filled to the head, while the toolhead reads filament by `head_filament_` or the head switch pair (`head_reads_loaded_locked()`; the motion sensor alone reads idle on a loaded lane).
-- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::ready_for_locked()` for load, unload, tool change, eject, reset, clear fault and bypass, `plan_job_locked()` for recover, and `claim_filament_op()` also where a backend skips the busy check. A clear fault still drops a failure of our own command from the screen. `read_filament_head_view()` / `compute_machine_op_gating()` grey the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
+- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::ready_for_locked()` for load, unload, tool change, eject, reset, clear fault and bypass, `plan_job_locked()` for recover, and `claim_filament_op()` also where a backend skips the busy check. A clear fault still drops a failure of our own command from the screen. `read_filament_head_view()` / `compute_machine_op_gating()` gray the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
 - A runout raised while the IFS does not answer offers no Load (`INSERT_PRUTOK_IFS`) and no Recover, and its detail ends with the link refusal. The modal's buttons go straight to `execute_gcode`, past the op gate, so this is where they are kept out. A dialog already on screen when the link drops loses them too: `AmsErrorBridge::refresh_shown_lane_actions()` withdraws every button the standing fault stops offering, and `RecoveryModalPresenter::on_recovery_tapped()` refuses a tap on one with the link refusal as its toast. Going offline raises no ERROR of its own.
 - Cancel is not refused for the link. It is refused while a Z-Mod filament change is under way (`can_cancel_operation()`, the rule the Cancel button follows). During a load or unload of ours it stays offered: the command waits behind the running script, but the screen is free at once (`JobPlan::frees_screen`), and the script's answer still ends the operation unless a newer one began. A Cancel while the toolhead homes for the load keeps the load from being sent at all. Z-Mod's `IFS_UNLOCK` is `IFS_F18`, whose `send_command_and_wait` yields to Klipper's reactor and raises a G-code error after its timeout (10 s, then `_recover()`'s `IFS_F112` + `IFS_F18`, each bounded). Klipper never hangs, but its G-code queue is held for about 25 s, so a cancel during a print with the IFS dead stalls the print's motion that long.
 
@@ -282,7 +282,7 @@ On a raise: `runout_active_ = true`, `system_info_.filament_runout = true`, and 
 
 > **Load while paused needs a homed toolhead.** Every AD5X load path runs `INSERT_PRUTOK_IFS`, whose macro opens with `_G28` and then moves the toolhead on its own authority (`_GOTO_TRASH`, `_SBROS_TRASH`, `_CLEAR_REZINA` nozzle wipe). On the loadcell-Z AD5X a home with a job on the bed probes the nozzle **down into the part**, trips ZMOD's `ZCONTROL_AUTO` and shuts Klipper down (bundle `XWPBR2DX`). zMod's `_G28` is *conditional* on `homed_axes` (`FLASHFORGE_AD5X_IFS_ANALYSIS.md` §12), so `self_home_skipped_when_homed()` answers true on zMod and `print_blocks_filament_load()` lets a PAUSED job load only while `homed_axes` reads `xyz`; `homed_axes` is cleared by a Klipper error, an `M84` or a cold resume, and then the load is refused again. The macro's `_G28` condition is evaluated in Klipper when the macro runs, not when the user taps, so an `idle_timeout` `M84` landing between the tap and execution still homes. A paused load also needs an empty head: `INSERT_PRUTOK_IFS` first unloads whatever the head switch reads present (`_IFS_REMOVE_CURRENT_PRUTOK`: heat, cut, retract), so `load_unloads_toolhead_now()` makes a loaded head refuse a paused load as it refuses an unload. That rule gates the backend (`refuse_load_if_printing()`), every Load button, and the runout dialog's Load, which is built only when homed and re-checked on the tap (`RecoveryAction::requires_homed`), because a recovery button hands its gcode straight to `execute_gcode` where `reject_homing_during_active_print()` never sees the buried `_G28`. The standalone module's `IFS_LOAD` is unverified and keeps the paused refusal. Unload and tool change are refused through a pause whatever `homed_axes` reads. Purge during a job never sends `_G28`, and on zMod it parks over the bin with `_GOTO_TRASH`, the same park zMod's own pause uses.
 
-> **Unverified, flagged rather than assumed:** whether a firmware tool change can make the job read PAUSED with the head still empty. The reasoning above (Klipper queues `PAUSE` behind the running macro) is first-principles, not a device observation, and the fleet's AD5X rig (commissioned 2026-08-23) has not been exercised for this case. A full swap measured about 2 min (bundle `NJB2U558`), longer than `kRunoutConfirmDelay`, so a false runout mid-swap calls for a longer delay, not a looser PAUSED gate.
+> **Unverified, flagged rather than assumed:** whether a firmware tool change can make the job read PAUSED with the head still empty. The reasoning above (Klipper queues `PAUSE` behind the running macro) is first-principles, not a device observation, and the fleet's AD5X rig (commissioned 2026-08-23) has not been exercised for this case. A full swap measured about 2 min (bundle `NJB2U558`), so a runout is confirmed after `kRunoutConfirmDelayWithBackup` (180 s) where a switchover may run, and after `kRunoutConfirmDelay` (30 s) elsewhere.
 
 #### Auto-switchover plugin visibility
 
@@ -374,12 +374,17 @@ Loading several lanes at once, unloading several and parking are not offered.
 - **Homing:** a load or a tool change on an unhomed toolhead is preceded by a `G28`, without
   asking. An unload leaves the homing to its macro.
 - **Steps shown:** heat, feed, purge for a load or a change, and heat, cut, retract for an unload,
-  read off the nozzle temperature and the head sensor. After 8 s with no progress
+  read off the nozzle temperature, the head sensor and the macros' console lines ("Heating the
+  nozzle to N", "Loading filament", "Unloading filament"). After 8 s with no progress
   (`kNoProgressLimit`) the bar turns indeterminate; the operation still ends only with its script.
 - **Nozzle:** a finished operation schedules the delayed cooldown. After a load or unload that
   failed or was never answered, native ZMOD gets `M104 S0`, the last line of its own macro, unless
   a print holds the printer. After a failed tool change, and on the module, the nozzle stays hot.
 - **After a load or an unload ends**, however it ended, the lanes are read again.
+- **A Z-Mod filament change** that HelixScreen did not send shows "Changing filament" while
+  `gcode_macro END_CHANGE_FILAMENT` names a channel other than 99. It is released when the macro
+  reads idle again, after 180 s (`kZmodChangeLimit`), when the job it belongs to ends, or when
+  Klipper goes idle without reaching the end of the change.
 
 **Tool remapping** is served by two adapters, one per firmware stack, each keeping its own contract end to end, and by Z-Mod's print start — they share only the slot model the UI reads. `owns_tool_mapping_table()` answers whether either adapter's signal was detected, `remap_ready()` also when the print start takes the map; with none of them, the UI shows remapping as unsupported and a caller that writes anyway gets a local-only write the firmware ignores.
 
@@ -455,7 +460,7 @@ sensor; `unload_lane_decision_locked()` feeds it the live state. Top-down:
 
 | # | State | Verdict | What happens |
 |---|---|---|---|
-| 1 | A record names the lane: the active slot, the seated channel (`ifs_loaded` on the module, Chan/`FFMInfo.channel` on ZMOD), ZMOD's `FFMInfo.channel` alone, or the remembered lane (`remembered_unload_lane_locked()`, the `helix-screen` `ifs_seated` key, only while that port reads present; on native ZMOD only once Adventurer5M.json has been read) | `UnloadLane` | Unload it, no question |
+| 1 | A record names the lane: the active slot, the seated channel (`ifs_loaded` on the module, Chan/`FFMInfo.channel` on ZMOD), ZMOD's `FFMInfo.channel` alone, or the remembered lane (`remembered_unload_lane_locked()`, the `helix-screen` `ifs_seated` key, only while that port reads present; on native ZMOD only once Adventurer5M.json has been read and states a `FFMInfo.channel`) | `UnloadLane` | Unload it, no question |
 | 2 | Module only: `ifs_at_hub = n` and port n reads present | `UnloadLane` | `IFS_UNLOAD SLOT=n`, no question. Only one lane fits in the shared path, and `IFS_LOAD` claims it before the feed, so a load that failed after the feed leaves exactly this record |
 | 3 | Exactly one lane reads present | `ConfirmLane` | The lane picker with that one lane. Never dispatched on the inference alone: a runout tail or filament fed from outside the IFS breaks it |
 | 4 | Several lanes read present | `PickLane` | The lane picker |
@@ -526,7 +531,7 @@ where a Cancel leaves the drying unstarted. The lane context menus name their la
 Unload in this state; the bypass toggle and the external spool unload only with a lane active
 or for the bypass spool, neither of which reaches the question. Lanes open the slot picker titled
 "Which lane is in the toolhead?" anchored to the Unload button: one row per lane, a "Clear
-extruder only" row (`FilamentSlotPicker::Options::extra_choice`, answers `kClearToolheadSlot`)
+extruder only" row (`FilamentSlotPicker::Options::extra_choices`, answers `kClearToolheadSlot`)
 and a "Cancel" row (`Options::cancel_choice`), even for a single lane, so the harmless way out
 is always an explicit row. Row 5 opens a `modal_confirm` "Clear the extruder?" with Clear and
 Cancel. Cancel, a backdrop tap and ESC send nothing. The answer re-enters the same handler as an
@@ -640,7 +645,7 @@ beside `TYPE=`, `COLOR=` and `TEMP=`, and `printer.ifs_materials` states them pe
 
 | Token in stream | Why it fires | Notes |
 |-----------------|--------------|-------|
-| `RUN_ZCOLOR` / `CHANGE_ZCOLOR` | Deliberate external color/material edit (AD5X LCD, Mainsail, zmod COLOR macro). HelixScreen persists colors by writing `Adventurer5M.json` directly and **never** emits these — so they can only be external. | The firmware holds color and type, so the edit is the lane's truth (#981): its `TYPE=`/`HEX=` land in the firmware caches at once and the `lane_data` record copies them. |
+| `RUN_ZCOLOR` / `CHANGE_ZCOLOR` | Deliberate external color/material edit (AD5X LCD, Mainsail, zmod COLOR macro). HelixScreen persists colors by writing `Adventurer5M.json` directly and **never** emits these — so they can only be external. | A `CHANGE_ZCOLOR` outside a prompt is an edit (#981): its `TYPE=`/`HEX=` land in the firmware caches at once and the `lane_data` record copies them. `RUN_ZCOLOR` inside an `action:prompt_button` row only reports what a lane holds, and is read as status. |
 | bare `Extruder: <N>` | zmod's `_SET_EXTRUDER_SLOT` (zmod_color.py `cmd_SET_EXTRUDER_SLOT`) emits `Extruder: {zslot}` via `respond_raw` at the channel-commit step near the **end** of an operation. This is the marker that catches **external unloads/loads done via zmod's own color macro**, where the stream carries no `RUN_ZCOLOR`/`CHANGE_ZCOLOR`. | Matched by a **strict** regex (`^\s*(?://\s*)?Extruder:\s*\d+\s*$`). |
 
 **Why `IN_ZCOLOR` is NOT watched.** An external unload via zmod's color macro emits `IN_ZCOLOR SLOT=N NAPR=0/1` (load/unload) — but the literal `IN_ZCOLOR` token only appears in the **dialog button *definition* echo** (`action:prompt_button Unload|IN_ZCOLOR SLOT=N NAPR=1…`) at *prompt-render* time, **not** when the unload actually runs. Watching it would false-fire on dialog-open and still miss the real unload. The bare `Extruder: <N>` channel-commit marker is the reliable terminal signal instead.

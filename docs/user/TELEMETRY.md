@@ -6,9 +6,10 @@ HelixScreen includes an optional, anonymous telemetry system that helps us under
 
 ## TL;DR
 
-- Telemetry is **OFF by default**. You must opt in.
-- Data is **fully anonymous**. We cannot identify you or your printer.
-- You can **view, disable, and delete** your data at any time.
+- Telemetry is **OFF by default**. You must opt in. The one exception: [sending a crash report](#crash-reports) also sends a crash event.
+- Data is **anonymous**. It is sent under a random device ID, never your name, account or address.
+- You can **see it, turn it off, and delete what this device has sent** at any time, from the device itself.
+- Raw data is deleted after **365 days**.
 - No filenames, G-code, IP addresses, or personal information is ever collected.
 
 ---
@@ -25,9 +26,9 @@ Every event starts with the same few fields, so we can tell which release, platf
 |-------|-------------|---------|
 | `schema_version` | Format version of the event | `3` |
 | `event` | Event type identifier | `"session"` |
-| `device_id` | Anonymized device identifier (see below) | `"a3f8c1..."` (64-char hex) |
+| `device_id` | Anonymous device ID (see below) | `"a3f8c1..."` (64-char hex) |
 | `timestamp` | ISO 8601 UTC timestamp | `"2026-02-08T14:30:00Z"` |
-| `app_version` | HelixScreen version that sent it | `"1.1.0"` |
+| `app_version` | HelixScreen version that sent it | `"1.2.0"` |
 | `app_platform` | Hardware platform | `"pi"`, `"mips"` |
 | `app_board` | Printer board, where HelixScreen can tell | `"ad5x"` |
 | `boot_id` | Random ID for this run of HelixScreen | `"9f2c41d07ab3e855"` |
@@ -44,6 +45,11 @@ Recorded once per application launch. Helps us understand the hardware landscape
 |-------|-------------|---------|
 | `app.display` | Display resolution | `"800x480"` |
 | `app.locale` | Language setting | `"en"` |
+| `app.version`, `app.platform`, `app.board` | The same three values as `app_version`, `app_platform` and `app_board` | `"1.2.0"`, `"pi"` |
+| `app.theme` | Light or dark mode | `"dark"` |
+| `app.display_backend`, `app.input_type` | How the screen is drawn, and whether input is touch or a mouse | `"DRM/KMS"`, `"touch"` |
+| `app.has_backlight`, `app.has_hw_blank` | Whether HelixScreen can control the backlight, and blank the panel in hardware | `true` |
+| `app.zip_tool` | Which tool the system has for unpacking updates (`unzip`, `python`, `none`) | `"unzip"` |
 | `app.install_source` | Channel that installed HelixScreen, from a fixed list (`helix-installer`, `kiauh`, `helper-script`, `curl`, `other`, `unknown`) | `"kiauh"` |
 | `app.host_mod` | Firmware mod running on the printer, from a fixed list (`forge_x`, `zmod`, `klipper_mod`, `cosmos`, `paxx`, `simple_af`, `rinkhals`, `none`) | `"none"` |
 | `app.gcode_render_mode` | G-code preview setting, from a fixed list (`auto`, `3d`, `2d`, `thumbnail`) | `"auto"` |
@@ -58,6 +64,14 @@ Recorded once per application launch. Helps us understand the hardware landscape
 | `host.soc` | The chip the device tree names (32 characters at most) | `"rockchip,rk3399"` |
 | `host.gpu_driver` | Kernel driver behind the graphics render device | `"panfrost"` |
 | `printer.detected_model` | The saved printer model, chosen by you or detected. A model you added yourself is sent as `user_defined` | `"Voron 2.4"` |
+| `host.arch`, `host.cpu_model`, `host.cpu_cores`, `host.ram_total_mb` | Processor type, model, core count and memory size | `"aarch64"`, `4`, `1024` |
+| `host.screen_locality` | Whether the screen runs on the printer (`local`) or drives it over the network (`remote`) | `"local"` |
+| `host.os` | Operating system name your printer's Moonraker reports | `"Debian GNU/Linux 12"` |
+| `printer.kinematics`, `printer.build_volume` | Motion system and printable size in mm | `"corexy"`, `"350x350x340"` |
+| `printer.mcu`, `printer.mcu_count`, `printer.extruder_count` | Main control board chip, number of boards and of extruders | `"stm32h723xx"`, `2`, `1` |
+| `printer.has_heated_bed`, `printer.has_chamber` | Heated bed and chamber support | `true` |
+| `printer.klipper_version`, `printer.moonraker_version` | Software versions on the printer | `"v0.12.0"` |
+| `features` | A list of what the printer has, from a fixed set (bed mesh, probe, LEDs, Spoolman, HelixPrint plugin, filament system and so on) | `["bed_mesh", "probe"]` |
 
 ### Print Outcome Events
 
@@ -73,16 +87,18 @@ Recorded when a print finishes (success, failure, or cancellation). Helps us tra
 | `nozzle_temp` | Highest nozzle target during the print, in degrees C | `215` |
 | `bed_temp` | Highest bed target during the print, in degrees C | `60` |
 | `progress_pct` | How far the print got, 0 to 100 | `37` |
-| `cancel_origin` | For a cancelled print: whether it was cancelled on this screen (`in_app`) or elsewhere, such as Mainsail, Fluidd or a macro (`external`) | `"in_app"` |
-| `failure_class` | For a failed or cancelled print: why it stopped, as one value from a fixed list (`none`, `thermal_runaway`, `heater`, `mcu_shutdown`, `emergency_stop`, `driver`, `homing_probe`, `move`, `accelerometer`, `config`, `gcode_error`, `runout`, `filament_system`, `timeout`, `klippy_shutdown`, `other`, `unknown`) | `"runout"` |
-| `cancelled_first_layer` | For a cancelled print: whether it stopped on its first layer. Left out when the slicer reports no layers | `true` |
+| `cancel_origin` | For a canceled print: whether it was canceled on this screen (`in_app`) or elsewhere, such as Mainsail, Fluidd or a macro (`external`) | `"in_app"` |
+| `failure_class` | For a failed or canceled print: why it stopped, as one value from a fixed list (`none`, `thermal_runaway`, `heater`, `mcu_shutdown`, `emergency_stop`, `driver`, `homing_probe`, `move`, `accelerometer`, `config`, `gcode_error`, `runout`, `filament_system`, `timeout`, `klippy_shutdown`, `other`, `unknown`) | `"runout"` |
+| `cancelled_first_layer` | For a canceled print: whether it stopped on its first layer. Left out when the slicer reports no layers | `true` |
 | `days_since_coach`, `days_since_pa_tower`, `days_since_calibration` | Whole days since you last ran the First-Layer Coach, a pressure advance tower or guided calibration, up to 31. 31 also means never | `4` |
 
 HelixScreen works out `failure_class` on the device from Klipper's message and state. The message itself is never sent.
 
 ### Crash Reports
 
-Recorded automatically when HelixScreen crashes. Picked up on the next startup. Helps us catch and fix regressions.
+Recorded automatically when HelixScreen crashes. Picked up on the next startup. Helps us catch and fix regressions. `app_version` here is the version that crashed.
+
+> **Note:** If you choose to send a crash report from the screen, this event is also sent, even with **Share Usage Data** off.
 
 | Field | Description | Example |
 |-------|-------------|---------|
@@ -104,6 +120,15 @@ Recorded automatically when HelixScreen crashes. Picked up on the next startup. 
 
 Recorded when the in-app updater runs. Tracks whether updates succeed or fail, helping us identify update reliability issues across different platforms.
 
+| Field | Description | Example |
+|-------|-------------|---------|
+| `version`, `from_version` | The version being installed, and the one you had | `"1.2.0"` |
+| `platform` | Hardware platform | `"pi"` |
+| `reason` | For a failure, why, as a short fixed name | `"install_failed"` |
+| `http_code`, `file_size`, `exit_code` | For a failure: the server's answer, the download size, the installer's exit code | `404` |
+| `transfer_error`, `transfer_code`, `host` | For a failed download: the kind of network error, its number and the download server | `"timeout"` |
+| `install_detail` | For a failed or undone install: up to 120 characters about what went wrong, with identifiers such as hostnames removed | `"no space left on device"` |
+
 ### Memory Snapshots
 
 Recorded periodically (hourly) and at startup. Helps detect memory leaks on different platforms, especially resource-constrained devices.
@@ -114,7 +139,7 @@ Recorded periodically (hourly) and at startup. Helps detect memory leaks on diff
 | `uptime_sec` | Seconds since app started | `7200` |
 | `rss_kb` | Physical memory used (KB) | `48320` |
 | `vm_size_kb` | Virtual memory mapped (KB) | `142000` |
-| `print_state` | What the printer was doing, as a number (0 idle, 1 printing, 2 paused, 3 complete, 4 cancelled, 5 error) | `1` |
+| `print_state` | What the printer was doing, as a number (0 idle, 1 printing, 2 paused, 3 complete, 4 canceled, 5 error) | `1` |
 | `conn_state` | State of the connection to your printer's Moonraker, as a number (0 disconnected, 1 connecting, 2 connected, 3 reconnecting, 4 failed) | `2` |
 | `conn_state_sec` | Seconds the connection has been in that state | `5400` |
 | `klippy_state` | State Klipper reported, as a number (0 ready, 1 startup, 2 shutdown, 3 error; -1 none yet) | `0` |
@@ -122,6 +147,14 @@ Recorded periodically (hourly) and at startup. Helps detect memory leaks on diff
 | `display_sleep_sec` | Seconds the display has been in that state | `120` |
 | `fd_count` | Number of files and sockets HelixScreen has open (Linux only) | `41` |
 | `thread_count` | Number of threads HelixScreen is running (Linux only) | `18` |
+| `vm_data_kb`, `vm_swap_kb`, `vm_peak_kb`, `vm_hwm_kb` | More of HelixScreen's memory figures, including swap and peaks (KB) | `60120` |
+| `private_dirty_kb`, `private_clean_kb`, `shared_clean_kb`, `pss_kb` | How that memory is split between private and shared (KB, Linux only) | `21000` |
+| `system_total_mb`, `system_available_mb` | The system's memory and how much is free (MB) | `112` |
+| `malloc_*` | Figures from the memory allocator, to spot fragmentation (not on every platform) | `4096` |
+| `top_overlay`, `top_modal` | Internal name of the pop-up screen and dialog on top | `"print_file_detail"` |
+| `lv_timer_count`, `lv_anim_count`, `frames_rendered` | Running timers, animations and frames drawn since the last snapshot | `24` |
+| `screensaver_active`, `awake_hold`, `job_holds_machine`, `awake_holds_lapsed` | Whether a screensaver runs, whether something keeps the screen awake, and whether a print does | `false` |
+| `gcode_renderer_loaded`, `gcode_viewer_render_mode`, `gcode_watchdog_kicks` | State of the G-code preview | `true`, `1`, `0` |
 
 ### Memory Warnings
 
@@ -129,6 +162,9 @@ Recorded when free memory runs low or HelixScreen's own memory grows quickly (at
 
 | Field | Description | Example |
 |-------|-------------|---------|
+| `level`, `reason`, `reason_code` | How serious it is and what tripped it | `"warning"` |
+| `uptime_sec`, `rss_kb`, `system_available_mb` and other memory figures | Like a snapshot, plus `growth_5min_kb` (growth in 5 minutes) and `swap_pss_kb` | `19` |
+| `print_state`, `active_panel`, `gcode_renderer_loaded` | What the printer and screen were doing | `1` |
 | `top_processes` | Each program's name and its memory in MB. Names come only from fixed lists of known programs (HelixScreen, Klipper, Moonraker, camera streamers, printer makers' own screen programs, standard system services). Any other program is sent as `other`, because a program's name can be anything, including a person's or a computer's name. For a Python, Node or shell program, whose system name is just the interpreter, the name comes from a fixed list of printer services (`klipper`, `moonraker`, `obico`, `klipperscreen`, `crowsnest`, `octoapp`, `spoolman`), or is the interpreter's name (`python3`, `node`) when it is none of those. Arguments and paths are never sent | `[{"name": "klipper", "rss_mb": 210}]` |
 
 ### Hardware Profile
@@ -156,6 +192,24 @@ Recorded once per session. Helps us prioritize feature development and hardware 
 | `detection.hostname_rule` | Which of our own hostname patterns matched. The hostname itself is never sent | `"voron"` |
 | `detection.travel`, `declared_bed` | Axis limits and bed size in whole millimeters | `{"x_min": 0, "x_max": 350}` |
 
+It also includes these:
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `moonraker_is_local` | Whether HelixScreen runs on the same machine as Moonraker | `true` |
+| `mcus.count`, `mcus.chips` | Number of control boards and their chips | `2` |
+| `build_volume.x_mm`, `y_mm`, `z_mm` | Printable size in mm | `350` |
+| `extruders.has_chamber_heater`, `has_heater_bed` | Heaters present | `true` |
+| `fans.part_cooling`, `heater_fan`, `controller_fan`, `generic` | Fan counts by kind | `1` |
+| `steppers.count`, `leds.count`, `leds.has_led_effects` | Motor and LED counts | `4` |
+| `sensors.filament`, `load_cell`, `temperature_extra`, `accel`, `filament_names` | Sensor counts and filament sensor names | `1` |
+| `probe.*` | Probe, bed mesh, QGL, Z-tilt and screws tilt support | `true` |
+| `ams.type`, `unit_count`, `total_slots` | Filament system, when there is one | `"afc"`, `1`, `4` |
+| `tools.count`, `is_multi_tool` | Number of tools | `1` |
+| `macros.total_count`, `macros.has_*`, `led_macro_count` | Macro count and which kinds exist | `42` |
+| `plugins.helix_plugin_installed` | Whether the HelixPrint plugin is installed | `false` |
+| `display_backend` | How the screen is drawn | `"Framebuffer"` |
+
 A model name you added yourself (a custom printer database entry) is never sent; it reads `user_defined`.
 
 Hardware names (fans, sensors, macros, etc.) are firmware-defined identifiers from your Klipper configuration — not personally identifiable. No serial numbers, hostnames, or unique identifiers are collected.
@@ -174,6 +228,12 @@ Recorded once per session. Helps us understand user preferences so we can choose
 | `theme_changed` | Whether you picked a theme other than the default | `false` |
 | `multi_printer` | Whether more than one printer is set up | `false` |
 | `screensaver_type` | The screensaver you picked, or `off` | `"maze"` |
+| `theme_name` | The theme and mode | `"Nord (Dark)"` |
+| `screensaver_timeout_sec`, `screen_blank_timeout_sec` | The screen dim and display sleep times (seconds) | `600` |
+| `sound_enabled` | Whether sounds are on | `true` |
+| `auto_update_channel` | Your update channel, as a number | `0` |
+| `time_format` | `12h` or `24h` | `"24h"` |
+| `home_widgets` | Internal names of the widgets on your Home screen. A plugin's widget reads `plugin_widget` | `["temperature", "camera"]` |
 
 `spoolman_configured`, `theme_changed` and `multi_printer` are yes/no answers only. They tell us how many people use these features without needing a screen visit to prove it.
 
@@ -186,7 +246,9 @@ Each report covers only the time since the previous one, not a running total, so
 | Field | Description | Example |
 |-------|-------------|---------|
 | `snapshot_seq` | Report number within this run, starting at 0 | `3` |
+| `is_shutdown` | Whether this is the last report, sent as HelixScreen closes | `false` |
 | `session_duration_sec` | Length of the period this report covers | `14400` |
+| `overlay_open_count` | How many pop-up screens were opened in all | `7` |
 | `printer.detected_model` | The saved printer model, the same value the Hardware Profile sends | `"Voron 2.4"` |
 | `panel_time_sec` | Time spent on each panel in that period (seconds), including time with a pop-up screen on top or the display off | `{"home": 8000, "controls": 3200}` |
 | `panel_visits` | Visit count per panel | `{"home": 42, "controls": 18}` |
@@ -199,7 +261,7 @@ Each report covers only the time since the previous one, not a running total, so
 | `alert_outcomes` | For each warning on a fixed list (door open at print start, no timelapse frames, file does not fit, color mismatch, empty filament slot, filament runout, spaghetti detected, print finished, update available, Klipper shutdown, chamber heater stalled): how often it appeared, and whether you went ahead with it, declined it (its cancel button), or dismissed it (tapping outside it, or Escape) | `{"door_open_before_print:shown": 2, "door_open_before_print:declined": 1}` |
 | `camera_streams` | For the camera view, per camera software type (a fixed list, or `other`): how often a stream started, how often it failed to show a picture within 10 seconds, how many views reached each frame rate range, and the seconds spent on still-image fallback. No images, addresses or camera names | `{"ustreamer:starts": 3, "ustreamer:fps_10_20": 2}` |
 | `tap_count` | How many short taps the screen took (no scrolls or drags) | `412` |
-| `disabled_taps` | Taps on buttons that were greyed out at the time, by screen and HelixScreen's internal button name. A button name the app builds at run time is sent as `other` | `{"controls:btn_home_all": 2}` |
+| `disabled_taps` | Taps on buttons that were grayed out at the time, by screen and HelixScreen's internal button name. A button name the app builds at run time is sent as `other` | `{"controls:btn_home_all": 2}` |
 | `touch_misses` | Taps that landed on nothing tappable, by screen size class, display scale setting and how far the nearest button was (under 8, 8 to 24, 24 to 48 or over 48 display units, or none on screen). No touch positions are sent | `{"medium:auto:8-24": 3}` |
 | `overlay_bounces`, `modal_bounces` | How many times each pop-up screen or dialog was closed within 3 seconds of opening, by the back button, a tap outside it or the Escape key. A close the app makes itself, or a button choice in a dialog, is not counted | `{"camera_fullscreen": 1}` |
 | `feature_actions` | How many times each feature from a fixed list was used (see Feature Usage below) | `{"coach_run_started": 1, "macro_run_panel": 4}` |
@@ -234,7 +296,9 @@ Recorded every hour, and once more when HelixScreen closes. Measures UI responsi
 | `frame_time_p99_ms` | 99th percentile frame time (ms) | `28` |
 | `dropped_frame_count` | Frames slower than 33ms | `42` |
 | `total_frame_count` | Frames sampled in the same window as the dropped count | `1024` |
-| `worst_panel` | Panel with highest frame times | `"temperature"` |
+| `worst_panel`, `worst_panel_p95_ms` | Panel with highest frame times, and its 95th percentile | `"temperature"`, `40` |
+| `panels` | Per screen: typical and slowest frame times, frame count and share over 33ms | `{"home": {"p95_ms": 16}}` |
+| `snapshot_seq`, `is_shutdown` | Report number, and whether it was sent as HelixScreen closed | `3`, `false` |
 | `gl_renderer`, `gl_software`, `gl_driver`, `gl_version`, `gpu_denylisted` | The graphics renderer, as in session events, once a 3D preview has been shown in this launch (never the stored value from an earlier launch) | `"V3D 4.2"`, `false` |
 
 No user content is included — just timing data about how smoothly the UI renders.
@@ -310,10 +374,13 @@ Recorded when a print begins. Helps us understand slicer usage and file characte
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| `source` | Print file source | `"local"` |
+| `source` | Whether you started the print on this screen (`in_app`) or elsewhere (`external`) | `"in_app"` |
 | `has_thumbnail` | Whether file has thumbnail | `true` |
 | `file_size_bucket` | File size range | `"1-10MB"` |
 | `slicer` | Slicer software used | `"PrusaSlicer"` |
+| `estimated_duration_bucket` | The slicer's time estimate as a range | `"1-4hr"` |
+| `tool_count_used` | Number of tools the printer has | `1` |
+| `ams_active` | Whether a filament system is connected | `true` |
 
 No filenames are collected. File size is bucketed, not exact.
 
@@ -325,7 +392,7 @@ Recorded when a multi-material system (AFC, Happy Hare, ACE, CFS and the others)
 |-------|-------------|---------|
 | `backend` | The kind of multi-material system, as in the hardware profile | `"afc"` |
 | `op` | `load`, `unload` or `tool_change` | `"tool_change"` |
-| `outcome` | `success`, `failed` or `aborted` (you cancelled it) | `"failed"` |
+| `outcome` | `success`, `failed` or `aborted` (you canceled it) | `"failed"` |
 | `error_class` | For a failure, one value from a fixed list: `sensor_timeout`, `jam`, `hub`, `toolhead_sensor`, `backend_error`, `other`; `none` otherwise | `"hub"` |
 | `duration_bucket` | How long it took, as a range | `"30-60s"` |
 | `during_print` | Whether a print was running | `true` |
@@ -369,6 +436,7 @@ Recorded when a non-fatal error occurs (rate-limited to avoid excessive data). H
 | `category` | Error category | `"moonraker_api"` |
 | `code` | Error code | `"timeout"` |
 | `context` | What was being attempted | `"get_printer_objects"` |
+| `uptime_sec` | Seconds since HelixScreen started | `3600` |
 
 When the screen freezes (`ui` / `main_loop_hang`), the event also says what was on screen, which graphics renderer was drawing, and what the UI thread was doing:
 
@@ -383,6 +451,16 @@ When the screen freezes (`ui` / `main_loop_hang`), the event also says what was 
 | `major_faults` | How many times HelixScreen has had to read memory back from storage since it started; a fast climb means the system is short of memory rather than busy | `81234` |
 | `main_state` | What the UI thread was doing when it froze: `R` running, `S` waiting, `D` waiting on storage | `"S"` |
 | `main_wchan` | Where in the kernel the UI thread was waiting, under the kernel's own name for it (`futex` names are waits on another thread, `poll` names waits for input or the display); left out when the thread was running or the kernel gives the channel no name, since a kernel's numeric address is never sent | `"futex_do_wait"` |
+
+### Skipped Background Work
+
+Recorded every 4 hours when some background work was dropped because its screen had closed first, and once when HelixScreen closes. Helps us find crash risks.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `uptime_sec`, `is_shutdown` | How long HelixScreen had run, and whether it was closing | `3600`, `false` |
+| `total_skips`, `other_count` | How many pieces of work were dropped | `4` |
+| `tags` | HelixScreen's internal names for that work, each with a count | `[{"tag": "CrashReportModal::send_with_bundle", "count": 4}]` |
 
 ---
 
@@ -406,9 +484,9 @@ HelixScreen **never** collects any of the following:
 
 ---
 
-## How Anonymization Works
+## How Telemetry Stays Anonymous
 
-Each HelixScreen installation generates a random UUID v4 identifier on first launch. This UUID is used **only** to correlate events from the same device across sessions (so we can track things like "devices that crash also tend to have shorter print times"). The UUID itself **never leaves your device**.
+Each HelixScreen installation generates a random UUID v4 identifier on first launch. This UUID is used **only** to correlate events from the same device across sessions (so we can track things like "devices that crash also tend to have shorter print times"). The UUID itself **never leaves your device**. Because the ID stays the same from one report to the next, we can tell that two reports came from the same device, but not whose it is.
 
 Instead, before including the device identifier in any event, HelixScreen computes a **double SHA-256 hash**:
 
@@ -416,20 +494,19 @@ Instead, before including the device identifier in any event, HelixScreen comput
 device_id = SHA-256( SHA-256(uuid) + device_local_salt )
 ```
 
-The salt is a second random UUID v4, also generated locally and stored alongside the original UUID. Both values are stored in your local config directory and never transmitted.
+The salt is a second random UUID v4, also generated locally and stored alongside the original UUID. Both values stay on your device. The one exception is when you [delete your data](#how-to-delete-data-you-have-sent): HelixScreen then sends the salt and a hash of the UUID to prove the data is yours, and replaces both with new ones.
 
 This double-hash design means:
 
 - The transmitted `device_id` cannot be reversed to recover the original UUID
-- Even if the telemetry server were compromised, your device identity remains protected
 - Two devices with different salts will always produce different device IDs, even if they somehow generated the same UUID
-- **Re-identification is impossible** without access to the device's local files
+- Nobody can link a device ID to your device without its local files, or a [debug bundle](PRIVACY_POLICY.md#46-crash-reports-and-debug-bundles-you-send) you sent
 
 ---
 
 ## Default State
 
-Telemetry is **OFF by default**. Nothing is queued or transmitted until you explicitly enable it through the Settings panel, and nothing you do while it is off is counted in a later report. The one record kept on your device while it is off is the setup wizard run in progress, described under Setup Wizard Runs above: it is deleted if you finish setup without turning telemetry on.
+Telemetry is **OFF by default**. Nothing is queued or transmitted until you explicitly enable it through the Settings panel (apart from the crash event that goes with a crash report you choose to send), and nothing you do while it is off is counted in a later report. The one record kept on your device while it is off is the setup wizard run in progress, described under Setup Wizard Runs above: it is deleted if you finish setup without turning telemetry on.
 
 ---
 
@@ -456,7 +533,7 @@ When you re-enable telemetry:
 You can inspect exactly what HelixScreen has queued for transmission:
 
 1. Go to **Settings > System**
-2. Tap **View Telemetry Data** (visible when sharing is on)
+2. Tap **View Telemetry Data**
 
 This opens an overlay showing all queued events in their raw JSON format, which is exactly what would be sent to the server.
 
@@ -469,7 +546,24 @@ To delete all locally queued telemetry events:
 1. Go to **Settings > System > View Telemetry Data**
 2. Tap **Clear All Events**
 
-This permanently removes all queued events from your device, and the usage history file (the dates described under Local files below). Turning telemetry off deletes that file too. Events that have already been transmitted to the server cannot be individually deleted (see the [Privacy Policy](PRIVACY_POLICY.md) for details on why server-side data is inherently anonymous).
+This permanently removes all queued events from your device, and the usage history file (the dates described under Local files below). Turning telemetry off deletes that file too. To delete events that were already sent, see the next section.
+
+---
+
+## How to Delete Data You Have Sent
+
+1. Go to **Settings > System > View Telemetry Data**
+2. Tap **Delete My Data**, then confirm
+
+HelixScreen turns sharing off, clears the telemetry on the device, and asks our server to delete what the device has sent, debug bundles included. If the device is offline, it keeps trying until the request gets through. The screen shows whether the request has been sent. Deleting normally takes a day or two after that.
+
+Some things stay:
+
+- **Our dashboard's copy** of the events, until it expires 90 days after we received it
+- **Crash reports** you chose to send, which are public GitHub issues
+- **Monthly totals**, which hold no device ID
+
+**Delete your data before you wipe or replace the device's storage.** Only the device can prove which data is its own. After a wipe, the old data stays until it reaches its [age limit](PRIVACY_POLICY.md#8-data-retention).
 
 ---
 
@@ -484,10 +578,10 @@ This permanently removes all queued events from your device, and the usage histo
 ### Transmission
 - Events are sent via **HTTPS POST** to `https://telemetry.helixscreen.org/v1/events`
 - Batched in groups of up to **20 events** per request
-- Transmission is attempted every **24 hours** when telemetry is enabled
+- The first send is about a minute after HelixScreen starts and connects; after that it sends at most once every **24 hours**
 - On failure, exponential backoff is applied (doubling interval, capped at 7 days)
 - On success, sent events are removed from the local queue
-- User-Agent header includes the HelixScreen version (e.g., `HelixScreen/0.99.111`)
+- User-Agent header includes the HelixScreen version (e.g., `HelixScreen/1.2.0`)
 
 ---
 

@@ -51,9 +51,6 @@ probe_overlay_state  # src/ui/calibration/ui_probe_overlay.cpp:268
 selected_filename  # src/ui/print/ui_panel_print_select.cpp:284
 selected_thumbnail  # src/ui/print/ui_panel_print_select.cpp:294
 settings_has_backlight  # src/settings/display_settings_manager.cpp:303
-spool_wizard_can_create_vendor  # src/ui/filament/ui_spool_wizard.cpp:129
-spool_wizard_show_create_filament  # src/ui/filament/ui_spool_wizard.cpp:116
-spool_wizard_show_create_vendor  # src/ui/filament/ui_spool_wizard.cpp:114
 test_gateway_status  # src/ui/settings/ui_overlay_network_settings.cpp:194
 test_internet_status  # src/ui/settings/ui_overlay_network_settings.cpp:195
 test_running  # src/ui/settings/ui_overlay_network_settings.cpp:193

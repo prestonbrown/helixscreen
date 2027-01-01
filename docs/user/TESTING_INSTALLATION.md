@@ -43,7 +43,7 @@ The answer is a short block of text. Look for `"state": "ready"`. If Moonraker d
 ## What the Installer Does
 
 1. Works out which platform it is on (Raspberry Pi 64-bit or 32-bit, x86_64 PC, Adventurer 5M, Adventurer 5X, K1, K2, Centauri Carbon, Snapmaker U1 and others) and which firmware mod is installed.
-2. Downloads the matching release package. Printers that cannot download over HTTPS, such as the Adventurer 5M, are given instructions to copy the package over from a computer instead.
+2. Downloads the matching release package. Printers that cannot download over HTTPS, such as the Adventurer 5M, use plain HTTP. If no download works, the installer says how to copy the package over from a computer.
 3. Stops and disables other screen programs that would fight over the display, such as KlipperScreen, GuppyScreen or the printer's stock screen.
 4. Installs into the platform's install folder, keeping your settings when it replaces an older install.
 5. Sets up the service that starts HelixScreen at boot, adds HelixScreen to Moonraker's update manager (listed on the Stable channel only), and starts it.
@@ -222,17 +222,17 @@ Run through this after installing on any platform.
 
 Update with the installer's `--update` option. It keeps your settings.
 
-**Printers and boards that can download over HTTPS** (Raspberry Pi, K1, K2 and most others):
-
 ```bash
 curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update
 ```
 
-**Adventurer 5M**, which cannot download over HTTPS: copy the new package to the printer from a computer, as in [Installing on the Adventurer 5M](guide/install-ad5m.md), then run the installer that came with your current install:
+On printers without `curl`, run the copy of the installer in your install folder:
 
 ```bash
-INSTALL/install.sh --local /data/helixscreen-ad5m.zip --update
+sh INSTALL/install.sh --update
 ```
+
+Without internet on the printer, copy the new package over from a computer and add `--local` with its path (see [Upgrading](UPGRADING.md#update-from-a-terminal) and your printer's install guide).
 
 Then check:
 

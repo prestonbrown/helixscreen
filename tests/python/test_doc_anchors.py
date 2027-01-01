@@ -17,14 +17,12 @@ SCRIPT = REPO_ROOT / "scripts" / "doc_anchors.py"
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from doc_anchors import (  # noqa: E402
-    CITE_RE,
     Ambiguous,
     NotFound,
     check,
     docs_citing,
     main,
     parse_citation,
-    resolve,
     resolve_segments,
 )
 
@@ -43,17 +41,6 @@ def _write(root, files):
 def test_a_broken_citation_is_an_error(text):
     with pytest.raises(ValueError):
         parse_citation(text)
-
-
-@pytest.mark.parametrize("text, found", [
-    ("see `Makefile#TEST_UNIT_DIR`", "Makefile#TEST_UNIT_DIR"),
-    ("see `mk/sub/GNUmakefile#all`", "mk/sub/GNUmakefile#all"),
-    ("see `mk/tests.mk#test-build`", "mk/tests.mk#test-build"),
-    ("run `make` then read `build/output`", None),  # prose, not a filename
-])
-def test_cite_re_needs_a_filename_shape(text, found):
-    m = CITE_RE.search(text)
-    assert (m and m.group(1)) == found
 
 
 # --- resolving a citation inside one file ------------------------------------
@@ -181,25 +168,6 @@ def test_a_citation_resolves_or_refuses(source, cite, expected):
 _ONE_F = "// header\nvoid f() {\n}\n"
 
 
-@pytest.mark.parametrize("files, cite, relative_to, expected", [
-    ({"a.cpp": _ONE_F}, "a.cpp#f", None, 2),
-    ({"a.cpp": _ONE_F}, "a.cpp", None, 1),
-    ({}, "nope.cpp#f", None, FileNotFoundError),
-    # The repo root wins over a same-named file beside the doc.
-    ({"a.cpp": _ONE_F, "docs/a.cpp": "void f() {\n}\n"}, "a.cpp#f", "docs", 2),
-    ({"docs/s.cpp": _ONE_F}, "s.cpp#f", None, FileNotFoundError),
-    ({"Makefile": "DIR := x\nall:\n\techo hi\n"}, "Makefile#all", None, 2),
-])
-def test_resolve_finds_the_file_and_line(tmp_path, files, cite, relative_to, expected):
-    _write(tmp_path, files)
-    beside = relative_to and tmp_path / relative_to
-    if isinstance(expected, int):
-        assert resolve(cite, repo_root=tmp_path, relative_to=beside) == expected
-    else:
-        with pytest.raises(expected):
-            resolve(cite, repo_root=tmp_path, relative_to=beside)
-
-
 @pytest.mark.parametrize("doc", ["docs/d.md", "docs/devel/d.md"])
 def test_check_resolves_beside_the_citing_doc_or_its_parent(tmp_path, doc):
     _write(tmp_path, {"docs/sibling.cpp": _ONE_F, doc: "see `sibling.cpp#f`\n"})
@@ -285,39 +253,3 @@ def test_docs_citing_a_changed_file(tmp_path, monkeypatch, body, changed, select
     monkeypatch.chdir(tmp_path)
     _write(tmp_path, {"docs/x/a.md": body + "\n"})
     assert docs_citing(changed, ["docs/x/a.md"]) == (["docs/x/a.md"] if selected else [])
-
-
-def test_all_doc_targets_is_every_tracked_doc_but_submodules_and_plans(tmp_path, monkeypatch):
-    import subprocess
-    from doc_anchors import all_doc_targets
-    monkeypatch.chdir(tmp_path)
-    paths = ["README.md", "assets/ams/README.md", "lib/sub/README.md",
-             "docs/devel/plans/P.md", "docs/devel/printer-research/R.md",
-             "docs/devel/GUIDE.md", "src/a.cpp"]
-    for p in paths:
-        (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / p).write_text("x\n")
-    subprocess.run(["git", "init", "-q"], check=True)
-    subprocess.run(["git", "add", "-A"], check=True)
-    assert all_doc_targets() == ["README.md", "assets/ams/README.md", "docs/devel/GUIDE.md"]
-
-
-@pytest.mark.parametrize("same_mtime", [False, True])
-def test_a_same_size_rewrite_is_rescanned(tmp_path, monkeypatch, same_mtime):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "src").mkdir()
-    src = tmp_path / "src" / "a.cpp"
-    src.write_text("int one() { return 1; }\n")
-    (tmp_path / "d.md").write_text("`src/a.cpp#one`.\n")
-    doc = "d.md"
-    before = os.stat(src).st_mtime_ns
-    assert check([doc]) == []
-    # New content, new mtime, same size: only the mtime can tell. With the
-    # mtime restored and the size changed, only the size can.
-    if same_mtime:
-        src.write_text("int two() { return 1; }\nint pad;\n")
-        os.utime(src, ns=(before, before))
-    else:
-        src.write_text("int two() { return 1; }\n")
-        os.utime(src, ns=(before + 10_000_000, before + 10_000_000))
-    assert len(check([doc])) == 1

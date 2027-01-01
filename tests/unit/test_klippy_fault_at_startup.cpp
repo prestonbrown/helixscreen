@@ -14,6 +14,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/fake_connection_test.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -259,6 +260,13 @@ TEST_CASE_METHOD(StartupFaultFixture,
     REQUIRE_FALSE(state().network_state().klippy_state_reported());
     process_lvgl(200);
     CHECK(recovery_card() == nullptr);
+
+    // Nor does it prove Klipper has halted: a restart still asks.
+    lv_xml_get_event_cb(nullptr, "advanced_firmware_restart_clicked")(nullptr);
+    process_lvgl(50);
+    REQUIRE_FALSE(helix::test::top_modal_text().empty());
+    helix::test::answer_top_modal("btn_secondary");
+    process_lvgl(50);
 
     set_wizard_active(true);
     process_lvgl(50);

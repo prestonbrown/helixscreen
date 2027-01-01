@@ -8,6 +8,7 @@
 #include "ui_external_spool_menu.h"
 #include "ui_insert_notice.h"
 #include "ui_nav.h"
+#include "ui_panel_spoolman.h"
 
 #include "ams_backend.h"
 #include "ams_insert_signals.h"
@@ -46,16 +47,24 @@ std::optional<bool> presence_from_slot_status(const AmsBackend& backend, int slo
     return slot_status_reports_filament(backend.get_slot_info(slot_index).status);
 }
 
-/// The editor is still open while something (QR scanner, keyboard) covers it, and
-/// reopening it then would replace the edit in progress.
-bool editor_open() {
-    lv_obj_t* root = ui::get_ams_edit_overlay().get_root();
-    return root && (nav::is_in_stack(root) || nav::is_push_pending(root));
+/// The slot the open spool list fills, if one is open for a slot.
+std::optional<int> list_open_for() {
+    const SpoolmanPanel* list = lazy_global_if_exists<SpoolmanPanel>();
+    return list ? list->choosing_for() : std::nullopt;
 }
 
-/// The slot the open editor edits.
+/// The editor is still open while something (QR scanner, keyboard) covers it, and
+/// reopening it then would replace the edit in progress. A spool list open to fill a place
+/// counts too: the user is choosing what the editor would ask for.
+bool editor_open() {
+    lv_obj_t* root = ui::get_ams_edit_overlay().get_root();
+    return (root && (nav::is_in_stack(root) || nav::is_push_pending(root))) || list_open_for();
+}
+
+/// The slot the open list fills, or the open editor edits.
 bool editor_open_on(int slot_index) {
-    return editor_open() && ui::get_ams_edit_overlay().place_slot() == slot_index;
+    return editor_open() &&
+           list_open_for().value_or(ui::get_ams_edit_overlay().place_slot()) == slot_index;
 }
 
 constexpr uint32_t kRecheckMs = 250;
@@ -250,7 +259,7 @@ void FilamentInsertWatcher::on_sensor_changed() {
 void FilamentInsertWatcher::open_lane(int slot_index) {
     spdlog::info("[FilamentInsertWatcher] Filament inserted in slot {}, opening editor",
                  slot_index);
-    ui::open_slot_editor(lv_screen_active(), api_, slot_index, /*open_on_picker=*/false);
+    ui::open_slot_editor(lv_screen_active(), api_, slot_index);
 }
 
 void FilamentInsertWatcher::open_external() {

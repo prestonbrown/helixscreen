@@ -45,6 +45,7 @@
 #include "lvgl_log_handler.h"
 #include "macro_executor.h"
 #include "macro_param_cache.h"
+#include "moonraker_liveness.h"
 #include "panel_widget_manager.h"
 #include "pending_startup_warnings.h"
 #include "post_op_cooldown_manager.h"
@@ -542,6 +543,8 @@ void HelixTestFixture::keep_logger_for_exit() {
 void HelixTestFixture::reset_all(bool case_start) {
     // A board override a test set must not leak into the next case in the shard.
     helix::board::set_current_override(std::nullopt);
+    // A restart one case requested would quiet the next case's lost-connection notice.
+    helix::moonraker_liveness::clear_restart_request();
 
     // LVGL + UpdateQueue must be up before we touch any subject-backed state.
     // lv_init_safe() is idempotent and also re-arms the UpdateQueue if a prior

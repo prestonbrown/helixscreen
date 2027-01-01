@@ -820,15 +820,14 @@ inline lv_obj_t* modal_get_top() {
 }
 
 /**
- * @brief Register a textarea for keyboard display within a modal
+ * @brief Focus a modal's text field and raise the keyboard for it
  *
- * Positions the keyboard at bottom-center and registers the textarea.
- * Automatically detects password mode for masking.
+ * For a dialog that opens to be typed into. Call it once the modal is shown.
  *
  * @param modal The modal dialog (used for logging only)
- * @param textarea The textarea widget to register
+ * @param textarea The field to type into
  */
-void modal_register_keyboard(lv_obj_t* modal, lv_obj_t* textarea);
+void modal_open_keyboard(lv_obj_t* modal, lv_obj_t* textarea);
 
 /**
  * @brief The optional tail of modal_confirm(), gathered into one struct

@@ -24,7 +24,7 @@ If HelixScreen controls more than one printer, each printer keeps its own Screen
 2. Turn on **Share Screen** ("Show this screen in a web browser"). The screen is now visible to browsers on your network, and a **HelixScreen Screen** webcam appears in this printer's Mainsail and Fluidd.
 3. To use the screen from a browser too, turn on **Allow Remote Control** ("Let a browser tap and drag on this screen").
 
-**Add to Mainsail/Fluidd Webcams** is on unless you turn it off. Turn it off to keep sharing the screen at its browser address without listing it among the printer's webcams. Turning it off removes the **HelixScreen Screen** webcam, and turning it back on adds it again. This row and **Allow Remote Control** are greyed out while **Share Screen** is off.
+**Add to Mainsail/Fluidd Webcams** is on unless you turn it off. Turn it off to keep sharing the screen at its browser address without listing it among the printer's webcams. Turning it off removes the **HelixScreen Screen** webcam, and turning it back on adds it again. This row and **Allow Remote Control** are grayed out while **Share Screen** is off.
 
 ![Screen Sharing settings](../../images/user/screen-sharing-settings.png)
 
@@ -87,7 +87,7 @@ The first time a browser tries to use the screen, it asks for the code:
 
   Press **Just watch** instead to close the prompt and keep watching without the code.
 
-- Up to eight browsers stay paired at once. Pairing a ninth drops the one used least recently, and a paired browser stays paired for a year.
+- Up to eight browsers stay paired at once. Pairing a ninth drops the one used least recently. Pairing does not expire on its own.
 - **Forget Paired Browsers** (under the pairing code) asks you to confirm, then signs every browser out and makes a new code. Use it if someone you shared the code with should no longer have access.
 - After five wrong codes in a minute the browser has to wait before trying again. After fifty wrong codes the printer changes the code on its own.
 
