@@ -2483,14 +2483,17 @@ jobs:
   # killed it (ENOSPC) before the release was published (v0.99.80). Keeping it in
   # its own job means symbol-disk pressure can never block or precede a release
   # going live. It is NOT continue-on-error: a missing symbol upload still fails
-  # the run (so we know crash resolution will be degraded), but because it does
-  # not gate anything, the release is already live and verified by then.
-  # needs build-platforms (not release) so it runs in PARALLEL with upload-r2.
+  # the run (so we know crash resolution will be degraded), but it gates nothing:
+  # it runs in PARALLEL with upload-r2. It needs release, as upload-r2 does, so
+  # both wait for the signing environment together and one approval starts both.
   # ============================================================================
   upload-symbols:
     name: Upload Symbols to R2
     runs-on: ubuntu-latest
-    needs: [build-platforms, plan]
+    needs: [build-platforms, release, plan]
+    # Spelled out because a dry run may skip a job release needs, and the default
+    # condition would then skip this one too.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     # Runs in both modes; every R2 key below starts with R2_PREFIX. A publish run writes
     # helixscreen-releases, so it runs in upload-r2's signing environment, which alone holds
     # that bucket's write token; a dry run has no environment and writes the scratch bucket

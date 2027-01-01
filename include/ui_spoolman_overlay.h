@@ -465,6 +465,16 @@ class SpoolmanOverlay : public OverlayBase {
     void ensure_moonraker_include();
     void restart_and_verify();
     void verify_spoolman_connected();
+
+    /// Ask once more after @p delay_ms, using up one of verify_checks_left_.
+    void schedule_verify(uint32_t delay_ms);
+
+    // A Moonraker restart takes a few seconds on a fast host and most of a minute on a
+    // slow one. The first check waits for the old process to be gone, or it would answer.
+    static constexpr uint32_t kFirstVerifyDelayMs = 8000;
+    static constexpr uint32_t kVerifyRetryMs = 3000;
+    static constexpr int kVerifyChecks = 18; // about a minute in all
+    int verify_checks_left_ = 0;
     void remove_spoolman_config();
     void update_server_url_display();
     void set_setup_status(const char* text, bool is_error = false);

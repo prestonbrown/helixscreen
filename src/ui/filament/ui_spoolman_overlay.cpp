@@ -1353,13 +1353,8 @@ void SpoolmanOverlay::restart_and_verify() {
             token.defer("SpoolmanOverlay::restart_wait", [this]() {
                 spdlog::info("[{}] Moonraker restart initiated", get_name());
                 set_setup_status(lv_tr("Waiting for Moonraker..."));
-                lv_timer_create(
-                    [](lv_timer_t* timer) {
-                        lv_timer_delete(timer);
-                        auto& overlay = get_spoolman_overlay();
-                        overlay.verify_spoolman_connected();
-                    },
-                    8000, nullptr);
+                verify_checks_left_ = kVerifyChecks;
+                schedule_verify(kFirstVerifyDelayMs);
             });
         },
         [this, token](const MoonrakerError&) {
@@ -1368,6 +1363,16 @@ void SpoolmanOverlay::restart_and_verify() {
                 set_connecting(false);
             });
         });
+}
+
+void SpoolmanOverlay::schedule_verify(uint32_t delay_ms) {
+    --verify_checks_left_;
+    lv_timer_create(
+        [](lv_timer_t* timer) {
+            lv_timer_delete(timer);
+            get_spoolman_overlay().verify_spoolman_connected();
+        },
+        delay_ms, nullptr);
 }
 
 void SpoolmanOverlay::verify_spoolman_connected() {
@@ -1384,6 +1389,10 @@ void SpoolmanOverlay::verify_spoolman_connected() {
                     update_server_url_display();
                     ToastManager::instance().show(ToastSeverity::SUCCESS,
                                                   lv_tr("Spoolman connected!"), 3000);
+                } else if (verify_checks_left_ > 0) {
+                    // Moonraker answers before its own link to Spoolman is up.
+                    schedule_verify(kVerifyRetryMs);
+                    return;
                 } else {
                     set_setup_status(
                         lv_tr("Moonraker restarted but Spoolman not connected. Check server."),
@@ -1394,6 +1403,10 @@ void SpoolmanOverlay::verify_spoolman_connected() {
         },
         [this, token](const MoonrakerError&) {
             token.defer("SpoolmanOverlay::verify_error", [this]() {
+                if (verify_checks_left_ > 0) {
+                    schedule_verify(kVerifyRetryMs);
+                    return;
+                }
                 set_setup_status(
                     lv_tr("Could not verify Spoolman status. Moonraker may still be restarting."),
                     true);
