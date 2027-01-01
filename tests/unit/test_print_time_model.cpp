@@ -41,9 +41,10 @@ TEST_CASE("PrintTimeModel: too little history leaves the slicer's number alone",
 TEST_CASE("PrintTimeModel: printing and start are learned apart, outliers and all",
           "[print][time_model]") {
     auto jobs = cold_jobs(30);
-    jobs[25].print_duration += 20000.0; // ran on in a stalled print
-    jobs[25].total_duration += 20000.0;
-    jobs[27].total_duration += 30000.0; // paused overnight
+    jobs[24].slicer_estimate = 72000.0; // most objects excluded from a 20 h plate
+    for (size_t i : {25, 27, 29}) {
+        jobs[i].total_duration += 2400.0; // paused for filament swaps
+    }
     const auto model = PrintTimeModel::fit(jobs);
     CHECK(model.print_seconds(3600) == Catch::Approx(4000).margin(80));
     CHECK(*model.start_seconds(75.0f) == Catch::Approx(600).margin(5));
