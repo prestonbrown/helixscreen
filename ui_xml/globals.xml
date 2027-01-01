@@ -862,8 +862,8 @@
     <px name="dialog_content_pinned_max_xxlarge" value="414"/>
 
     <!-- dialog_content_recovery_max: klipper_recovery_dialog's message cap
-          (header with icon, title, error code and close X; divider; scroll area;
-          one button row). dialog_content_max leaves less room for chrome than
+          (header with icon, title, error code and close X; scroll area; one button
+          row). dialog_content_max leaves less room for chrome than
           this card needs at six of seven breakpoints, so its restart row would
           fall off the clamped card. Values are MEASURED: the card rendered with
           its scroll area pinned at 10px gives chrome = card - scroll, and the

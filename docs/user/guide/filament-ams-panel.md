@@ -399,7 +399,7 @@ If the printer refuses a setting, a message says why and the setting goes back t
 
 ### Spoolman Details
 
-**Spoolman Details** on the summary, on a slot linked to a Spoolman spool or a spool being added to Spoolman, opens the spool's **Spool size (g)**, **Empty spool (g)**, **Price**, **Location**, **Lot/Batch Nr** and **Notes**, plus **Print Label** when a label printer is set up. They are saved to the spool in Spoolman when you tap **Save** on the summary.
+**Spoolman Details** on the summary, on a slot linked to a Spoolman spool or a spool being added to Spoolman, opens the spool's **Spool size (g)**, **Empty spool (g)**, **Price**, **Location**, **Lot/Batch Nr** and **Notes**, plus **Print Label** when a label printer is set up. **Save**, on this page or on the summary, writes them to the spool in Spoolman together with your other changes.
 
 ### Clearing a slot
 
@@ -425,7 +425,7 @@ Spoolman needs a brand, a material and a color. If one is missing, a message say
 
 ### Saving
 
-1. **Save** on the summary lights up once something has changed, including a change on the Spoolman Details or Lane Settings page. Everything you change stays on one draft until you tap it, except putting in a spool from the list or a scan, which goes in at once.
+1. **Save**, on the summary and on the Spoolman Details page, lights up once something has changed, including a change on the Lane Settings page. Everything you change stays on one draft until you tap it, except putting in a spool from the list or a scan, which goes in at once.
 2. If the slot is linked to a Spoolman spool and you changed its material, brand or color, HelixScreen asks **Different filament?**: **Update in Spoolman** points the spool at the matching filament in Spoolman (creating it if needed; a filament record other spools share is never edited), and **Unlink, keep on this slot** keeps your changes on the slot only and removes the Spoolman link.
 3. The editor closes once the printer has the new details, and a message names the slot and the spool, with **Undo**. The form is locked while the save runs. While the printer is busy loading or unloading, a line above the spool says the save waits for it, for example **Saves when the load on Lane 2 finishes.** A save that is still talking to Spoolman finishes even if you leave the screen. Opening the same slot again before it finishes shows **Still saving this spool…**; try again in a moment.
 

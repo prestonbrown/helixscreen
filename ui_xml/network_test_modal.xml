@@ -17,15 +17,10 @@
                 width="100%" bind_text="test_result_message" long_mode="wrap" style_pad_top="#space_sm"
                 style_pad_left="#space_xs"/>
     <dialog_frame-footer>
-      <divider_horizontal/>
-      <!-- Close button row. Named apart from the frame's hidden header X (btn_close). -->
-      <lv_obj width="100%" height="#modal_button_height" style_pad_all="0">
-        <ui_button name="btn_test_close" width="100%" height="100%" text="Close">
-          <!-- Disabled while test is running (test_complete=0) -->
-          <bind_state_if_eq subject="test_complete" state="disabled" ref_value="0"/>
-          <event_cb trigger="clicked" callback="on_network_test_close"/>
-        </ui_button>
-      </lv_obj>
+      <!-- Close, disabled while the test runs. Named apart from the frame's hidden header X (btn_close). -->
+      <modal_button_row hide_secondary="true"
+                        primary_name="btn_test_close" primary_text="Close" primary_callback="on_network_test_close"
+                        primary_enable_subject="test_complete"/>
     </dialog_frame-footer>
   </view>
 </component>

@@ -241,6 +241,14 @@ void register_semantic_colors(lv_xml_component_scope_t* scope, const helix::Them
                   has_dark, has_light);
 }
 
+FloatShadow float_shadow(const helix::ThemeData& theme, bool dark_mode) {
+    const auto& props = theme.properties;
+    if (props.shadow_intensity > 0 && props.shadow_opa > 0) {
+        return {props.shadow_intensity, props.shadow_opa};
+    }
+    return {16, dark_mode ? 90 : 40};
+}
+
 /**
  * @brief Register theme properties (border_radius, border_width, etc.) as XML constants
  *
@@ -290,6 +298,10 @@ void register_theme_properties(lv_xml_component_scope_t* scope, const helix::The
     // weight to register at all, while on light themes it lands on a white
     // panel and the same value reads as a heavy black band.
     lv_xml_register_const(scope, "overlay_shadow_opa", dark_mode ? "200" : "100");
+
+    const FloatShadow floating = float_shadow(theme, dark_mode);
+    lv_xml_register_const(scope, "float_shadow_width", std::to_string(floating.width).c_str());
+    lv_xml_register_const(scope, "float_shadow_opa", std::to_string(floating.opa).c_str());
 
     spdlog::debug("[Theme] Registered properties: border_radius={}px (size={}, {}), "
                   "border_width={}, border_opacity={}, shadow=({},{},{})",

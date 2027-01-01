@@ -491,6 +491,9 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
     // Same first-wins caveat as border_radius above: the shadow opacity differs
     // between light and dark, so a live mode flip has to update it. #1178
     lv_xml_update_const(nullptr, "overlay_shadow_opa", effective_dark ? "200" : "100");
+    const auto floating = theme::detail::float_shadow(helix::active_theme(), effective_dark);
+    lv_xml_update_const(nullptr, "float_shadow_width", std::to_string(floating.width).c_str());
+    lv_xml_update_const(nullptr, "float_shadow_opa", std::to_string(floating.opa).c_str());
 
     register_color_pairs(nullptr, effective_dark);
 

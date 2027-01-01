@@ -589,6 +589,9 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
         spdlog::error("[ToastManager] Failed to create toast notification widget");
         return;
     }
+    // A container draws its children only as far out as its own extended draw size, so the
+    // column takes the toast's: the shadow falls outside both.
+    lv_obj_set_ext_draw_size(toast_stack_, lv_obj_calculate_ext_draw_size(widget, LV_PART_MAIN));
 
     // Allocate ToastInstance in the list (stable pointer) and wire it up.
     active_.push_back(ToastInstance{});

@@ -2039,9 +2039,9 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
     cancel_waiting_start();
     on_preflight_ready_cb_ = std::move(cb);
 
-    // The same limit a reprint gives these reads: the transfer stall window, plus
-    // the time a whole-file read of this size may take. A read that never answers
-    // then starts the print on what is known.
+    // The limit a reprint gives these reads, the transfer stall window plus the time a
+    // whole-file read of this size may take, but never past kMaxStartWaitMs: someone is
+    // standing at the button. The print then starts on what is known.
     FileMetadata size_only;
     size_only.size = current_file_version_.size_bytes;
     preflight_ready_timeout_timer_ = lv_timer_create(
@@ -2069,7 +2069,7 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
             self->facts_wait_timed_out_ = true;
             self->fire_on_preflight_ready();
         },
-        helix::file_facts_stall_ms(size_only), this);
+        std::min(helix::file_facts_stall_ms(size_only), kMaxStartWaitMs), this);
     lv_timer_set_repeat_count(preflight_ready_timeout_timer_, 1);
     notify_print_readiness_changed();
 }

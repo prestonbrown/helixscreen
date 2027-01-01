@@ -505,9 +505,8 @@ to toggle. A test that needs the icon checks the shown glyph (`visible_glyphs()`
 `tests/unit/test_dialog_frame.cpp`), not a named `icon_*` widget.
 
 **When a dialog stays on `ui_dialog`.** Only when it is not a titled card with a body and
-buttons: `klipper_recovery_dialog` (its header
-row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`).
-Such a dialog says why in its XML.
+buttons: `pin_entry_modal`, whose card changes width and puts its keypad beside the dots on the
+smallest screens, and whose keys would not show on the dialog color. It still takes `modal_header`. Such a dialog says why in its XML.
 
 ### `modal_button_row`
 
@@ -667,7 +666,7 @@ Pick the token by the card's chrome shape (values in `ui_xml/globals.xml`):
 |-------|------------|-------------|
 | `#dialog_content_max` | header + divider + scroll area + divider + ONE button row | `modal_dialog` |
 | `#dialog_content_pinned_max` | …plus ONE pinned block below the scroll area (a diagram, a status row) | `ams_loading_error_modal` |
-| `#dialog_content_recovery_max` | header + divider + scroll area + ONE button row, measured on that card | `klipper_recovery_dialog` |
+| `#dialog_content_recovery_max` | header + scroll area + ONE button row, on a card with a 2px border | `klipper_recovery_dialog`, set on its `dialog_frame-body` |
 
 The micro values carry the 44px `#modal_button_height` row in their measured chrome:
 `#dialog_content_pinned_max` is 103px there and `#dialog_content_recovery_max` 135px, with the

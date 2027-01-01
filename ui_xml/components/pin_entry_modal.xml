@@ -34,19 +34,17 @@
 
          Four keypad rows at 48px is 192px of vertical space before the header,
          the heading, the dots or the error line are counted. Stacked at MICRO
-         (space_lg=8, space_md=6, space_sm=4) the card measures 2 (border) + 50
-         (header: 6 + a 40px close button + 4) + 8 (root flex gap) + 290 (body:
-         16 padding + a 64px info stack + a 6px gap + 204 for four 48px rows
-         with three 4px gaps) = 350px on a 272px screen. The bottom keypad row
+         (space_lg=8, space_md=6, space_sm=4) the body alone is 290px (16 padding +
+         a 64px info stack + a 6px gap + 204 for four 48px rows with three 4px
+         gaps) on a 272px screen. The bottom keypad row
          and the confirm button land off the display and no PIN can be entered
          - the same failure lock_screen.xml had before 49ab58d3f.
 
          MICRO/TINY therefore stand the info block (heading, dots, error)
          beside the keypad instead of above it, spending the width these
-         screens have rather than the height they don't: 2 (border) + 50
-         (header) + 214 (body: 16 padding + 198 for four 48px rows with 2px row
-         gaps; the 64px info stack rides alongside) = 266, inside 272 and
-         inside 320. Measured with `ctl geom pin_entry_modal 3` at -s micro.
+         screens have rather than the height they don't: a 214px body (16
+         padding + 198 for four 48px rows with 2px row gaps; the 64px info stack
+         rides alongside) under the header.
 
          Width and flex_flow live in these styles, never as inline attributes
          on the elements, because an inline attribute wins over bind_style.
@@ -80,9 +78,9 @@
   </styles>
 
   <!-- Card root — width comes from pin_card_compact / pin_card_stacked.
+       Not a ui_dialog: the keys are the color of that card and would not show on it.
        style_pad_row="0" because lv_obj's default theme puts an 8px flex gap
-       between the header and the body, and at MICRO those 8px are the
-       difference between a 266px card and a 274px one on a 272px screen. The
+       between the header and the body, which a 272px screen cannot spare. The
        header's own pad_bottom and the body's pad_top already separate them. -->
   <view name="pin_entry_modal"
         extends="lv_obj" height="content" align="center" style_bg_color="#card_bg" style_bg_opa="255"
@@ -93,17 +91,9 @@
     <bind_style_if_le name="pin_card_compact" subject="ui_breakpoint" ref_value="1"/>
     <bind_style_if_ge name="pin_card_stacked" subject="ui_breakpoint" ref_value="2"/>
 
-    <!-- Header with close (X) button -->
-    <lv_obj width="100%"
-            height="content" style_pad_left="#space_lg" style_pad_right="#space_sm" style_pad_top="#space_md"
-            style_pad_bottom="#space_sm" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm"
-            style_bg_opa="0" style_border_width="0" scrollable="false">
-      <icon src="lock" size="md" variant="primary" clickable="false" event_bubble="true"/>
-      <text_heading text="Enter PIN" style_text_align="left" flex_grow="1" clickable="false" event_bubble="true"/>
-      <ui_button name="pin_close_btn" width="40" height="40" icon="close" variant="ghost">
-        <event_cb trigger="clicked" callback="pin_modal_cancel_clicked"/>
-      </ui_button>
-    </lv_obj>
+    <modal_header icon_src="lock"
+                  icon_variant="primary" title="Enter PIN" hide_close="false" close_name="pin_close_btn"
+                  close_callback="pin_modal_cancel_clicked"/>
 
     <!-- Body: info block + keypad.
          flex_flow and the gaps come from pin_body_compact / pin_body_stacked. -->

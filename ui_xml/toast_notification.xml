@@ -23,16 +23,16 @@
   <!-- The message (toast_message) and detail (toast_detail) labels come up empty:
        ToastManager sets them after creation, since printer and plugin text can
        start with '#' and a prop would read it as a const. -->
-  <!-- Toast card - floating appearance with shadow. Width comes from the parent
+  <!-- Toast card: lifted by a shadow of the theme's depth, with a faint edge. Width comes from the parent
        stack container (sized in C++ based on screen width); height tight to
        content. Positioning of the stack itself is handled by ToastManager on
        lv_layer_top. -->
   <view name="toast_root"
         extends="lv_obj" width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_lg"
-        style_pad_gap="#space_sm" style_border_width="1" style_border_color="#text_muted" style_border_opa="255"
-        style_bg_color="#elevated_bg" style_bg_opa="255" style_shadow_width="#space_2xl" style_shadow_spread="#space_xs"
-        style_shadow_opa="120" style_shadow_offset_y="#space_xs" flex_flow="row" style_flex_main_place="start"
-        style_flex_cross_place="center">
+        style_pad_gap="#space_sm" style_border_width="1" style_border_color="#text_muted" style_border_opa="40"
+        style_bg_color="#elevated_bg" style_bg_opa="255" style_shadow_width="#float_shadow_width"
+        style_shadow_opa="#float_shadow_opa" style_shadow_offset_y="#shadow_offset_y" flex_flow="row"
+        style_flex_main_place="start" style_flex_cross_place="center">
     <lv_label name="icon" text="$icon_glyph" style_text_font="mdi_icons_24" style_text_color="$icon_color"/>
     <!-- Message column: the failure on top, the recovery underneath. A column
          rather than one run-on string so the two read as separate thoughts and

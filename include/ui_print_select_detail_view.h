@@ -395,7 +395,8 @@ class PrintSelectDetailView : public OverlayBase {
      * headless tools_used scan completes, and the file scan has answered — so it
      * never hangs on 2D-only platforms. If already ready, runs @p cb
      * synchronously. A read that has not answered within
-     * helix::file_facts_stall_ms() of the file no longer holds @p cb back.
+     * helix::file_facts_stall_ms() of the file, or kMaxStartWaitMs, no longer
+     * holds @p cb back.
      */
     void run_when_preflight_ready(helix::SharedCallback<void()> cb);
 
@@ -941,6 +942,8 @@ class PrintSelectDetailView : public OverlayBase {
     /// Say that a waiting Print tap was dropped because another screen took over.
     void tell_deferred_print_dropped();
     lv_timer_t* preflight_ready_timeout_timer_ = nullptr; // safety fallback; never wedge a print
+    /// The longest a tapped Print waits for its file's checks.
+    static constexpr uint32_t kMaxStartWaitMs = 60000;
 
     // Pre-print option toggle state lives in `option_rows_renderer_` (one
     // heap-allocated subject per option), never in fixed per-option members.

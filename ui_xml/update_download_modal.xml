@@ -84,57 +84,28 @@
     </dialog_frame-body>
 
     <dialog_frame-footer>
-      <!-- CONFIRMING buttons: Cancel | Install -->
-      <lv_obj name="confirm_buttons"
-              width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
-              style_border_width="0" hidden="true">
+      <!-- Button rows, one per state; the states without one have nothing to answer. COMPLETE
+           moves to Restarting after 2s, then _exit(0) 1s later. -->
+      <!-- CONFIRMING: Cancel | Install -->
+      <modal_button_row name="confirm_buttons"
+                        secondary_name="btn_cancel_confirm" secondary_callback="on_update_download_cancel"
+                        primary_name="btn_install" primary_text="Install" primary_variant="success"
+                        primary_callback="on_update_download_start">
         <bind_flag_if_not_eq subject="download_status" flag="hidden" ref_value="1"/>
-        <divider_horizontal/>
-        <lv_obj width="100%"
-                height="#modal_button_height" flex_flow="row" style_pad_all="0" style_pad_gap="0" style_border_width="0">
-          <ui_button name="btn_cancel_confirm" height="100%" text="Cancel" flex_grow="1">
-            <event_cb trigger="clicked" callback="on_update_download_cancel"/>
-          </ui_button>
-          <divider_vertical/>
-          <ui_button name="btn_install" height="100%" text="Install" variant="success" flex_grow="1">
-            <event_cb trigger="clicked" callback="on_update_download_start"/>
-          </ui_button>
-        </lv_obj>
-      </lv_obj>
-
-      <!-- DOWNLOADING buttons: Cancel -->
-      <lv_obj name="downloading_buttons"
-              width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
-              style_border_width="0" hidden="true">
+      </modal_button_row>
+      <!-- DOWNLOADING: Cancel -->
+      <modal_button_row name="downloading_buttons"
+                        hide_secondary="true" primary_name="btn_cancel_download" primary_text="Cancel"
+                        primary_variant="secondary" primary_solid="false" primary_callback="on_update_download_cancel">
         <bind_flag_if_not_eq subject="download_status" flag="hidden" ref_value="2"/>
-        <divider_horizontal/>
-        <lv_obj width="100%"
-                height="#modal_button_height" flex_flow="row" style_pad_all="0" style_pad_gap="0" style_border_width="0">
-          <ui_button name="btn_cancel_download" height="100%" text="Cancel" flex_grow="1">
-            <event_cb trigger="clicked" callback="on_update_download_cancel"/>
-          </ui_button>
-        </lv_obj>
-      </lv_obj>
-
-      <!-- COMPLETE state: transitions to Restarting after 2s, then _exit(0) after 1s more -->
-
-      <!-- ERROR buttons: Close | Retry -->
-      <lv_obj name="error_buttons"
-              width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0"
-              style_border_width="0" hidden="true">
+      </modal_button_row>
+      <!-- ERROR: Close | Retry -->
+      <modal_button_row name="error_buttons"
+                        secondary_name="btn_close_error" secondary_text="Close"
+                        secondary_callback="on_update_download_dismiss" primary_name="btn_retry" primary_text="Retry"
+                        primary_variant="warning" primary_callback="on_update_download_start">
         <bind_flag_if_not_eq subject="download_status" flag="hidden" ref_value="6"/>
-        <divider_horizontal/>
-        <lv_obj width="100%"
-                height="#modal_button_height" flex_flow="row" style_pad_all="0" style_pad_gap="0" style_border_width="0">
-          <ui_button name="btn_close_error" height="100%" text="Close" flex_grow="1">
-            <event_cb trigger="clicked" callback="on_update_download_dismiss"/>
-          </ui_button>
-          <divider_vertical/>
-          <ui_button name="btn_retry" height="100%" text="Retry" variant="warning" flex_grow="1">
-            <event_cb trigger="clicked" callback="on_update_download_start"/>
-          </ui_button>
-        </lv_obj>
-      </lv_obj>
+      </modal_button_row>
     </dialog_frame-footer>
 
   </view>

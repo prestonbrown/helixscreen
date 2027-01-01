@@ -157,6 +157,16 @@ void theme_set_base_font(lv_display_t* display, const lv_font_t* font);
 /// theme without rebuilding the LVGL theme.
 void theme_update_colors(bool is_dark);
 
+/// The shadow under what floats over the screen, such as a toast.
+struct FloatShadow {
+    int width;
+    int opa;
+};
+
+/// The theme's own shadow, or a soft one where the theme draws none: a floating card needs some
+/// depth to stand off the cards behind it.
+FloatShadow float_shadow(const helix::ThemeData& theme, bool dark_mode);
+
 /// XML constant registration into `scope` (null is the global scope). Constants
 /// are first-wins, so callers register theme-dependent values before the static
 /// ones discovered in ui_xml/.
