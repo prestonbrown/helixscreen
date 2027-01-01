@@ -47,41 +47,27 @@ static void (*s_ui_build)(void);
 static void (*s_ui_tick)(void);
 
 // ---------------------------------------------------------------------------
-// Shadow framebuffer + vsync presenter (D2 tear fix), with a two-hop blit.
+// Shadow framebuffer + presenter.
 //
-// The panel framebuffer is scanned out continuously by the RGB bounce ISR. Any
-// write into the live FB races the scan beam: a copy that STARTS mid-frame is
-// overtaken and tears (recovered by RESTART_IN_VSYNC as a visible glitch). HIL
-// diag settled the parameters: vsync is per-frame (32.3Hz, confirmed valid beam
-// clock), no scan-out desync, and the beam sweeps ~17.7 lines/ms. So the fix is
-// to make the FB have exactly ONE writer that always starts at the vsync top:
+// The RGB bounce ISR scans the panel framebuffer out continuously: 32.3 frames a
+// second, ~17.7 lines/ms. A write into the FB that the scan-out overtakes shows as a
+// tear, so the FB has exactly ONE writer, and it stays behind the scan-out:
 //
-//   - LVGL renders into its INTERNAL partial draw buffers as before (render
-//     speed untouched) and flush_cb stages each chunk into a full-size PSRAM
-//     SHADOW buffer, then returns immediately — LVGL never blocks on the panel.
-//   - A dedicated high-priority PRESENTER task blocks on the vsync semaphore and,
-//     on each frame it has a completed cycle to show, blits the shadow's dirty
-//     band into the FB starting AT the vsync boundary, top-to-bottom.
-//   - The FB is written ONLY by the presenter, only from frame top. No writer
-//     ever races the beam, so scan-out tearing is structurally impossible.
-//   - Frames present ATOMICALLY (whole dirty band per vsync), which also removes
-//     the progressive chunk-by-chunk paint without rendering into PSRAM.
-//
-// TWO-HOP BLIT: the earlier direct shadow(PSRAM)->FB(PSRAM) blit measured only
-// ~13 lines/ms — BELOW the beam — because a PSRAM->PSRAM stream thrashes the
-// shared external-mem cache (shadow-read vs FB-write mutual eviction) and pays
-// octal-PSRAM read<->write turnaround on every cache miss, on top of contending
-// with the beam's own scan-out reads. So the presenter copies each band in two
-// SEQUENTIAL same-direction passes: shadow(PSRAM) -> s_band (INTERNAL) via
-// memcpy, then s_band -> FB(PSRAM) via fb_write_rows (a cache-buffered write, the
-// fast direction). Same-direction sequential access avoids the turnaround +
-// eviction thrash, recovering enough throughput to stay ahead of the beam for
-// the dirty band. Band-sized (UI_BAND_LINES) to keep the internal buffer small.
+//   - LVGL renders into its INTERNAL partial draw buffer and flush_cb stages each
+//     chunk into a full-size PSRAM SHADOW buffer. LVGL never waits for the panel,
+//     only for a blit that is still reading the shadow.
+//   - A dedicated high-priority PRESENTER task wakes when a refresh cycle is
+//     complete and blits the shadow's dirty band into the FB, top to bottom, each
+//     row after the scan-out has read it in this frame and before it does in the
+//     next (see "Beam-trailing blit"). A blit too late for that waits for a vsync.
+//   - Frames present ATOMICALLY: the panel shows the old band whole, then the new.
+//   - The blit is a GDMA copy. A CPU copy between two PSRAM buffers thrashes the
+//     shared cache and runs slower than the scan.
 //
 // One scan-out FB (double-FB + bounce desyncs scan-out — see board_display.c
 // DO-NOT-RETRY). Shadow is 768KB PSRAM, and s_shadow_lock gives it one owner at
 // a time: flush_cb holds it from the first chunk of a refresh cycle to the last,
-// the presenter from before its vsync wait to the end of its blit. Without it a
+// the presenter from before any vsync wait to the end of its blit. Without it a
 // blit can copy a band that is half the previous cycle and half the next, which
 // shows as a torn widget on every animation and page change.
 #define FB_BPP ((size_t)sizeof(lv_color16_t))
@@ -107,9 +93,9 @@ static bool s_dma;
 static uint8_t* s_fb;
 static SemaphoreHandle_t s_dma_done;
 static SemaphoreHandle_t s_shadow_lock;
-// The UI thread, suspended by the presenter for the length of each copy: a panel
-// build's PSRAM traffic otherwise slows the copy enough for the next frame's
-// scan-out to overtake it.
+// The UI thread, held by the presenter when a copy runs out of time: a panel build's
+// PSRAM traffic otherwise slows the copy enough for the next frame's scan-out to
+// overtake it.
 static TaskHandle_t s_ui_task;
 static bool s_writer_holds;
 
@@ -436,8 +422,7 @@ static void ring_straighten(void) {
     s_ring.h = s_ring.top = 0;
 }
 
-// Scrolls the pixels of `area` by dy rows (app_boot_set_retained_frame).
-static void scroll_move_rows(const lv_area_t* area, int32_t dy) {
+static void ring_scroll(const lv_area_t* area, int32_t dy) {
     const int32_t h = area->y2 - area->y1 + 1;
     if (s_ring.x1 != area->x1 || s_ring.x2 != area->x2 || s_ring.y1 != area->y1 || s_ring.h != h) {
         ring_straighten();
@@ -451,6 +436,16 @@ static void scroll_move_rows(const lv_area_t* area, int32_t dy) {
     if (s_quiet)
         ring_straighten();
 }
+
+// Scrolls of the render in progress. They take effect when it stages its first chunk,
+// so its drawing runs beside the previous frame's blit instead of waiting for it. As
+// many as scroll_blit decides per render.
+#define SCROLLS_MAX 4
+static struct {
+    lv_area_t area;
+    int32_t dy;
+} s_scrolls[SCROLLS_MAX];
+static int s_scroll_n;
 
 // Refresh-cycle cost tripwire: chunk count / staged px / first-to-last-chunk ms
 // for each completed LVGL refresh cycle, logged only when the cycle is
@@ -489,11 +484,18 @@ static void cycle_add_rows(int32_t y1, int32_t y2) {
     }
 }
 
-// A scroll blit moves pixels inside the shadow as LVGL starts drawing the
-// strip it exposed, so the move joins that cycle and is presented with it.
+// app_boot_set_retained_frame's pair. The rows are claimed with the scroll, when the
+// render stages its first chunk.
 static bool scroll_claim_rows(int32_t y1, int32_t y2) {
-    cycle_add_rows(y1, y2);
-    return s_writer_holds;
+    (void)y1;
+    (void)y2;
+    return s_scroll_n < SCROLLS_MAX;
+}
+
+static void scroll_move_rows(const lv_area_t* area, int32_t dy) {
+    s_scrolls[s_scroll_n].area = *area;
+    s_scrolls[s_scroll_n].dy = dy;
+    s_scroll_n++;
 }
 
 static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
@@ -504,6 +506,11 @@ static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map)
     int32_t w = area->x2 - area->x1 + 1;
     int32_t h = area->y2 - area->y1 + 1;
     cycle_add_rows(area->y1, area->y2);
+    for (int i = 0; i < s_scroll_n; i++) {
+        cycle_add_rows(s_scrolls[i].area.y1, s_scrolls[i].area.y2);
+        ring_scroll(&s_scrolls[i].area, s_scrolls[i].dy);
+    }
+    s_scroll_n = 0;
     if (s_cyc_chunks == 0) {
         s_cyc_t0_us = esp_timer_get_time();
     }
@@ -588,10 +595,17 @@ static int64_t scan_read_us(int64_t vsync_us, int32_t y, int32_t frame, int32_t 
                100;
 }
 
-// What a blit may cost per row, with room over the measured 66us, and the time kept
-// spare before the scan-out comes round to the last band.
-#define BLIT_ROW_US 72
-#define BLIT_SPARE_US 1500
+// What a row of a blit costs with the UI thread held off the bus, 63us on a quiet
+// board: the worst recent blit, since WiFi and the HTTP lane slow it to 100us and come
+// in bursts. And the time kept spare before the scan-out reaches the last band.
+#define BLIT_ROW_MIN_US 76
+#define BLIT_SPARE_US 5000
+static int32_t s_blit_row_us = BLIT_ROW_MIN_US;
+
+static void blit_row_cost(int32_t row_us) {
+    const int32_t eased = s_blit_row_us - (s_blit_row_us - BLIT_ROW_MIN_US + 7) / 8;
+    s_blit_row_us = row_us > eased ? row_us : eased;
+}
 
 static int64_t last_vsync_us(void) {
     // Two words, written by an ISR.
@@ -603,17 +617,17 @@ static int64_t last_vsync_us(void) {
     return a;
 }
 
-// Whether a blit of rows [y1, y2] started now still ends ahead of the next frame's
-// read. It trails this frame's read wherever that is, so it need not wait for a
-// frame top. The copy is slower than the scan, so its last band is the tightest.
-static bool blit_fits_this_frame(int32_t y1, int32_t y2) {
-    const int64_t vsync_us = last_vsync_us();
+// Whether a blit with rows [y1, y2] to go, in the frame that began at vsync_us, ends
+// ahead of the next frame's read if the UI thread is held off the bus from now on. It
+// trails this frame's read wherever that is, so it need not wait for a frame top. The
+// copy is slower than the scan, so its last band is the tightest.
+static bool blit_ends_in_time(int64_t vsync_us, int32_t y1, int32_t y2) {
     int64_t start =
         scan_read_us(vsync_us, y1 + UI_BAND_LINES - 1, 0, READ_LEAD_MIN) + TRAIL_GUARD_US;
     const int64_t now = esp_timer_get_time();
     if (start < now)
         start = now;
-    return start + (int64_t)(y2 - y1 + 1) * BLIT_ROW_US + BLIT_SPARE_US <=
+    return start + (int64_t)(y2 - y1 + 1) * s_blit_row_us + BLIT_SPARE_US <=
            scan_read_us(vsync_us, y2 - UI_BAND_LINES + 1, 1, READ_LEAD_MAX);
 }
 
@@ -791,12 +805,9 @@ static void present_blit(int32_t y1, int32_t y2) {
         const int64_t vsync_us = last_vsync_us();
         int32_t late_y = -1;
         int64_t late_us = 0;
-        // Safe: the UI thread cannot hold the shadow lock (we do), heap locks are
-        // spinlocks it cannot be suspended inside, and nothing below takes a
-        // mutex it might own. Resume before logging: the log lock is a mutex.
-        if (s_ui_task) {
-            vTaskSuspend(s_ui_task);
-        }
+        bool ui_held = false;
+        int64_t held_us = 0;
+        int32_t held_rows = 0;
         blit_begin();
         for (int32_t by = y1; by <= y2; by += UI_BAND_LINES) {
             int32_t bh = y2 - by + 1;
@@ -812,9 +823,22 @@ static void present_blit(int32_t y1, int32_t y2) {
             if (wait_us > 2000) {
                 vTaskDelay(pdMS_TO_TICKS((wait_us - 1000) / 1000));
             }
+            // The UI thread draws on beside the copy for as long as the copy can spare
+            // the bus. Holding it is safe: it cannot hold the shadow lock (we do), heap
+            // locks are spinlocks it cannot be suspended inside, and nothing below takes
+            // a mutex it might own. Resume before logging: the log lock is a mutex.
+            if (!ui_held && s_ui_task && !blit_ends_in_time(vsync_us, by, y2)) {
+                vTaskSuspend(s_ui_task);
+                ui_held = true;
+            }
             while (esp_timer_get_time() < start_after) {
             }
+            const int64_t copy_us = esp_timer_get_time();
             copy_band(by, bh);
+            if (ui_held) {
+                held_us += esp_timer_get_time() - copy_us;
+                held_rows += bh;
+            }
             const int64_t over =
                 esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
             if (over > late_us) {
@@ -822,8 +846,9 @@ static void present_blit(int32_t y1, int32_t y2) {
                 late_y = by;
             }
         }
-        if (s_ui_task) {
+        if (ui_held) {
             vTaskResume(s_ui_task);
+            blit_row_cost((int32_t)(held_us / held_rows));
         }
         if (late_y >= 0) {
             s_late_presents++;
@@ -890,7 +915,7 @@ static void present_task(void* arg) {
         const int32_t pend_y1 = s_pub_y1;
         const int32_t pend_y2 = s_pub_y2;
         portEXIT_CRITICAL(&s_present_mux);
-        if (!blit_fits_this_frame(pend_y1, pend_y2)) {
+        if (!blit_ends_in_time(last_vsync_us(), pend_y1, pend_y2)) {
             xSemaphoreTake(s_vsync_sem, 0);
             xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(100));
         }
