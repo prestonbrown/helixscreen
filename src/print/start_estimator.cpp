@@ -26,19 +26,13 @@ std::optional<float> history_start_seconds(float bed_temp, float bed_target,
                           : std::nullopt);
 }
 
-std::optional<PreprintMeshPlan>
-adaptive_mesh_plan(const BuildVolume& volume, const std::vector<std::pair<float, float>>& outline) {
-    const float size_x = volume.plate_x_max - volume.plate_x_min;
-    const float size_y = volume.plate_y_max - volume.plate_y_min;
-    if (size_x <= 0.0f || size_y <= 0.0f || volume.mesh_x_count < 3 || volume.mesh_y_count < 3) {
+std::optional<int> adaptive_mesh_points(const BuildVolume& volume,
+                                        const std::vector<std::pair<float, float>>& outline) {
+    const double size_x = volume.plate_x_max - volume.plate_x_min;
+    const double size_y = volume.plate_y_max - volume.plate_y_min;
+    if (outline.empty() || size_x <= 0.0 || size_y <= 0.0 || volume.mesh_x_count <= 0 ||
+        volume.mesh_y_count <= 0) {
         return std::nullopt;
-    }
-    PreprintMeshPlan plan;
-    plan.full = volume.mesh_x_count * volume.mesh_y_count;
-    plan.adapted = plan.full;
-
-    if (outline.empty()) {
-        return plan;
     }
     auto [lo_x, lo_y] = outline.front();
     auto [hi_x, hi_y] = outline.front();
@@ -49,24 +43,23 @@ adaptive_mesh_plan(const BuildVolume& volume, const std::vector<std::pair<float,
         hi_y = std::max(hi_y, y);
     }
     const float margin = volume.mesh_adaptive_margin;
-    const float span_x =
+    const double span_x =
         std::min(hi_x + margin, volume.plate_x_max) - std::max(lo_x - margin, volume.plate_x_min);
-    const float span_y =
+    const double span_y =
         std::min(hi_y + margin, volume.plate_y_max) - std::max(lo_y - margin, volume.plate_y_min);
-    int nx = std::max(3, static_cast<int>(std::ceil(volume.mesh_x_count * span_x / size_x)));
-    int ny = std::max(3, static_cast<int>(std::ceil(volume.mesh_y_count * span_y / size_y)));
+    int nx = std::max(3, static_cast<int>(std::ceil(volume.mesh_x_count * (span_x / size_x))));
+    int ny = std::max(3, static_cast<int>(std::ceil(volume.mesh_y_count * (span_y / size_y))));
     // Klipper's bicubic mesh takes no side of 3 beside one over 6.
     if (std::max(nx, ny) > 6) {
         nx = std::max(nx, 4);
         ny = std::max(ny, 4);
     }
-    plan.adapted = std::min(nx * ny, plan.full);
-    return plan;
+    return nx * ny;
 }
 
 int StartEstimator::seconds(PrinterState& state, float nozzle_target, float bed_target,
                             PreprintWindow window, const PreprintPhaseOverrides& overrides,
-                            std::optional<PreprintMeshPlan> mesh) {
+                            std::optional<int> mesh_points) {
     auto& temps = state.temperature_state();
     const float nozzle_temp = temperature_rules::deci_to_degrees_f(
         lv_subject_get_int(temps.get_active_extruder_temp_subject()));
@@ -88,7 +81,7 @@ int StartEstimator::seconds(PrinterState& state, float nozzle_target, float bed_
         loaded_ = true;
     }
     predictor_.set_history_total(history_start_seconds(bed_temp, bed_target, window));
-    predictor_.set_mesh_plan(mesh);
+    predictor_.set_planned_mesh_points(mesh_points);
 
     const int estimate_s = static_cast<int>(predictor_.estimate(heating, overrides).total_seconds);
     spdlog::trace("[StartEstimator] {}s (nozzle {:.0f}->{:.0f}C, bed {:.0f}->{:.0f}C, {} starts)",

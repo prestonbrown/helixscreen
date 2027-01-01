@@ -929,9 +929,8 @@ class PrintPreparationManager {
     /// off skips its phase (false), one left on runs it (true).
     [[nodiscard]] helix::PreprintPhaseOverrides preprint_phase_overrides() const;
 
-    /// The mesh a start of the scanned file calls for, nullopt when unknown.
-    [[nodiscard]] std::optional<helix::PreprintMeshPlan>
-    mesh_plan_for(const gcode::ScanResult* scan) const;
+    /// Points a mesh fitted to the scanned file probes, nullopt when unknown.
+    [[nodiscard]] std::optional<int> planned_mesh_points(const gcode::ScanResult* scan) const;
 
     /// The analyzed PRINT_START soaks on its own, so the heat soak option
     /// would only repeat or contradict it.

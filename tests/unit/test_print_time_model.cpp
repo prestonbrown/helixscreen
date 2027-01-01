@@ -117,27 +117,26 @@ TEST_CASE("PreprintPredictor: a printer that fits its mesh to the print is timed
     bed.mesh_x_count = bed.mesh_y_count = 7;
     bed.mesh_adaptive_margin = 5.0f;
     // Klipper reported (4,3) for an object this size
-    const auto small = helix::adaptive_mesh_plan(bed, {{100.0f, 100.0f}, {200.0f, 175.0f}});
-    const auto whole = helix::adaptive_mesh_plan(bed, {});
-    REQUIRE(small->adapted == 12);
-    REQUIRE(whole->adapted == 49);
+    const auto small = helix::adaptive_mesh_points(bed, {{100.0f, 100.0f}, {200.0f, 175.0f}});
+    const auto whole = helix::adaptive_mesh_points(bed, {{30.0f, 30.0f}, {270.0f, 270.0f}});
+    REQUIRE(small.value_or(0) == 12);
+    REQUIRE(whole.value_or(0) == 49);
 
     const int mesh = static_cast<int>(helix::PrintStartPhase::BED_MESH);
     helix::PreprintPredictor predictor;
-    const auto total = [&](std::optional<helix::PreprintMeshPlan> plan) {
-        predictor.set_mesh_plan(plan);
+    const auto total = [&](std::optional<int> points) {
+        predictor.set_planned_mesh_points(points);
         return predictor.estimate({}).total_seconds;
     };
-    helix::PreprintEntry start{500, 1000, {{mesh, 245}}};
-    start.mesh_points = 49;
-    predictor.add_entry(start);
-    CHECK(total(small) == 500.0f); // nothing shows that this printer adapts
+    predictor.add_entry({335, 1000, {{mesh, 80}}});
+    CHECK(total(small) == 335.0f); // nothing shows that this printer adapts
 
     predictor = {};
-    start = {335, 2000, {{mesh, 80}}};
+    helix::PreprintEntry start{335, 2000, {{mesh, 80}}};
     start.mesh_points = 16;
     predictor.add_entry(start);
     CHECK(total(small) == 315.0f);
+    CHECK(predictor.predicted_phases().at(mesh) == 60);
     CHECK(total(whole) == 500.0f);
     CHECK(total(std::nullopt) == 335.0f);
 }

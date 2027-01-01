@@ -182,8 +182,6 @@ void PrintStartCollector::start() {
         reset_run_locked();
         leveling_points_ = state_.get_discovery().leveling_probe_points();
         probe_xy_offset_ = state_.get_discovery().probe_xy_offset();
-        const BuildVolume& volume = state_.get_discovery().build_volume();
-        mesh_full_points_ = volume.mesh_x_count * volume.mesh_y_count;
         start_macro_capable_ = state_.get_discovery().firmware_runs_start_macro_before_file();
         // Snapshot stale subject values so fallbacks only trigger on real changes
         baseline_layer_ =
@@ -456,11 +454,11 @@ void PrintStartCollector::note_host_side_pre_start(const std::string& dispatched
 }
 
 void PrintStartCollector::note_phase_overrides(helix::PreprintPhaseOverrides overrides,
-                                               std::optional<helix::PreprintMeshPlan> mesh) {
+                                               std::optional<int> mesh_points) {
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
         phase_overrides_ = std::move(overrides);
-        predictor_.set_mesh_plan(mesh);
+        predictor_.set_planned_mesh_points(mesh_points);
         // The total moves with the toggles, in either direction; the anchor
         // would clamp a larger one back to the old countdown.
         last_remaining_ = 0;
@@ -479,7 +477,7 @@ void PrintStartCollector::reset_run_locked() {
     was_paused_ = false;
     // Assume the narrower window until something says otherwise.
     window_ = helix::PreprintWindow::PrinterEdge;
-    predictor_.set_mesh_plan(std::nullopt);
+    predictor_.set_planned_mesh_points(std::nullopt);
     host_pre_start_echo_lines_.clear();
     phase_overrides_.reset();
     declared_.clear();
@@ -509,7 +507,7 @@ void PrintStartCollector::reset_run_locked() {
     mesh_probe_current_ = 0;
     mesh_probe_total_ = 0;
     mesh_adapted_total_ = 0;
-    mesh_entry_points_ = 0;
+    mesh_entry_points_.reset();
     mesh_points_.reset();
     mesh_first_probe_time_ = {};
     mesh_last_probe_time_ = {};
@@ -3826,14 +3824,10 @@ void PrintStartCollector::save_prediction_entry() {
         if (plan_seen_) {
             entry.declared = declared_;
         }
-        // A mesh that named no smaller grid probed the whole one, except on
-        // firmware that shrinks it without saying so.
-        const int points = mesh_entry_points_ > 0                     ? mesh_entry_points_
-                           : profile_ && profile_->adaptive_meshing() ? 0
-                                                                      : mesh_full_points_;
-        if (points > 0 &&
-            entry.phase_durations.count(static_cast<int>(PrintStartPhase::BED_MESH)) > 0) {
-            entry.mesh_points = points;
+        // A count this app did not foresee follows another rule (KAMP's own
+        // formula, a margin the macro passes), so it cannot price the next file.
+        if (mesh_entry_points_ && mesh_entry_points_ == predictor_.planned_mesh_points()) {
+            entry.mesh_points = mesh_entry_points_;
         }
         predictor_.add_entry(entry);
     }

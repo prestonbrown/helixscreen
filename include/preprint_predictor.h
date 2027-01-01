@@ -57,18 +57,11 @@ struct PreprintEntry {
     /// Nozzle+bed heating this start was priced for, in seconds; nullopt when
     /// the start bypassed pricing (legacy entries, a start we did not arm).
     std::optional<int> heating_seconds;
-    /// Points the bed mesh probed; nullopt when the start had none or the
-    /// printer did not say
+    /// Points the printer said its adaptive mesh would probe, kept only when
+    /// adaptive_mesh_points() named the same count; nullopt otherwise
     std::optional<int> mesh_points;
     /// The plan this start declared; nullopt for a start without one
     std::optional<PreprintDeclaredDurations> declared;
-};
-
-/// How many points the next start's bed mesh would probe if it fits the grid to
-/// the file's objects, against the whole grid.
-struct PreprintMeshPlan {
-    int adapted = 0;
-    int full = 0;
 };
 
 /**
@@ -179,13 +172,16 @@ class PreprintPredictor {
     }
 
     /**
-     * @brief Size the next start's bed mesh by its points
+     * @brief Points the next start's bed mesh probes if it fits the print
      *
-     * Used once a recorded start probed fewer points than the full grid, which
-     * shows that this printer fits its mesh to the print. nullopt clears it.
+     * Used once a recorded start carries mesh_points, which shows that this
+     * printer fits its mesh to the print. nullopt clears it.
      */
-    void set_mesh_plan(std::optional<PreprintMeshPlan> plan) {
-        mesh_plan_ = plan;
+    void set_planned_mesh_points(std::optional<int> points) {
+        planned_mesh_points_ = points;
+    }
+    [[nodiscard]] std::optional<int> planned_mesh_points() const {
+        return planned_mesh_points_;
     }
 
     /**
@@ -331,7 +327,7 @@ class PreprintPredictor {
 
     std::vector<PreprintEntry> entries_;
     std::optional<float> history_total_;
-    std::optional<PreprintMeshPlan> mesh_plan_;
+    std::optional<int> planned_mesh_points_;
 };
 
 } // namespace helix

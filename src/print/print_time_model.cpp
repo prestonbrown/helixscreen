@@ -103,11 +103,12 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
     for (size_t i = 0; i < jobs.size() && used.size() < kMaxJobs; ++i) {
         const Job& j = jobs[i];
         if (!j.completed || j.print_duration < kMinPrintSeconds || j.slicer_estimate <= 0.0 ||
-            j.total_duration < j.print_duration || ++per_file[j.filename] > kMaxPerFile) {
+            j.total_duration < j.print_duration || per_file[j.filename] >= kMaxPerFile) {
             continue;
         }
         if (j.print_duration >= kMinRunShare * j.slicer_estimate) {
             used.push_back(&j);
+            ++per_file[j.filename];
         }
 
         Start start;

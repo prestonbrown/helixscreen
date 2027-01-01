@@ -4042,14 +4042,16 @@ TEST_CASE_METHOD(SilentVoronReplayFixture,
                  "PrintStartCollector: the history entry records the phases its start skipped",
                  "[print][collector][preprint][silent_voron]") {
     const int mesh = static_cast<int>(PrintStartPhase::BED_MESH);
-    const auto run = [&](const std::optional<helix::PreprintPhaseOverrides>& told) {
+    const auto run = [&](const std::optional<helix::PreprintPhaseOverrides>& told,
+                         const char* grid) {
         set_all_temps(300, 900, 320, 0);
         collector().start();
         collector().enable_fallbacks();
         if (told) {
-            collector().note_phase_overrides(*told);
+            collector().note_phase_overrides(*told, 12); // the file's mesh is 4x3
         }
         settle();
+        send_gcode_response(std::string("// Adapted probe count: ") + grid);
         clock_.advance(std::chrono::seconds(60));
         tick_fallbacks();
         settle();
@@ -4060,14 +4062,18 @@ TEST_CASE_METHOD(SilentVoronReplayFixture,
     };
 
     run(helix::PreprintPhaseOverrides{{mesh, false},
-                                      {static_cast<int>(PrintStartPhase::QGL), true}});
-    run(std::nullopt); // a start nothing told: the last run's list does not carry over
+                                      {static_cast<int>(PrintStartPhase::QGL), true}},
+        "(4,3)");
+    run(helix::PreprintPhaseOverrides{}, "4,4."); // KAMP's count is not the one foreseen
+    run(std::nullopt, "(4,3)"); // a start nothing told: the last run's list does not carry over
 
     const auto entries = helix::PreprintPredictor::load_entries_from_config();
-    REQUIRE(entries.size() == 2);
+    REQUIRE(entries.size() == 3);
     REQUIRE(entries[0].skipped_phases.has_value());
     CHECK(*entries[0].skipped_phases == std::set<int>{mesh});
-    CHECK_FALSE(entries[1].skipped_phases.has_value());
+    CHECK_FALSE(entries[2].skipped_phases.has_value());
+    CHECK(entries[0].mesh_points == 12);
+    CHECK_FALSE(entries[1].mesh_points);
 }
 
 // Leveling still to come keeps its share of the history, whatever ran before it.

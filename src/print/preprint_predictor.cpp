@@ -253,6 +253,10 @@ std::map<int, int> PreprintPredictor::predicted_phases() const {
         }
     }
 
+    const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
+    if (const auto planned = planned_mesh_seconds(); planned && result.count(mesh_phase) > 0) {
+        result[mesh_phase] = static_cast<int>(std::lround(*planned));
+    }
     return result;
 }
 
@@ -336,11 +340,16 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
         }
     }
 
+    // The recorded starts that meshed are priced at the planned mesh, so a
+    // printer that meshes on some starts only keeps that share.
     const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
-    if (const auto it = durations.find(mesh_phase); history && it != durations.end()) {
+    if (history && durations.count(mesh_phase) > 0) {
         if (const auto planned = planned_mesh_seconds()) {
-            wall_clock_delta += *planned - mean_phase_share(mesh_phase);
-            it->second = *planned;
+            const double meshed = weighted_entry_mean([mesh_phase](const PreprintEntry& e) {
+                                      return e.phase_durations.count(mesh_phase) > 0 ? 1.0 : 0.0;
+                                  }).value_or(0.0);
+            wall_clock_delta +=
+                static_cast<float>(meshed) * *planned - mean_phase_share(mesh_phase);
         }
     }
 
@@ -502,28 +511,24 @@ float PreprintPredictor::mean_phase_share(int phase) const {
 }
 
 std::optional<float> PreprintPredictor::planned_mesh_seconds() const {
-    if (!mesh_plan_) {
+    if (!planned_mesh_points_) {
         return std::nullopt;
     }
-    const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
-    bool adapts = false;
     double seconds = 0.0;
     double points = 0.0;
     const auto weights = compute_weights();
     for (size_t i = 0; i < entries_.size(); ++i) {
         const auto& e = entries_[i];
-        const auto d = e.phase_durations.find(mesh_phase);
-        if (!e.mesh_points || *e.mesh_points <= 0 || d == e.phase_durations.end()) {
-            continue;
+        const auto d = e.phase_durations.find(static_cast<int>(PrintStartPhase::BED_MESH));
+        if (e.mesh_points.value_or(0) > 0 && d != e.phase_durations.end()) {
+            seconds += weights[i] * d->second;
+            points += weights[i] * *e.mesh_points;
         }
-        adapts = adapts || *e.mesh_points < mesh_plan_->full;
-        seconds += weights[i] * d->second;
-        points += weights[i] * *e.mesh_points;
     }
-    if (!adapts) {
+    if (points <= 0.0) {
         return std::nullopt;
     }
-    return static_cast<float>(seconds / points * mesh_plan_->adapted);
+    return static_cast<float>(seconds / points * *planned_mesh_points_);
 }
 
 bool PreprintPredictor::every_entry_skipped(int phase) const {

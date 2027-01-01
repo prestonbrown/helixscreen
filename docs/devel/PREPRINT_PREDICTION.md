@@ -415,11 +415,13 @@ it, while the app's own start timing runs to the end of the purge. Where the app
 history also recorded, the difference moves from the printing half to history's start, so both
 sources of a start mean the same thing.
 
-**A bed mesh is timed by the point.** Once a recorded start probed fewer points than the whole grid,
-the printer is known to fit its mesh to the print. `adaptive_mesh_plan()` then counts the points
-Klipper's `ADAPTIVE=1` would probe around the file's outlined objects, and `estimate()` swaps the
-recorded meshes' average for that many points at their pace. Print details and the countdown of a
-print started on this screen know the objects; the file list does not and keeps the average.
+**A bed mesh is timed by the point.** `adaptive_mesh_points()` counts what Klipper's `ADAPTIVE=1`
+probes around the file's outlined objects. A start keeps its count as `mesh_points` only when the
+printer then reported the same one, so a loaded mesh, a full grid, or a macro with its own rule
+(KAMP) never teaches a pace. Once a start carries one, the mesh is priced at those starts' seconds
+per point times the points this file calls for. Print details and the countdown of a print started
+on this screen know the objects; the file list does not and keeps the average, as does a printer
+whose mesh runs before the file is loaded.
 
 **Nothing is carried past the jobs it came from.** Below the shortest job learned from, the correction
 shrinks in proportion, so a printer that only ran five-hour jobs does not add their minutes to a
@@ -533,7 +535,7 @@ Entries are stored in the main config file (`config/settings.json`) at the JSON 
   `migrate_v24_to_v25` converts them.
 - `temp_bucket`: Optional. 1 = cold start (bed below 40°C at start), 2 = warm start (40°C or above); omitted means unknown. `PreprintPredictor::temp_bucket_for()` is the one rule: the collector's history load, the entry it saves and the print details estimate all call it. Older versions stored the raw nozzle target temperature here; those values are dropped at load time as a one-shot migration.
 - `window`: Optional. `PreprintWindow` enum int - 1 = `PrinterEdge`, 2 = `HostPreStart`; omitted means legacy (read back as `Unknown`, treated as `PrinterEdge` when filtering). See "Measurement windows" above.
-- `mesh_points`: Optional. Points the start's bed mesh probed: the count Klipper reported for an adapted grid, else the whole configured grid. Omitted without a mesh, and on firmware that shrinks its grid without saying so.
+- `mesh_points`: Optional. Points the start's adaptive bed mesh probed, kept only when the printer reported the count HelixScreen had worked out for the file.
 - `skipped`: Optional. `PrintStartPhase` names of the phases this start's option toggles turned off (bed_mesh, qgl, z_tilt, nozzle_clean, purge_line), the phases the overrides `PrintPreparationManager::start_print()` handed to `PrintStartCollector::note_phase_overrides()` turn off (`PreprintPredictor::phases_skipped_by()`). `[]` means the start skipped nothing; omitted means unknown - a legacy entry, or a start this screen did not send. `estimate()` reads it to tell a phase no start ran from one the matcher missed.
 
 - `declared`: Optional. `PrintStartPhase` NAME to the seconds this start's `_HELIX_PLAN` declared, 0 meaning the phase will not run; omitted for a start without a plan.
