@@ -6664,6 +6664,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'このドライヤーは実行中のサイクルを変更できません。停止してから {} で {} 時間、再び開始します。'
   This dryer cannot run while filament from the unit is loaded: 'このユニットのフィラメントが装填されている間は乾燥機を動作できません'
   Failed to start. See the Moonraker log.: "起動に失敗しました。Moonrakerのログを確認してください。"
+  This extruder can't run a nonlinear model.: "このエクストルーダーは非線形モデルを使用できません。"
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "このエクストルーダーは非線形モデルを使用しているため、タワーは従来のKではなくLinear Advanceを変化させます。"
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': "このエクストルーダーは非線形モデルを使用しています。従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"
   This feature requires different hardware or configuration: この機能には別のハードウェアまたは設定が必要です

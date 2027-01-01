@@ -2,26 +2,10 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  Pressure-advance tuner tokens. The -/+ buttons sit beside the value they
-  change, a touch target and a half each; the tower column and the reference
-  card are sized for the 800x480 design and scale by tier.
+  Pressure-advance tuner tokens, sized for the 800x480 design and scaled by tier.
 -->
 <component>
   <consts>
-    <px name="pa_tune_nudge_w_micro" value="56"/>
-    <px name="pa_tune_nudge_w_tiny" value="64"/>
-    <px name="pa_tune_nudge_w_small" value="76"/>
-    <px name="pa_tune_nudge_w_medium" value="88"/>
-    <px name="pa_tune_nudge_w_large" value="104"/>
-    <px name="pa_tune_nudge_w_xlarge" value="120"/>
-
-    <px name="pa_tune_nudge_h_micro" value="44"/>
-    <px name="pa_tune_nudge_h_tiny" value="48"/>
-    <px name="pa_tune_nudge_h_small" value="60"/>
-    <px name="pa_tune_nudge_h_medium" value="70"/>
-    <px name="pa_tune_nudge_h_large" value="84"/>
-    <px name="pa_tune_nudge_h_xlarge" value="96"/>
-
     <!-- The tower column at the left of every stage. -->
     <px name="pa_tower_w_micro" value="104"/>
     <px name="pa_tower_w_tiny" value="120"/>
@@ -74,14 +58,6 @@
     <px name="pa_nl_thumb_w_medium" value="80"/>
     <px name="pa_nl_thumb_w_large" value="140"/>
     <px name="pa_nl_thumb_w_xlarge" value="160"/>
-
-    <!-- The value between -/+: bold 28 is registered at every tier. -->
-    <string name="pa_tune_value_font_micro" value="noto_sans_bold_28"/>
-    <string name="pa_tune_value_font_tiny" value="noto_sans_bold_28"/>
-    <string name="pa_tune_value_font_small" value="noto_sans_bold_28"/>
-    <string name="pa_tune_value_font_medium" value="noto_sans_bold_40"/>
-    <string name="pa_tune_value_font_large" value="noto_sans_bold_40"/>
-    <string name="pa_tune_value_font_xlarge" value="noto_sans_bold_40"/>
 
     <!-- A result row's value: a step above the running column's, small enough
          that the label and its "was" still fit beside it in a half-width card. -->

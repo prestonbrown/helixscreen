@@ -87,13 +87,13 @@ Layout measure(lv_obj_t* obj, const PaTowerModel& m) {
     l.font_h = theme_manager_get_font_height(l.font);
     const int32_t gap = theme_manager_get_spacing("space_sm");
     l.ruler_w = m.scale && w >= kRulerMinWidth ? l.font_h * 2 : 0;
-    const bool labels = m.scale && (m.banded || (!m.tick_labels.empty() && w >= kRulerMinWidth));
+    const bool labels = m.scale && !m.tick_labels.empty() && w >= kRulerMinWidth;
     l.labels_w = labels ? std::max<int32_t>(l.font_h * 3, w / 3) : 0;
     l.body_x1 = l.box.x1 + l.ruler_w + (l.ruler_w ? gap : 0);
     l.body_x2 = l.box.x2 - l.labels_w - (l.labels_w ? gap : 0);
     l.top = l.box.y1 + l.font_h / 2;
     l.bottom = l.box.y2 - l.font_h / 2;
-    if (!m.banded && m.speed_strip && h >= kStripMinHeight) {
+    if (m.speed_strip && h >= kStripMinHeight) {
         l.strip_h = std::max<int32_t>(4, theme_manager_get_spacing("space_xs") + 3);
         const size_t faces = std::max<size_t>(1, m.faces.size());
         const int32_t face_w = (l.body_x2 - l.body_x1) / static_cast<int32_t>(faces);
@@ -183,118 +183,6 @@ void draw_text(lv_obj_t* obj, lv_layer_t* layer, const std::string& text, lv_are
     d.align = align;
     lv_draw_label(layer, &d, &area);
 }
-
-// banded
-
-void draw_banded(lv_obj_t* obj, lv_layer_t* layer, const PaTowerModel& m, const Layout& l) {
-    const lv_color_t border = theme_manager_get_color("border");
-    const lv_color_t text = theme_manager_get_color("text");
-    const lv_color_t subtle = theme_manager_get_color("text_subtle");
-    const lv_color_t muted = theme_manager_get_color("text_muted");
-    const lv_color_t secondary = theme_manager_get_color("secondary");
-    const lv_color_t warning = theme_manager_get_color("warning");
-    const lv_color_t primary = theme_manager_get_color("primary");
-    const lv_color_t base = theme_manager_get_color("elevated_bg");
-    const float H = std::max(1.0f, m.height_mm);
-    const int32_t lx1 = l.body_x2 + theme_manager_get_spacing("space_sm");
-    const bool held = m.fill == PaTowerFill::Live && m.held_from_mm >= 0.0f;
-    const int n = static_cast<int>(m.bands.size());
-
-    // The plate and the base under the first band.
-    line(layer, l.body_x1 - 4, l.bottom, l.body_x2 + 4, l.bottom, base, 2);
-    if (m.base_mm > 0.0f) {
-        const lv_area_t a{l.body_x1, l.y_at(m.base_mm, H), l.body_x2, l.bottom};
-        if (m.fill == PaTowerFill::Live || m.fill == PaTowerFill::Full) {
-            fill_rect(layer, a, base);
-        } else {
-            outline_rect(layer, a, border);
-        }
-    }
-
-    for (int i = 0; i < n; ++i) {
-        const PaTowerBand& b = m.bands[i];
-        const float frac = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0f;
-        const lv_area_t a{l.body_x1, l.y_at(b.z_high, H) + 1, l.body_x2, l.y_at(b.z_low, H)};
-        const int32_t ly = (a.y1 + a.y2) / 2 - l.font_h / 2;
-        const lv_area_t lab{lx1, ly, l.box.x2, ly + l.font_h};
-        const lv_color_t col = band_color(frac);
-        switch (m.fill) {
-        case PaTowerFill::Preview:
-            fill_rect(layer, a, col, LV_OPA_50);
-            line(layer, a.x1, a.y1, a.x2, a.y1, theme_manager_get_color("card_bg"), 1);
-            draw_text(obj, layer, b.label, lab, muted, l.font);
-            break;
-        case PaTowerFill::Outline:
-            line(layer, a.x1, a.y1, a.x2, a.y1, border, 1, 3, 3);
-            if (i == 0 || i == n - 1) {
-                draw_text(obj, layer, b.label, lab, subtle, l.font);
-            }
-            break;
-        case PaTowerFill::Live:
-            if (b.state == PaBandState::Printed) {
-                fill_rect(layer, a, col);
-                draw_text(obj, layer, b.label, lab, text, l.font);
-            } else if (b.state == PaBandState::Printing) {
-                const int32_t fy = std::clamp(l.y_at(m.printed_mm, H), a.y1, a.y2);
-                outline_rect(layer, {a.x1, a.y1, a.x2, fy}, held ? warning : secondary);
-                fill_rect(layer, {a.x1, fy, a.x2, a.y2}, col);
-                draw_text(obj, layer, b.label, lab, secondary, l.font);
-            } else if (!held) {
-                outline_rect(layer, a, border);
-                draw_text(obj, layer, b.label, lab, subtle, l.font);
-            }
-            break;
-        case PaTowerFill::Full:
-        case PaTowerFill::Wall:
-            fill_rect(layer, a, col, i == m.selected || m.selected < 0 ? LV_OPA_COVER : LV_OPA_80);
-            if (i == m.selected) {
-                outline_rect(layer, {l.box.x1, a.y1 - 1, l.box.x2, a.y2 + 1}, primary, 2);
-                draw_text(obj, layer, b.label, lab, text, l.font);
-            } else {
-                draw_text(obj, layer, b.label, lab, text, l.font);
-            }
-            break;
-        }
-    }
-
-    if (held) {
-        // Everything above the tap holds one value: one dashed region, not the planned bands.
-        const int32_t y_top = l.y_at(H, H);
-        const int32_t y_from = l.y_at(m.held_from_mm, H);
-        outline_rect(layer, {l.body_x1, y_top, l.body_x2, y_from}, warning);
-        fill_rect(layer, {l.body_x1, y_top, l.body_x2, y_from}, warning, LV_OPA_10);
-        const int32_t my = (y_top + y_from) / 2;
-        draw_text(obj, layer, m.held_label, {lx1, my - l.font_h, l.box.x2, my}, warning, l.font);
-        draw_text(obj, layer, lv_tr("held to the top"), {lx1, my, l.box.x2, my + l.font_h}, warning,
-                  l.font);
-    }
-
-    // No bands yet (a pick before anything was reported): no heights to mark.
-    if (l.ruler_w && n > 0) {
-        for (int i = 0; i <= n; ++i) {
-            const float z = i < n ? m.bands[i].z_low : m.bands[n - 1].z_high;
-            if (m.fill == PaTowerFill::Live && std::abs(z - m.printed_mm) < H * 0.04f) {
-                continue;
-            }
-            const int32_t y = l.y_at(z, H);
-            draw_text(obj, layer, fmt_mm(z),
-                      {l.box.x1, y - l.font_h / 2, l.box.x1 + l.ruler_w, y + l.font_h / 2}, subtle,
-                      l.font, LV_TEXT_ALIGN_RIGHT);
-        }
-    }
-
-    if (m.fill == PaTowerFill::Live) {
-        const int32_t y = l.y_at(std::clamp(m.printed_mm, 0.0f, H), H);
-        line(layer, l.body_x1 - 3, y, l.body_x2 + 3, y, text, 3);
-        if (l.ruler_w) {
-            draw_text(obj, layer, fmt_mm(m.printed_mm),
-                      {l.box.x1, y - l.font_h / 2, l.box.x1 + l.ruler_w, y + l.font_h / 2}, text,
-                      l.font, LV_TEXT_ALIGN_RIGHT);
-        }
-    }
-}
-
-// continuous
 
 const char* speed_word(SpeedKind s) {
     switch (s) {
@@ -498,7 +386,7 @@ void draw_face(lv_obj_t* obj, lv_layer_t* layer, const PaTowerModel& m, const La
     }
 }
 
-void draw_continuous(lv_obj_t* obj, lv_layer_t* layer, const PaTowerModel& m, const Layout& l) {
+void draw_tower(lv_obj_t* obj, lv_layer_t* layer, const PaTowerModel& m, const Layout& l) {
     if (m.faces.empty()) {
         return;
     }
@@ -562,11 +450,7 @@ void on_draw(lv_event_t* e) {
     if (l.body_x2 - l.body_x1 < 8 || l.bottom - l.top < 20) {
         return;
     }
-    if (st->model.banded) {
-        draw_banded(obj, layer, st->model, l);
-    } else {
-        draw_continuous(obj, layer, st->model, l);
-    }
+    draw_tower(obj, layer, st->model, l);
     if (st->glow > 0) {
         // The flourish: a light wash over the tower that fades, and a bright line across its top.
         const lv_color_t c = theme_manager_get_color("text");
@@ -589,7 +473,7 @@ void glow_exec(void* var, int32_t v) {
 /// Which face screen @p x falls on: the faces split the body by their widths.
 int face_at(lv_obj_t* obj, const TowerState& st, int32_t x) {
     const auto& m = st.model;
-    if (m.banded || m.faces.size() < 2) {
+    if (m.faces.size() < 2) {
         return 0;
     }
     const Layout l = measure(obj, m);

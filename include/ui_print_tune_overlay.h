@@ -155,12 +155,6 @@ class PrintTuneOverlay : public OverlayBase {
     /// The ⓘ beside the value: how to read the source line.
     void handle_pa_source_help();
 
-    /// Open the pressure-advance tuner, when a tuning print is running.
-    void handle_open_pa_tuner();
-
-    /// Whether a pressure-advance tuning run is going, for the Tuner button.
-    void set_pa_session_active(bool active);
-
     /// Re-render the PA readout from the printer's reported value.
     void update_pa_display();
     /// The source line under the value; empty while the K is unknown or a nonlinear model runs.
@@ -289,14 +283,12 @@ class PrintTuneOverlay : public OverlayBase {
     /// deliberately index-only, sized for a disc overlaid on the nozzle glyph.
     helix::Subject tune_z_tool_label_subject_{};
 
-    /// The active extruder's reported K ("0.0420"), and whether a tuning
-    /// print is running that the tuner could be reopened for.
+    /// The active extruder's reported K ("0.0420").
     helix::Subject tune_pa_subject_{};
     char tune_pa_buf_[16] = "--";
     helix::Subject tune_pa_source_subject_{};
     char tune_pa_source_buf_[64] = "";
     helix::Subject tune_pa_source_known_subject_{}; ///< 1 while the source line has text
-    helix::Subject tune_pa_session_subject_{};
 
     // Actual speed/flow display subjects
     // 1 while the value differs from what the print used before the user's change

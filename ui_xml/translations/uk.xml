@@ -6457,6 +6457,7 @@
   <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded"/>
+  <translation tag="This extruder can&apos;t run a nonlinear model."/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner."/>
   <translation tag="This feature requires different hardware or configuration"/>

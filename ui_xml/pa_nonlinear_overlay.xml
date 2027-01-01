@@ -26,7 +26,7 @@
            bg_color="#warning" bg_opa="25" border_width="1" border_color="#warning" border_opa="110"
            radius="#border_radius" pad_all="#space_md"/>
   </styles>
-  <view name="pa_nonlinear_overlay" extends="overlay_panel" title="Nonlinear Pressure Advance">
+  <view name="pa_nonlinear_overlay" extends="overlay_panel" title="Nonlinear model">
     <overlay_panel-actions>
       <header_action name="pa_nl_btn_stop" icon="stop" text="Stop Tower" role="danger" callback="on_pa_nl_stop">
         <bind_flag_if cond="pa_nl_stage ne 1 and pa_nl_stage ne 2" flag="hidden"/>

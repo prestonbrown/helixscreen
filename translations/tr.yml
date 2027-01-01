@@ -6554,6 +6554,7 @@ translations:
   "This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.": "Bu kurutucu devam eden programı değiştiremez. Durur, ardından {} sıcaklıkta {} saat için yeniden başlar."
   "This dryer cannot run while filament from the unit is loaded": "Üniteden gelen filament yüklüyken bu kurutucu çalıştırılamaz"
   "Failed to start. See the Moonraker log.": "Başlatılamadı. Moonraker günlüğünü inceleyin."
+  This extruder can't run a nonlinear model.: "Bu ekstrüder doğrusal olmayan bir model kullanamaz."
   "This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.": "Bu ekstrüder doğrusal olmayan modeli kullanıyor; bu nedenle kule, klasik K yerine doğrusal advance değerini tarar."
   "This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.": "Bu ekstrüder doğrusal olmayan modeli kullanıyor. Klasik K kulesi modelin bir kısmının üzerine yazabilir; Doğrusal Olmayan Ayarlayıcı'yı kullanın."
   "This feature requires different hardware or configuration": "Bu özellik farklı donanım veya yapılandırma gerektiriyor"

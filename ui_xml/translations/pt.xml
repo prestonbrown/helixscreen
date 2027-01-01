@@ -6457,6 +6457,7 @@
   <translation tag="This doesn&apos;t match the linked spool. Update it, or unlink and keep it on this slot?" pt="Não corresponde ao carretel vinculado. Atualizá-lo ou desvinculá-lo e mantê-lo neste slot?"/>
   <translation tag="This dryer cannot change a running cycle. It stops, then starts again at {} for {} h." pt="Este secador não pode alterar um ciclo em andamento. Ele para e começa de novo a {} por {} h."/>
   <translation tag="This dryer cannot run while filament from the unit is loaded" pt="Este secador não pode funcionar enquanto houver filamento da unidade carregado"/>
+  <translation tag="This extruder can&apos;t run a nonlinear model." pt="Este extrusor não pode usar um modelo não linear."/>
   <translation tag="This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K." pt="Este extrusor usa o modelo não linear, então a torre varia o seu linear advance, não um K clássico."/>
   <translation tag="This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner." pt="Este extrusor usa o modelo não linear. Uma torre K clássica sobrescreveria parte dele: use o ajuste Não linear."/>
   <translation tag="This feature requires different hardware or configuration" pt="Este recurso requer hardware ou configuração diferentes"/>

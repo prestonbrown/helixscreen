@@ -6664,6 +6664,7 @@ translations:
   This dryer cannot change a running cycle. It stops, then starts again at {} for {} h.: 'Эта сушилка не может изменить идущий цикл. Она остановится и снова запустится при {} на {} ч.'
   This dryer cannot run while filament from the unit is loaded: 'Сушилка не может работать, пока загружен филамент из этого узла'
   Failed to start. See the Moonraker log.: "Не удалось запустить. См. журнал Moonraker."
+  This extruder can't run a nonlinear model.: "Этот экструдер не может использовать нелинейную модель."
   This extruder runs the nonlinear model, so the tower sweeps its linear advance, not a classic K.: "Этот экструдер работает на нелинейной модели, поэтому башня изменяет его Linear Advance, а не классический K."
   'This extruder runs the nonlinear model. A classic K tower would overwrite part of it: use the Nonlinear tuner.': "Этот экструдер использует нелинейную модель. Классическая K-башня перезапишет часть её параметров: используйте нелинейную настройку."
   This feature requires different hardware or configuration: Для этой функции требуется другое оборудование или конфигурация

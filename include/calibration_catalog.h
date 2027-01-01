@@ -220,9 +220,6 @@ inline constexpr int kPaTowerJudgeMinutes = 2;
 /// is NonlinearProcedure::pass_count() of them, or the passes still to print.
 /// @p print_seconds is one tower's, as firmware_pa_tower_estimate() takes it.
 [[nodiscard]] TimeEstimate nonlinear_pa_run_estimate(int towers, int print_seconds = 0);
-/// The linear K tower: @p print_seconds of printing (pa::estimate_print_seconds()
-/// for its parameters) plus heating, homing and judging.
-[[nodiscard]] TimeEstimate linear_pa_tower_estimate(int print_seconds);
 
 /// Judging the First-Layer Coach's strips, one at a time, by touch.
 inline constexpr int kCoachJudgeMinutes = 3;

@@ -257,7 +257,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     // An ordinary print still gets its modal, so the cases below are not vacuous.
     CHECK(end_job("benchy.gcode", PrintJobState::COMPLETE) == "print_completion_modal");
-    for (const char* file : {"PA tower", "helix_pa_tuning.gcode"}) {
+    for (const char* file : {"PA tower", "helix_pressure_advance_test.gcode"}) {
         for (const auto end : {PrintJobState::COMPLETE, PrintJobState::CANCELLED}) {
             INFO(file << " " << static_cast<int>(end));
             CHECK(end_job(file, end).empty());

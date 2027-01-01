@@ -4,7 +4,6 @@
 #include "bed_mesh_probe_time.h"
 #include "calibration_routines.h"
 #include "first_layer_coach.h"
-#include "pa_tuning.h"
 #include "printer_profile_state.h"
 #include "translation_loader.h"
 
@@ -58,7 +57,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
     {StepKind::VerticalArtifact, "vertical_artifact", TR_NOOP("Vertical artifact compensation"),
      Tier::OnRequest, 10, false, true, true, false, kPrereqBedClear},
     {StepKind::PressureAdvanceTuning, "pa_tuning", TR_NOOP("Pressure advance tuning"),
-     Tier::OnRequest, 15, true, false, true, true,
+     Tier::OnRequest, 13, true, false, true, true,
      kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
     {StepKind::FirstLayerCoach, "first_layer_coach", TR_NOOP("First-layer coach"),
      Tier::OnRequest, 20, true, false, true, true,
@@ -254,11 +253,8 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
         s.power_cycle = row.power_cycle;
         s.order = order;
         if (row.kind == StepKind::PressureAdvanceTuning) {
-            // The printer prints the tower on its own; the owner judges it.
-            const TimeEstimate t =
-                linear_pa_tower_estimate(pa::estimate_print_seconds(pa::TestPrintParams{}));
-            s.minutes = t.total_minutes();
-            s.hands_minutes = t.hands_minutes;
+            // The printer prints the Vs on its own; the owner picks one.
+            s.hands_minutes = kPaTowerJudgeMinutes;
         }
         if (row.kind == StepKind::FirstLayerCoach) {
             // The user watches the whole print, ready to back off.
@@ -423,11 +419,6 @@ TimeEstimate nonlinear_pa_run_estimate(int towers, int print_seconds) {
 TimeEstimate first_layer_coach_estimate(int print_seconds) {
     const int print_minutes = (std::max(0, print_seconds) + 59) / 60;
     return {kPaTowerHeatHomeMinutes, print_minutes + kCoachJudgeMinutes};
-}
-
-TimeEstimate linear_pa_tower_estimate(int print_seconds) {
-    const int print_minutes = (std::max(0, print_seconds) + 59) / 60;
-    return {print_minutes + kPaTowerHeatHomeMinutes, kPaTowerJudgeMinutes};
 }
 
 std::vector<TierOverride>

@@ -12,12 +12,10 @@
  * @file ui_pa_tower.h
  * @brief `<pa_tower>`: a pressure advance test tower drawn from the side
  *
- * One widget for both tuners. Banded: the linear K tower, its bands stacked
- * bottom-up at true scale with their K. Continuous: the firmware tower's
- * judged faces seen face-on, one value swept up the height, the spots where
- * the nozzle changes speed as guide lines up the full height and, under each
- * face, a strip of its speeds with where the flaw shows (a bulge at a
- * slow-down, a thin spot at a speed-up).
+ * The firmware tower's judged faces seen face-on, one value swept up the
+ * height, the spots where the nozzle changes speed as guide lines up the full
+ * height and, under each face, a strip of its speeds with where the flaw shows
+ * (a bulge at a slow-down, a thin spot at a speed-up).
  *
  * The owner sets a PaTowerModel; the widget draws it and nothing else. A tap
  * on the tower records the height under the finger and sends
@@ -37,15 +35,6 @@ enum class PaTowerFill : int {
     Wall = 4,    ///< a plain printed wall, for the reference card's inset
 };
 
-enum class PaBandState : int { Planned = 0, Printing = 1, Printed = 2 };
-
-struct PaTowerBand {
-    float z_low = 0.0f;
-    float z_high = 0.0f;
-    std::string label; ///< the K the band prints or printed at
-    PaBandState state = PaBandState::Planned;
-};
-
 /// A height line across one face, with an optional one-letter tag.
 struct PaTowerMarker {
     int face = 0; ///< index into PaTowerModel::faces
@@ -55,7 +44,6 @@ struct PaTowerMarker {
 };
 
 struct PaTowerModel {
-    bool banded = true;
     PaTowerFill fill = PaTowerFill::Preview;
     float height_mm = helix::pa::kTowerHeightMm;
     /// Live: the top of what has printed.
@@ -63,15 +51,6 @@ struct PaTowerModel {
     /// Live: the label beside the layer line (the value at the nozzle).
     std::string layer_tag;
 
-    // Banded
-    float base_mm = 0.0f;
-    std::vector<PaTowerBand> bands;
-    int selected = -1;
-    /// Manual: everything from this height up holds held_label.
-    float held_from_mm = -1.0f;
-    std::string held_label;
-
-    // Continuous
     std::vector<helix::pa::TowerFace> faces;
     /// The firmware tower's footprint, which places the guide lines on each face.
     float size_x_mm = helix::pa::kTowerSizeXMm;
@@ -97,7 +76,7 @@ void pa_tower_flourish(lv_obj_t* tower);
 const PaTowerModel* pa_tower_model(lv_obj_t* tower);
 /// The height of the latest tap, in millimeters up from the plate.
 float pa_tower_tap_height(lv_obj_t* tower);
-/// The face (index into PaTowerModel::faces) the latest tap landed on; 0 for a banded tower.
+/// The face (index into PaTowerModel::faces) the latest tap landed on.
 int pa_tower_tap_face(lv_obj_t* tower);
 /// The height a tap at screen @p y would report: the test seam for taps.
 float pa_tower_height_at(lv_obj_t* tower, int32_t y);

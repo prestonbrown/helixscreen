@@ -8,18 +8,6 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "lane_pa_applier.h"
 #endif
-#include "material_z_offset_state.h"
-#include "pa_source.h"
-#include "print_lifecycle_state.h"
-#include "printer_discovery.h"
-#include "printer_motion_state.h"
-#include "printer_print_state.h"
-#include "printer_profile_state.h"
-#include "printer_temperature_state.h"
-#if !defined(HELIX_PLATFORM_ESP32)
-#include "ui_overlay_pa_tuning.h"
-#endif
-
 #include "ui_modal.h"
 #include "ui_print_tune_detail_overlay.h"
 
@@ -31,7 +19,15 @@
 #include "format_utils.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
+#include "material_z_offset_state.h"
+#include "pa_source.h"
+#include "print_lifecycle_state.h"
+#include "printer_discovery.h"
+#include "printer_motion_state.h"
+#include "printer_print_state.h"
+#include "printer_profile_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "tool_state.h"
 #include "tune_change_log.h"
 #include "tune_controller.h"
@@ -126,7 +122,6 @@ void PrintTuneOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(tune_pa_source_subject_, tune_pa_source_buf_, "", "tune_pa_source",
                               subjects_);
     UI_MANAGED_SUBJECT_INT(tune_pa_source_known_subject_, 0, "tune_pa_source_known", subjects_);
-    UI_MANAGED_SUBJECT_INT(tune_pa_session_subject_, 0, "tune_pa_session_active", subjects_);
 
     // Which z-step amount is selected. Seeded from the last-persisted choice
     // rather than a hardcoded default so the panel reopens on the step the
@@ -216,8 +211,6 @@ void PrintTuneOverlay::register_callbacks() {
          }},
         {"on_tune_pa_source_help",
          [](lv_event_t*) { get_print_tune_overlay().handle_pa_source_help(); }},
-        {"on_tune_open_pa_tuner",
-         [](lv_event_t*) { get_print_tune_overlay().handle_open_pa_tuner(); }},
         {"on_tune_units_toggle",
          [](lv_event_t*) {
              auto& settings = helix::DisplaySettingsManager::instance();
@@ -270,8 +263,6 @@ void PrintTuneOverlay::begin_session() {
     update_observers();
     sync_to_state();
 #if !defined(HELIX_PLATFORM_ESP32)
-    lv_subject_set_int(&tune_pa_session_subject_,
-                       helix::ui::get_global_pa_tuning_overlay().session_active() ? 1 : 0);
     // The line naming where the K came from needs the config's and the filament's K, which
     // only a lookup knows at idle.
     helix::lane_pa::applier().refresh_lookups(api_, [this]() {
@@ -325,10 +316,6 @@ void PrintTuneOverlay::activate_inline(lv_obj_t* section) {
     inline_root_ = section;
     update_observers();
     sync_to_state();
-#if !defined(HELIX_PLATFORM_ESP32)
-    lv_subject_set_int(&tune_pa_session_subject_,
-                       helix::ui::get_global_pa_tuning_overlay().session_active() ? 1 : 0);
-#endif
 }
 
 void PrintTuneOverlay::deactivate_inline() {
@@ -748,13 +735,6 @@ void PrintTuneOverlay::handle_pa_adjust(int steps) {
     if (!printer_state_) {
         return;
     }
-#if !defined(HELIX_PLATFORM_ESP32)
-    // During a tuning run the nudge is the tuner's: it stops the ramp, which
-    // would otherwise overwrite this value at the next band.
-    if (helix::ui::get_global_pa_tuning_overlay().nudge_by(steps * helix::tune::kPaTuneStep)) {
-        return;
-    }
-#endif
     auto& temps = printer_state_->temperature_state();
     const auto current = helix::tune::pressure_advance_from_subject(
         lv_subject_get_int(temps.get_active_extruder_pressure_advance_subject()));
@@ -764,22 +744,6 @@ void PrintTuneOverlay::handle_pa_adjust(int steps) {
     // The readout follows the printer's report, not this request.
     helix::tune::ChangeTracker::instance().change_pressure_advance(
         api_, temps.active_extruder_name(), *current, *current + steps * helix::tune::kPaTuneStep);
-}
-
-void PrintTuneOverlay::set_pa_session_active(bool active) {
-    if (subjects_initialized_) {
-        lv_subject_set_int(&tune_pa_session_subject_, active ? 1 : 0);
-    }
-}
-
-void PrintTuneOverlay::handle_open_pa_tuner() {
-#if !defined(HELIX_PLATFORM_ESP32)
-    auto& tuner = helix::ui::get_global_pa_tuning_overlay();
-    if (tuner.session_active()) {
-        tuner.set_api(api_);
-        tuner.show(parent_screen_);
-    }
-#endif
 }
 
 void PrintTuneOverlay::handle_reset() {

@@ -18,8 +18,6 @@
 
 namespace helix::tuning {
 
-/// The file the pressure advance tuner uploads and prints its tower from.
-inline constexpr const char* kPaTowerFile = "helix_pa_tuning.gcode";
 /// The print_stats filename the firmware's own PA tower (PRINT_PA_TOWER) prints under.
 inline constexpr const char* kFirmwarePaTowerPrintName = "PA tower";
 /// The prefix of every file the First-Layer Coach uploads.

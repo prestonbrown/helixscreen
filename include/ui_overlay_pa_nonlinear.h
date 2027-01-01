@@ -32,8 +32,8 @@
  *
  * Opened from the pressure advance tuner's setup, which has already chosen
  * the head, the material temperatures and the extruder kind
- * (pa::TestPrintParams). Each pass readies the machine the way the classic
- * tower does (pa::machine_ready_lines), switches the extruder to the nonlinear
+ * (pa::TestPrintParams). Each pass readies the machine the way every test
+ * print does (pa::machine_ready_lines), switches the extruder to the nonlinear
  * model with the procedure's values, arms TUNING_TOWER for the swept parameter
  * and starts PRINT_PA_TOWER. When the tower ends the user says at which
  * height the judged side looked best (and, on a two-sided pass, whether the
