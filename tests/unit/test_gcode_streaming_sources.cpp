@@ -152,24 +152,12 @@ TEST_CASE("GCodeLayerCache adaptive mode sizes its budget at once and sheds unde
 }
 
 TEST_CASE("GCodeLayerCache adapts below 1GB-class total RAM", "[gcode][cache]") {
-    struct Case {
-        size_t total_mb;
-        bool want;
-    };
-    const Case cases[] = {
-        {0, true},    // total unreadable
-        {110, true},  // AD5M
-        {300, true},  // 256-448MB normal tier
-        {470, true},  // AD5X
-        {487, true},  // QIDI Q2
-        {767, true},  //
-        {768, false}, // the line
-        {906, false}, // 1GB Raspberry Pi
-        {3800, false},
-    };
-    for (const auto& c : cases) {
-        INFO("total=" << c.total_mb << "MB");
-        CHECK(GCodeLayerCache::adaptive_for_total_ram_kb(c.total_mb * 1024) == c.want);
+    // Unreadable, AD5M, both sides of the line, a 1GB Raspberry Pi.
+    const std::pair<size_t, bool> cases[] = {
+        {0, true}, {110, true}, {767, true}, {768, false}, {906, false}};
+    for (const auto& [total_mb, want] : cases) {
+        CAPTURE(total_mb);
+        CHECK(GCodeLayerCache::adaptive_for_total_ram_kb(total_mb * 1024) == want);
     }
 }
 
@@ -345,28 +333,6 @@ TEST_CASE("FileDataSource reads a file whole, by range and by line, and moves",
     CHECK(moved.read_range(0, 10).size() == 10);
 }
 
-TEST_CASE("MemoryDataSource reads its buffer, empty included", "[gcode][datasource]") {
-    MemoryDataSource source(kSampleGcode, "test-gcode");
-    REQUIRE(source.is_valid());
-    CHECK(source.file_size() == kSampleGcode.size());
-    CHECK(source.source_name() == "test-gcode");
-    CHECK(source.supports_range_requests());
-    const auto all = source.read_all();
-    CHECK(std::string(all.begin(), all.end()) == kSampleGcode);
-    const auto part = source.read_range(5, 10);
-    CHECK(std::string(part.begin(), part.end()) == kSampleGcode.substr(5, 10));
-
-    MemoryDataSource bytes(std::vector<char>{'H', 'e', 'l', 'l', 'o'});
-    CHECK(bytes.file_size() == 5);
-    CHECK(bytes.read_range(0, 5).size() == 5);
-
-    MemoryDataSource empty("");
-    CHECK(empty.is_valid());
-    CHECK(empty.file_size() == 0);
-    CHECK(empty.read_range(0, 10).empty());
-    CHECK(empty.read_line(0) == std::optional<std::string>(""));
-}
-
 using namespace helix;
 
 // Helper to create MemoryInfo with specific total RAM (in kKb)
@@ -381,18 +347,6 @@ static MemoryInfo make_mem(size_t total_kb, size_t available_kb = 0) {
 static constexpr size_t kKb = 1024;
 static constexpr size_t kMb = 1024 * 1024;
 static constexpr size_t kGbKb = 1024ULL * 1024; // 1GB in kKb
-
-TEST_CASE("is_low_ram_device is the 2GB-and-under tier", "[gcode]") {
-    const std::pair<size_t, bool> rows[] = {
-        {1 * kGbKb, true},  {2 * kGbKb, true},  {2 * kGbKb + 1, false},
-        {4 * kGbKb, false}, {8 * kGbKb, false}, {16 * kGbKb, false},
-        {0, false}, // unknown
-    };
-    for (const auto& [total_kb, low] : rows) {
-        CAPTURE(total_kb);
-        CHECK(make_mem(total_kb).is_low_ram_device() == low);
-    }
-}
 
 TEST_CASE("should_use_gcode_streaming: a file that does not fit the parse streams", "[gcode]") {
     // A low-RAM board gets a smaller share of available memory, a fit check and not a

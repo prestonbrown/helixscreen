@@ -157,38 +157,5 @@ std::string FileDataSource::indexable_file_path() const {
     return filepath_;
 }
 
-// MemoryDataSource
-
-MemoryDataSource::MemoryDataSource(std::string content, std::string name)
-    : data_(content.begin(), content.end()), name_(std::move(name)) {}
-
-MemoryDataSource::MemoryDataSource(std::vector<char> data, std::string name)
-    : data_(std::move(data)), name_(std::move(name)) {}
-
-std::vector<char> MemoryDataSource::read_range(uint64_t offset, uint32_t length) {
-    if (offset >= data_.size()) {
-        return {};
-    }
-
-    size_t available = std::min<size_t>(length, data_.size() - offset);
-    return std::vector<char>(data_.begin() + offset, data_.begin() + offset + available);
-}
-
-uint64_t MemoryDataSource::file_size() const {
-    return data_.size();
-}
-
-bool MemoryDataSource::supports_range_requests() const {
-    return true;
-}
-
-std::string MemoryDataSource::source_name() const {
-    return name_;
-}
-
-bool MemoryDataSource::is_valid() const {
-    return true;
-}
-
 } // namespace gcode
 } // namespace helix

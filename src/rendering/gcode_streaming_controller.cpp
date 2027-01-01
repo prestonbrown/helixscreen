@@ -746,7 +746,7 @@ bool GCodeStreamingController::build_index() {
         return built;
     }
 
-    // Sources without file path (e.g., MemoryDataSource) cannot be indexed
+    // Sources without file path cannot be indexed
     // with the current file-based indexer
     spdlog::warn("[StreamingController] Data source has no indexable file path");
     return false;

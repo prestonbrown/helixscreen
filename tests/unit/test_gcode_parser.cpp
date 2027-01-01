@@ -544,8 +544,7 @@ TEST_CASE("a stored move reads back as the move the file held", "[gcode][parser]
     REQUIRE(back.start == seg.start);
     REQUIRE(back.end == seg.end);
     REQUIRE(back.width == seg.width);
-    REQUIRE(back.object_name_index == seg.object_name_index);
-    REQUIRE(back.tool_index == seg.tool_index);
-    REQUIRE(back.is_extrusion == seg.is_extrusion);
-    REQUIRE(back.feature_type == seg.feature_type);
+    REQUIRE(
+        std::tie(back.object_name_index, back.tool_index, back.is_extrusion, back.feature_type) ==
+        std::tie(seg.object_name_index, seg.tool_index, seg.is_extrusion, seg.feature_type));
 }

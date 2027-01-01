@@ -15,9 +15,7 @@ namespace gcode {
 /**
  * @brief Abstract interface for reading G-code data
  *
- * Provides a uniform interface for reading G-code from various sources:
- * - Local files (FileDataSource)
- * - In-memory buffers (MemoryDataSource, for testing)
+ * FileDataSource reads local files.
  *
  * This abstraction enables streaming G-code parsing on memory-constrained
  * devices by loading only the needed byte ranges rather than entire files.
@@ -158,43 +156,6 @@ class FileDataSource : public GCodeDataSource {
     std::string filepath_;
     FILE* file_{nullptr};
     uint64_t size_{0};
-};
-
-/**
- * @brief In-memory data source (for testing)
- *
- * Useful for unit tests without needing actual files.
- */
-class MemoryDataSource : public GCodeDataSource {
-  public:
-    /**
-     * @brief Create from string content
-     * @param content G-code content
-     * @param name Optional source name for debugging
-     */
-    explicit MemoryDataSource(std::string content, std::string name = "memory");
-
-    /**
-     * @brief Create from vector of bytes
-     * @param data G-code bytes
-     * @param name Optional source name for debugging
-     */
-    explicit MemoryDataSource(std::vector<char> data, std::string name = "memory");
-
-    std::vector<char> read_range(uint64_t offset, uint32_t length) override;
-    uint64_t file_size() const override;
-    bool supports_range_requests() const override;
-    std::string source_name() const override;
-    bool is_valid() const override;
-
-    /// Memory sources cannot provide a file path for indexing
-    std::string indexable_file_path() const override {
-        return "";
-    }
-
-  private:
-    std::vector<char> data_;
-    std::string name_;
 };
 
 } // namespace gcode
