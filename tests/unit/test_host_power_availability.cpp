@@ -60,15 +60,20 @@ class PlatformOverrideGuard {
     }
 };
 
-/// Counts machine.shutdown requests and fails every one of them.
+/// Counts machine.shutdown requests and fails each one, or accepts it.
 class FailingShutdownApi : public MoonrakerAPIMock {
   public:
     using MoonrakerAPIMock::MoonrakerAPIMock;
 
     int shutdowns = 0;
+    bool accepts = false;
 
-    void machine_shutdown(SuccessCallback /*on_success*/, ErrorCallback on_error) override {
+    void machine_shutdown(SuccessCallback on_success, ErrorCallback on_error) override {
         ++shutdowns;
+        if (accepts) {
+            on_success();
+            return;
+        }
         on_error(MoonrakerError::connection_lost("machine.shutdown"));
     }
     [[nodiscard]] bool is_connected() const override {
@@ -154,6 +159,36 @@ TEST_CASE_METHOD(XMLTestFixture, "A failed printer shutdown on Android never pow
     CHECK(toasts.has("Shutdown failed"));
     CHECK_FALSE(toasts.has("TEST: would shut down screen"));
 
+    modal.hide();
+    process_lvgl(10);
+}
+
+TEST_CASE_METHOD(XMLTestFixture,
+                 "The still-reachable check after a shutdown is silent once the printer changed",
+                 "[shutdown][power]") {
+    ToastLog toasts;
+    FailingShutdownApi printer{client(), state()};
+    printer.accepts = true;
+    IMoonrakerAPI* const before = get_moonraker_api();
+    ShutdownModal modal;
+    helix::AsyncLifetimeGuard lifetime;
+    PlatformOverrideGuard android(1);
+    REQUIRE(register_component("shutdown_modal"));
+    ui_split_button_init();
+    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
+    const bool switched = GENERATE(false, true);
+    set_moonraker_api(&printer);
+    helix::show_shutdown_dialog(&printer, modal, lifetime, test_screen());
+    modal.fire_printer_shutdown();
+    helix::ui::UpdateQueue::instance().drain_until_empty(16);
+    Config* config = Config::get_instance();
+    const std::string first = config->get_active_printer_id();
+    config->set<std::string>("/printers/another/moonraker_host", "192.0.2.1");
+    REQUIRE((!switched || config->set_active_printer("another")));
+    process_lvgl(21000);
+    CHECK(toasts.has("Shutdown failed — host is still reachable") == !switched);
+    config->set_active_printer(first);
+    set_moonraker_api(before);
     modal.hide();
     process_lvgl(10);
 }
