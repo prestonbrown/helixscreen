@@ -72,7 +72,8 @@ A K2 with no CFS attached shows no slots by design: it is a single-spool printer
    curl -s http://<printer-ip>:7125/access/api_key
    ```
 2. **OrcaSlicer older than 2.3.2.** Older releases don't read slot info from the printer at all. Upgrade.
-3. **The slot has no spool info yet.** OrcaSlicer only gets what HelixScreen has. Set the material and color under the slot's **Edit Spool** first.
+3. **A QIDI printer without a QIDI Box.** Orca's Q2 profile looks for a Box and never sees the spool you set on HelixScreen. Change the profile's **Printer Agent** to **Moonraker**. See [How to sync](../guide/orca-filament-sync.md#how-to-sync).
+4. **The slot has no spool info yet.** OrcaSlicer only gets what HelixScreen has. Set the material and color under the slot's **Edit Spool** first.
 
 A material OrcaSlicer has no family for, such as PEEK, can arrive as another filament. Check the preset before slicing. See [Filament Sync with OrcaSlicer](../guide/orca-filament-sync.md).
 

@@ -404,7 +404,7 @@ is never queued.
 
 ### Firmware copies
 
-A backend whose `publishes_firmware_copies()` is true (ACE) also publishes the lanes
+A backend whose `publishes_firmware_copies()` is true (ACE, QIDI Box) also publishes the lanes
 nobody edited, so OrcaSlicer sees them. `helix_firmware_copy` under HelixScreen's own
 `writer` marks such a record (`is_firmware_copy()`), and
 `parse_namespace_document()`, which every reader of the namespace goes through, keeps

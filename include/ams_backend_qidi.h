@@ -139,6 +139,12 @@ class AmsBackendQidi : public AmsEngineBackend {
     void on_lane_records_read_locked() override;
     /// A record's material and color never fill a field the Box states as unset (row 0).
     void drop_firmware_held_fields(helix::ams::Observation& record) const override;
+    /// The Box writes no lane_data, so the slots nobody edited are published for it.
+    [[nodiscard]] bool publishes_firmware_copies() const override {
+        return true;
+    }
+    [[nodiscard]] std::optional<helix::ams::Observation>
+    firmware_identity_locked(int slot_index) const override;
     void handle_status(const nlohmann::json& status) override;
     const char* backend_log_tag() const override {
         return "[AMS QIDI Box]";

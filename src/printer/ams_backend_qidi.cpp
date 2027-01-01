@@ -680,6 +680,18 @@ void AmsBackendQidi::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot)
     show_stated_temps_locked(slot_index, slot);
 }
 
+std::optional<helix::ams::Observation>
+AmsBackendQidi::firmware_identity_locked(int slot_index) const {
+    auto stated = helix::ams::lane_sources(lane_id(slot_index)).firmware;
+    // An id no table row or controller info has explained yet says nothing of the material, and
+    // must not withdraw the copy that stands.
+    if (stated && !stated->material &&
+        slot_ids_.at(static_cast<size_t>(slot_index)).filament_token() != "0") {
+        return std::nullopt;
+    }
+    return stated;
+}
+
 std::string AmsBackendQidi::SlotIds::filament_token() const {
     return filament_code.empty() ? std::to_string(filament_id) : filament_code;
 }

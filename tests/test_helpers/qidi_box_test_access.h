@@ -39,6 +39,9 @@ class QidiBoxTestAccess {
     static void set_force_move(AmsBackendQidi& b, bool enabled) {
         b.fw_force_move_enabled_ = enabled;
     }
+    static void poll_lane_records(AmsBackendQidi& b) {
+        b.poll_lane_records();
+    }
     static int filament_id(const AmsBackendQidi& b, int slot) {
         return b.slot_ids_.at(static_cast<size_t>(slot)).filament_id;
     }

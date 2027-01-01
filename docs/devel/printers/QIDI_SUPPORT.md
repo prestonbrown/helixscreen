@@ -244,7 +244,7 @@ Full context and references to the `qidi-community/Plus4-Wiki` open-source reimp
 
 Bunny Box sets `mmu_vendor: Other`, so Happy Hare reports nothing that names the hardware. HelixScreen recognizes it by the `[led qidi_slot_<n>]` sections Bunny Box's config defines and draws the unit as a QIDI Box (`src/printer/happy_hare_status_parse.cpp#other_unit_family`); Happy Hare still runs it as "Other". An install without those sections gets the same drawing when the unit's Happy Hare display name contains "QIDI".
 
-The Q2 preset (`assets/config/presets/qidi_q2.json`) names stock hardware only, so a Q2 running Happy Hare (e.g. Bunny Box) uses the same one: the MMU and its sensors come from discovery. The Q2 install and WiFi were confirmed working by a community user; HelixScreen owns no QIDI hardware, so the Q2 path is community-validated rather than team-tested (prestonbrown/helixscreen#997).
+The Q2 preset (`assets/config/presets/qidi_q2.json`) names stock hardware only, so a Q2 running Happy Hare (e.g. Bunny Box) uses the same one: the MMU and its sensors come from discovery. The Q2 install and WiFi were confirmed working by a community user; the team has a Q2 without a QIDI Box, so anything that needs a Box is community-validated rather than team-tested (prestonbrown/helixscreen#997).
 
 ## Chamber light and screen sleep
 

@@ -144,13 +144,14 @@ The 4-series QIDI printers use the **QIDI Box** filament changer. The Q2, Plus 5
 - **Chamber heater** control on enclosed models
 - **Power-loss recovery** on the Q2, Q1 Pro and Plus 4 with stock firmware: after a power cut the resume dialog offers the printer's own recovery or a clean discard
 - **Print-start tracking** through QIDI's steps (homing, bed heat, nozzle clean, Z tilt, mesh, nozzle heat, chamber heat)
+- **Filament sync with OrcaSlicer**, with or without a Box. Without one, change a setting in Orca first: see [Filament Sync with OrcaSlicer](orca-filament-sync.md#which-systems-sync)
 - WiFi setup
 
 **Requirements:** stock firmware works (it runs standard Moonraker); FreeDi and FreeQIDI are supported too. On-printer install is for the Q2, Plus 5 and Max 4 only; everything else is [remote control](../INSTALL.md#remote-screen-setup-run-on-a-separate-device).
 
 **Status:** Supported.
 
-> **Good to know:** the team owns no QIDI hardware; the Q2 is community-checked. Writing to the QIDI Box (load and unload) is still being checked in the field, and Max 4 box control differs from the Q2 and is unfinished. Installing on the printer replaces QIDI's stock screen program, which QIDI Studio box sync, QIDI cloud and QIDI Box filament edits depend on; uninstalling HelixScreen brings them back. Install steps: [QIDI](install-qidi.md).
+> **Good to know:** the team has a Q2 but no QIDI Box, so Box support is checked by users. Writing to the QIDI Box (load and unload) is still being checked in the field, and Max 4 box control differs from the Q2 and is unfinished. Installing on the printer replaces QIDI's stock screen program, which QIDI Studio box sync, QIDI cloud and QIDI Box filament edits depend on; uninstalling HelixScreen brings them back. Install steps: [QIDI](install-qidi.md).
 
 ---
 

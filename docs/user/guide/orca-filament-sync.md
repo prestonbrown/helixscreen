@@ -14,7 +14,8 @@ This page describes OrcaSlicer 2.5.4. Releases from 2.3.2 on can read the printe
 | Happy Hare | Happy Hare itself | External spool is not sent |
 | Creality K2 with CFS | The CFS itself, with Orca's K2 printer profile. HelixScreen's slot records otherwise | With the K2 profile, only what the CFS holds; no external spool |
 | Snapmaker U1 | The U1's firmware, with Orca's U1 printer profile | Four toolheads only. ACE slots added by multiACE are not sent |
-| QIDI Box | The Box itself, with Orca's QIDI agent (the Q2 profile uses it) | Only what the Box holds |
+| QIDI printer with a Box | HelixScreen with Orca's **Moonraker** agent, or the Box itself with Orca's **QIDI** agent (the Q2 profile's default) | Only the QIDI agent can pick Box slots when Orca starts the print |
+| QIDI printer without a Box | HelixScreen. Change **Printer Agent** to **Moonraker** | Only the external spool, as a single filament |
 | FlashForge AD5X | HelixScreen | On Kiln OS with plugin API 1.12 or later, Kiln does it, and the external spool is not sent |
 | Tool changers, including MedusaHC, INDX and Creator 5 | HelixScreen | A tool shows once you set it, or the firmware reports its filament. A tool changer running AFC follows the AFC row |
 | ACE | HelixScreen | A slot shows once the ACE reads its material from a tag, you set it, or you link a Spoolman spool |
@@ -31,7 +32,7 @@ Where each system stores its details: [supported printers](supported-printers.md
 **Once, to connect:**
 
 1. In OrcaSlicer, pick your printer profile.
-2. Check the profile's **Printer Agent** (printer settings, **Basic information > Advanced**, with Orca's advanced settings on). For most Klipper printers choose **Moonraker**. The U1, K2 and QIDI Q2 profiles already name their own.
+2. Check the profile's **Printer Agent** (printer settings, **Basic information > Advanced**, with Orca's advanced settings on). For most Klipper printers choose **Moonraker**. The U1 and K2 profiles already name their own. The QIDI Q2 profile names **Qidi**, which does not see the spool you set on HelixScreen: without a QIDI Box, change it to **Moonraker**.
 3. Enter your printer's address in the profile's connection settings, plus the API key if your printer asks for one.
 
 **Each time:**
@@ -95,7 +96,7 @@ Most systems keep one record per slot on the printer, called **lane data**. To s
 http://<printer>/server/database/item?namespace=lane_data
 ```
 
-The U1, QIDI and K2 profiles named above mostly read the firmware instead. Not every system writes every field.
+The agents in the U1, K2 and QIDI Q2 profiles mostly read the firmware instead. Not every system writes every field.
 
 | Field | Meaning | OrcaSlicer 2.5.4 reads it (Moonraker agent) |
 |-------|---------|------------------------|
