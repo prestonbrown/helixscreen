@@ -23,6 +23,9 @@ struct RetainedFrame {
     /// finishes, and has them shown with it. False when the frame cannot be
     /// taken; the scroll then renders in full.
     bool (*claim_rows)(int32_t y1, int32_t y2) = nullptr;
+    /// Moves the claimed pixels of `area` by `dy` rows, for an owner that can do it
+    /// without copying them; null copies them in `buf` (shift_rows).
+    void (*move_rows)(const lv_area_t* area, int32_t dy) = nullptr;
 };
 
 /// Scrolls on `disp` blit wherever the scroller's region holds only its own

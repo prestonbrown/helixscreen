@@ -64,31 +64,6 @@ lv_area_t paint_area(lv_obj_t* o) {
     return a;
 }
 
-/// Widgets that paint inside the region without moving with it. Their pixels
-/// are redrawn where they are and where the copy carried them; past a few, or
-/// past half the region, rendering in full is cheaper.
-struct Statics {
-    static constexpr int kMax = 8;
-    lv_area_t areas[kMax];
-    int n = 0;
-    uint64_t px = 0;
-
-    /// False when `o` makes the blit not worth it.
-    bool add(lv_obj_t* o, const lv_area_t& r) {
-        return !is_visible(o) || add_area(paint_area(o), r);
-    }
-
-    bool add_area(lv_area_t a, const lv_area_t& r) {
-        if (!lv_area_intersect(&a, &a, &r))
-            return true;
-        if (n == kMax)
-            return false;
-        areas[n++] = a;
-        px += lv_area_get_size(&a);
-        return px * 2 <= lv_area_get_size(&r);
-    }
-};
-
 bool has_draw_handler(lv_obj_t* o) {
     uint32_t n = lv_obj_get_event_count(o);
     for (uint32_t i = 0; i < n; i++) {
@@ -101,6 +76,42 @@ bool has_draw_handler(lv_obj_t* o) {
     }
     return false;
 }
+
+/// An empty, transparent container, like the toast stack between toasts. It still has
+/// an area: its padding, and the shadow room its last toast asked for.
+bool paints_nothing(lv_obj_t* o) {
+    return o->class_p == &lv_obj_class && lv_obj_get_child_count(o) == 0 && !has_draw_handler(o) &&
+           lv_obj_get_style_bg_opa(o, LV_PART_MAIN) == LV_OPA_TRANSP &&
+           lv_obj_get_style_bg_image_src(o, LV_PART_MAIN) == nullptr &&
+           lv_obj_get_style_border_width(o, LV_PART_MAIN) == 0 &&
+           lv_obj_get_style_outline_width(o, LV_PART_MAIN) == 0 &&
+           lv_obj_get_style_shadow_width(o, LV_PART_MAIN) == 0;
+}
+
+/// Widgets that paint inside the region without moving with it. Their pixels
+/// are redrawn where they are and where the copy carried them; past a few, or
+/// past half the region, rendering in full is cheaper.
+struct Statics {
+    static constexpr int kMax = 8;
+    lv_area_t areas[kMax];
+    int n = 0;
+    uint64_t px = 0;
+
+    /// False when `o` makes the blit not worth it.
+    bool add(lv_obj_t* o, const lv_area_t& r) {
+        return !is_visible(o) || paints_nothing(o) || add_area(paint_area(o), r);
+    }
+
+    bool add_area(lv_area_t a, const lv_area_t& r) {
+        if (!lv_area_intersect(&a, &a, &r))
+            return true;
+        if (n == kMax)
+            return false;
+        areas[n++] = a;
+        px += lv_area_get_size(&a);
+        return px * 2 <= lv_area_get_size(&r);
+    }
+};
 
 bool border_reaches(lv_obj_t* o, const lv_area_t& r);
 
@@ -448,8 +459,11 @@ void apply_shifts() {
     for (int i = 0; i < n; i++) {
         const State::Shift& sh = s_state.shifts[i];
         if (s_state.frame.claim_rows(sh.region.y1, sh.region.y2)) {
-            shift_rows(s_state.frame.buf, s_state.frame.stride, px_bytes, sh.region, sh.dy,
-                       s_state.frame.scratch, s_state.frame.scratch_bytes);
+            if (s_state.frame.move_rows)
+                s_state.frame.move_rows(&sh.region, sh.dy);
+            else
+                shift_rows(s_state.frame.buf, s_state.frame.stride, px_bytes, sh.region, sh.dy,
+                           s_state.frame.scratch, s_state.frame.scratch_bytes);
         } else {
             s_state.repairs[s_state.n_repairs++] = sh;
         }
