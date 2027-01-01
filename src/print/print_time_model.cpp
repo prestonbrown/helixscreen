@@ -20,6 +20,8 @@ constexpr double kHalfLifeJobs = 15.0;
 constexpr int kMaxPerFile = 3;
 /// Shorter jobs are tests and false starts.
 constexpr double kMinPrintSeconds = 60.0;
+/// With fewer jobs, one bad print is in too many of the pairs.
+constexpr size_t kMinSlopeJobs = 8;
 /// Two jobs closer than this in slicer time say nothing about the slope.
 constexpr double kMinEstimateGapSeconds = 300.0;
 /// Weight of the belief that the slicer is right, in jobs.
@@ -40,6 +42,9 @@ constexpr size_t kSimilarStarts = 5;
 constexpr double kClimbScaleC = 25.0;
 constexpr double kAgeScaleJobs = 25.0;
 
+/// Longer than this from job start to first extrusion is a pause, such as a
+/// manual filament swap, and says nothing about preparation.
+constexpr double kMaxStartSeconds = 1200.0;
 /// Distance of a past start whose bed climb is unknown.
 constexpr double kUnknownClimbDistance = 2.0;
 
@@ -102,6 +107,9 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
 
         Start start;
         start.seconds = static_cast<float>(j.total_duration - j.print_duration);
+        if (start.seconds > kMaxStartSeconds) {
+            continue;
+        }
         if (j.bed_target > 0.0) {
             // History has no temperatures, so the bed is taken to have cooled
             // since the job before, finished or not.
@@ -134,17 +142,18 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
                                    : std::min(model.shortest_s_, used[i]->slicer_estimate);
     }
 
-    // Theil-Sen: the median slope over pairs of jobs, so a print that sat
-    // paused or ran out of filament cannot tilt the line.
+    // Theil-Sen: the median slope over pairs of jobs. Every pair counts alike
+    // whatever its gap, or one long plate with half its objects excluded would
+    // outweigh all the others.
     Weighted slopes;
-    for (size_t i = 0; i < used.size(); ++i) {
+    for (size_t i = 0; used.size() >= kMinSlopeJobs && i < used.size(); ++i) {
         for (size_t k = i + 1; k < used.size(); ++k) {
             const double gap = used[k]->slicer_estimate - used[i]->slicer_estimate;
             if (std::abs(gap) < kMinEstimateGapSeconds) {
                 continue;
             }
             slopes.emplace_back((used[k]->print_duration - used[i]->print_duration) / gap,
-                                weight[i] * weight[k] * std::abs(gap));
+                                weight[i] * weight[k]);
         }
     }
     if (!slopes.empty()) {
