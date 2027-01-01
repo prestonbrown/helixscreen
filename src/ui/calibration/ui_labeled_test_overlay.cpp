@@ -737,6 +737,12 @@ void LabeledTestOverlay::send_put_back() {
         }));
 }
 
+void LabeledTestOverlay::owns_pressure_advance(const std::string& extruder, double k) {
+    if (putting_back_ && putting_back_->extruder == extruder) {
+        putting_back_->own = k;
+    }
+}
+
 std::optional<double>
 LabeledTestOverlay::own_while_putting_back(const std::string& extruder) const {
     if (!putting_back_ || putting_back_->extruder != extruder ||

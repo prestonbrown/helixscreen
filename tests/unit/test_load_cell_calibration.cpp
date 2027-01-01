@@ -36,13 +36,14 @@ const std::string kCalibrationLine =
 const std::string kOnePercent = "ERROR: Tare and Calibration readings are less than 1% different!";
 
 /// A session with the bed tared, waiting for the weight.
-KlipperSession at_weight(bool single_tare) {
+KlipperSession at_weight(bool single_tare, const std::string& after_tare = "") {
     KlipperSession f;
     f.set_single_tare_config(single_tare);
     f.begin();
     REQUIRE(f.bed_is_empty().command == "LOAD_CELL_CALIBRATE");
     REQUIRE(f.command_done(true, "").command == "TARE");
     f.line(kTareLine);
+    f.line(after_tare);
     f.command_done(true, "");
     REQUIRE(f.stage() == Stage::Place);
     return f;
@@ -63,10 +64,25 @@ class SilentApi : public MoonrakerAPIMock {
     const PrinterDiscovery& hardware() const override {
         return hardware_;
     }
-    void execute_gcode(const std::string& gcode, SuccessCallback, ErrorCallback, uint32_t, bool,
+    void execute_gcode(const std::string& gcode, SuccessCallback ok, ErrorCallback, uint32_t, bool,
                        SuccessCallback, bool, bool) override {
         sent.push_back(gcode);
+        done = std::move(ok);
     }
+    void register_method_callback(const std::string&, const std::string&,
+                                  helix::SharedCallback<void(const nlohmann::json&)> cb) override {
+        notify = std::move(cb);
+    }
+    /// Klipper prints @p line, if any, and finishes the last command.
+    void answer(const std::string& line = "") {
+        if (!line.empty()) {
+            notify({{"params", nlohmann::json::array({line})}});
+        }
+        done();
+        UpdateQueue::instance().drain_until_empty();
+    }
+    SuccessCallback done;
+    helix::SharedCallback<void(const nlohmann::json&)> notify;
     std::vector<std::string> sent;
 
   private:
@@ -111,6 +127,10 @@ TEST_CASE("load cell: reads Klipper's two answers and nothing else", "[load_cell
     REQUIRE(tare);
     CHECK(tare->percent == Catch::Approx(-1.00));
     CHECK(tare->counts == -334759);
+    const auto kalico =
+        load_cell::klipper::parse_tare_reply("// Load cell tare value: 0 = -1.00% (-334759)");
+    REQUIRE(kalico);
+    CHECK(kalico->counts == -334759);
     const auto cal = load_cell::klipper::parse_calibration_reply(kCalibrationLine);
     REQUIRE(cal);
     CHECK(cal->percent == Catch::Approx(-1.41));
@@ -151,6 +171,14 @@ TEST_CASE("load cell: a 1% refusal writes the values only where one tare number 
         CHECK(f.command_done(false, kOnePercent).command.empty());
         CHECK(f.stage() == Stage::Place);
         CHECK(f.problem() == Problem::Unchanged);
+        CHECK_FALSE(f.save().write);
+    }
+    SECTION("several channels, none in the config yet") {
+        KlipperSession f = at_weight(true, "//     Channel 0: -0.50% (-167379)");
+        f.weigh(1280);
+        f.line(kCalibrationLine);
+        f.command_done(false, kOnePercent);
+        CHECK(f.problem() == Problem::TooLight);
         CHECK_FALSE(f.save().write);
     }
     SECTION("a list") {
@@ -203,4 +231,23 @@ TEST_CASE_METHOD(LoadCellFixture, "load cell run: a print refuses the start", "[
     CHECK(runner->start() == LoadCellRefusal::JobHoldsMachine);
     runner->bed_is_empty();
     CHECK(api->sent.empty());
+}
+
+TEST_CASE_METHOD(LoadCellFixture, "load cell run: a print that starts during ACCEPT is not lost",
+                 "[load_cell_cal]") {
+    REQUIRE(runner->start() == LoadCellRefusal::Ok);
+    runner->bed_is_empty();
+    api->answer();
+    api->answer(kTareLine);
+    runner->weigh(1280);
+    api->answer(kCalibrationLine);
+    runner->save();
+    REQUIRE(api->sent.back() == "ACCEPT");
+
+    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+    UpdateQueue::instance().drain_until_empty();
+    api->answer();
+    // SAVE_CONFIG was not sent, and the result is still there to save later.
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "load_cell_stage")) ==
+          static_cast<int>(Stage::Result));
 }

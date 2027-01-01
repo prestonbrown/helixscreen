@@ -458,6 +458,7 @@ void PaPatternOverlay::save() {
     publish();
     const Target to = target();
     if (to == Target::Config) {
+        owns_pressure_advance(run_.extruder, k);
         const bool started = applier_.apply(
             *api, settings_apply::rules::pressure_advance(run_.extruder, k),
             [this, value](const settings_apply::Result& result) {
@@ -480,6 +481,7 @@ void PaPatternOverlay::save() {
     }
     // Neither of the others is read before the filament is loaded again or a print starts.
     if (still_feeds()) {
+        owns_pressure_advance(run_.extruder, k);
         tune::set_pressure_advance(api, run_.extruder, k);
     }
     if (to == Target::Material) {

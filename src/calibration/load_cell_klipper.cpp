@@ -19,6 +19,7 @@ namespace {
 
 constexpr const char* kAbort = "ABORT";
 constexpr std::string_view kAlreadyCalibrating = "Already Calibrating";
+constexpr std::string_view kChannelLine = "  Channel ";
 constexpr std::string_view kUnderOnePercent = "less than 1% different";
 
 /// Consumes @p prefix from the front of @p text.
@@ -68,6 +69,7 @@ std::optional<TareReply> parse_tare_reply(std::string_view line) {
     if (!eat(line, "// Load cell tare value: ")) {
         return std::nullopt;
     }
+    eat(line, "0 = "); // Kalico
     auto reading = eat_reading(line);
     return reading && line.empty() ? reading : std::nullopt;
 }
@@ -139,6 +141,9 @@ void KlipperSession::line(std::string_view text) {
     if (step_ == Step::Tare) {
         if (auto tare = parse_tare_reply(text)) {
             tare_ = tare;
+        } else if (tare_ && text.find(kChannelLine) != std::string_view::npos) {
+            // The counts were the channels' sum; the config takes one number for each.
+            tare_->counts.reset();
         }
     } else if (step_ == Step::Weigh || step_ == Step::Again) {
         if (auto reply = parse_calibration_reply(text)) {

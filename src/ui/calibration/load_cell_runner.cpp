@@ -331,6 +331,12 @@ void LoadCellRunner::read_config() {
 }
 
 void LoadCellRunner::save_config() {
+    // A print can start while ACCEPT is in flight, and SAVE_CONFIG restarts Klipper under it.
+    if (job_holds()) {
+        spdlog::info("{} SAVE_CONFIG held back: a print has started", kLogTag);
+        flow_->saved(false, refusal_message(LoadCellRefusal::JobHoldsMachine));
+        return;
+    }
     save_watch_.begin(
         get_moonraker_api(), lv_tr("Saving the load cell calibration..."),
         [this, gen = flow_gen_]() {
@@ -392,7 +398,11 @@ void LoadCellRunner::verify() {
         publish();
     };
     query(load_cell::all_status_objects(), "LoadCellRunner::verify",
-          [answer](const nlohmann::json* status) {
+          [this, answer](const nlohmann::json* status) {
+              // The guided run asks the printer's state, which discovery fills in later.
+              if (status) {
+                  state_.calibration_state().update_from_status(*status);
+              }
               answer(status && load_cell::read_calibrated(*status).value_or(false));
           });
 }

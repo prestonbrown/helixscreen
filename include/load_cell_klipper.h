@@ -19,7 +19,8 @@ inline constexpr double kAgreement = 0.02;
 /// 0.003, and 370 g moves a 300 kg cell by 0.12.
 inline constexpr double kMinPercentChange = 0.05;
 
-/// `// Load cell tare value: -1.00% (-334759)`
+/// `// Load cell tare value: -1.00% (-334759)`; Kalico says `value: 0 = -1.00% (-334759)` and
+/// adds a `Channel N:` line for each channel of a sensor with several.
 struct TareReply {
     double percent = 0.0;
     /// Unset when the parentheses hold anything but one count.

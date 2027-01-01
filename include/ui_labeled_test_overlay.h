@@ -169,6 +169,10 @@ class LabeledTestOverlay : public OverlayBase {
     Run run_;
     std::string error_text_;
 
+    /// The user made @p k the extruder's pressure advance: a test's value still being put back
+    /// gives way to it.
+    void owns_pressure_advance(const std::string& extruder, double k);
+
   private:
     /// The test's last print, as the printer's database holds it. That record says which part is
     /// offered; settle() is what brings it up to date.
