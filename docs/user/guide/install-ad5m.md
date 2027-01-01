@@ -106,7 +106,7 @@ reboot
 
 The [easy installer](https://helixscreen.org/installer/) handles an Adventurer 5M or 5M Pro on **Forge-X** that already has HelixScreen. It does not do a first install, and it does not handle ZMOD or Klipper Mod. It signs in as `root` with Forge-X's usual password and asks for yours if that fails.
 
-- **Update:** it follows the channel you are on, never installs an older version over a newer one, and restarts the printer so HelixScreen starts.
+- **Update:** it follows the version you have (a stable release gets the newest stable, a beta the newest beta or stable), never installs an older version over a newer one, and restarts the printer so HelixScreen starts.
 - **Remove HelixScreen:** it backs up the printer to your computer, removes HelixScreen and restarts the printer with the screen Forge-X is set to show. If Forge-X was set to show no screen before HelixScreen, the screen stays blank and you use the printer from a browser.
 - **Back up this printer:** print history, settings and config, copied to your computer. The app cannot restore this backup.
 

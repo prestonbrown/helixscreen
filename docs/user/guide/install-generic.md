@@ -150,7 +150,7 @@ On a host without HelixScreen, the easy installer installs the newest stable rel
 On a host that already has HelixScreen, it updates instead:
 
 - It never installs an older version over a newer one, including a development build newer than any release.
-- It follows the update channel you are on. A stable install is offered stable releases. If a prerelease is installed, it is offered the newest of beta and stable, so a beta tester reaches the stable release once it is out.
+- It follows the version you have, not the **Update Channel** setting. A stable install is offered stable releases. If a prerelease is installed, it is offered the newest of beta and stable, so a beta tester reaches the stable release once it is out.
 - It reads the installed version from the running HelixScreen. If it cannot tell what is installed, it refuses to update and tells you to reinstall following the guide, because it could otherwise put an older release over a newer one.
 - When nothing newer exists, it says HelixScreen is up to date and changes nothing.
 

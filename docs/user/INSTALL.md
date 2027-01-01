@@ -34,7 +34,7 @@ There are two ways to install. Both give you the same HelixScreen.
 
 ### Easy installer (desktop app)
 
-The HelixScreen easy installer runs on a Windows, macOS or Linux computer. [Download it](https://helixscreen.org/installer/), switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one. A new install takes the newest stable release, and an update follows the channel you are on.
+The HelixScreen easy installer runs on a Windows, macOS or Linux computer. [Download it](https://helixscreen.org/installer/), switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one. A new install takes the newest stable release, and an update follows the version you have: a stable release gets the newest stable, a beta the newest beta or stable.
 
 **Opening it the first time:**
 

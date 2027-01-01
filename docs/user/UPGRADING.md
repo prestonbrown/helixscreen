@@ -12,7 +12,7 @@ The easiest ways to update, in order:
 
 1. **In the app:** **Settings > Updates > Check for Updates**, then **Install Update**. See [Updates](guide/settings/updates.md).
 2. **From Mainsail or Fluidd:** HelixScreen appears in the update manager on Raspberry Pi and other generic Linux installs, and on most all-in-one printers that run Mainsail or Fluidd. Click **Update** next to it. This works on the Stable channel only: on Beta or Dev, Mainsail and Fluidd don't list HelixScreen, and updates come from the screen (see [Updates](guide/settings/updates.md#update-channel)).
-3. **With the easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) is a desktop app for Windows, macOS and Linux. Open it, pick your printer, and it updates HelixScreen on the channel you are on. See [which printers it updates](INSTALL.md#what-the-easy-installer-can-do-for-each-printer).
+3. **With the easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) is a desktop app for Windows, macOS and Linux. Open it, pick your printer, and it updates HelixScreen. It goes by the version you have, not by your **Update Channel** setting: a stable release gets the newest stable, a beta the newest beta or stable. See [which printers it updates](INSTALL.md#what-the-easy-installer-can-do-for-each-printer).
 4. **From a terminal:** see the next section.
 
 The **Updates** screen on the printer:
