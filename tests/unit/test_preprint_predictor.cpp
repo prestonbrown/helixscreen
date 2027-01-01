@@ -288,16 +288,14 @@ TEST_CASE("over eight rows drops oldest done, never current", "[preprint_checkli
 
 TEST_CASE("Preprint history: entries serialize with phase names as keys",
           "[print][predictor][history]") {
-    PreprintEntry entry;
-    entry.total_seconds = 300;
-    entry.timestamp = 1700000000;
-    entry.temp_bucket = 2;
-    entry.window = PreprintWindow::HostPreStart;
-    entry.phase_durations = {{static_cast<int>(P::HOMING), 31},
-                             {static_cast<int>(P::SOAKING), 240},
-                             {static_cast<int>(P::QGL), 62},
-                             {static_cast<int>(P::PURGING), 16}};
-
+    const PreprintEntry entry{300,
+                              1700000000,
+                              {{static_cast<int>(P::HOMING), 31},
+                               {static_cast<int>(P::SOAKING), 240},
+                               {static_cast<int>(P::QGL), 62},
+                               {static_cast<int>(P::PURGING), 16}},
+                              2,
+                              PreprintWindow::HostPreStart};
     const json out = PreprintPredictor::entries_to_json({entry});
     REQUIRE(out.size() == 1);
     CHECK(out[0]["phases"] == json{{"HOMING", 31}, {"SOAKING", 240}, {"QGL", 62}, {"PURGING", 16}});
@@ -318,10 +316,9 @@ TEST_CASE("Preprint history: a population is trimmed to its newest MAX_ENTRIES",
     std::vector<int> want = {7, 8};
     for (int i = 0; i <= PreprintPredictor::MAX_ENTRIES; ++i) {
         store(300 + i, 1, PreprintWindow::HostPreStart);
-        if (i > 0) {
-            want.push_back(300 + i);
-        }
+        want.push_back(300 + i);
     }
+    want.erase(want.begin() + 2); // the oldest of the full population
     std::vector<int> kept;
     for (const auto& e : PreprintPredictor::load_entries_from_config()) {
         kept.push_back(e.total_seconds);
