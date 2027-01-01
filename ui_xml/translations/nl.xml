@@ -1133,7 +1133,6 @@
   <translation tag="Checking Spoolman server..." nl="Spoolman-server controleren..."/>
   <translation tag="Checking accelerometer..." nl="Accelerometer controleren..."/>
   <translation tag="Checking extruders..." nl="Extruders controleren..."/>
-  <translation tag="Checking filament..." nl="Filament controleren..."/>
   <translation tag="Checking file…" nl="Bestand controleren…"/>
   <translation tag="Checking for ffmpeg..." nl="Controleren op ffmpeg..."/>
   <translation tag="Checking for plugin..." nl="Controleren op plug-in..."/>

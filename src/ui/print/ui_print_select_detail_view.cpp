@@ -641,12 +641,14 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     file_plate_ = {};
     bed_scan_.reset();
     record_pending_ = false;
-    plate_read_pending_ = false;
+    footer_read_pending_ = false;
+    // A held preview keeps its metadata read, answered or still on its way.
+    metadata_pending_ = metadata_pending_ && preview_held;
     record_retry_.reset();
     tools_sent_.reset();
     tools_sent_attempt_.reset();
     tools_sent_pending_ = false;
-    tools_sent_wait_timed_out_ = false;
+    facts_wait_timed_out_ = false;
     tools_sent_loader_.cancel();
     refresh_fit_check();
 
@@ -665,11 +667,7 @@ void PrintSelectDetailView::show(const std::string& filename, const std::string&
     // a previous file can't fire against this one. (The headless state itself
     // is reset in the cache block just below, BEFORE the lookup that may
     // re-seed it for this file.)
-    on_preflight_ready_cb_ = nullptr;
-    if (preflight_ready_timeout_timer_) {
-        lv_timer_delete(preflight_ready_timeout_timer_);
-        preflight_ready_timeout_timer_ = nullptr;
-    }
+    cancel_waiting_start();
 
     // Tools-used cache: instant authoritative chip state on re-prints
     // Reset + publish "not ready" FIRST so a miss shows the skeleton (subjects
@@ -1102,11 +1100,7 @@ void PrintSelectDetailView::on_deactivating(DeactivateReason reason) {
         // Same protection for the preflight-ready deferral + its safety timer: a
         // late scan completion (or timeout) must not start a print on a hidden
         // panel.
-        on_preflight_ready_cb_ = nullptr;
-        if (preflight_ready_timeout_timer_) {
-            lv_timer_delete(preflight_ready_timeout_timer_);
-            preflight_ready_timeout_timer_ = nullptr;
-        }
+        cancel_waiting_start();
     }
 
     record_retry_.reset();
@@ -2042,20 +2036,27 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
         cb();
         return;
     }
+    cancel_waiting_start();
     on_preflight_ready_cb_ = std::move(cb);
 
-    // Arm a one-shot safety timeout so a stuck/failed scan can never wedge the
-    // print. On expiry we fire the deferred attempt anyway (graceful degradation:
-    // print without Part A's optimization rather than never starting).
-    if (preflight_ready_timeout_timer_) {
-        lv_timer_delete(preflight_ready_timeout_timer_);
-        preflight_ready_timeout_timer_ = nullptr;
-    }
+    // The same limit a reprint gives these reads: the transfer stall window, plus
+    // the time a whole-file read of this size may take. A read that never answers
+    // then starts the print on what is known.
+    FileMetadata size_only;
+    size_only.size = current_file_version_.size_bytes;
     preflight_ready_timeout_timer_ = lv_timer_create(
         [](lv_timer_t* t) {
             auto* self = static_cast<PrintSelectDetailView*>(lv_timer_get_user_data(t));
-            spdlog::warn("[DetailView] Pre-flight readiness timed out — proceeding without "
-                         "tools_used (graceful degradation)");
+            const bool stop_missing =
+                self->prep_manager_ &&
+                !self->prep_manager_->has_printer_stop_answer_for(self->current_file_key());
+            spdlog::warn("[DetailView] File checks timed out, starting without: {}{}{}{}{}{}",
+                         self->is_preflight_ready() ? "" : "tools ",
+                         self->metadata_pending_ ? "metadata " : "",
+                         self->footer_read_pending_ ? "footer " : "",
+                         self->fit_record_settled_ ? "" : "analysis-record ",
+                         self->tools_sent_pending_ ? "tools-sent " : "",
+                         stop_missing ? "printer-stopping-command" : "");
             // Mark done so a later readiness signal doesn't double-fire, and so
             // is_preflight_ready() returns true for the deferred re-entry.
             // Deliberately does NOT set headless_scan_settled_: the download +
@@ -2065,39 +2066,36 @@ void PrintSelectDetailView::run_when_preflight_ready(helix::SharedCallback<void(
             // poison — see load_gcode_for_preview's oversize gate).
             self->headless_scan_done_ = true;
             self->printer_stop_wait_timed_out_ = true;
-            self->tools_sent_wait_timed_out_ = true;
+            self->facts_wait_timed_out_ = true;
             self->fire_on_preflight_ready();
         },
-        kPreflightReadyTimeoutMs, this);
+        helix::file_facts_stall_ms(size_only), this);
     lv_timer_set_repeat_count(preflight_ready_timeout_timer_, 1);
+    notify_print_readiness_changed();
+}
+
+void PrintSelectDetailView::cancel_waiting_start() {
+    if (preflight_ready_timeout_timer_) {
+        lv_timer_delete(preflight_ready_timeout_timer_);
+        preflight_ready_timeout_timer_ = nullptr;
+    }
+    if (on_preflight_ready_cb_) {
+        on_preflight_ready_cb_ = nullptr;
+        notify_print_readiness_changed();
+    }
 }
 
 bool PrintSelectDetailView::is_print_start_ready() const {
     const bool stop_check_answered = printer_stop_wait_timed_out_ || !prep_manager_ ||
                                      current_filename_.empty() ||
                                      prep_manager_->has_printer_stop_answer_for(current_file_key());
-    return is_preflight_ready() && stop_check_answered && tools_sent_settled() && plate_settled();
+    return is_preflight_ready() && stop_check_answered && file_facts_settled();
 }
 
-bool PrintSelectDetailView::tools_sent_settled() const {
-    if (tools_sent_wait_timed_out_) {
-        return true;
-    }
-    if (tools_sent_pending_) {
-        return false;
-    }
-    if (fit_record_settled_ || current_filename_.empty()) {
-        return true;
-    }
-    // The plugin's record can still answer what the file sends; Print waits
-    // for it only where the filaments used alone would stop the file.
-    const auto machine = helix::current_fit_machine();
-    return !machine || !helix::fit_wants_tools_sent(*machine, get_fit_file());
-}
-
-bool PrintSelectDetailView::plate_settled() const {
-    return tools_sent_wait_timed_out_ || current_filename_.empty() ||
-           !helix::build_plate_is_set() || (!plate_read_pending_ && fit_record_settled_);
+bool PrintSelectDetailView::file_facts_settled() const {
+    return facts_wait_timed_out_ || current_filename_.empty() ||
+           (!metadata_pending_ && !footer_read_pending_ && fit_record_settled_ &&
+            !tools_sent_pending_);
 }
 
 helix::build_plate::Check PrintSelectDetailView::get_plate_check() const {
@@ -2128,6 +2126,7 @@ void PrintSelectDetailView::fire_on_preflight_ready() {
     if (on_preflight_ready_cb_) {
         auto cb = std::move(on_preflight_ready_cb_);
         on_preflight_ready_cb_ = nullptr;
+        notify_print_readiness_changed();
         // Covered by a screen that opened by itself, a printer fault above all: nothing
         // starts behind it. The user taps Print again once it is dealt with.
         if (helix::nav::is_open(overlay_root_) && !helix::nav::is_on_top(overlay_root_)) {
@@ -2146,7 +2145,7 @@ void PrintSelectDetailView::tell_deferred_print_dropped() {
 void PrintSelectDetailView::on_fault_raised() {
     // A Print tap still waiting on its file check starts nothing behind the fault.
     if (on_preflight_ready_cb_) {
-        on_preflight_ready_cb_ = nullptr;
+        cancel_waiting_start();
         tell_deferred_print_dropped();
     }
 }
@@ -2518,7 +2517,7 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         // sitting on the skeleton for the life of the view.
         mark_palette_settled();
         publish_mapping_ready();
-        plate_read_pending_ = false;
+        footer_read_pending_ = false;
         fire_on_preflight_ready();
     };
     hooks.on_tools_scanned = [this, file_path](std::set<int> tools, bool /*read_file*/) {
@@ -2527,14 +2526,17 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
                           file_path);
             return;
         }
+        footer_read_pending_ = false;
         apply_scan_result(std::move(tools));
     };
 
+    // Set before the read starts, so an answer arriving inside scan() stands.
+    footer_read_pending_ = true;
     switch (facts_loader_.scan(std::move(req), std::move(hooks))) {
     case helix::FileStartFactsLoader::ScanStart::Started:
-        plate_read_pending_ = true;
         return;
     case helix::FileStartFactsLoader::ScanStart::NothingToRead:
+        footer_read_pending_ = false;
         mark_palette_settled();
         publish_mapping_ready();
         return;
@@ -2545,6 +2547,7 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
         // right away rather than making it wait out the safety timeout.
         // Nothing can ever read this file, so the tools and palette questions
         // are as settled as they will get.
+        footer_read_pending_ = false;
         headless_scan_done_ = true;
         headless_scan_settled_ = true;
         mark_palette_settled();
@@ -2556,7 +2559,7 @@ void PrintSelectDetailView::kick_off_headless_tools_scan() {
 
 void PrintSelectDetailView::apply_footer_summary(const helix::gcode::GcodeFooterSummary& summary,
                                                  bool tools_answered) {
-    plate_read_pending_ = false;
+    footer_read_pending_ = false;
     if (summary.plate.known()) {
         file_plate_ = summary.plate;
     }
@@ -2672,6 +2675,8 @@ void PrintSelectDetailView::load_gcode_for_preview() {
     const std::string file_path = helix::gcode::join_gcode_path(current_path_, current_filename_);
 
     if (current_local_path_.empty()) {
+        // A re-read of metadata already held changes nothing a start waits for.
+        metadata_pending_ = !cached_file_metadata_.has_value();
         api_->files().get_file_metadata(
             file_path,
             [this, tok, key = current_file_key()](const FileMetadata& metadata) {
@@ -2682,6 +2687,7 @@ void PrintSelectDetailView::load_gcode_for_preview() {
                     if (!apply_file_metadata(key, metadata)) {
                         return;
                     }
+                    metadata_pending_ = false;
 
                     // Check the file against the preview's RAM and CPU limits.
                     // When the shared file already loaded this same size passed the
@@ -2690,19 +2696,25 @@ void PrintSelectDetailView::load_gcode_for_preview() {
                     if (helix::ui::preview_gate(metadata.size, "DetailView") !=
                         helix::ui::PreviewGate::Build) {
                         show_gcode_viewer(false);
-                        return;
+                    } else {
+                        spdlog::debug("[DetailView] G-code size {} bytes - metadata cached",
+                                      metadata.size);
                     }
-                    spdlog::debug("[DetailView] G-code size {} bytes - metadata cached",
-                                  metadata.size);
+                    // Last: a waiting start leaves this view.
+                    fire_on_preflight_ready();
                 });
             },
-            [this, tok](const MoonrakerError& err) {
+            [this, tok, key = current_file_key()](const MoonrakerError& err) {
                 // L081 Mechanism C: marshal LVGL show_gcode_viewer to main thread.
-                tok.defer("DetailView::metadata_error", [this, err]() {
+                tok.defer("DetailView::metadata_error", [this, key, err]() {
                     spdlog::debug(
                         "[DetailView] Failed to get G-code metadata: {} - skipping preview",
                         err.message);
                     show_gcode_viewer(false);
+                    if (key == current_file_key()) {
+                        metadata_pending_ = false;
+                        fire_on_preflight_ready();
+                    }
                 });
             },
             true // silent

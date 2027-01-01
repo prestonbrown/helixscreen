@@ -6,6 +6,9 @@
 namespace helix::ui {
 
 PrintSelectButtonView compute_print_select_button_view(const PrintSelectButtonInputs& in) {
+    if (in.start_waiting) {
+        return {PrintSelectButtonMode::Print, "Checking file…"};
+    }
     // The in-flight guard outranks everything, in both modes: the print can
     // end while the add is still on the wire, and an enabled Print button at
     // that moment starts the very file the add is about to queue.

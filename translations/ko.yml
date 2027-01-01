@@ -1251,7 +1251,6 @@ translations:
   Checking accelerometer...: '가속도계 확인 중...'
   'Checking extruders...': '익스트루더 확인 중...'
   Checking file…: '파일 확인 중…'
-  Checking filament...: '필라멘트 확인 중...'
   Checking for ffmpeg...: 'ffmpeg 확인 중...'
   Checking for plugin...: '플러그인 확인 중...'
   Checking for updates...: '업데이트 확인 중...'

@@ -21,6 +21,7 @@
 #include "../test_helpers/planted_gcode.h"
 #include "../test_helpers/scoped_cache_dir.h"
 #include "../test_helpers/scoped_macros_read.h"
+#include "app_constants.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
 #include "gcode_ops_detector.h"
@@ -308,11 +309,10 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     drain_queue_chain();
     REQUIRE_FALSE(view_.is_preflight_ready()); // transfer held → nothing settled
 
-    view_.run_when_preflight_ready([]() {}); // the Print tap → arms 8s timer
+    view_.run_when_preflight_ready([]() {}); // the Print tap → arms the stall timer
 
     // 3. Fire the safety timeout on the virtual clock.
-    // (kPreflightReadyTimeoutMs is private — 8000ms, mirrored here.)
-    process_lvgl(8500);
+    process_lvgl(static_cast<int>(app_constants::transfer::STALL_MS + file_size / 100) + 500);
     // The timeout flips readiness for the gate (member, not the subject —
     // the timeout deliberately doesn't republish detail_mapping_ready).
     REQUIRE(view_.is_preflight_ready());

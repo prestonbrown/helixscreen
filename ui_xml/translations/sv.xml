@@ -1148,7 +1148,6 @@
   <translation tag="Checking Spoolman server..." sv="Kontrollerar Spoolman-servern..."/>
   <translation tag="Checking accelerometer..." sv="Kontrollerar accelerometern..."/>
   <translation tag="Checking extruders..." sv="Kontrollerar extrudrarna..."/>
-  <translation tag="Checking filament..." sv="Kontrollerar filamentet..."/>
   <translation tag="Checking file…" sv="Kontrollerar filen…"/>
   <translation tag="Checking for ffmpeg..." sv="Söker efter ffmpeg..."/>
   <translation tag="Checking for plugin..." sv="Söker efter tillägget..."/>

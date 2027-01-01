@@ -1133,7 +1133,6 @@
   <translation tag="Checking Spoolman server..." ko="Spoolman 서버 확인 중..."/>
   <translation tag="Checking accelerometer..." ko="가속도계 확인 중..."/>
   <translation tag="Checking extruders..." ko="익스트루더 확인 중..."/>
-  <translation tag="Checking filament..." ko="필라멘트 확인 중..."/>
   <translation tag="Checking file…" ko="파일 확인 중…"/>
   <translation tag="Checking for ffmpeg..." ko="ffmpeg 확인 중..."/>
   <translation tag="Checking for plugin..." ko="플러그인 확인 중..."/>

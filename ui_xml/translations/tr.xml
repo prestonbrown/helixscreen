@@ -1133,7 +1133,6 @@
   <translation tag="Checking Spoolman server..." tr="Spoolman sunucusu kontrol ediliyor..."/>
   <translation tag="Checking accelerometer..." tr="İvmeölçer kontrol ediliyor..."/>
   <translation tag="Checking extruders..." tr="Ekstrüderler kontrol ediliyor..."/>
-  <translation tag="Checking filament..." tr="Filament kontrol ediliyor..."/>
   <translation tag="Checking file…" tr="Dosya kontrol ediliyor…"/>
   <translation tag="Checking for ffmpeg..." tr="ffmpeg aranıyor..."/>
   <translation tag="Checking for plugin..." tr="Eklenti kontrol ediliyor..."/>

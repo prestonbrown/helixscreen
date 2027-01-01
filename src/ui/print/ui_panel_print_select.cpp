@@ -825,6 +825,9 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
 
                     // Plugin detection happens in the discovery flow (application.cpp);
                     // the install prompt is triggered by helix_plugin_observer_.
+                } else if (self->detail_view_) {
+                    // A Print tap waiting on its file dies with the connection.
+                    self->detail_view_->cancel_waiting_start();
                 }
             },
             printer_state_.get_subjects_lifetime());
@@ -2644,7 +2647,19 @@ void PrintSelectPanel::update_empty_state() {
     lv_subject_set_int(&files_empty_subject_, file_list_.empty() ? 1 : 0);
 }
 
+bool PrintSelectPanel::printer_reachable() const {
+    return lv_subject_get_int(
+               printer_state_.network_state().get_printer_connection_state_subject()) ==
+           static_cast<int>(ConnectionState::CONNECTED);
+}
+
 void PrintSelectPanel::update_print_button_state() {
+    // A print started elsewhere takes the printer from a tap still waiting on
+    // its file.
+    if (detail_view_ && detail_view_->is_start_waiting() && refuse_start_while_printer_busy()) {
+        detail_view_->cancel_waiting_start();
+        return; // the cancel re-entered this and published the button
+    }
     // Gather the decision inputs and let the pure view function decide; XML
     // bindings turn the subjects into button state, label and card visibility.
     helix::ui::PrintSelectButtonInputs inputs;
@@ -2657,6 +2672,7 @@ void PrintSelectPanel::update_print_button_state() {
             inputs.macro_analysis_running = prep_mgr->is_macro_analysis_in_progress();
         }
         inputs.file_check_pending = detail_view_->file_check_pending();
+        inputs.start_waiting = detail_view_->is_start_waiting();
     }
 
     const auto view = helix::ui::compute_print_select_button_view(inputs);
@@ -2665,18 +2681,27 @@ void PrintSelectPanel::update_print_button_state() {
     const bool queue_busy = queue_mode && view.blocked_reason[0] != '\0';
 
     print_button_mode_ = view.mode;
-    lv_subject_set_string(&button_label_subject_,
-                          queue_mode ? lv_tr("Add to Queue") : lv_tr("Print"));
+    lv_subject_set_string(&button_label_subject_, inputs.start_waiting ? lv_tr("Checking file…")
+                                                  : queue_mode         ? lv_tr("Add to Queue")
+                                                                       : lv_tr("Print"));
     // The queue operation's clock icon, the one the job queue surfaces use;
     // the printer icon stays for a direct start.
     lv_subject_set_string(&button_icon_subject_, queue_mode ? "progress_clock" : "print");
     // Queue mode's own caption is contextual (in flight, or waiting for the
     // current print) rather than a block, so it is mapped here; the pure
     // function's reason only decides enabled/disabled for it.
-    lv_subject_set_string(&blocked_reason_subject_, queue_busy ? lv_tr("Adding to queue...")
-                                                    : queue_mode
-                                                        ? lv_tr("Starts after the current print")
-                                                        : lv_tr(view.blocked_reason));
+    const char* caption = queue_busy   ? lv_tr("Adding to queue...")
+                          : queue_mode ? lv_tr("Starts after the current print")
+                                       : lv_tr(view.blocked_reason);
+    // A waiting start says so on the button; the caption repeats it only where
+    // the button is square and shows no label.
+    if (inputs.start_waiting) {
+        const lv_subject_t* square = lv_xml_get_subject(nullptr, "print_detail_has_plugin_items");
+        const bool label_hidden =
+            square && lv_subject_get_int(const_cast<lv_subject_t*>(square)) == 1;
+        caption = label_hidden ? lv_tr("Checking file…") : "";
+    }
+    lv_subject_set_string(&blocked_reason_subject_, caption);
 
     const int new_value = enabled ? 1 : 0;
     // Only update if value changed (avoid unnecessary subject notifications)
@@ -2992,7 +3017,8 @@ void PrintSelectPanel::on_file_long_pressed(size_t file_index) {
 }
 
 void PrintSelectPanel::start_print(bool force) {
-    if (usb_copy_in_flight_) {
+    // A second tap while the first waits on the file's checks does nothing.
+    if (usb_copy_in_flight_ || (detail_view_ && detail_view_->is_start_waiting())) {
         return;
     }
     if (print_button_mode_ == helix::ui::PrintSelectButtonMode::Queue) {
@@ -3022,9 +3048,13 @@ void PrintSelectPanel::start_print(bool force) {
     // The wait also covers the file scan's printer-stopping command check.
     if (!force && detail_view_ && !detail_view_->is_print_start_ready()) {
         spdlog::debug("[{}] Print tapped before pre-flight ready - deferring", get_name());
-        detail_view_->run_when_preflight_ready(
-            []() { get_global_print_select_panel().start_print(false); });
-        NOTIFY_INFO(lv_tr("Checking filament..."));
+        detail_view_->run_when_preflight_ready([this]() {
+            // The printer can be taken or lost while the file is read.
+            if (!printer_reachable() || refuse_start_while_printer_busy()) {
+                return;
+            }
+            start_print(false);
+        });
         return;
     }
 
