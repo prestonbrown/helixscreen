@@ -26,7 +26,9 @@ Sets the volume for every sound, from 0% to 100%. Starts at 80%. A test beep pla
 
 ## UI Sounds
 
-Button taps, switch clicks and the sounds for opening and closing screens. **On** by default. On a speaker a button tap is a short noise-and-thump that varies slightly each time; a piezo buzzer keeps its plain 4 kHz click. Turn it off to keep only the sounds that matter: print finished, errors and alarms.
+Button taps, switch clicks and the sounds for opening and closing screens. **On** by default. On a speaker a button tap is a short noise-and-thump that varies slightly each time; a piezo buzzer keeps its plain 4 kHz click. Turn it off to keep only the sounds that matter: print starting, print finished, errors and alarms.
+
+A short sound plays when a print starts, wherever you started it from. Resuming a paused print is silent, and so is opening HelixScreen while something is already printing.
 
 ---
 
@@ -37,7 +39,7 @@ Picks the style of every sound. A test sound plays when you switch. The menu lis
 | Theme | Sound |
 |-------|-------|
 | **Default** | Balanced and understated. Soft clicks, smooth navigation chirps and a melodic fanfare when a print finishes |
-| **Minimal** | Only the important events: print finished, errors and alarms. No button or navigation sounds |
+| **Minimal** | Only the important events: print finished, errors and alarms. No print-starting, button or navigation sounds |
 | **Retro** | 8-bit chiptune. Square-wave arpeggios, a victory fanfare and buzzy retro alarms |
 | **Midnight Toolpath** | Dark synthwave: a hollow, muted lead over deep chords. Startup is a racing arpeggio |
 | **Glass** | Soft struck-glass bells that ring and fade |
@@ -178,6 +180,9 @@ Move the Volume slider. Themes differ in loudness too, so try another theme.
 
 **The print-finished sound doesn't play.**
 Check that the master Sounds switch is on. The UI Sounds switch doesn't affect it.
+
+**No sound when a print starts.**
+Check that the master Sounds switch is on. The Minimal theme has no print-starting sound.
 
 **Button clicks get on my nerves.**
 Turn off UI Sounds. Buttons, switches and screen changes go quiet, and important sounds still play.

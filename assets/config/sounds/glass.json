@@ -45,6 +45,13 @@
         {"note": "G#6", "dur": 90, "wave": "sine", "vel": 0.45, "env": {"a": 1, "d": 86, "s": 0, "r": 0, "curve": "exp"}}
       ]
     },
+    "print_start": {
+      "description": "Two bells, a fifth apart",
+      "steps": [
+        {"note": "E5", "dur": 170, "wave": "sine", "vel": 0.65, "env": {"a": 1, "d": 160, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["B5", "F#6"], "dur": 800, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 760, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
     "print_complete": {
       "description": "A rising chime that opens into a ringing chord",
       "steps": [

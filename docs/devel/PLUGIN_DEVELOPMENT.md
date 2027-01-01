@@ -715,7 +715,7 @@ after that does nothing.
 | `helix.sound.play(name[, priority])` | `true` or `false` | plays one cue of the user's active sound theme through the app's sound manager; `priority` is `"ui"` (default) or `"event"` |
 
 `name` is one of `button_tap`, `toggle_on`, `toggle_off`, `nav_forward`, `nav_back`,
-`dropdown_open`, `print_complete`, `print_cancelled`, `error_alert`, `error_tone` or
+`dropdown_open`, `print_start`, `print_complete`, `print_cancelled`, `error_alert`, `error_tone` or
 `test_beep`. The boot chime (`startup`) and the urgent alarm (`alarm_urgent`) are the
 app's own, and so is the `"alarm"` priority, which nothing interrupts: an unknown name or
 priority raises.

@@ -60,6 +60,17 @@
           "env": { "a": 1, "d": 14, "s": 0, "r": 1 } }
       ]
     },
+    "print_start": {
+      "description": "Two quick notes and a rising fifth",
+      "bpm": 140,
+      "steps": [
+        { "note": "G4", "dur": "16n", "wave": "square", "vel": 0.6,
+          "env": { "a": 5, "d": 40, "s": 0.6, "r": 40 } },
+        { "note": "G4", "dur": "16n", "vel": 0.65 },
+        { "note": "D5", "dur": "8n", "vel": 0.8,
+          "env": { "a": 5, "d": 60, "s": 0.6, "r": 120 } }
+      ]
+    },
     "print_complete": {
       "description": "Triumphant arpeggio",
       "bpm": 140,

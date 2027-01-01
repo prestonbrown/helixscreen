@@ -17,8 +17,9 @@ RegistryKey g_sound_state_key{"sound_state"};
 // The cues of the app's sound themes a plugin may request. The boot chime and the
 // urgent alarm stay the app's own, so a plugin can never sound like a printer fault.
 const char* const kCueNames[] = {
-    "button_tap",     "toggle_on",       "toggle_off",  "nav_forward", "nav_back",  "dropdown_open",
-    "print_complete", "print_cancelled", "error_alert", "error_tone",  "test_beep", nullptr};
+    "button_tap",    "toggle_on",   "toggle_off",     "nav_forward",     "nav_back",
+    "dropdown_open", "print_start", "print_complete", "print_cancelled", "error_alert",
+    "error_tone",    "test_beep",   nullptr};
 
 // ALARM priority is never offered: it preempts everything and is never interrupted.
 const char* const kPriorityNames[] = {"ui", "event", nullptr};

@@ -75,6 +75,20 @@
           "env": { "a": 1, "d": 10, "s": 0, "r": 5 } }
       ]
     },
+    "print_start": {
+      "description": "Ready, set, go: three blips, the last an octave up",
+      "bpm": 170,
+      "steps": [
+        { "note": "C5", "dur": "16n", "vel": 0.85, "duty": 0.5,
+          "env": { "a": 2, "d": 15, "s": 0.6, "r": 10 } },
+        { "pause": 60 },
+        { "note": "C5", "dur": "16n", "vel": 0.85, "duty": 0.5,
+          "env": { "a": 2, "d": 15, "s": 0.6, "r": 10 } },
+        { "pause": 60 },
+        { "note": "C6", "dur": "8n", "vel": 0.95, "duty": 0.5,
+          "env": { "a": 2, "d": 30, "s": 0.7, "r": 40 } }
+      ]
+    },
     "print_complete": {
       "description": "Triumphant chiptune victory fanfare — Mario-style ascending melody",
       "bpm": 170,
