@@ -32,6 +32,7 @@
 #include "test_helpers/update_checker_test_access.h"
 #include "upgrade_nudge.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -93,104 +94,86 @@ class ToastLog {
         helix::ui::set_test_toast_hook(nullptr);
     }
     [[nodiscard]] bool has(const std::string& message) const {
-        for (const auto& m : messages) {
-            if (m == message) {
-                return true;
-            }
-        }
-        return false;
+        return std::find(messages.begin(), messages.end(), message) != messages.end();
     }
     std::vector<std::string> messages;
 };
 
+/// The dialog both entry points (home widget, Advanced panel rows) open, on a screen that
+/// cannot power its own host.
+struct PrinterOnlyDialogFixture : XMLTestFixture {
+    // Runs before `modal` is built: ShutdownModal registers its subjects into the component
+    // scope once per process, and this fixture's scope is new, so the stale registration goes.
+    bool prepare() {
+        ui_split_button_init();
+        StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
+        return register_component("shutdown_modal");
+    }
+    ~PrinterOnlyDialogFixture() {
+        modal.hide();
+        process_lvgl(10);
+    }
+    void open(IMoonrakerAPI& target) {
+        REQUIRE(ready);
+        helix::show_shutdown_dialog(&target, modal, lifetime, test_screen());
+        REQUIRE(modal.is_visible());
+    }
+    void shut_down(IMoonrakerAPI& target) {
+        open(target);
+        modal.fire_printer_shutdown();
+        helix::ui::UpdateQueue::instance().drain_until_empty(16);
+    }
+    bool ready = prepare();
+    PlatformOverrideGuard android{1};
+    ShutdownModal modal;
+    helix::AsyncLifetimeGuard lifetime;
+    ToastLog toasts;
+};
+
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "show_shutdown_dialog on Android offers only the printer",
+TEST_CASE_METHOD(PrinterOnlyDialogFixture,
+                 "show_shutdown_dialog on Android offers only the printer",
                  "[android][shutdown][power]") {
-    REQUIRE(register_component("shutdown_modal"));
-    ui_split_button_init();
-    // ShutdownModal registers its subjects into the component scope once per
-    // process; this fixture's scope is new, so drop the stale registration.
-    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
-
-    // Both entry points (home widget, Advanced panel rows) funnel through
-    // show_shutdown_dialog.
-    PlatformOverrideGuard android(1);
-    ShutdownModal modal;
-    helix::AsyncLifetimeGuard lifetime;
-    helix::show_shutdown_dialog(&api(), modal, lifetime, test_screen());
-    REQUIRE(modal.is_visible());
+    open(api());
     process_lvgl(10);
-
-    lv_obj_t* dlg = modal.dialog();
-    lv_obj_t* dual = lv_obj_find_by_name(dlg, "dual_buttons");
-    lv_obj_t* printer_text = lv_obj_find_by_name(dlg, "confirm_printer");
-    REQUIRE(dual != nullptr);
-    REQUIRE(printer_text != nullptr);
+    lv_obj_t* dual = lv_obj_find_by_name(modal.dialog(), "dual_buttons");
+    lv_obj_t* printer_text = lv_obj_find_by_name(modal.dialog(), "confirm_printer");
+    REQUIRE((dual && printer_text));
     CHECK(lv_obj_is_hidden(dual));
     CHECK_FALSE(lv_obj_is_hidden(printer_text));
-
-    modal.hide();
-    process_lvgl(10);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "A failed printer shutdown on Android never powers this device",
+TEST_CASE_METHOD(PrinterOnlyDialogFixture,
+                 "A failed printer shutdown on Android never powers this device",
                  "[android][shutdown][power]") {
-    REQUIRE(register_component("shutdown_modal"));
-    ui_split_button_init();
-    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
     // Test mode turns a local power action into a toast instead of a real one.
     ScopedRuntimeConfig scoped_config;
-    REQUIRE(get_runtime_config() != nullptr);
     get_runtime_config()->test_mode = true;
-    ToastLog toasts;
-
-    PlatformOverrideGuard android(1);
     FailingShutdownApi failing_api{client(), state()};
-    ShutdownModal modal;
-    helix::AsyncLifetimeGuard lifetime;
-    helix::show_shutdown_dialog(&failing_api, modal, lifetime, test_screen());
-    REQUIRE(modal.is_visible());
-
-    modal.fire_printer_shutdown();
-    helix::ui::UpdateQueue::instance().drain_until_empty(16);
-
+    shut_down(failing_api);
     CHECK(failing_api.shutdowns == 1);
     CHECK(toasts.has("Shutdown failed"));
     CHECK_FALSE(toasts.has("TEST: would shut down screen"));
-
-    modal.hide();
-    process_lvgl(10);
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
+TEST_CASE_METHOD(PrinterOnlyDialogFixture,
                  "The still-reachable check after a shutdown is silent once the printer changed",
                  "[shutdown][power]") {
-    ToastLog toasts;
     FailingShutdownApi printer{client(), state()};
     printer.accepts = true;
     IMoonrakerAPI* const before = get_moonraker_api();
-    ShutdownModal modal;
-    helix::AsyncLifetimeGuard lifetime;
-    PlatformOverrideGuard android(1);
-    REQUIRE(register_component("shutdown_modal"));
-    ui_split_button_init();
-    StaticSubjectRegistry::instance().deinit_one("ShutdownModal");
-    const bool switched = GENERATE(false, true);
     set_moonraker_api(&printer);
-    helix::show_shutdown_dialog(&printer, modal, lifetime, test_screen());
-    modal.fire_printer_shutdown();
-    helix::ui::UpdateQueue::instance().drain_until_empty(16);
+    shut_down(printer);
     Config* config = Config::get_instance();
     const std::string first = config->get_active_printer_id();
     config->set<std::string>("/printers/another/moonraker_host", "192.0.2.1");
+    const bool switched = GENERATE(false, true);
     REQUIRE((!switched || config->set_active_printer("another")));
     process_lvgl(21000);
     CHECK(toasts.has("Shutdown failed — host is still reachable") == !switched);
     config->set_active_printer(first);
     set_moonraker_api(before);
-    modal.hide();
-    process_lvgl(10);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Local power refuses on a screen that cannot power itself",
