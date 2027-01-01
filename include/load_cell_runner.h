@@ -3,9 +3,9 @@
 
 // Runs one load cell calibration against the printer. App-lifetime, owned by
 // SubjectInitializer, so a save and its restart finish whether or not the screen is open.
-// load_cell::Session decides; this class sends what it returns, saves through SaveConfigWatch
-// (the firmware's own save) or SettingApplier (a direct write), and publishes the load_cell_*
-// subjects that load_cell_overlay.xml binds.
+// load_cell::LoadCellSession decides; this class sends what it returns, saves through
+// SaveConfigWatch (the firmware's own save) or SettingApplier (a direct write), and publishes the
+// load_cell_* subjects that load_cell_overlay.xml binds.
 
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
@@ -57,7 +57,7 @@ class LoadCellRunner {
     void leave();
 
     /// The live or last run; null before the first start.
-    [[nodiscard]] const load_cell::Session* flow() const {
+    [[nodiscard]] const load_cell::LoadCellSession* flow() const {
         return flow_.get();
     }
     [[nodiscard]] settings_apply::SettingApplier& applier() {
@@ -87,7 +87,7 @@ class LoadCellRunner {
     void publish();
 
     PrinterState& state_;
-    std::unique_ptr<load_cell::Session> flow_;
+    std::unique_ptr<load_cell::LoadCellSession> flow_;
     /// Counts flows, so a reply that lands after a new start is ignored.
     uint32_t flow_gen_ = 0;
     IMoonrakerAPI* listening_on_ = nullptr;

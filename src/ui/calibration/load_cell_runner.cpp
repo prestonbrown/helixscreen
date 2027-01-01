@@ -27,8 +27,8 @@ namespace helix::ui {
 
 using load_cell::Actions;
 using load_cell::EndReason;
+using load_cell::LoadCellSession;
 using load_cell::Problem;
-using load_cell::Session;
 using load_cell::Stage;
 
 namespace {
@@ -48,7 +48,7 @@ const char* refusal_message(LoadCellRefusal refusal) {
     return "";
 }
 
-std::string problem_message(const Session& f) {
+std::string problem_message(const LoadCellSession& f) {
     switch (f.problem()) {
     case Problem::None:
         break;

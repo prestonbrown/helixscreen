@@ -6,21 +6,21 @@
 
 namespace helix::load_cell {
 
-nlohmann::json Session::config_objects() const {
+nlohmann::json LoadCellSession::config_objects() const {
     return nlohmann::json::object();
 }
 
-void Session::read_config(const nlohmann::json& /*status*/) {}
+void LoadCellSession::read_config(const nlohmann::json& /*status*/) {}
 
-void Session::line(std::string_view /*text*/) {}
+void LoadCellSession::line(std::string_view /*text*/) {}
 
-void Session::begin() {
+void LoadCellSession::begin() {
     if (stage_ == Stage::Setup) {
         stage_ = Stage::Empty;
     }
 }
 
-void Session::saved(bool ok, const std::string& error) {
+void LoadCellSession::saved(bool ok, const std::string& error) {
     if (stage_ != Stage::Saving || ok) {
         return;
     }
@@ -29,7 +29,7 @@ void Session::saved(bool ok, const std::string& error) {
     error_ = error;
 }
 
-void Session::verified(bool calibrated) {
+void LoadCellSession::verified(bool calibrated) {
     if (stage_ != Stage::Saving) {
         return;
     }
@@ -37,7 +37,7 @@ void Session::verified(bool calibrated) {
     problem_ = calibrated ? Problem::None : Problem::StillUncalibrated;
 }
 
-Actions Session::leave() {
+Actions LoadCellSession::leave() {
     // A save under way finishes on its own: its next answer may still ask for a config save.
     if (stage_ == Stage::Saving) {
         return {};
@@ -48,7 +48,7 @@ Actions Session::leave() {
     return a;
 }
 
-Actions Session::end(EndReason reason) {
+Actions LoadCellSession::end(EndReason reason) {
     // A save under way owns the outcome; the printer may restart during it.
     if (stage_ == Stage::Saving || stage_ == Stage::Saved || stage_ == Stage::Ended) {
         return {};
@@ -58,11 +58,11 @@ Actions Session::end(EndReason reason) {
     return leave();
 }
 
-Actions Session::job_started() {
+Actions LoadCellSession::job_started() {
     return end(EndReason::JobStarted);
 }
 
-Actions Session::connection_lost() {
+Actions LoadCellSession::connection_lost() {
     Actions a = end(EndReason::Interrupted);
     // What was open on the printer does not outlive it, and nothing can be sent.
     a.cancel.clear();

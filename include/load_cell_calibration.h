@@ -3,9 +3,9 @@
 
 // Load cell calibration for any firmware: what a printer's load cell reports, and one
 // calibration as events in and commands out. No UI, no I/O; LoadCellRunner sends what a
-// Session returns and load_cell_overlay.xml draws it.
+// LoadCellSession returns and load_cell_overlay.xml draws it.
 //
-// A firmware is one Provider row in src/printer/load_cell_providers.cpp and one Session
+// A firmware is one Provider row in src/printer/load_cell_providers.cpp and one LoadCellSession
 // subclass (include/load_cell_klipper.h). Everything else asks the functions here and never
 // names a firmware's object, command or config key.
 
@@ -68,9 +68,9 @@ struct Actions {
 
 /// One calibration run. The base owns what every firmware shares: the stages, a run that
 /// ends early, and how a save comes back.
-class Session {
+class LoadCellSession {
   public:
-    virtual ~Session() = default;
+    virtual ~LoadCellSession() = default;
 
     [[nodiscard]] Stage stage() const {
         return stage_;
@@ -142,6 +142,6 @@ class Session {
 /// 0 when the printer has no load cell this app calibrates.
 [[nodiscard]] int suggested_grams(const nlohmann::json& status);
 /// A run for this printer, or null when it has no load cell this app calibrates.
-[[nodiscard]] std::unique_ptr<Session> make_session(const PrinterDiscovery& hw);
+[[nodiscard]] std::unique_ptr<LoadCellSession> make_session(const PrinterDiscovery& hw);
 
 } // namespace helix::load_cell

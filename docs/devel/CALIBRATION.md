@@ -55,7 +55,7 @@ distance, skew and shrinkage and the test cube have sections below. The end-user
 | `include/rotation_distance_flow.h`, `src/calibration/rotation_distance_flow.cpp` | `rotation_distance::Flow`: events in, actions out |
 | `include/rotation_distance_runner.h`, `src/ui/calibration/rotation_distance_runner.cpp` | `RotationDistanceRunner`: applies the flow's actions, owns the heat and the save, publishes `rot_dist_*` |
 | `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `src/ui/calibration/ui_rotation_distance_sketch.cpp` | Calibration -> Rotation distance |
-| `include/load_cell_calibration.h`, `src/calibration/load_cell_session.cpp` | `load_cell::Session`: one run as events in, actions out, for any firmware |
+| `include/load_cell_calibration.h`, `src/calibration/load_cell_session.cpp` | `load_cell::LoadCellSession`: one run as events in, actions out, for any firmware |
 | `src/printer/load_cell_providers.cpp` | One row per firmware that calibrates a load cell: its status object and the weight to fetch |
 | `include/load_cell_klipper.h`, `src/calibration/load_cell_klipper.cpp` | `KlipperSession`: Klipper's commands, its two console answers, and the direct write |
 | `include/load_cell_runner.h`, `src/ui/calibration/load_cell_runner.cpp`, `src/ui/calibration/ui_load_cell_overlay.cpp`, `ui_xml/load_cell_overlay.xml` | Calibration -> Load cell |
@@ -1015,7 +1015,7 @@ bed, then `CALIBRATE GRAMS=n` with a known weight. Klipper refuses to home Z unt
 Nothing on the screen moves an axis or heats.
 
 **Firmwares.** Only Klipper's and Kalico's `[load_cell_probe]` has a row today. Another one is a
-`Provider` row plus a `Session` subclass; the runner, the screen, homing and the catalog ask
+`Provider` row plus a `LoadCellSession` subclass; the runner, the screen, homing and the catalog ask
 `load_cell::` and never name a firmware. FlashForge's AD5M and AD5X have no row: their load cell
 sits behind its own controller (`H1` tares it, and `H2 S500` calibrates it with a fixed 500 g over
 the AD5X's serial line), and the AD5M mods (Forge-X, zmod) show no command that sends the second from Klipper.

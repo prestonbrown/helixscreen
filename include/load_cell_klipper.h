@@ -39,7 +39,7 @@ struct CalibrationReply {
 /// is absent or one number. A printer that reads each channel on its own holds a list.
 [[nodiscard]] bool holds_single_tare(const nlohmann::json& value);
 
-class KlipperSession : public Session {
+class KlipperSession : public LoadCellSession {
   public:
     /// Whether the config's reference_tare_counts takes one number. Unset means no, so a
     /// value that could not be read is never overwritten.

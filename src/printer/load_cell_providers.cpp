@@ -30,7 +30,7 @@ struct Provider {
     int grams;
     int grams_per_channel;
 #if !defined(HELIX_PLATFORM_ESP32)
-    std::unique_ptr<Session> (*make)();
+    std::unique_ptr<LoadCellSession> (*make)();
 #endif
 };
 
@@ -39,7 +39,9 @@ constexpr Provider kProviders[] = {
     // of 1% of the sensor's range holds: 3.1 kg on the 300 kg cells under a bed.
     {"load_cell_probe", "is_calibrated", "reference_tare_counts", 1000, 3500,
 #if !defined(HELIX_PLATFORM_ESP32)
-     []() -> std::unique_ptr<Session> { return std::make_unique<klipper::KlipperSession>(); }
+     []() -> std::unique_ptr<LoadCellSession> {
+         return std::make_unique<klipper::KlipperSession>();
+     }
 #endif
     },
 };
@@ -93,7 +95,7 @@ int suggested_grams(const nlohmann::json& status) {
     return 0;
 }
 
-std::unique_ptr<Session> make_session(const PrinterDiscovery& hw) {
+std::unique_ptr<LoadCellSession> make_session(const PrinterDiscovery& hw) {
 #if !defined(HELIX_PLATFORM_ESP32)
     if (const Provider* p = provider_of(hw)) {
         return p->make();
