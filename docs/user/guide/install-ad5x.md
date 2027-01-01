@@ -54,6 +54,7 @@ Then the Home screen appears. Worth doing first:
 
 - **Check the version** in **Settings > Help & About > About**.
 - **Look at the IFS**, the four-spool filament system, on the Filament screen. Lane colors and materials live on the printer: a change from the printer's own color menu shows in HelixScreen, and a change made in HelixScreen is written to the printer. See [Filament Management](filament.md).
+- **Using OrcaSlicer?** Set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Run a bed mesh** from **Controls > Bed Mesh** (see [Calibration](calibration.md#bed-mesh)).
 
 ---

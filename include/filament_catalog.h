@@ -91,6 +91,18 @@ class FilamentCatalog {
      * neither has a usable id of its own (orca_id_for()). Thread-safe.
      */
     static std::string generic_orca_id_for(std::string_view material, std::string_view match_type);
+    /**
+     * @brief Orca's preset `filament_id` for the product a spool's own name spells out
+     *
+     * Spoolman names a spool after its color too: @p brand "Elegoo" and @p name
+     * "White Rapid PLA+" are the bundled product Elegoo Rapid PLA+. The brand
+     * and plain color words (is_derived_color_name()) at either end are set
+     * aside; any other word left over ("Galaxy Black") means no match. "" then,
+     * or when the product's type is neither @p material nor @p match_type, or
+     * it has no usable id (orca_id_for()). Thread-safe.
+     */
+    static std::string orca_id_for_name(std::string_view brand, std::string_view name,
+                                        const std::string& material, const std::string& match_type);
     /// The map orca_id_for() serves, from explicit paths (tests). An overlay
     /// entry for a built-in id replaces its Orca id, with none when it carries none.
     static std::unordered_map<std::string, std::string>

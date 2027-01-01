@@ -476,6 +476,43 @@ TEST_CASE("QIDI Box a restart compares against the fingerprint the record carrie
     }
 }
 
+// OrcaSlicer's Moonraker agent reads lane_data alone.
+TEST_CASE("QIDI Box slots nobody edited reach lane_data", "[ams][qidi_box]") {
+    MockPrinter printer;
+    const auto lane1 = [&] { return printer.client.mock_db_get("lane_data", "lane1"); };
+    helix::test::RegisteredWired<AmsBackendQidi> box(&printer.api);
+    QidiBoxTestAccess::start_load(*box);
+    const auto poll = [&](const json& vars) {
+        fire_vars(*box, vars);
+        QidiBoxTestAccess::poll_lane_records(*box);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    QidiBoxTestAccess::apply_filas_list(*box, kStockFilasExcerpt);
+
+    poll({{"slot0", 1}, {"filament_slot0", 11}, {"color_slot0", 18}, {"vendor_slot0", 1}});
+    REQUIRE(lane1().is_object());
+    CHECK(lane1()["material"] == "ABS");
+    CHECK(lane1()["color"] == "#FF362D");
+    CHECK(lane1()["lane"] == "0");
+    CHECK(lane1()["helix_firmware_copy"] == true);
+    CHECK(printer.client.mock_db_get("lane_data", "lane2").is_null());
+
+    // An id no table explains leaves the copy; a slot that empties takes it back.
+    poll({{"filament_slot0", 99}});
+    CHECK(lane1().is_object());
+    poll({{"slot0", 0}, {"filament_slot0", 11}});
+    CHECK(lane1().is_null());
+
+    // An edit is the user's record, and no poll replaces it.
+    helix::ams::FilamentSlotOverride edited;
+    edited.material = "ABS";
+    edited.brand = "Polymaker";
+    printer.client.mock_db_set("lane_data", "lane1", helix::ams::to_lane_data_record(0, edited));
+    poll(json::object());
+    poll({{"slot0", 1}});
+    CHECK(lane1()["vendor_name"] == "Polymaker");
+}
+
 // A start opens a new lane record store, which frees the one before it. The
 // tracker's baseline sink runs inline on every Baseline and Unchanged
 // observation and outlives that start, so it must follow the backend's pointer

@@ -81,6 +81,7 @@ HelixScreen starts as soon as the installer finishes. The Centauri Carbon releas
 Then the Home screen appears. Worth doing first:
 
 - **Slice with the COSMOS printer profile.** Elegoo's stock start G-code calls `M729`, which COSMOS treats as an emergency stop: a file sliced with the stock profile halts the printer as soon as it starts, and Klipper needs a `FIRMWARE_RESTART`. COSMOS 26.08 shows "Use COSMOS OrcaSlicer profile (or COSMOS start/end machine gcode)"; 26.07 shows "Use COSMOS start/end machine gcode". Re-slice with the COSMOS OrcaSlicer profile, whose start G-code is one `PRINT_START EXTRUDER=... BED=... CHAMBER=...` line.
+- **Using OrcaSlicer?** Set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Check the version** in **Settings > Help & About > About**.
 - **Reboot and shut down from HelixScreen**, not from Mainsail or Fluidd. HelixScreen powers the printer down itself and works on every COSMOS version; Mainsail and Fluidd ask Moonraker, which on COSMOS stable fails with a `sudo` error because COSMOS has no `sudo`.
 

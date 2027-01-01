@@ -69,7 +69,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Bambu AMS, ACE and BMCU units on AFC** - drawn as the unit they are, with drying from the screen. Bambu AMS has not been tried on real hardware yet.
 - **Find a spool faster** - the Filament panel searches, filters by material and picks in one tap, and lists show Spoolman's color names.
 - **What's left on each spool** - the filament picture shows the grams or length left when there is room.
-- **OrcaSlicer sync** - OrcaSlicer sees ACE slots nobody edited and materials its library does not have.
+- **OrcaSlicer sync** - OrcaSlicer sees ACE and QIDI Box slots nobody edited, materials its library does not have, and the exact product when a Spoolman spool is named after it.
 
 **Tool changers**
 

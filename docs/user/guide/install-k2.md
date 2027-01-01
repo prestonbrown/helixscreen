@@ -67,6 +67,7 @@ The setup wizard starts on the touchscreen when the installer finishes. The K2 r
 Then the Home screen appears. Worth doing first:
 
 - **Check the CFS.** With a CFS attached, its spools show on the Filament screen and the printer picture shows the CFS on top. Without one, the K2 is a single-spool printer and Load and Unload use the printer's own external-spool routines. See [Filament Management](filament.md).
+- **Using OrcaSlicer with a CFS?** Change your printer profile's **Printer Agent** from **CrealityPrint** to **Moonraker**, so Orca gets your external spool and the exact products you picked. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Decide on spaghetti detection** in **Settings > Safety & Alerts** (see Read This First above).
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 

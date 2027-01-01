@@ -4,6 +4,8 @@ How to run HelixScreen on the Creality Sonic Pad, the standalone 7" touchscreen 
 
 > **SonicPad-Debian only.** HelixScreen is tested only on [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), which replaces Creality's stock OpenWrt image with Debian 11 (bullseye). Creality's stock Sonic Pad firmware is a cut-down OpenWrt build that lacks what the installer relies on (systemd, package tools, archive tools). On stock firmware, flash SonicPad-Debian first.
 
+> **Easy installer:** the [easy installer](https://helixscreen.org/installer/) has not been tried on a Sonic Pad. Install from a terminal, as below.
+
 ## What You Need
 
 - A Creality Sonic Pad running [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), on your network.
@@ -47,6 +49,7 @@ HelixScreen starts when the installer finishes, and the full setup wizard runs, 
 See [Getting Started](getting-started.md) for each wizard step. Worth doing first:
 
 - **Check that brightness works** in **Settings > Display**. If the slider or screen dimming does nothing, see [Notes](#notes).
+- **Using OrcaSlicer?** Set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 
 ---

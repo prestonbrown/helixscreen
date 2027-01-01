@@ -46,7 +46,7 @@ Files you slice in OrcaSlicer can be sent straight to your printer over the netw
 In OrcaSlicer:
 
 1. Open **Printer Settings** (the gear next to your printer profile), then **Connection** (or the printer/network icon in the device area).
-2. Set the host type to **Moonraker (Klipper)**.
+2. Set the host type to **Moonraker (Klipper)**. This sends prints only; to sync spools too, also set [Printer Agent](orca-filament-sync.md#set-printer-agent-to-moonraker).
 3. Enter your printer's address, the same IP or hostname your printer's web interface (Mainsail or Fluidd) uses, for example `http://192.168.1.50` or `http://myprinter.local`.
 4. **API key** (only if your Moonraker requires one): paste the key from your Moonraker config. Most home setups can leave this blank on OrcaSlicer 2.5. On 2.4, a blank key breaks filament sync even though uploads work; see [Troubleshooting](../TROUBLESHOOTING.md#orcaslicer-doesnt-pick-up-your-slot-colors-or-materials).
 5. Click **Test**. OrcaSlicer confirms it can reach the printer.

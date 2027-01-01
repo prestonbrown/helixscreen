@@ -84,7 +84,7 @@ types every supported Orca release carries.
 | `helix_translucent` | `FilamentSlotOverride::translucent` beside a `color`, omitted while the record states none; read back with an 8-digit `color` below `FF` alpha as the other spelling (`docs/devel/COLOR_SWATCHES.md` § "Translucent filament") |
 | `material`, `filament_type` | the Orca match string and the precise type |
 | `vendor_name`, `name` | brand and product name |
-| `spool_id`, `spoolman_filament_id`, `filament_id` | numbers or `null`; `filament_id` is the linked spool's Orca id, else one the catalog records for the picked product, else the material family's Generic preset (`FilamentCatalog::generic_orca_id_for`: the bundled `Generic <type>` product, else `Generic <orca_match_type>`), else `null`; `helix_filament_id_source` says `"spoolman"` or `"generic"` for the first and third |
+| `spool_id`, `spoolman_filament_id`, `filament_id` | numbers or `null`; `filament_id` is the linked spool's Orca id, else one the catalog records for the picked product or, with none picked, for the one the brand and name spell out (`FilamentCatalog::orca_id_for_name`), else the material family's Generic preset (`FilamentCatalog::generic_orca_id_for`: the bundled `Generic <type>` product, else `Generic <orca_match_type>`), else `null`; `helix_filament_id_source` says `"spoolman"` or `"generic"` for the first and third |
 | `spool` | `{"tracker": "local", "id": "<number>"}` when the lane is linked to a spool of the printer's own registry (§7 "Registry spools"), with `spool_id` `null`; omitted otherwise. Read only in that shape, and only when the record states no `spool_id` (`src/printer/local_spool_ref.cpp#parse_local_ref`) |
 | `bed_temp`, `nozzle_temp` | numbers resolved from the material at write time, or `null` |
 | `remaining_weight_g`, `total_weight_g` | numbers or `null` |
@@ -404,7 +404,7 @@ is never queued.
 
 ### Firmware copies
 
-A backend whose `publishes_firmware_copies()` is true (ACE) also publishes the lanes
+A backend whose `publishes_firmware_copies()` is true (ACE, QIDI Box) also publishes the lanes
 nobody edited, so OrcaSlicer sees them. `helix_firmware_copy` under HelixScreen's own
 `writer` marks such a record (`is_firmware_copy()`), and
 `parse_namespace_document()`, which every reader of the namespace goes through, keeps

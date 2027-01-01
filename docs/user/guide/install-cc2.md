@@ -4,6 +4,8 @@
 
 The Centauri Carbon 2 (and the Centauri Carbon 2 Combo with its CANVAS four-color unit) can run HelixScreen the same way as the original [Centauri Carbon](install-cc1.md): flash the community [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, then install HelixScreen on top of it.
 
+> **Easy installer:** the [easy installer](https://helixscreen.org/installer/) has not been tried on a Centauri Carbon 2. Install from a terminal, as below.
+
 ## Before You Flash COSMOS
 
 - **COSMOS support for the CC2 is new.** It arrived in COSMOS 26.10.0, whose CC2 installers were withdrawn because of a case that could brick the printer; they returned in 26.10.1. Install 26.10.1 or newer, never a withdrawn installer.
@@ -30,6 +32,7 @@ If HelixScreen doesn't start on the built-in screen, uninstall it as the Centaur
 HelixScreen recognizes a Centauri Carbon 2 on COSMOS by the printer's own COSMOS configuration. If it picks the wrong model, change it in the [Printer Manager](printer-manager.md).
 
 - **Slice with the COSMOS printer profile.** As on the Centauri Carbon, COSMOS stops the printer on Elegoo's stock start G-code.
+- **Using OrcaSlicer?** Set your printer profile's **Printer Agent** to **Moonraker**, or your spools will not sync. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **CANVAS:** on a Combo with CANVAS turned on in COSMOS, the four lanes appear in the Filament System panel. See [Elegoo CANVAS](filament.md#elegoo-canvas).
 
 ## See Also

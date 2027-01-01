@@ -67,12 +67,13 @@ A K2 with no CFS attached shows no slots by design: it is a single-spool printer
 
 **Causes and fixes:**
 
-1. **OrcaSlicer 2.4 with a blank API key.** OrcaSlicer 2.4 (reported on 2.4.2) sends a placeholder API key when the field is empty. A Moonraker that relies on `trusted_clients` rejects it with `401 Invalid API Key`, and the filament sync fails without saying so. Either upgrade to OrcaSlicer 2.5, which sends no key when the field is empty, or put your real Moonraker API key in OrcaSlicer's printer connection settings. Run this from a machine Moonraker already trusts to print the key:
+1. **Printer Agent is not set to Moonraker.** This is the usual cause. Most Orca printer profiles start on an agent that reads no spools. **Host Type** is a different setting. See [Set Printer Agent to Moonraker](../guide/orca-filament-sync.md#set-printer-agent-to-moonraker).
+2. **OrcaSlicer 2.4 with a blank API key.** OrcaSlicer 2.4 (reported on 2.4.2) sends a placeholder API key when the field is empty. A Moonraker that relies on `trusted_clients` rejects it with `401 Invalid API Key`, and the filament sync fails without saying so. Either upgrade to OrcaSlicer 2.5, which sends no key when the field is empty, or put your real Moonraker API key in OrcaSlicer's printer connection settings. Run this from a machine Moonraker already trusts to print the key:
    ```bash
    curl -s http://<printer-ip>:7125/access/api_key
    ```
-2. **OrcaSlicer older than 2.3.2.** Older releases don't read slot info from the printer at all. Upgrade.
-3. **The slot has no spool info yet.** OrcaSlicer only gets what HelixScreen has. Set the material and color under the slot's **Edit Spool** first.
+3. **OrcaSlicer older than 2.3.2.** Older releases don't read slot info from the printer at all. Upgrade.
+4. **The slot has no spool info yet.** OrcaSlicer only gets what HelixScreen has. Set the material and color under the slot's **Edit Spool** first.
 
 A material OrcaSlicer has no family for, such as PEEK, can arrive as another filament. Check the preset before slicing. See [Filament Sync with OrcaSlicer](../guide/orca-filament-sync.md).
 

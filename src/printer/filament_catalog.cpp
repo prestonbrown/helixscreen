@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "filament_catalog.h"
 
+#include "color_utils.h"
 #include "core/data_root_resolver.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
@@ -452,6 +453,61 @@ std::string FilamentCatalog::generic_orca_id_for(std::string_view material,
     if (std::string id = orca_id_for(bundled_product_id("Generic", material)); !id.empty())
         return id;
     return orca_id_for(bundled_product_id("Generic", match_type));
+}
+
+namespace {
+/// @p word as is_derived_color_name() spells it: "GREY" is "Gray".
+std::string color_word(std::string_view word) {
+    std::string out;
+    for (const unsigned char c : word)
+        out.push_back(static_cast<char>(out.empty() ? std::toupper(c) : std::tolower(c)));
+    return out == "Grey" ? "Gray" : out;
+}
+} // namespace
+
+std::string FilamentCatalog::orca_id_for_name(std::string_view brand, std::string_view name,
+                                              const std::string& material,
+                                              const std::string& match_type) {
+    if (brand.empty() || material.empty())
+        return {};
+    if (name.size() > brand.size() && name[brand.size()] == ' ' &&
+        tio::equals_ignore_case(name.substr(0, brand.size()), brand))
+        name.remove_prefix(brand.size() + 1);
+
+    std::vector<std::string_view> words;
+    for (size_t at = 0; (at = name.find_first_not_of(' ', at)) != std::string_view::npos;) {
+        const size_t end = std::min(name.find(' ', at), name.size());
+        words.push_back(name.substr(at, end - at));
+        at = end;
+    }
+    const auto join = [&](size_t from, size_t to, bool as_color) {
+        std::string out;
+        for (size_t i = from; i < to; ++i) {
+            if (!out.empty())
+                out.push_back(' ');
+            out += as_color ? color_word(words[i]) : std::string(words[i]);
+        }
+        return out;
+    };
+    const auto product = [&](size_t from, size_t to) -> std::string {
+        const std::string id = bundled_product_id(brand, join(from, to, false));
+        const bool same_material = facts_for(id, material) || facts_for(id, match_type);
+        return same_material ? orca_id_for(id) : std::string{};
+    };
+
+    // The most words first: a product may carry a color word in its own name.
+    if (std::string id = product(0, words.size()); !id.empty())
+        return id;
+    for (size_t cut = 1; cut < words.size(); ++cut) {
+        if (helix::is_derived_color_name(join(0, cut, true)))
+            if (std::string id = product(cut, words.size()); !id.empty())
+                return id;
+        const size_t keep = words.size() - cut;
+        if (helix::is_derived_color_name(join(keep, words.size(), true)))
+            if (std::string id = product(0, keep); !id.empty())
+                return id;
+    }
+    return {};
 }
 
 std::map<std::string, std::string> FilamentCatalog::load_user_orca_type_map() {

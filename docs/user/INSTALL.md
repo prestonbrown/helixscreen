@@ -19,11 +19,48 @@ If you are a developer building from source, see [DEVELOPMENT.md](../devel/DEVEL
 | A Linux desktop or laptop, with HelixScreen in a window | [Linux Desktop](guide/install-linux-desktop.md) |
 | A home server, NAS or Unraid box, with HelixScreen in a browser | [Docker](guide/install-docker.md) |
 
-If you would rather not use a terminal, the desktop [easy installer](#easy-installer-desktop-app) for Windows, macOS and Linux handles many of these printers.
+**No terminal needed on many of these printers:** the [easy installer](#easy-installer-desktop-app), a desktop app for Windows, macOS and Linux, installs HelixScreen for you.
 
 ---
 
 ## Quick Start
+
+There are two ways to install. Both give you the same HelixScreen.
+
+| | Good for | Which printers |
+|---|---|---|
+| **[Easy installer](#easy-installer-desktop-app)** | Anyone who would rather not use a terminal | The ones in [its table](#what-the-easy-installer-can-do-for-each-printer) |
+| **[Command line](#from-the-command-line)** | Anyone comfortable with SSH | Every supported printer |
+
+### Easy installer (desktop app)
+
+The HelixScreen easy installer runs on a Windows, macOS or Linux computer. [Download it](https://helixscreen.org/installer/), switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one. A new install takes the newest stable release, and an update follows the channel you are on.
+
+**Opening it the first time:**
+
+- **macOS** (universal `.dmg`, signed and notarized by Apple): macOS asks once whether to open an app downloaded from the internet. Click **Open**. If macOS asks to let the app find devices on your local network, click **Allow**.
+- **Windows** (`.exe` or `.msi`, not signed): at "Windows protected your PC", click **More info**, then **Run anyway**.
+- **Linux** (`.AppImage`, `.deb` or `.rpm`, for x86-64 and ARM64): install or run it as you would any other package of that kind.
+
+The `.dmg`, `.exe` and `.AppImage` copies update themselves. A copy installed from a `.msi`, `.deb` or `.rpm` tells you when a new version is out, and you install it over the old one from the [download page](https://helixscreen.org/installer/).
+
+#### What the easy installer can do for each printer
+
+| Printer | Install | Update | Remove | Back up / restore a backup |
+|---------|---------|--------|--------|----------------------------|
+| [Klipper host](guide/install-generic.md#with-the-easy-installer) on a 64-bit or 32-bit ARM board (not x86) | Yes | Yes | Yes | Yes / Yes |
+| [QIDI Q2, Max 4, Plus 5](guide/install-qidi.md#with-the-easy-installer) | Yes | Yes | Yes | Yes / Yes |
+| [Creality K1, K1C, K1 Max](guide/install-k1.md#with-the-easy-installer) already on Simple AF or rooted with Moonraker | Yes | Yes | Yes | Yes / Yes |
+| [Creality K2, K2 Plus, K2 Pro](guide/install-k2.md#with-the-easy-installer) | No | Yes | No | No / No |
+| [Flashforge Adventurer 5M, 5M Pro](guide/install-ad5m.md#with-the-easy-installer) on Forge-X | No | Yes | Yes | Yes / No |
+| [Elegoo Centauri Carbon](guide/install-cc1.md#with-the-easy-installer) on OpenCentauri COSMOS | Yes | Yes | Yes | Yes / Yes |
+| [Flashforge Adventurer 5X](guide/install-ad5x.md#with-the-easy-installer) on ZMOD 1.7.5 or newer | Yes | Yes | Switches back to the printer's own screen; HelixScreen stays installed | Yes / Yes |
+| [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod 1.7.5 or newer | Yes | Yes | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
+| [BigTreeTech K-Touch](guide/install-esp32.md#with-the-easy-installer), over USB | Yes | Yes | No | No / No |
+
+Before it removes HelixScreen, the app backs up the printer's print history, settings and config. You can choose to continue without that backup.
+
+A printer the app recognizes but cannot handle gets a link to the guide that says what works instead. See [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md).
 
 ### From the command line
 
@@ -43,41 +80,11 @@ Some printers have no `curl`, or no secure download support at all. Their instal
 
 After installing, the [setup wizard](guide/getting-started.md#first-time-setup) appears on the screen.
 
-### Easy installer (desktop app)
-
-The HelixScreen easy installer runs on a Windows, macOS or Linux computer. [Download it](https://helixscreen.org/installer/), switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one. A new install takes the newest stable release, and an update follows the channel you are on.
-
-**Opening it the first time:**
-
-- **macOS** (universal `.dmg`, signed and notarized by Apple): macOS asks once whether to open an app downloaded from the internet. Click **Open**. If macOS asks to let the app find devices on your local network, click **Allow**.
-- **Windows** (`.exe` or `.msi`, not signed): at "Windows protected your PC", click **More info**, then **Run anyway**.
-- **Linux** (`.AppImage`, `.deb` or `.rpm`, for x86-64 and ARM64): install or run it as you would any other package of that kind.
-
-The `.dmg`, `.exe` and `.AppImage` copies update themselves. A copy installed from a `.msi`, `.deb` or `.rpm` tells you when a new version is out, and you install it over the old one from the [download page](https://helixscreen.org/installer/).
-
-**What it can do for each printer:**
-
-| Printer | Install | Update | Remove | Back up / restore a backup |
-|---------|---------|--------|--------|----------------------------|
-| [Klipper host](guide/install-generic.md#with-the-easy-installer) on a 64-bit or 32-bit ARM board (not x86) | Yes | Yes | Yes | Yes / Yes |
-| [QIDI Q2, Max 4, Plus 5](guide/install-qidi.md#with-the-easy-installer) | Yes | Yes | Yes | Yes / Yes |
-| [Creality K1, K1C, K1 Max](guide/install-k1.md#with-the-easy-installer) already on Simple AF or rooted with Moonraker | Yes | Yes | Yes | Yes / Yes |
-| [Creality K2, K2 Plus, K2 Pro](guide/install-k2.md#with-the-easy-installer) | No | Yes | No | No / No |
-| [Flashforge Adventurer 5M, 5M Pro](guide/install-ad5m.md#with-the-easy-installer) on Forge-X | No | Yes | Yes | Yes / No |
-| [Elegoo Centauri Carbon](guide/install-cc1.md#with-the-easy-installer) on OpenCentauri COSMOS | Yes | Yes | Yes | Yes / Yes |
-| [Flashforge Adventurer 5X](guide/install-ad5x.md#with-the-easy-installer) on ZMOD 1.7.5 or newer | Yes | Yes | Switches back to the printer's own screen; HelixScreen stays installed | Yes / Yes |
-| [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod 1.7.5 or newer | Yes | Yes | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
-| [BigTreeTech K-Touch](guide/install-esp32.md#with-the-easy-installer), over USB | Yes | Yes | No | No / No |
-
-Before it removes HelixScreen, the app backs up the printer's print history, settings and config. You can choose to continue without that backup.
-
-A printer the app recognizes but cannot handle gets a link to the guide that says what works instead. See [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md).
-
 ---
 
 ## Which printer are you installing on?
 
-The command above works on every supported printer, but each family has its own prerequisites, install location, and service commands. Your printer's guide has all of them:
+The command line works on every supported printer, and the easy installer on many of them. Each family has its own prerequisites, install location, and service commands. Your printer's guide has all of them:
 
 | Printer | Install guide |
 |---------|---------------|
