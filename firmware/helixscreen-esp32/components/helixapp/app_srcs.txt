@@ -865,6 +865,7 @@ src/ui/ui_work_counter.cpp
 src/ui/printers/ui_nav_printer_badge.cpp
 src/ui/components/ui_navbar_button.cpp
 src/ui/filament/ui_new_filament_overlay.cpp
+src/ui/notify/ui_low_storage_notice.cpp
 src/ui/notify/ui_notification.cpp
 src/ui/notify/ui_notification_badge.cpp
 src/ui/notify/ui_notification_history.cpp

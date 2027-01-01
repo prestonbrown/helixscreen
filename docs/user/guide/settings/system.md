@@ -42,7 +42,17 @@ The same readings can sit on the home screen as the [Host Health widget](../home
 
 Shows what fills your printer's storage, and lets you clear out what is safe to delete. Tap **Storage** to open it.
 
-The top of the page shows how much space is free, with a bar for how full the storage is. Below it, one line per kind of file, with how much space it takes:
+The top of the page shows how much space is free, with a bar for how full the storage is.
+
+**Low storage warning** tells you once when free space drops below the limit you pick: Off, Automatic (the default), 250 MB, 500 MB, 1 GB, 2 GB or 5 GB. Automatic is 500 MB, or 10% of the storage if that is smaller.
+
+- A short notice appears with a **View** button that opens this page, and stays in notification history.
+- Under 100 MB free, a second, stronger warning says so. Uploads from the screen are refused there.
+- Nothing appears while a print is running or paused; it waits until the print ends.
+- It comes back only after free space has recovered past the limit by a tenth, then dropped again.
+- Each printer has its own setting. Off turns off both warnings.
+
+Below it, one line per kind of file, with how much space it takes:
 
 | Line | What it is | Clean up |
 |------|------------|----------|

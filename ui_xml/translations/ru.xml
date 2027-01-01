@@ -143,6 +143,7 @@
   <translation tag="0 slots" ru="0 слотов"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" ru="0.4-2мм для директа, 4-6мм для боудена"/>
   <translation tag="0°" ru="0°"/>
+  <translation tag="1 GB" ru="1 ГБ"/>
   <translation tag="1 Hardware Issue" ru="1 проблема с оборудованием"/>
   <translation tag="1 Issue Detected" ru="Обнаружена 1 проблема"/>
   <translation tag="1 day ago" ru="1 день назад"/>
@@ -183,6 +184,7 @@
   <translation tag="15 seconds" ru="15 секунд"/>
   <translation tag="180°" ru="180°"/>
   <translation tag="180° Upside Down" ru="180° вверх ногами"/>
+  <translation tag="2 GB" ru="2 ГБ"/>
   <translation tag="2 min" ru="2 мин"/>
   <translation tag="2 minutes" ru="2 минуты"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" ru="2. В PRINT_START после парковки и зондирования, но до вашего шага построения сетки, добавьте строку:"/>
@@ -198,6 +200,7 @@
   <translation tag="24 Hour" ru="24-часовой"/>
   <translation tag="24-hour" ru="24-часовой"/>
   <translation tag="24H" ru="24 Ч"/>
+  <translation tag="250 MB" ru="250 МБ"/>
   <translation tag="270°" ru="270°"/>
   <translation tag="270° Clockwise" ru="270° по часовой стрелке"/>
   <translation tag="2D Heatmap" ru="2D тепловая карта"/>
@@ -217,8 +220,10 @@
   <translation tag="3MF conversions" ru="Преобразования 3MF"/>
   <translation tag="4. Paper should move but with resistance" ru="4. Бумага должна двигаться, но с сопротивлением"/>
   <translation tag="4. Repeat until bed is level" ru="4. Повторяйте, пока стол не выровняется"/>
+  <translation tag="5 GB" ru="5 ГБ"/>
   <translation tag="5 min" ru="5 мин"/>
   <translation tag="5 minutes" ru="5 минут"/>
+  <translation tag="500 MB" ru="500 МБ"/>
   <translation tag="50W" ru="50W"/>
   <translation tag="5V" ru="5V"/>
   <translation tag="60 seconds" ru="60 секунд"/>
@@ -3354,6 +3359,7 @@
   <translation tag="Loud at times." ru="Временами громко."/>
   <translation tag="Low" ru="Низкая"/>
   <translation tag="Low Memory" ru="Мало памяти"/>
+  <translation tag="Low storage warning" ru="Предупреждать о нехватке места"/>
   <translation tag="Lower" ru="Опустить"/>
   <translation tag="Lower bed" ru="Опустить стол"/>
   <translation tag="Lower belt" ru="Нижний ремень"/>
@@ -4517,6 +4523,8 @@
   <translation tag="Printer recognized" ru="Принтер распознан"/>
   <translation tag="Printer reconnected before the save finished" ru="Принтер переподключился до завершения сохранения"/>
   <translation tag="Printer status unknown" ru="Состояние принтера неизвестно"/>
+  <translation tag="Printer storage is almost full: {} free" ru="Память принтера почти заполнена: свободно {}"/>
+  <translation tag="Printer storage is low: {} free" ru="В памяти принтера мало места: свободно {}"/>
   <translation tag="Printer type mismatch" ru="Несоответствие типа принтера"/>
   <translation tag="Printer:" ru="Принтер:"/>
   <translation tag="Printer: " ru="Принтер: "/>
@@ -7172,6 +7180,7 @@
   <translation tag="Warning" ru="Предупреждение"/>
   <translation tag="Warnings &amp; errors" ru="Предупреждения и ошибки"/>
   <translation tag="Warns if a file is for another plate" ru="Предупреждает, если файл нарезан для другой пластины"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." ru="Предупреждает, когда заканчивается свободное место. Авто: 500 МБ или 10 % небольшого хранилища."/>
   <translation tag="Watch" ru="Следить"/>
   <translation tag="Watch and control this screen from a browser" ru="Просмотр и управление этим экраном из браузера"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." ru="Следите на экране состояния печати. Этот экран вернётся по окончании."/>

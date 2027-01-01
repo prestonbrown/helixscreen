@@ -104,6 +104,7 @@
   <translation tag="0 slots" nl="0 slots"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" nl="0,4-2 mm direct drive, 4-6 mm bowden"/>
   <translation tag="0°" nl="0°"/>
+  <translation tag="1 GB" nl="1 GB"/>
   <translation tag="1 Hardware Issue" nl="1 hardwareprobleem"/>
   <translation tag="1 Issue Detected" nl="1 probleem gevonden"/>
   <translation tag="1 day ago" nl="1 dag geleden"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" nl="15 seconden"/>
   <translation tag="180°" nl="180°"/>
   <translation tag="180° Upside Down" nl="180° ondersteboven"/>
+  <translation tag="2 GB" nl="2 GB"/>
   <translation tag="2 min" nl="2 min"/>
   <translation tag="2 minutes" nl="2 minuten"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" nl="2. Voeg in PRINT_START, na homen en proben en vóór je eigen mesh-stap, deze regel toe:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" nl="24-uurs"/>
   <translation tag="24-hour" nl="24-uurs"/>
   <translation tag="24H" nl="24U"/>
+  <translation tag="250 MB" nl="250 MB"/>
   <translation tag="270°" nl="270°"/>
   <translation tag="270° Clockwise" nl="270° rechtsom"/>
   <translation tag="2D Heatmap" nl="2D-heatmap"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" nl="3MF-conversies"/>
   <translation tag="4. Paper should move but with resistance" nl="4. Het papier moet kunnen bewegen, maar met weerstand"/>
   <translation tag="4. Repeat until bed is level" nl="4. Herhaal tot het bed vlak is"/>
+  <translation tag="5 GB" nl="5 GB"/>
   <translation tag="5 min" nl="5 min"/>
   <translation tag="5 minutes" nl="5 minuten"/>
+  <translation tag="500 MB" nl="500 MB"/>
   <translation tag="50W" nl="50W"/>
   <translation tag="5V" nl="5V"/>
   <translation tag="60 seconds" nl="60 seconden"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." nl="Soms luid."/>
   <translation tag="Low" nl="Laag"/>
   <translation tag="Low Memory" nl="Weinig geheugen"/>
+  <translation tag="Low storage warning" nl="Waarschuwing bij weinig opslag"/>
   <translation tag="Lower" nl="Verlagen"/>
   <translation tag="Lower bed" nl="Bed omlaag"/>
   <translation tag="Lower belt" nl="Onderste riem"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" nl="Printer herkend"/>
   <translation tag="Printer reconnected before the save finished" nl="Printer maakte opnieuw verbinding voordat het opslaan klaar was"/>
   <translation tag="Printer status unknown" nl="Printerstatus onbekend"/>
+  <translation tag="Printer storage is almost full: {} free" nl="Opslag van de printer bijna vol: {} vrij"/>
+  <translation tag="Printer storage is low: {} free" nl="Weinig opslag op de printer: {} vrij"/>
   <translation tag="Printer type mismatch" nl="Printertype komt niet overeen"/>
   <translation tag="Printer:" nl="Printer:"/>
   <translation tag="Printer: " nl="Printer: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" nl="Waarschuwing"/>
   <translation tag="Warnings &amp; errors" nl="Waarschuwingen &amp; fouten"/>
   <translation tag="Warns if a file is for another plate" nl="Waarschuwt als een bestand voor een andere plaat is gesliced"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." nl="Waarschuwt als de vrije ruimte opraakt. Automatisch: 500 MB, of 10% bij kleine opslag."/>
   <translation tag="Watch" nl="Bewaken"/>
   <translation tag="Watch and control this screen from a browser" nl="Bekijk en bedien dit scherm vanuit een browser"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." nl="Volg hem op het printstatusscherm. Dit scherm komt terug als de print klaar is."/>

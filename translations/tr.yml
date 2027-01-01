@@ -199,6 +199,7 @@ translations:
   "0 slots": "0 yuva"
   "0.4-2mm direct drive, 4-6mm bowden": "0,4–2 mm doğrudan tahrik, 4–6 mm Bowden"
   "0°": "0°"
+  1 GB: '1 GB'
   "1 Hardware Issue": "1 Donanım Sorunu"
   "1 Issue Detected": "1 Sorun Algılandı"
   "1 day ago": "1 gün önce"
@@ -239,6 +240,7 @@ translations:
   "15 seconds": "15 saniye"
   "180°": "180°"
   "180° Upside Down": "180° Ters"
+  2 GB: '2 GB'
   "2 min": "2 dk"
   "2 minutes": "2 dakika"
   "2. In PRINT_START, after homing and probing and before your own mesh step, add this line:": "2. PRINT_START makrosunda eksen referanslama ve prob ölçümünden sonra, kendi tabla haritası adımınızdan önce şu satırı ekleyin:"
@@ -255,6 +257,7 @@ translations:
   "24 Hour": "24 Saat"
   "24-hour": "24 saatlik"
   "24H": "24H"
+  250 MB: '250 MB'
   "270°": "270°"
   "270° Clockwise": "270° Saat Yönünde"
   "2D Heatmap": "2B Isı Haritası"
@@ -274,8 +277,10 @@ translations:
   "3MF conversions": "3MF dönüştürmeleri"
   "4. Paper should move but with resistance": "4. Kâğıt direnç hissedilerek hareket edebilmelidir"
   "4. Repeat until bed is level": "4. Tabla seviyelenene kadar tekrarlayın"
+  5 GB: '5 GB'
   "5 min": "5 dk"
   "5 minutes": "5 dakika"
+  500 MB: '500 MB'
   "50W": "50W"
   "5V": "5V"
   "60 seconds": "60 saniye"
@@ -3417,6 +3422,7 @@ translations:
   "Loud at times.": "Zaman zaman gürültülü olabilir."
   Low: "Düşük"
   "Low Memory": "Yetersiz Bellek"
+  Low storage warning: 'Az depolama uyarısı'
   "Lower": "Alt"
   "Lower bed": "Tablayı indir"
   "Lower belt": "Alt kayış"
@@ -4569,6 +4575,8 @@ translations:
   Printer recognized: "Yazıcı tanındı"
   "Printer reconnected before the save finished": "Kaydetme bitmeden yazıcı yeniden bağlandı"
   "Printer status unknown": "Yazıcı durumu bilinmiyor"
+  'Printer storage is almost full: {} free': 'Yazıcı depolaması neredeyse dolu: {} boş'
+  'Printer storage is low: {} free': 'Yazıcı depolaması azaldı: {} boş'
   "Printer type mismatch": "Yazıcı türü uyuşmuyor"
   "Printer:": "Yazıcı:"
   "Printer: ": "Yazıcı: "
@@ -7187,6 +7195,7 @@ translations:
   "Warn if a door is open": "Kapı açıksa uyar"
   "Warning": "Uyarı"
   "Warnings & errors": "Uyarılar ve hatalar"
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Boş alan azaldığında uyarır. Otomatik: 500 MB veya küçük depolamada %10.'
   "Watch": "İzle"
   "Watch and control this screen from a browser": "Bu ekranı tarayıcıdan izleyin ve kontrol edin"
   Watch it on the print status screen. This screen comes back when it ends.: "Baskı Durumu ekranından izleyin. Bitince bu ekran geri gelir."

@@ -104,6 +104,7 @@
   <translation tag="0 slots" en="0 slots"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" en="0.4-2mm direct drive, 4-6mm bowden"/>
   <translation tag="0°" en="0°"/>
+  <translation tag="1 GB" en="1 GB"/>
   <translation tag="1 Hardware Issue" en="1 Hardware Issue"/>
   <translation tag="1 Issue Detected" en="1 Issue Detected"/>
   <translation tag="1 day ago" en="1 day ago"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" en="15 seconds"/>
   <translation tag="180°" en="180°"/>
   <translation tag="180° Upside Down" en="180° Upside Down"/>
+  <translation tag="2 GB" en="2 GB"/>
   <translation tag="2 min" en="2 min"/>
   <translation tag="2 minutes" en="2 minutes"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" en="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" en="24 Hour"/>
   <translation tag="24-hour" en="24-hour"/>
   <translation tag="24H" en="24H"/>
+  <translation tag="250 MB" en="250 MB"/>
   <translation tag="270°" en="270°"/>
   <translation tag="270° Clockwise" en="270° Clockwise"/>
   <translation tag="2D Heatmap" en="2D Heatmap"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" en="3MF conversions"/>
   <translation tag="4. Paper should move but with resistance" en="4. Paper should move but with resistance"/>
   <translation tag="4. Repeat until bed is level" en="4. Repeat until bed is level"/>
+  <translation tag="5 GB" en="5 GB"/>
   <translation tag="5 min" en="5 min"/>
   <translation tag="5 minutes" en="5 minutes"/>
+  <translation tag="500 MB" en="500 MB"/>
   <translation tag="50W" en="50W"/>
   <translation tag="5V" en="5V"/>
   <translation tag="60 seconds" en="60 seconds"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." en="Loud at times."/>
   <translation tag="Low" en="Low"/>
   <translation tag="Low Memory" en="Low Memory"/>
+  <translation tag="Low storage warning" en="Low storage warning"/>
   <translation tag="Lower" en="Lower"/>
   <translation tag="Lower bed" en="Lower bed"/>
   <translation tag="Lower belt" en="Lower belt"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" en="Printer recognized"/>
   <translation tag="Printer reconnected before the save finished" en="Printer reconnected before the save finished"/>
   <translation tag="Printer status unknown" en="Printer status unknown"/>
+  <translation tag="Printer storage is almost full: {} free" en="Printer storage is almost full: {} free"/>
+  <translation tag="Printer storage is low: {} free" en="Printer storage is low: {} free"/>
   <translation tag="Printer type mismatch" en="Printer type mismatch"/>
   <translation tag="Printer:" en="Printer:"/>
   <translation tag="Printer: " en="Printer: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" en="Warning"/>
   <translation tag="Warnings &amp; errors" en="Warnings &amp; errors"/>
   <translation tag="Warns if a file is for another plate" en="Warns if a file is for another plate"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." en="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage."/>
   <translation tag="Watch" en="Watch"/>
   <translation tag="Watch and control this screen from a browser" en="Watch and control this screen from a browser"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." en="Watch it on the print status screen. This screen comes back when it ends."/>

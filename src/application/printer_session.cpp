@@ -6,6 +6,7 @@
 #include "ui_ams_tool_text.h"
 #include "ui_keyboard_manager.h"
 #include "ui_language_refresh.h"
+#include "ui_low_storage_notice.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_notification.h"
@@ -449,6 +450,8 @@ void PrinterSession::setup_discovery_callbacks() {
     client->set_subscription_extras_provider(&helix::plugin::plugin_objects_union);
 #endif
 
+    m_low_storage_notice = std::make_unique<LowStorageNotice>(*client, get_printer_state());
+
     helix::wire_discovery(*api, *client,
                           {m_hw_changes, [app] { return !app->m_host.shutdown_complete; }, nullptr,
                            [app](helix::DiscoveryContext& ctx) {
@@ -458,6 +461,8 @@ void PrinterSession::setup_discovery_callbacks() {
                                if (app->m_plugin_sync)
                                    app->m_plugin_sync->sync_now();
 #endif
+                               if (app->m_low_storage_notice)
+                                   app->m_low_storage_notice->request_read();
                                app->m_host.discovery_complete();
                                spdlog::debug(
                                    "[Application] Moonraker discovery complete, splash can exit");
@@ -761,6 +766,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     }
     m_history_manager.reset();
     m_temp_history_manager.reset();
+    m_low_storage_notice.reset(); // unregisters from the client
 
     // Unregister the connection-scoped method callbacks whose bodies reach panels or
     // subjects: StaticPanelRegistry::destroy_all() and StaticSubjectRegistry::deinit_all()

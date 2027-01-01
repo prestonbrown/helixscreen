@@ -27,6 +27,7 @@
 #include "runtime_config.h"
 #include "safety_settings_manager.h"
 #include "spdlog/spdlog.h"
+#include "storage_report.h"
 #include "system/telemetry_manager.h"
 #include "system_settings_manager.h"
 #include "unit_colors.h"
@@ -218,6 +219,10 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // On: the file page says when a file names another printer model.
     {"warn_other_printer_files", "fit/warn_other_printer", Scope::PerPrinter, true, 1, 0, 1,
      "warn_other_printer_files"},
+    // Megabytes of free space, or storage::kLowSpaceAutomatic / kLowSpaceOff
+    {"low_storage_warning_mb", "storage/low_warning_mb", Scope::PerPrinter, false,
+     helix::storage::kLowSpaceAutomatic, helix::storage::kLowSpaceAutomatic, 5120,
+     "low_storage_warning_mb"},
 };
 
 namespace {

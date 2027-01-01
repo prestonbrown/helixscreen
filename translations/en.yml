@@ -199,6 +199,7 @@ translations:
   0 slots: 0 slots
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm direct drive, 4-6mm bowden'
   '0°': '0°'
+  1 GB: 1 GB
   1 Hardware Issue: 1 Hardware Issue
   1 Issue Detected: 1 Issue Detected
   '1 day ago': '1 day ago'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 seconds
   180°: 180°
   180° Upside Down: 180° Upside Down
+  2 GB: 2 GB
   2 min: 2 min
   2 minutes: 2 minutes
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:'
@@ -255,6 +257,7 @@ translations:
   24 Hour: 24 Hour
   24-hour: 24-hour
   24H: 24H
+  250 MB: 250 MB
   270°: 270°
   270° Clockwise: 270° Clockwise
   2D Heatmap: 2D Heatmap
@@ -274,8 +277,10 @@ translations:
   3MF conversions: 3MF conversions
   4. Paper should move but with resistance: 4. Paper should move but with resistance
   4. Repeat until bed is level: 4. Repeat until bed is level
+  5 GB: 5 GB
   5 min: 5 min
   5 minutes: 5 minutes
+  500 MB: 500 MB
   50W: 50W
   5V: 5V
   60 seconds: 60 seconds
@@ -3448,6 +3453,7 @@ translations:
   Loud at times.: Loud at times.
   Low: Low
   Low Memory: Low Memory
+  Low storage warning: Low storage warning
   Lower: Lower
   Lower bed: Lower bed
   Lower belt: Lower belt
@@ -4609,6 +4615,8 @@ translations:
   Printer recognized: Printer recognized
   Printer reconnected before the save finished: Printer reconnected before the save finished
   Printer status unknown: Printer status unknown
+  'Printer storage is almost full: {} free': 'Printer storage is almost full: {} free'
+  'Printer storage is low: {} free': 'Printer storage is low: {} free'
   Printer type mismatch: Printer type mismatch
   'Printer:': 'Printer:'
   'Printer: ': 'Printer: '
@@ -7277,6 +7285,7 @@ translations:
   Warn if a door is open: Warn if a door is open
   Warning: Warning
   Warnings & errors: Warnings & errors
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.'
   Watch: Watch
   Watch and control this screen from a browser: Watch and control this screen from a browser
   Watch it on the print status screen. This screen comes back when it ends.: Watch it on the print status screen. This screen comes back when it ends.

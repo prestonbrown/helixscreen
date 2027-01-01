@@ -85,6 +85,7 @@ class PerformanceState {
     helix::Subject s_host_mem_free_mb_{};
     helix::Subject s_host_mem_pct_used_{};
     helix::Subject s_host_mem_present_{};
+    helix::Subject s_host_disk_total_mb_{};
     helix::Subject s_host_disk_free_mb_{};
     helix::Subject s_host_disk_present_{};
     helix::Subject s_host_disk_free_text_{};

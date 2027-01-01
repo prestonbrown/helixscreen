@@ -199,6 +199,7 @@ translations:
   0 slots: 0 slotów
   0.4-2mm direct drive, 4-6mm bowden: 0,4-2 mm direct drive, 4-6 mm bowden
   0°: 0°
+  1 GB: '1 GB'
   1 Hardware Issue: 1 problem sprzętowy
   1 Issue Detected: Wykryto 1 problem
   1 day ago: 1 dzień temu
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 sekund
   180°: 180°
   180° Upside Down: 180° do góry nogami
+  2 GB: '2 GB'
   2 min: 2 min
   2 minutes: 2 minuty
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': '2. W PRINT_START, po bazowaniu i pomiarze, a przed własnym krokiem siatki, dodaj tę linię:'
@@ -255,6 +257,7 @@ translations:
   24 Hour: 24-godzinny
   24-hour: 24-godzinny
   24H: 24h
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° zgodnie z zegarem
   2D Heatmap: Mapa cieplna 2D
@@ -274,8 +277,10 @@ translations:
   3MF conversions: konwersje 3MF
   4. Paper should move but with resistance: 4. Papier powinien się przesuwać, ale z oporem
   4. Repeat until bed is level: 4. Powtarzaj, aż stół będzie wypoziomowany
+  5 GB: '5 GB'
   5 min: 5 min
   5 minutes: 5 minut
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60 sekund
@@ -3510,6 +3515,7 @@ translations:
   Loud at times.: Chwilami głośno.
   Low: "Niska"
   Low Memory: Mało pamięci
+  Low storage warning: 'Ostrzeżenie o braku miejsca'
   Lower: Niżej
   Lower bed: Opuść stół
   Lower belt: Dolny pasek
@@ -4718,6 +4724,8 @@ translations:
   Printer recognized: "Drukarka rozpoznana"
   Printer reconnected before the save finished: 'Drukarka połączyła się ponownie przed zakończeniem zapisu'
   Printer status unknown: Nieznany stan drukarki
+  'Printer storage is almost full: {} free': 'Pamięć drukarki prawie pełna: {} wolne'
+  'Printer storage is low: {} free': 'Mało miejsca w pamięci drukarki: {} wolne'
   Printer type mismatch: Niezgodny typ drukarki
   'Printer:': 'Drukarka:'
   'Printer: ': 'Drukarka: '
@@ -7417,6 +7425,7 @@ translations:
   Warn if a door is open: Ostrzegaj, gdy drzwi są otwarte
   Warning: Ostrzeżenie
   Warnings & errors: Ostrzeżenia i błędy
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Ostrzega, gdy kończy się wolne miejsce. Automatycznie: 500 MB lub 10% małej pamięci.'
   Watch: 'Obserwuj'
   Watch and control this screen from a browser: Oglądaj i steruj tym ekranem z przeglądarki
   Watch it on the print status screen. This screen comes back when it ends.: Śledź go na ekranie stanu druku. Ten ekran wróci po zakończeniu.

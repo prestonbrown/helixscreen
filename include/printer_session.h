@@ -38,6 +38,7 @@ namespace helix {
 struct CliArgs;
 class BedOccupancyState;
 class LightHoldService;
+class LowStorageNotice;
 class Config;
 class PanelFactory;
 class UpgradeBanner;
@@ -169,6 +170,7 @@ class PrinterSession {
     std::unique_ptr<BedOccupancyState> m_bed_occupancy_state;
     std::unique_ptr<LightHoldService> m_light_hold_service;
     std::unique_ptr<TemperatureHistoryManager> m_temp_history_manager;
+    std::unique_ptr<LowStorageNotice> m_low_storage_notice;
     std::unique_ptr<PanelFactory> m_panels;
     std::unique_ptr<SubjectInitializer> m_subjects;
 #if HELIX_HAS_PLUGINS

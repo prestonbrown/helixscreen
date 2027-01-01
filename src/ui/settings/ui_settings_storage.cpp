@@ -12,10 +12,12 @@
 #include "lvgl.h"
 #include "printer_plugin_status_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace helix::settings {
@@ -23,6 +25,21 @@ namespace helix::settings {
 namespace {
 
 constexpr const char* kCleanButtonPrefix = "storage_clean_";
+
+/// The "Low storage warning" dropdown's values, in the order of its options in
+/// settings_storage_overlay.xml.
+constexpr std::array<int, 7> kLowWarningChoices = {
+    storage::kLowSpaceOff, storage::kLowSpaceAutomatic, 250, 500, 1024, 2048, 5120};
+
+void on_low_warning_changed(lv_event_t* e) {
+    LVGL_SAFE_EVENT_CB_BEGIN("[StorageSettingsOverlay] on_low_warning_changed");
+    auto* dropdown = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    const uint32_t index = lv_dropdown_get_selected(dropdown);
+    if (index < kLowWarningChoices.size()) {
+        SettingsManager::instance().set_low_storage_warning_mb(kLowWarningChoices[index]);
+    }
+    LVGL_SAFE_EVENT_CB_END();
+}
 
 void on_clean_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[StorageSettingsOverlay] on_clean_clicked");
@@ -58,6 +75,7 @@ StorageSettingsOverlay::~StorageSettingsOverlay() {
 void StorageSettingsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
         UI_MANAGED_SUBJECT_INT(state_, kStateLoading, "storage_state", subjects_);
+        UI_MANAGED_SUBJECT_INT(low_warning_index_, 0, "storage_low_warning_index", subjects_);
         UI_MANAGED_SUBJECT_INT(used_pct_, 0, "storage_used_pct", subjects_);
         UI_MANAGED_SUBJECT_STRING(volume_text_, volume_buf_, "", "storage_volume_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(source_text_, source_buf_, "", "storage_source_text", subjects_);
@@ -75,10 +93,16 @@ void StorageSettingsOverlay::init_subjects() {
 
 void StorageSettingsOverlay::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_storage_clean_clicked", on_clean_clicked);
+    lv_xml_register_event_cb(nullptr, "on_storage_low_warning_changed", on_low_warning_changed);
 }
 
 void StorageSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
+    const int setting = SettingsManager::instance().get_low_storage_warning_mb();
+    const auto it = std::find(kLowWarningChoices.begin(), kLowWarningChoices.end(), setting);
+    lv_subject_set_int(
+        &low_warning_index_,
+        it == kLowWarningChoices.end() ? 1 : static_cast<int>(it - kLowWarningChoices.begin()));
     // A cleanup in flight refreshes the page when it ends, unless the client
     // it was sent through is gone and its answer with it.
     if (busy_ && service_client_ != get_moonraker_client()) {

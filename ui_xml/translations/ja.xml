@@ -104,6 +104,7 @@
   <translation tag="0 slots" ja="{0} スロット"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" ja="0.4-2mm ダイレクトドライブ、4-6mm ボーデン"/>
   <translation tag="0°" ja="0°"/>
+  <translation tag="1 GB" ja="1 GB"/>
   <translation tag="1 Hardware Issue" ja="ハードウェアの問題 1 件"/>
   <translation tag="1 Issue Detected" ja="問題を 1 件検出"/>
   <translation tag="1 day ago" ja="1日前"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" ja="15秒"/>
   <translation tag="180°" ja="180°"/>
   <translation tag="180° Upside Down" ja="180° 上下反転"/>
+  <translation tag="2 GB" ja="2 GB"/>
   <translation tag="2 min" ja="2分"/>
   <translation tag="2 minutes" ja="2分"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" ja="2. PRINT_START で、ホーミングとプローブの後、独自のメッシュ処理の前に次の行を追加します:"/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" ja="24時間"/>
   <translation tag="24-hour" ja="24時間制"/>
   <translation tag="24H" ja="24時間"/>
+  <translation tag="250 MB" ja="250 MB"/>
   <translation tag="270°" ja="270°"/>
   <translation tag="270° Clockwise" ja="270° 時計回り"/>
   <translation tag="2D Heatmap" ja="2Dヒートマップ"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" ja="3MF変換"/>
   <translation tag="4. Paper should move but with resistance" ja="4. 紙が抵抗を感じながら動く状態が適切です"/>
   <translation tag="4. Repeat until bed is level" ja="4. ベッドが水平になるまで繰り返してください"/>
+  <translation tag="5 GB" ja="5 GB"/>
   <translation tag="5 min" ja="5分"/>
   <translation tag="5 minutes" ja="5分"/>
+  <translation tag="500 MB" ja="500 MB"/>
   <translation tag="50W" ja="50W"/>
   <translation tag="5V" ja="5V"/>
   <translation tag="60 seconds" ja="60秒"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." ja="ときどき大きな音がします。"/>
   <translation tag="Low" ja="低"/>
   <translation tag="Low Memory" ja="メモリ不足"/>
+  <translation tag="Low storage warning" ja="空き容量の警告"/>
   <translation tag="Lower" ja="下げる"/>
   <translation tag="Lower bed" ja="ベッドを下げる"/>
   <translation tag="Lower belt" ja="下ベルト"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" ja="プリンターを認識しました"/>
   <translation tag="Printer reconnected before the save finished" ja="保存が終わる前にプリンターが再接続しました"/>
   <translation tag="Printer status unknown" ja="プリンターの状態が不明です"/>
+  <translation tag="Printer storage is almost full: {} free" ja="プリンターのストレージがほぼ満杯です: 空き {}"/>
+  <translation tag="Printer storage is low: {} free" ja="プリンターのストレージが残り少なくなっています: 空き {}"/>
   <translation tag="Printer type mismatch" ja="プリンタータイプの不一致"/>
   <translation tag="Printer:" ja="プリンター:"/>
   <translation tag="Printer: " ja="プリンター: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" ja="警告"/>
   <translation tag="Warnings &amp; errors" ja="警告とエラー"/>
   <translation tag="Warns if a file is for another plate" ja="別のプレート用にスライスされたファイルを警告します"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." ja="空き容量が少なくなると警告します。自動: 500 MB、小さいストレージでは 10%。"/>
   <translation tag="Watch" ja="監視"/>
   <translation tag="Watch and control this screen from a browser" ja="ブラウザからこの画面を表示・操作"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." ja="印刷ステータス画面で確認できます。終了するとこの画面に戻ります。"/>

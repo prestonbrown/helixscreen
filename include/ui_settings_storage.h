@@ -57,6 +57,7 @@ class StorageSettingsOverlay : public OverlayBase {
 
     SubjectManager subjects_;
     helix::Subject state_{};
+    helix::Subject low_warning_index_{};
     helix::Subject used_pct_{};
     helix::Subject volume_text_{};
     char volume_buf_[96] = {};

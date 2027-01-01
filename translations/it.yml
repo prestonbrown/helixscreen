@@ -199,6 +199,7 @@ translations:
   0 slots: '{0} Slot'
   '0.4-2mm direct drive, 4-6mm bowden': '0,4-2mm direct drive, 4-6mm bowden'
   '0°': '0°'
+  1 GB: '1 GB'
   1 Hardware Issue: '1 problema hardware'
   1 Issue Detected: '1 problema rilevato'
   '1 day ago': '1 giorno fa'
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 secondi
   180°: 180°
   180° Upside Down: 180° capovolto
+  2 GB: '2 GB'
   2 min: '2 min'
   2 minutes: 2 minuti
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': "2. In PRINT_START, dopo l'homing e la tastatura e prima del tuo passo di mesh, aggiungi questa riga:"
@@ -256,6 +258,7 @@ translations:
   24 Hour: 24 ore
   24-hour: 24 ore
   24H: '24 H'
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° in senso orario
   2D Heatmap: Mappa termica 2D
@@ -276,8 +279,10 @@ translations:
   3MF conversions: 'Conversioni 3MF'
   4. Paper should move but with resistance: 4. La carta dovrebbe muoversi ma con resistenza
   4. Repeat until bed is level: 4. Ripetere fino a quando il piano è livellato
+  5 GB: '5 GB'
   5 min: '5 min'
   5 minutes: 5 minuti
+  500 MB: '500 MB'
   50W: 50W
   5V: 5V
   60 seconds: 60 secondi
@@ -3472,6 +3477,7 @@ translations:
   Loud at times.: A tratti rumoroso.
   Low: "Bassa"
   Low Memory: Memoria insufficiente
+  Low storage warning: 'Avviso spazio in esaurimento'
   Lower: Abbassa
   Lower bed: "Abbassa piano"
   Lower belt: "Cinghia inferiore"
@@ -4634,6 +4640,8 @@ translations:
   Printer recognized: "Stampante riconosciuta"
   Printer reconnected before the save finished: 'La stampante si è ricollegata prima che il salvataggio finisse'
   Printer status unknown: 'Stato della stampante sconosciuto'
+  'Printer storage is almost full: {} free': 'Archiviazione della stampante quasi piena: {} liberi'
+  'Printer storage is low: {} free': 'Spazio in esaurimento sulla stampante: {} liberi'
   Printer type mismatch: Tipo stampante non corrispondente
   'Printer:': 'Stampante:'
   'Printer: ': 'Stampante: '
@@ -7310,6 +7318,7 @@ translations:
   Warn if a door is open: Avvisa se una porta è aperta
   Warning: Avviso
   Warnings & errors: 'Avvisi ed errori'
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Avvisa quando lo spazio libero scarseggia. Automatico: 500 MB, o il 10% se la memoria è piccola.'
   Watch: 'Osserva'
   Watch and control this screen from a browser: 'Visualizza e controlla questo schermo da un browser'
   Watch it on the print status screen. This screen comes back when it ends.: Seguila nella schermata Stato stampa. Questa schermata torna alla fine.

@@ -199,6 +199,7 @@ translations:
   0 slots: 0 platser
   0.4-2mm direct drive, 4-6mm bowden: 0,4–2 mm direktdrift, 4–6 mm Bowden
   0°: 0°
+  1 GB: '1 GB'
   1 Hardware Issue: 1 maskinvaruproblem
   1 Issue Detected: 1 problem upptäckt
   1 day ago: för 1 dag sedan
@@ -239,6 +240,7 @@ translations:
   15 seconds: 15 sekunder
   180°: 180°
   180° Upside Down: 180° Upp och ned
+  2 GB: '2 GB'
   2 min: 2 min
   2 minutes: 2 minuter
   '2. In PRINT_START, after homing and probing and before your own mesh step, add this line:': '2. Lägg till den här raden i PRINT_START efter referenskörning och mätning, före ditt eget steg för höjdkartan:'
@@ -255,6 +257,7 @@ translations:
   24 Hour: 24-timmarsformat
   24-hour: 24-timmars
   24H: 24H
+  250 MB: '250 MB'
   270°: 270°
   270° Clockwise: 270° medurs
   2D Heatmap: 2D-värmekarta
@@ -274,8 +277,10 @@ translations:
   3MF conversions: 3MF-konverteringar
   4. Paper should move but with resistance: 4. Papperet ska gå att flytta men ge motstånd
   4. Repeat until bed is level: 4. Upprepa tills byggplattan är i våg
+  5 GB: '5 GB'
   5 min: 5 min
   5 minutes: 5 minuter
+  500 MB: '500 MB'
   50W: 50 W
   5V: 5 V
   60 seconds: 60 sekunder
@@ -3522,6 +3527,7 @@ translations:
   Loud at times.: Högljudd ibland.
   Low: Låg
   Low Memory: Lite minne
+  Low storage warning: 'Varning för lite utrymme'
   Lower: Lägre
   Lower bed: Sänk byggplattan
   Lower belt: Nedre rem
@@ -4731,6 +4737,8 @@ translations:
   Printer recognized: Skrivaren känns igen
   Printer reconnected before the save finished: Skrivaren återanslöts innan sparandet var klart
   Printer status unknown: Skrivarens status är okänd
+  'Printer storage is almost full: {} free': 'Skrivarens lagring är nästan full: {} ledigt'
+  'Printer storage is low: {} free': 'Ont om lagring på skrivaren: {} ledigt'
   Printer type mismatch: Skrivartypen stämmer inte överens
   'Printer:': 'Skrivare:'
   'Printer: ': 'Skrivare: '
@@ -7473,6 +7481,7 @@ translations:
   Warn if a door is open: Varna om en dörr är öppen
   Warning: Varning
   Warnings & errors: Varningar och fel
+  'Warns when free space runs low. Automatic: 500 MB, or 10% of small storage.': 'Varnar när det lediga utrymmet börjar ta slut. Automatiskt: 500 MB, eller 10 % av en liten lagring.'
   Watch: Titta
   Watch and control this screen from a browser: Visa och styr denna skärm från en webbläsare
   Watch it on the print status screen. This screen comes back when it ends.: Följ den på utskriftens statusskärm. Den här skärmen visas igen när utskriften är klar.

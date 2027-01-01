@@ -26,6 +26,38 @@ inline constexpr int kAutoCleanupMinVersion = 1;
 /// the plugin's FREE_SPACE_FLOOR_BYTES, which the app's own uploads keep too.
 inline constexpr uint64_t kFreeSpaceFloorBytes = 100ULL * 1024 * 1024;
 
+/// The "Low storage warning" choice as stored: megabytes of free space, or one of these.
+inline constexpr int kLowSpaceAutomatic = -1;
+inline constexpr int kLowSpaceOff = 0;
+
+/// The most free space Automatic warns at; on a small volume it is a tenth of it.
+inline constexpr uint64_t kAutoLowSpaceBytes = 500ULL * 1024 * 1024;
+
+/// How short of free space the gcodes volume is.
+enum class SpaceLevel {
+    Ok,
+    Low,      ///< under the user's limit
+    Critical, ///< under kFreeSpaceFloorBytes, where uploads are refused
+};
+
+/// The free space under which a volume of @p total bytes is Low for @p setting.
+uint64_t low_space_limit(int setting, uint64_t total);
+
+/// The level of @p free bytes on a volume of @p total; Ok when the setting is Off.
+SpaceLevel space_level(uint64_t free, uint64_t total, int setting);
+
+/// What a free-space reading is announced as.
+struct SpaceNotice {
+    SpaceLevel announce = SpaceLevel::Ok;  ///< Ok: say nothing
+    SpaceLevel announced = SpaceLevel::Ok; ///< carried to the next reading
+};
+
+/// Each level is announced once, and again only after free space has passed its limit by a
+/// tenth of the limit and dropped back. While a print is active nothing is announced, so
+/// the level stays due. An unreadable @p free says and changes nothing.
+SpaceNotice judge_free_space(std::optional<uint64_t> free, uint64_t total, int setting,
+                             SpaceLevel announced, bool print_active);
+
 /// A timelapse render younger than this may still be being written; the
 /// fallback cleanup leaves it.
 inline constexpr double kFallbackMinAgeS = 300.0;

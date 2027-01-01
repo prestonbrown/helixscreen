@@ -255,8 +255,9 @@ namespace ui {
  */
 void notification_history_only(ToastSeverity severity, const char* message);
 
-/// The same row with a title over it.
-void notification_history_only(ToastSeverity severity, const char* title, const char* message);
+/// The same row with a title over it, and optionally the action a tap on it dispatches.
+void notification_history_only(ToastSeverity severity, const char* title, const char* message,
+                               const char* action = nullptr);
 
 /**
  * @brief Present a notice whose delivery is not a plain Toast, through the

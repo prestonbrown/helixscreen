@@ -104,6 +104,7 @@
   <translation tag="0 slots" zh="{0} 个槽位"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" zh="直驱 0.4-2mm，远程挤出 4-6mm"/>
   <translation tag="0°" zh="0°"/>
+  <translation tag="1 GB" zh="1 GB"/>
   <translation tag="1 Hardware Issue" zh="1 个硬件问题"/>
   <translation tag="1 Issue Detected" zh="检测到 1 个问题"/>
   <translation tag="1 day ago" zh="1天前"/>
@@ -144,6 +145,7 @@
   <translation tag="15 seconds" zh="15 秒"/>
   <translation tag="180°" zh="180°"/>
   <translation tag="180° Upside Down" zh="180° 上下颠倒"/>
+  <translation tag="2 GB" zh="2 GB"/>
   <translation tag="2 min" zh="2分钟"/>
   <translation tag="2 minutes" zh="2 分钟"/>
   <translation tag="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:" zh="2. 在 PRINT_START 中，归零和探测之后、你自己的网格步骤之前，添加这一行："/>
@@ -159,6 +161,7 @@
   <translation tag="24 Hour" zh="24 小时"/>
   <translation tag="24-hour" zh="24小时制"/>
   <translation tag="24H" zh="24小时"/>
+  <translation tag="250 MB" zh="250 MB"/>
   <translation tag="270°" zh="270°"/>
   <translation tag="270° Clockwise" zh="顺时针 270°"/>
   <translation tag="2D Heatmap" zh="2D 热图"/>
@@ -178,8 +181,10 @@
   <translation tag="3MF conversions" zh="3MF转换"/>
   <translation tag="4. Paper should move but with resistance" zh="4. 纸张应能移动但有阻力"/>
   <translation tag="4. Repeat until bed is level" zh="4. 重复直到热床水平"/>
+  <translation tag="5 GB" zh="5 GB"/>
   <translation tag="5 min" zh="5分钟"/>
   <translation tag="5 minutes" zh="5 分钟"/>
+  <translation tag="500 MB" zh="500 MB"/>
   <translation tag="50W" zh="50W"/>
   <translation tag="5V" zh="5V"/>
   <translation tag="60 seconds" zh="60 秒"/>
@@ -3300,6 +3305,7 @@
   <translation tag="Loud at times." zh="有时噪音大。"/>
   <translation tag="Low" zh="低"/>
   <translation tag="Low Memory" zh="内存不足"/>
+  <translation tag="Low storage warning" zh="存储空间不足警告"/>
   <translation tag="Lower" zh="降低"/>
   <translation tag="Lower bed" zh="降低热床"/>
   <translation tag="Lower belt" zh="下皮带"/>
@@ -4454,6 +4460,8 @@
   <translation tag="Printer recognized" zh="已识别打印机"/>
   <translation tag="Printer reconnected before the save finished" zh="保存完成前打印机已重新连接"/>
   <translation tag="Printer status unknown" zh="打印机状态未知"/>
+  <translation tag="Printer storage is almost full: {} free" zh="打印机存储空间即将用完：剩余 {}"/>
+  <translation tag="Printer storage is low: {} free" zh="打印机存储空间不足：剩余 {}"/>
   <translation tag="Printer type mismatch" zh="打印机类型不匹配"/>
   <translation tag="Printer:" zh="打印机:"/>
   <translation tag="Printer: " zh="打印机: "/>
@@ -7103,6 +7111,7 @@
   <translation tag="Warning" zh="警告"/>
   <translation tag="Warnings &amp; errors" zh="警告与错误"/>
   <translation tag="Warns if a file is for another plate" zh="文件为其他打印板切片时发出警告"/>
+  <translation tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage." zh="可用空间不足时发出警告。自动：500 MB，小容量存储为 10%。"/>
   <translation tag="Watch" zh="监视"/>
   <translation tag="Watch and control this screen from a browser" zh="从浏览器查看和控制此屏幕"/>
   <translation tag="Watch it on the print status screen. This screen comes back when it ends." zh="请在打印状态界面查看。结束后会返回此界面。"/>
