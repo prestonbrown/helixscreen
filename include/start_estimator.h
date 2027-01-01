@@ -6,10 +6,23 @@
 #include "preprint_predictor.h"
 
 #include <optional>
+#include <vector>
+
+struct BuildVolume;
+
+namespace helix::gcode {
+struct GCodeObject;
+}
 
 namespace helix {
 
 class PrinterState;
+
+/// Points Klipper's ADAPTIVE=1 mesh probes around @p objects, or nullopt when
+/// the config names no rectangular grid. A file that outlines no objects gets
+/// the whole grid, as it does on the printer.
+[[nodiscard]] std::optional<PreprintMeshPlan>
+adaptive_mesh_plan(const BuildVolume& volume, const std::vector<gcode::GCodeObject>& objects);
 
 /// Preparation seconds Moonraker's history gives a start with the bed at
 /// @p bed_temp, or nullopt. History never saw a host-side pre-start block, so
@@ -29,9 +42,11 @@ class StartEstimator {
   public:
     /// @param nozzle_target,bed_target the file's first-layer temperatures, 0 when unknown
     /// @param window Unknown reads every timed start
+    /// @param mesh the file's mesh, where its objects are known
     [[nodiscard]] int seconds(PrinterState& state, float nozzle_target, float bed_target,
                               PreprintWindow window = PreprintWindow::Unknown,
-                              const PreprintPhaseOverrides& overrides = {});
+                              const PreprintPhaseOverrides& overrides = {},
+                              std::optional<PreprintMeshPlan> mesh = std::nullopt);
 
     /// Re-read the timed starts on the next call: one was added.
     void invalidate() {

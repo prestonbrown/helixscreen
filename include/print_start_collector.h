@@ -171,8 +171,10 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
      * on the main thread, after start().
      *
      * @param overrides PrintStartPhase value -> whether this start runs it
+     * @param mesh the mesh this file calls for, where its objects are known
      */
-    void note_phase_overrides(helix::PreprintPhaseOverrides overrides);
+    void note_phase_overrides(helix::PreprintPhaseOverrides overrides,
+                              std::optional<helix::PreprintMeshPlan> mesh = std::nullopt);
 
     /**
      * @brief Stop monitoring
@@ -937,6 +939,10 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     /// before BED_MESH is entered, so it outlives the entry reset and seeds
     /// mesh_probe_total_ there; cleared when the mesh phase ends.
     int mesh_adapted_total_ = 0;
+    /// The adapted count this start's last mesh reported, kept for its entry
+    int mesh_entry_points_ = 0;
+    /// Points of the whole configured grid, 0 when unknown
+    int mesh_full_points_ = 0;
     helix::sim::SimulatedClock::time_point mesh_first_probe_time_;
     helix::sim::SimulatedClock::time_point mesh_last_probe_time_;
     float mesh_seconds_per_probe_ = 0.0f; ///< Running average from observed probe intervals

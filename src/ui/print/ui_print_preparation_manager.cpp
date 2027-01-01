@@ -348,10 +348,18 @@ void PrintPreparationManager::recalculate_estimate(const FileMetadata* file_meta
             : helix::PreprintWindow::HostPreStart;
     const int estimate_s = start_estimator_.seconds(
         *printer_state_, static_cast<float>(file_metadata->first_layer_extr_temp),
-        static_cast<float>(file_metadata->first_layer_bed_temp), window,
-        preprint_phase_overrides());
+        static_cast<float>(file_metadata->first_layer_bed_temp), window, preprint_phase_overrides(),
+        window == helix::PreprintWindow::PrinterEdge ? mesh_plan_for(scan) : std::nullopt);
     lv_subject_set_int(&preprint_estimate_subject_, estimate_s);
     spdlog::debug("[PrintPreparationManager] Pre-print estimate: {}s", estimate_s);
+}
+
+std::optional<helix::PreprintMeshPlan>
+PrintPreparationManager::mesh_plan_for(const gcode::ScanResult* scan) const {
+    if (!scan || !printer_state_) {
+        return std::nullopt;
+    }
+    return helix::adaptive_mesh_plan(printer_state_->get_discovery().build_volume(), scan->objects);
 }
 
 helix::PreprintPhaseOverrides PrintPreparationManager::preprint_phase_overrides() const {
@@ -1200,7 +1208,10 @@ void PrintPreparationManager::start_print(const std::string& filename,
     // estimate can tell a phase no start ran from one the matcher missed.
     if (auto* mgr = get_moonraker_manager()) {
         if (auto collector = mgr->print_start_collector()) {
-            collector->note_phase_overrides(preprint_phase_overrides());
+            collector->note_phase_overrides(
+                preprint_phase_overrides(),
+                combined.empty() ? mesh_plan_for(start_scan_ ? &*start_scan_ : nullptr)
+                                 : std::nullopt);
         }
     }
 

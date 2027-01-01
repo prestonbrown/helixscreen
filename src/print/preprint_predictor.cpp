@@ -322,11 +322,7 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
                 continue;
             durations.erase(it);
             if (history) {
-                wall_clock_delta -= static_cast<float>(
-                    weighted_entry_mean([p = phase](const PreprintEntry& e) {
-                        const auto d = e.phase_durations.find(p);
-                        return d != e.phase_durations.end() ? static_cast<double>(d->second) : 0.0;
-                    }).value_or(0.0));
+                wall_clock_delta -= mean_phase_share(phase);
             }
         } else if (it == durations.end() && (!history || every_entry_skipped(phase))) {
             if (generic.empty())
@@ -337,6 +333,14 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
                 if (history)
                     wall_clock_delta += static_cast<float>(g->second);
             }
+        }
+    }
+
+    const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
+    if (const auto it = durations.find(mesh_phase); history && it != durations.end()) {
+        if (const auto planned = planned_mesh_seconds()) {
+            wall_clock_delta += *planned - mean_phase_share(mesh_phase);
+            it->second = *planned;
         }
     }
 
@@ -488,6 +492,40 @@ std::optional<float> PreprintPredictor::planned_total(const PreprintDeclaredDura
     return total;
 }
 
+float PreprintPredictor::mean_phase_share(int phase) const {
+    return static_cast<float>(weighted_entry_mean([phase](const PreprintEntry& e) {
+                                  const auto d = e.phase_durations.find(phase);
+                                  return d != e.phase_durations.end()
+                                             ? static_cast<double>(d->second)
+                                             : 0.0;
+                              }).value_or(0.0));
+}
+
+std::optional<float> PreprintPredictor::planned_mesh_seconds() const {
+    if (!mesh_plan_) {
+        return std::nullopt;
+    }
+    const int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
+    bool adapts = false;
+    double seconds = 0.0;
+    double points = 0.0;
+    const auto weights = compute_weights();
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        const auto& e = entries_[i];
+        const auto d = e.phase_durations.find(mesh_phase);
+        if (!e.mesh_points || *e.mesh_points <= 0 || d == e.phase_durations.end()) {
+            continue;
+        }
+        adapts = adapts || *e.mesh_points < mesh_plan_->full;
+        seconds += weights[i] * d->second;
+        points += weights[i] * *e.mesh_points;
+    }
+    if (!adapts) {
+        return std::nullopt;
+    }
+    return static_cast<float>(seconds / points * mesh_plan_->adapted);
+}
+
 bool PreprintPredictor::every_entry_skipped(int phase) const {
     return !entries_.empty() &&
            std::all_of(entries_.begin(), entries_.end(), [phase](const PreprintEntry& e) {
@@ -573,6 +611,7 @@ std::vector<PreprintEntry> PreprintPredictor::load_entries_from_config() {
         if (auto heating = json_util::read_field<int>(ej, "heating")) {
             entry.heating_seconds = *heating;
         }
+        entry.mesh_points = json_util::read_field<int>(ej, "mesh_points");
         if (const auto* skipped_names = json_util::find_array(ej, "skipped")) {
             std::set<int> skipped;
             json_util::for_each_element(*skipped_names, [&](const nlohmann::json& name) {
@@ -646,6 +685,9 @@ json PreprintPredictor::entries_to_json(const std::vector<PreprintEntry>& entrie
         // Omitted when unknown, so an absent field and a zero differ.
         if (e.heating_seconds) {
             entry_json.add("heating", *e.heating_seconds);
+        }
+        if (e.mesh_points) {
+            entry_json.add("mesh_points", *e.mesh_points);
         }
         // Omitted when unknown, so an absent field and an empty list differ.
         if (e.skipped_phases) {

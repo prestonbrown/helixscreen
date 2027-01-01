@@ -396,7 +396,7 @@ A job has two clocks, and the slicer misses each differently:
 | Part | Measured as | Learned as |
 |---|---|---|
 | Start | `total_duration - print_duration` | median of the five starts with the most similar bed climb, recent ones first. Over 20 minutes counts as a pause and is left out. History holds no temperatures, so the bed is taken to have cooled since the job before |
-| Printing | `print_duration` | the slicer's number until there are 3 jobs, while a start is learned from the first; then `scale * slicer + offset`, a median-slope line from 8 jobs up, every pair of jobs counting alike whatever its length so one odd plate cannot set it, `scale` pulled toward 1 while jobs are few, `offset` read mostly from short prints, where it shows |
+| Printing | `print_duration` | the slicer's number until there are 3 jobs that took at least half their sliced time (a shorter one did not run its whole file), while a start is learned from the first; then `scale * slicer + offset`, a median-slope line from 8 jobs up, every pair of jobs counting alike whatever its length so one odd plate cannot set it, `scale` pulled toward 1 while jobs are few, `offset` read mostly from short prints, where it shows |
 
 A plain ratio of actual to sliced time is no use: the miss is mostly a fixed number of minutes, so a
 ratio learned on short prints wrecks long ones.
@@ -414,6 +414,12 @@ another printer's peek card does too, since the model is the connected printer's
 it, while the app's own start timing runs to the end of the purge. Where the app timed a start that
 history also recorded, the difference moves from the printing half to history's start, so both
 sources of a start mean the same thing.
+
+**A bed mesh is timed by the point.** Once a recorded start probed fewer points than the whole grid,
+the printer is known to fit its mesh to the print. `adaptive_mesh_plan()` then counts the points
+Klipper's `ADAPTIVE=1` would probe around the file's outlined objects, and `estimate()` swaps the
+recorded meshes' average for that many points at their pace. Print details and the countdown of a
+print started on this screen know the objects; the file list does not and keeps the average.
 
 **Nothing is carried past the jobs it came from.** Below the shortest job learned from, the correction
 shrinks in proportion, so a printer that only ran five-hour jobs does not add their minutes to a
@@ -527,6 +533,7 @@ Entries are stored in the main config file (`config/settings.json`) at the JSON 
   `migrate_v24_to_v25` converts them.
 - `temp_bucket`: Optional. 1 = cold start (bed below 40°C at start), 2 = warm start (40°C or above); omitted means unknown. `PreprintPredictor::temp_bucket_for()` is the one rule: the collector's history load, the entry it saves and the print details estimate all call it. Older versions stored the raw nozzle target temperature here; those values are dropped at load time as a one-shot migration.
 - `window`: Optional. `PreprintWindow` enum int - 1 = `PrinterEdge`, 2 = `HostPreStart`; omitted means legacy (read back as `Unknown`, treated as `PrinterEdge` when filtering). See "Measurement windows" above.
+- `mesh_points`: Optional. Points the start's bed mesh probed: the count Klipper reported for an adapted grid, else the whole configured grid. Omitted without a mesh, and on firmware that shrinks its grid without saying so.
 - `skipped`: Optional. `PrintStartPhase` names of the phases this start's option toggles turned off (bed_mesh, qgl, z_tilt, nozzle_clean, purge_line), the phases the overrides `PrintPreparationManager::start_print()` handed to `PrintStartCollector::note_phase_overrides()` turn off (`PreprintPredictor::phases_skipped_by()`). `[]` means the start skipped nothing; omitted means unknown - a legacy entry, or a start this screen did not send. `estimate()` reads it to tell a phase no start ran from one the matcher missed.
 
 - `declared`: Optional. `PrintStartPhase` NAME to the seconds this start's `_HELIX_PLAN` declared, 0 meaning the phase will not run; omitted for a start without a plan.

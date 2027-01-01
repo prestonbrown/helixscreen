@@ -1040,6 +1040,13 @@ bool PrinterDiscovery::parse_build_volume(const nlohmann::json& settings) {
             volume.plate_y_min = (*lo)[1].get<float>();
             volume.plate_x_max = (*hi)[0].get<float>();
             volume.plate_y_max = (*hi)[1].get<float>();
+            if (const auto n = mesh->find("probe_count"); n != mesh->end()) {
+                const bool pair = is_xy(*n);
+                volume.mesh_x_count = helix::json_util::as_int(pair ? (*n)[0] : *n, 0);
+                volume.mesh_y_count = helix::json_util::as_int(pair ? (*n)[1] : *n, 0);
+            }
+            volume.mesh_adaptive_margin =
+                helix::json_util::read_field<float>(*mesh, "adaptive_margin").value_or(0.0f);
         }
     }
 

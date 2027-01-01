@@ -366,36 +366,20 @@ std::vector<PrintHistoryJob> page_of_jobs(int count, double spacing_s = 1.0,
 // that cannot tell the two apart renders a boot-time slice as the complete
 // record, so every query names the scope it is asking about.
 
-TEST_CASE_METHOD(HistoryManagerTestFixture, "A COMPLETE caller does not join a narrower load",
+TEST_CASE_METHOD(HistoryManagerTestFixture, "A whole-list caller is served by a load of its own",
                  "[history_manager][fidelity]") {
-    // A RECENT response cannot serve a whole-list caller, so joining it would
-    // leave that caller reading a slice and never asking again.
+    // A RECENT response cannot serve it, so joining that load would leave the
+    // caller reading a slice. The one queued re-issue keeps the widest scope
+    // asked for, whatever narrower request arrives behind it.
     PrintHistoryManagerTestAccess::set_fetching(*manager_, true, HistoryScope::RECENT);
     const int during = api_->history_list_calls();
-
     manager_->ensure_loaded(HistoryScope::COMPLETE);
-    // Blocked by the in-flight guard, so it lands as a queued re-issue rather
-    // than a concurrent request.
+    manager_->fetch(HistoryScope::RECENT);
     REQUIRE(api_->history_list_calls() == during);
 
     PrintHistoryManagerTestAccess::complete_fetch(*manager_, {}, HistoryScope::RECENT,
                                                   PrintHistoryManager::kRecentJobLimit);
     pump();
-    REQUIRE(api_->history_last_limit() == PrintHistoryManager::kCompleteJobLimit);
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture, "A queued re-issue keeps the widest scope asked for",
-                 "[history_manager][fidelity]") {
-    // One slot, but it carries a scope: a narrow invalidation arriving behind a
-    // whole-list request must not be what the single re-issue asks for.
-    PrintHistoryManagerTestAccess::set_fetching(*manager_, true);
-    manager_->fetch(HistoryScope::COMPLETE);
-    manager_->fetch(HistoryScope::RECENT);
-
-    PrintHistoryManagerTestAccess::complete_fetch(*manager_, {}, HistoryScope::RECENT,
-                                                  PrintHistoryManager::kRecentJobLimit);
-    pump();
-
     REQUIRE(api_->history_last_limit() == PrintHistoryManager::kCompleteJobLimit);
 }
 
@@ -408,6 +392,10 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
                  "[history_manager][coverage]") {
     const double now = 1'000'000.0;
     const double week_ago = now - 7 * 24 * 3600;
+    REQUIRE_FALSE(manager_->covers_since(0.0)); // a cold cache loads the slice
+    manager_->ensure_covers_since(now);
+    REQUIRE(api_->history_last_limit() == PrintHistoryManager::kRecentJobLimit);
+    pump();
 
     // Every cached job is from the last three days, so jobs from days 4-7 exist
     // on the printer and are not in the cache.
@@ -420,14 +408,6 @@ TEST_CASE_METHOD(HistoryManagerTestFixture,
     manager_->ensure_covers_since(week_ago);
     REQUIRE(api_->history_list_calls() == before + 1);
     REQUIRE(api_->history_last_limit() == PrintHistoryManager::kCompleteJobLimit);
-}
-
-TEST_CASE_METHOD(HistoryManagerTestFixture, "A cold cache is covered by loading the slice",
-                 "[history_manager][coverage]") {
-    REQUIRE_FALSE(manager_->covers_since(0.0));
-
-    manager_->ensure_covers_since(1'000'000.0);
-    REQUIRE(api_->history_last_limit() == PrintHistoryManager::kRecentJobLimit);
 }
 
 // Notification payload
@@ -547,12 +527,10 @@ TEST_CASE_METHOD(HistoryManagerTestFixture, "A burst of invalidations costs one 
     pump();
     const int before = api_->history_list_calls();
 
-    client_.dispatch_method_callback("notify_filelist_changed",
-                                     filelist_msg("delete_file", "a.gcode"));
-    client_.dispatch_method_callback("notify_filelist_changed",
-                                     filelist_msg("delete_file", "b.gcode"));
-    client_.dispatch_method_callback("notify_filelist_changed",
-                                     filelist_msg("move_file", "c.gcode"));
+    for (const char* action : {"delete_file", "delete_file", "move_file"}) {
+        client_.dispatch_method_callback("notify_filelist_changed",
+                                         filelist_msg(action, "a.gcode"));
+    }
 
     // The cache is stale from the moment the change is known, even though the
     // request that repairs it waits out the quiet period.

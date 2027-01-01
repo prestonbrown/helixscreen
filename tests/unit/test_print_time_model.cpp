@@ -1,9 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "build_volume.h"
+#include "gcode_parser.h"
 #include "preprint_predictor.h"
 #include "print_start_phase.h"
 #include "print_time_model.h"
+#include "start_estimator.h"
 
 #include <algorithm>
 
@@ -49,6 +52,13 @@ TEST_CASE("PrintTimeModel: printing and start are learned apart, outliers and al
     CHECK(model.print_seconds(3600) == Catch::Approx(4000).margin(80));
     CHECK(*model.start_seconds(75.0f) == Catch::Approx(600).margin(5));
     CHECK(*model.start_seconds(35.0f) == Catch::Approx(440).margin(5));
+
+    auto few = cold_jobs(12);
+    const int clean = PrintTimeModel::fit(few).print_seconds(7200);
+    for (size_t i : {5, 7, 8, 10}) {
+        few[i].slicer_estimate = 72000.0; // a third of a short history did not run whole
+    }
+    CHECK(PrintTimeModel::fit(few).print_seconds(7200) == Catch::Approx(clean).epsilon(0.02));
 }
 
 TEST_CASE("PrintTimeModel: preparation on the print clock is counted once", "[print][time_model]") {
@@ -99,4 +109,38 @@ TEST_CASE("PreprintPredictor: history sets the total until the app has timed a s
     predictor.add_entry(
         {200, 1700000000, {{static_cast<int>(helix::PrintStartPhase::HOMING), 25}}});
     CHECK(predictor.estimate(heating).total_seconds == Catch::Approx(200));
+}
+
+TEST_CASE("PreprintPredictor: a printer that fits its mesh to the print is timed by the point",
+          "[print][time_model]") {
+    BuildVolume bed; // a Voron 2.4 that probes 7x7 over 240 mm with 5 mm of margin
+    bed.plate_x_min = bed.plate_y_min = 30.0f;
+    bed.plate_x_max = bed.plate_y_max = 270.0f;
+    bed.mesh_x_count = bed.mesh_y_count = 7;
+    bed.mesh_adaptive_margin = 5.0f;
+    helix::gcode::GCodeObject part; // Klipper reported (4,3) for this size
+    part.polygon = {{100.0f, 100.0f}, {200.0f, 175.0f}};
+    const auto small = helix::adaptive_mesh_plan(bed, {part});
+    const auto whole = helix::adaptive_mesh_plan(bed, {});
+    REQUIRE(small->adapted == 12);
+    REQUIRE(whole->adapted == 49);
+
+    const int mesh = static_cast<int>(helix::PrintStartPhase::BED_MESH);
+    helix::PreprintPredictor predictor;
+    const auto total = [&](std::optional<helix::PreprintMeshPlan> plan) {
+        predictor.set_mesh_plan(plan);
+        return predictor.estimate({}).total_seconds;
+    };
+    helix::PreprintEntry start{500, 1000, {{mesh, 245}}};
+    start.mesh_points = 49;
+    predictor.add_entry(start);
+    CHECK(total(small) == 500.0f); // nothing shows that this printer adapts
+
+    predictor = {};
+    start = {335, 2000, {{mesh, 80}}};
+    start.mesh_points = 16;
+    predictor.add_entry(start);
+    CHECK(total(small) == 315.0f);
+    CHECK(total(whole) == 500.0f);
+    CHECK(total(std::nullopt) == 335.0f);
 }

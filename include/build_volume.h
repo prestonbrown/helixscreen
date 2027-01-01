@@ -31,6 +31,11 @@ struct BuildVolume {
     float plate_x_max = 0.0f;
     float plate_y_min = 0.0f;
     float plate_y_max = 0.0f;
+    /// [bed_mesh] probe points along X and Y over that plate, 0 when unknown.
+    int mesh_x_count = 0;
+    int mesh_y_count = 0;
+    /// Room an adaptive mesh leaves around the objects, in mm.
+    float mesh_adaptive_margin = 0.0f;
 
     /// Printable size along X and Y, for display and reporting: the declared bed
     /// where the firmware states one, else the database's nominal size, else
