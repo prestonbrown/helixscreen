@@ -359,7 +359,13 @@ PrintPreparationManager::mesh_plan_for(const gcode::ScanResult* scan) const {
     if (!scan || !printer_state_) {
         return std::nullopt;
     }
-    return helix::adaptive_mesh_plan(printer_state_->get_discovery().build_volume(), scan->objects);
+    std::vector<std::pair<float, float>> outline;
+    for (const auto& object : scan->objects) {
+        for (const auto& p : object.polygon) {
+            outline.emplace_back(p.x, p.y);
+        }
+    }
+    return helix::adaptive_mesh_plan(printer_state_->get_discovery().build_volume(), outline);
 }
 
 helix::PreprintPhaseOverrides PrintPreparationManager::preprint_phase_overrides() const {

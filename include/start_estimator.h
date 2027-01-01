@@ -3,26 +3,22 @@
 
 #pragma once
 
+#include "build_volume.h"
 #include "preprint_predictor.h"
 
 #include <optional>
+#include <utility>
 #include <vector>
-
-struct BuildVolume;
-
-namespace helix::gcode {
-struct GCodeObject;
-}
 
 namespace helix {
 
 class PrinterState;
 
-/// Points Klipper's ADAPTIVE=1 mesh probes around @p objects, or nullopt when
-/// the config names no rectangular grid. A file that outlines no objects gets
-/// the whole grid, as it does on the printer.
+/// Points Klipper's ADAPTIVE=1 mesh probes around @p outline, every (x, y) the
+/// file outlines its objects with, or nullopt when the config names no
+/// rectangular grid. An empty outline gets the whole grid, as on the printer.
 [[nodiscard]] std::optional<PreprintMeshPlan>
-adaptive_mesh_plan(const BuildVolume& volume, const std::vector<gcode::GCodeObject>& objects);
+adaptive_mesh_plan(const BuildVolume& volume, const std::vector<std::pair<float, float>>& outline);
 
 /// Preparation seconds Moonraker's history gives a start with the bed at
 /// @p bed_temp, or nullopt. History never saw a host-side pre-start block, so

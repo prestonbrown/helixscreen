@@ -1,8 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "build_volume.h"
-#include "gcode_parser.h"
 #include "preprint_predictor.h"
 #include "print_start_phase.h"
 #include "print_time_model.h"
@@ -118,9 +116,8 @@ TEST_CASE("PreprintPredictor: a printer that fits its mesh to the print is timed
     bed.plate_x_max = bed.plate_y_max = 270.0f;
     bed.mesh_x_count = bed.mesh_y_count = 7;
     bed.mesh_adaptive_margin = 5.0f;
-    helix::gcode::GCodeObject part; // Klipper reported (4,3) for this size
-    part.polygon = {{100.0f, 100.0f}, {200.0f, 175.0f}};
-    const auto small = helix::adaptive_mesh_plan(bed, {part});
+    // Klipper reported (4,3) for an object this size
+    const auto small = helix::adaptive_mesh_plan(bed, {{100.0f, 100.0f}, {200.0f, 175.0f}});
     const auto whole = helix::adaptive_mesh_plan(bed, {});
     REQUIRE(small->adapted == 12);
     REQUIRE(whole->adapted == 49);

@@ -3,9 +3,7 @@
 
 #include "start_estimator.h"
 
-#include "build_volume.h"
 #include "core/temperature_units.h"
-#include "gcode_parser.h"
 #include "print_time_model.h"
 #include "printer_state.h"
 #include "temperature_rules.h"
@@ -28,8 +26,8 @@ std::optional<float> history_start_seconds(float bed_temp, float bed_target,
                           : std::nullopt);
 }
 
-std::optional<PreprintMeshPlan> adaptive_mesh_plan(const BuildVolume& volume,
-                                                   const std::vector<gcode::GCodeObject>& objects) {
+std::optional<PreprintMeshPlan>
+adaptive_mesh_plan(const BuildVolume& volume, const std::vector<std::pair<float, float>>& outline) {
     const float size_x = volume.plate_x_max - volume.plate_x_min;
     const float size_y = volume.plate_y_max - volume.plate_y_min;
     if (size_x <= 0.0f || size_y <= 0.0f || volume.mesh_x_count < 3 || volume.mesh_y_count < 3) {
@@ -39,19 +37,16 @@ std::optional<PreprintMeshPlan> adaptive_mesh_plan(const BuildVolume& volume,
     plan.full = volume.mesh_x_count * volume.mesh_y_count;
     plan.adapted = plan.full;
 
-    bool any = false;
-    float lo_x = 0.0f, lo_y = 0.0f, hi_x = 0.0f, hi_y = 0.0f;
-    for (const auto& object : objects) {
-        for (const auto& p : object.polygon) {
-            lo_x = any ? std::min(lo_x, p.x) : p.x;
-            lo_y = any ? std::min(lo_y, p.y) : p.y;
-            hi_x = any ? std::max(hi_x, p.x) : p.x;
-            hi_y = any ? std::max(hi_y, p.y) : p.y;
-            any = true;
-        }
-    }
-    if (!any) {
+    if (outline.empty()) {
         return plan;
+    }
+    auto [lo_x, lo_y] = outline.front();
+    auto [hi_x, hi_y] = outline.front();
+    for (const auto& [x, y] : outline) {
+        lo_x = std::min(lo_x, x);
+        lo_y = std::min(lo_y, y);
+        hi_x = std::max(hi_x, x);
+        hi_y = std::max(hi_y, y);
     }
     const float margin = volume.mesh_adaptive_margin;
     const float span_x =
