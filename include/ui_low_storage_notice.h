@@ -4,7 +4,6 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_factory.h"
 #include "core/timer_guard.h"
-#include "moonraker_performance_source.h"
 #include "storage_report.h"
 
 #include <cstdint>
@@ -34,7 +33,7 @@ class LowStorageNotice {
 
   private:
     void read_now();
-    void on_reading(const std::optional<perf::MoonrakerPerformanceSource::DiskUsageMb>& usage);
+    void on_reading(uint64_t free, uint64_t total);
 
     IMoonrakerClient& client_;
     PrinterState& state_;

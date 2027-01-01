@@ -33,9 +33,8 @@
       </setting_group>
       <setting_group name="group_storage_warning">
         <setting_dropdown_row name="row_low_storage_warning"
-                              label="Low storage warning" label_tag="Low storage warning" icon="alert"
+                              label="Low storage warning" icon="alert"
                               description="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage."
-                              description_tag="Warns when free space runs low. Automatic: 500 MB, or 10% of small storage."
                               options="Off&#10;Automatic&#10;250 MB&#10;500 MB&#10;1 GB&#10;2 GB&#10;5 GB"
                               options_tag="Off&#10;Automatic&#10;250 MB&#10;500 MB&#10;1 GB&#10;2 GB&#10;5 GB"
                               bind_selected="storage_low_warning_index" callback="on_storage_low_warning_changed"/>

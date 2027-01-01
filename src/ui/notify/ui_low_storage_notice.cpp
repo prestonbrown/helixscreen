@@ -105,23 +105,19 @@ void LowStorageNotice::read_now() {
         "server.files.get_directory", nlohmann::json{{"path", "gcodes"}},
         lifetime_.bg_cb("LowStorageNotice::disk_usage",
                         [this](const nlohmann::json& response) {
-                            on_reading(
-                                perf::MoonrakerPerformanceSource::parse_disk_usage(response));
+                            const auto* result = json_util::find_object(response, "result");
+                            const auto listing =
+                                result ? storage::parse_directory_result(*result) : std::nullopt;
+                            if (listing && listing->free && listing->total.value_or(0) > 0)
+                                on_reading(*listing->free, *listing->total);
                         }),
         lifetime_.bg_cb("LowStorageNotice::disk_usage_error", [](const MoonrakerError& err) {
             spdlog::debug("[LowStorageNotice] disk usage read failed: {}", err.message);
         }));
 }
 
-void LowStorageNotice::on_reading(
-    const std::optional<perf::MoonrakerPerformanceSource::DiskUsageMb>& usage) {
+void LowStorageNotice::on_reading(uint64_t free, uint64_t total) {
     constexpr uint64_t kMiB = 1024ULL * 1024;
-    std::optional<uint64_t> free;
-    uint64_t total = 0;
-    if (usage) {
-        free = usage->free_mb * kMiB;
-        total = usage->total_mb * kMiB;
-    }
     const int setting = SettingsManager::instance().get_low_storage_warning_mb();
     const storage::SpaceNotice notice =
         storage::judge_free_space(free, total, setting, announced_, job_held_machine_);
@@ -132,8 +128,7 @@ void LowStorageNotice::on_reading(
     spdlog::log(level,
                 "[LowStorageNotice] free={} MB total={} MB setting={} printing={} announce={} "
                 "announced={}",
-                usage ? static_cast<long long>(usage->free_mb) : -1LL,
-                usage ? static_cast<long long>(usage->total_mb) : -1LL, setting, job_held_machine_,
+                free / kMiB, total / kMiB, setting, job_held_machine_,
                 static_cast<int>(notice.announce), static_cast<int>(notice.announced));
     if (notice.announce == storage::SpaceLevel::Ok)
         return;
@@ -143,7 +138,7 @@ void LowStorageNotice::on_reading(
     const std::string message =
         fmt::format(fmt::runtime(critical ? lv_tr("Printer storage is almost full: {} free")
                                           : lv_tr("Printer storage is low: {} free")),
-                    display_format::format_file_size(static_cast<size_t>(*free)));
+                    display_format::format_file_size(static_cast<size_t>(free)));
     ui::notification_history_only(severity, lv_tr("Storage"), message.c_str(), kNoticeAction);
     ToastManager::instance().show_with_action(severity, message.c_str(), lv_tr("View"),
                                               on_toast_action, nullptr, 10000);
