@@ -19,6 +19,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../ui_test_utils.h"
 #include "async_lifetime_guard.h"
+#include "config.h"
 #include "lvgl/lvgl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_error.h"
@@ -184,7 +185,7 @@ TEST_CASE_METHOD(XMLTestFixture,
     set_moonraker_api(&printer);
     helix::show_shutdown_dialog(&printer, modal, lifetime, test_screen());
     modal.fire_printer_shutdown();
-    helix::ui::UpdateQueue::instance().drain_until_empty(16);
+    helix::ui::UpdateQueue::instance().drain();
     Config* config = Config::get_instance();
     const std::string first = config->get_active_printer_id();
     config->set<std::string>("/printers/another/moonraker_host", "192.0.2.1");
