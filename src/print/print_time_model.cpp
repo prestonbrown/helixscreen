@@ -128,7 +128,7 @@ PrintTimeModel PrintTimeModel::fit(std::vector<Job> jobs, const std::vector<Time
         model.starts_.push_back(start);
     }
     if (used.size() < kMinJobs) {
-        return {};
+        return model;
     }
 
     std::vector<double> weight(used.size());

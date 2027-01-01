@@ -30,11 +30,11 @@ std::vector<PrintTimeModel::Job> cold_jobs(int count) {
 }
 } // namespace
 
-TEST_CASE("PrintTimeModel: too little history leaves the slicer's number alone",
+TEST_CASE("PrintTimeModel: one job teaches the start and leaves the slicer's number alone",
           "[print][time_model]") {
-    const auto model = PrintTimeModel::fit(cold_jobs(2));
+    const auto model = PrintTimeModel::fit(cold_jobs(1));
     CHECK(model.print_seconds(3600) == 3600);
-    CHECK_FALSE(model.start_seconds(50.0f));
+    CHECK(model.start_seconds(50.0f).value_or(0) == Catch::Approx(440));
     CHECK(PrintTimeModel::fit(cold_jobs(20)).print_seconds(0) == 0);
 }
 

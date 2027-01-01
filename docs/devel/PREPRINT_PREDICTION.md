@@ -396,7 +396,7 @@ A job has two clocks, and the slicer misses each differently:
 | Part | Measured as | Learned as |
 |---|---|---|
 | Start | `total_duration - print_duration` | median of the five starts with the most similar bed climb, recent ones first. Over 20 minutes counts as a pause and is left out. History holds no temperatures, so the bed is taken to have cooled since the job before |
-| Printing | `print_duration` | `scale * slicer + offset`, a median-slope line from 8 jobs up, every pair of jobs counting alike whatever its length so one odd plate cannot set it, `scale` pulled toward 1 while jobs are few, `offset` read mostly from short prints, where it shows |
+| Printing | `print_duration` | the slicer's number until there are 3 jobs, while a start is learned from the first; then `scale * slicer + offset`, a median-slope line from 8 jobs up, every pair of jobs counting alike whatever its length so one odd plate cannot set it, `scale` pulled toward 1 while jobs are few, `offset` read mostly from short prints, where it shows |
 
 A plain ratio of actual to sliced time is no use: the miss is mostly a fixed number of minutes, so a
 ratio learned on short prints wrecks long ones.
