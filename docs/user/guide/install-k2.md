@@ -47,7 +47,7 @@ The [easy installer](https://helixscreen.org/installer/) updates a K2 that alrea
 1. Open the installer and pick your printer.
 2. When it asks, turn on root access on the printer's screen (**Settings > Root account information**) and leave that screen open, because it shows the password.
 3. The installer signs in as `root`. It tries the usual password and asks for the one on the screen if that fails.
-4. It updates HelixScreen on the channel you are on and never installs an older version over a newer one.
+4. It updates HelixScreen by the version you have (a stable release gets the newest stable, a beta the newest beta or stable) and never installs an older version over a newer one.
 
 The installer does not handle a K2 running a community firmware image.
 

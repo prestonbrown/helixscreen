@@ -651,6 +651,9 @@ void AmsBackendQidi::apply_slot_identity_locked(int slot_index, SlotInfo& slot,
         // Row 0 is "Generic", which a slot with no tag has too.
         slot.brand.clear();
     }
+    if (reading.material) {
+        ids.explained = ids.filament_token();
+    }
     show_stated_temps_locked(slot_index, slot);
     helix::ams::ingest(lane_id(slot_index), reading);
     helix::ams::keep_tag_reading(tag_readings_, slot_index, reading, nozzle_min, nozzle_max);
@@ -683,13 +686,18 @@ void AmsBackendQidi::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot)
 std::optional<helix::ams::Observation>
 AmsBackendQidi::firmware_identity_locked(int slot_index) const {
     auto stated = helix::ams::lane_sources(lane_id(slot_index)).firmware;
-    // An id no table row or controller info has explained yet says nothing of the material, and
-    // must not withdraw the copy that stands.
-    if (stated && !stated->material &&
-        slot_ids_.at(static_cast<size_t>(slot_index)).filament_token() != "0") {
-        return std::nullopt;
+    const auto i = static_cast<size_t>(slot_index);
+    const SlotIds& ids = slot_ids_.at(i);
+    if (!stated || stated->material || ids.filament_token() == "0") {
+        return stated;
     }
-    return stated;
+    // Nothing explains the id. The copy stands only while it can be this id's own: the id that
+    // last named a material, or, before any has, until the source that explains ids is read.
+    const bool source_read =
+        ids.filament_code.empty() ? !fila_profiles_.empty() : i < controller_slots_.size();
+    const bool may_be_its_own =
+        ids.explained.empty() ? !source_read : ids.explained == ids.filament_token();
+    return may_be_its_own ? std::nullopt : stated;
 }
 
 std::string AmsBackendQidi::SlotIds::filament_token() const {

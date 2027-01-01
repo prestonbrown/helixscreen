@@ -34,10 +34,10 @@ Where each system stores its details: [supported printers](supported-printers.md
 | Your printer | Orca's profile starts on | If you leave it |
 |--------------|--------------------------|-----------------|
 | **Elegoo** Centauri Carbon, Centauri Carbon 2, Neptune 4, OrangeStorm Giga | Orca | No spools sync |
-| **Creality** K1 and K2 families | CrealityPrint | With a CFS, its spools sync without the external spool or the products you picked. Without a CFS, sync already works |
+| **Creality** K1 and K2 families, SPARKX i7 | CrealityPrint | With a CFS, its spools sync without the external spool or the products you picked. Without a CFS, sync already works |
 | **Creality** Ender-3 V3, Ender-5 Max, Hi and other Klipper models | Orca | No spools sync |
 | **Snapmaker** U1 | Snapmaker | The four toolheads sync, without the products you picked |
-| **QIDI** Q2, Plus 4, Plus 5, Max 4 | Qidi | Without a QIDI Box, no spools sync |
+| **QIDI** Q2, Plus 4, Plus 5, Max 4 | Qidi | Without a QIDI Box, Orca may see no spool |
 | **QIDI** Q1 Pro, X-Smart 3, X-Plus 3, X-Max 3 | Orca | No spools sync |
 | **FlashForge** Adventurer 5M, 5M Pro, 5X, Creator 5 | Orca | No spools sync |
 | **Anycubic** Kobra, **Sovol**, **Voron**, **RatRig**, **WonderMaker**, Generic Klipper and the rest | Orca | No spools sync |
@@ -92,7 +92,7 @@ With a new, empty project, Orca may sync without asking.
 - **Preferences > Filament sync mode** set to **Color only** never changes materials.
 - **Precise names get shorter.** "ASA-GF" or "PLA Silk" on HelixScreen may arrive as ASA or PLA.
 - **Check the preset before slicing when Orca has no family for a material, such as PEEK.** Orca 2.5.0 and older usually picks PLA; 2.5.1 and later keeps your earlier preset or picks a Generic one.
-- **After you remove an ACE, Orca may still show its last spools.** They stay until another filament system writes those slots.
+- **After you remove an ACE or a QIDI Box, Orca may still show its last spools.** They stay until another filament system writes those slots.
 - **An exact preset needs a known product (Orca 2.5.0 or later).** Pick the product in HelixScreen's filament list, or name the Spoolman filament like it: brand "Elegoo", name "White Rapid PLA+". Anything else gets the material's Generic preset.
 
 ---

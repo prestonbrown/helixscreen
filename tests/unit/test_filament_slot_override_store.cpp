@@ -604,10 +604,16 @@ TEST_CASE("a lane's filament_id: the spool's Orca id, the catalog's, then the fa
         const char* material;
         const char* id;
     } named[] = {
-        {"White Rapid PLA+", "PLA", rapid}, {"Elegoo RAPID PLA+ light grey", "PLA", rapid},
-        {"Rapid PLA+", "PLA", rapid},       {"Galaxy Black Rapid PLA+", "PLA", nullptr},
+        {"White Rapid PLA+", "PLA", rapid},
+        {"Elegoo RAPID PLA+ light grey", "PLA", rapid},
+        {"Rapid PLA+", "PLA", rapid},
+        {"Galaxy Black Rapid PLA+", "PLA", nullptr},
         {"Rapid PLA+", "PETG", nullptr}, // another material's product
         {"White", "PLA", nullptr},
+        {"Rapid PLA+", "PLA+", rapid},
+        {"Rapid PLA+", "PLA Silk", nullptr},
+        {"Rapid PLA+ \u4e1d\u7ef8", "PLA", nullptr}, // "silk" in Chinese
+        {"Rapid\u00a0PLA+\u2122", "PLA", rapid},
     };
     for (const auto& row : named) {
         CAPTURE(row.name, row.material);

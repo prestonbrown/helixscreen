@@ -54,7 +54,7 @@ saved.
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
 | AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, color, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | ACE on the ACEPRO driver, lane sync on (`moonraker_lane_sync_enabled`, the default in current releases) | ACEPRO, unsigned | Reads and writes nothing there. ACEPRO writes every slot's record when its inventory changes, at Klipper start and at the end of a print, over whatever is there, and deletes any other `lane<N>` key. Edits go to the driver with `ACE_SET_SLOT` (color, material, nozzle temperature). Everything else, a Spoolman link included, lives in `helix-screen-ace-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4). When the sync is switched on or off, HelixScreen copies its own records to the other place and leaves the old ones |
-| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE (except as below), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (color, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
+| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE (except as below), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (color, material and the like) with the printer's own commands. On ACE and the QIDI Box, a slot nobody edited gets a **firmware copy** (below) |
 
 The HelixScreen namespaces for AFC, Happy Hare, Kiln and ACEPRO hold records of the same
 shape (§3), narrowed to the fields their firmware cannot hold; a spool id,
@@ -65,8 +65,8 @@ change.
 
 ### Firmware copies
 
-An ACE hub knows the material and color of a tagged spool, but writes no
-`lane_data`. So a slot nobody has edited gets a record holding what the hub
+An ACE hub knows the material and color of a tagged spool, and a QIDI Box those
+set for each slot, but neither writes `lane_data`. So a slot nobody has edited gets a record holding what the hub
 states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
 
 - **It states nothing a user chose.** A reader that keeps users' choices apart
@@ -75,12 +75,14 @@ states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
   in the lane, such as a slicer, uses it like any other record.
 - **It follows the hub.** HelixScreen compares it with the hub's reading every
   10 seconds, rewrites it when the material or color differs, and deletes it
-  when the slot is empty, the hub states no material, or the slot is gone.
+  when the slot is empty, the hub states no material, or the slot is gone. A QIDI
+  Box slot changed to a filament id nothing explains loses its copy too, and a Box
+  count of 0 takes every copy back.
 - **It never carries a hub's fill-in.** ACEPRO states `Unknown` and black for a
   slot nobody set, and GoKlipper can state `PLA` and black with `source: 3`
   (neither a tag, `1`, nor a user, `2`). Neither is copied.
-- **It can outlive the hub.** Only a HelixScreen driving an ACE deletes copies.
-  Unplug or replace the ACE and its last copies stay until something writes or
+- **It can outlive the hub.** Only a HelixScreen driving the hub deletes copies.
+  Unplug or replace an ACE, or take a QIDI Box out of the printer's config, and its last copies stay until something writes or
   deletes those keys.
 - **It yields to any other record,** a blank one included. ACEPRO's lane sync
   replaces a copy with its own unsigned record; HelixScreen then leaves that
@@ -252,7 +254,7 @@ they hold a value.
 | `spool_id` | int or null | Spoolman spool id. In a record with no `writer` whose `sku` is the same number, it is the tag's SKU (ACEPRO's lane sync), and HelixScreen reads no spool from it. `null` on a lane linked to a registry spool (`spool`). |
 | `spool` | object | `{"tracker": "local", "id": "7"}` when the lane is linked to a spool of the printer's own spool registry (lanetag-klipper's `local_spools`), the id a string. Read only when the record states no `spool_id`. Absent otherwise. |
 | `spoolman_filament_id` | int or null | The Spoolman filament record behind `spool_id`. |
-| `filament_id` | string or null | OrcaSlicer's filament id. On a lane linked to a Spoolman spool whose filament carries the `orca_filament_id` extra (the RFC's §6), HelixScreen writes that id, since the tracker wins on identity, and marks it with `helix_filament_id_source: "spoolman"` (`"local"` for a registry spool). Otherwise it writes the id its catalog records for the user's catalog pick when no other product carries the same id. With no pick, it writes the id of the catalog product whose brand, name and material the spool states exactly, setting aside only the brand and plain color words ("White Rapid PLA+" by Elegoo is Elegoo Rapid PLA+), and marks it `helix_filament_id_source: "name"`. Failing all of these, it writes the id of the material family's Generic preset, the same `Generic <family> @System` preset OrcaSlicer's own fallback targets, and marks it `helix_filament_id_source: "generic"`; that names the material, not a product. With no Generic preset for the family the field is `null`. It never picks a near or partial name match, and never writes a Bambu `GF*` code or a numeric value. |
+| `filament_id` | string or null | OrcaSlicer's filament id. On a lane linked to a Spoolman spool whose filament carries the `orca_filament_id` extra (the RFC's §6), HelixScreen writes that id, since the tracker wins on identity, and marks it with `helix_filament_id_source: "spoolman"` (`"local"` for a registry spool). Otherwise it writes the id its catalog records for the user's catalog pick when no other product carries the same id. With no pick, it writes the id of the catalog product whose brand, name and material the spool states exactly, setting aside only the brand and plain color words ("White Rapid PLA+" by Elegoo is Elegoo Rapid PLA+), and marks it `helix_filament_id_source: "name"`. A material more exact than the product's type needs the same word in the name ("PLA+" with "PLA White" is no match), and a non-Latin letter in the name or material means no match. Failing all of these, it writes the id of the material family's Generic preset, the same `Generic <family> @System` preset OrcaSlicer's own fallback targets, and marks it `helix_filament_id_source: "generic"`; that names the material, not a product. With no Generic preset for the family the field is `null`. It never picks a near or partial name match, and never writes a Bambu `GF*` code or a numeric value. |
 | `bed_temp`, `nozzle_temp` | int or null | Celsius. From the user's entry, the linked spool's filament, or HelixScreen's material table, in that order; a range is written as its midpoint. |
 | `remaining_weight_g`, `total_weight_g` | number or null | Grams. |
 | `pressure_advance` | number or null | Klipper's linear pressure advance K in seconds for the spool in this lane, rounded to 4 decimals. Never a nonlinear model's value; writers MUST NOT put `linear_advance` here. A value outside 0 to 2 is read as unset. |

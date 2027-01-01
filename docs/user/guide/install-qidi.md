@@ -50,7 +50,7 @@ HelixScreen appears on the printer's screen when the install finishes, and the s
 Then the Home screen appears. Worth doing first:
 
 - **Load filament from HelixScreen.** QIDI's load macro is only the first step of a guided load, and HelixScreen runs the whole thing; see [Loading on a QIDI](filament.md#loading-on-a-qidi-m604).
-- **Using OrcaSlicer?** Change your printer profile's **Printer Agent** from **Qidi** to **Moonraker**. Without a QIDI Box, Orca sees no spool until you do. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
+- **Using OrcaSlicer?** Change your printer profile's **Printer Agent** from **Qidi** to **Moonraker**. Without a QIDI Box, Orca may see no spool until you do. See [Filament Sync with OrcaSlicer](orca-filament-sync.md#set-printer-agent-to-moonraker).
 - **Check the QIDI Box**, if you have one, on the Filament screen; see [Supported Printers: QIDI](supported-printers.md#qidi-plus-4--q2--plus-5--max-4).
 - **Check the version** in **Settings > Help & About > About**, and pick your update channel in **Settings > Updates**.
 
@@ -59,7 +59,7 @@ Then the Home screen appears. Worth doing first:
 ## Updating
 
 - **On the touchscreen:** **Settings > Updates**. See [Updates](settings/updates.md).
-- **With the easy installer:** run it again. When HelixScreen is already on the printer it offers an update on the channel you are on, and never installs an older version over a newer one.
+- **With the easy installer:** run it again. When HelixScreen is already on the printer it offers an update that follows the version you have (a stable release gets the newest stable, a beta the newest beta or stable), and never installs an older version over a newer one.
 - **From the command line:** run the one-line installer with `--update`: `curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --update`.
 
 ## Removing HelixScreen

@@ -61,7 +61,7 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh
 
 The [easy installer](https://helixscreen.org/installer/) handles a Centauri Carbon that runs COSMOS. Do [Step 1](#step-1-install-cosmos) first, because the app cannot flash COSMOS. It asks for the `root` password of your COSMOS image (`OpenCentauri` unless you changed it).
 
-- **Install and update:** it does what Step 2 does. An update follows the channel you are on and never installs an older version over a newer one.
+- **Install and update:** it does what Step 2 does. An update follows the version you have (a stable release gets the newest stable, a beta the newest beta or stable) and never installs an older version over a newer one.
 - **Remove HelixScreen:** it backs up the printer to your computer, removes HelixScreen and restarts the printer so COSMOS starts the screen you have selected.
 - **Back up this printer** and **Restore from a backup:** print history, settings and config, kept on your computer.
 

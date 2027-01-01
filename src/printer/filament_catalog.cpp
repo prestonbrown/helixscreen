@@ -463,12 +463,37 @@ std::string color_word(std::string_view word) {
         out.push_back(static_cast<char>(out.empty() ? std::toupper(c) : std::tolower(c)));
     return out == "Grey" ? "Gray" : out;
 }
+
+/// Whether @p text has a letter bundled_product_id() would drop. Latin-1 signs (the no-break
+/// space, the registered sign) and U+2000 to U+2BFF (punctuation, the trademark sign) are none.
+bool has_non_ascii_letter(std::string_view text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        if (c < 0xC0) // ASCII, or the rest of a sign
+            continue;
+        const auto next = i + 1 < text.size() ? static_cast<unsigned char>(text[i + 1]) : 0;
+        if (c != 0xC2 && !(c == 0xE2 && next < 0xB0))
+            return true;
+    }
+    return false;
+}
+
+std::vector<std::string> slug_words(const std::string& slug) {
+    std::vector<std::string> out;
+    for (size_t at = 0; at < slug.size();) {
+        const size_t end = std::min(slug.find('-', at), slug.size());
+        out.push_back(slug.substr(at, end - at));
+        at = end + 1;
+    }
+    return out;
+}
 } // namespace
 
 std::string FilamentCatalog::orca_id_for_name(std::string_view brand, std::string_view name,
                                               const std::string& material,
                                               const std::string& match_type) {
-    if (brand.empty() || material.empty())
+    if (brand.empty() || material.empty() || has_non_ascii_letter(name) ||
+        has_non_ascii_letter(material))
         return {};
     if (name.size() > brand.size() && name[brand.size()] == ' ' &&
         tio::equals_ignore_case(name.substr(0, brand.size()), brand))
@@ -489,9 +514,20 @@ std::string FilamentCatalog::orca_id_for_name(std::string_view brand, std::strin
         }
         return out;
     };
+    // What folding @p material to its family drops: "plus" of "PLA+", "silk" of "PLA Silk".
+    std::vector<std::string> variant = slug_words(bundled_product_id({}, material));
+    for (const std::string& kept : slug_words(bundled_product_id({}, match_type)))
+        variant.erase(std::remove(variant.begin(), variant.end(), kept), variant.end());
     const auto product = [&](size_t from, size_t to) -> std::string {
-        const std::string id = bundled_product_id(brand, join(from, to, false));
-        const bool same_material = facts_for(id, material) || facts_for(id, match_type);
+        const std::string words_named = join(from, to, false);
+        const std::string id = bundled_product_id(brand, words_named);
+        const auto named = slug_words(bundled_product_id({}, words_named));
+        const bool names_variant =
+            std::all_of(variant.begin(), variant.end(), [&](const std::string& word) {
+                return std::find(named.begin(), named.end(), word) != named.end();
+            });
+        const bool same_material =
+            facts_for(id, material) || (names_variant && facts_for(id, match_type));
         return same_material ? orca_id_for(id) : std::string{};
     };
 
