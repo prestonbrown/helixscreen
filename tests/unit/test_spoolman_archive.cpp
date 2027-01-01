@@ -76,12 +76,15 @@ struct SpoolmanArchiveFixture : LVGLUITestFixture {
         server.push_back(make_spool(42, "Jet Black"));
 
         client.set_mock_spoolman_enabled(true);
+        get_printer_state().capabilities_state().set_spoolman_available(true);
+        helix::ui::UpdateQueue::instance().drain();
         set_moonraker_api(&api);
     }
 
     ~SpoolmanArchiveFixture() override {
         // Detach the mock before member destruction, while LVGL still runs.
         set_moonraker_api(nullptr);
+        get_printer_state().capabilities_state().set_spoolman_available(false);
         helix::ui::UpdateQueue::instance().drain();
     }
 };
