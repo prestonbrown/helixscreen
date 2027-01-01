@@ -158,6 +158,17 @@ class PreprintPredictor {
     void add_entry(const PreprintEntry& entry);
 
     /**
+     * @brief Whole-start seconds to go by while there are no entries
+     *
+     * Moonraker's history knows how long starts took but not their phases, so
+     * it sets estimate()'s total and leaves the phase shape to the defaults.
+     * The first entry takes over; nullopt clears it.
+     */
+    void set_history_total(std::optional<float> seconds) {
+        history_total_ = seconds;
+    }
+
+    /**
      * @brief Get current entries (for persistence)
      */
     [[nodiscard]] std::vector<PreprintEntry> get_entries() const;
@@ -247,7 +258,7 @@ class PreprintPredictor {
      * @brief Load entries from Config's print_start_history
      *
      * Single source of truth for Config→PreprintEntry deserialization.
-     * Used by both PrintStartCollector and predicted_total_from_config().
+     * Used by both PrintStartCollector and StartEstimator.
      *
      * @return Parsed entries (may be empty)
      */
@@ -275,16 +286,6 @@ class PreprintPredictor {
     /// Cap on the whole stored history, across buckets and windows
     static constexpr size_t kMaxStoredEntries = 15;
 
-    /**
-     * @brief Load history from Config and return predicted total seconds
-     *
-     * Convenience method for UI code that needs the prediction without
-     * access to the PrintStartCollector's predictor instance.
-     *
-     * @return Predicted pre-print seconds, or 0 if no history
-     */
-    [[nodiscard]] static int predicted_total_from_config();
-
   private:
     /// Exponential time-decay weights (oldest=low, newest=high), normalized to sum=1
     [[nodiscard]] std::vector<double> compute_weights() const;
@@ -303,6 +304,7 @@ class PreprintPredictor {
         const std::function<std::optional<double>(const PreprintEntry&)>& value) const;
 
     std::vector<PreprintEntry> entries_;
+    std::optional<float> history_total_;
 };
 
 } // namespace helix

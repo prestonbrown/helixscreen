@@ -34,6 +34,7 @@
 #include "print_history_manager.h"
 #include "print_select_button_view.h"
 #include "queued_job_options.h"
+#include "start_estimator.h"
 #include "subject_managed_panel.h"
 #include "three_mf_reader.h"
 #include "usb_backend.h"
@@ -1071,6 +1072,16 @@ class PrintSelectPanel : public PanelBase {
      * when metadata arrives for each file.
      */
     void schedule_view_refresh();
+
+    /// A card's time: preparation from the current temperatures to the file's,
+    /// plus the printing as this printer really does it.
+    [[nodiscard]] std::string card_time(int print_time_minutes, float nozzle_temp, float bed_temp);
+
+    /// Format every loaded file's time again: the language, the temperatures or
+    /// the history behind it moved. True when a shown time changed.
+    bool refresh_card_times();
+
+    helix::StartEstimator start_estimator_;
 
     void apply_sort();
 

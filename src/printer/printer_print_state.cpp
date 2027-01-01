@@ -21,6 +21,7 @@
 #include "plr_backend.h"
 #include "print_lifecycle_state.h"
 #include "print_start_phase.h"
+#include "print_time_model.h"
 #include "printer_state.h" // For enum definitions
 #include "state/subject_macros.h"
 #include "unit_conversions.h"
@@ -431,7 +432,7 @@ void PrinterPrintState::reset_for_new_print() {
     // For same-file reprints, the metadata callback won't re-fire since
     // the filename hasn't changed, so we preserve the previous estimate.
     // For different files, the metadata callback updates both values.
-    lv_subject_set_int(&print_time_left_, estimated_print_time_);
+    lv_subject_set_int(&print_time_left_, get_expected_print_time());
     // DON'T clear estimated_print_time_ - it belongs to the file, not the session
     // Reset the estimator so it seeds from the first real measurement
     eta_estimator_.reset();
@@ -846,19 +847,23 @@ void PrinterPrintState::set_estimated_print_time(int seconds) {
 
     // Defer subject update to main thread: called from metadata callback (background thread).
     // lv_subject_set_int triggers observer chain which touches LVGL objects.
-    int est = estimated_print_time_;
-    async_lifetime_.defer("PrinterPrintState::set_estimated_print_time", [this, est]() {
+    async_lifetime_.defer("PrinterPrintState::set_estimated_print_time", [this]() {
+        const int est = get_expected_print_time();
         // Seed/update time_left with slicer estimate when progress is still 0%.
         // Once progress-based calculation kicks in (>=1%), it takes over.
         if (est > 0 && lv_subject_get_int(&print_progress_) == 0) {
             lv_subject_set_int(&print_time_left_, est);
-            spdlog::debug("[PrinterPrintState] Seeded time_left with slicer estimate: {}s", est);
+            spdlog::debug("[PrinterPrintState] Seeded time_left with {}s", est);
         }
     });
 }
 
 int PrinterPrintState::get_estimated_print_time() const {
     return estimated_print_time_;
+}
+
+int PrinterPrintState::get_expected_print_time() const {
+    return active_time_model().print_seconds(estimated_print_time_);
 }
 
 void PrinterPrintState::set_print_in_progress_internal(bool in_progress) {

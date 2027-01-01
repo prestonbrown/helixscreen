@@ -339,47 +339,19 @@ void PrintPreparationManager::recalculate_estimate(const FileMetadata* file_meta
         return;
     }
 
-    auto& temps = printer_state_->temperature_state();
-    const float ext_temp = helix::temperature_rules::deci_to_degrees_f(
-        lv_subject_get_int(temps.get_active_extruder_temp_subject()));
-    const float bed_temp = helix::temperature_rules::deci_to_degrees_f(
-        lv_subject_get_int(temps.get_bed_temp_subject()));
-    const auto nozzle_target = static_cast<float>(file_metadata->first_layer_extr_temp);
-    const auto bed_target = static_cast<float>(file_metadata->first_layer_bed_temp);
-
-    auto& rates = ThermalRateManager::instance();
-    helix::PreprintHeating heating;
-    heating.nozzle_seconds = rates.estimate_heating_seconds("extruder", ext_temp, nozzle_target);
-    heating.bed_seconds = rates.estimate_heating_seconds("heater_bed", bed_temp, bed_target);
-    heating.nozzle_target_known = nozzle_target > 0.0f;
-
-    // The history this start will be measured against: its temp bucket and
-    // whether a host-side block runs ahead of the job (the collector's window),
+    // Whether a host-side block runs ahead of the job (the collector's window),
     // built from what start_print() builds it from.
-    const int temp_bucket = helix::PreprintPredictor::temp_bucket_for(bed_temp);
     const gcode::ScanResult* scan = scan_result_for(file_key);
     const helix::PreprintWindow window =
         pre_start_block(collect_macro_skip_params(), file_key, scan).gcode.empty()
             ? helix::PreprintWindow::PrinterEdge
             : helix::PreprintWindow::HostPreStart;
-    if (!predictor_cached_ || cached_temp_bucket_ != temp_bucket || cached_window_ != window) {
-        cached_predictor_ = helix::PreprintPredictor{};
-        cached_predictor_.load_entries(helix::PreprintPredictor::load_entries_from_config(),
-                                       temp_bucket, window);
-        cached_temp_bucket_ = temp_bucket;
-        cached_window_ = window;
-        predictor_cached_ = true;
-    }
-
-    const helix::PreprintPhaseOverrides overrides = preprint_phase_overrides();
-    const int estimate_s =
-        static_cast<int>(cached_predictor_.estimate(heating, overrides).total_seconds);
+    const int estimate_s = start_estimator_.seconds(
+        *printer_state_, static_cast<float>(file_metadata->first_layer_extr_temp),
+        static_cast<float>(file_metadata->first_layer_bed_temp), window,
+        preprint_phase_overrides());
     lv_subject_set_int(&preprint_estimate_subject_, estimate_s);
-
-    spdlog::debug("[PrintPreparationManager] Pre-print estimate: {}s (nozzle {:.0f}->{:.0f}C, "
-                  "bed {:.0f}->{:.0f}C, {} history entries)",
-                  estimate_s, ext_temp, nozzle_target, bed_temp, bed_target,
-                  cached_predictor_.get_entries().size());
+    spdlog::debug("[PrintPreparationManager] Pre-print estimate: {}s", estimate_s);
 }
 
 helix::PreprintPhaseOverrides PrintPreparationManager::preprint_phase_overrides() const {
@@ -396,7 +368,7 @@ helix::PreprintPhaseOverrides PrintPreparationManager::preprint_phase_overrides(
 }
 
 void PrintPreparationManager::invalidate_predictor_cache() {
-    predictor_cached_ = false;
+    start_estimator_.invalidate();
 }
 
 // PRINT_START Macro Analysis

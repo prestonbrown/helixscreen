@@ -167,6 +167,8 @@ void register_history_handlers(std::unordered_map<std::string, MethodHandler>& r
                          {{"filament_type", "PLA"},
                           {"layer_count", duration_minutes * 2},
                           {"layer_height", 0.2},
+                          // The slicer falls short, as it does on a real printer
+                          {"estimated_time", duration_minutes * 54.0},
                           {"object_height", object_height},
                           {"first_layer_extr_temp", 210.0},
                           {"first_layer_bed_temp", 60.0},

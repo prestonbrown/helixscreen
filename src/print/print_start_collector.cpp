@@ -24,6 +24,7 @@
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
+#include "start_estimator.h"
 #include "temperature_rules.h"
 #include "thermal_rate_model.h"
 #include "unit_conversions.h"
@@ -3545,8 +3546,12 @@ void PrintStartCollector::compute_predicted_weights() {
         "heater_bed", static_cast<float>(start_bed_temp_), static_cast<float>(bed_target));
     heating.nozzle_target_known = ext_target > 0;
 
+    const std::optional<float> history_total = helix::history_start_seconds(
+        static_cast<float>(start_bed_temp_), static_cast<float>(bed_target), window_);
+
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
+        predictor_.set_history_total(history_total);
         const helix::PreprintEstimate estimate = predictor_.estimate(
             heating, phase_overrides_.value_or(helix::PreprintPhaseOverrides{}), declared_);
         // Recorded into this start's history entry so the predictor can split

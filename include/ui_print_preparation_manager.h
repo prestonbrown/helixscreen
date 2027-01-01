@@ -23,6 +23,7 @@
 #include "print_start_checks.h"
 #include "print_start_params.h"
 #include "printer_detector.h"
+#include "start_estimator.h"
 #include "subject_managed_panel.h"
 #include "thermal_rate_model.h"
 #include "versioned_lru.h"
@@ -665,7 +666,7 @@ class PrintPreparationManager {
     void recalculate_estimate(const FileMetadata* file_metadata, const std::string& file_key);
 
     /**
-     * @brief Invalidate the cached PreprintPredictor
+     * @brief Invalidate the cached start history
      *
      * Forces the next recalculate_estimate() call to reload entries from config.
      * Call this after a print completes so timing data is re-read.
@@ -704,12 +705,8 @@ class PrintPreparationManager {
     helix::Subject preprint_estimate_subject_{};
     bool estimate_subject_initialized_ = false;
 
-    // Predictor Cache
-    // Avoids reparsing config JSON on every checkbox toggle; invalidated after print completes
-    helix::PreprintPredictor cached_predictor_;
-    bool predictor_cached_ = false;
-    int cached_temp_bucket_ = 0;
-    helix::PreprintWindow cached_window_ = helix::PreprintWindow::Unknown;
+    // Keeps the parsed start history across checkbox toggles; invalidated after print completes
+    helix::StartEstimator start_estimator_;
 
     // Scan Cache
     /// One file's scan: its operations (absent when the read failed) and its

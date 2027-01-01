@@ -1250,6 +1250,11 @@ class PrinterPrintState {
      */
     int get_estimated_print_time() const;
 
+    /// The slicer's estimate as this printer really prints it, from its job
+    /// history (helix::PrintTimeModel). Equal to get_estimated_print_time()
+    /// until enough jobs are known. Main thread only.
+    [[nodiscard]] int get_expected_print_time() const;
+
     /**
      * @brief Set the share of the job's work that excluded objects account for
      *

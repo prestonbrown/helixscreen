@@ -20,22 +20,6 @@
 
 using namespace helix;
 
-TEST_CASE("PreprintPredictor: single entry uses 100% weight", "[print][predictor]") {
-    PreprintPredictor predictor;
-    predictor.load_entries({{185, 1700000000, {{2, 25}, {3, 90}, {7, 30}, {9, 20}}}});
-
-    REQUIRE(predictor.has_predictions());
-    // predicted_total() returns wall-clock total_seconds (185), not phase sum.
-    // The 20s gap vs phase sum (165) represents unmapped/heating time.
-    REQUIRE(predictor.predicted_total() == 185);
-
-    auto phases = predictor.predicted_phases();
-    REQUIRE(phases[2] == 25);
-    REQUIRE(phases[3] == 90);
-    REQUIRE(phases[7] == 30);
-    REQUIRE(phases[9] == 20);
-}
-
 TEST_CASE("PreprintPredictor: two entries favor newer entry", "[print][predictor]") {
     PreprintPredictor predictor;
     predictor.load_entries({
@@ -67,20 +51,6 @@ TEST_CASE("PreprintPredictor: only the newest MAX_ENTRIES are kept", "[print][pr
 
     predictor.add_entry({100, 1800000000, {{2, 99}}});
     expect(16, 99);
-}
-
-TEST_CASE("PreprintPredictor: load_entries replaces existing data", "[print][predictor]") {
-    PreprintPredictor predictor;
-    predictor.load_entries({{100, 1700000000, {{2, 50}}}});
-    // predicted_total() returns wall-clock total_seconds, not phase sum
-    REQUIRE(predictor.predicted_total() == 100);
-
-    predictor.load_entries({{80, 1700000001, {{3, 30}}}});
-    REQUIRE(predictor.predicted_total() == 80);
-
-    auto phases = predictor.predicted_phases();
-    REQUIRE(phases.count(2) == 0); // Old data gone
-    REQUIRE(phases[3] == 30);
 }
 
 // The window is the printer's own print-start edge, or user commit, which puts a

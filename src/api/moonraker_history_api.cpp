@@ -108,6 +108,7 @@ PrintHistoryJob helix::parse_history_job(const nlohmann::json& job_json) {
         job.filament_type = moonraker_internal::json_string_list_or(meta, "filament_type");
         keep_used_filaments(job, moonraker_internal::parse_filament_weights(meta));
         job.layer_count = moonraker_internal::json_count_or_zero(meta, "layer_count");
+        job.slicer_estimate = helix::json_util::safe_double(meta, "estimated_time");
         job.layer_height = helix::json_util::safe_double(meta, "layer_height");
         job.object_height = helix::json_util::safe_double(meta, "object_height");
         job.nozzle_temp = helix::json_util::safe_double(meta, "first_layer_extr_temp");

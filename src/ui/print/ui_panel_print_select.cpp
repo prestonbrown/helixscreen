@@ -121,13 +121,6 @@ static std::vector<uint8_t> read_file_bytes(const std::string& path) {
 
 static std::unique_ptr<PrintSelectPanel> g_print_select_panel;
 
-/// A card's time: the slicer estimate plus the predicted pre-print overhead
-/// (heating, homing, bed mesh, ...), so users see realistic wall-clock time.
-static int card_total_minutes(int print_time_minutes) {
-    const int preprint_seconds = helix::PreprintPredictor::predicted_total_from_config();
-    return print_time_minutes + (preprint_seconds + 30) / 60; // round to nearest minute
-}
-
 PrintSelectPanel* get_print_select_panel(PrinterState& printer_state, IMoonrakerAPI* api) {
     if (!g_print_select_panel) {
         g_print_select_panel = std::make_unique<PrintSelectPanel>(printer_state, api);
@@ -904,6 +897,7 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
             // This runs on main thread (PrintHistoryManager uses queue_update)
             spdlog::trace("[{}] History changed, merging status into file list", get_name());
             merge_history_into_file_list();
+            refresh_card_times();
             schedule_view_refresh(); // Debounced refresh
         };
         history_manager->add_observer(&history_observer_);
@@ -914,16 +908,33 @@ void PrintSelectPanel::setup(lv_obj_t* panel, lv_obj_t* parent_screen) {
     // Each file's print time is formatted in the current language when its
     // metadata lands; a new language formats it again.
     language_observer_ = helix::ui::observe_language_change(this, [](PrintSelectPanel* self) {
-        for (auto& file : self->file_list_) {
-            if (!file.metadata_fetched) {
-                continue; // metadata not in yet; it formats in the current language
-            }
-            file.print_time_str = format_print_time(card_total_minutes(file.print_time_minutes));
-        }
+        self->refresh_card_times();
         self->schedule_view_refresh();
     });
 
     spdlog::trace("[{}] Setup complete", get_name());
+}
+
+std::string PrintSelectPanel::card_time(int print_time_minutes, float nozzle_temp, float bed_temp) {
+    if (print_time_minutes <= 0) {
+        return format_print_time(print_time_minutes);
+    }
+    const int seconds = helix::active_time_model().print_seconds(print_time_minutes * 60) +
+                        start_estimator_.seconds(printer_state_, nozzle_temp, bed_temp);
+    return format_print_time((seconds + 30) / 60);
+}
+
+bool PrintSelectPanel::refresh_card_times() {
+    start_estimator_.invalidate();
+    bool changed = false;
+    for (auto& file : file_list_) {
+        if (file.metadata_fetched) { // otherwise its metadata formats it
+            std::string time = card_time(file.print_time_minutes, file.nozzle_temp, file.bed_temp);
+            changed = changed || time != file.print_time_str;
+            file.print_time_str = std::move(time);
+        }
+    }
+    return changed;
 }
 
 // Public API
@@ -1286,6 +1297,10 @@ bool PrintSelectPanel::refetch_after_connection_loss(size_t i, const std::string
 void PrintSelectPanel::process_metadata_result(size_t i, const std::string& filename,
                                                const FileMetadata& metadata) {
     // Main thread: every caller runs this inside a tok.defer() body (fetch_metadata_range).
+    if (i < file_list_.size() && file_list_[i].filename == filename) {
+        file_list_[i].nozzle_temp = static_cast<float>(metadata.first_layer_extr_temp);
+        file_list_[i].bed_temp = static_cast<float>(metadata.first_layer_bed_temp);
+    }
     if (i < file_list_.size() && file_list_[i].filename == filename &&
         helix::gcode::is_3mf(filename) && !file_list_[i].archive_extract) {
         // A printer that starts a .3mf's plates itself: its archive names the
@@ -1334,7 +1349,9 @@ void PrintSelectPanel::process_metadata_result(size_t i, const std::string& file
                   metadata.thumbnails.size(), thumb_path);
 
     // Formatting translates (tr_plural reads the active language), so it stays on this thread.
-    std::string print_time_str = format_print_time(card_total_minutes(print_time_minutes));
+    std::string print_time_str =
+        card_time(print_time_minutes, static_cast<float>(metadata.first_layer_extr_temp),
+                  static_cast<float>(metadata.first_layer_bed_temp));
     std::string filament_str = format_filament_weight(filament_grams);
     std::string print_height_str = format_print_height(object_height);
 
@@ -1974,6 +1991,10 @@ void PrintSelectPanel::on_activate() {
         history_manager->ensure_loaded(HistoryScope::COMPLETE);
     }
 
+    if (refresh_card_times()) { // the heaters moved since the last visit
+        schedule_view_refresh();
+    }
+
     bool is_usb_active = usb_source_ && usb_source_->is_usb_active();
 
     spdlog::debug(
@@ -2210,7 +2231,7 @@ void PrintSelectPanel::apply_plate_stats_to_detail() {
     // The list card adds up every plate; the detail view is about the one shown.
     const FileMetadata meta = three_mf::plate_file_metadata(*plate);
     const std::string time =
-        format_print_time(card_total_minutes(static_cast<int>(meta.estimated_time / 60.0)));
+        card_time(static_cast<int>(meta.estimated_time / 60.0), it->nozzle_temp, it->bed_temp);
     const std::string weight =
         format_filament_weight(static_cast<float>(meta.filament_weight_total));
     lv_subject_set_string(&selected_print_time_subject_, time.c_str());
@@ -2231,7 +2252,7 @@ void PrintSelectPanel::fill_missing_from_archive(size_t i) {
     bool filled = false;
     if (f.print_time_minutes == 0 && meta.estimated_time > 0) {
         f.print_time_minutes = static_cast<int>(meta.estimated_time / 60.0);
-        f.print_time_str = format_print_time(card_total_minutes(f.print_time_minutes));
+        f.print_time_str = card_time(f.print_time_minutes, f.nozzle_temp, f.bed_temp);
         filled = true;
     }
     if (f.filament_grams <= 0.0f && meta.filament_weight_total > 0) {

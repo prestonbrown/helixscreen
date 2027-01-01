@@ -45,12 +45,13 @@ struct PrintHistoryJob {
     std::string job_id;   ///< Unique job identifier
     std::string filename; ///< G-code filename
     PrintJobStatus status = PrintJobStatus::UNKNOWN;
-    double start_time = 0.0;     ///< Unix timestamp
-    double end_time = 0.0;       ///< Unix timestamp
-    double print_duration = 0.0; ///< Seconds of actual printing
-    double total_duration = 0.0; ///< Total job time including pauses
-    double filament_used = 0.0;  ///< Filament in mm
-    bool exists = false;         ///< File still exists on disk
+    double start_time = 0.0;      ///< Unix timestamp
+    double end_time = 0.0;        ///< Unix timestamp
+    double print_duration = 0.0;  ///< Seconds of actual printing
+    double total_duration = 0.0;  ///< Total job time including pauses
+    double slicer_estimate = 0.0; ///< Seconds the slicer expected (metadata.estimated_time)
+    double filament_used = 0.0;   ///< Filament in mm
+    bool exists = false;          ///< File still exists on disk
     /// Printed from a copy this app rewrote: `filename` and the file fields
     /// below describe the recovered original, not what the printer ran.
     bool from_rewrite = false;
