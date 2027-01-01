@@ -540,6 +540,9 @@
     "led case": [
       "color_data"
     ],
+    "load_cell_probe": [
+      "is_calibrated"
+    ],
     "manual_probe": [
       "is_active",
       "z_position"
