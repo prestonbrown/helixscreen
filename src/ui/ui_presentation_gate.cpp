@@ -17,7 +17,7 @@
 namespace helix::ui {
 
 bool app_blocked(const AppCovers& c) {
-    return c.app_modal || c.external_cover || c.lock_screen || c.aborting || c.busy;
+    return c.app_modal || c.lock_screen || c.aborting || c.busy;
 }
 
 AppCovers current_app_covers() {
@@ -25,7 +25,6 @@ AppCovers current_app_covers() {
     const auto abort_state = AbortManager::instance().get_state();
     AppCovers c;
     c.app_modal = stack.has_visible_untagged() || helix::nav::top_overlay_fault_title() != nullptr;
-    c.external_cover = stack.has_external_cover();
     c.lock_screen = LockScreenOverlay::instance().is_visible();
     c.aborting =
         abort_state != AbortManager::State::IDLE && abort_state != AbortManager::State::COMPLETE;

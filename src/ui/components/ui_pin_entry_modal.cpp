@@ -9,36 +9,20 @@
 #include "ui_pin_entry_modal.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_effects.h"
 #include "ui_event_safety.h"
-#include "ui_modal.h"
-#include "ui_next_tick.h"
-#include "ui_open_instances.h"
-#include "ui_utils.h"
-
-#include "theme_manager.h"
-#include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
-#include <lvgl.h>
+#include <memory>
+#include <utility>
 #include <vector>
 
 namespace helix::ui {
 
-namespace {
-
-/// The open pad, at most one. Never freed: a pad deleted on the static-destruction
-/// path still removes itself here.
-OpenInstances<PinEntryModal>& open_pads() {
-    static auto* pads = new OpenInstances<PinEntryModal>();
-    return *pads;
-}
-
-} // namespace
-
-PinEntryModal* PinEntryModal::from_event(lv_event_t* e) {
-    return e ? open_pads().owner_of(lv_event_get_current_target_obj(e)) : nullptr;
+PinEntryModal* PinEntryModal::open_pad() {
+    auto& stack = ModalStack::instance();
+    lv_obj_t* dialog = stack.dialog_for_component("pin_entry_modal");
+    return dialog ? static_cast<PinEntryModal*>(stack.owner_for(dialog)) : nullptr;
 }
 
 // Public static API
@@ -55,117 +39,29 @@ void PinEntryModal::show_pin_entry(const std::string& heading, SourcedPinCallbac
 
     // Close any open pad first. Its callback is not called: the pad replacing it
     // usually comes from that very callback.
-    for (PinEntryModal* pad : std::vector<PinEntryModal*>(open_pads().all())) {
-        spdlog::warn("[PinEntryModal] Replacing active modal without callback");
-        pad->destroy_async();
+    if (PinEntryModal* pad = open_pad()) {
+        pad->on_complete_ = nullptr;
+        pad->hide();
     }
 
-    auto* pad = new PinEntryModal(heading, std::move(on_complete));
-    if (!pad->create()) {
-        delete pad;
+    std::unique_ptr<PinEntryModal> pad(new PinEntryModal(std::move(on_complete)));
+    // The pad's subject props, then the heading as a prop the component shows.
+    std::vector<const char*> attrs;
+    for (const char** a = pad->pin_display_.attrs(); *a; ++a) {
+        attrs.push_back(*a);
     }
+    attrs.insert(attrs.end(), {"heading", heading.c_str(), nullptr});
+    Modal::show_owned(std::move(pad), lv_screen_active(), attrs.data());
 }
 
 void PinEntryModal::dismiss() {
-    spdlog::debug("[PinEntryModal] dismiss()");
-    for (PinEntryModal* pad : std::vector<PinEntryModal*>(open_pads().all())) {
+    if (PinEntryModal* pad = open_pad()) {
         pad->on_cancel();
     }
 }
 
-// Constructor / Destructor
-
-PinEntryModal::PinEntryModal(const std::string& heading, SourcedPinCallback on_complete)
-    : heading_(heading), on_complete_(std::move(on_complete)) {
-    spdlog::trace("[PinEntryModal] Created for '{}'", heading_);
-}
-
-PinEntryModal::~PinEntryModal() {
-    open_pads().remove(this);
-    spdlog::trace("[PinEntryModal] Destroyed");
-}
-
-// UI Creation / Destruction
-
-bool PinEntryModal::create() {
-    lv_obj_t* screen = lv_screen_active();
-    if (!screen) {
-        spdlog::error("[PinEntryModal] No active screen, cannot create modal");
-        return false;
-    }
-
-    // Semi-transparent backdrop (blocks touches to underlying UI)
-    backdrop_ = lv_obj_create(screen);
-    lv_obj_set_size(backdrop_, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(backdrop_, theme_manager_get_color("screen_bg"), 0);
-    lv_obj_set_style_bg_opa(backdrop_, 100, 0);
-    lv_obj_set_style_border_width(backdrop_, 0, 0);
-    lv_obj_set_style_pad_all(backdrop_, 0, 0);
-    lv_obj_set_style_radius(backdrop_, 0, 0);
-    lv_obj_set_clickable(backdrop_, true);
-    lv_obj_set_scrollable(backdrop_, false);
-    cover_chrome();
-    helix::ui::bring_to_front(backdrop_);
-
-    // The pad's subject props, then the heading as a prop the component shows.
-    std::vector<const char*> attrs;
-    for (const char** a = pin_display_.attrs(); *a; ++a) {
-        attrs.push_back(*a);
-    }
-    attrs.push_back("heading");
-    attrs.push_back(heading_.c_str());
-    attrs.push_back(nullptr);
-    dialog_ = static_cast<lv_obj_t*>(lv_xml_create(backdrop_, "pin_entry_modal", attrs.data()));
-    if (!dialog_) {
-        spdlog::error("[PinEntryModal] Failed to create pin_entry_modal from XML");
-        uncover_chrome();
-        lv_obj_delete(backdrop_);
-        backdrop_ = nullptr;
-        return false;
-    }
-
-    clear_digits();
-
-    open_pads().add(this);
-    spdlog::debug("[PinEntryModal] Created for '{}'", heading_);
-    return true;
-}
-
-// The PIN pad is modal: while it is open the navbar, E-stop included, stays
-// under its backdrop. Each instance holds at most one cover.
-void PinEntryModal::cover_chrome() {
-    if (!covering_chrome_) {
-        covering_chrome_ = true;
-        ModalStack::instance().add_external_cover();
-    }
-}
-
-void PinEntryModal::uncover_chrome() {
-    if (covering_chrome_) {
-        covering_chrome_ = false;
-        ModalStack::instance().remove_external_cover();
-    }
-}
-
-void PinEntryModal::destroy_async() {
-    if (closing_) {
-        return;
-    }
-    closing_ = true;
-    open_pads().remove(this);
-    lifetime_.invalidate();
-    // Use lv_obj_delete_async for LVGL objects — auto-cancelled if parent is
-    // deleted first, preventing use-after-free in lv_event_mark_deleted (#543).
-    uncover_chrome();
-    if (backdrop_) {
-        helix::ui::safe_delete_deferred(backdrop_);
-        dialog_ = nullptr;
-    }
-    digit_buffer_.clear();
-    // Defer C++ cleanup (destructor is trivial — just logging)
-    helix::ui::run_next_tick([self = this]() { delete self; });
-    spdlog::debug("[PinEntryModal] Async destruction scheduled");
-}
+PinEntryModal::PinEntryModal(SourcedPinCallback on_complete)
+    : on_complete_(std::move(on_complete)) {}
 
 // Digit input handling
 
@@ -228,7 +124,7 @@ void PinEntryModal::on_confirm(helix::PinSource source) {
         if (!error.empty()) {
             // Callback rejected the PIN — show error and clear for retry.
             // But only if the callback did not replace this pad.
-            if (!closing_) {
+            if (is_visible()) {
                 spdlog::debug("[PinEntryModal] PIN rejected: {}", error);
                 on_complete_ = std::move(callback);
                 clear_digits();
@@ -238,21 +134,24 @@ void PinEntryModal::on_confirm(helix::PinSource source) {
         }
     }
 
-    // Accepted: defer destruction to avoid deleting objects in input event handler.
     // A no-op when the callback already replaced this pad.
-    destroy_async();
+    hide(ModalCloseReason::ButtonPress);
 }
 
 void PinEntryModal::on_cancel() {
     spdlog::debug("[PinEntryModal] Cancel");
 
-    auto callback = std::move(on_complete_);
-    on_complete_ = nullptr;
     // Close first, so a pad the callback opens is not replacing this one.
-    destroy_async();
-
+    auto callback = std::exchange(on_complete_, nullptr);
+    hide(ModalCloseReason::ButtonPress);
     if (callback) {
         callback("", helix::PinSource::Local); // Return value ignored on cancel
+    }
+}
+
+void PinEntryModal::on_dismissed() {
+    if (auto callback = std::exchange(on_complete_, nullptr)) {
+        callback("", helix::PinSource::Local);
     }
 }
 
@@ -283,7 +182,7 @@ void PinEntryModal::hide_error() {
 
 void PinEntryModal::on_digit_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_digit_clicked");
-    PinEntryModal* pad = from_event(e);
+    PinEntryModal* pad = from_event<PinEntryModal>(e);
     if (!pad) {
         return;
     }
@@ -297,7 +196,7 @@ void PinEntryModal::on_digit_clicked(lv_event_t* e) {
 
 void PinEntryModal::on_backspace_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_backspace_clicked");
-    if (PinEntryModal* pad = from_event(e)) {
+    if (PinEntryModal* pad = from_event<PinEntryModal>(e)) {
         pad->on_backspace();
     }
     LVGL_SAFE_EVENT_CB_END();
@@ -305,7 +204,7 @@ void PinEntryModal::on_backspace_clicked(lv_event_t* e) {
 
 void PinEntryModal::on_confirm_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_confirm_clicked");
-    if (PinEntryModal* pad = from_event(e)) {
+    if (PinEntryModal* pad = from_event<PinEntryModal>(e)) {
         pad->on_confirm(pin_input_source());
     }
     LVGL_SAFE_EVENT_CB_END();
@@ -313,7 +212,7 @@ void PinEntryModal::on_confirm_clicked(lv_event_t* e) {
 
 void PinEntryModal::on_cancel_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("pin_modal_cancel_clicked");
-    if (PinEntryModal* pad = from_event(e)) {
+    if (PinEntryModal* pad = from_event<PinEntryModal>(e)) {
         pad->on_cancel();
     }
     LVGL_SAFE_EVENT_CB_END();

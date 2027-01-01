@@ -599,20 +599,10 @@ class ModalStack {
     bool has_visible_untagged() const;
     /// The tag of the topmost visible tagged entry, or "" when there is none.
     std::string top_visible_tag() const;
-    /// True while a modal surface outside the stack (add_external_cover) is up.
-    bool has_external_cover() const {
-        return external_covers_ > 0;
-    }
 
-    /// True while a visible (non-exiting) modal, or an external cover, holds the
-    /// navbar chrome under a backdrop.
+    /// True while a visible (non-exiting) modal holds the navbar chrome under a
+    /// backdrop.
     bool covers_chrome() const;
-
-    /// A modal surface outside this stack (the PIN pad) holds the chrome covered
-    /// until it calls remove_external_cover(). Counted, so it composes with the
-    /// stack's own modals in either order.
-    void add_external_cover();
-    void remove_external_cover();
 
     /// Whether the entry for @p backdrop covers the chrome; no-op if untracked.
     void set_covers_chrome(lv_obj_t* backdrop, bool covers);
@@ -691,7 +681,6 @@ class ModalStack {
     };
 
     std::vector<ModalEntry> stack_;
-    int external_covers_ = 0;
     helix::ui::LvglTimerGuard refresh_timer_;
 
     static void exit_animation_done(lv_anim_t* anim);

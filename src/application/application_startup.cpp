@@ -348,7 +348,7 @@ HoldTarget touch_hold_target(bool has_screen) {
     }
     // Calibration would open past a PIN, or underneath the busy or abort cover.
     const helix::ui::AppCovers covers = helix::ui::current_app_covers();
-    if (covers.lock_screen || covers.external_cover || covers.busy || covers.aborting) {
+    if (covers.lock_screen || covers.busy || covers.aborting) {
         return HoldTarget::Nothing;
     }
     // Opening closes every dialog.

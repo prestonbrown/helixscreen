@@ -23,10 +23,9 @@
 
 #pragma once
 
+#include "ui_modal.h"
 #include "ui_pin_utils.h"
-#include "ui_widget_ref.h"
 
-#include "async_lifetime_guard.h"
 #include "lvgl/lvgl.h"
 
 #include <functional>
@@ -37,14 +36,14 @@ namespace helix::ui {
 /**
  * @brief PIN entry modal with numeric keypad.
  *
- * Not a Modal subclass — creates its own backdrop and dialog directly so that
- * it can stack above the security settings overlay without conflicting with
- * the standard Modal backdrop click-to-close behaviour.
+ * A tap outside the pad does nothing: it would throw away the digits typed so far.
  *
  * Only one pad is open at a time: show_pin_entry() closes any open pad first.
  */
-class PinEntryModal {
+class PinEntryModal : public Modal {
   public:
+    HELIX_KIND_TAG(PinEntryModal)
+
     /// Callback receives entered PIN (or "" on cancel).
     /// Return empty string to accept/dismiss. Return non-empty string to show as
     /// error message and clear the entry for retry.
@@ -78,47 +77,41 @@ class PinEntryModal {
     void on_digit(int digit, helix::PinSource source = helix::PinSource::Local);
     void on_backspace();
     void on_confirm(helix::PinSource source = helix::PinSource::Local);
-    void on_cancel();
+    void on_cancel() override;
+
+    const char* get_name() const override {
+        return "PIN entry";
+    }
+    const char* component_name() const override {
+        return "pin_entry_modal";
+    }
 
     // Registration (called from xml_registration.cpp)
     static void register_callbacks();
 
-    /// The backdrop the pad's widgets live under, for OpenInstances::owner_of().
-    lv_obj_t* root() const {
-        return backdrop_;
-    }
+  protected:
+    void on_backdrop_tap() override {}
+    void on_dismissed() override;
 
   private:
-    PinEntryModal(const std::string& heading, SourcedPinCallback on_complete);
-    ~PinEntryModal();
+    explicit PinEntryModal(SourcedPinCallback on_complete);
 
-    bool create();
-    void destroy_async();
+    /// The open pad, or nullptr.
+    static PinEntryModal* open_pad();
     void update_dots();
     void clear_digits();
     void show_error(const char* text);
     void hide_error();
-    void cover_chrome();
-    void uncover_chrome();
-    static PinEntryModal* from_event(lv_event_t* e);
 
     // State
-    std::string heading_;
     SourcedPinCallback on_complete_;
     std::string digit_buffer_;
     bool remote_entry_ = false; ///< A digit of digit_buffer_ came from a browser or ctl
 
-    helix::ui::WidgetRef backdrop_;
-    bool covering_chrome_ = false;
-    helix::ui::WidgetRef dialog_;
     PinDisplay pin_display_{"pin_pad"};
 
     static constexpr int kMinDigits = 4;
     static constexpr int kMaxDigits = 6;
-
-    /// Set once the pad is closing; a closing pad no longer answers its callbacks.
-    bool closing_ = false;
-    helix::AsyncLifetimeGuard lifetime_;
 
     // Static XML event callbacks (registered globally)
     static void on_digit_clicked(lv_event_t* e);

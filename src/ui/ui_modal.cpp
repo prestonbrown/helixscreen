@@ -504,22 +504,7 @@ bool ModalStack::empty() const {
     return true;
 }
 
-void ModalStack::add_external_cover() {
-    ++external_covers_;
-    stack_changed(*this);
-}
-
-void ModalStack::remove_external_cover() {
-    if (external_covers_ > 0) {
-        --external_covers_;
-    }
-    stack_changed(*this);
-}
-
 bool ModalStack::covers_chrome() const {
-    if (external_covers_ > 0) {
-        return true;
-    }
     for (const auto& entry : stack_) {
         if (!entry.exiting && entry.covers_chrome) {
             return true;

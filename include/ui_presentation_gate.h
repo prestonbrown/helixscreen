@@ -7,11 +7,10 @@
 namespace helix::ui {
 
 struct AppCovers {
-    bool app_modal = false;      ///< a ModalStack entry with no tag, or a fault panel on top
-    bool external_cover = false; ///< a modal surface outside the stack (the PIN pad)
-    bool lock_screen = false;    ///< the lock screen
-    bool aborting = false;       ///< the abort progress dialog
-    bool busy = false;           ///< the busy overlay
+    bool app_modal = false;   ///< a ModalStack entry with no tag, or a fault panel on top
+    bool lock_screen = false; ///< the lock screen
+    bool aborting = false;    ///< the abort progress dialog
+    bool busy = false;        ///< the busy overlay
 };
 
 /// True when any app surface is up.
