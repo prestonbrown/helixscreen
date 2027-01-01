@@ -771,16 +771,14 @@ Mainsail, is in
   `filament_name`), because that dict mirrors `AFCLane`'s attributes and is
   AFC's own surface, not a shared one.
 - **OrcaSlicer reads only `lane` / `material` / `color` / `bed_temp` /
-  `nozzle_temp`**, and matches a lane to a filament preset **by the `material`
-  type string alone** (`filament_id_by_type`, falling back to generic
-  OrcaFilamentLibrary ids like `OFDSrzZ8`, Generic PLA). It ignores `vendor_name` and
-  `filament_id` today, and never writes `lane_data` back. So brand has no
-  effect on the slicer's preset pick: "Generic PLA" and "Elegoo PLA+" both
-  resolve to a generic PLA preset. Emit canonical material strings (`PLA`,
-  `PETG`, `ABS`…); marketing names won't match. (Vendor-aware matching for the
-  generic Moonraker sync is proposed upstream on
-  `feat/moonraker-vendor-aware-filament-match`; until it lands, assume the
-  type-only behavior above.)
+  `nozzle_temp`, and from 2.5.0 a string `filament_id`**, which picks the exact
+  preset. Without one, and on older releases, it matches **by the `material` type
+  string alone** (`filament_id_by_type`, falling back to generic
+  OrcaFilamentLibrary ids like `OFDSrzZ8`, Generic PLA). It ignores `vendor_name`
+  and never writes `lane_data` back, so a brand reaches the preset pick only
+  through the `filament_id` HelixScreen writes. Emit canonical material strings
+  (`PLA`, `PETG`, `ABS`…); marketing names won't match. What Orca reads:
+  [FILAMENT_SLOT_METADATA.md](FILAMENT_SLOT_METADATA.md) § 1.
 
 #### Two-string identity: `material` (Orca wire) vs `filament_type` (HelixScreen)
 
@@ -840,7 +838,9 @@ AFC's status parse (`read_vendor()` in `src/printer/afc_status_parse.cpp`) runs 
 surfaces: `vendor_name` (lane_data), `spool_vendor` (status), then `vendor` /
 `brand` defensively. **`filament_id` is never guessed:** it carries the linked
 spool's own Orca id, else an id the catalog records for the one product picked,
-else `null`. There is no deterministic (vendor, material) to Orca `setting_id`
+else the one whose brand, name and material the spool states exactly
+(`src/printer/filament_catalog.cpp#orca_id_for_name`; color words aside), else the
+family's Generic preset, else `null`. There is no deterministic (vendor, material) to Orca `setting_id`
 mapping (the ids number in the hundreds and churn across releases).
 
 ### `lane_data` interoperability (outer-key contract)

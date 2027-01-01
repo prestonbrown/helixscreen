@@ -596,6 +596,29 @@ TEST_CASE("a lane's filament_id: the spool's Orca id, the catalog's, then the fa
         CHECK(back->second.spoolman_orca_filament_id.empty());
         CHECK(back->second.catalog_id == row.catalog_id);
     }
+
+    // A spool nobody picked a product for, by its own name. nullptr: the family's Generic.
+    const char* const rapid = "OFkhhUS0";
+    const struct {
+        const char* name;
+        const char* material;
+        const char* id;
+    } named[] = {
+        {"White Rapid PLA+", "PLA", rapid}, {"Elegoo RAPID PLA+ light grey", "PLA", rapid},
+        {"Rapid PLA+", "PLA", rapid},       {"Galaxy Black Rapid PLA+", "PLA", nullptr},
+        {"Rapid PLA+", "PETG", nullptr}, // another material's product
+        {"White", "PLA", nullptr},
+    };
+    for (const auto& row : named) {
+        CAPTURE(row.name, row.material);
+        FilamentSlotOverride ovr;
+        ovr.brand = "Elegoo";
+        ovr.spool_name = row.name;
+        ovr.material = row.material;
+        const json out = helix::ams::to_lane_data_record(0, ovr);
+        CHECK(out["helix_filament_id_source"] == (row.id ? "name" : "generic"));
+        CHECK((out["filament_id"] == rapid) == (row.id != nullptr));
+    }
 }
 
 // The record a user edit builds

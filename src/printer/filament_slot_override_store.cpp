@@ -45,6 +45,8 @@ constexpr const char* kFilamentIdSourceLocal = "local";
 /// ...and on one whose `filament_id` is the material family's Generic preset,
 /// standing in for a product no catalog entry or tracker names.
 constexpr const char* kFilamentIdSourceGeneric = "generic";
+/// The same when the spool's brand and name spell out one catalog product.
+constexpr const char* kFilamentIdSourceName = "name";
 /// helix_spool_link's value on a record whose spool an outside link set.
 constexpr const char* kSpoolLinkAdopted = "adopted";
 
@@ -168,6 +170,12 @@ OrcaFilamentId orca_filament_id_for(const FilamentSlotOverride& o) {
     // map_filament_type_to_generic_id targets.
     const std::string match =
         o.material.empty() ? std::string{} : filament::orca_match_type(o.material);
+    if (o.catalog_id.empty()) {
+        if (std::string named = helix::printer::FilamentCatalog::orca_id_for_name(
+                o.brand, o.spool_name, o.material, match);
+            !named.empty())
+            return {std::move(named), kFilamentIdSourceName};
+    }
     if (std::string generic =
             helix::printer::FilamentCatalog::generic_orca_id_for(o.material, match);
         !generic.empty())

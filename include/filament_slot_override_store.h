@@ -64,8 +64,8 @@ inline constexpr const char* kLaneDataNamespace = "lane_data";
 /// helix_filament_id_source marker beside it (nullptr for a catalog pick's own
 /// id). The linked spool's own Orca id first, because the tracker wins on
 /// identity (Lane Status Surface §6); then an id the catalog records for this
-/// one product; failing both, the family's Generic preset, a material claim
-/// rather than a product one. Empty when none applies.
+/// one product, picked or named by the spool's brand and name; failing both, the family's Generic
+/// preset, a material claim rather than a product one. Empty when none applies.
 struct OrcaFilamentId {
     std::string id;
     const char* source = nullptr;
