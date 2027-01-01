@@ -154,6 +154,11 @@ class MoonrakerClientMock::Impl {
     double get_simulation_speedup() const;
     [[nodiscard]] helix::sim::SimSpeed sim_speed() const;
     bool arm_event_replay(const std::string& json_path);
+    /// print_stats.filename: "" before the first print.
+    [[nodiscard]] std::string print_filename() const {
+        std::lock_guard<std::mutex> lock(print_mutex_);
+        return print_filename_;
+    }
     MockPrintPhase get_print_phase() const {
         return print_phase_.load();
     }

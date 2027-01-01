@@ -1039,7 +1039,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 }
                 status_obj["print_stats"] = {
                     {"state", state_str},
-                    {"filename", ""},
+                    {"filename", self->impl().print_filename()},
                     {"total_duration", 0.0},
                     {"print_duration", 0.0},
                     {"filament_used", 0.0},
