@@ -587,20 +587,29 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
     }
     int bound = 0;
     bool no_slots = false;
+    std::vector<int> gone; // copies of slots the firmware no longer has
     std::vector<std::pair<int, helix::ams::Observation>> unedited; // what the firmware states
     {
         std::lock_guard<std::mutex> lock(mutex_);
         bound = slot_index_bound_locked();
         no_slots = firmware_states_no_slots_locked();
-        for (int slot = 0; slot < bound; ++slot) {
-            // An eject can leave a record that states nothing, which is no edit.
+        // An eject can leave a record that states nothing, which is no edit.
+        const auto edited = [this](int slot) {
             const auto held = overrides_.find(slot);
             const auto wire = lane_wire_seen_.find(slot);
-            const bool edited = held != overrides_.end() &&
-                                (wire == lane_wire_seen_.end() ||
-                                 !helix::ams::is_blank_own_record(wire->second, held->second));
+            return held != overrides_.end() &&
+                   (wire == lane_wire_seen_.end() ||
+                    !helix::ams::is_blank_own_record(wire->second, held->second));
+        };
+        for (const auto& [slot, wire] : copies) {
+            // A delete goes to the key of the slot's own record where it has one.
+            if (slot >= bound && !edited(slot)) {
+                gone.push_back(slot);
+            }
+        }
+        for (int slot = 0; slot < bound; ++slot) {
             // A gap in the unit chain has not said what its slots hold.
-            if (edited || system_info_.slot_absent(slot)) {
+            if (edited(slot) || system_info_.slot_absent(slot)) {
                 continue;
             }
             if (auto stated = firmware_identity_locked(slot)) {
@@ -621,10 +630,8 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
             });
         }
     };
-    for (const auto& [slot, wire] : copies) {
-        if (slot >= bound) {
-            withdraw(slot);
-        }
+    for (const int slot : gone) {
+        withdraw(slot);
     }
     for (const auto& [slot, stated] : unedited) {
         const helix::ams::LaneSources sources = helix::ams::lane_sources(lane_id(slot));

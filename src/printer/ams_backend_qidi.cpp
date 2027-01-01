@@ -320,14 +320,23 @@ void AmsBackendQidi::apply_config_settings(const nlohmann::json& settings) {
 void AmsBackendQidi::apply_filas_list(const std::string& content) {
     qidi::FilasList list = qidi::parse_filas_list(content);
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    fila_profiles_ = std::move(list.profiles);
-    color_palette_ = std::move(list.colors);
-    vendor_names_ = std::move(list.vendors);
-    spdlog::info("{} Loaded {} fila profile(s), {} color(s), {} vendor(s) from "
-                 "officiall_filas_list.cfg",
-                 backend_log_tag(), fila_profiles_.size(), color_palette_.size(),
-                 vendor_names_.size());
+    nlohmann::json restated;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        fila_profiles_ = std::move(list.profiles);
+        color_palette_ = std::move(list.colors);
+        vendor_names_ = std::move(list.vendors);
+        spdlog::info("{} Loaded {} fila profile(s), {} color(s), {} vendor(s) from "
+                     "officiall_filas_list.cfg",
+                     backend_log_tag(), fila_profiles_.size(), color_palette_.size(),
+                     vendor_names_.size());
+        restated = identity_vars_;
+    }
+    // The download can land after the status whose ids it explains, which no frame restates.
+    if (!restated.empty()) {
+        parse_save_variables(restated);
+        emit_event(EVENT_STATE_CHANGED);
+    }
 }
 
 // Status
