@@ -12,6 +12,11 @@ namespace gcode {
 /// What the 3D renderer holds that a test without a GL context can still read.
 class GCodeGLESRendererTestAccess {
   public:
+    /// Stand in for a GPU that came up. Tests have none, and a viewer builds no mesh without.
+    static void mark_gl_ready(GCodeGLESRenderer& renderer) {
+        renderer.gl_initialized_ = true;
+    }
+
     /// Stand in for a finished VBO upload. With no GL context no upload ever
     /// completes, so a test marks the geometry uploaded and then watches whether
     /// anything clears the flag, which is what forces a re-upload.

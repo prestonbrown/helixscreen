@@ -28,24 +28,27 @@ void GCodeGLESRenderer::render(lv_layer_t* layer,
     draw_cached_to_lvgl(layer, widget_coords);
 }
 
-void GCodeGLESRenderer::request_frame(const std::shared_ptr<const ParsedGCodeFile>& gcode,
-                                      const GCodeCamera& camera, int width, int height) {
+bool GCodeGLESRenderer::ensure_ready() {
     // GL comes up here, on the LVGL thread: the EGL path reuses the display
     // backend's current EGLDisplay (current per thread) and SDL creates its
     // window here. init_gl() leaves the context current on no thread, and the
     // worker makes it current for each step from then on.
     if (!gl_initialized_) {
         if (!init_gl()) {
-            return; // GPU not available
+            return false;
         }
         worker_.start(
             [this](const RenderRequest& req, RenderFrame& back) { return gl_step(req, back); });
     }
+    return !render_failed();
+}
 
+void GCodeGLESRenderer::request_frame(const std::shared_ptr<const ParsedGCodeFile>& gcode,
+                                      const GCodeCamera& camera, int width, int height) {
     // Sticky bail: once a fatal GL error or a denylisted GPU has disabled the
     // GPU path this session, nothing more is drawn. The viewer polls
     // render_failed() and falls back to the pure-CPU 2D renderer.
-    if (render_failed()) {
+    if (!ensure_ready()) {
         return;
     }
 

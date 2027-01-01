@@ -8,6 +8,7 @@
 #include "ui_gcode_viewer.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/gcode_gles_renderer_test_access.h"
 #include "core/update_queue.h"
 #include "gcode_parser.h"
 
@@ -61,6 +62,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
     lv_obj_set_size(viewer, 400, 300);
     lv_obj_update_layout(viewer);
 
+    GCodeGLESRendererTestAccess::mark_gl_ready(
+        *helix::test_access::gcode_viewer_3d_renderer(viewer));
     helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
     helix::test_access::gcode_viewer_install_loaded_file(viewer, make_over_budget_file());
     REQUIRE(helix::ui::gcode_viewer_is_using_2d_mode(viewer));

@@ -54,7 +54,6 @@ std::unique_ptr<ParsedGCodeFile> make_two_object_file() {
         seg.start = glm::vec3(10.0f, y, 0.2f);
         seg.end = glm::vec3(50.0f, y, 0.2f);
         seg.is_extrusion = true;
-        seg.extrusion_amount = 1.0f;
         seg.width = 0.4f;
         seg.tool_index = static_cast<int8_t>(tool);
         seg.object_name_index = file->intern_object_name(names[tool]);
@@ -89,6 +88,9 @@ lv_obj_t* make_viewer(lv_obj_t* parent) {
     REQUIRE(viewer != nullptr);
     lv_obj_set_size(viewer, 400, 300);
     lv_obj_update_layout(viewer);
+#ifdef ENABLE_GLES_3D
+    GCodeGLESRendererTestAccess::mark_gl_ready(*test_access::gcode_viewer_3d_renderer(viewer));
+#endif
     return viewer;
 }
 

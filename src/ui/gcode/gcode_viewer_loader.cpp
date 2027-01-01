@@ -622,6 +622,14 @@ static void ui_gcode_viewer_load_file_async(lv_obj_t* obj, const char* file_path
     // A sidecar belongs to this load whichever path it takes.
     const std::string layer_index_sidecar = std::move(st->layer_index_sidecar_);
     st->layer_index_sidecar_.clear();
+#ifdef ENABLE_3D_RENDERER
+    // A mesh the GPU cannot draw is the largest allocation of a load, so find out first. A
+    // file that streams draws 2D and never asks.
+    if (st->render_settings_allow_3d() && st->renderer_ &&
+        (st->streaming_disabled_ || !helix::should_use_gcode_streaming(file_size))) {
+        st->renderer_->ensure_ready();
+    }
+#endif
     const bool use_streaming = load_streams(st, file_size, /*log_override=*/true);
     spdlog::info("[GCode Viewer] File size: {}KB, streaming mode: {}", file_size / 1024,
                  use_streaming ? "ON" : "OFF");
@@ -1170,7 +1178,7 @@ bool helix::ui::gcode_viewer_adopt_handoff(lv_obj_t* dest_viewer, const std::str
 /// The result lands through the UpdateQueue: the geometry, or, when the budget
 /// refuses, the same per-file 2D fallback a refused initial load takes.
 void helix::gcode_viewer::start_on_demand_3d_build(gcode_viewer_state_t* st, lv_obj_t* obj) {
-    if (st->renderer_->render_failed()) {
+    if (!st->renderer_->ensure_ready()) {
         return; // the next draw turns this file to 2D
     }
     const uint64_t gen = st->load_generation();

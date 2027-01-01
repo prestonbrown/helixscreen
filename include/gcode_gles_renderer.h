@@ -189,6 +189,11 @@ class GCodeGLESRenderer {
     void request_frame(const std::shared_ptr<const ParsedGCodeFile>& gcode,
                        const GCodeCamera& camera, int width, int height);
 
+    /// Bring GL up now rather than at the first frame, so a load knows whether a mesh would
+    /// ever be drawn before it builds one. LVGL thread only.
+    /// @return false when the GPU cannot be used this session.
+    bool ensure_ready();
+
     /// Draw the shown frame cropped to @p model_box (projected through the
     /// transform the frame was drawn with) and contain-fit into @p dest, which
     /// also clips the draw. The whole frame when the box projects to nothing.
