@@ -3365,6 +3365,7 @@ class TreeGuard:
 
     def __init__(self, root):
         self.root, self.pristine, self.dirty = root, {}, set()
+        self.lock = threading.RLock()  # the stop handler may interrupt its holder
         self.modes = {}
         # A restored source leaves its mutant in the binary until the next build.
         self.binary_holds_mutant = False
@@ -3378,8 +3379,9 @@ class TreeGuard:
         self.dirty.add(rel)
 
     def restore(self, rel):
-        restore_file(self.root, rel, self.pristine[rel], self.modes.get(rel))
-        self.dirty.discard(rel)
+        with self.lock:
+            restore_file(self.root, rel, self.pristine[rel], self.modes.get(rel))
+            self.dirty.discard(rel)
 
     def restore_all(self):
         """Restore every marked file; the paths that needed writing."""
@@ -3597,6 +3599,9 @@ def install_stop_handlers(guards, log_holder):
         # finishes first, and every one after it refuses to start a child.
         with _spawn_lock:
             terminate_live_procs()
+        # Never released: a worker's own restore must not be half written at the exit.
+        for g in list(guards):
+            g.lock.acquire()
         restored = [str(g.root / rel) if g.root != guards[0].root else rel
                     for g in list(guards) for rel in g.restore_all()]
         JOBS.give_back_all()
