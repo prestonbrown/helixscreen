@@ -497,11 +497,20 @@ TEST_CASE("QIDI Box slots nobody edited reach lane_data", "[ams][qidi_box]") {
     CHECK(lane1()["helix_firmware_copy"] == true);
     CHECK(printer.client.mock_db_get("lane_data", "lane2").is_null());
 
-    // An id no table explains leaves the copy; a slot that empties takes it back.
+    // An id no table explains is another spool than the copy's, and a slot that empties has none.
     poll({{"filament_slot0", 99}});
-    CHECK(lane1().is_object());
-    poll({{"slot0", 0}, {"filament_slot0", 11}});
     CHECK(lane1().is_null());
+    poll({{"filament_slot0", 11}});
+    REQUIRE(lane1().is_object());
+    poll({{"slot0", 0}});
+    CHECK(lane1().is_null());
+
+    // A Box that states it is gone leaves no copy behind.
+    poll({{"slot0", 1}});
+    REQUIRE(lane1().is_object());
+    poll({{"box_count", 0}});
+    CHECK(lane1().is_null());
+    poll({{"box_count", 1}});
 
     // An edit is the user's record, and no poll replaces it.
     helix::ams::FilamentSlotOverride edited;
@@ -511,6 +520,28 @@ TEST_CASE("QIDI Box slots nobody edited reach lane_data", "[ams][qidi_box]") {
     poll(json::object());
     poll({{"slot0", 1}});
     CHECK(lane1()["vendor_name"] == "Polymaker");
+}
+
+TEST_CASE("QIDI Box a copy from the last run stands until its id can be looked up",
+          "[ams][qidi_box]") {
+    MockPrinter printer;
+    const auto lane1 = [&] { return printer.client.mock_db_get("lane_data", "lane1"); };
+    printer.client.mock_db_set(
+        "lane_data", "lane1",
+        helix::ams::to_lane_data_record(0, helix::ams::firmware_copy_record("ABS", 0xFF362D)));
+    helix::test::RegisteredWired<AmsBackendQidi> box(&printer.api);
+    QidiBoxTestAccess::start_load(*box);
+    const auto poll = [&](const json& vars) {
+        fire_vars(*box, vars);
+        QidiBoxTestAccess::poll_lane_records(*box);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const json tag{{"slot0", 1}, {"filament_slot0", 99}, {"color_slot0", 18}};
+    poll(tag);
+    CHECK(lane1().is_object());
+    QidiBoxTestAccess::apply_filas_list(*box, kStockFilasExcerpt);
+    poll(tag);
+    CHECK(lane1().is_null());
 }
 
 // A start opens a new lane record store, which frees the one before it. The

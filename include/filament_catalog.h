@@ -98,8 +98,10 @@ class FilamentCatalog {
      * "White Rapid PLA+" are the bundled product Elegoo Rapid PLA+. The brand
      * and plain color words (is_derived_color_name()) at either end are set
      * aside; any other word left over ("Galaxy Black") means no match. "" then,
-     * or when the product's type is neither @p material nor @p match_type, or
-     * it has no usable id (orca_id_for()). Thread-safe.
+     * when @p name or @p material has a non-ASCII letter, when the product has
+     * no usable id (orca_id_for()), or when its type is not @p material. A
+     * product of the family @p match_type will do if its name carries what the
+     * family leaves out: "PLA+" needs a "+". Thread-safe.
      */
     static std::string orca_id_for_name(std::string_view brand, std::string_view name,
                                         const std::string& material, const std::string& match_type);

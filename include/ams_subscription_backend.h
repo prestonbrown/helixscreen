@@ -451,6 +451,11 @@ class AmsSubscriptionBackend : public AmsBackend, public helix::IActiveSpoolSwit
     firmware_identity_locked(int /*slot_index*/) const {
         return std::nullopt;
     }
+    /// Whether a slot count of 0 is the firmware's word, not one still unread: every copy then
+    /// goes. Caller holds mutex_.
+    [[nodiscard]] virtual bool firmware_states_no_slots_locked() const {
+        return false;
+    }
 
     /// Read the backend's own plain keys (FilamentSlotOverrideStore::load_key_async()) with every
     /// read of the records. Main thread, without mutex_.

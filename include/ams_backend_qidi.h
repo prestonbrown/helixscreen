@@ -145,6 +145,10 @@ class AmsBackendQidi : public AmsEngineBackend {
     }
     [[nodiscard]] std::optional<helix::ams::Observation>
     firmware_identity_locked(int slot_index) const override;
+    /// Four slots stand until save_variables states a box_count, so none is the Box's own 0.
+    [[nodiscard]] bool firmware_states_no_slots_locked() const override {
+        return system_info_.total_slots == 0;
+    }
     void handle_status(const nlohmann::json& status) override;
     const char* backend_log_tag() const override {
         return "[AMS QIDI Box]";
@@ -205,6 +209,7 @@ class AmsBackendQidi : public AmsEngineBackend {
         int vendor_id = 0;
         std::string filament_code;              ///< in place of filament_id
         std::optional<std::uint32_t> color_rgb; ///< in place of color_id
+        std::string explained;                  ///< filament_token() last resolved to a material
 
         [[nodiscard]] std::string filament_token() const;
         [[nodiscard]] std::string color_token() const;

@@ -586,10 +586,12 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
         return;
     }
     int bound = 0;
+    bool no_slots = false;
     std::vector<std::pair<int, helix::ams::Observation>> unedited; // what the firmware states
     {
         std::lock_guard<std::mutex> lock(mutex_);
         bound = slot_index_bound_locked();
+        no_slots = firmware_states_no_slots_locked();
         for (int slot = 0; slot < bound; ++slot) {
             // An eject can leave a record that states nothing, which is no edit.
             const auto held = overrides_.find(slot);
@@ -606,7 +608,7 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
             }
         }
     }
-    if (bound == 0) {
+    if (bound == 0 && !no_slots) {
         return;
     }
     const std::string tag = backend_log_tag();
