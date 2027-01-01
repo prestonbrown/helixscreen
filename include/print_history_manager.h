@@ -8,11 +8,13 @@
 #include "core/observer_guard.h"
 #include "helix_callback.h"
 #include "print_history_data.h"
+#include "print_time_model.h"
 
 #include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -229,6 +231,14 @@ class PrintHistoryManager {
      * @return Vector of matching jobs (by value, allows filtering)
      */
     [[nodiscard]] std::vector<PrintHistoryJob> get_jobs_since(double since) const;
+
+    /**
+     * @brief How long this printer's jobs really take, from the cached jobs
+     *
+     * Fitted on first use after the jobs change. Knows nothing until a load
+     * has landed. Main thread only; the reference lives until the next change.
+     */
+    [[nodiscard]] const helix::PrintTimeModel& time_model();
 
     // Fetch / Refresh
 
@@ -558,6 +568,8 @@ class PrintHistoryManager {
     /// Archives waiting on a directory listing under way, by generation and
     /// directory: one listing answers every archive in it.
     std::map<std::pair<uint64_t, std::string>, std::vector<std::string>> archive_listings_;
+
+    std::optional<helix::PrintTimeModel> time_model_; ///< Empty when the jobs moved on
 
     // Observers (stored as pointers for reliable removal)
     std::vector<helix::HistoryChangedCallback*> observers_;

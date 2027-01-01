@@ -3,18 +3,21 @@
 
 #include "print_history_manager.h"
 
+#include "app_globals.h"
 #include "connection_staleness.h"
 #include "core/gcode_filename.h"
 #include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
+#include "preprint_predictor.h"
 #include "print_history_parse.h"
 #include "printer_network_state.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
 #include <utility>
 
@@ -376,6 +379,7 @@ void PrintHistoryManager::forget_printer() {
     spdlog::debug("[HistoryManager] Forgetting the previous printer's history");
     invalidate();
     cached_jobs_.clear();
+    time_model_.reset();
     notify_observers();
 }
 
@@ -636,6 +640,7 @@ void PrintHistoryManager::invalidate_and_refetch() {
 
 void PrintHistoryManager::build_filename_stats() {
     filename_stats_.clear();
+    time_model_.reset();
 
     for (const auto& job : cached_jobs_) {
         // Strip path from filename to get basename
@@ -667,6 +672,41 @@ void PrintHistoryManager::build_filename_stats() {
     }
 
     spdlog::debug("[HistoryManager] Built stats for {} unique filenames", filename_stats_.size());
+}
+
+const helix::PrintTimeModel& PrintHistoryManager::time_model() {
+    if (!time_model_) {
+        // The cache is newest first, and a RECENT load is plenty: an older job
+        // would carry next to no weight.
+        const size_t count = std::min(cached_jobs_.size(), static_cast<size_t>(kRecentJobLimit));
+        std::vector<helix::PrintTimeModel::Job> jobs;
+        jobs.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            const PrintHistoryJob& j = cached_jobs_[i];
+            jobs.push_back({j.filename, j.start_time, j.end_time, j.print_duration,
+                            j.total_duration, j.slicer_estimate, j.bed_temp,
+                            j.status == PrintJobStatus::COMPLETED});
+        }
+        std::vector<helix::PrintTimeModel::TimedStart> starts;
+        for (const auto& e : helix::PreprintPredictor::load_entries_from_config()) {
+            starts.push_back({e.timestamp, e.total_seconds});
+        }
+        const auto began = std::chrono::steady_clock::now();
+        time_model_ = helix::PrintTimeModel::fit(std::move(jobs), starts);
+        spdlog::debug("[HistoryManager] Time model from {} jobs in {}us: 1h sliced prints in {}s",
+                      count,
+                      std::chrono::duration_cast<std::chrono::microseconds>(
+                          std::chrono::steady_clock::now() - began)
+                          .count(),
+                      time_model_->print_seconds(3600));
+    }
+    return *time_model_;
+}
+
+const helix::PrintTimeModel& helix::active_time_model() {
+    static const PrintTimeModel unknown;
+    auto* history = get_print_history_manager();
+    return history ? history->time_model() : unknown;
 }
 
 std::vector<PrintHistoryJob> PrintHistoryManager::get_jobs_since(double since) const {

@@ -79,6 +79,7 @@
 #include "runtime_config.h"
 #include "settings_manager.h"
 #include "standard_macros.h"
+#include "start_estimator.h"
 #include "system/crash_handler.h"
 #include "system/subject_registry.h"
 #include "system/usage_actions.h"
@@ -2913,12 +2914,15 @@ void PrintStatusPanel::on_print_start_phase_changed(int phase) {
         progress_text_.show_elapsed(0);
 
         // Show predicted total as initial remaining estimate (preprint observer refines it)
-        int predicted = helix::PreprintPredictor::predicted_total_from_config();
-        if (predicted > 0) {
-            int total_remaining =
-                printer_state_.print_state().get_estimated_print_time() + predicted;
-            progress_text_.show_remaining(total_remaining);
-        }
+        auto& temps = printer_state_.temperature_state();
+        const int predicted = helix::StartEstimator{}.seconds(
+            printer_state_,
+            helix::temperature_rules::deci_to_degrees_f(
+                lv_subject_get_int(temps.get_active_extruder_target_subject())),
+            helix::temperature_rules::deci_to_degrees_f(
+                lv_subject_get_int(temps.get_bed_target_subject())));
+        progress_text_.show_remaining(printer_state_.print_state().get_expected_print_time() +
+                                      predicted);
     } else if (!preparing && state_changed) {
         // Preparation complete - lifecycle restored state from current job state
 
@@ -2981,20 +2985,20 @@ void PrintStatusPanel::on_preprint_remaining_changed(int seconds) {
         return;
     }
 
-    // The slicer's whole-job estimate, never print_time_left: while preparing,
+    // The whole job's printing time, never print_time_left: while preparing,
     // print_time_left already carries the pre-print remaining, so adding
     // `seconds` to it would count the prep twice and step on every status frame.
-    const int slicer_time = printer_state_.print_state().get_estimated_print_time();
-    lifecycle_.on_preprint_remaining_changed(seconds, slicer_time);
+    const int print_time = printer_state_.print_state().get_expected_print_time();
+    lifecycle_.on_preprint_remaining_changed(seconds, print_time);
 
     if (lifecycle_.state() != PrintState::Preparing) {
         return;
     }
 
-    const int total_remaining = slicer_time + seconds;
+    const int total_remaining = print_time + seconds;
     progress_text_.show_remaining(total_remaining);
-    spdlog::trace("[{}] Preprint remaining: {}s preprint + {}s slicer = {}s", get_name(), seconds,
-                  slicer_time, total_remaining);
+    spdlog::trace("[{}] Preprint remaining: {}s preprint + {}s print = {}s", get_name(), seconds,
+                  print_time, total_remaining);
 }
 
 void PrintStatusPanel::on_preprint_elapsed_changed(int seconds) {

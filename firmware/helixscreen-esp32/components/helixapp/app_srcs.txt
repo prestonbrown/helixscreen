@@ -144,6 +144,8 @@ src/ui/print/print_status_tile_layout.cpp
 src/ui/print/ui_print_status_more_menu.cpp
 src/ui/print/ui_print_status_tiles.cpp
 src/print/print_eta_estimator.cpp
+src/print/print_time_model.cpp
+src/print/start_estimator.cpp
 src/print/thumbnail_write_journal.cpp
 src/print/print_completion.cpp
 src/print/print_completion_alert.cpp

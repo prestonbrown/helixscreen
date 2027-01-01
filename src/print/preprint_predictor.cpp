@@ -11,9 +11,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
-#include <mutex>
 #include <set>
 #include <string>
 
@@ -363,6 +361,11 @@ PreprintEstimate PreprintPredictor::estimate(const PreprintHeating& priced_heati
 
     if (!history) {
         result.total_seconds = durations_sum;
+        // A plan says what this start does; a past start without it does not.
+        if (history_total_ && declared.empty()) {
+            const float heating_now = heating.nozzle_seconds + heating.bed_seconds;
+            result.total_seconds = std::max(*history_total_, heating_now);
+        }
         return result;
     }
 
@@ -691,42 +694,6 @@ void PreprintPredictor::append_to_config(const PreprintEntry& entry) {
         entries.erase(entries.begin());
     }
     Config::get_instance()->set<json>(kHistoryPath, entries_to_json(entries));
-}
-
-int PreprintPredictor::predicted_total_from_config() {
-    // Cache result for 60s to avoid re-parsing config on every call
-    struct CacheEntry {
-        int value{-1};
-        int64_t timestamp{0};
-    };
-    static std::mutex cache_mutex;
-    static CacheEntry cache;
-
-    auto now_sec = std::chrono::duration_cast<std::chrono::seconds>(
-                       std::chrono::steady_clock::now().time_since_epoch())
-                       .count();
-
-    {
-        std::lock_guard<std::mutex> lock(cache_mutex);
-        if (cache.value >= 0 && (now_sec - cache.timestamp) < 60) {
-            return cache.value;
-        }
-    }
-
-    auto entries = load_entries_from_config();
-    int result = 0;
-    if (!entries.empty()) {
-        PreprintPredictor predictor;
-        predictor.load_entries(entries);
-        result = predictor.predicted_total();
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(cache_mutex);
-        cache.value = result;
-        cache.timestamp = now_sec;
-    }
-    return result;
 }
 
 } // namespace helix

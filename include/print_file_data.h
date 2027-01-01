@@ -59,6 +59,8 @@ struct PrintFileData {
     time_t modified_timestamp;          ///< Last modified timestamp
     double modified = 0;       ///< Last modified time as listed, to the fraction of a second
     int print_time_minutes;    ///< Print time in minutes
+    float nozzle_temp = 0.0f;  ///< First-layer nozzle temperature, 0 when unknown
+    float bed_temp = 0.0f;     ///< First-layer bed temperature, 0 when unknown
     float filament_grams;      ///< Filament weight in grams
     std::string filament_type; ///< Filament type (e.g., "PLA", "PETG", "ABS") — first tool only
     std::string

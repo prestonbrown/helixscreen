@@ -461,7 +461,7 @@ PrintEtaInputs PrinterPrintState::eta_inputs() {
     in.prep_clock_s = eta_prep_end_.clock_s;
     in.prep_fraction = eta_prep_end_.fraction;
     in.prep_on_slicer_scale = eta_prep_end_.on_slicer_scale;
-    in.slicer_estimate_s = estimated_print_time_;
+    in.slicer_estimate_s = get_expected_print_time();
     in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
     in.excluded_share = excluded_work_share_;
     return in;

@@ -43,7 +43,7 @@ PrintStartCollector (owns lifecycle, phase detection, timing)
 
 - **PreprintPredictor is a pure-logic class** with zero dependencies on LVGL, Config, or threading. This makes it trivially testable.
 - **PrintStartCollector owns the predictor instance** and manages loading/saving. It also owns the LVGL timer that periodically updates the ETA display.
-- **Static convenience method** `PreprintPredictor::predicted_total_from_config()` allows UI code (print select panel, print status panel) to get predictions without access to the collector.
+- **One class for "if it started now".** `StartEstimator` (`include/start_estimator.h`) prices the heating from the current temperatures and reads the timed starts; the file list, print details and the first number of a starting print all ask it.
 - **One estimate function.** `PreprintPredictor::estimate()` turns heating seconds, the predicted phases and a start's phase overrides into the duration map and the absolute total. The collector's countdown and the print details estimate both call it, with the same overrides: `start_print()` hands the collector the toggles print details estimated with (`PrintStartCollector::note_phase_overrides()`), which recomputes the countdown's total. Given the same temperatures, targets and history the two numbers are equal.
 
 ---
@@ -218,11 +218,7 @@ Trident tilts its bed and has no gantry to level, a V0 does neither), because a 
 machine never performs inflates the first-print estimate. Heating is left out: the thermal
 model owns it.
 
-`predicted_total_from_config()` does not use the defaults. It returns 0 when there is no
-history, so the print select panel adds no preprint overhead to a slicer estimate until at
-least one entry has been recorded. It loads the cold-start bucket (plus legacy unbucketed
-entries) with no window filter and takes no file temperatures or option toggles, so the file
-list's overhead is a coarser number than the print details estimate.
+Moonraker's history fills the gap before the defaults do: see "Learning From Moonraker's History".
 
 ---
 
@@ -388,6 +384,42 @@ minutes and to 10 seconds at or below. A chamber target is in neither the metada
 chamber wait reaches the estimate as the HEATING_CHAMBER phase the history or the database defaults
 carry.
 
+## Learning From Moonraker's History
+
+`PrintTimeModel` (`include/print_time_model.h`) is fitted from the newest 50 cached jobs, of which it
+reads at most 30 completed ones, three per file. It is pure arithmetic over jobs the app already
+holds (tens of microseconds on a desktop), so `PrintHistoryManager::time_model()` runs it on first
+use after the history changes: no request, no thread, nothing stored.
+
+A job has two clocks, and the slicer misses each differently:
+
+| Part | Measured as | Learned as |
+|---|---|---|
+| Start | `total_duration - print_duration` | median of the five starts with the most similar bed climb, recent ones first. History holds no temperatures, so the bed is taken to have cooled since the job before |
+| Printing | `print_duration` | `scale * slicer + offset`, a weighted median-slope line, `scale` pulled toward 1 while jobs are few, `offset` read mostly from short prints, where it shows |
+
+A plain ratio of actual to sliced time is no use: the miss is mostly a fixed number of minutes, so a
+ratio learned on short prints wrecks long ones.
+
+**Who uses what.** The starts this app timed always win for preparation, because they know phases
+and temperatures. Until the first one, `history_start_seconds()` gives `estimate()` its total through
+`set_history_total()` and the defaults keep the phase shape. A toggle does not move that total, since past
+starts mostly ran with the same toggles, and it never drops below the heating the start owes. A declared plan and a
+`HostPreStart` window ignore it: history saw neither. The printing half is
+`PrinterPrintState::get_expected_print_time()`, which feeds the time left until the observed rate
+takes over at 15%. The completion summary and the cost estimate keep the slicer's own number, and
+another printer's peek card does too, since the model is the connected printer's.
+
+**The purge is counted once.** The print clock starts at the first extrusion, so a purge line sits on
+it, while the app's own start timing runs to the end of the purge. Where the app timed a start that
+history also recorded, the difference moves from the printing half to history's start, so both
+sources of a start mean the same thing.
+
+**Nothing is carried past the jobs it came from.** Below the shortest job learned from, the correction
+shrinks in proportion, so a printer that only ran five-hour jobs does not add their minutes to a
+ten-minute file. `check_fallback_completion()`'s deadline never uses a history total shorter than the
+phase durations: history stops at the first extrusion, and a start can go on preparing after it.
+
 ## Real-Time Remaining Calculation
 
 `compute_predicted_weights()` takes `estimate()`'s durations as the composite duration map
@@ -514,7 +546,7 @@ Entries are stored in the main config file (`config/settings.json`) at the JSON 
 
 ### Caching
 
-`predicted_total_from_config()` caches its result for **60 seconds** using atomic variables. This avoids re-parsing config JSON for every file in the print selection list (each file card calls this to augment the slicer time estimate with preprint overhead).
+`StartEstimator` keeps the parsed entries until the temp bucket or window changes or `invalidate()` is called, so a file list of hundreds of cards parses the config once.
 
 ---
 
@@ -567,22 +599,13 @@ The print status panel uses `preprint_remaining` and `preprint_elapsed` observer
 
 - **`on_preprint_elapsed_changed()`**: During Preparing, updates the elapsed time display. This provides accurate phase-level elapsed tracking (Moonraker's `total_duration` includes all time since the job was queued, which may not align with actual preparation start).
 
-- **`on_preprint_remaining_changed()`**: During Preparing, combines the preprint remaining seconds with the slicer's estimated print time to show a total wall-clock remaining time. Formula: `slicer_time + preprint_remaining`.
+- **`on_preprint_remaining_changed()`**: During Preparing, adds the preprint remaining seconds to `PrinterPrintState::get_expected_print_time()`, the slicer's estimate as this printer really prints it.
 
 - **State transition to Printing**: When the state changes from Preparing to Printing, the panel transitions the remaining display back to Moonraker's `time_left` value. Without this explicit transition, the display would stay stuck on the last preprint prediction value.
 
 ### Print Select Panel Integration
 
-The print file browser (`ui_panel_print_select.cpp`) augments the slicer's estimated print time with the predicted preprint overhead:
-
-```cpp
-static int card_total_minutes(int print_time_minutes) {
-    const int preprint_seconds = helix::PreprintPredictor::predicted_total_from_config();
-    return print_time_minutes + (preprint_seconds + 30) / 60; // round to nearest minute
-}
-```
-
-This gives users a more realistic wall-clock time estimate that includes heating and preparation, not just the slicer's extrusion time.
+A card's time (`src/ui/print/ui_panel_print_select.cpp#card_time`) is `StartEstimator::seconds()` with the file's first-layer temperatures, plus `PrintTimeModel::print_seconds()` of the slicer's estimate. Cards are formatted again on activation and when the history changes, since the heaters or the model moved.
 
 ---
 
