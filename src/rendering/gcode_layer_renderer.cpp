@@ -605,8 +605,7 @@ float GCodeLayerRenderer::layer_z(int layer) const {
     return gcode_ ? gcode_->layers[static_cast<size_t>(layer)].z_height : 0.0f;
 }
 
-bool GCodeLayerRenderer::streamed_read_failed(int layer,
-                                              const std::vector<ToolpathSegment>* segments) const {
+bool GCodeLayerRenderer::streamed_read_failed(int layer, const ToolpathList* segments) const {
     return streaming_controller_ && segments && segments->empty() &&
            streaming_controller_->get_layer_line_count(static_cast<size_t>(layer)) > 0;
 }
@@ -680,8 +679,8 @@ GCodeLayerRenderer::CreaseFetch GCodeLayerRenderer::crease_grid(int layer, int d
         }
     }
 
-    std::shared_ptr<const std::vector<ToolpathSegment>> holder;
-    const std::vector<ToolpathSegment>* segments = nullptr;
+    std::shared_ptr<const ToolpathList> holder;
+    const ToolpathList* segments = nullptr;
     if (streaming_controller_) {
         const auto index = static_cast<size_t>(layer);
         holder = allow_load ? streaming_controller_->get_layer_segments(index)
@@ -988,8 +987,8 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
 
         // Get segments from appropriate source
         // For streaming mode, hold shared_ptr to keep data alive during iteration
-        std::shared_ptr<const std::vector<ToolpathSegment>> segments_holder;
-        const std::vector<ToolpathSegment>* segments = nullptr;
+        std::shared_ptr<const ToolpathList> segments_holder;
+        const ToolpathList* segments = nullptr;
 
         if (streaming_controller_) {
             segments_holder =
@@ -1087,7 +1086,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
                 stopped_mid_layer = true;
                 break;
             }
-            const ToolpathSegment& seg = (*segments)[seg_idx];
+            const ToolpathSegment seg = (*segments)[seg_idx];
             if (!should_render_segment(seg))
                 continue;
 
@@ -1218,14 +1217,16 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
         const float reach = line_width + 2.0f;
         const float w = static_cast<float>(cached_width_);
         const float h = static_cast<float>(cached_height_);
-        ssao_dirty_.x1 = std::min(ssao_dirty_.x1,
-                                  static_cast<int32_t>(std::clamp(drawn_min.x - reach, 0.0f, w)));
-        ssao_dirty_.y1 = std::min(ssao_dirty_.y1,
-                                  static_cast<int32_t>(std::clamp(drawn_min.y - reach, 0.0f, h)));
-        ssao_dirty_.x2 = std::max(ssao_dirty_.x2,
-                                  static_cast<int32_t>(std::clamp(drawn_max.x + reach, -1.0f, w)));
-        ssao_dirty_.y2 = std::max(ssao_dirty_.y2,
-                                  static_cast<int32_t>(std::clamp(drawn_max.y + reach, -1.0f, h)));
+        for (lv_area_t* area : {&ssao_dirty_, &drawn_area_}) {
+            area->x1 =
+                std::min(area->x1, static_cast<int32_t>(std::clamp(drawn_min.x - reach, 0.0f, w)));
+            area->y1 =
+                std::min(area->y1, static_cast<int32_t>(std::clamp(drawn_min.y - reach, 0.0f, h)));
+            area->x2 =
+                std::max(area->x2, static_cast<int32_t>(std::clamp(drawn_max.x + reach, -1.0f, w)));
+            area->y2 =
+                std::max(area->y2, static_cast<int32_t>(std::clamp(drawn_max.y + reach, -1.0f, h)));
+        }
     }
     // Cache content changed, so the shading is stale. apply_ssao() restores
     // before it re-scans, so simply marking it invalid is enough here.
@@ -1297,6 +1298,29 @@ bool GCodeLayerRenderer::advance_cache() {
         adapt_layers_per_frame();
     }
     return changed;
+}
+
+std::optional<lv_area_t> GCodeLayerRenderer::advance_to_layer(int layer) {
+    const bool finished = cache_buf_ && warmup_frames_remaining_ == 0 && bounds_valid_ &&
+                          cached_width_ == canvas_width_ && cached_height_ == canvas_height_ &&
+                          cached_up_to_layer_ == current_layer_ && !needs_more_frames() &&
+                          !selection_.any_highlighted() && !selection_.any_excluded();
+    const int from = current_layer_;
+    set_current_layer(layer);
+    if (!finished || current_layer_ < from) {
+        return std::nullopt;
+    }
+    drawn_area_ = kEmptyArea;
+    advance_cache();
+    if (needs_more_frames()) {
+        return std::nullopt;
+    }
+    if (drawn_area_.x2 < drawn_area_.x1) {
+        return drawn_area_;
+    }
+    // The outline shading also touches the pixels beside what was drawn.
+    return lv_area_t{drawn_area_.x1 - 1, drawn_area_.y1 - 1, drawn_area_.x2 + 1,
+                     drawn_area_.y2 + 1};
 }
 
 bool GCodeLayerRenderer::advance_cache_step(bool& built) {
@@ -1805,8 +1829,8 @@ std::optional<std::string> GCodeLayerRenderer::pick_object_at(int screen_x, int 
     // current_layer_ downward and stop at the first layer that produces any
     // hit, so a tap over a stack picks whatever is actually on top of it.
     for (int layer_idx = current_layer_; layer_idx >= 0; --layer_idx) {
-        std::shared_ptr<const std::vector<ToolpathSegment>> segments_holder;
-        const std::vector<ToolpathSegment>* segments = nullptr;
+        std::shared_ptr<const ToolpathList> segments_holder;
+        const ToolpathList* segments = nullptr;
 
         if (streaming_controller_) {
             // Cache-only: a hit-test must never seek and parse. We are picking
@@ -2292,8 +2316,8 @@ void GCodeLayerRenderer::background_ghost_render_thread(GhostSnapshot snap) {
         // Get segments from appropriate source
         // CRITICAL: For streaming mode, hold shared_ptr to keep data alive during iteration.
         // This prevents use-after-free if cache evicts the layer while we're iterating.
-        std::shared_ptr<const std::vector<ToolpathSegment>> segments_holder;
-        const std::vector<ToolpathSegment>* segments = nullptr;
+        std::shared_ptr<const ToolpathList> segments_holder;
+        const ToolpathList* segments = nullptr;
 
         if (local_streaming) {
             // Streaming mode: get segments from controller (returns shared_ptr).

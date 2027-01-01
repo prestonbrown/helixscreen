@@ -76,7 +76,7 @@ G1 X25 Y15 E9
 
 // Build a file with `layers` layers of `moves_per_layer` extrusion moves each.
 // Cache behaviour is only observable once the cached layer data is large
-// relative to the cache budget: at 40 bytes per ToolpathSegment the fixtures
+// relative to the cache budget: at a few dozen bytes per move the fixtures
 // above amount to a few hundred bytes, three orders of magnitude below the 1MB
 // minimum budget, so nothing is ever evicted.
 std::string make_dense_gcode(int layers, int moves_per_layer) {
@@ -157,7 +157,7 @@ TEST_CASE("GCodeStreamingController memory pressure", "[gcode][streaming]") {
         // emergency budget is exactly half the cache budget rather than being
         // floored at adaptive_min_budget. Three dense layers overshoot that
         // half, which is what makes the eviction observable.
-        TempGCodeFile dense_file(make_dense_gcode(3, 6000));
+        TempGCodeFile dense_file(make_dense_gcode(3, 10000));
         GCodeStreamingController dense(GCodeStreamingController::kMinCacheBudget);
         REQUIRE(dense.open_file(dense_file.path()));
         REQUIRE(dense.get_layer_count() == 3);

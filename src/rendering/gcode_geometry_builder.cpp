@@ -1049,7 +1049,6 @@ GeometryBuilder::simplify_segments(const std::vector<ToolpathSegment>& segments,
 
                 if (collinear) {
                     current.end = next.end;
-                    current.extrusion_amount += next.extrusion_amount;
                     continue; // Skip adding next to simplified list
                 }
             }

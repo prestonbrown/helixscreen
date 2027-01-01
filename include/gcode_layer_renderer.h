@@ -177,6 +177,19 @@ class GCodeLayerRenderer {
     bool advance_cache();
 
     /**
+     * @brief Bring a finished picture forward to @p layer and say what changed.
+     *
+     * For a print that moves up a layer: the new layer covers a strip, and only that strip
+     * needs repainting. Main thread only, outside a refresh.
+     *
+     * @return the changed area in canvas pixels, inverted (x2 < x1) when nothing changed, or
+     *         nullopt when the whole canvas must be redrawn: the picture was not finished
+     *         before, is not finished now, or carries a selection, whose marks reach past the
+     *         new layer. The layer is set either way.
+     */
+    std::optional<lv_area_t> advance_to_layer(int layer);
+
+    /**
      * @brief Draw the ghost and the solid cache, cropped to the whole model and
      *        contain-fit into @p dest, which also clips the draw.
      *
@@ -826,6 +839,8 @@ class GCodeLayerRenderer {
     static constexpr lv_area_t kEmptyArea{INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};
     /// Bounds of everything drawn into cache_buf_ since the last pass.
     lv_area_t ssao_dirty_ = kEmptyArea;
+    /// What render_layers_to_cache() drew on since advance_to_layer() last cleared it.
+    lv_area_t drawn_area_ = kEmptyArea;
     bool ssao_cache_valid_ = false;
 
     /// Wall indexes of the layers around the one being drawn into the cache.
@@ -1002,7 +1017,7 @@ class GCodeLayerRenderer {
     float layer_z(int layer) const;
     /// True when a streamed load of `layer` returned no segments although the
     /// index counted lines in it: the controller's form of a failed read.
-    bool streamed_read_failed(int layer, const std::vector<ToolpathSegment>* segments) const;
+    bool streamed_read_failed(int layer, const ToolpathList* segments) const;
     /// Forget every wall index: the layers they describe may have changed.
     void reset_crease_grids();
 

@@ -13,6 +13,7 @@
 #pragma once
 
 #include "core/text_io.h"
+#include "gcode_toolpath.h"
 
 #include <spdlog/spdlog.h>
 
@@ -177,139 +178,17 @@ struct AABB {
  * - Travel move (is_extrusion=false): Nozzle moves without extruding
  */
 /**
- * @brief Slicer-emitted feature/section type (from ;TYPE: comments).
- *
- * Slicers annotate each region of extrusion with a `;TYPE:NAME` comment.
- * We normalize across OrcaSlicer/PrusaSlicer/Bambu (space-separated, e.g.
- * "Outer wall") and Cura (hyphenated UPPERCASE, e.g. "WALL-OUTER") into
- * a single enum so callers can filter (e.g. exclude purge from bounding
- * box) without slicer-specific string compares.
- *
- * Stored as int8_t in ToolpathSegment to fill existing padding.
- */
-enum class FeatureType : int8_t {
-    Unknown = -1,  ///< No ;TYPE: seen, or unrecognized value
-    Custom = 0,    ///< Start/end gcode, priming, manual purge (auxiliary)
-    Skirt,         ///< Skirt loop (physical, included in bounds)
-    Brim,          ///< Brim (physical, included in bounds)
-    OuterWall,     ///< Outer perimeter
-    InnerWall,     ///< Inner perimeter
-    OverhangWall,  ///< Overhanging perimeter
-    SparseInfill,  ///< Sparse (low-density) infill
-    SolidInfill,   ///< Solid infill, top/bottom skin
-    TopSurface,    ///< Top surface
-    BottomSurface, ///< Bottom surface
-    Bridge,        ///< Bridging extrusion
-    GapInfill,     ///< Gap fill between features
-    Support,       ///< Support material (included — it's physical)
-    WipeTower,     ///< Multi-color purge tower (auxiliary)
-};
-
-/**
- * @brief Is this feature type auxiliary geometry, not the print itself?
- *
- * True for types that produce extrusion outside the user's intended print
- * object: Custom (start/end gcode purge), WipeTower (multi-color purge
- * structure). False for everything else, including Skirt and Brim which are
- * physical and inside the user's mental model of the print.
- *
- * The answer applies everywhere the question is asked - every fit bound
- * (global, per-layer, index stats) and every draw pass (foreground, cache
- * build, ghost silhouette). The name says geometry rather than any one
- * consumer so no caller treats it as bounds-only or draw-only.
- */
-constexpr bool is_auxiliary_geometry(FeatureType t) {
-    return t == FeatureType::Custom || t == FeatureType::WipeTower;
-}
-
-/// Outer walls, overhangs included: the perimeter that forms the part's skin. One
-/// rule for the 2D and GLES rim lights and the 2D crease shading.
-constexpr bool is_outer_wall(FeatureType t) {
-    return t == FeatureType::OuterWall || t == FeatureType::OverhangWall;
-}
-
-/**
- * @brief Is this feature type visible on the outside of the print?
- *
- * The moving mesh keeps only these: what the eye reads as the model's shape.
- * False for interior mass (InnerWall, infill of any density) and for Unknown,
- * which means the file carried no ;TYPE: comments at all - a file that never
- * names features keeps every extrusion rather than losing the whole mesh.
- */
-constexpr bool is_exterior_feature(FeatureType t) {
-    return is_outer_wall(t) || t == FeatureType::TopSurface || t == FeatureType::BottomSurface ||
-           t == FeatureType::Bridge || t == FeatureType::Skirt || t == FeatureType::Brim ||
-           t == FeatureType::Support;
-}
-
-/**
- * @brief Is this feature a horizontal skin seen from outside (a top, a bottom, a bridge)?
- *
- * A skin exists on one layer, so a mesh that keeps every n-th layer loses most of them and
- * the model reads as hollow. The moving mesh keeps these on every layer, one layer tall.
- */
-constexpr bool is_surface_feature(FeatureType t) {
-    return t == FeatureType::TopSurface || t == FeatureType::BottomSurface ||
-           t == FeatureType::Bridge;
-}
-
-/**
- * @brief Does the moving mesh draw this feature as a band-tall shell?
- *
- * Exterior features other than skins, plus Unknown: a file with no ;TYPE: comments keeps
- * every extrusion rather than losing the whole mesh.
- */
-constexpr bool is_band_shell_feature(FeatureType t) {
-    return (t == FeatureType::Unknown || is_exterior_feature(t)) && !is_surface_feature(t);
-}
-
-struct ToolpathSegment {
-    glm::vec3 start{0.0f, 0.0f, 0.0f}; ///< Start point (X, Y, Z) — 12 bytes
-    glm::vec3 end{0.0f, 0.0f, 0.0f};   ///< End point (X, Y, Z) — 12 bytes
-    float extrusion_amount{0.0f};      ///< E-axis delta (mm of filament) — 4 bytes
-    float width{0.0f};                 ///< Calculated extrusion width (mm), 0=default — 4 bytes
-    int16_t object_name_index{-1};     ///< Index into string table (-1 = no object) — 2 bytes
-    uint16_t layer_index{0};  ///< Source layer index (set during geometry collection) — 2 bytes
-    int8_t tool_index{0};     ///< Which tool/extruder printed this (0-15) — 1 byte
-    bool is_extrusion{false}; ///< true if extruding, false if travel move — 1 byte
-    FeatureType feature_type{FeatureType::Unknown}; ///< Slicer-annotated section type — 1 byte
-    int8_t _pad{0};                                 ///< Reserved (was padding) — 1 byte
-    // total 40 bytes
-};
-static_assert(sizeof(ToolpathSegment) == 40, "ToolpathSegment should be 40 bytes after interning");
-
-/**
- * @brief The one draw decision for a segment, minus where its inputs come from.
- *
- * Auxiliary geometry never draws - no pass, foreground or background. Support
- * visibility follows the caller's answer (the foreground resolves it from the
- * segment, the ghost worker from a pre-resolved object name), and everything
- * else follows its motion class. Callers hand in their own show-toggles; the
- * rule itself lives only here.
- */
-inline bool segment_drawable(const ToolpathSegment& seg, bool is_support, bool show_support,
-                             bool show_extrusion, bool show_travel) {
-    if (is_auxiliary_geometry(seg.feature_type)) {
-        return false;
-    }
-    if (seg.is_extrusion) {
-        return is_support ? show_support : show_extrusion;
-    }
-    return show_travel;
-}
-
-/**
  * @brief Single layer of toolpath (constant Z-height)
  *
  * Contains all segments at a specific Z coordinate. Layers are indexed
  * sequentially from 0 (first layer) to N-1 (top layer).
  */
 struct Layer {
-    float z_height{0.0f};                  ///< Z coordinate of this layer
-    std::vector<ToolpathSegment> segments; ///< All segments in layer
-    AABB bounding_box;                     ///< Precomputed spatial bounds
-    size_t segment_count_extrusion{0};     ///< Count of extrusion moves
-    size_t segment_count_travel{0};        ///< Count of travel moves
+    float z_height{0.0f};              ///< Z coordinate of this layer
+    ToolpathList segments;             ///< All segments in layer
+    AABB bounding_box;                 ///< Precomputed spatial bounds
+    size_t segment_count_extrusion{0}; ///< Count of extrusion moves
+    size_t segment_count_travel{0};    ///< Count of travel moves
 };
 
 /**
@@ -327,7 +206,7 @@ struct GCodeObject {
 };
 
 /// Largest gap allowed between a linearized G2/G3 arc and its chords, in mm,
-/// per consumer of the parse. Every chord is a 40-byte segment held for the
+/// per consumer of the parse. Every chord is a segment held for the
 /// file's life, and arc-fitted slicer output is mostly chords.
 ///
 /// The 2D preview draws at a few px/mm, where 0.05 mm stays under a pixel; an
@@ -451,8 +330,7 @@ struct ParsedGCodeFile {
     size_t clear_segments() {
         size_t freed = 0;
         for (auto& layer : layers) {
-            // Packed struct with interned names — see the static_assert on ToolpathSegment
-            freed += layer.segments.size() * sizeof(ToolpathSegment);
+            freed += layer.segments.size() * ToolpathList::kBytesPerSegment;
             layer.segments.clear();
             layer.segments.shrink_to_fit();
         }

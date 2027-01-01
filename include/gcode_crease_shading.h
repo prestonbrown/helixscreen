@@ -146,7 +146,7 @@ float crease_brightness(float bend_rad);
 class WallGrid {
   public:
     /// Index every crease wall in `segments`.
-    void build(const std::vector<ToolpathSegment>& segments);
+    void build(const ToolpathList& segments);
     /// Empty the index, keeping its buffers for the next build.
     void clear();
     /// Empty the index and give its buffers back.

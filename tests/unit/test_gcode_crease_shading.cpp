@@ -180,7 +180,8 @@ TEST_CASE("crease: WallGrid finds the nearest wall point within the radius", "[g
     CHECK_FALSE(grid.nearest({20.0f, 10.0f}, hit));
 
     // Separate walls are not merged into a chord across the gap.
-    grid.build({wall({0.0f, 0.0f}, {0.3f, 0.0f}, 0.2f), wall({5.0f, 0.0f}, {5.3f, 0.0f}, 0.2f)});
+    grid.build(std::vector<ToolpathSegment>{wall({0.0f, 0.0f}, {0.3f, 0.0f}, 0.2f),
+                                            wall({5.0f, 0.0f}, {5.3f, 0.0f}, 0.2f)});
     CHECK(grid.piece_count() == 2);
     CHECK_FALSE(grid.nearest({2.5f, 0.0f}, hit));
 }
@@ -410,8 +411,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "crease: objects at different layer heights do
             layer.segments = square(20.0f, 40.0f, l.z);
         }
         if (l.b) {
-            const auto bs = square(60.0f, 80.0f, l.z);
-            layer.segments.insert(layer.segments.end(), bs.begin(), bs.end());
+            layer.segments.append(square(60.0f, 80.0f, l.z));
         }
         gcode.layers.push_back(std::move(layer));
     }

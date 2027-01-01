@@ -360,8 +360,24 @@ void helix::ui::gcode_viewer_set_print_progress(lv_obj_t* obj, int current_layer
     st->renderer_->set_print_progress_layer(current_layer);
 #endif
 
-    // Note: 2D renderer's current_layer is set in the render callback
-    // using print_progress_layer_, so we just need to invalidate.
+    // A finished 2D picture only changes where the new layer was drawn. Badges ride on the
+    // printed top, so they move outside that strip.
+    if (current_layer >= 0 && st->is_using_2d_mode() && st->layer_renderer_2d_ &&
+        st->viewer_state == GcodeViewerState::Loaded && !st->first_render &&
+        st->object_badges.empty() && lv_obj_is_visible(obj)) {
+        gcode_viewer_refresh_content_offset(st, obj, lv_obj_get_width(obj), lv_obj_get_height(obj));
+        if (auto changed = st->layer_renderer_2d_->advance_to_layer(current_layer)) {
+            if (changed->x2 >= changed->x1) {
+                lv_area_t coords;
+                lv_obj_get_coords(obj, &coords);
+                lv_area_move(&*changed, coords.x1, coords.y1);
+                lv_obj_invalidate_area(obj, &*changed);
+            }
+            return;
+        }
+    }
+
+    // The draw callback sets the 2D renderer's layer from print_progress_layer_.
     lv_obj_invalidate(obj);
 }
 

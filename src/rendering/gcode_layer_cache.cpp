@@ -19,29 +19,17 @@ GCodeLayerCache::GCodeLayerCache(size_t memory_budget_bytes) : memory_budget_(me
                   static_cast<double>(memory_budget_) / (1024 * 1024));
 }
 
-size_t GCodeLayerCache::estimate_memory(const std::vector<ToolpathSegment>& segments) {
-    // Base cost: vector overhead + segment data
-    // Each ToolpathSegment is exactly 40 bytes (static_assert in gcode_parser.h):
-    // - glm::vec3 start: 12 bytes
-    // - glm::vec3 end: 12 bytes
-    // - float extrusion_amount: 4 bytes
-    // - float width: 4 bytes
-    // - int16_t object_name_index: 2 bytes (interned — no string heap)
-    // - uint16_t layer_index: 2 bytes
-    // - int8_t tool_index, bool is_extrusion, FeatureType, padding: 4 bytes
-
-    size_t base_cost = sizeof(std::vector<ToolpathSegment>) + 64; // Vector overhead + some slack
-
-    size_t per_segment = kBytesPerSegment;
+size_t GCodeLayerCache::estimate_memory(const ToolpathList& segments) {
+    size_t base_cost = sizeof(ToolpathList) + 64; // List overhead + some slack
 
     // Charge capacity, not size: a vector grown by repeated push_back (multi-sub-layer
     // parses) can hold up to 2x the live element count.
-    return base_cost + (segments.capacity() * per_segment);
+    return base_cost + (segments.capacity() * kBytesPerSegment);
 }
 
 GCodeLayerCache::CacheResult
 GCodeLayerCache::get_or_load(size_t layer_index,
-                             const std::function<std::vector<ToolpathSegment>(size_t)>& loader) {
+                             const std::function<ToolpathList(size_t)>& loader) {
     // Periodically check memory pressure and adapt budget (rate-limited internally)
     check_memory_pressure();
 
@@ -85,7 +73,7 @@ GCodeLayerCache::get_or_load(size_t layer_index,
     loading_.insert(layer_index);
     lock.unlock();
 
-    std::vector<ToolpathSegment> segments;
+    ToolpathList segments;
     bool load_failed = false;
     try {
         segments = loader(layer_index);
@@ -140,7 +128,7 @@ GCodeLayerCache::get_or_load(size_t layer_index,
 
     // Insert into cache - use shared_ptr for thread-safe lifetime management
     CacheEntry entry;
-    entry.segments = std::make_shared<std::vector<ToolpathSegment>>(std::move(segments));
+    entry.segments = std::make_shared<ToolpathList>(std::move(segments));
     entry.memory_bytes = needed;
 
     auto [inserted_it, success] = cache_.emplace(layer_index, std::move(entry));
@@ -161,7 +149,7 @@ GCodeLayerCache::get_or_load(size_t layer_index,
     return CacheResult{inserted_it->second.segments, false, false};
 }
 
-std::shared_ptr<const std::vector<ToolpathSegment>> GCodeLayerCache::try_get(size_t layer_index) {
+std::shared_ptr<const ToolpathList> GCodeLayerCache::try_get(size_t layer_index) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     auto it = cache_.find(layer_index);
@@ -181,7 +169,7 @@ bool GCodeLayerCache::is_cached(size_t layer_index) const {
 }
 
 void GCodeLayerCache::prefetch(size_t center_layer, size_t radius,
-                               const std::function<std::vector<ToolpathSegment>(size_t)>& loader,
+                               const std::function<ToolpathList(size_t)>& loader,
                                size_t max_layer) {
     size_t start = (center_layer > radius) ? (center_layer - radius) : 0;
     size_t end = std::min(center_layer + radius, max_layer);
@@ -194,7 +182,7 @@ void GCodeLayerCache::prefetch(size_t center_layer, size_t radius,
     }
 }
 
-bool GCodeLayerCache::insert(size_t layer_index, std::vector<ToolpathSegment>&& segments) {
+bool GCodeLayerCache::insert(size_t layer_index, ToolpathList&& segments) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (cache_.find(layer_index) != cache_.end()) {
@@ -215,7 +203,7 @@ bool GCodeLayerCache::insert(size_t layer_index, std::vector<ToolpathSegment>&& 
 
     // Insert - use shared_ptr for thread-safe lifetime management
     CacheEntry entry;
-    entry.segments = std::make_shared<std::vector<ToolpathSegment>>(std::move(segments));
+    entry.segments = std::make_shared<ToolpathList>(std::move(segments));
     entry.memory_bytes = needed;
 
     cache_.emplace(layer_index, std::move(entry));

@@ -316,7 +316,7 @@ std::string GCodeStreamingController::get_source_name() const {
 
 // Layer Access
 
-std::shared_ptr<const std::vector<ToolpathSegment>>
+std::shared_ptr<const ToolpathList>
 GCodeStreamingController::get_layer_segments(size_t layer_index) {
     if (!is_open() || layer_index >= index_.get_layer_count()) {
         return nullptr;
@@ -338,7 +338,7 @@ GCodeStreamingController::get_layer_segments(size_t layer_index) {
     return result.segments;
 }
 
-std::shared_ptr<const std::vector<ToolpathSegment>>
+std::shared_ptr<const ToolpathList>
 GCodeStreamingController::load_layer_segments_no_prefetch(size_t layer_index) {
     if (!is_open() || layer_index >= index_.get_layer_count()) {
         return nullptr;
@@ -356,7 +356,7 @@ GCodeStreamingController::load_layer_segments_no_prefetch(size_t layer_index) {
     return result.segments;
 }
 
-std::shared_ptr<const std::vector<ToolpathSegment>>
+std::shared_ptr<const ToolpathList>
 GCodeStreamingController::try_get_layer_segments(size_t layer_index) {
     if (!is_open() || layer_index >= index_.get_layer_count()) {
         return nullptr;
@@ -587,8 +587,8 @@ void GCodeStreamingController::respond_to_memory_pressure() {
 
 // Private Implementation
 
-std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_index) {
-    std::vector<ToolpathSegment> segments;
+ToolpathList GCodeStreamingController::load_layer(size_t layer_index) {
+    ToolpathList segments;
 
     // Guard against close() being called between prefetch iterations
     if (!is_open_.load() || !data_source_ || !index_.is_valid()) {
@@ -671,7 +671,7 @@ std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_i
         segments = std::move(result.layers[0].segments);
     } else {
         for (const auto& layer : result.layers) {
-            segments.insert(segments.end(), layer.segments.begin(), layer.segments.end());
+            segments.append(layer.segments);
         }
     }
 
@@ -752,7 +752,7 @@ bool GCodeStreamingController::build_index() {
     return false;
 }
 
-std::function<std::vector<ToolpathSegment>(size_t)> GCodeStreamingController::make_loader() {
+std::function<ToolpathList(size_t)> GCodeStreamingController::make_loader() {
     return [this](size_t layer_index) { return load_layer(layer_index); };
 }
 
@@ -776,7 +776,7 @@ std::vector<std::string> GCodeStreamingController::object_name_table_snapshot() 
 }
 
 void GCodeStreamingController::remap_object_name_indices(
-    std::vector<ToolpathSegment>& segments, const std::vector<std::string>& local_table) {
+    ToolpathList& segments, const std::vector<std::string>& local_table) {
     std::lock_guard<std::mutex> lock(name_table_mutex_);
 
     std::vector<int16_t> local_to_merged(local_table.size());
@@ -793,10 +793,12 @@ void GCodeStreamingController::remap_object_name_indices(
         }
     }
 
-    for (auto& seg : segments) {
+    for (size_t i = 0; i < segments.size(); ++i) {
+        ToolpathSegment seg = segments[i];
         if (seg.object_name_index >= 0 &&
             static_cast<size_t>(seg.object_name_index) < local_to_merged.size()) {
             seg.object_name_index = local_to_merged[static_cast<size_t>(seg.object_name_index)];
+            segments.set(i, seg);
         }
     }
 }

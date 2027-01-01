@@ -66,7 +66,8 @@ flowchart TB
 
 | File | Role |
 |------|------|
-| [`include/gcode_parser.h`](../../../include/gcode_parser.h) | The data model (`ToolpathSegment`, `Layer`, `GCodeObject`, `ParsedGCodeFile`) and the parser that fills it |
+| [`include/gcode_toolpath.h`](../../../include/gcode_toolpath.h) | One move (`ToolpathSegment`) and how a layer stores them, 24 bytes each (`ToolpathList`) |
+| [`include/gcode_parser.h`](../../../include/gcode_parser.h) | The data model (`Layer`, `GCodeObject`, `ParsedGCodeFile`) and the parser that fills it |
 | [`src/rendering/gcode_parser.cpp`](../../../src/rendering/gcode_parser.cpp) | Full-file parse: motion, feature classification, object tagging, tool tracking |
 | [`include/gcode_streaming_controller.h`](../../../include/gcode_streaming_controller.h) | On-demand layer loading: async index build, LRU segment cache, prefetch worker |
 | [`src/rendering/gcode_layer_index.cpp`](../../../src/rendering/gcode_layer_index.cpp) | The byte-offset-per-layer index streaming seeks against: `build_from_file()` (one pass over the file) or `build_from_sidecar()` (the HelixPrint plugin's layer index, no pass) |
@@ -384,7 +385,7 @@ The full exclusion state machine (confirmation modal, 5s undo window, `EXCLUDE_O
 
 Read in this order; about 30 minutes for steps 1-14, another 20 for the renderer internals in 15-19.
 
-1. [`include/gcode_parser.h#ToolpathSegment`](../../../include/gcode_parser.h) - `ToolpathSegment`, `Layer`, `GCodeObject`, then `ParsedGCodeFile` at `include/gcode_parser.h#ParsedGCodeFile`: the interned object-name design (`object_name_table`) that picking compares with `int16_t`s.
+1. [`include/gcode_toolpath.h#ToolpathSegment`](../../../include/gcode_toolpath.h) - `ToolpathSegment` and `ToolpathList`; then `include/gcode_parser.h#Layer`: `Layer`, `GCodeObject`, then `ParsedGCodeFile` at `include/gcode_parser.h#ParsedGCodeFile`: the interned object-name design (`object_name_table`) that picking compares with `int16_t`s.
 2. [`src/ui/gcode/gcode_viewer_loader.cpp#ui_gcode_viewer_load_file_async`](../../../src/ui/gcode/gcode_viewer_loader.cpp) - Phase 0: the streaming decision in five lines (`src/ui/gcode/gcode_viewer_loader.cpp#"const bool use_streaming"`), then the two paths diverging at `src/ui/gcode/gcode_viewer_loader.cpp#"open_file_async(path_copy"` (streaming) and `src/ui/gcode/gcode_viewer_loader.cpp#"parser.parse_line(line)"` (full-load).
 3. [`include/gcode_streaming_config.h#helix`](../../../include/gcode_streaming_config.h) - the three-step config hierarchy; then `should_use_gcode_streaming()` at `include/gcode_streaming_config.h#"bool should_use_gcode_streaming(size_t file_size_bytes);"`.
 4. [`include/gcode_streaming_controller.h#"class GCodeStreamingController {"`](../../../include/gcode_streaming_controller.h) - the controller: cache budget floor, prefetch radius, and `try_get_layer_segments()`'s shared_ptr contract at `include/gcode_streaming_controller.h#try_get_layer_segments`.

@@ -761,3 +761,65 @@ TEST_CASE("adaptive layers per frame climbs from 1 under budget, shrinks over it
     CHECK(next_adaptive_layers_per_frame(7, 16, 16, 2.0f, 100) == 7); // on budget
     CHECK(next_adaptive_layers_per_frame(7, 0, 16, 2.0f, 100) == 7);  // no sample yet
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "a new layer changes no pixel outside the area it reports",
+                 "[layer_renderer][gcode]") {
+    ParsedGCodeFile gcode;
+    for (int i = 0; i < 5; ++i) {
+        Layer layer;
+        layer.z_height = 8.0f * static_cast<float>(i + 1);
+        const float lo = 10.0f + 4.0f * static_cast<float>(i);
+        const float hi = 90.0f - 4.0f * static_cast<float>(i);
+        const glm::vec2 corners[] = {{lo, lo}, {hi, lo}, {hi, hi}, {lo, hi}, {lo, lo}};
+        for (int c = 0; c < 4; ++c) {
+            ToolpathSegment seg;
+            seg.start = glm::vec3(corners[c], layer.z_height);
+            seg.end = glm::vec3(corners[c + 1], layer.z_height);
+            seg.is_extrusion = true;
+            layer.bounding_box.expand(seg.start);
+            layer.bounding_box.expand(seg.end);
+            layer.segments.push_back(seg);
+        }
+        gcode.global_bounding_box.expand(layer.bounding_box.min);
+        gcode.global_bounding_box.expand(layer.bounding_box.max);
+        gcode.layers.push_back(std::move(layer));
+    }
+
+    constexpr int kSize = 200;
+    GCodeLayerRenderer renderer;
+    renderer.set_gcode(&gcode);
+    renderer.set_canvas_size(kSize, kSize);
+    renderer.set_ghost_mode(false);
+    const auto pixels = [&] {
+        std::vector<uint32_t> px;
+        for (int i = 0; i < kSize * kSize; ++i) {
+            px.push_back(GCodeLayerRendererTestAccess::cache_pixel(renderer, i % kSize, i / kSize));
+        }
+        return px;
+    };
+
+    REQUIRE_FALSE(renderer.advance_to_layer(0)); // nothing drawn yet: repaint everything
+    for (int i = 0; i < 20; ++i) {
+        renderer.advance_cache();
+    }
+    REQUIRE_FALSE(renderer.needs_more_frames());
+
+    for (int layer = 1; layer < 5; ++layer) {
+        const auto before = pixels();
+        const auto area = renderer.advance_to_layer(layer);
+        REQUIRE(area);
+        const auto after = pixels();
+        int inside = 0;
+        int outside = 0;
+        for (int i = 0; i < kSize * kSize; ++i) {
+            const int x = i % kSize;
+            const int y = i / kSize;
+            const bool in = x >= area->x1 && x <= area->x2 && y >= area->y1 && y <= area->y2;
+            (in ? inside : outside) += before[i] != after[i];
+        }
+        CHECK(inside > 0);
+        CHECK(outside == 0);
+        CHECK(lv_area_get_height(&*area) < kSize * 3 / 4);
+    }
+    CHECK_FALSE(renderer.advance_to_layer(1)); // backwards starts over
+}

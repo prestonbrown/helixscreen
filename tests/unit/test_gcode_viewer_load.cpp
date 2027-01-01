@@ -362,7 +362,6 @@ std::unique_ptr<helix::gcode::ParsedGCodeFile> make_file() {
         seg.start = glm::vec3(10.0f, 10.0f, z);
         seg.end = glm::vec3(50.0f, 10.0f, z);
         seg.is_extrusion = true;
-        seg.extrusion_amount = 1.0f;
         seg.width = 0.4f;
         layer.segments.push_back(seg);
         layer.bounding_box.expand(seg.start);

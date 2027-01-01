@@ -40,7 +40,7 @@ class GCodeDataSource;
  *   }
  * @endcode
  *
- * Memory usage: 40 bytes per segment (kBytesPerSegment) + cache bookkeeping
+ * Memory usage: kBytesPerSegment per segment + cache bookkeeping
  */
 class GCodeLayerCache {
   public:
@@ -53,8 +53,7 @@ class GCodeLayerCache {
     /// Memory budget for well-equipped devices (32MB) - >512MB total RAM
     static constexpr size_t kDefaultBudgetGood = 32 * 1024 * 1024;
 
-    /// Approximate bytes per segment (for estimation)
-    static constexpr size_t kBytesPerSegment = 40;
+    static constexpr size_t kBytesPerSegment = ToolpathList::kBytesPerSegment;
 
     /// A RAM tier's cache budget, with the label logs use for it.
     struct BudgetTier {
@@ -120,7 +119,7 @@ class GCodeLayerCache {
      * segments while other threads may trigger cache eviction.
      */
     struct CacheResult {
-        std::shared_ptr<const std::vector<ToolpathSegment>>
+        std::shared_ptr<const ToolpathList>
             segments;            ///< Shared pointer to segments (thread-safe lifetime)
         bool was_hit{false};     ///< True if found in cache
         bool load_failed{false}; ///< True if load attempted but failed
@@ -140,8 +139,7 @@ class GCodeLayerCache {
      * @note The returned pointer is only valid until the next cache-modifying operation.
      *       Copy the data if you need to keep it longer.
      */
-    CacheResult get_or_load(size_t layer_index,
-                            const std::function<std::vector<ToolpathSegment>(size_t)>& loader);
+    CacheResult get_or_load(size_t layer_index, const std::function<ToolpathList(size_t)>& loader);
 
     /**
      * @brief Get a layer only if it is already resident — never loads, never blocks on I/O
@@ -158,7 +156,7 @@ class GCodeLayerCache {
      * @param layer_index Zero-based layer index
      * @return Segments if resident, nullptr on a miss
      */
-    std::shared_ptr<const std::vector<ToolpathSegment>> try_get(size_t layer_index);
+    std::shared_ptr<const ToolpathList> try_get(size_t layer_index);
 
     /**
      * @brief Check if a layer is currently cached
@@ -179,8 +177,7 @@ class GCodeLayerCache {
      * @param max_layer Maximum valid layer index (to avoid out-of-bounds)
      */
     void prefetch(size_t center_layer, size_t radius,
-                  const std::function<std::vector<ToolpathSegment>(size_t)>& loader,
-                  size_t max_layer);
+                  const std::function<ToolpathList(size_t)>& loader, size_t max_layer);
 
     /**
      * @brief Insert pre-loaded layer data into cache
@@ -191,7 +188,7 @@ class GCodeLayerCache {
      * @param segments Segment data to cache (moved into cache)
      * @return true if inserted, false if would exceed budget even after eviction
      */
-    bool insert(size_t layer_index, std::vector<ToolpathSegment>&& segments);
+    bool insert(size_t layer_index, ToolpathList&& segments);
 
     /**
      * @brief Clear all cached layers
@@ -324,7 +321,7 @@ class GCodeLayerCache {
      * data alive even if this entry is evicted from the cache.
      */
     struct CacheEntry {
-        std::shared_ptr<std::vector<ToolpathSegment>> segments;
+        std::shared_ptr<ToolpathList> segments;
         size_t memory_bytes{0}; ///< Estimated memory usage
     };
 
@@ -333,7 +330,7 @@ class GCodeLayerCache {
      * @param segments Vector of segments
      * @return Estimated bytes
      */
-    static size_t estimate_memory(const std::vector<ToolpathSegment>& segments);
+    static size_t estimate_memory(const ToolpathList& segments);
 
     /**
      * @brief Evict oldest entries until under budget

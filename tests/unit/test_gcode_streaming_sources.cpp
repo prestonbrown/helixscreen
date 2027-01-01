@@ -62,11 +62,11 @@ auto tracking_loader(std::vector<size_t>& loaded_layers, size_t segments_per_lay
 } // namespace
 
 TEST_CASE("GCodeLayerCache loads, hits, evicts the oldest, resizes and clears", "[gcode][cache]") {
-    // 5 kKb holds two layers of 50 segments.
+    // 5 KB holds two layers of 80 segments.
     GCodeLayerCache cache(5 * 1024);
     std::vector<size_t> loaded;
     const auto load = [&](size_t layer) {
-        return cache.get_or_load(layer, tracking_loader(loaded, 50));
+        return cache.get_or_load(layer, tracking_loader(loaded, 80));
     };
     REQUIRE(cache.cached_layer_count() == 0);
     REQUIRE(cache.memory_usage_bytes() == 0);
@@ -75,7 +75,7 @@ TEST_CASE("GCodeLayerCache loads, hits, evicts the oldest, resizes and clears", 
     REQUIRE(miss.segments != nullptr);
     CHECK_FALSE(miss.was_hit);
     CHECK_FALSE(miss.load_failed);
-    CHECK(miss.segments->size() == 50);
+    CHECK(miss.segments->size() == 80);
     const size_t one_layer = cache.memory_usage_bytes();
     CHECK(one_layer > 0);
     load(1);

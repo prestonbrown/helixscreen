@@ -386,7 +386,7 @@ TEST_CASE("GCodeParser - a reset parser carries nothing over from the last file"
     REQUIRE(widths.size() == 2);
     CHECK(widths[0] == Approx(0.437f).margin(0.005f));
     const auto& segs = second.layers.at(0).segments;
-    CHECK(second.get_object_name(segs.at(1).object_name_index) == "part1");
+    CHECK(second.get_object_name(segs[1].object_name_index) == "part1");
     CHECK(second.get_object_name(segs.back().object_name_index) == "__WIPE_TOWER__");
     CHECK(second.drawable_segments == second.total_segments);
 }
@@ -527,4 +527,25 @@ TEST_CASE("GCodeParser - an object's box grows from the extrusions inside it", "
     CHECK(box.max.x == Approx(20.0f));
     CHECK(box.max.y == Approx(12.0f));
     CHECK(box.max.x < 90.0f);
+}
+
+TEST_CASE("a stored move reads back as the move the file held", "[gcode][parser]") {
+    ToolpathSegment seg;
+    seg.start = {123.456f, -0.001f, 0.0f};
+    seg.end = {-7.05f, 1234.567f, 300.2f};
+    seg.width = 0.42f;
+    seg.object_name_index = 300;
+    seg.tool_index = 15;
+    seg.is_extrusion = GENERATE(true, false);
+    seg.feature_type = GENERATE(FeatureType::Unknown, FeatureType::Custom, FeatureType::WipeTower);
+    const ToolpathList list(std::vector{seg});
+
+    const ToolpathSegment back = list[0];
+    REQUIRE(back.start == seg.start);
+    REQUIRE(back.end == seg.end);
+    REQUIRE(back.width == seg.width);
+    REQUIRE(back.object_name_index == seg.object_name_index);
+    REQUIRE(back.tool_index == seg.tool_index);
+    REQUIRE(back.is_extrusion == seg.is_extrusion);
+    REQUIRE(back.feature_type == seg.feature_type);
 }

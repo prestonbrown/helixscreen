@@ -21,12 +21,11 @@ namespace {
 
 /// An extrusion from `a` to `b`.
 ToolpathSegment extrusion(glm::vec3 a, glm::vec3 b, FeatureType feature = FeatureType::Unknown,
-                          float width = 0.4f, float amount = 1.0f) {
+                          float width = 0.4f) {
     ToolpathSegment seg;
     seg.start = a;
     seg.end = b;
     seg.is_extrusion = true;
-    seg.extrusion_amount = amount;
     seg.width = width;
     seg.feature_type = feature;
     return seg;
@@ -59,7 +58,6 @@ ParsedGCodeFile zigzag(int n, float step) {
         const bool even = i % 2 == 0;
         ToolpathSegment seg =
             extrusion({x, even ? 0.0f : 1.0f, 0.2f}, {x + step, even ? 1.0f : 0.0f, 0.2f});
-        seg.extrusion_amount = 0.0f;
         segs.push_back(seg);
     }
     ParsedGCodeFile gcode = file_of({{0.2f, segs}}, std::nullopt);
@@ -528,13 +526,15 @@ TEST_CASE("Geometry Builder: bands keep the exterior of every n-th printed layer
         ParsedGCodeFile gcode = make_banded_gcode(row.layer_count);
         if (row.untyped) {
             for (auto& layer : gcode.layers) {
-                for (auto& seg : layer.segments) {
+                for (size_t i = 0; i < layer.segments.size(); ++i) {
+                    ToolpathSegment seg = layer.segments[i];
                     seg.feature_type = FeatureType::Unknown;
+                    layer.segments.set(i, seg);
                 }
             }
         }
         if (row.purge_layer) {
-            gcode.layers[0].segments = {band_extrusion(5, 0.2f, FeatureType::Custom)};
+            gcode.layers[0].segments = std::vector{band_extrusion(5, 0.2f, FeatureType::Custom)};
         }
         GeometryBuilder builder;
         if (row.exterior_only) {
@@ -586,7 +586,12 @@ TEST_CASE("Geometry Builder: a band shell and a skin never merge into one tube",
     ToolpathSegment skin = band_extrusion(10, z, FeatureType::TopSurface);
     skin.start = glm::vec3(60, 10, z);
     skin.end = glm::vec3(90, 10, z);
-    gcode.layers[3].segments.insert(gcode.layers[3].segments.begin() + 1, skin);
+    std::vector<ToolpathSegment> segs;
+    for (const auto& seg : gcode.layers[3].segments) {
+        segs.push_back(seg);
+    }
+    segs.insert(segs.begin() + 1, skin);
+    gcode.layers[3].segments = segs;
 
     SimplificationOptions merging;
     merging.enable_merging = true;

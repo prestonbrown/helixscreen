@@ -177,7 +177,7 @@ class GCodeStreamingController {
      *
      * @note For background loading, use request_layer() + is_layer_ready()
      */
-    std::shared_ptr<const std::vector<ToolpathSegment>> get_layer_segments(size_t layer_index);
+    std::shared_ptr<const ToolpathList> get_layer_segments(size_t layer_index);
 
     /**
      * @brief Get a layer only if it is already resident - never loads, never blocks
@@ -190,7 +190,7 @@ class GCodeStreamingController {
      * @param layer_index Zero-based layer index
      * @return Segments if resident, nullptr on a miss
      */
-    std::shared_ptr<const std::vector<ToolpathSegment>> try_get_layer_segments(size_t layer_index);
+    std::shared_ptr<const ToolpathList> try_get_layer_segments(size_t layer_index);
 
     /**
      * @brief Load a layer without warming its neighbours
@@ -207,8 +207,7 @@ class GCodeStreamingController {
      * @return Segments, or nullptr if the layer doesn't exist or failed to load.
      *         Same shared_ptr lifetime contract as get_layer_segments().
      */
-    std::shared_ptr<const std::vector<ToolpathSegment>>
-    load_layer_segments_no_prefetch(size_t layer_index);
+    std::shared_ptr<const ToolpathList> load_layer_segments_no_prefetch(size_t layer_index);
 
     /**
      * @brief Request a layer to be loaded (non-blocking)
@@ -429,7 +428,7 @@ class GCodeStreamingController {
      * @param layer_index Layer to load
      * @return Parsed segments
      */
-    std::vector<ToolpathSegment> load_layer(size_t layer_index);
+    ToolpathList load_layer(size_t layer_index);
 
     /**
      * @brief Build index from current data source
@@ -441,7 +440,7 @@ class GCodeStreamingController {
      * @brief Create loader function for cache
      * @return Loader lambda
      */
-    std::function<std::vector<ToolpathSegment>(size_t)> make_loader();
+    std::function<ToolpathList(size_t)> make_loader();
 
     /**
      * @brief Hand a prefetch centre to the worker thread and return immediately
@@ -525,7 +524,7 @@ class GCodeStreamingController {
      * @param segments Segments to remap (modified in place)
      * @param local_table Local string table from the parser
      */
-    void remap_object_name_indices(std::vector<ToolpathSegment>& segments,
+    void remap_object_name_indices(ToolpathList& segments,
                                    const std::vector<std::string>& local_table);
 
     // Empty stats for when not open

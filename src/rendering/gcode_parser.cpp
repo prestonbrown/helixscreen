@@ -1079,7 +1079,6 @@ void GCodeParser::add_segment(const glm::vec3& start, const glm::vec3& end, bool
     segment.end = end;
     segment.is_extrusion = is_extrusion;
     segment.object_name_index = current_object_index_;
-    segment.extrusion_amount = e_delta;
     segment.feature_type = current_feature_type_;
 
     segment.tool_index = static_cast<int8_t>(current_tool_index_);
@@ -1258,9 +1257,11 @@ void GCodeParser::promote_auxiliary_only_extrusion() {
     }
 
     for (auto& layer : layers_) {
-        for (auto& seg : layer.segments) {
+        for (size_t i = 0; i < layer.segments.size(); ++i) {
+            ToolpathSegment seg = layer.segments[i];
             if (is_auxiliary_geometry(seg.feature_type)) {
                 seg.feature_type = FeatureType::Unknown;
+                layer.segments.set(i, seg);
             }
         }
     }
@@ -1275,7 +1276,7 @@ void GCodeParser::promote_auxiliary_only_extrusion() {
     drawable_segments_ = 0;
     bool is_first_segment = true;
     for (auto& layer : layers_) {
-        for (auto& seg : layer.segments) {
+        for (const auto& seg : layer.segments) {
             const bool auxiliary = is_auxiliary_geometry(seg.feature_type);
             if (!auxiliary) {
                 ++drawable_segments_;

@@ -34,8 +34,7 @@ int cell_of(float v) {
 /// pieces of at most a cell, consecutive short segments of one wall merged into
 /// chords of at most a cell of path length. The chord is within half a cell of
 /// its midpoint, which is what the bucketing relies on.
-template <typename Emit>
-void for_each_piece(const std::vector<ToolpathSegment>& segments, Emit&& emit) {
+template <typename Emit> void for_each_piece(const ToolpathList& segments, Emit&& emit) {
     bool open = false;
     glm::vec2 run_start(0.0f), run_end(0.0f);
     float run_len = 0.0f;
@@ -139,7 +138,7 @@ void WallGrid::release() {
     bucket_start_.shrink_to_fit();
 }
 
-void WallGrid::build(const std::vector<ToolpathSegment>& segments) {
+void WallGrid::build(const ToolpathList& segments) {
     clear();
 
     // Sized up front: growing by doubling would hold up to twice the pieces
