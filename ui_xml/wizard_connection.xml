@@ -13,12 +13,15 @@
     <int name="step_order" value="2"/>
   </consts>
   <view name="wizard_connection_root"
-        extends="lv_obj" width="100%" height="100%" scrollable="false" style_bg_opa="0" style_border_width="0"
+        extends="lv_obj" width="100%" height="100%" scrollable="true" style_bg_opa="0" style_border_width="0"
         style_pad_all="0" flex_flow="column" style_flex_main_place="start" style_flex_cross_place="start">
-    <!-- Card container for inputs and button -->
-    <ui_card width="100%"
-             flex_grow="1" style_pad_gap="#space_md" flex_flow="column" style_flex_main_place="start"
-             style_flex_cross_place="center">
+    <!-- Card container for inputs and button. Next waits for the test row at its end, so the
+         step scrolls when the card is taller than the screen (the API key field, a long
+         status), and the separator below gives its row up at the micro tier to keep the test
+         row in view with printers discovered. -->
+    <ui_card name="connection_card"
+             width="100%" height="content" style_min_height="100%" style_pad_gap="#space_md" flex_flow="column"
+             style_flex_main_place="start" style_flex_cross_place="center">
       <!-- Printers found on the network (mDNS and the LAN sweep); shown while discovery runs -->
       <lv_obj name="discovery_section" width="100%" style_pad_all="0" flex_flow="column">
         <bind_flag_if_eq subject="connection_discovery_active" flag="hidden" ref_value="0"/>
@@ -34,7 +37,7 @@
 
       <!-- Separator, shown with the discovery section -->
       <text_muted text="Or Enter Manually" style_pad_all="0" style_pad_gap="0">
-        <bind_flag_if_eq subject="connection_discovery_active" flag="hidden" ref_value="0"/>
+        <bind_flag_if cond="connection_discovery_active eq 0 or ui_breakpoint eq 0" flag="hidden"/>
       </text_muted>
 
       <!-- Horizontal input row: Network Address (left) and Port (right) -->
