@@ -294,6 +294,9 @@ std::optional<ProgressEvent> parse_progress_line(const std::string& line) {
     case Step::Kind::Complete:
         event.kind = ProgressEvent::Kind::Complete;
         break;
+    case Step::Kind::Saved:
+        event.kind = ProgressEvent::Kind::Saved;
+        break;
     case Step::Kind::Stored:
         return std::nullopt;
     }
@@ -324,8 +327,9 @@ bool report_progress_line(const std::string& line, std::chrono::steady_clock::ti
     if (!event) {
         return false;
     }
-    // A refusal answers a start, never joins a run in progress.
-    if (event->kind == ProgressEvent::Kind::Refused) {
+    // A refusal answers a start and a save confirmation stands alone: neither
+    // joins a run in progress.
+    if (event->kind == ProgressEvent::Kind::Refused || event->kind == ProgressEvent::Kind::Saved) {
         if (progress_sink()) {
             progress_sink()(*event);
         }

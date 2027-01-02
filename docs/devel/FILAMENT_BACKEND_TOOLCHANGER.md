@@ -578,7 +578,9 @@ The Tool Offsets entry needs the macro `ZR_CALIBRATE_TOOL_OFFSETS`
 ([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes)). It opens
 an action:prompt; Start homes the printer and measures every head, then a second prompt lists the
 new offsets with their changes and saves them only on Save. The measurement runs from a
-`delayed_gcode`, so the Start button's rpc answers at once. The stock
+`delayed_gcode`, so the Start button's rpc answers at once. The Calibration screen counts the
+step as done when the console shows the macro's `Tool offsets: X, Y and Z of all tools saved`,
+whoever started the run. The stock
 `CALIBRATE_OFFSET_ALL_RAPID_MODE` / `_FINE_MODE` do not bring up the entry: they accept samples
 0.5 mm apart and save head by head without asking, so a false trigger of the load cell can end up
 in the stored offsets.

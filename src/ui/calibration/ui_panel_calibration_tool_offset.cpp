@@ -64,6 +64,14 @@ std::string panel_macro() {
     return p.kind == cal::ProcedureKind::Panel ? p.gcode : std::string{};
 }
 
+/// The calibration hub counts the tool offsets as done, however they were run.
+void record_tool_offsets_run(helix::IMoonrakerAPI* api) {
+    if (api) {
+        helix::calibration::CalibrationHistory::instance().record(*api, "tool_offsets", "",
+                                                                  nlohmann::json::object());
+    }
+}
+
 } // namespace
 
 // LIFECYCLE
@@ -599,8 +607,7 @@ void ToolOffsetCalibrationPanel::send_save() {
                                    // A save of only the machine-wide Z adjustment calibrated no
                                    // tool.
                                    if (tools_saved) {
-                                       helix::calibration::CalibrationHistory::instance().record(
-                                           *api, "tool_offsets", "", nlohmann::json::object());
+                                       record_tool_offsets_run(api);
                                    }
                                    lv_subject_set_string(&status_, lv_tr("Offsets saved"));
                                    NOTIFY_SUCCESS("{}", lv_tr("Tool offsets saved"));
@@ -759,6 +766,7 @@ void follow_prompt_run(cal::ProgressEvent::Kind kind) {
         break;
     case cal::ProgressEvent::Kind::Refused:
     case cal::ProgressEvent::Kind::Results:
+    case cal::ProgressEvent::Kind::Saved:
         break;
     }
 }
@@ -784,6 +792,7 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
         }
         break;
     case cal::ProgressEvent::Kind::Complete: {
+        record_tool_offsets_run(get_moonraker_api());
         const uint32_t completion = ++s_completion;
         helix::run_after_ms(kResultsGraceMs, [completion] {
             if (s_completion_with_results < completion) {
@@ -806,6 +815,10 @@ void show_calibration_progress(const cal::ProgressEvent& event) {
         if (ToolOffsetCalibrationPanel* run = running_panel()) {
             run->on_run_refused(event.text);
         }
+        break;
+    case cal::ProgressEvent::Kind::Saved:
+        // No toast: the macro shows its own messages.
+        record_tool_offsets_run(get_moonraker_api());
         break;
     case cal::ProgressEvent::Kind::Ended:
         break;

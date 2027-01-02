@@ -865,6 +865,8 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     helix::toolchanger_addon::ToolCommands tool_commands_;
     /// Guarded by mutex_. Absent unless a macro package wraps SELECT_TOOL.
     helix::toolchanger_addon::SwapMacro swap_macro_;
+    /// Guarded by mutex_. The offsets entry opens the printer's own prompt.
+    bool prompt_calibration_ = false;
     helix::toolchanger_addon::ToolFeed tool_feed_;
     /// Firmware material store this machine keeps; absent unless
     /// set_material_source() said otherwise.

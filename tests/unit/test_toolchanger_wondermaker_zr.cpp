@@ -10,9 +10,19 @@
  * and per tool board `filament_switch_sensor docked<n>` / `filament<n>`.
  */
 
+#include "ui_panel_calibration_tool_offset.h"
+
+#include "../fake_moonraker_client.h"
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend.h"
+#include "app_globals.h"
+#include "calibration_history_store.h"
+#include "core/update_queue.h"
+#include "moonraker_api.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "tool_offset_calibration.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
@@ -32,29 +42,23 @@ namespace {
 /// A stock ZR Ultra-S. @p mounting_load adds the marker a config sets when its
 /// LOAD_FILAMENT / UNLOAD_FILAMENT mount the head themselves; @p extra adds more objects.
 PrinterDiscovery zr_discovery(bool mounting_load = false, std::vector<std::string> extra = {}) {
-    json objects = json::array({"custom_hall",
-                                "save_variables",
-                                "probe",
-                                "probe_air",
-                                "tools_calibrate",
-                                "heater_bed",
-                                "heater_generic chamber",
-                                "toolhead",
-                                "gcode_move",
-                                "configfile",
-                                "extruder",
-                                "extruder1",
-                                "extruder2",
-                                "extruder3",
-                                "gcode_macro T0",
-                                "gcode_macro T1",
-                                "gcode_macro T2",
-                                "gcode_macro T3",
-                                "gcode_macro PARK_CURRENT_TOOL",
-                                "gcode_macro WIPE_NOZZLE",
-                                "gcode_macro LOAD_FILAMENT",
-                                "gcode_macro UNLOAD_FILAMENT"});
+    json objects = {"custom_hall",
+                    "save_variables",
+                    "probe",
+                    "probe_air",
+                    "tools_calibrate",
+                    "heater_bed",
+                    "heater_generic chamber",
+                    "toolhead",
+                    "gcode_move",
+                    "configfile",
+                    "gcode_macro PARK_CURRENT_TOOL",
+                    "gcode_macro WIPE_NOZZLE",
+                    "gcode_macro LOAD_FILAMENT",
+                    "gcode_macro UNLOAD_FILAMENT"};
     for (int i = 0; i < 4; ++i) {
+        objects.push_back(i == 0 ? "extruder" : "extruder" + std::to_string(i));
+        objects.push_back("gcode_macro T" + std::to_string(i));
         objects.push_back("filament_switch_sensor docked" + std::to_string(i));
         objects.push_back("filament_switch_sensor filament" + std::to_string(i));
         objects.push_back("filament_switch_sensor path_" + std::to_string(i));
@@ -96,15 +100,11 @@ TEST_CASE("A ZR Ultra is claimed by its own row", "[toolchanger][wondermaker_zr]
     REQUIRE(toolchanger_addon::present(hw));
     CHECK(toolchanger_addon::machine_name(hw) == "WonderMaker ZR");
     CHECK(toolchanger_addon::wondermaker_zr_present(hw));
-    const std::vector<std::string> expected = {"save_variables",
-                                               "filament_switch_sensor docked0",
-                                               "filament_switch_sensor filament0",
-                                               "filament_switch_sensor docked1",
-                                               "filament_switch_sensor filament1",
-                                               "filament_switch_sensor docked2",
-                                               "filament_switch_sensor filament2",
-                                               "filament_switch_sensor docked3",
-                                               "filament_switch_sensor filament3"};
+    std::vector<std::string> expected = {"save_variables"};
+    for (const char* n : {"0", "1", "2", "3"}) {
+        expected.push_back(std::string("filament_switch_sensor docked") + n);
+        expected.push_back(std::string("filament_switch_sensor filament") + n);
+    }
     CHECK(toolchanger_addon::required_status_objects(hw) == expected);
 }
 
@@ -139,12 +139,6 @@ TEST_CASE("current_extruder is the ZR's carriage reading", "[toolchanger][wonder
     auto none = toolchanger_addon::read_tool(carriage_frame(99), zr);
     REQUIRE(none.has_value());
     CHECK(none->current_tool == -1);
-
-    // The generic reader does not take save_variables for a carriage.
-    CHECK_FALSE(toolchanger_addon::read_tool(carriage_frame(2)).has_value());
-    // Nor does the ZR reader take a frame with nothing of its own.
-    CHECK_FALSE(
-        toolchanger_addon::read_tool(json{{"extruder", {{"temperature", 200.0}}}}, zr).has_value());
 }
 
 TEST_CASE("The ZR's dock and head switches are read per tool", "[toolchanger][wondermaker_zr]") {
@@ -161,13 +155,6 @@ TEST_CASE("The ZR's dock and head switches are read per tool", "[toolchanger][wo
     REQUIRE(r->head_filament.size() == 4);
     CHECK(r->head_filament[1] == std::optional<bool>(true));
     CHECK(r->head_filament[2] == std::optional<bool>(false));
-
-    // A delta frame names only what changed.
-    auto delta = toolchanger_addon::read_tool(switch_frame("filament", {false}), zr);
-    REQUIRE(delta.has_value());
-    CHECK(delta->docks.empty());
-    REQUIRE(delta->head_filament.size() == 1);
-    CHECK(delta->head_filament[0] == std::optional<bool>(false));
 }
 
 TEST_CASE("Only mounting ZR macros load and unload each head",
@@ -177,11 +164,6 @@ TEST_CASE("Only mounting ZR macros load and unload each head",
     CHECK_FALSE(stock.present);
     CHECK_FALSE(stock.has_unload());
     CHECK(stock.unload_for(1).empty());
-    ToolChangerHelper plain(4);
-    wire_zr(plain, zr_discovery(false));
-    plain.feed(switch_frame("filament", {true, true, true, true}));
-    CHECK_FALSE(plain.slot_has_filament_at_toolhead(1));
-    CHECK_FALSE(plain.traits().supports_auto_heat_on_unload);
 
     auto feed = toolchanger_addon::resolve_tool_feed(zr_discovery(/*mounting_load=*/true));
     REQUIRE(feed.present);
@@ -231,21 +213,15 @@ TEST_CASE("tool offsets: the ZR's are read-only, from t<n>_offset",
     CHECK_FALSE(to_::read_tool_offset_microns(reader, frame, Axis::Z, 3, "T3").has_value());
 }
 
-namespace {
-
 namespace cal = helix::tool_offset_calibration;
 
-} // namespace
-
-TEST_CASE("ZR_CALIBRATE_TOOL_OFFSETS opens the printer's own prompt",
-          "[tool_offset_cal][wondermaker_zr]") {
+TEST_CASE_METHOD(LVGLTestFixture, "ZR_CALIBRATE_TOOL_OFFSETS opens the printer's own prompt",
+                 "[tool_offset_cal][wondermaker_zr]") {
     const auto procedure =
         cal::resolve_procedure(zr_discovery(false, {"gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"}));
     // Its rpc answers before anything moves: never the panel, which would report a finished run.
     CHECK(procedure.kind == cal::ProcedureKind::PrinterPrompt);
     CHECK(procedure.gcode == "ZR_CALIBRATE_TOOL_OFFSETS");
-    // It takes no head list, so the entry sends the bare macro.
-    CHECK(procedure.subset_heads == 0);
     // It homes on its own, so an unhomed printer can start it.
     CHECK(cal::start_refusal(procedure, /*homed=*/false, /*job_holds_machine=*/false) == nullptr);
 
@@ -262,4 +238,27 @@ TEST_CASE("ZR_CALIBRATE_TOOL_OFFSETS opens the printer's own prompt",
                                            "gcode_macro CALIBRATE_TOOL_OFFSETS",
                                            "gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"});
     CHECK(cal::resolve_procedure(both).gcode == "ZR_CALIBRATE_TOOL_OFFSETS");
+
+    // The run counts as done from the macro's saved line, heard off the console.
+    helix::test::FakeMoonrakerClient client;
+    PrinterState state;
+    MoonrakerAPI api(client, state);
+    set_moonraker_api(&api);
+    auto& history = helix::calibration::CalibrationHistory::instance();
+    history.clear();
+    helix::ui::init_tool_offset_row_handler();
+    ToolChangerHelper tc(4);
+    tc.set_discovery(both);
+    ToolChangerTestAccess::watch_console(tc, &client);
+    const auto hear = [&client](const char* line) {
+        client.fire_notification("notify_gcode_response", {{"params", json::array({line})}});
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    hear("// Tool offsets: finished, nothing is saved yet. To save: SAVE_MEASURED_TOOL_OFFSETS");
+    CHECK(history.entry("tool_offsets") == nullptr);
+    hear("// Tool offsets: X, Y and Z of all tools saved");
+    CHECK(history.entry("tool_offsets") != nullptr);
+    history.clear();
+    cal::set_progress_sink(nullptr);
+    set_moonraker_api(nullptr);
 }

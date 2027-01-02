@@ -771,6 +771,12 @@ std::optional<ChangerCalibrationStep> parse_changer_calibration_line(const std::
         "\xD0\x9A\xD0\xB0\xD0\xBB\xD0\xB8\xD0\xB1\xD1\x80\xD0\xBE\xD0\xB2\xD0\xBA\xD0\xB0 "
         "\xD0\xB7\xD0\xB0\xD0\xB2\xD0\xB5\xD1\x80\xD1\x88\xD0\xB5\xD0\xBD\xD0\xB0.";
     const std::string_view view = line;
+    // The ZR's SAVE_MEASURED_TOOL_OFFSETS, after every head's offsets are written.
+    if (view.find("Tool offsets: X, Y and Z of all tools saved") != std::string_view::npos) {
+        ChangerCalibrationStep step;
+        step.kind = Kind::Saved;
+        return step;
+    }
     const std::size_t tag = view.find(kTag);
     if (tag == std::string_view::npos) {
         if (view.find("Calibration complete.") != std::string_view::npos ||
