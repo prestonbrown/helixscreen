@@ -586,16 +586,16 @@ static int64_t scan_read_us(int64_t vsync_us, int32_t y, int32_t frame, int32_t 
                100;
 }
 
-// What a row of a blit costs with the bus held (bus_hold): 64us as a rule, 70 to 100us
-// while thumbnails load. At least 90 is assumed, and more after a blit that took more.
-// BLIT_SPARE_US is kept between the end of a blit and the scan-out reaching its last
-// band: it covers a WiFi burst, which the hold does not stop.
-#define BLIT_ROW_MIN_US 90
+// What a row of the next blit is taken to cost: 64us on a quiet board, 70 to 100us while
+// thumbnails load. At least 76, and after a slow blit as much as that one took, easing
+// back over some 30 blits. BLIT_SPARE_US is kept between the end of a blit and the
+// scan-out reaching its last band: it covers a WiFi burst, which bus_hold does not stop.
+#define BLIT_ROW_MIN_US 76
 #define BLIT_SPARE_US 5000
 static int32_t s_blit_row_us = BLIT_ROW_MIN_US;
 
 static void blit_row_cost(int32_t row_us) {
-    const int32_t eased = s_blit_row_us - (s_blit_row_us - BLIT_ROW_MIN_US + 7) / 8;
+    const int32_t eased = s_blit_row_us - (s_blit_row_us - BLIT_ROW_MIN_US + 31) / 32;
     s_blit_row_us = row_us > eased ? row_us : eased;
 }
 
@@ -831,8 +831,6 @@ static void present_blit(int32_t y1, int32_t y2) {
     bool held = false;
     int32_t row_us = s_blit_row_us;
     int64_t copied_us = 0;
-    int64_t held_us = 0;
-    int32_t held_rows = 0;
     blit_begin();
     for (int32_t by = y1; by <= y2; by += UI_BAND_LINES) {
         int32_t bh = y2 - by + 1;
@@ -863,20 +861,16 @@ static void present_blit(int32_t y1, int32_t y2) {
         const int32_t so_far_us = (int32_t)(copied_us / (by + bh - y1));
         if (so_far_us > row_us)
             row_us = so_far_us;
-        if (held) {
-            held_us += band_us;
-            held_rows += bh;
-        }
         const int64_t over = esp_timer_get_time() - scan_read_us(vsync_us, by, 1, READ_LEAD_MAX);
         if (over > late_us) {
             late_us = over;
             late_y = by;
         }
     }
-    if (held) {
-        s_bus_held = false;
-        blit_row_cost((int32_t)(held_us / held_rows));
-    }
+    s_bus_held = false;
+    // A few rows say little: one burst would count for all of them.
+    if (y2 - y1 >= 10 * UI_BAND_LINES)
+        blit_row_cost((int32_t)(copied_us / (y2 - y1 + 1)));
     if (late_y >= 0) {
         s_late_presents++;
         ESP_LOGW(TAG,
