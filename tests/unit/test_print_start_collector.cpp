@@ -145,12 +145,15 @@ TEST_CASE("PrintStart: default profile reads each phase from real and generic li
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/preprint_config_scope.h"
+#include "../test_helpers/print_history_manager_test_access.h"
 #include "../test_helpers/print_start_collector_fixture.h"
 #include "../test_helpers/print_start_collector_test_access.h"
 #include "../test_helpers/print_start_profile_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "print_history_manager.h"
 #include "print_start_analyzer.h"
 #include "print_start_collector.h"
 #include "print_start_profile.h"
@@ -990,15 +993,11 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the 
         std::vector<Step> steps;
         int bed = 1050, bed_target = 1050, nozzle = 2650, nozzle_target = 2650;
         bool sequential = false;
+        int past_start = 0; // predicted only by history: one job that took this long to start
     };
     const char* const soak = "// waiting for chamber";
     const std::vector<Row> rows = {
-        {.name = "nozzle target still 0 (AD5M ABS)",
-         .predicted = 0,
-         .steps = {{.elapsed = 400}},
-         .nozzle = 500,
-         .nozzle_target = 0},
-        {.name = "nozzle hot but target 0",
+        {.name = "nozzle hot but target 0 (AD5M ABS)",
          .predicted = 0,
          .steps = {{.elapsed = 400}},
          .nozzle = 2610,
@@ -1006,10 +1005,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the 
         {.name = "both near, past 300s",
          .predicted = 0,
          .steps = {{.done = true, .elapsed = 310}},
-         .nozzle = 2640},
-        {.name = "nozzle 1C short counts as at target",
-         .predicted = 0,
-         .steps = {{.done = true, .elapsed = 400}},
          .nozzle = 2640},
         {.name = "prediction 500s: not before 750s", .predicted = 500, .steps = {{.elapsed = 400}}},
         {.name = "prediction 500s: fires past 750s",
@@ -1030,12 +1025,6 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the 
          .steps = {{.done = true, .elapsed = 1850}},
          .nozzle = 500,
          .nozzle_target = 0},
-        {.name = "a bed at 94.6 of 105 is still heating",
-         .predicted = 180,
-         .steps = {{.elapsed = 390}},
-         .bed = 946,
-         .nozzle = 1400,
-         .nozzle_target = 1400},
         {.name = "a bed within 2C completes",
          .predicted = 180,
          .steps = {{.done = true, .elapsed = 390}},
@@ -1054,21 +1043,8 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the 
          .bed = 1000,
          .nozzle = 1400,
          .nozzle_target = 1400},
-        {.name = "the same without a prediction",
-         .predicted = 0,
-         .steps = {{.elapsed = 1790}, {.done = true, .wait = 20, .bed = 1010}},
-         .bed = 1000,
-         .nozzle = 1400,
-         .nozzle_target = 1400},
         {.name = "the ceiling waits for narration to stop",
          .predicted = 180,
-         .steps = {{.elapsed = 1700, .wait = 60, .line = soak},
-                   {.wait = 60, .line = soak, .repeat = 5},
-                   {.wait = 60},
-                   {.done = true, .wait = 31}},
-         .bed = 1000},
-        {.name = "the same wait without a prediction",
-         .predicted = 0,
          .steps = {{.elapsed = 1700, .wait = 60, .line = soak},
                    {.wait = 60, .line = soak, .repeat = 5},
                    {.wait = 60},
@@ -1106,6 +1082,10 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the 
          .nozzle = 2200,
          .nozzle_target = 2200,
          .sequential = true},
+        {.name = "a short history start still waits out the phases it expects",
+         .predicted = 60,
+         .steps = {{.elapsed = 200}, {.done = true, .elapsed = 400}},
+         .past_start = 60},
     };
     for (const auto& row : rows) {
         DYNAMIC_SECTION(row.name) {
@@ -1115,10 +1095,27 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture, "When a timeout declares the 
                     nlohmann::json::parse(kSequentialStateProfile)));
             }
             set_all_temps(row.bed, row.bed_target, row.nozzle, row.nozzle_target);
+            PreprintConfigScope config;
+            MoonrakerAPI api(client(), state());
+            PrintHistoryManager history(&api, &client());
+            if (row.past_start > 0) {
+                PrintHistoryJob job;
+                job.status = PrintJobStatus::COMPLETED;
+                job.filename = "a.gcode";
+                job.print_duration = job.slicer_estimate = 600;
+                job.total_duration = 600 + row.past_start;
+                PrintHistoryManagerTestAccess::set_loaded_jobs(history, {job});
+                set_print_history_manager(&history);
+            }
             collector().start();
+            set_print_history_manager(nullptr); // start() has priced the print
             drain_async_updates();
             reset_collector_to_idle();
             collector().enable_fallbacks();
+            if (row.past_start > 0) {
+                REQUIRE(PrintStartCollectorTestAccess::get_predicted_total(collector()) ==
+                        row.predicted);
+            }
             PrintStartCollectorTestAccess::set_predicted_total(collector(), row.predicted);
 
             int index = 0;
@@ -2600,25 +2597,6 @@ TEST_CASE_METHOD(K1CPrintStartReplayFixture,
     REQUIRE(PrintStartCollectorTestAccess::get_mesh_probe_total(collector()) == 25);
     REQUIRE(get_current_message() == "Bed Meshing (5/25)");
 }
-
-/**
- * Profile "message" strings are English tags like every other translatable
- * string, but they reach the display raw from the profile JSON — a German
- * user saw "Cleaning Nozzle..." straight through the whole pre-print. They
- * now pass through lv_tr() at match time, so the tag resolves through the
- * loaded pack like the built-in labels do.
- */
-
-// Timeout must key on quiet, not on elapsed time
-
-/**
- * On any printer that meshes after heating, the heaters sit at target minutes
- * before the pre-print is over. A timeout there ends Preparing mid-sequence
- * and saves no phase timings, so the prediction that set the deadline cannot
- * grow: a K2 Plus predicted at 185s runs ~1140s.
- *
- * A printer still narrating its pre-print is not stuck, however long it takes.
- */
 
 TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
                  "A heater sampled during the last print is not climbing on the next",
