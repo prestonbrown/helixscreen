@@ -55,7 +55,7 @@ void WifiApSteering::on_stall(int64_t now_ms, int router_replies) {
     if (!associated_) {
         return;
     }
-    if (router_replies >= kRouterPings - kMaxGoodPathLosses) {
+    if (router_replies >= kRouterPings) {
         printer_blamed_ms_ = now_ms;
         return;
     }

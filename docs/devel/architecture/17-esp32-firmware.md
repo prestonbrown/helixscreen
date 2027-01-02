@@ -363,7 +363,7 @@ Moonraker's HTTP `Date` header on a LAN with no internet (`wall_clock_esp.h`).
 Where several access points serve the SSID, `WifiApSteering` (`include/wifi_ap_steering.h#WifiApSteering`, pure and
 unit-tested) leaves one that carries little traffic. It counts silences of 5s or more on a connection with requests
 waiting (three within 3 minutes) and connections that drop after 15s of silence (three within 5 minutes). During a
-silence the backend sends the router ten 1400-byte pings: nine answers put the silence on the printer's side and it
+silence the backend sends the router ten 1400-byte pings: ten answers put the silence on the printer's side and it
 does not count, while a router that never answers pings changes nothing. `decide()` then asks for a scan and picks by
 stall history first, signal second. History halves every 30 minutes and lives in memory; NVS keeps only the
 abandoned access points, each for ten station starts. After a move the station stays 10 minutes. With nothing better

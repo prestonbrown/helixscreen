@@ -63,14 +63,13 @@ TEST_CASE("AP steering: three stalls move the station, and little else does", "[
         s.on_stall(minute * kMinute, 0);
     }
     CHECK(s.decide(nullptr, false, 5 * kMinute).step == Step::Stay);
-    stall_out(s, 20 * kMinute, WifiApSteering::kRouterPings - WifiApSteering::kMaxGoodPathLosses);
+    stall_out(s, 20 * kMinute, WifiApSteering::kRouterPings);
     for (int i = 0; i < 3; ++i) { // the drops that end such a silence are the printer's too
         s.on_link_drop(20 * kMinute + 1'000, kStallSilence);
     }
     CHECK(s.decide(nullptr, false, 20 * kMinute + 1'000).step == Step::Stay);
 
-    stall_out(s, 30 * kMinute,
-              WifiApSteering::kRouterPings - WifiApSteering::kMaxGoodPathLosses - 1);
+    stall_out(s, 30 * kMinute, WifiApSteering::kRouterPings - 1);
     CHECK(s.decide(nullptr, true, 30 * kMinute).step == Step::Stay); // an update is running
     CHECK(s.decide(nullptr, false, 30 * kMinute).step == Step::Scan);
     REQUIRE(steer(s, seen, 30 * kMinute) == kApB);

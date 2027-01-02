@@ -55,10 +55,9 @@ class WifiApSteering {
     /// Silences on one access point before leaving it, and the window they must fall within.
     static constexpr int kStalls = 3;
     static constexpr int64_t kStallWindowMs = 3 * 60'000;
-    /// Large pings sent to the router during a silence, and how many may be lost while the
-    /// path through the access point still counts as good.
+    /// Large pings sent to the router during a silence. The path through the access point
+    /// counts as good only when every one is answered: a bad one often loses just one.
     static constexpr int kRouterPings = 10;
-    static constexpr int kMaxGoodPathLosses = 1;
     /// An access point's history halves in this time.
     static constexpr int64_t kHistoryHalfLifeMs = 30 * 60'000;
     /// Shortest stay after a move, and the longest wait the doubling reaches.
