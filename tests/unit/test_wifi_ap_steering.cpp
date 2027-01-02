@@ -46,7 +46,7 @@ void stall_out(WifiApSteering& s, int64_t end_ms, int router_replies = 0) {
 }
 
 // What the station does with @p seen at @p now_ms: where it moves to, or nothing.
-std::optional<Bssid> steer(WifiApSteering& s, const Seen& seen, int64_t now_ms) {
+std::optional<Bssid> act_on(WifiApSteering& s, const Seen& seen, int64_t now_ms) {
     const auto d = s.decide(&seen, false, now_ms);
     s.settle(d, now_ms);
     return d.step == Step::Move ? std::optional<Bssid>(d.target.bssid) : std::nullopt;
@@ -72,7 +72,7 @@ TEST_CASE("AP steering: three stalls move the station, and little else does", "[
     stall_out(s, 30 * kMinute, WifiApSteering::kRouterPings - 1);
     CHECK(s.decide(nullptr, true, 30 * kMinute).step == Step::Stay); // an update is running
     CHECK(s.decide(nullptr, false, 30 * kMinute).step == Step::Scan);
-    REQUIRE(steer(s, seen, 30 * kMinute) == kApB);
+    REQUIRE(act_on(s, seen, 30 * kMinute) == kApB);
 
     s.on_associated(kApB);
     const int64_t held_until = 30 * kMinute + WifiApSteering::kHoldMs;
@@ -115,7 +115,7 @@ TEST_CASE("AP steering: ranks by stall history, then usable signal", "[wifi][ste
         s.avoid_saved(row.saved, 0);
         s.on_associated(kApA);
         stall_out(s, kMinute);
-        CHECK(steer(s, row.seen, kMinute) == row.pick);
+        CHECK(act_on(s, row.seen, kMinute) == row.pick);
         CHECK(s.stalls() == 0);
     }
 }
@@ -127,7 +127,7 @@ TEST_CASE("AP steering: with no better AP the wait doubles, and history fades",
     int64_t now = 2 * kMinute;
     for (int minutes : {10, 20, 40, 80, 160, 160}) {
         stall_out(s, now);
-        REQUIRE_FALSE(steer(s, {{kApA, -60}}, now).has_value());
+        REQUIRE_FALSE(act_on(s, {{kApA, -60}}, now).has_value());
         now += minutes * kMinute;
         stall_out(s, now - 1);
         CHECK(s.decide(nullptr, false, now - 1).step == Step::Stay);
