@@ -165,6 +165,10 @@ TEST_CASE("Only mounting ZR macros load and unload each head",
     CHECK_FALSE(stock.present);
     CHECK_FALSE(stock.has_unload());
     CHECK(stock.unload_for(1).empty());
+    ToolChangerHelper plain(4);
+    wire_zr(plain, zr_discovery(false));
+    plain.feed(switch_frame("filament", {true, true, true, true}));
+    CHECK_FALSE(plain.slot_has_filament_at_toolhead(1));
 
     auto feed = toolchanger_addon::resolve_tool_feed(zr_discovery(/*mounting_load=*/true));
     REQUIRE(feed.present);
