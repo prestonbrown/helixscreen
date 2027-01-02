@@ -604,6 +604,7 @@ class WifiBackendEsp : public WifiBackend {
             std::lock_guard<std::mutex> lock(cfg_mutex_);
             current_ssid_ = ssid;
             current_psk_ = password;
+            user_join_starting_.store(true);
         }
         nvs_write_creds(ssid, password); // R2: connect_network() is the only NVS writer
 
@@ -619,6 +620,7 @@ class WifiBackendEsp : public WifiBackend {
 
         retry_count_ = 0;
         explicit_connect_pending_.store(true);
+        user_join_starting_.store(false);
         arm_assoc_timeout();
         esp_err_t crc = esp_wifi_connect();
         if (crc != ESP_OK && crc != ESP_ERR_WIFI_CONN) {
@@ -695,6 +697,9 @@ class WifiBackendEsp : public WifiBackend {
     // (home-panel icon) still tracks link state without spamming a "failed"
     // callback nobody is waiting on.
     std::atomic<bool> explicit_connect_pending_{false};
+    // True while connect_network() sets up a join. Set under cfg_mutex_, so steering,
+    // which looks again before it pins an access point, never pins one for that network.
+    std::atomic<bool> user_join_starting_{false};
     // Swallows the single disconnected-event our OWN esp_wifi_disconnect()
     // (issued from connect_network() to tear down a prior session before
     // reconfiguring) produces, so it isn't misreported as a real failure of
@@ -1202,7 +1207,8 @@ class WifiBackendEsp : public WifiBackend {
         const bool list_open =
             scanned != 0 && esp_timer_get_time() / 1000 - scanned <
                                 helix::wifi::ScanScheduler::kMaxIntervalMs + kListGraceMs;
-        return list_open || explicit_connect_pending_.load() || ota_update_running();
+        return list_open || user_join_starting_.load() || explicit_connect_pending_.load() ||
+               ota_update_running();
     }
 
     void scan_if_leaving() {
@@ -1283,6 +1289,9 @@ class WifiBackendEsp : public WifiBackend {
         persist_abandoned_ap(abandoned);
         {
             std::lock_guard<std::mutex> lock(cfg_mutex_);
+            if (must_stay_associated()) {
+                return; // a join or an update began meanwhile
+            }
             pinned_bssid_ = pick.bssid;
             pinned_channel_ = pick.channel;
             pinned_join_failures_ = 0;
