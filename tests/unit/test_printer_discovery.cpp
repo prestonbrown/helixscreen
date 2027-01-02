@@ -376,11 +376,24 @@ TEST_CASE("PrinterDiscovery: build volume carries the firmware's declared bed si
         CHECK(discovery.build_volume().declared_bed_y == 350.0f);
     }
 
-    SECTION("numeric variables are read too") {
-        helix::PrinterDiscovery discovery;
-        REQUIRE(discovery.parse_build_volume(k2_settings(300, 300)));
-        CHECK(discovery.build_volume().declared_bed_x == 300.0f);
-        CHECK(discovery.build_volume().declared_bed_y == 300.0f);
+    SECTION("numeric variables are read, and the bed mesh's grid and adaptive margin") {
+        // probe_count is a pair or one number; a side Klipper could not probe is unknown.
+        const std::vector<std::tuple<json, int, int>> counts = {
+            {json::array({7, 5}), 7, 5}, {9, 9, 9}, {json::array({2, 1001}), 0, 0}};
+        for (const auto& [count, x, y] : counts) {
+            json settings = k2_settings(300, 300);
+            settings["bed_mesh"] = {{"mesh_min", {10, 10}},
+                                    {"mesh_max", {290, 290}},
+                                    {"probe_count", count},
+                                    {"adaptive_margin", 5}};
+            helix::PrinterDiscovery discovery;
+            REQUIRE(discovery.parse_build_volume(settings));
+            CHECK(discovery.build_volume().declared_bed_x == 300.0f);
+            CHECK(discovery.build_volume().declared_bed_y == 300.0f);
+            CHECK(discovery.build_volume().mesh_x_count == x);
+            CHECK(discovery.build_volume().mesh_y_count == y);
+            CHECK(discovery.build_volume().mesh_adaptive_margin == 5.0f);
+        }
     }
 
     SECTION("a size that is not a positive number on both axes declares nothing") {

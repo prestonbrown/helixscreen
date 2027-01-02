@@ -706,8 +706,13 @@ TEST_CASE_METHOD(HistoryManagerTestFixture, "The time model follows the cached j
                           {"metadata", {{"estimated_time", 3600.0}}}};
         jobs.push_back(helix::parse_history_job(row));
     }
-    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, std::move(jobs));
+    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, jobs);
     CHECK(manager_->time_model().print_seconds(3600) == 4000);
+    for (auto& job : jobs) {
+        job.print_duration = 4200.0;
+    }
+    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, std::move(jobs));
+    CHECK(manager_->time_model().print_seconds(3600) == 4200); // newer history, new estimate
     manager_->forget_printer(); // the next printer starts knowing nothing
     CHECK(manager_->time_model().print_seconds(3600) == 3600);
 }
