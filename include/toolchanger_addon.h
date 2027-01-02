@@ -331,8 +331,8 @@ std::optional<ToolReading> parse_zmod_marker(const std::string& line);
 std::optional<ToolReading> parse_zmod_tinfo_line(const std::string& line, bool& block_ended_out);
 
 /// One step of a changer firmware's extruder calibration, as its console lines report it.
-/// Z-Mod's Creator 5 calibration (`_T_CALIBRATE_EXTRUDERS`, run by `CALIBRATE_EXTRUDERS`)
-/// and its `[CALIB]` lines are the one dialect read today.
+/// Two dialects are read: Z-Mod's Creator 5 calibration (`_T_CALIBRATE_EXTRUDERS`, run by
+/// `CALIBRATE_EXTRUDERS`) with its `[CALIB]` lines, and the ZR macro's save confirmation.
 struct ChangerCalibrationStep {
     enum class Kind {
         Started,  ///< "[CALIB] T1: ...": measuring has begun on this target
@@ -341,6 +341,7 @@ struct ChangerCalibrationStep {
         Complete, ///< "Calibration complete.": offsets are written
         Stored,   ///< "T1: X=.. Y=.. Z=..", untagged: the head's position as
                   ///< extruder.json now holds it, measured this run or kept
+        Saved,    ///< "Tool offsets: X, Y and Z of all tools saved": the ZR's whole run
     };
     Kind kind = Kind::Started;
     /// The head 0..3, or -1 for the calibration station ("TS") and for Complete.

@@ -120,6 +120,7 @@ struct ProgressEvent {
         Complete, ///< Every offset is written
         Refused,  ///< The macro declined to run ("Nothing was done"); `text` says why
         Results,  ///< After Complete: every head's stored offset, in `offsets`
+        Saved,    ///< A whole run's offsets are saved; needs no step before it
         Ended,    ///< A run in progress cannot still be going (end_progress_run())
     };
     Kind kind = Kind::Started;

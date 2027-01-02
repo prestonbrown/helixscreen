@@ -126,6 +126,11 @@ void AmsBackendToolChanger::set_discovery(const helix::PrinterDiscovery& discove
     set_tool_commands(addon::resolve_tool_commands(discovery));
     set_swap_macro(addon::resolve_swap_macro(discovery));
     set_tool_feed(addon::resolve_tool_feed(discovery));
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        prompt_calibration_ = helix::tool_offset_calibration::resolve_procedure(discovery).kind ==
+                              helix::tool_offset_calibration::ProcedureKind::PrinterPrompt;
+    }
     set_mounts_to_feed(addon::feeds_through_mount(discovery));
     set_fixed_head_extruders(addon::fixed_head_extruders(discovery));
     tool_number_style_ = addon::tool_number_style(discovery);
@@ -268,9 +273,10 @@ void AmsBackendToolChanger::before_disconnect() {
 void AmsBackendToolChanger::register_zmod_marker_listener() {
     bool watches_console = zmod_c5_row_active();
     {
-        // VRTX's calibration refusals arrive as console warnings.
+        // A printer-prompt calibration narrates itself on the console, and VRTX's
+        // calibration refusals arrive there as warnings.
         std::lock_guard<std::mutex> lock(mutex_);
-        watches_console = watches_console || swap_macro_.present;
+        watches_console = watches_console || prompt_calibration_ || swap_macro_.present;
     }
     if (!client_ || !watches_console) {
         return;
