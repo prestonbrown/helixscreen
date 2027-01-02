@@ -84,7 +84,13 @@ adb shell settings put global stay_on_while_plugged_in 7
 adb shell locksettings set-disabled true
 ```
 
-**Display Sleep.** In kiosk mode, Display Sleep turns the screen black at the lowest backlight Android allows, and a touch wakes it, like the built-in screen on a printer. The panel is not powered off, because Android does not let an app switch off the backlight and still receive touches. Without kiosk mode, HelixScreen lets Android's own screen timeout turn the panel off, and the power button wakes it. That means the `stay_on_while_plugged_in` setting above keeps a device that is not in kiosk mode lit while it is plugged in.
+**Display Sleep.** When Android itself never turns the screen off, Display Sleep makes the picture black at the lowest backlight Android allows, and a touch wakes it, like the built-in screen on a printer. On an OLED screen, black pixels are off. Any one of these is enough:
+
+- Kiosk mode is on.
+- The device is charging and Android's **Stay awake** option is on. That is the `stay_on_while_plugged_in` setting above, and also a switch in Android's **Developer options**, so it needs no computer.
+- Android's screen timeout is set to never, on devices that offer it.
+
+Otherwise HelixScreen lets Android's own screen timeout turn the panel off, and the power button wakes it. This also happens if a device that relies on **Stay awake** loses its charger.
 
 To turn kiosk mode off again:
 
