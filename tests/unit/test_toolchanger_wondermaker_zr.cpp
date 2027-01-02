@@ -155,6 +155,7 @@ TEST_CASE("The ZR's dock and head switches are read per tool", "[toolchanger][wo
     REQUIRE(r->head_filament.size() == 4);
     CHECK(r->head_filament[1] == std::optional<bool>(true));
     CHECK(r->head_filament[2] == std::optional<bool>(false));
+    CHECK(toolchanger_addon::read_tool(switch_frame("filament", {false}), zr)->docks.empty());
 }
 
 TEST_CASE("Only mounting ZR macros load and unload each head",
