@@ -1122,6 +1122,9 @@ class WifiBackendEsp : public WifiBackend {
         cfg.interval_ms = 200;
         cfg.timeout_ms = 1000;
         cfg.data_size = 1400;
+        // The ping task logs a failed send itself, which needs more than its default
+        // stack; sends fail whenever the station is off the network.
+        cfg.task_stack_size = 4096;
         esp_ping_callbacks_t cbs = {};
         cbs.on_ping_end = &WifiBackendEsp::on_router_check_end;
         esp_ping_handle_t session = nullptr;

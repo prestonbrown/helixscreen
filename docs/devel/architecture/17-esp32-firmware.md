@@ -197,7 +197,7 @@ steady state.
 | `websocket_task` | 10KB internal | Frame reassembly, JSON-RPC dispatch, discovery steps, every client callback |
 | `ws_transport` pthread | 6KB PSRAM | Every websocket stop, destroy, init and start, in order |
 | `http_lane` pthread | 16KB PSRAM | Capped GETs for thumbnails and small files |
-| `ping` | 2KB and a 1.4KB packet, a few seconds at a time | Router check while Moonraker is silent (WiFi steering) |
+| `ping` | 4KB internal and a 1.4KB packet, a few seconds at a time | Router check while Moonraker is silent (WiFi steering) |
 | `esp_timer` / `sys_evt` | 6KB / 4KB internal | Client housekeeping (timeouts, reconnect execution); WiFi events |
 
 The desktop threading rules ([`03-threading-lifetime.md`](03-threading-lifetime.md)) apply unchanged, with the UI
