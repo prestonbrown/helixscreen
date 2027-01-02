@@ -197,6 +197,7 @@ steady state.
 | `websocket_task` | 10KB internal | Frame reassembly, JSON-RPC dispatch, discovery steps, every client callback |
 | `ws_transport` pthread | 6KB PSRAM | Every websocket stop, destroy, init and start, in order |
 | `http_lane` pthread | 16KB PSRAM | Capped GETs for thumbnails and small files |
+| `ping` | 2KB and a 1.4KB packet, a few seconds at a time | Router check while Moonraker is silent (WiFi steering) |
 | `esp_timer` / `sys_evt` | 6KB / 4KB internal | Client housekeeping (timeouts, reconnect execution); WiFi events |
 
 The desktop threading rules ([`03-threading-lifetime.md`](03-threading-lifetime.md)) apply unchanged, with the UI
@@ -358,6 +359,17 @@ UI shows instructions. There is no mDNS: the printer address is typed into Setti
 the LAN sweep finds, three PSRAM-stack pthreads from `components/helixapp/lan_sweep_esp.cpp`; chapter 13), or
 seeded on first boot from `CONFIG_HELIX_HIL_MOONRAKER_URL` in a git-ignored `sdkconfig.local`. The wall clock comes from SNTP, or from
 Moonraker's HTTP `Date` header on a LAN with no internet (`wall_clock_esp.h`).
+
+Where several access points serve the SSID, `WifiApSteering` (`include/wifi_ap_steering.h#WifiApSteering`, pure and
+unit-tested) leaves one that carries little traffic. It counts silences of 5s or more on a connection with requests
+waiting (three within 3 minutes) and connections that drop after 15s of silence (three within 5 minutes). During a
+silence the backend sends the router ten 1400-byte pings: nine answers put the silence on the printer's side and it
+does not count, while a router that never answers pings changes nothing. `decide()` then asks for a scan and picks by
+stall history first, signal second. History halves every 30 minutes and lives in memory; NVS keeps only the
+abandoned access points, each for ten station starts. After a move the station stays 10 minutes. With nothing better
+it stays put, and the wait before the next scan doubles up to 160 minutes. It does not move during an update, while
+a WiFi list is on screen or during a join the user asked for. A network that stops Moonraker from connecting at all
+produces neither signal, so steering does not act on it.
 
 ### Storage, settings and printers
 

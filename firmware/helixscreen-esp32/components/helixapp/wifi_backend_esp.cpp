@@ -48,12 +48,15 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "nvs_init.h"
+#include "ota_update_esp.h"
+#include "ping/ping_sock.h"
 #include "portal_page.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
 #include "wall_clock_esp.h"
 #include "wifi_ap_steering.h"
 #include "wifi_backend.h"
+#include "wifi_scan_scheduler.h"
 #include "wifi_station_config.h"
 
 #include <spdlog/spdlog.h>
@@ -447,6 +450,7 @@ class WifiBackendEsp : public WifiBackend {
             handlers_registered_ = true;
             s_steering_backend.store(this);
             helix::EspMoonrakerClient::set_link_drop_observer(&WifiBackendEsp::on_link_drop);
+            helix::EspMoonrakerClient::set_rx_stall_observer(&WifiBackendEsp::on_rx_stall);
 
             helix::wall_clock_esp::start();
         }
@@ -550,6 +554,7 @@ class WifiBackendEsp : public WifiBackend {
             return WiFiError(WiFiResult::NOT_INITIALIZED, "Backend not started",
                              "WiFi system not ready");
         }
+        user_scan_ms_.store(esp_timer_get_time() / 1000);
         wifi_scan_config_t scan_cfg = {};
         scan_cfg.show_hidden = false;
         esp_err_t rc = esp_wifi_scan_start(&scan_cfg, false); // async — SCAN_DONE event follows
@@ -714,6 +719,14 @@ class WifiBackendEsp : public WifiBackend {
     // and the scan.
     esp_timer_handle_t steer_timer_ = nullptr;
     std::atomic<int64_t> pending_drop_silence_ms_{-1};
+    std::atomic<bool> pending_stall_{false};
+    // Replies to the router check that just ended; -1 = none to take.
+    std::atomic<int> pending_router_replies_{-1};
+    std::atomic<bool> router_check_running_{false};
+    // The access point the router check went through. steer_cb only.
+    helix::WifiApSteering::Bssid router_check_ap_{};
+    // When the scan list on screen last asked for a scan; 0 = never.
+    std::atomic<int64_t> user_scan_ms_{0};
     std::mutex steering_mutex_;
     helix::WifiApSteering steering_;
     std::optional<std::vector<helix::WifiApSteering::Candidate>> scanned_candidates_;
@@ -1057,8 +1070,25 @@ class WifiBackendEsp : public WifiBackend {
         esp_timer_start_once(self->steer_timer_, 1); // already armed: that run takes this drop
     }
 
+    // Housekeeping or UI task: hand over at once.
+    static void on_rx_stall() {
+        WifiBackendEsp* self = s_steering_backend.load();
+        if (!self || !self->steer_timer_) {
+            return;
+        }
+        self->pending_stall_.store(true);
+        esp_timer_start_once(self->steer_timer_, 1);
+    }
+
     static void steer_cb(void* arg) {
         auto* self = static_cast<WifiBackendEsp*>(arg);
+        const int replies = self->pending_router_replies_.exchange(-1);
+        if (replies >= 0 && self->current_ap() == self->router_check_ap_) {
+            self->count_stall(replies);
+        }
+        if (self->pending_stall_.exchange(false) && !self->start_router_check()) {
+            self->count_stall(0);
+        }
         const int64_t silence_ms = self->pending_drop_silence_ms_.exchange(-1);
         if (silence_ms >= 0) {
             self->count_stalled_drop(silence_ms);
@@ -1078,28 +1108,111 @@ class WifiBackendEsp : public WifiBackend {
         }
     }
 
-    // Counts the drop against the current access point and, once it has
-    // stalled often enough, scans for another one.
+    // Asks the router, with pings as large as the frames a poor link loses,
+    // whether the path through the access point works while Moonraker is silent.
+    // False when no check could start; a check already running answers for this
+    // silence too.
+    bool start_router_check() {
+        if (router_check_running_.exchange(true)) {
+            return true;
+        }
+        esp_netif_ip_info_t ip = {};
+        esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
+        cfg.count = helix::WifiApSteering::kRouterPings;
+        cfg.interval_ms = 200;
+        cfg.timeout_ms = 1000;
+        cfg.data_size = 1400;
+        esp_ping_callbacks_t cbs = {};
+        cbs.on_ping_end = &WifiBackendEsp::on_router_check_end;
+        esp_ping_handle_t session = nullptr;
+        if (!netif_ || esp_netif_get_ip_info(netif_, &ip) != ESP_OK || ip.gw.addr == 0) {
+            router_check_running_.store(false);
+            return false;
+        }
+        ip_addr_set_ip4_u32(&cfg.target_addr, ip.gw.addr);
+        if (esp_ping_new_session(&cfg, &cbs, &session) != ESP_OK) {
+            ESP_LOGW(TAG, "router check not started");
+            router_check_running_.store(false);
+            return false;
+        }
+        router_check_ap_ = current_ap();
+        esp_ping_start(session);
+        return true;
+    }
+
+    // Ping task, whose stack is small: hand over at once.
+    static void on_router_check_end(esp_ping_handle_t session, void* /*arg*/) {
+        uint32_t replies = 0;
+        esp_ping_get_profile(session, ESP_PING_PROF_REPLY, &replies, sizeof(replies));
+        esp_ping_delete_session(session);
+        WifiBackendEsp* self = s_steering_backend.load();
+        if (!self) {
+            return;
+        }
+        self->pending_router_replies_.store(static_cast<int>(replies));
+        self->router_check_running_.store(false);
+        esp_timer_start_once(self->steer_timer_, 1);
+    }
+
+    helix::WifiApSteering::Bssid current_ap() {
+        std::lock_guard<std::mutex> lock(steering_mutex_);
+        return steering_.current();
+    }
+
+    void count_stall(int router_replies) {
+        int stalls = 0;
+        std::string ap;
+        {
+            std::lock_guard<std::mutex> lock(steering_mutex_);
+            steering_.on_stall(esp_timer_get_time() / 1000, router_replies);
+            stalls = steering_.stalls();
+            ap = helix::redact::mac(helix::format_bssid(steering_.current()));
+        }
+        spdlog::info("[WifiBackend] esp32: Moonraker silent via {}, the router answered {} of {} "
+                     "pings ({}/{} stalls)",
+                     ap, router_replies, helix::WifiApSteering::kRouterPings, stalls,
+                     helix::WifiApSteering::kStalls);
+        scan_if_leaving();
+    }
+
     void count_stalled_drop(int64_t silence_ms) {
-        bool leave = false;
         int drops = 0;
         std::string ap;
         {
             std::lock_guard<std::mutex> lock(steering_mutex_);
-            leave = steering_.on_link_drop(esp_timer_get_time() / 1000, silence_ms);
+            steering_.on_link_drop(esp_timer_get_time() / 1000, silence_ms);
             drops = steering_.stalled_drops();
             ap = helix::redact::mac(helix::format_bssid(steering_.current()));
         }
         spdlog::info("[WifiBackend] esp32: Moonraker link silent {}ms before the drop via {} "
                      "({}/{} stalled drops)",
                      silence_ms, ap, drops, helix::WifiApSteering::kLinkStallDrops);
-        if (!leave) {
-            return;
-        }
-        // Recorded before the start so a fast SCAN_DONE still finds it.
+        scan_if_leaving();
+    }
+
+    // Whether a move would cut something off: an update fetching its release, a
+    // join the user asked for, or a WiFi list on screen, which scans at least
+    // every kMaxIntervalMs for as long as it shows.
+    bool must_stay_associated() const {
+        constexpr int64_t kListGraceMs = 10'000;
+        const int64_t scanned = user_scan_ms_.load();
+        const bool list_open =
+            scanned != 0 && esp_timer_get_time() / 1000 - scanned <
+                                helix::wifi::ScanScheduler::kMaxIntervalMs + kListGraceMs;
+        return list_open || explicit_connect_pending_.load() || ota_update_running();
+    }
+
+    void scan_if_leaving() {
+        const int64_t now_ms = esp_timer_get_time() / 1000;
+        std::string ap;
         {
             std::lock_guard<std::mutex> lock(steering_mutex_);
-            steering_.scan_started(esp_timer_get_time() / 1000);
+            if (steering_.decide(nullptr, must_stay_associated(), now_ms).step !=
+                helix::WifiApSteering::Step::Scan) {
+                return;
+            }
+            steering_.scan_started(now_ms);
+            ap = helix::redact::mac(helix::format_bssid(steering_.current()));
         }
         wifi_scan_config_t scan_cfg = {};
         esp_err_t rc = esp_wifi_scan_start(&scan_cfg, false);
@@ -1142,37 +1255,33 @@ class WifiBackendEsp : public WifiBackend {
     }
 
     void steer_to_best_of(const std::vector<helix::WifiApSteering::Candidate>& candidates) {
-        std::optional<helix::WifiApSteering::Bssid> pick;
-        std::string from;
+        helix::WifiApSteering::Decision decision;
         helix::WifiApSteering::Bssid abandoned{};
         {
+            const int64_t now_ms = esp_timer_get_time() / 1000;
             std::lock_guard<std::mutex> lock(steering_mutex_);
+            if (must_stay_associated()) {
+                return; // the next silence asks again
+            }
             abandoned = steering_.current();
-            from = helix::redact::mac(helix::format_bssid(abandoned));
-            pick = steering_.pick_alternative(candidates, esp_timer_get_time() / 1000);
+            decision = steering_.decide(&candidates, false, now_ms);
+            steering_.settle(decision, now_ms);
         }
-        if (!pick) {
-            spdlog::info("[WifiBackend] esp32: no other usable access point among {} for this "
-                         "SSID; staying on {}",
+        const std::string from = helix::redact::mac(helix::format_bssid(abandoned));
+        if (decision.step != helix::WifiApSteering::Step::Move) {
+            spdlog::info("[WifiBackend] esp32: no better access point among {} for this SSID; "
+                         "staying on {}",
                          candidates.size(), from);
             return;
         }
-        int rssi = 0;
-        int channel = 0;
-        for (const auto& c : candidates) {
-            if (c.bssid == *pick) {
-                rssi = c.rssi;
-                channel = c.channel;
-            }
-        }
-        spdlog::info("[WifiBackend] esp32: steering from {} to {} ({} dBm), avoiding {} for {} min",
-                     from, helix::redact::mac(helix::format_bssid(*pick)), rssi, from,
-                     helix::WifiApSteering::kAvoidMs / 60'000);
+        const helix::WifiApSteering::Candidate& pick = decision.target;
+        spdlog::info("[WifiBackend] esp32: steering from {} to {} ({} dBm)", from,
+                     helix::redact::mac(helix::format_bssid(pick.bssid)), pick.rssi);
         persist_abandoned_ap(abandoned);
         {
             std::lock_guard<std::mutex> lock(cfg_mutex_);
-            pinned_bssid_ = *pick;
-            pinned_channel_ = channel;
+            pinned_bssid_ = pick.bssid;
+            pinned_channel_ = pick.channel;
             pinned_join_failures_ = 0;
         }
         wifi_ap_record_t ap_info = {};
@@ -1220,7 +1329,7 @@ class WifiBackendEsp : public WifiBackend {
                      helix::format_bssid(r.bssid).c_str(), r.starts - 1);
         }
         std::lock_guard<std::mutex> lock(steering_mutex_);
-        steering_.avoid_saved(avoided);
+        steering_.avoid_saved(avoided, esp_timer_get_time() / 1000);
     }
 
     void persist_abandoned_ap(const helix::WifiApSteering::Bssid& bssid) {

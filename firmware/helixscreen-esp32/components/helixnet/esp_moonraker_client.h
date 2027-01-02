@@ -77,6 +77,11 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     using LinkDropObserver = void (*)(int64_t silence_ms);
     static void set_link_drop_observer(LinkDropObserver observer);
 
+    /// Told once per silence, on the housekeeping or UI task, when a live connection
+    /// with requests waiting has received nothing for kRxStallLogUs.
+    using RxStallObserver = void (*)();
+    static void set_rx_stall_observer(RxStallObserver observer);
+
     /// Where this client reports Klippy's state; PrinterState lives above this
     /// component. Both run on the websocket task and must not block.
     struct KlippyStateSink {
@@ -280,6 +285,8 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     // stall report, for the rx-stall tripwire in process_timeouts().
     std::atomic<int64_t> last_rx_us_{0};
     int64_t last_stall_log_us_ = 0;
+    /// last_rx_us_ of the silence last reported to the rx-stall observer.
+    std::atomic<int64_t> reported_stall_rx_us_{0};
     /// Frames dropped because they came from a transport no longer current; reported with
     /// the rx-stall and discovery-recovery lines.
     std::atomic<uint32_t> stale_frames_dropped_{0};

@@ -23,6 +23,10 @@ void ota_update_request(int channel_index);
 /// it reads the print lifecycle.
 void ota_update_poll(void);
 
+/// True from the moment an update starts until it fails or the board restarts into recovery.
+/// Any thread.
+bool ota_update_running(void);
+
 /// Reports, once, an update the recovery app gave back without installing it
 /// (recovery::unserved_request()) and clears recovery's note. Call before the request is cleared;
 /// the notice shows at the next ota_update_poll().
