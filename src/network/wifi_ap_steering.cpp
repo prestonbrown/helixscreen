@@ -4,43 +4,137 @@
 #include "wifi_ap_steering.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 
 namespace helix {
 
-void WifiApSteering::avoid_saved(const std::vector<Bssid>& saved) {
-    avoided_.erase(std::remove_if(avoided_.begin(), avoided_.end(),
-                                  [](const Avoided& a) { return a.until_ms == INT64_MAX; }),
-                   avoided_.end());
+int WifiApSteering::silences(const Bssid& bssid, int64_t now_ms) const {
+    for (const History& h : history_) {
+        if (h.bssid == bssid) {
+            const float half_lives = static_cast<float>(now_ms - h.at_ms) / kHistoryHalfLifeMs;
+            return static_cast<int>(std::lround(h.silences * std::exp2(-half_lives)));
+        }
+    }
+    return 0;
+}
+
+void WifiApSteering::add_silences(const Bssid& bssid, int count, int64_t now_ms) {
+    const int before = silences(bssid, now_ms);
+    // Whatever has faded to nothing goes, and with it the entry the new count replaces.
+    history_.erase(std::remove_if(history_.begin(), history_.end(),
+                                  [&](const History& h) {
+                                      return h.bssid == bssid || silences(h.bssid, now_ms) == 0;
+                                  }),
+                   history_.end());
+    history_.push_back({bssid, static_cast<float>(before + count), now_ms});
+}
+
+void WifiApSteering::avoid_saved(const std::vector<Bssid>& saved, int64_t now_ms) {
     for (const Bssid& b : saved) {
-        avoided_.push_back({b, INT64_MAX});
+        add_silences(b, std::max(0, kStalls - silences(b, now_ms)), now_ms);
     }
 }
 
 bool WifiApSteering::is_avoided(const Bssid& bssid, int64_t now_ms) const {
-    return std::any_of(avoided_.begin(), avoided_.end(),
-                       [&](const Avoided& a) { return a.bssid == bssid && a.until_ms > now_ms; });
+    return silences(bssid, now_ms) > 0;
 }
 
 void WifiApSteering::on_associated(const Bssid& bssid) {
     if (!associated_ || bssid != current_) {
         stalled_drops_ = 0;
+        stalls_ms_.clear();
     }
     current_ = bssid;
     associated_ = true;
 }
 
-bool WifiApSteering::on_link_drop(int64_t now_ms, int64_t silence_ms) {
+void WifiApSteering::on_stall(int64_t now_ms, int router_replies) {
+    if (!associated_) {
+        return;
+    }
+    if (router_replies >= kRouterPings) {
+        printer_blamed_ms_ = now_ms;
+        return;
+    }
+    stalls_ms_.erase(std::remove_if(stalls_ms_.begin(), stalls_ms_.end(),
+                                    [&](int64_t t) { return now_ms - t > kStallWindowMs; }),
+                     stalls_ms_.end());
+    stalls_ms_.push_back(now_ms);
+    add_silences(current_, 1, now_ms);
+}
+
+void WifiApSteering::on_link_drop(int64_t now_ms, int64_t silence_ms) {
     if (!associated_ || silence_ms < kLinkStallSilenceMs) {
-        return false;
+        return;
+    }
+    if (printer_blamed_ms_ && *printer_blamed_ms_ >= now_ms - silence_ms) {
+        return;
     }
     if (stalled_drops_ == 0 || now_ms - first_drop_ms_ > kLinkStallWindowMs) {
         stalled_drops_ = 0;
         first_drop_ms_ = now_ms;
     }
-    return ++stalled_drops_ >= kLinkStallDrops;
+    ++stalled_drops_;
+    add_silences(current_, 1, now_ms);
+}
+
+WifiApSteering::Decision WifiApSteering::decide(const std::vector<Candidate>* seen, bool busy,
+                                                int64_t now_ms) const {
+    // Evidence gathered during a hold or while busy goes stale like any other. What asked for
+    // the scan still holds when its result arrives.
+    const int64_t slack = seen ? kScanRequestTtlMs : 0;
+    const auto recent = std::count_if(stalls_ms_.begin(), stalls_ms_.end(), [&](int64_t t) {
+        return now_ms - t <= kStallWindowMs + slack;
+    });
+    const bool wants_away =
+        recent >= kStalls || (stalled_drops_ >= kLinkStallDrops &&
+                              now_ms - first_drop_ms_ <= kLinkStallWindowMs + slack);
+    if (!associated_ || !wants_away || busy || (hold_until_ms_ && now_ms < *hold_until_ms_)) {
+        return {};
+    }
+    if (!seen) {
+        return {Step::Scan, {}};
+    }
+
+    int floor = kMinRssi;
+    for (const Candidate& c : *seen) {
+        if (c.bssid == current_) {
+            floor = std::max(floor, c.rssi - kMaxRssiLossDb);
+        }
+    }
+    const Candidate* best = nullptr;
+    int fewest = silences(current_, now_ms);
+    for (const Candidate& c : *seen) {
+        if (c.bssid == current_ || c.rssi < floor) {
+            continue;
+        }
+        const int n = silences(c.bssid, now_ms);
+        if (n < fewest || (best && n == fewest && c.rssi > best->rssi)) {
+            fewest = n;
+            best = &c;
+        }
+    }
+    return best ? Decision{Step::Move, *best} : Decision{};
+}
+
+void WifiApSteering::settle(const Decision& decision, int64_t now_ms) {
+    if (stalled_drops_ == 0 && stalls_ms_.empty()) {
+        return; // the station joined another access point while the scan ran
+    }
+    stalled_drops_ = 0;
+    stalls_ms_.clear();
+    const bool clean = decision.step == Step::Move && !is_avoided(decision.target.bssid, now_ms);
+    const bool quiet = hold_until_ms_ && now_ms - *hold_until_ms_ > kMaxHoldMs;
+    if (clean || quiet) {
+        next_hold_ms_ = kHoldMs;
+    }
+    hold_until_ms_ = now_ms + next_hold_ms_;
+    if (!clean) {
+        next_hold_ms_ = std::min(2 * next_hold_ms_, kMaxHoldMs);
+    }
 }
 
 void WifiApSteering::scan_started(int64_t now_ms) {
@@ -53,40 +147,11 @@ bool WifiApSteering::take_scan_request(int64_t now_ms) {
     return answered;
 }
 
-std::optional<WifiApSteering::Bssid>
-WifiApSteering::pick_alternative(const std::vector<Candidate>& seen, int64_t now_ms) {
-    stalled_drops_ = 0;
-    avoided_.erase(std::remove_if(avoided_.begin(), avoided_.end(),
-                                  [&](const Avoided& a) { return a.until_ms <= now_ms; }),
-                   avoided_.end());
-    avoided_.push_back({current_, now_ms + kAvoidMs});
-
-    int floor = kMinRssi;
-    for (const Candidate& c : seen) {
-        if (c.bssid == current_) {
-            floor = std::max(floor, c.rssi - kMaxRssiLossDb);
-        }
-    }
-
-    std::optional<Candidate> best;
-    for (const Candidate& c : seen) {
-        if (is_avoided(c.bssid, now_ms) || c.rssi < floor) {
-            continue;
-        }
-        if (!best || c.rssi > best->rssi) {
-            best = c;
-        }
-    }
-    if (!best) {
-        return std::nullopt;
-    }
-    return best->bssid;
-}
-
 std::optional<WifiApSteering::Candidate>
 WifiApSteering::pick_initial(const std::vector<Candidate>& seen, int64_t now_ms) const {
-    const bool any_avoided = std::any_of(avoided_.begin(), avoided_.end(),
-                                         [&](const Avoided& a) { return a.until_ms > now_ms; });
+    const bool any_avoided = std::any_of(history_.begin(), history_.end(), [&](const History& h) {
+        return is_avoided(h.bssid, now_ms);
+    });
     if (!any_avoided) {
         return std::nullopt;
     }

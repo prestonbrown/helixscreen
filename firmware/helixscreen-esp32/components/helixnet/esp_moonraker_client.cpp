@@ -42,6 +42,7 @@ constexpr uint8_t kOpPong = 0x0A;
 constexpr uint8_t kOpControlBit = 0x08; // close, ping, pong
 
 std::atomic<EspMoonrakerClient::LinkDropObserver> s_link_drop_observer{nullptr};
+std::atomic<EspMoonrakerClient::RxStallObserver> s_rx_stall_observer{nullptr};
 std::atomic<const EspMoonrakerClient::KlippyStateSink*> s_klippy_state_sink{nullptr};
 
 std::function<bool()> s_before_transport_start;
@@ -50,6 +51,10 @@ helix::SharedCallback<void()> s_transport_stall_handler;
 
 void EspMoonrakerClient::set_link_drop_observer(LinkDropObserver observer) {
     s_link_drop_observer.store(observer);
+}
+
+void EspMoonrakerClient::set_rx_stall_observer(RxStallObserver observer) {
+    s_rx_stall_observer.store(observer);
 }
 
 void EspMoonrakerClient::set_klippy_state_sink(const KlippyStateSink* sink) {
@@ -899,6 +904,12 @@ void EspMoonrakerClient::process_timeouts() {
                  (long long)(oldest_age_us / 1000000), (unsigned)stale_frames_dropped_.load(),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    }
+    if (RxStallObserver observer = s_rx_stall_observer.load();
+        observer && pending_n > 0 && last_rx > 0 && now - last_rx > kRxStallLogUs &&
+        get_connection_state() == ConnectionState::CONNECTED &&
+        reported_stall_rx_us_.exchange(last_rx) != last_rx) {
+        observer();
     }
     // Dead-link check, run here on the timer rather than on the websocket task, so it holds
     // even when that task stops servicing the socket. It is the backstop behind the

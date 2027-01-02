@@ -12,19 +12,29 @@ namespace helix {
 
 /**
  * @brief Decides when to move the station off an access point whose link keeps
- * stalling, on an SSID that several access points serve.
+ * stalling, on an SSID that several access points serve, and where to.
  *
- * A Moonraker connection that drops after a long silence points at the path
- * through the current access point, not at Moonraker: the association stays up
- * while nothing gets through. After kLinkStallDrops such drops on one access
- * point, the caller scans and pick_alternative() names the strongest other
- * access point for the SSID. The abandoned one is skipped for kAvoidMs only, so
- * an access point that recovers is used again. With no alternative the station
- * stays where it is and keeps reconnecting. Access points a previous run
- * abandoned (avoid_saved()) are skipped by both the first join and steering
- * for the whole run.
+ * A Moonraker connection that goes silent with requests waiting points at the
+ * path through the current access point: the association stays up while little
+ * gets through. Two patterns ask for a move: kStalls silences within
+ * kStallWindowMs, or kLinkStallDrops connections that dropped after a long
+ * silence within kLinkStallWindowMs. A silence during which the router answered
+ * large pings through the same access point is the printer's and counts for
+ * neither.
  *
- * Pure: the WiFi backend feeds it events and applies its answers.
+ * Every counted silence also goes into the access point's history, which halves
+ * every kHistoryHalfLifeMs. decide() ranks by history first and signal second,
+ * since a strong signal can still lose most large packets. An access point with
+ * history left is "avoided": joined only when nothing better answers. History
+ * lives in memory; an access point a previous run abandoned (avoid_saved())
+ * starts with enough of it to be avoided.
+ *
+ * After a move the station stays at least kHoldMs. When only access points with
+ * history are left it settles on the least bad one, and each such answer doubles
+ * the wait before the next scan, up to kMaxHoldMs. With a single access point
+ * the answer is always to stay.
+ *
+ * Pure: the WiFi backend feeds it events and the time, and applies its answers.
  */
 class WifiApSteering {
   public:
@@ -42,42 +52,65 @@ class WifiApSteering {
     static constexpr int kLinkStallDrops = 3;
     /// The drops must fall within this window; an older first drop starts the count again.
     static constexpr int64_t kLinkStallWindowMs = 5 * 60'000;
-    /// How long an abandoned access point is skipped.
-    static constexpr int64_t kAvoidMs = 30 * 60'000;
+    /// Silences on one access point before leaving it, and the window they must fall within.
+    static constexpr int kStalls = 3;
+    static constexpr int64_t kStallWindowMs = 3 * 60'000;
+    /// Large pings sent to the router during a silence. The path through the access point
+    /// counts as good only when every one is answered: a bad one often loses just one.
+    static constexpr int kRouterPings = 10;
+    /// An access point's history halves in this time.
+    static constexpr int64_t kHistoryHalfLifeMs = 30 * 60'000;
+    /// Shortest stay after a move, and the longest wait the doubling reaches.
+    static constexpr int64_t kHoldMs = 10 * 60'000;
+    static constexpr int64_t kMaxHoldMs = 16 * kHoldMs;
     /// An alternative weaker than this is not worth moving to.
     static constexpr int kMinRssi = -85;
     /// An alternative may be at most this much weaker than the current access
-    /// point. Stalls on the printer's side count too, so this keeps a run of
+    /// point. Stalls on the printer's side can count too, so this keeps a run of
     /// printer restarts from moving a strong link to a marginal one.
     static constexpr int kMaxRssiLossDb = 10;
     /// A steering scan that has not completed within this long is abandoned.
     static constexpr int64_t kScanRequestTtlMs = 30'000;
 
-    /// Skips @p saved for the rest of this run, at the first join and when
-    /// steering picks an alternative. Replaces the previous saved set.
-    void avoid_saved(const std::vector<Bssid>& saved);
+    enum class Step {
+        Stay,
+        Scan, ///< look for other access points, then ask again with what was seen
+        Move, ///< join Decision::target
+    };
+    struct Decision {
+        Step step = Step::Stay;
+        Candidate target{};
+    };
 
-    /// @return true when @p bssid is skipped at @p now_ms.
+    /// Gives @p saved the history of an access point abandoned at @p now_ms.
+    void avoid_saved(const std::vector<Bssid>& saved, int64_t now_ms);
+
+    /// @return true when @p bssid still has history at @p now_ms.
     bool is_avoided(const Bssid& bssid, int64_t now_ms) const;
 
     void on_associated(const Bssid& bssid);
 
-    /// @return true when the current access point should be abandoned: scan and
-    ///         call pick_alternative() with what the scan saw.
-    bool on_link_drop(int64_t now_ms, int64_t silence_ms);
+    /// Nothing has arrived for a while with requests waiting. Report one silence once, with
+    /// how many of kRouterPings the router answered meanwhile (0 when it was not asked).
+    void on_stall(int64_t now_ms, int router_replies);
 
-    /// The scan on_link_drop() asked for has started.
+    /// The connection dropped @p silence_ms after the last byte arrived.
+    void on_link_drop(int64_t now_ms, int64_t silence_ms);
+
+    /// What to do now. @p seen is what a steering scan saw, null before one. @p busy holds
+    /// the station where it is without forgetting why it wanted to leave.
+    Decision decide(const std::vector<Candidate>* seen, bool busy, int64_t now_ms) const;
+
+    /// The answer decide() gave for a completed scan is being applied: the counts start
+    /// over and the next wait begins.
+    void settle(const Decision& decision, int64_t now_ms);
+
+    /// The scan decide() asked for has started.
     void scan_started(int64_t now_ms);
 
     /// @return true when a completed scan answers a pending steering request,
     ///         which it then clears. Any other scan steers nothing.
     bool take_scan_request(int64_t now_ms);
-
-    /// Marks the current access point avoided and returns the strongest other
-    /// candidate that is not avoided, clears kMinRssi and is within
-    /// kMaxRssiLossDb of the current access point when the scan saw it;
-    /// nullopt means stay.
-    std::optional<Bssid> pick_alternative(const std::vector<Candidate>& seen, int64_t now_ms);
 
     /// The access point to join at station start, from a scan of the SSID: with
     /// an access point avoided, the strongest candidate not avoided, held to the
@@ -90,22 +123,33 @@ class WifiApSteering {
     int stalled_drops() const {
         return stalled_drops_;
     }
+    int stalls() const {
+        return static_cast<int>(stalls_ms_.size());
+    }
     const Bssid& current() const {
         return current_;
     }
 
   private:
-    struct Avoided {
+    struct History {
         Bssid bssid{};
-        int64_t until_ms = 0;
+        float silences = 0; ///< as of at_ms
+        int64_t at_ms = 0;
     };
+
+    int silences(const Bssid& bssid, int64_t now_ms) const;
+    void add_silences(const Bssid& bssid, int count, int64_t now_ms);
 
     Bssid current_{};
     bool associated_ = false;
     int stalled_drops_ = 0;
     int64_t first_drop_ms_ = 0;
+    std::vector<int64_t> stalls_ms_; ///< counted silences on current_, within kStallWindowMs
+    std::optional<int64_t> printer_blamed_ms_;
     std::optional<int64_t> scan_requested_ms_;
-    std::vector<Avoided> avoided_;
+    std::optional<int64_t> hold_until_ms_;
+    int64_t next_hold_ms_ = kHoldMs;
+    std::vector<History> history_;
 };
 
 /// "aa:bb:cc:dd:ee:ff"

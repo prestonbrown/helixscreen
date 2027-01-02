@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -20,73 +21,120 @@ using helix::ui::wifi::wifi_scan_spans_multiple_bands;
 namespace {
 
 const Bssid kApA{0x76, 0x83, 0xc2, 0x9c, 0xac, 0x2a};
-
 const Bssid kApB{0x7e, 0x45, 0x58, 0xf7, 0xae, 0x34};
-
 const Bssid kApC{0x7e, 0x45, 0x58, 0xf7, 0xa2, 0x7c};
+constexpr int64_t kStallSilence = WifiApSteering::kLinkStallSilenceMs;
+constexpr int64_t kMinute = 60'000;
+constexpr int kWeakest = WifiApSteering::kMinRssi;
+constexpr int kMargin = WifiApSteering::kMaxRssiLossDb;
+using Seen = std::vector<WifiApSteering::Candidate>;
+using Step = WifiApSteering::Step;
 
-constexpr int64_t STALL = WifiApSteering::kLinkStallSilenceMs;
+struct SteerRow {
+    const char* name;
+    std::vector<Bssid> saved;
+    Seen seen;
+    std::optional<Bssid> pick;
+    int channel = 0;
+};
 
-// Feeds the drops that make the steering want to leave the current access point.
-void stall_out(WifiApSteering& s, int64_t start_ms) {
-    for (int i = 0; i < WifiApSteering::kLinkStallDrops - 1; ++i) {
-        REQUIRE_FALSE(s.on_link_drop(start_ms + i * 30'000, STALL));
+// Three silences 30 s apart, the last one at @p end_ms.
+void stall_out(WifiApSteering& s, int64_t end_ms, int router_replies = 0) {
+    for (int i = WifiApSteering::kStalls - 1; i >= 0; --i) {
+        s.on_stall(end_ms - i * 30'000, router_replies);
     }
-    REQUIRE(s.on_link_drop(start_ms + (WifiApSteering::kLinkStallDrops - 1) * 30'000, STALL));
+}
+
+// What the station does with @p seen at @p now_ms: where it moves to, or nothing.
+std::optional<Bssid> steer(WifiApSteering& s, const Seen& seen, int64_t now_ms) {
+    const auto d = s.decide(&seen, false, now_ms);
+    s.settle(d, now_ms);
+    return d.step == Step::Move ? std::optional<Bssid>(d.target.bssid) : std::nullopt;
 }
 
 } // namespace
 
-TEST_CASE("AP steering: joining a different AP starts the count again", "[wifi][steering]") {
+TEST_CASE("AP steering: three stalls move the station, and little else does", "[wifi][steering]") {
+    const Seen seen{{kApA, -60, 1}, {kApB, -65, 11}};
     WifiApSteering s;
     s.on_associated(kApA);
-    REQUIRE_FALSE(s.on_link_drop(0, STALL));
-    REQUIRE_FALSE(s.on_link_drop(1'000, STALL));
-    s.on_associated(kApB);
-    CHECK(s.stalled_drops() == 0);
-    REQUIRE_FALSE(s.on_link_drop(2'000, STALL));
+    // Too few, too far apart, or with the router answering: the printer's own silence.
+    for (int minute : {0, 1, 5}) {
+        s.on_stall(minute * kMinute, 0);
+    }
+    CHECK(s.decide(nullptr, false, 5 * kMinute).step == Step::Stay);
+    stall_out(s, 20 * kMinute, WifiApSteering::kRouterPings);
+    for (int i = 0; i < 3; ++i) { // the drops that end such a silence are the printer's too
+        s.on_link_drop(20 * kMinute + 1'000, kStallSilence);
+    }
+    CHECK(s.decide(nullptr, false, 20 * kMinute + 1'000).step == Step::Stay);
 
-    // Reassociating to the same AP keeps its record.
+    stall_out(s, 30 * kMinute, WifiApSteering::kRouterPings - 1);
+    CHECK(s.decide(nullptr, true, 30 * kMinute).step == Step::Stay); // an update is running
+    CHECK(s.decide(nullptr, false, 30 * kMinute).step == Step::Scan);
+    REQUIRE(steer(s, seen, 30 * kMinute) == kApB);
+
     s.on_associated(kApB);
-    CHECK(s.stalled_drops() == 1);
+    const int64_t held_until = 30 * kMinute + WifiApSteering::kHoldMs;
+    stall_out(s, held_until - 1);
+    CHECK(s.decide(nullptr, false, held_until - 1).step == Step::Stay);
+    CHECK(s.decide(nullptr, false, held_until).step == Step::Scan);
+    CHECK(s.decide(nullptr, false, held_until + 60 * kMinute).step == Step::Stay); // long over
 }
 
-TEST_CASE("AP steering: picks the strongest other AP of the SSID that is worth moving to",
-          "[wifi][steering]") {
-    // Stalls caused by the printer side (a reboot, a busy Moonraker) count too,
-    // so they must not be able to move a strong link to a marginal one.
-    constexpr int kWeakest = WifiApSteering::kMinRssi;
-    constexpr int kMargin = WifiApSteering::kMaxRssiLossDb;
-    struct Row {
-        const char* name;
-        std::vector<WifiApSteering::Candidate> seen;
-        std::optional<Bssid> pick;
-    };
-    const Row rows[] = {
-        {"the strongest other", {{kApA, -60}, {kApB, -74}, {kApC, -70}}, kApC},
-        {"too weak to use", {{kApB, kWeakest - 1}}, std::nullopt},
-        {"just strong enough", {{kApB, kWeakest}}, kApB},
-        {"much weaker than the current AP", {{kApA, -45}, {kApB, -45 - kMargin - 1}}, std::nullopt},
-        {"within the margin", {{kApA, -45}, {kApB, -45 - kMargin}}, kApB},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        WifiApSteering s;
-        s.on_associated(kApA);
-        stall_out(s, 0);
-        CHECK(s.pick_alternative(row.seen, 100'000) == row.pick);
-        CHECK(s.stalled_drops() == 0);
+TEST_CASE("AP steering: three long drops move the station, counted per AP", "[wifi][steering]") {
+    WifiApSteering s;
+    s.on_associated(kApA);
+    s.on_link_drop(0, kStallSilence);
+    s.on_link_drop(1'000, kStallSilence - 1);
+    CHECK(s.stalled_drops() == 1);
+    s.on_associated(kApB);
+    CHECK(s.stalled_drops() == 0);
+    for (int i = 1; i <= WifiApSteering::kLinkStallDrops; ++i) {
+        s.on_link_drop(i * 1'000, kStallSilence);
+        s.on_associated(kApB); // Reassociating to the same AP keeps its record.
+        const bool enough = i == WifiApSteering::kLinkStallDrops;
+        CHECK((s.decide(nullptr, false, i * 1'000).step == Step::Scan) == enough);
     }
 }
 
-TEST_CASE("AP steering: a single-AP network stays put", "[wifi][steering]") {
+TEST_CASE("AP steering: ranks by stall history, then usable signal", "[wifi][steering]") {
+    const SteerRow rows[] = {
+        {"the strongest other", {}, {{kApA, -60}, {kApB, -74}, {kApC, -70}}, kApC},
+        {"a clean one over a stronger", {kApC}, {{kApA, -60}, {kApB, -70}, {kApC, -50}}, kApB},
+        {"no other", {}, {{kApA, -70}}, {}},
+        {"nothing seen", {}, {}, {}},
+        {"too weak to use", {}, {{kApB, kWeakest - 1}}, {}},
+        {"just strong enough", {}, {{kApB, kWeakest}}, kApB},
+        {"much weaker than the current AP", {}, {{kApA, -45}, {kApB, -45 - kMargin - 1}}, {}},
+        {"within the margin", {}, {{kApA, -45}, {kApB, -45 - kMargin}}, kApB},
+    };
+    for (const SteerRow& row : rows) {
+        INFO(row.name);
+        WifiApSteering s;
+        s.avoid_saved(row.saved, 0);
+        s.on_associated(kApA);
+        stall_out(s, kMinute);
+        CHECK(steer(s, row.seen, kMinute) == row.pick);
+        CHECK(s.stalls() == 0);
+    }
+}
+
+TEST_CASE("AP steering: with no better AP the wait doubles, and history fades",
+          "[wifi][steering]") {
     WifiApSteering s;
     s.on_associated(kApA);
-    stall_out(s, 0);
-    CHECK_FALSE(s.pick_alternative({{kApA, -70}}, 100'000).has_value());
-    CHECK_FALSE(s.pick_alternative({}, 100'000).has_value());
-    // The count starts over, so the next scan waits for another full run of drops.
-    CHECK(s.stalled_drops() == 0);
+    int64_t now = 2 * kMinute;
+    for (int minutes : {10, 20, 40, 80, 160, 160}) {
+        stall_out(s, now);
+        REQUIRE_FALSE(steer(s, {{kApA, -60}}, now).has_value());
+        now += minutes * kMinute;
+        stall_out(s, now - 1);
+        CHECK(s.decide(nullptr, false, now - 1).step == Step::Stay);
+        CHECK(s.decide(nullptr, false, now).step == Step::Scan);
+    }
+    CHECK(s.is_avoided(kApA, now));
+    CHECK_FALSE(s.is_avoided(kApA, now + 8 * WifiApSteering::kHistoryHalfLifeMs));
 }
 
 TEST_CASE("AP steering: only a scan started for steering, and still recent, answers it",
@@ -95,13 +143,9 @@ TEST_CASE("AP steering: only a scan started for steering, and still recent, answ
     s.on_associated(kApA);
     // No request: an unrelated scan (the WiFi settings list) steers nothing.
     CHECK_FALSE(s.take_scan_request(0));
-
-    stall_out(s, 0);
     s.scan_started(100'000);
     CHECK(s.take_scan_request(103'000));
-    // Answered once.
-    CHECK_FALSE(s.take_scan_request(104'000));
-
+    CHECK_FALSE(s.take_scan_request(104'000)); // answered once
     // A request whose scan never completed expires.
     s.scan_started(200'000);
     CHECK_FALSE(s.take_scan_request(200'000 + WifiApSteering::kScanRequestTtlMs + 1));
@@ -111,39 +155,23 @@ TEST_CASE("AP steering: only a scan started for steering, and still recent, answ
 // No pick means joining by signal, avoided or not.
 TEST_CASE("AP steering: the first join leaves an avoided AP only for one worth having",
           "[wifi][steering]") {
-    constexpr int kWeakest = WifiApSteering::kMinRssi;
-    constexpr int kMargin = WifiApSteering::kMaxRssiLossDb;
-    struct Row {
-        const char* name;
-        std::vector<Bssid> saved;
-        std::vector<WifiApSteering::Candidate> seen;
-        std::optional<Bssid> pick;
-        int channel;
-    };
-    const Row rows[] = {
+    const SteerRow rows[] = {
         {"the strongest other", {kApA}, {{kApA, -60, 1}, {kApB, -68, 11}, {kApC, -66, 6}}, kApC, 6},
         {"nothing avoided", {}, {{kApB, -74, 11}, {kApA, -60, 1}, {kApC, -70, 6}}, {}, 0},
         {"only the avoided AP answers", {kApA}, {{kApA, -60, 1}}, {}, 0},
         {"only avoided APs answer", {kApA, kApB}, {{kApA, -60, 1}, {kApB, -62, 6}}, {}, 0},
         {"nothing answers", {kApA}, {}, {}, 0},
-        {"much weaker than the avoided AP",
-         {kApA},
-         {{kApA, -50, 1}, {kApB, -50 - kMargin - 1, 6}},
-         {},
-         0},
+        {"much weaker", {kApA}, {{kApA, -50, 1}, {kApB, -51 - kMargin, 6}}, {}, 0},
         {"within the margin", {kApA}, {{kApA, -50, 1}, {kApB, -50 - kMargin, 6}}, kApB, 6},
-        {"held to the strongest avoided AP, whatever the order",
-         {kApA, kApB},
-         {{kApA, -50, 1}, {kApB, -70, 6}, {kApC, -50 - kMargin - 1, 11}},
-         {},
-         0},
+        // Held to the strongest avoided one, whatever the order.
+        {"far", {kApA, kApB}, {{kApA, -50}, {kApB, -70}, {kApC, -51 - kMargin}}, {}, 0},
         {"too weak to use", {kApA}, {{kApB, kWeakest - 1, 6}}, {}, 0},
         {"just strong enough", {kApA}, {{kApB, kWeakest, 6}}, kApB, 6},
     };
-    for (const Row& row : rows) {
+    for (const SteerRow& row : rows) {
         INFO(row.name);
         WifiApSteering s;
-        s.avoid_saved(row.saved);
+        s.avoid_saved(row.saved, 0);
         const auto pick = s.pick_initial(row.seen, 0);
         REQUIRE(pick.has_value() == row.pick.has_value());
         if (pick) {
@@ -151,24 +179,6 @@ TEST_CASE("AP steering: the first join leaves an avoided AP only for one worth h
             CHECK(pick->channel == row.channel);
         }
     }
-}
-
-TEST_CASE("AP steering: an AP a previous run abandoned is never the alternative",
-          "[wifi][steering]") {
-    WifiApSteering s;
-    s.avoid_saved({kApA});
-    s.on_associated(kApC);
-    stall_out(s, 0);
-    const std::vector<WifiApSteering::Candidate> seen{
-        {kApA, -50, 1}, {kApB, -60, 6}, {kApC, -58, 6}};
-    REQUIRE(s.pick_alternative(seen, 100'000) == kApB);
-
-    // Long after steering's own avoid window, still skipped this run.
-    s.on_associated(kApB);
-    stall_out(s, 200'000 + WifiApSteering::kAvoidMs);
-    auto pick = s.pick_alternative(seen, 300'000 + WifiApSteering::kAvoidMs);
-    REQUIRE(pick.has_value());
-    CHECK(*pick == kApC);
 }
 
 TEST_CASE("AP memory: an abandoned AP is avoided for kApAvoidStarts starts, then joined again",
@@ -282,24 +292,13 @@ static const char* kIwOutputDualBand = "Band 1:\n"
                                        "        * 5180 MHz [36] (20.0 dBm)\n"
                                        "        * 5240 MHz [48] (20.0 dBm)\n";
 
-static const char* kIwOutput24Only = "Band 1:\n"
-                                     "    Frequencies:\n"
-                                     "        * 2412 MHz [1] (20.0 dBm)\n"
-                                     "        * 2417 MHz [2] (20.0 dBm)\n"
-                                     "        * 2422 MHz [3] (20.0 dBm)\n"
-                                     "        * 2427 MHz [4] (20.0 dBm)\n"
-                                     "        * 2432 MHz [5] (20.0 dBm)\n"
-                                     "        * 2437 MHz [6] (20.0 dBm)\n"
-                                     "        * 2442 MHz [7] (20.0 dBm)\n"
-                                     "        * 2447 MHz [8] (20.0 dBm)\n"
-                                     "        * 2452 MHz [9] (20.0 dBm)\n"
-                                     "        * 2457 MHz [10] (20.0 dBm)\n"
-                                     "        * 2462 MHz [11] (20.0 dBm)\n";
+static const std::string kIwOutput24Only =
+    std::string(kIwOutputDualBand, std::string_view(kIwOutputDualBand).find("Band 2"));
 
 TEST_CASE("wifi_parse_iw_phy_has_5ghz: reads the MHz lines", "[wifi][5ghz]") {
     struct Row {
         const char* name;
-        const char* output;
+        std::string output;
         bool has_5ghz;
     };
     const Row rows[] = {

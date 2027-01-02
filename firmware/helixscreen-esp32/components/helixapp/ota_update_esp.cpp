@@ -249,6 +249,10 @@ extern "C" void ota_update_set_available(bool available) {
     s_available.store(available);
 }
 
+extern "C" bool ota_update_running(void) {
+    return s_running.load();
+}
+
 extern "C" void ota_update_request(int channel_index) {
     if (channel_index >= 0 && channel_index < static_cast<int>(std::size(kChannels)))
         s_requested.store(channel_index);
