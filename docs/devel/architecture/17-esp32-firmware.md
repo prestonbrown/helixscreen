@@ -191,7 +191,8 @@ steady state.
 |------|-------|-----------------|
 | `ui` pthread | 40KB internal | LVGL, every panel, every subject, `UpdateQueue` drain, `MoonrakerManager::process_notifications()`/`process_timeouts()` |
 | `present` | 4KB internal, prio 10 | The only writer of the scan-out framebuffer |
-| `touch` | 3KB PSRAM, prio 6 | Reads the GT911 every 10ms and queues touch edges for LVGL; the only I2C user after boot |
+| `bus_hold`, one per core | 2KB PSRAM, prio 6 | Spins while a blit is short of time, so the threads below it leave the PSRAM bus to the copy |
+| `touch` | 4KB PSRAM, prio 7 | Reads the GT911 every 10ms and queues touch edges for LVGL; the only I2C user after boot |
 | `app_net` pthread | 24KB internal, exits | WiFi bring-up, the provisioning portal, a bounded 20s wait for association |
 | `websocket_task` | 10KB internal | Frame reassembly, JSON-RPC dispatch, discovery steps, every client callback |
 | `ws_transport` pthread | 6KB PSRAM | Every websocket stop, destroy, init and start, in order |
