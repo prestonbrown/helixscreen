@@ -4,6 +4,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_home_layout.h"
 #include "app_globals.h"
 #include "config.h"
@@ -37,6 +38,9 @@ struct LedWidgetFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPIMock> api;
 
     LedWidgetFixture() {
+        // Lights fade, and send later, only while the global printer state is connected.
+        PrinterStateTestAccess::reset(get_printer_state());
+        get_printer_state().init_subjects(false);
         ps.init_subjects(false);
         ps.set_klippy_state_sync(KlippyState::READY);
         api = std::make_unique<MoonrakerAPIMock>(client, ps);
@@ -101,20 +105,12 @@ TEST_CASE_METHOD(LedWidgetFixture, "LedWidget: a vanished device resolves to the
     const auto switchable = ctrl.switchable_ids();
     REQUIRE(std::find(switchable.begin(), switchable.end(), saved) == switchable.end());
 
-    std::string chamber_name;
-    for (const auto& d : ctrl.all_selectable_strips()) {
-        if (d.id == "neopixel chamber_light") {
-            chamber_name = device_display_name(d);
-        }
-    }
-    REQUIRE_FALSE(chamber_name.empty());
-
     LedWidget w("led", ps, api.get());
     w.set_config({{"led", saved}});
     lv_obj_t* button = attach_button(w);
 
     CHECK(w.light_key() == saved);
-    CHECK(name_of("led") == chamber_name);
+    CHECK(name_of("led") == "Chamber Light");
     CHECK(w.targets() == std::vector<std::string>{"neopixel chamber_light"});
     CHECK(w.overlay_device() == "neopixel chamber_light");
 
