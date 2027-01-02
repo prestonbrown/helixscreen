@@ -97,6 +97,7 @@ static volatile uint32_t s_writer_waits;
 static volatile uint32_t s_writer_wait_ms;
 static volatile uint32_t s_tears;
 static volatile uint32_t s_presents;
+static bool s_redraw_screen;        // rows were not where the list needs them. UI thread only.
 static bool s_presented_once;       // the first UI frame has replaced the splash. Presenter only.
 static volatile bool s_net_started; // WiFi's start has returned (boot_present_gate.h)
 
@@ -499,7 +500,12 @@ static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map)
     cycle_add_rows(area->y1, area->y2);
     for (int i = 0; i < s_scroll_n; i++) {
         cycle_add_rows(s_scrolls[i].area.y1, s_scrolls[i].area.y2);
-        ring_scroll(&s_scrolls[i].area, s_scrolls[i].dy);
+        // Without the shadow a blit may be reading these rows: they stay, and the next
+        // refresh draws them in their new place.
+        if (s_writer_holds)
+            ring_scroll(&s_scrolls[i].area, s_scrolls[i].dy);
+        else
+            s_redraw_screen = true;
     }
     s_scroll_n = 0;
     if (s_cyc_chunks == 0) {
@@ -591,12 +597,16 @@ static int64_t scan_read_us(int64_t vsync_us, int32_t y, int32_t frame, int32_t 
 // back over some 30 blits. BLIT_SPARE_US is kept between the end of a blit and the
 // scan-out reaching its last band: it covers a WiFi burst, which bus_hold does not stop.
 #define BLIT_ROW_MIN_US 76
+// Above this no full-height blit ends in time; a higher estimate would only ease back later.
+#define BLIT_ROW_MAX_US 120
 #define BLIT_SPARE_US 5000
 static int32_t s_blit_row_us = BLIT_ROW_MIN_US;
 
 static void blit_row_cost(int32_t row_us) {
     const int32_t eased = s_blit_row_us - (s_blit_row_us - BLIT_ROW_MIN_US + 31) / 32;
     s_blit_row_us = row_us > eased ? row_us : eased;
+    if (s_blit_row_us > BLIT_ROW_MAX_US)
+        s_blit_row_us = BLIT_ROW_MAX_US;
 }
 
 static int64_t last_vsync_us(void) {
@@ -609,10 +619,18 @@ static int64_t last_vsync_us(void) {
     return a;
 }
 
+// Waits for the frame after the one that began at vsync_us. The semaphore only wakes the
+// wait: flush_cb gives it too. Bounded, so a stalled panel cannot wedge the presenter.
+static void wait_frame_after(int64_t vsync_us) {
+    const int64_t give_up_us = esp_timer_get_time() + 100000;
+    while (last_vsync_us() == vsync_us && esp_timer_get_time() < give_up_us)
+        xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(50));
+}
+
 // Whether a blit with rows [y1, y2] to go, in the frame that began at vsync_us, ends
-// ahead of the next frame's read if the UI thread // ahead of the next frame's read if the bus is
-// held for it from now on. It trails this frame's read wherever that is, so it need not wait for a
-// frame top. The copy is slower than the scan, so its last band is the tightest.
+// ahead of the next frame's read if the bus is held for it from now on. It trails this
+// frame's read wherever that is, so it need not wait for a frame top. The copy is slower
+// than the scan, so its last band is the tightest.
 static bool blit_ends_in_time(int64_t vsync_us, int32_t y1, int32_t y2, int32_t row_us) {
     int64_t start =
         scan_read_us(vsync_us, y1 + UI_BAND_LINES - 1, 0, READ_LEAD_MIN) + TRAIL_GUARD_US;
@@ -748,10 +766,24 @@ static void cpu_copy_band(int32_t by, int32_t bh) {
                     ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 }
 
-// Copy shadow rows [by, by+bh) into the FB: by DMA, else by the CPU.
+// Copy shadow rows [by, by+bh) into the FB: by DMA, else by the CPU. A failed transfer
+// costs its 50ms timeout with the other threads held, so a DMA that keeps failing is
+// given up for good.
+#define DMA_FAILURES_MAX 3
 static void copy_band(int32_t by, int32_t bh) {
-    if (!s_dma || !dma_copy_band(by, bh))
-        cpu_copy_band(by, bh);
+    static int failures;
+    if (s_dma) {
+        if (dma_copy_band(by, bh)) {
+            failures = 0;
+            return;
+        }
+        if (++failures >= DMA_FAILURES_MAX) {
+            s_dma = false;
+            ESP_LOGE(TAG, "blit DMA failed %d times in a row; the CPU copies from now on",
+                     failures);
+        }
+    }
+    cpu_copy_band(by, bh);
 }
 
 // The first UI frame, while the refill still draws the splash from internal RAM:
@@ -926,17 +958,15 @@ static void present_task(void* arg) {
             s_tears++;
 
         // Too late in this frame to finish the blit ahead of the next one's read:
-        // align it to a FRESH frame top. Drop any stale token, then wait the next
-        // vsync (bounded so a stalled panel can't wedge the presenter). The rows
-        // are stable: only a render holding the shadow publishes more.
+        // align it to the next frame top. The rows are stable: only a render holding
+        // the shadow publishes more.
         portENTER_CRITICAL(&s_present_mux);
         const int32_t pend_y1 = s_pub_y1;
         const int32_t pend_y2 = s_pub_y2;
         portEXIT_CRITICAL(&s_present_mux);
-        if (!blit_ends_in_time(last_vsync_us(), pend_y1, pend_y2, s_blit_row_us)) {
-            xSemaphoreTake(s_vsync_sem, 0);
-            xSemaphoreTake(s_vsync_sem, pdMS_TO_TICKS(100));
-        }
+        const int64_t vsync_us = last_vsync_us();
+        if (!blit_ends_in_time(vsync_us, pend_y1, pend_y2, s_blit_row_us))
+            wait_frame_after(vsync_us);
 
         // Consume the pending union (may have merged more since we peeked).
         int32_t y1, y2;
@@ -1177,6 +1207,10 @@ static void* ui_thread_main(void* arg) {
         // touch queue until it returns. Pairs with the flush_cb slow-refresh
         // log to split "render slow" from "handler slow".
         int64_t t0 = esp_timer_get_time();
+        if (s_redraw_screen) {
+            s_redraw_screen = false;
+            lv_obj_invalidate(lv_screen_active());
+        }
         uint32_t delay = lv_timer_handler();
         int64_t handler_ms = (esp_timer_get_time() - t0) / 1000;
         if (handler_ms >= CYCLE_LOG_MS) {
@@ -1199,6 +1233,8 @@ static void straighten_shadow(void) {
     ring_straighten();
     if (locked)
         xSemaphoreGive(s_shadow_lock);
+    else
+        s_redraw_screen = true;
 }
 
 void lvgl_glue_set_update_screen(bool up) {
