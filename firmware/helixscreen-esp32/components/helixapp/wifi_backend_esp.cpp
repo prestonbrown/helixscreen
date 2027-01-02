@@ -602,14 +602,9 @@ class WifiBackendEsp : public WifiBackend {
         }
         nvs_write_creds(ssid, password); // R2: connect_network() is the only NVS writer
 
-        // Own-teardown suppression: if we're mid-association, tear it down
-        // first. The resulting STA_DISCONNECTED is our own noise, not a real
-        // failure — swallow exactly one via own_disconnect_pending_ before
-        // arming the fresh attempt below.
-        esp_err_t drc = esp_wifi_disconnect();
-        if (drc == ESP_OK) {
-            own_disconnect_pending_.store(true);
-        }
+        // If we're mid-association, tear it down first. The resulting
+        // STA_DISCONNECTED is our own noise, not a real failure.
+        disconnect_for_rejoin(true);
 
         {
             std::lock_guard<std::mutex> lock(cfg_mutex_);
@@ -855,6 +850,21 @@ class WifiBackendEsp : public WifiBackend {
         }
     }
 
+    // Ends the current association ahead of our own esp_wifi_connect(). With
+    // @p expect_event the one STA_DISCONNECTED this produces is swallowed: it is
+    // marked before the request, since the event loop can deliver it before
+    // esp_wifi_disconnect() returns. A retry left pending would arm the assoc
+    // timeout against the new association.
+    void disconnect_for_rejoin(bool expect_event) {
+        esp_timer_stop(retry_timer_);
+        if (expect_event) {
+            own_disconnect_pending_.store(true);
+        }
+        if (esp_wifi_disconnect() != ESP_OK && expect_event) {
+            own_disconnect_pending_.store(false);
+        }
+    }
+
     void schedule_retry() {
         if (!retry_timer_ || !has_ssid_configured()) {
             return;
@@ -892,6 +902,8 @@ class WifiBackendEsp : public WifiBackend {
             // Associated (pre-DHCP) — cancel the assoc-timeout; GOT_IP (or a
             // later disconnect) resolves the attempt from here.
             self->cancel_assoc_timeout();
+            // A retry firing now would arm that timeout again and end this association.
+            esp_timer_stop(self->retry_timer_);
             // A disconnect we expected and never got must not swallow the next real one.
             self->own_disconnect_pending_.store(false);
             if (data) {
@@ -1164,10 +1176,7 @@ class WifiBackendEsp : public WifiBackend {
             pinned_join_failures_ = 0;
         }
         wifi_ap_record_t ap_info = {};
-        const bool associated = esp_wifi_sta_get_ap_info(&ap_info) == ESP_OK;
-        if (esp_wifi_disconnect() == ESP_OK && associated) {
-            own_disconnect_pending_.store(true);
-        }
+        disconnect_for_rejoin(esp_wifi_sta_get_ap_info(&ap_info) == ESP_OK);
         apply_wifi_config_locked();
         retry_count_ = 0;
         arm_assoc_timeout();
