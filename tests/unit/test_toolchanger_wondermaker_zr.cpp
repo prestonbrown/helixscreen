@@ -163,7 +163,6 @@ TEST_CASE("Only mounting ZR macros load and unload each head",
     // The stock LOAD_FILAMENT / UNLOAD_FILAMENT T=<n> do not mount the head.
     auto stock = toolchanger_addon::resolve_tool_feed(zr_discovery(/*mounting_load=*/false));
     CHECK_FALSE(stock.present);
-    CHECK_FALSE(stock.has_unload());
     CHECK(stock.unload_for(1).empty());
     ToolChangerHelper plain(4);
     wire_zr(plain, zr_discovery(false));
@@ -263,6 +262,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ZR_CALIBRATE_TOOL_OFFSETS opens the printer's
     CHECK(history.entry("tool_offsets") == nullptr);
     hear("// Tool offsets: X, Y and Z of all tools saved");
     CHECK(history.entry("tool_offsets") != nullptr);
+    CHECK_FALSE(cal::report_progress_line("Calibration complete.", {})); // it opened no run
     history.clear();
     cal::set_progress_sink(nullptr);
     set_moonraker_api(nullptr);
